@@ -622,13 +622,6 @@ async function main() {
       "creada y editada",
     );
 
-    // Pagos (se dejan: son inmutables).
-    const { data: payRoom } = await admin
-      .from("rooms")
-      .select("id")
-      .eq("hotel_id", giraldilla.id)
-      .eq("code", "101")
-      .single();
     // Pagos (idempotente: reutiliza la reserva QA si ya quedó de una corrida anterior).
     let payBookingId: string | undefined;
     const { data: existingPayGuest } = await admin

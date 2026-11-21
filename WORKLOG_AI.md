@@ -1156,3 +1156,29 @@ saldo, limpieza por habitación, mantenimiento con incidencias y ficha ampliada 
 ### Próximo paso
 
 Etapa 7 · Reportes, iCal y QR.
+
+---
+
+## 2026-11-21 · Etapa 7 · Tarea 7.1 — Funciones SQL de reportes
+
+**Objetivo:** calcular ocupación, ingresos, llegadas/salidas y tarifa media en la base.
+
+### Hecho
+
+- Migración `0031_reports_functions.sql`: `occupancy_report`, `revenue_report`,
+  `arrivals_departures` y `adr_report`. Todas SECURITY DEFINER, de solo lectura, y validan
+  `reports.view`.
+- Pruebas `tests/db/reports.test.ts`: ocupación por día, ingresos y cobros, llegadas/salidas, ADR
+  y permiso (`housekeeping` no consulta, `42501`).
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm test` | 16 archivos, **112 pruebas**, 0 fallos |
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm run db:migrate` (staging) | aplicada `0031` |
+
+### Próximo paso
+
+Tarea 7.2 · Pantalla de reportes + export CSV/PDF.
