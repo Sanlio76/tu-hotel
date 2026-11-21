@@ -25,21 +25,24 @@ export type SessionContext = {
   hotels: HotelAccess[];
 };
 
-type MembershipRow = {
-  hotel_id: string;
-  role_id: string;
-  roles: { code: string; name: string } | null;
-  hotels: { id: string; name: string; slug: string; status: string } | null;
-};
-
-type RolePermissionRow = {
-  role_id: string;
-  permissions: { module: string; action: string } | null;
+type SessionContextRow = {
+  full_name?: string | null;
+  is_platform_admin?: boolean;
+  hotels?: Array<{
+    hotel_id: string;
+    hotel_name: string;
+    hotel_slug: string;
+    role_code: string;
+    role_name: string;
+    permissions: PermissionGrant[];
+  }>;
 };
 
 /**
  * Contexto de sesión: usuario + hoteles a los que pertenece + permisos.
  * Cacheado por request. Si no hay sesión devuelve null.
+ * Optimizado: una sola llamada RPC (`get_session_context`) trae perfil,
+ * membresías, hoteles y permisos (antes eran 3 consultas separadas).
  */
 export const getSession = cache(async (): Promise<SessionContext | null> => {
   const supabase = await createClient();
@@ -50,62 +53,25 @@ export const getSession = cache(async (): Promise<SessionContext | null> => {
 
   if (!user) return null;
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("full_name, is_platform_admin")
-    .eq("id", user.id)
-    .maybeSingle<{ full_name: string; is_platform_admin: boolean }>();
+  const { data: context } = await supabase.rpc("get_session_context");
 
-  const { data: membershipData } = await supabase
-    .from("memberships")
-    .select("hotel_id, role_id, roles(code, name), hotels(id, name, slug, status)")
-    .eq("user_id", user.id)
-    .eq("status", "active");
+  const ctx = (context ?? {}) as SessionContextRow;
 
-  const memberships = (membershipData ?? []) as unknown as MembershipRow[];
-  const activeMemberships = memberships.filter(
-    (row) => row.hotels?.status === "active",
-  );
-
-  const roleIds = [...new Set(activeMemberships.map((row) => row.role_id))];
-
-  let grantsByRole = new Map<string, PermissionGrant[]>();
-
-  if (roleIds.length > 0) {
-    const { data: grantData } = await supabase
-      .from("role_permissions")
-      .select("role_id, permissions(module, action)")
-      .in("role_id", roleIds);
-
-    const grants = (grantData ?? []) as unknown as RolePermissionRow[];
-
-    grantsByRole = grants.reduce((map, row) => {
-      if (!row.permissions) return map;
-      const list = map.get(row.role_id) ?? [];
-      list.push({
-        module: row.permissions.module,
-        action: row.permissions.action,
-      });
-      map.set(row.role_id, list);
-      return map;
-    }, new Map<string, PermissionGrant[]>());
-  }
-
-  const hotels: HotelAccess[] = activeMemberships.map((row) => ({
-    hotelId: row.hotel_id,
-    hotelName: row.hotels?.name ?? "",
-    hotelSlug: row.hotels?.slug ?? "",
-    roleCode: row.roles?.code ?? "",
-    roleName: row.roles?.name ?? "",
-    permissions: grantsByRole.get(row.role_id) ?? [],
+  const hotels: HotelAccess[] = (ctx.hotels ?? []).map((h) => ({
+    hotelId: h.hotel_id,
+    hotelName: h.hotel_name ?? "",
+    hotelSlug: h.hotel_slug ?? "",
+    roleCode: h.role_code ?? "",
+    roleName: h.role_name ?? "",
+    permissions: h.permissions ?? [],
   }));
 
   return {
     user: {
       id: user.id,
       email: user.email ?? "",
-      fullName: profile?.full_name ?? "",
-      isPlatformAdmin: profile?.is_platform_admin ?? false,
+      fullName: ctx.full_name ?? "",
+      isPlatformAdmin: ctx.is_platform_admin ?? false,
     },
     hotels,
   };

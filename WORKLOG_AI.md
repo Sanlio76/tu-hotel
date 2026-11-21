@@ -1604,3 +1604,32 @@ redirect al calendario en dev.
 
 **Nota:** el "bucle de navegación en dev" que se había atribuido a Turbopack era en realidad este
 bucle de recompilación por el log. Dev funciona correctamente sin la redirección indebida.
+
+---
+
+## 2026-11-21 · Optimización — Contexto de sesión en una sola llamada
+
+**Objetivo:** reducir el tiempo de render, que venía de las múltiples idas y vueltas a Supabase.
+
+### Hecho
+
+- Migración `0036_session_context.sql`: función `get_session_context()` que devuelve perfil +
+  membresías + hoteles + permisos del usuario en **una sola llamada** (antes eran 3 consultas:
+  `profiles` + `memberships` + `role_permissions`).
+- `getSession` ahora hace **2 llamadas** (getUser + RPC) en vez de 4.
+
+### Medición (application-code, páginas autenticadas)
+
+| | Antes | Después |
+|---|---|---|
+| application-code | ~1,2–1,4 s | ~0,45–0,77 s |
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run db:migrate` | aplicada `0036` |
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm test` | 123 |
+| `npm run test:e2e` | 5/5 |
+| `npm run verify:staging` | 45/45 |
