@@ -1258,3 +1258,32 @@ Tarea 7.4 · QR de check-in por reserva.
 ### Próximo paso
 
 Tarea 7.5 · Verificación de aceptación y cierre de la Etapa 7.
+
+---
+
+## 2026-11-21 · Etapa 7 · Tarea 7.5 — Verificación de aceptación y cierre
+
+**Objetivo:** evidencia final de la Etapa 7 contra staging y cierre.
+
+### Hecho
+
+- `scripts/verify-staging.ts` ampliado con 4 comprobaciones de la Etapa 7: ocupación, ingresos,
+  tarifa media y feed iCal de bloqueos.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run verify:staging` | **42/42 comprobaciones correctas** |
+
+### Cierre de la Etapa 7
+
+El hotel ya ve reportes (ocupación, ingresos, llegadas/salidas, ADR) con export CSV/PDF, exporta sus
+reservas a iCal, publica un feed de disponibilidad y genera QR de check-in.
+
+- Migraciones `0031`–`0032` aplicadas en staging.
+- `npm test` = 114 pruebas · `verify:staging` = 42/42 · typecheck/lint/build sin errores.
+
+### Próximo paso
+
+Etapa 8 · Piloto y producción (requiere autorización explícita).

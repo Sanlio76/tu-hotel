@@ -714,6 +714,47 @@ async function main() {
       );
     }
 
+    // ---- Etapa 7 · Reportes e iCal ----
+    const occ = await duenia.rpc("occupancy_report", {
+      p_hotel_id: giraldilla.id,
+      p_from: "2027-01-01",
+      p_to: "2027-01-07",
+    });
+    record(
+      "Etapa 7 · ocupación",
+      !occ.error && Array.isArray(occ.data),
+      occ.error ? occ.error.message : `${(occ.data ?? []).length} días`,
+    );
+
+    const rev = await duenia.rpc("revenue_report", {
+      p_hotel_id: giraldilla.id,
+      p_from: "2027-01-01",
+      p_to: "2027-01-07",
+    });
+    record(
+      "Etapa 7 · ingresos",
+      !rev.error,
+      rev.error ? rev.error.message : "calculados",
+    );
+
+    const adr = await duenia.rpc("adr_report", {
+      p_hotel_id: giraldilla.id,
+      p_from: "2027-01-01",
+      p_to: "2027-01-07",
+    });
+    record(
+      "Etapa 7 · tarifa media",
+      !adr.error,
+      adr.error ? adr.error.message : "calculada",
+    );
+
+    const blocks = await anon.rpc("hotel_blocks", { p_hotel_id: giraldilla.id });
+    record(
+      "Etapa 7 · feed iCal (bloqueos)",
+      !blocks.error,
+      blocks.error ? blocks.error.message : "funciona",
+    );
+
     // ---- Resumen ----
     const failed = results.filter((result) => !result.ok);
     console.log(

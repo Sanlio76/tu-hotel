@@ -143,7 +143,7 @@ Tareas: 7.1 funciones SQL · 7.2 pantalla + export · 7.3 iCal · 7.4 QR · 7.5 
 | 7.2 | Pantalla de reportes + export CSV/PDF | P0 | Ver y descargar en CSV y PDF | **Hecho y verificado** |
 | 7.3 | iCal: exportar reservas + feed de disponibilidad | P1 | Descargar `.ics` de reservas y suscribirse a disponibilidad | **Hecho y verificado** |
 | 7.4 | QR de check-in por reserva | P1 | Generar y mostrar el QR | **Hecho y verificado** |
-| 7.5 | Verificación de aceptación | P0 | `verify:staging` ampliado en verde | Pendiente |
+| 7.5 | Verificación de aceptación | P0 | `verify:staging` ampliado en verde | **Hecho: 42/42 comprobaciones** |
 
 ## Etapas posteriores
 
