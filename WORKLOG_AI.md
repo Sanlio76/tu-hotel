@@ -85,14 +85,31 @@ Evidencia de aislamiento: el usuario del hotel A no ve el hotel B, no ve sus mem
 inventario, no puede insertar una membresía en B (`42501`) y no puede modificar B (0 filas).
 La auditoría no se puede borrar ni con el propietario de la tabla (`23001`).
 
+### Staging verificado (21/11/2026)
+
+Proyecto Supabase creado por el responsable (plan gratuito, datos ficticios).
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run env:check` | 4/4 valores correctos |
+| `npm run db:migrate` | 7 migraciones aplicadas |
+| `npm run seed:demo` | 2 hoteles y 6 usuarios ficticios |
+| `npm run verify:staging` | **7/7 comprobaciones correctas** |
+| `/api/health` | `env: staging`, `supabaseConfigured: true` |
+| `/login` | HTTP 200, sin aviso de configuración |
+
+Aislamiento verificado por la **API real** (PostgREST + RLS), no por SQL directo:
+la dueña de La Giraldilla ve 1 hotel, no ve membresías del otro hotel y no puede crear hoteles;
+el dueño del segundo hotel ve solo el suyo; el ADMIN global ve ambos; recepción no puede
+administrar usuarios y la dueña sí.
+
 ### Pendiente
 
-- **Staging bloqueado**: crear el proyecto de Supabase requiere cuenta y autorización del responsable.
-  Pasos exactos en `docs/04_ENTORNOS_Y_STAGING.md`.
 - Monitoreo de errores (tarea 1.10): no se conectó ningún proveedor externo.
 - Primera ejecución del pipeline de CI: requiere repositorio remoto (GitHub), aún no autorizado.
-- Baja inmediata de sesiones: implementada a nivel de esquema, falta probarla contra Supabase.
+- 2FA para administradores: pendiente de activar en Supabase Auth.
+- Baja inmediata de sesiones: falta verificar el flujo real de desactivación.
 
 ### Próximo paso
 
-Autorizar staging y avanzar a la Etapa 2 · Núcleo de reservas.
+Etapa 2 · Núcleo de reservas.

@@ -6,11 +6,11 @@
 |---|---|---|
 | Local (código) | **Operativo** | Nada: `npm install` + `npm run dev` |
 | Local (base de datos) | **Operativo para pruebas** | PostgreSQL efímero automático en `npm test` |
-| Staging | **Bloqueado** | Crear el proyecto de Supabase (requiere cuenta y autorización del responsable) |
+| Staging | **Operativo** | Proyecto Supabase con datos ficticios, verificado el 21/11/2026 |
 | Producción | Fuera de alcance | Etapa 8 |
 
-El bloqueo de staging no es técnico: crear el proyecto implica abrir una cuenta en un proveedor
-externo. Según las reglas del proyecto, eso requiere autorización explícita.
+Proyecto de staging: `seyzewovacqbgiowpdkh.supabase.co` (plan gratuito, región São Paulo).
+Las credenciales viven solo en `.env.local`.
 
 ---
 
@@ -45,26 +45,33 @@ igual que Supabase y aplica las migraciones reales.
 ## Crear staging (requiere autorización)
 
 1. Crear un proyecto **gratuito** en Supabase, región **South America (São Paulo)**.
-2. En *Project Settings → API*, copiar:
+2. Abrir el proyecto y usar el botón **Connect** (arriba a la derecha del dashboard):
    - `Project URL` → `NEXT_PUBLIC_SUPABASE_URL`
-   - `anon public` → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-   - `service_role` → `SUPABASE_SERVICE_ROLE_KEY` (solo servidor)
-3. Copiar `.env.example` a `.env.local` y completar los tres valores.
-4. En *Project Settings → Database*, copiar la cadena de conexión (URI) con la contraseña.
-5. Aplicar el esquema:
+   - `Publishable key` (`sb_publishable_...`) o la `anon` legacy → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+3. En **Project Settings → API Keys**, revelar la **secret key** (`sb_secret_...`) o la
+   `service_role` legacy → `SUPABASE_SERVICE_ROLE_KEY` (solo servidor).
+4. En **Connect → Session pooler**, copiar la URI y reemplazar `[YOUR-PASSWORD]`:
+   - Es IPv4 y funciona en el plan gratuito. La conexión *Direct* es solo IPv6 y puede fallar.
+   - Si no tenés la contraseña: **Connect → Reset database password**.
+5. Verificar el archivo sin exponer valores:
 
    ```powershell
-   $env:DATABASE_URL="postgresql://postgres:...@...:5432/postgres"
+   npm run env:check
+   ```
+
+6. Aplicar el esquema:
+
+   ```powershell
    npm run db:migrate
    ```
 
-6. Cargar datos ficticios:
+7. Cargar datos ficticios:
 
    ```powershell
    npm run seed:demo
    ```
 
-7. Entrar con `duenia.demo@lagiraldilla.local` / `Demo1234!`.
+8. Entrar con `duenia.demo@lagiraldilla.local` / `Demo1234!`.
 
 ### Usuarios ficticios
 
@@ -100,4 +107,4 @@ Contraseña de todos: `Demo1234!`. **Nunca** usar estas credenciales en producci
 | Baja inmediata de sesiones | `auth.admin.signOut` / `deleteUser` (pendiente de probar en staging) |
 | Auditoría inmutable | Triggers + prueba de `DELETE` bloqueado |
 | Sin secretos en el repo | `.gitignore`, `.env.example` vacío, revisión manual |
-| Staging con datos ficticios | **Pendiente**: requiere crear el proyecto |
+| Staging con datos ficticios | **Verificado**: `npm run verify:staging` → 7/7 |

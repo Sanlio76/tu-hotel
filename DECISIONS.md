@@ -24,6 +24,8 @@ Estados posibles: `Confirmada` (responsable del proyecto) · `Confirmada (plan)`
 | D-014 | 2026-11-21 | Un rol por membresía en la Etapa 1. Multi-rol se evalúa si el hotel lo necesita. | Confirmada | Responsable | Modelo de permisos |
 | D-015 | 2026-11-21 | La auditoría es inmutable por trigger: ni el propietario de la tabla puede borrarla. | Confirmada | Responsable | Operaciones sensibles |
 | D-016 | 2026-11-21 | Los hoteles no se borran físicamente: `audit_log` los referencia con `ON DELETE RESTRICT`; se suspenden. | Confirmada | Responsable | Ciclo de vida de hoteles |
+| D-017 | 2026-11-21 | Staging creado en Supabase (plan gratuito, región São Paulo) con datos ficticios y credenciales solo en `.env.local`. | Confirmada | Responsable | Entorno de validación de todas las etapas |
+| D-018 | 2026-11-21 | Se usan las claves nuevas de Supabase (`sb_publishable_` / `sb_secret_`) cuando el panel las ofrece; las legacy siguen soportadas. | Confirmada | Responsable | Configuración de entornos |
 
 ## Propuestas pendientes de aprobación
 

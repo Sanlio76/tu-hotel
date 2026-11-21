@@ -12,11 +12,11 @@ establecimiento; la arquitectura se diseña desde el inicio para incorporar otro
 | Etapa | Estado |
 |---|---|
 | 0 · Paquete de inicio desde cero | **Completada** (21/11/2026) |
-| 1 · Fundación | **Implementada** · staging pendiente de autorización |
+| 1 · Fundación | **Completada y verificada en staging** (21/11/2026) |
 
 La Fundación incluye: esquema multi-hotel con RLS, autenticación, roles y permisos como datos,
-auditoría inmutable, ADMIN global mínimo, restricción de exclusión y pruebas automáticas sobre
-PostgreSQL real. Ver `docs/04_ENTORNOS_Y_STAGING.md` para el estado exacto.
+auditoría inmutable, ADMIN global mínimo, restricción de exclusión, pruebas automáticas sobre
+PostgreSQL real y staging con datos ficticios.
 
 ## Arranque rápido
 

@@ -24,7 +24,7 @@ inventario, vence sola y libera la habitación.
 | 1.5 | Autenticación: usuarios individuales, sesiones, baja inmediata, 2FA para administradores | P0 | Desactivar un usuario cierra sus sesiones al instante | Hecho (2FA pendiente de configurar en Supabase) |
 | 1.6 | ADMIN global mínimo | P0 | Crear, suspender y reactivar un hotel ficticio; activar módulos; usuarios globales | Hecho (activación de módulos pendiente) |
 | 1.7 | Auditoría de acciones sensibles | P0 | Toda acción sensible deja registro inmutable con actor, fecha y detalle | Hecho y verificado |
-| 1.8 | Staging con datos ficticios (seed) y servicios externos apagados | P0 | URL protegida, datos 100 % ficticios, sin envíos ni pagos | **Bloqueado**: requiere crear el proyecto Supabase |
+| 1.8 | Staging con datos ficticios (seed) y servicios externos apagados | P0 | URL protegida, datos 100 % ficticios, sin envíos ni pagos | Hecho y verificado |
 | 1.9 | CI: lint + typecheck + tests | P1 | Pipeline verde obligatorio para integrar | Hecho (sin primera ejecución remota) |
 | 1.10 | Monitoreo de errores y logs | P1 | Error de prueba genera alerta visible | Pendiente: no se conectó proveedor externo |
 | 1.11 | Documentación: arquitectura, modelo de datos, matriz de permisos inicial | P1 | Documentos en repo; matriz marcada como "a validar con el hotel" | Hecho |
