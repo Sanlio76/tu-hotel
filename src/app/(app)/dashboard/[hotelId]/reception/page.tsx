@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { requirePermission } from "@/lib/auth/session";
 import { can } from "@/lib/permissions";
+import { qrDataURL } from "@/lib/qr";
 import { createClient } from "@/lib/supabase/server";
 import { pesos } from "@/lib/website";
 
@@ -74,6 +75,13 @@ export default async function ReceptionPage({
   );
   const inHouse = bookings.filter((b) => b.status === "checked_in");
 
+  const arrivalQRs = new Map<string, string>();
+  await Promise.all(
+    arrivals.map(async (booking) => {
+      arrivalQRs.set(booking.id, await qrDataURL(booking.code));
+    }),
+  );
+
   return (
     <div className="space-y-8">
       <header className="space-y-1">
@@ -121,7 +129,17 @@ export default async function ReceptionPage({
                       {booking.booking_rooms.map((line) => line.rooms?.code ?? "?").join(", ")}
                     </p>
                   </div>
-                  <p className="text-sm font-medium">{pesos(booking.total_cents)}</p>
+                  <div className="flex items-center gap-3">
+                    <p className="text-sm font-medium">{pesos(booking.total_cents)}</p>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={arrivalQRs.get(booking.id)}
+                      alt={`QR ${booking.code}`}
+                      width={64}
+                      height={64}
+                      title="QR de check-in"
+                    />
+                  </div>
                 </div>
 
                 {canOperate && (

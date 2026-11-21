@@ -1237,3 +1237,24 @@ Tarea 7.3 · iCal (exportar reservas a `.ics` + feed de disponibilidad).
 ### Próximo paso
 
 Tarea 7.4 · QR de check-in por reserva.
+
+---
+
+## 2026-11-21 · Etapa 7 · Tarea 7.4 — QR de check-in
+
+**Objetivo:** generar un código QR por reserva en recepción.
+
+### Hecho
+
+- `src/lib/qr.ts`: `qrDataURL` (genera un QR PNG con `qrcode`).
+- Recepción: cada llegada muestra su **QR de check-in** (codifica el código de la reserva).
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run typecheck` / `lint` / `build` | sin errores |
+
+### Próximo paso
+
+Tarea 7.5 · Verificación de aceptación y cierre de la Etapa 7.
