@@ -1680,3 +1680,17 @@ guías de alineación.
 |---|---|
 | `npm run typecheck` / `lint` / `build` | sin errores |
 | `npm run test:e2e` | 5/5 |
+
+---
+
+## 2026-11-21 · Editor: orden de capas y snap a rejilla
+
+- **Orden de capas**: botones ▲ (traer adelante) y ▼ (enviar atrás) para el objeto seleccionado.
+- **Snap a rejilla**: toggle "Rejilla" (20 px) que ajusta la posición al arrastrar.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm run test:e2e` | 5/5 |
