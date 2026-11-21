@@ -1633,3 +1633,29 @@ bucle de recompilación por el log. Dev funciona correctamente sin la redirecci�
 | `npm test` | 123 |
 | `npm run test:e2e` | 5/5 |
 | `npm run verify:staging` | 45/45 |
+
+---
+
+## 2026-11-21 · Editor de lienzo libre (tipo Illustrator)
+
+**Objetivo:** que el sitio web se pueda diseñar en un lienzo con objetos posicionables, reglas y
+guías de alineación.
+
+### Hecho (primera versión)
+
+- Nuevo bloque **"Lienzo"** en el editor del sitio (`canvas-editor.tsx`), que convive con los bloques
+  funcionales (habitaciones/reserva, contacto).
+- Lienzo con **reglas** (superior e izquierda, en píxeles), fondo y rejilla.
+- **Objetos**: texto e imagen, posicionados libremente.
+- **Arrastrar para mover** con **guías de alineación** (se alinea a bordes/centros de otros objetos
+  y al centro del lienzo, con línea roja al encajar).
+- **Editar texto**: tamaño, color, negrita, alineación (doble clic para editar el contenido).
+- Render responsive en la web pública (posiciones en % y tipografía en `cqw`).
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm run test:e2e` | 5/5 |
+| Smoke | agregar lienzo + texto → aparece el objeto ✓ |
