@@ -636,3 +636,35 @@ sin envíos reales y aislado por hotel.
 ### Próximo paso
 
 Etapa 4 · Editor visual fase 1 (contenido del sitio editable desde el panel).
+
+---
+
+## 2026-11-21 · Etapa 4 · Tarea 4.1 — Modelo de contenido + migración + RLS
+
+**Objetivo:** base de datos del editor: contenido con borrador y versión publicada, migración del
+contenido actual y lectura anónima segura.
+
+### Hecho
+
+- Migración `0024_website_content.sql`: tabla `website_content` (una fila por hotel, con `published`
+  y `draft` jsonb), migración del contenido existente desde `hotels.settings->'website'`, y RLS:
+  - `authenticated` con `website.view` lee; con `website.edit` edita el borrador.
+  - `anon` lee **solo la columna `published`** (grant a nivel de columna) de hoteles publicados y
+    activos; no puede leer `draft`.
+  - Revocación explícita de `anon` (lección de `0020`).
+- Pruebas `tests/db/website_content.test.ts`: admin edita el borrador, recepción no, anon lee
+  published y no draft (`42501`), anon no lee contenido de hotel no publicado, aislamiento entre
+  hoteles.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm test` | 11 archivos, **88 pruebas**, 0 fallos |
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm run db:migrate` (staging) | aplicada `0024` |
+| Smoke en staging | migración de datos ✓, anon lee published ✓, anon no lee draft ✓ |
+
+### Próximo paso
+
+Tarea 4.2 · Storage (bucket + políticas de subida de imágenes).
