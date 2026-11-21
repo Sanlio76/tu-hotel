@@ -1476,3 +1476,25 @@ llamada a nivel de aplicación y requiere una pantalla de gestión de personal (
 |---|---|
 | `npm run typecheck` / `lint` / `build` | sin errores |
 | `npm run test:e2e` | 5/5 |
+
+---
+
+## 2026-11-21 · UX/UI — Rediseño estilo Odoo
+
+**Objetivo:** que los módulos se vean de inmediato y un layout de administración más moderno.
+
+### Hecho
+
+- **Barra superior** fija (verde laguna oscuro) con marca, selector de establecimiento, campana de
+  notificaciones, administración global y salir.
+- **Menú lateral** claro, con módulos **agrupados** (Operación / Servicios / Gestión) e **íconos
+  de color** (estilo ERP/Odoo), estado activo y permiso (`can`).
+- Al entrar con un solo establecimiento, se redirige directo al calendario → los módulos se ven de una.
+- E2E actualizado.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm run test:e2e` | 5/5 |
