@@ -909,3 +909,23 @@ de un bloque para reordenarlo).
 ### Próximo paso
 
 Tarea 5.4 · Bloques (hero, texto, servicios, galería, contacto, habitaciones) — edición y renderizado.
+
+---
+
+## 2026-11-21 · Etapa 5 · Tareas 5.4 y 5.6 — Bloques (cubierto) y vista previa responsive
+
+**5.4 · Bloques:** ya quedó cubierta en la 5.1 — los 6 tipos de bloque (portada, texto, servicios,
+galería, contacto, habitaciones) se editan y renderizan desde entonces.
+
+**5.6 · Vista previa responsive:** se agregó un alternador **Escritorio / Celular** en la vista
+previa del editor; en modo celular la vista previa se limita a un ancho de teléfono (390 px).
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run typecheck` / `lint` / `build` | sin errores |
+
+### Próximo paso
+
+Tarea 5.5 · Idiomas ES/EN + selector (la parte más grande que quedó).

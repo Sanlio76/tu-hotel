@@ -133,6 +133,7 @@ export function WebsiteEditor({
   const [hasChanges, setHasChanges] = useState(initialHasChanges);
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [viewport, setViewport] = useState<"desktop" | "mobile">("desktop");
 
   function setBlocks(blocks: Block[]) {
     setDraft((d) => ({ ...d, blocks }));
@@ -363,23 +364,52 @@ export function WebsiteEditor({
 
       {/* ---- Vista previa ---- */}
       <div className="overflow-hidden rounded-xl border border-stone-200 bg-white">
-        <div className="border-b border-stone-200 bg-stone-50 px-4 py-2 text-xs font-medium uppercase text-stone-500">
-          Vista previa
+        <div className="flex items-center justify-between border-b border-stone-200 bg-stone-50 px-4 py-2">
+          <span className="text-xs font-medium uppercase text-stone-500">
+            Vista previa
+          </span>
+          <div className="flex gap-1">
+            <button
+              type="button"
+              onClick={() => setViewport("desktop")}
+              className={`rounded px-2.5 py-1 text-xs font-medium ${
+                viewport === "desktop"
+                  ? "bg-stone-900 text-white"
+                  : "text-stone-600 hover:bg-stone-200"
+              }`}
+            >
+              Escritorio
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewport("mobile")}
+              className={`rounded px-2.5 py-1 text-xs font-medium ${
+                viewport === "mobile"
+                  ? "bg-stone-900 text-white"
+                  : "text-stone-600 hover:bg-stone-200"
+              }`}
+            >
+              Celular
+            </button>
+          </div>
         </div>
-        <div
-          className="space-y-6 p-5"
-          style={{
-            backgroundColor: draft.theme.background,
-            color: draft.theme.text,
-            fontFamily:
-              draft.theme.font === "serif"
-                ? 'Georgia, "Times New Roman", serif'
-                : undefined,
-          }}
-        >
-          {draft.blocks.map((block, i) => (
-            <BlockPreview key={i} block={block} hotelName={hotelName} />
-          ))}
+
+        <div className={viewport === "mobile" ? "mx-auto max-w-[390px]" : ""}>
+          <div
+            className="space-y-6 p-5"
+            style={{
+              backgroundColor: draft.theme.background,
+              color: draft.theme.text,
+              fontFamily:
+                draft.theme.font === "serif"
+                  ? 'Georgia, "Times New Roman", serif'
+                  : undefined,
+            }}
+          >
+            {draft.blocks.map((block, i) => (
+              <BlockPreview key={i} block={block} hotelName={hotelName} />
+            ))}
+          </div>
         </div>
       </div>
     </div>
