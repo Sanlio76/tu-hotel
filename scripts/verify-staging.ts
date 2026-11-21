@@ -471,6 +471,69 @@ async function main() {
       );
     }
 
+    // ---- Etapa 4 · Editor ----
+    const { data: origContent } = await admin
+      .from("website_content")
+      .select("published")
+      .eq("hotel_id", giraldilla.id)
+      .single();
+    const origPublished = origContent?.published ?? {};
+
+    const newDraft = {
+      tagline: "QA Etapa 4",
+      description: "Contenido de prueba",
+      contact: {},
+      services: [],
+      gallery: [],
+    };
+
+    const editDraft = await duenia
+      .from("website_content")
+      .update({ draft: newDraft })
+      .eq("hotel_id", giraldilla.id);
+    record(
+      "Etapa 4 · editar borrador",
+      !editDraft.error,
+      editDraft.error ? editDraft.error.message : "borrador editado",
+    );
+
+    const publish = await duenia.rpc("publish_website_content", {
+      p_hotel_id: giraldilla.id,
+    });
+    record(
+      "Etapa 4 · publicar",
+      !publish.error,
+      publish.error ? publish.error.message : "publicado",
+    );
+
+    const { data: anonContent } = await anon
+      .from("website_content")
+      .select("published")
+      .eq("hotel_id", giraldilla.id)
+      .single();
+    const anonTagline = (anonContent?.published as { tagline?: string } | null)
+      ?.tagline;
+    record(
+      "Etapa 4 · anon lee lo publicado",
+      anonTagline === "QA Etapa 4",
+      `tagline publicado: ${anonTagline ?? "—"}`,
+    );
+
+    const recPublish = await recepcion.rpc("publish_website_content", {
+      p_hotel_id: giraldilla.id,
+    });
+    record(
+      "Etapa 4 · recepción no publica",
+      Boolean(recPublish.error),
+      recPublish.error ? "rechazado" : "¡recepción pudo publicar!",
+    );
+
+    // Restaurar el contenido publicado original.
+    await admin
+      .from("website_content")
+      .update({ published: origPublished, draft: origPublished })
+      .eq("hotel_id", giraldilla.id);
+
     // ---- Resumen ----
     const failed = results.filter((result) => !result.ok);
     console.log(

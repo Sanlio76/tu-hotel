@@ -791,3 +791,33 @@ del sitio.
 ### Próximo paso
 
 Tarea 4.6 · Verificación de aceptación y cierre de la Etapa 4.
+
+---
+
+## 2026-11-21 · Etapa 4 · Tarea 4.6 — Verificación de aceptación y cierre
+
+**Objetivo:** evidencia final de la Etapa 4 contra staging y cierre.
+
+### Hecho
+
+- `scripts/verify-staging.ts` ampliado con 4 comprobaciones del editor: editar borrador, publicar,
+  anon lee lo publicado y recepción no publica. Restaura el contenido publicado al final.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run verify:staging` | **29/29 comprobaciones correctas** |
+
+### Cierre de la Etapa 4
+
+El hotel ya edita el contenido de su sitio desde el panel (textos, servicios y galería) con vista
+previa en vivo, guarda borrador, publica y controla la visibilidad, con subida de imágenes a Storage
+y aislamiento por hotel.
+
+- Migraciones `0024`–`0025` aplicadas en staging.
+- `npm test` = 91 pruebas · `verify:staging` = 29/29 · typecheck/lint/build sin errores.
+
+### Próximo paso
+
+Etapa 5 · Editor visual fase 2 (Estudio ADMIN): plantillas, drag & drop y vista previa avanzada.
