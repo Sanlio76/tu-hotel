@@ -148,7 +148,7 @@ Tareas: 7.1 funciones SQL · 7.2 pantalla + export · 7.3 iCal · 7.4 QR · 7.5 
 ## Etapas posteriores
 
 8 · Piloto y producción · Transversal · Channel Manager y agenda turística (sujetos a autorización y
-presupuesto).
+presupuesto). **Plan redactado** en `docs/12_PLAN_ETAPA_8_PILOTO.md` (borrador, sin ejecutar).
 
 Pendiente P-06 (pantalla de configuración de reglas de estadía) **resuelto el 21/11/2026**
 (migración `0033`, pantalla `/dashboard/[hotelId]/settings`). Pendiente P-07 (antiabuso por IP)

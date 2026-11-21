@@ -1520,3 +1520,12 @@ llamada a nivel de aplicación y requiere una pantalla de gestión de personal (
 | `npm test` | 123 |
 | `npm run test:e2e` | 5/5 |
 | Smoke integral (`scripts/mfa-smoke.ts`) | enrolar ✓ · verificar ✓ · login → `/mfa` ✓ · desafío ✓ · alta/baja de usuario temporal ✓ |
+
+---
+
+## 2026-11-21 · Etapa 8 — Plan de piloto y producción (borrador)
+
+- Redactado `docs/12_PLAN_ETAPA_8_PILOTO.md`: decisiones pendientes, tareas con criterios de
+  aceptación, transversales y riesgos. **Sin ejecutar nada** (producción, pagos y envíos reales
+  siguen requiriendo autorización explícita).
+- Actualizado `BACKLOG.md` con la referencia al plan.

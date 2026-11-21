@@ -1,0 +1,89 @@
+# Plan de la Etapa 8 · Piloto y producción
+
+Fecha: **21/11/2026** · Estado: **BORRADOR — requiere autorización explícita del responsable antes de ejecutar nada.**
+
+---
+
+## 1. Objetivo
+
+Pasar de un **staging verificado con datos ficticios** a un **piloto real** y, luego, a **producción**,
+manteniendo el aislamiento por hotel, la inmutabilidad de los movimientos económicos y la auditoría.
+
+## 2. Qué NO se hace sin autorización
+
+Siguiendo las reglas del proyecto, **nada de esto se ejecuta** hasta que el responsable lo autorice
+por escrito, tarea por tarea:
+
+- Publicar el sitio o desplegar a producción.
+- Activar pagos reales.
+- Enviar email / WhatsApp reales.
+- Conectar cualquier integración externa (pasarela, SMTP, monitoreo, CI remoto).
+- Usar datos reales de huéspedes.
+- Contratar o comprar servicios.
+
+## 3. Decisiones que hay que cerrar antes de arrancar
+
+| # | Decisión | Estado | Opciones / nota |
+|---|---|---|---|
+| D-08-01 | Pasarela de pagos | abierta | Mercado Pago u otra; requiere cuenta y credenciales |
+| D-08-02 | Envío de notificaciones | abierta | Proveedor email (SMTP/SendGrid) y/o WhatsApp Business |
+| D-08-03 | Dominio y hosting | abierta | Dominio propio + plataforma de despliegue (p. ej. Vercel) |
+| D-08-04 | Entorno productivo Supabase | abierta | Proyecto separado de staging, plan pago si corresponde |
+| D-08-05 | Migración de datos existentes | abierta | Si el sistema anterior tiene datos a migrar |
+| D-08-06 | Monitoreo de errores | abierta | Sentry u otro; requiere cuenta |
+| D-08-07 | CI remoto | abierta | Repositorio GitHub (hoy sin remoto) |
+| D-08-08 | Precio mensual del servicio | abierta | Definir modelo (por hotel / por habitación / fijo) |
+| D-08-09 | Contrato, términos y capacitación | abierta | Documentación legal + onboarding |
+
+## 4. Tareas (con criterios de aceptación)
+
+### 8.1 · Entorno productivo
+- Crear proyecto Supabase de producción (separado de staging).
+- Aplicar migraciones `0001`–`0035` + habilitar `pg_cron` (`scripts/pg-cron-setup.sql`).
+- Desplegar la app en producción con secretos en el gestor de secretos del proveedor.
+- **Criterio**: producción arranca, `/api/health` responde, RLS y aislamiento activos.
+
+### 8.2 · Dominio y SSL
+- Configurar dominio propio por hotel + HTTPS.
+- **Criterio**: el sitio público responde en el dominio con certificado válido.
+
+### 8.3 · Pagos reales
+- Integrar la pasarela aprobada; los movimientos siguen inmutables en centavos + moneda.
+- **Criterio**: un cobro real queda registrado, no se puede editar/borrar, y el saldo es correcto.
+
+### 8.4 · Notificaciones reales
+- Conectar el proveedor aprobado (email y/o WhatsApp) con autenticación de dominio.
+- **Criterio**: una solicitud de reserva dispara un envío real al establecimiento.
+
+### 8.5 · Migración de datos (si aplica)
+- Definir mapeo desde el sistema anterior, validar con datos reales en un entorno de prueba.
+- **Criterio**: datos migrados, verificados y con auditoría del proceso.
+
+### 8.6 · Seguridad en producción
+- 2FA para administradores (ya implementado), revisar políticas de contraseña y recuperación.
+- **Criterio**: un admin sin 2FA no entra; la baja de un usuario revoca el acceso al instante.
+
+### 8.7 · Monitoreo y CI
+- Conectar monitoreo de errores y activar el pipeline de CI en remoto.
+- **Criterio**: un error de prueba genera una alerta; el CI corre lint/typecheck/tests/build.
+
+### 8.8 · Capacitación y entrega
+- Manual de uso, alta de establecimientos reales y handoff.
+- **Criterio**: el personal del hotel opera el sistema sin asistencia del desarrollo.
+
+## 5. Transversales (sujetos a autorización y presupuesto)
+
+- **Channel Manager**: sincronizar inventario con OTA (Booking, Airbnb, etc.).
+- **Agenda turística**: sección de actividades/agenda en la web pública.
+
+## 6. Riesgos a tener en cuenta
+
+- **Dinero real**: cualquier fallo en pagos es crítico; exige pruebas exhaustivas antes de activar.
+- **Datos personales**: al usar datos reales aplican obligaciones legales (protección de datos).
+- **Municipalidad / registro de huéspedes**: pendiente de definición (ver `ASSUMPTIONS.md`).
+- **Facturación fiscal y moneda/inflación**: pendientes de cerrar con un contador.
+
+## 7. Siguiente paso
+
+Confirmar las decisiones de la sección 3 con el responsable. Cada tarea de la sección 4 se ejecuta
+**una por vez**, con autorización previa y evidencia de aceptación, igual que las etapas anteriores.
