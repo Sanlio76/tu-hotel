@@ -43,10 +43,10 @@ export type PublicCategory = {
 };
 
 export const DEFAULT_THEME: Theme = {
-  primary: "#0f766e",
-  accent: "#d97706",
-  background: "#fafaf9",
-  text: "#1c1917",
+  primary: "#134e48",
+  accent: "#b98a2e",
+  background: "#f8f4eb",
+  text: "#22302c",
   font: "sans",
 };
 

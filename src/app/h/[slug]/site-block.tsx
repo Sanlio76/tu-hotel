@@ -66,22 +66,27 @@ function Hero({ block, hotelName, lang }: SiteBlockProps) {
           alt={image.alt}
           fill
           priority
-          className="object-cover opacity-40"
+          className="object-cover opacity-45"
           sizes="100vw"
         />
       ) : null}
-      <div className="relative mx-auto flex w-full max-w-5xl flex-col gap-4 px-6 py-24">
-        <h1 className="text-4xl font-semibold tracking-tight">{hotelName}</h1>
+      {image ? (
+        <div className="absolute inset-0 bg-gradient-to-t from-[var(--site-primary)] to-transparent" />
+      ) : null}
+      <div className="relative mx-auto flex w-full max-w-5xl flex-col items-start gap-5 px-6 py-28 sm:py-32">
+        <h1 className="max-w-3xl text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
+          {hotelName}
+        </h1>
         {hero.subtitle ? (
-          <p className="max-w-xl text-lg text-stone-200">{hero.subtitle}</p>
+          <p className="max-w-xl text-lg text-white/90">{hero.subtitle}</p>
         ) : null}
         {hero.body ? (
-          <p className="max-w-xl text-sm text-stone-300">{hero.body}</p>
+          <p className="max-w-xl text-sm text-white/70">{hero.body}</p>
         ) : null}
-        <div>
+        <div className="mt-2">
           <a
             href="#rooms"
-            className="inline-block rounded-lg bg-[var(--site-accent)] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:opacity-90"
+            className="inline-block rounded-lg bg-[var(--site-accent)] px-6 py-3 text-sm font-semibold text-[var(--site-text)] shadow-sm transition-transform hover:-translate-y-0.5 hover:shadow-md"
           >
             {t.verHabitaciones}
           </a>
@@ -133,7 +138,7 @@ function Rooms(props: SiteBlockProps) {
         </label>
         <button
           type="submit"
-          className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-stone-700"
+          className="rounded-lg bg-[var(--site-primary)] px-4 py-2 text-sm font-medium text-white transition-colors hover:opacity-90"
         >
           {t.consultar}
         </button>
@@ -148,7 +153,7 @@ function Rooms(props: SiteBlockProps) {
           {categories.map((category) => {
             const av = availabilityByCategory.get(category.id);
             return (
-              <li key={category.id} className="rounded-xl border border-stone-200 bg-white p-5">
+              <li key={category.id} className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md">
                 <div className="flex items-start justify-between gap-3">
                   <h3 className="text-lg font-medium">{category.name}</h3>
                   <span className="text-lg font-semibold">
@@ -181,7 +186,7 @@ function Rooms(props: SiteBlockProps) {
         </ul>
       )}
 
-      <form action={submitWebBooking} className="mt-8 grid gap-4 rounded-xl border border-stone-200 bg-white p-6 sm:grid-cols-2">
+      <form action={submitWebBooking} className="mt-8 grid gap-4 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm sm:grid-cols-2">
         <h3 className="text-lg font-semibold sm:col-span-2">{t.solicitarReserva}</h3>
         <p className="text-sm text-stone-600 sm:col-span-2">{t.completarFormulario}</p>
         <input type="hidden" name="slug" value={slug} />
@@ -225,7 +230,7 @@ function Rooms(props: SiteBlockProps) {
             <option value="3">3</option>
           </select>
         </label>
-        <button type="submit" className="sm:col-span-2 rounded-lg bg-[var(--site-accent)] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:opacity-90">
+        <button type="submit" className="sm:col-span-2 rounded-lg bg-[var(--site-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--site-text)] transition-transform hover:-translate-y-0.5 hover:shadow-md">
           {t.enviarSolicitud}
         </button>
       </form>
@@ -244,7 +249,7 @@ function Services({ block, lang }: SiteBlockProps) {
         <h2 className="text-2xl font-semibold tracking-tight">{t.servicios}</h2>
         <ul className="mt-6 grid gap-4 sm:grid-cols-2">
           {services.map((service, i) => (
-            <li key={i} className="rounded-xl border border-stone-200 p-5">
+            <li key={i} className="rounded-2xl border border-stone-200 p-5 shadow-sm transition-shadow hover:shadow-md">
               <h3 className="font-medium">{service.title}</h3>
               <p className="mt-1 text-sm text-stone-600">{service.description}</p>
             </li>
@@ -285,19 +290,19 @@ function Contact({ block, lang }: SiteBlockProps) {
         <h2 className="text-2xl font-semibold tracking-tight">{t.contacto}</h2>
         <div className="mt-6 grid gap-4 sm:grid-cols-3">
           {contact.phone ? (
-            <div className="rounded-xl border border-stone-200 p-5">
+            <div className="rounded-2xl border border-stone-200 p-5 shadow-sm">
               <h3 className="text-sm font-semibold uppercase text-stone-500">{t.telefono}</h3>
               <p className="mt-2">{contact.phone}</p>
             </div>
           ) : null}
           {contact.email ? (
-            <div className="rounded-xl border border-stone-200 p-5">
+            <div className="rounded-2xl border border-stone-200 p-5 shadow-sm">
               <h3 className="text-sm font-semibold uppercase text-stone-500">{t.email}</h3>
               <p className="mt-2">{contact.email}</p>
             </div>
           ) : null}
           {contact.address ? (
-            <div className="rounded-xl border border-stone-200 p-5">
+            <div className="rounded-2xl border border-stone-200 p-5 shadow-sm">
               <h3 className="text-sm font-semibold uppercase text-stone-500">Dirección</h3>
               <p className="mt-2">{contact.address}</p>
             </div>

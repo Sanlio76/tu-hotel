@@ -35,9 +35,12 @@ export default async function HotelLayout({
 
   return (
     <div className="flex min-h-dvh flex-col" style={themeStyle}>
-      <header className="border-b border-stone-200 bg-white">
-        <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-6 py-3">
-          <Link href={`/h/${slug}`} className="font-semibold tracking-tight">
+      <header className="sticky top-0 z-10 border-b border-stone-200/70 bg-[var(--site-background)]/90 backdrop-blur">
+        <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-6 py-3.5">
+          <Link
+            href={`/h/${slug}`}
+            className="text-lg font-semibold tracking-tight text-[var(--site-primary)]"
+          >
             {hotel.name}
           </Link>
           <div className="flex items-center gap-3">
@@ -54,7 +57,7 @@ export default async function HotelLayout({
 
       <main className="flex-1">{children}</main>
 
-      <footer className="border-t border-stone-200 px-6 py-4 text-center text-xs text-stone-500">
+      <footer className="border-t border-stone-200/70 bg-[var(--site-background)] px-6 py-6 text-center text-xs text-stone-500">
         {hotel.name} · datos ficticios de demostración
       </footer>
     </div>

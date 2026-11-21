@@ -15,6 +15,11 @@ async function main() {
     .eq("slug", "demo-giraldilla")
     .single();
 
+  if (!hotel) {
+    console.error("No se encontró demo-giraldilla.");
+    process.exit(1);
+  }
+
   // Borra categorías obsoletas (código no perteneciente al seed actual).
   const { data: stale } = await admin
     .from("room_categories")
