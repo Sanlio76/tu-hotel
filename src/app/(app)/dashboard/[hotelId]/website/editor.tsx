@@ -2,10 +2,28 @@
 
 import { useState } from "react";
 
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+
 import { publishContent, saveDraft, setSitePublished } from "./actions";
 
 type Theme = { primary: string; accent: string; background: string; text: string; font: string };
-type Block = { type: string; content: unknown };
+type Block = { type: string; content: unknown; id?: string };
 type Draft = { theme: Theme; blocks: Block[] };
 
 const inputClass =
@@ -21,21 +39,77 @@ const BLOCK_TYPES = [
   { type: "contact", label: "Contacto" },
 ];
 
+function newId(): string {
+  return Math.random().toString(36).slice(2, 9);
+}
+
 function emptyBlock(type: string): Block {
   switch (type) {
     case "hero":
-      return { type, content: { es: { subtitle: "", body: "" } } };
+      return { type, id: newId(), content: { es: { subtitle: "", body: "" } } };
     case "text":
-      return { type, content: { es: { title: "", body: "" } } };
+      return { type, id: newId(), content: { es: { title: "", body: "" } } };
     case "services":
-      return { type, content: { es: [] } };
+      return { type, id: newId(), content: { es: [] } };
     case "gallery":
-      return { type, content: [] };
+      return { type, id: newId(), content: [] };
     case "contact":
-      return { type, content: {} };
+      return { type, id: newId(), content: {} };
     default:
-      return { type, content: {} };
+      return { type, id: newId(), content: {} };
   }
+}
+
+function SortableBlockItem({
+  id,
+  label,
+  onRemove,
+  children,
+}: {
+  id: string;
+  label: string;
+  onRemove: () => void;
+  children: React.ReactNode;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
+    useSortable({ id });
+
+  const style: React.CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+  };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      className="rounded-xl border border-stone-200 bg-white p-4"
+    >
+      <div className="mb-3 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className="cursor-grab touch-none rounded px-1 text-stone-400 hover:text-stone-700"
+            aria-label="Arrastrar"
+            {...attributes}
+            {...listeners}
+          >
+            ⠿
+          </button>
+          <span className="text-sm font-medium">{label}</span>
+        </div>
+        <button
+          type="button"
+          onClick={onRemove}
+          className="rounded border border-stone-300 px-2 py-0.5 text-xs text-red-700 hover:bg-red-50"
+        >
+          ✕
+        </button>
+      </div>
+      {children}
+    </div>
+  );
 }
 
 export function WebsiteEditor({
@@ -51,7 +125,10 @@ export function WebsiteEditor({
   sitePublished: boolean;
   hasChanges: boolean;
 }) {
-  const [draft, setDraft] = useState<Draft>(initialDraft);
+  const [draft, setDraft] = useState<Draft>(() => ({
+    ...initialDraft,
+    blocks: initialDraft.blocks.map((b) => (b.id ? b : { ...b, id: newId() })),
+  }));
   const [sitePublished, setSitePublishedState] = useState(initialSitePublished);
   const [hasChanges, setHasChanges] = useState(initialHasChanges);
   const [message, setMessage] = useState("");
@@ -73,12 +150,20 @@ export function WebsiteEditor({
     setBlocks(blocks);
   }
 
-  function move(i: number, delta: number) {
-    const j = i + delta;
-    if (j < 0 || j >= draft.blocks.length) return;
-    const blocks = [...draft.blocks];
-    [blocks[i], blocks[j]] = [blocks[j], blocks[i]];
-    setBlocks(blocks);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
+  function handleDragEnd(event: DragEndEvent) {
+    const { active, over } = event;
+    if (over && active.id !== over.id) {
+      const oldIndex = draft.blocks.findIndex((b) => b.id === active.id);
+      const newIndex = draft.blocks.findIndex((b) => b.id === over.id);
+      if (oldIndex >= 0 && newIndex >= 0) {
+        setBlocks(arrayMove(draft.blocks, oldIndex, newIndex));
+      }
+    }
   }
 
   function remove(i: number) {
@@ -213,22 +298,36 @@ export function WebsiteEditor({
           </div>
         </div>
 
-        {draft.blocks.map((block, i) => (
-          <div key={i} className="rounded-xl border border-stone-200 bg-white p-4">
-            <div className="mb-3 flex items-center justify-between">
-              <span className="text-sm font-medium">
-                {BLOCK_TYPES.find((bt) => bt.type === block.type)?.label ?? block.type}
-              </span>
-              <div className="flex items-center gap-1">
-                <button type="button" onClick={() => move(i, -1)} className="rounded border border-stone-300 px-2 py-0.5 text-xs hover:bg-stone-100">↑</button>
-                <button type="button" onClick={() => move(i, 1)} className="rounded border border-stone-300 px-2 py-0.5 text-xs hover:bg-stone-100">↓</button>
-                <button type="button" onClick={() => remove(i)} className="rounded border border-stone-300 px-2 py-0.5 text-xs text-red-700 hover:bg-red-50">✕</button>
-              </div>
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragEnd={handleDragEnd}
+        >
+          <SortableContext
+            items={draft.blocks.map((b) => b.id!)}
+            strategy={verticalListSortingStrategy}
+          >
+            <div className="space-y-4">
+              {draft.blocks.map((block, i) => (
+                <SortableBlockItem
+                  key={block.id}
+                  id={block.id!}
+                  label={
+                    BLOCK_TYPES.find((bt) => bt.type === block.type)?.label ??
+                    block.type
+                  }
+                  onRemove={() => remove(i)}
+                >
+                  <BlockEditor
+                    block={block}
+                    onChange={(content) => setBlockContent(i, content)}
+                    onUpload={(file) => handleUpload(file, i)}
+                  />
+                </SortableBlockItem>
+              ))}
             </div>
-
-            <BlockEditor block={block} onChange={(content) => setBlockContent(i, content)} onUpload={(file) => handleUpload(file, i)} />
-          </div>
-        ))}
+          </SortableContext>
+        </DndContext>
 
         {draft.blocks.length === 0 && (
           <p className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">

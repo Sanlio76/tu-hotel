@@ -880,3 +880,32 @@ Tarea 5.2 · Temas con colores libres (variables CSS).
 ### Próximo paso
 
 Tarea 5.3 · Drag & drop de bloques en el editor.
+
+---
+
+## 2026-11-21 · Etapa 5 · Tarea 5.3 — Drag & drop de bloques
+
+**Objetivo:** reordenar los bloques arrastrándolos (en lugar de flechas).
+
+### Hecho
+
+- Dependencia `@dnd-kit/core`, `@dnd-kit/sortable`, `@dnd-kit/utilities`.
+- El editor reordena los bloques con **arrastrar y soltar**: cada bloque tiene un asa (⠿) para
+  arrastrarlo; `DndContext` + `SortableContext` + `arrayMove` reordenan la lista. Se quitaron las
+  flechas ↑↓.
+- Cada bloque recibe un `id` interno para el arrastre (se genera al cargar/agregar; es inofensivo en
+  el jsonb guardado).
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| Ruta pública y editor | `/h/[...]` 200, editor 307 (protegido) |
+
+La interacción de arrastre es del lado del cliente: se puede probar en el panel (arrastrar el asa ⠿
+de un bloque para reordenarlo).
+
+### Próximo paso
+
+Tarea 5.4 · Bloques (hero, texto, servicios, galería, contacto, habitaciones) — edición y renderizado.
