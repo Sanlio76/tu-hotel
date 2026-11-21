@@ -1694,3 +1694,25 @@ guías de alineación.
 |---|---|
 | `npm run typecheck` / `lint` / `build` | sin errores |
 | `npm run test:e2e` | 5/5 |
+
+---
+
+## 2026-11-21 · La web es un único lienzo
+
+**Objetivo:** eliminar los bloques pre-armados; toda la web se diseña en UN lienzo libre, como Illustrator.
+
+### Hecho
+
+- Modelo de contenido: `{ theme, canvas: { width, height, background, objects } }` (antes era
+  `blocks: [...]`).
+- Objetos del lienzo: **texto**, **imagen** y **booking** (el widget de disponibilidad + reserva,
+  que se puede colocar y mover como un objeto más).
+- Editor: un solo lienzo central + propiedades (tema, ancho/alto, fondo); sin lista de bloques.
+- Web pública: renderiza el lienzo (objetos posicionados + widget de reserva).
+- Seed migrado a un lienzo de ejemplo (título, subtítulo, fotos, reserva y contacto).
+- `verify:staging` actualizado al nuevo modelo (45/45).
+
+### Nota
+
+Se quitó el contenido bilingüe ES/EN de los textos del lienzo (cada objeto de texto es de un idioma).
+El widget de reserva sigue traduciéndose por la cookie `lang`.
