@@ -113,3 +113,42 @@ administrar usuarios y la dueña sí.
 ### Próximo paso
 
 Etapa 2 · Núcleo de reservas.
+
+---
+
+## 2026-11-21 · Etapa 2 · Tarea 2.1 — Categorías y habitaciones
+
+**Objetivo:** modelo y CRUD de categorías comerciales y habitaciones físicas, con RLS por hotel.
+
+### Hecho
+
+- Migraciones nuevas:
+  - `0008_room_categories.sql`: categorías con reglas de estadía por categoría (min/max stay,
+    días de ingreso/salida), precio en centavos, baja lógica. RLS: `rooms.view` / `rooms.create` /
+    `rooms.edit`.
+  - `0009_rooms.sql`: habitaciones físicas, `code` único por hotel, `status` con `maintenance`.
+    RLS por hotel, sin DELETE (baja lógica por edición de `status`).
+- Seguimiento de migraciones en `apply-migrations.ts` (tabla `schema_migrations`): el CLI ahora es
+  idempotente y solo aplica las nuevas. Backfill único de 0001–0007 en staging.
+- Pantalla `/dashboard/[hotelId]/rooms` (listado + alta de categoría y habitación + dar de baja),
+  con guard `requirePermission` en servidor. Enlace "Habitaciones →" desde el panel.
+- Pruebas nuevas `tests/db/rooms.test.ts`: unicidad de `code` por hotel, aislamiento entre hoteles,
+  recepción no crea ni da de baja (solo `rooms.view`), no se puede insertar para otro hotel.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm test` | 4 archivos, **33 pruebas**, 0 fallos |
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm run db:migrate` (staging) | aplicadas `0008` y `0009` |
+| Smoke en staging (PostgREST + RLS) | crear categoría ✓, crear habitación ✓, duplicado rechazado ✓, aislamiento ✓, recepción no crea ✓ |
+
+### Decisión del responsable (registrada en DECISIONS.md)
+
+- D-019 a D-024 (huéspedes ahora, check-in/out ahora, reglas por categoría, bloqueos incluidos,
+  vencimiento con pg_cron + respaldo, orígenes de reserva).
+
+### Próximo paso
+
+Tarea 2.2 · Calendario central + bloqueos de disponibilidad.

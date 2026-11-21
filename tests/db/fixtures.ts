@@ -24,7 +24,7 @@ const USERS = {
   platformAdmin: "99999999-9999-4999-8999-999999999999",
 };
 
-async function createHotel(
+export async function createHotel(
   client: Client,
   slug: string,
   name: string,
@@ -55,7 +55,7 @@ async function createHotel(
   return hotelId;
 }
 
-async function addMember(
+export async function addMember(
   client: Client,
   hotelId: string,
   userId: string,

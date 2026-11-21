@@ -46,6 +46,17 @@ Tareas: 2.1 categorías+habitaciones · 2.2 calendario+bloqueos · 2.3 reserva m
 2.4 reserva pendiente con vencimiento · 2.5 reglas de estadía · 2.6 anti-sobreventa · 2.7 trazabilidad ·
 2.8 verificación en staging.
 
+| # | Tarea | Prio | Criterio de cierre | Estado |
+|---|---|---|---|---|
+| 2.1 | Categorías y habitaciones (modelo, RLS, CRUD) | P0 | Crear categoría y habitación; único por hotel; RLS verificado | **Hecho y verificado** |
+| 2.2 | Calendario central + bloqueos | P0 | Ver disponibilidad por día; bloquear habitación; bloqueo choca con reserva | Pendiente |
+| 2.3 | Reserva manual con origen y multi-habitación | P0 | Crear reserva confirmada con N habitaciones; total en centavos correcto | Pendiente |
+| 2.4 | Reserva pendiente con vencimiento | P0 | Crear pendiente, retiene, vence sola y libera | Pendiente |
+| 2.5 | Reglas de estadía (min/max, ingreso/salida) | P1 | La base rechaza una reserva que viola una regla | Pendiente |
+| 2.6 | Anti-sobreventa bajo concurrencia | P0 | Dos reservas superpuestas: una se rechaza | Pendiente |
+| 2.7 | Trazabilidad y transiciones completas | P1 | Toda creación/edición deja registro de auditoría | Pendiente |
+| 2.8 | Verificación de aceptación en staging | P0 | `verify:staging` ampliado en verde | Pendiente |
+
 ## Etapa 3 · Web pública y primera demostración (vista previa)
 
 HOME, habitaciones, servicios, galería, contacto · disponibilidad conectada al inventario central · solicitud de
