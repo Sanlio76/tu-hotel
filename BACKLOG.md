@@ -130,10 +130,17 @@ Tareas: 6.1 pagos · 6.2 recepción (panel hoy + check-in/out con cobro) · 6.3 
 | 6.5 | Huéspedes: ficha ampliada | P1 | Editar documento, notas y preferencias | **Hecho y verificado** |
 | 6.6 | Verificación de aceptación | P0 | `verify:staging` ampliado en verde | **Hecho: 38/38 comprobaciones** |
 
+## Etapa 7 · Reportes, iCal y QR (plan aprobado, ver `docs/10_PLAN_ETAPA_7_REPORTES.md`)
+
+Reportes (ocupación, ingresos, llegadas/salidas, ADR) con export CSV/PDF, iCal (reservas `.ics` +
+feed de disponibilidad) y QR de check-in por reserva.
+
+Tareas: 7.1 funciones SQL · 7.2 pantalla + export · 7.3 iCal · 7.4 QR · 7.5 verificación.
+
 ## Etapas posteriores
 
-7 · Reportes, iCal y QR · 8 · Piloto y producción · Transversal · Channel Manager y agenda turística
-(sujetos a autorización y presupuesto).
+8 · Piloto y producción · Transversal · Channel Manager y agenda turística (sujetos a autorización y
+presupuesto).
 
 ---
 

@@ -51,6 +51,10 @@ Estados posibles: `Confirmada` (responsable del proyecto) · `Confirmada (plan)`
 | D-041 | 2026-11-21 | Etapa 6: limpieza con estado simple limpia/sucia por habitación. | Confirmada | Responsable | Operación diaria |
 | D-042 | 2026-11-21 | Etapa 6: mantenimiento con incidencias (tickets) con estado. | Confirmada | Responsable | Operación diaria |
 | D-043 | 2026-11-21 | Etapa 6: huéspedes con documento + notas + preferencias. | Confirmada | Responsable | Operación diaria |
+| D-044 | 2026-11-21 | Etapa 7: reportes con ocupación, ingresos, llegadas/salidas y tarifa media (ADR). | Confirmada | Responsable | Reportes |
+| D-045 | 2026-11-21 | Etapa 7: exportación de reportes en CSV y PDF (a elección). | Confirmada | Responsable | Reportes |
+| D-046 | 2026-11-21 | Etapa 7: iCal — exportar reservas a `.ics` y feed público de disponibilidad. | Confirmada | Responsable | iCal |
+| D-047 | 2026-11-21 | Etapa 7: QR de check-in por reserva. | Confirmada | Responsable | QR |
 
 ## Propuestas pendientes de aprobación
 
