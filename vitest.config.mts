@@ -12,6 +12,9 @@ export default defineConfig({
     include: ["tests/**/*.test.ts"],
     globalSetup: ["./tests/db/global-setup.ts"],
     pool: "forks",
+    // Los tests de base comparten un único PostgreSQL efímero: correr en serie
+    // evita carreras (flaky) entre archivos.
+    fileParallelism: false,
     hookTimeout: 180_000,
     testTimeout: 60_000,
   },
