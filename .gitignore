@@ -20,10 +20,10 @@ build/
 
 # Logs
 *.log
+*.err
 npm-debug.log*
 pnpm-debug.log*
 yarn-error.log*
-dev.err
 
 # Sistema operativo
 .DS_Store
