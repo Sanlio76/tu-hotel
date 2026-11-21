@@ -491,15 +491,14 @@ async function main() {
       .single();
     const origPublished = origContent?.published ?? {};
 
-    // i18n: el contenido del demo tiene es y en.
-    const origHero = (origPublished as {
-      blocks?: { type: string; content?: Record<string, unknown> }[];
-    }).blocks?.find((b) => b.type === "hero");
-    const heroContent = origHero?.content as Record<string, unknown> | undefined;
+    // El contenido del demo es un lienzo con objetos.
+    const origCanvas = (origPublished as {
+      canvas?: { objects?: unknown[] };
+    }).canvas;
     record(
-      "Etapa 5 · contenido bilingüe (es/en)",
-      Boolean(heroContent?.es && heroContent?.en),
-      "bloque hero con es y en",
+      "Etapa 5 · lienzo con objetos",
+      Boolean(origCanvas?.objects?.length),
+      `${origCanvas?.objects?.length ?? 0} objeto(s)`,
     );
 
     const origTheme = (origPublished as { theme?: { primary?: string } }).theme;
@@ -517,9 +516,25 @@ async function main() {
         text: "#1c1917",
         font: "sans",
       },
-      blocks: [
-        { type: "hero", content: { es: { subtitle: "QA Etapa 5", body: "" } } },
-      ],
+      canvas: {
+        width: 1000,
+        height: 800,
+        background: "#fafaf9",
+        objects: [
+          {
+            id: "qa-text",
+            type: "text",
+            x: 10,
+            y: 10,
+            w: 300,
+            h: 50,
+            text: "QA Etapa 5",
+            fontSize: 24,
+            color: "#123456",
+            align: "left",
+          },
+        ],
+      },
     };
 
     const editDraft = await duenia
@@ -546,16 +561,14 @@ async function main() {
       .select("published")
       .eq("hotel_id", giraldilla.id)
       .single();
-    const pubBlocks = (anonContent?.published as {
-      blocks?: { type: string; content?: { es?: { subtitle?: string } } }[];
-    } | null)?.blocks;
-    const heroSubtitle = pubBlocks
-      ?.find((b) => b.type === "hero")
-      ?.content?.es?.subtitle;
+    const pubCanvas = (anonContent?.published as {
+      canvas?: { objects?: Array<{ text?: string }> };
+    } | null)?.canvas;
+    const hasQa = pubCanvas?.objects?.some((o) => o.text === "QA Etapa 5");
     record(
-      "Etapa 5 · anon lee el bloque publicado",
-      heroSubtitle === "QA Etapa 5",
-      `subtitle: ${heroSubtitle ?? "—"}`,
+      "Etapa 5 · anon lee el lienzo publicado",
+      hasQa === true,
+      hasQa ? "texto QA Etapa 5" : "sin texto QA",
     );
 
     const recPublish = await recepcion.rpc("publish_website_content", {

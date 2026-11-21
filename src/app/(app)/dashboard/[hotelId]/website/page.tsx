@@ -41,14 +41,13 @@ export default async function WebsitePage({
         </p>
         <h1 className="text-2xl font-semibold tracking-tight">Sitio web</h1>
         <p className="text-sm text-stone-600">
-          Editá el contenido y mirá la vista previa en vivo. Guardá el borrador
-          y publicalo cuando esté listo.
+          Diseñá tu sitio en un lienzo libre: agregá textos, imágenes y el widget
+          de reserva, y movelos donde quieras. Guardá el borrador y publicalo.
         </p>
       </header>
 
       <WebsiteEditor
         hotelId={hotelId}
-        hotelName={hotel.hotelName}
         initialDraft={draft}
         sitePublished={sitePublished}
         hasChanges={hasChanges}

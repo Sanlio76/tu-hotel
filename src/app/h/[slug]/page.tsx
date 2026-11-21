@@ -7,7 +7,7 @@ import {
 } from "@/lib/website";
 import { parseLang, type Lang } from "@/lib/translations";
 
-import { SiteBlock } from "./site-block";
+import { SiteCanvas } from "./site-block";
 
 export const instant = false;
 
@@ -40,24 +40,24 @@ export default async function HotelHomePage({
     availability.map((row) => [row.category_id, row]),
   );
 
+  const canvas = hotel.content.canvas;
+
   return (
-    <div>
-      {hotel.content.blocks.map((block, i) => (
-        <SiteBlock
-          key={i}
-          block={block}
-          hotelName={hotel.name}
-          hotelId={hotel.id}
-          slug={slug}
-          lang={lang}
-          categories={categories}
-          availabilityByCategory={availabilityByCategory}
-          checkin={checkin}
-          checkout={checkout}
-          error={error}
-          ok={ok}
-        />
-      ))}
-    </div>
+    <SiteCanvas
+      hotelName={hotel.name}
+      hotelId={hotel.id}
+      slug={slug}
+      lang={lang}
+      categories={categories}
+      availabilityByCategory={availabilityByCategory}
+      checkin={checkin}
+      checkout={checkout}
+      error={error}
+      ok={ok}
+      width={canvas.width}
+      height={canvas.height}
+      background={canvas.background}
+      objects={canvas.objects}
+    />
   );
 }

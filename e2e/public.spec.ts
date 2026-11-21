@@ -4,10 +4,8 @@ test.describe("sitio público", () => {
   test("renderiza el hotel por slug", async ({ page }) => {
     await page.goto("/h/demo-giraldilla");
 
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Hotel Demo Giraldilla" }),
-    ).toBeVisible();
-    await expect(page.locator("#rooms")).toBeVisible();
+    await expect(page.getByText("Descanso junto a la laguna de Chascomús")).toBeVisible();
+    await expect(page.getByText("Habitaciones")).toBeVisible();
   });
 
   test("un hotel no publicado no es accesible", async ({ page }) => {
@@ -20,7 +18,6 @@ test.describe("sitio público", () => {
 
   test("solicitud de reserva web crea una pendiente", async ({ page }) => {
     await page.goto("/h/demo-giraldilla");
-    await page.locator("#rooms").scrollIntoViewIfNeeded();
 
     await page.fill('input[name="guestName"]', "QA E2E");
     await page.fill('input[name="guestEmail"]', `qa-e2e-${Date.now()}@demo.local`);

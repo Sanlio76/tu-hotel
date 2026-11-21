@@ -3,8 +3,6 @@ import { notFound } from "next/navigation";
 import { createAnonClient } from "@/lib/supabase/anon";
 import { createClient } from "@/lib/supabase/server";
 
-import type { Lang } from "./translations";
-
 export type Theme = {
   primary: string;
   accent: string;
@@ -13,18 +11,55 @@ export type Theme = {
   font: string;
 };
 
-export type Service = { title: string; description: string };
-export type GalleryImage = { url: string; alt: string };
-
-export type Block = {
-  type: string;
-  content: unknown;
+export type CanvasObject = {
+  id: string;
+  type: "text" | "image" | "booking";
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  // texto
+  text?: string;
+  fontSize?: number;
+  color?: string;
+  align?: "left" | "center" | "right";
+  bold?: boolean;
+  // imagen
+  url?: string;
+  alt?: string;
 };
 
 export type WebsiteContent = {
   theme: Theme;
-  blocks: Block[];
+  canvas: {
+    width: number;
+    height: number;
+    background: string;
+    objects: CanvasObject[];
+  };
 };
+
+export const DEFAULT_THEME: Theme = {
+  primary: "#134e48",
+  accent: "#b98a2e",
+  background: "#f8f4eb",
+  text: "#22302c",
+  font: "sans",
+};
+
+export const DEFAULT_CANVAS: WebsiteContent["canvas"] = {
+  width: 1000,
+  height: 1600,
+  background: "#f8f4eb",
+  objects: [],
+};
+
+function asContent(raw: Partial<WebsiteContent> | null | undefined): WebsiteContent {
+  return {
+    theme: { ...DEFAULT_THEME, ...(raw?.theme ?? {}) },
+    canvas: raw?.canvas ?? DEFAULT_CANVAS,
+  };
+}
 
 export type PublicHotel = {
   id: string;
@@ -42,59 +77,9 @@ export type PublicCategory = {
   max_occupancy: number;
 };
 
-export const DEFAULT_THEME: Theme = {
-  primary: "#134e48",
-  accent: "#b98a2e",
-  background: "#f8f4eb",
-  text: "#22302c",
-  font: "sans",
-};
-
-function asContent(raw: Partial<WebsiteContent> | null | undefined): WebsiteContent {
-  return {
-    theme: { ...DEFAULT_THEME, ...(raw?.theme ?? {}) },
-    blocks: raw?.blocks ?? [],
-  };
-}
-
-function localized(block: Block, lang: Lang): unknown {
-  const c = block.content as Record<string, unknown>;
-  return c[lang] ?? c.es ?? {};
-}
-
-/** Accesores por tipo de bloque (los textos viven en `content.es` / `content.en`). */
-export function heroOf(block: Block, lang: Lang): { subtitle: string; body: string } {
-  const l = localized(block, lang) as { subtitle?: string; body?: string };
-  return { subtitle: l.subtitle ?? "", body: l.body ?? "" };
-}
-
-export function servicesOf(block: Block, lang: Lang): Service[] {
-  const l = localized(block, lang) as unknown;
-  return Array.isArray(l) ? (l as Service[]) : [];
-}
-
-export function galleryOf(block: Block): GalleryImage[] {
-  const images = block.content as unknown;
-  return Array.isArray(images) ? (images as GalleryImage[]) : [];
-}
-
-export function contactOf(block: Block): {
-  phone?: string;
-  email?: string;
-  address?: string;
-} {
-  return block.content as { phone?: string; email?: string; address?: string };
-}
-
-export function textOf(block: Block, lang: Lang): { title: string; body: string } {
-  const l = localized(block, lang) as { title?: string; body?: string };
-  return { title: l.title ?? "", body: l.body ?? "" };
-}
-
 /**
  * Lee un hotel público por slug. Como usa el cliente anónimo, solo devuelve
  * hoteles publicados y activos; si no existe o no está publicado, responde 404.
- * El contenido sale de `website_content.published` (la versión en vivo).
  */
 export async function getPublicHotel(slug: string): Promise<PublicHotel> {
   const supabase = createAnonClient();

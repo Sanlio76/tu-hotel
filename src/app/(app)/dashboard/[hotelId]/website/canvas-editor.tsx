@@ -2,23 +2,7 @@
 
 import { useRef, useState } from "react";
 
-export type CanvasObject = {
-  id: string;
-  type: "text" | "image";
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  // texto
-  text?: string;
-  fontSize?: number;
-  color?: string;
-  align?: "left" | "center" | "right";
-  bold?: boolean;
-  // imagen
-  url?: string;
-  alt?: string;
-};
+import type { CanvasObject } from "@/lib/website";
 
 type Guide = { axis: "x" | "y"; pos: number };
 
@@ -187,6 +171,19 @@ export function CanvasEditor({
     setSelectedId(obj.id);
   }
 
+  function addBooking() {
+    const obj: CanvasObject = {
+      id: newId(),
+      type: "booking",
+      x: 100,
+      y: 400,
+      w: 420,
+      h: 320,
+    };
+    onChange([...objects, obj]);
+    setSelectedId(obj.id);
+  }
+
   function removeSelected() {
     if (!selectedId) return;
     onChange(objects.filter((o) => o.id !== selectedId));
@@ -312,6 +309,13 @@ export function CanvasEditor({
             e.target.value = "";
           }}
         />
+        <button
+          type="button"
+          onClick={addBooking}
+          className="rounded-lg border border-stone-300 px-2.5 py-1 text-xs font-medium hover:bg-stone-100"
+        >
+          + Reserva
+        </button>
 
         {selected?.type === "text" && (
           <>
@@ -470,6 +474,28 @@ export function CanvasEditor({
                       {obj.text || " "}
                     </div>
                   )
+                ) : obj.type === "booking" ? (
+                  <div
+                    style={{
+                      width: "100%",
+                      height: "100%",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flexDirection: "column",
+                      gap: 4,
+                      border: "1px dashed #b98a2e",
+                      borderRadius: 8,
+                      background: "rgba(185,138,46,0.08)",
+                      color: "#9c7226",
+                      fontSize: 14,
+                      fontWeight: 600,
+                      pointerEvents: "none",
+                    }}
+                  >
+                    <span>🛏️ Reservas</span>
+                    <span style={{ fontSize: 11, fontWeight: 400 }}>disponibilidad y reserva</span>
+                  </div>
                 ) : obj.url ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
