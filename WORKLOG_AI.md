@@ -1350,3 +1350,33 @@ además del honeypot y del límite por email).
 
 La IP es una heurística best-effort (`x-forwarded-for`); en producción conviene complementarla
 con un rate-limit en el borde (WAF/CDN).
+
+---
+
+## 2026-11-21 · Pendientes P-04 y P-05 — Baja de membresías y vencimiento automático
+
+**Objetivo:** cerrar los dos pendientes de base restantes.
+
+### Hecho
+
+- P-04 (baja inmediata): migración `0035_membership_status.sql` → `set_membership_status`
+  (desactiva/reactiva una membresía, valida `staff.manage`, audita). Al desactivar, `is_hotel_member`
+  y RLS bloquean el acceso al instante.
+- P-05 (pg_cron): `scripts/pg-cron-setup.sql` con los comandos exactos para programar
+  `expire_pending_bookings()` cada minuto. Es un paso manual (habilitar la extensión `pg_cron`
+  en el dashboard de Supabase y correr el script); el vencimiento bajo demanda sigue cubriendo la demo.
+- Pruebas `tests/db/membership_status.test.ts`: desactivar bloquea, reactivar restaura, recepción no puede.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm test` | **123 pruebas** (20 archivos), 0 fallos |
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm run db:migrate` (staging) | aplicada `0035` |
+| `npm run verify:staging` | **45/45 comprobaciones correctas** |
+
+### Nota
+
+La revocación del **token de Supabase Auth** (signOut global) al dar de baja a un usuario es una
+llamada a nivel de aplicación y requiere una pantalla de gestión de personal (pendiente de Etapa 8).

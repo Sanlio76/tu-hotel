@@ -24,9 +24,9 @@ Estado: **completadas y verificadas en staging**, con datos 100 % ficticios y se
 
 | Métrica | Valor |
 |---|---|
-| Migraciones aplicadas en staging | `0001`–`0034` |
-| Pruebas | **120** (19 archivos: 18 de base + 1 unitario) |
-| `npm run verify:staging` | **44/44 comprobaciones correctas** |
+| Migraciones aplicadas en staging | `0001`–`0035` |
+| Pruebas | **123** (20 archivos: 19 de base + 1 unitario) |
+| `npm run verify:staging` | **45/45 comprobaciones correctas** |
 | Typecheck / lint / build | sin errores |
 
 ## 3. Qué quedó funcionando
@@ -51,8 +51,8 @@ Estado: **completadas y verificadas en staging**, con datos 100 % ficticios y se
 | P-01 | Monitoreo de errores (proveedor externo, p. ej. Sentry) | 1.10 | Requiere conectar un proveedor |
 | P-02 | Primera ejecución del pipeline de CI | 1.9 | Requiere remoto GitHub |
 | P-03 | 2FA para administradores | 1.5 | Activar en Supabase Auth |
-| P-04 | Verificar baja inmediata de sesiones | 1.5 | Flujo real de desactivación |
-| P-05 | Automatizar vencimiento con `pg_cron` | 2.4 | Habilitar extensión + `cron.schedule` |
+| P-04 | Verificar baja inmediata de sesiones | 1.5 | Flujo real de desactivación | ✅ **DB hecho** (bloqueo inmediato); token Auth = a nivel app |
+| P-05 | Automatizar vencimiento con `pg_cron` | 2.4 | Habilitar extensión + `cron.schedule` | ✅ **script listo** (`scripts/pg-cron-setup.sql`); paso manual en Supabase |
 | P-06 | Pantalla de configuración de reglas de estadía | 2.5 | UI sobre reglas ya en DB | ✅ **Hecho** (21/11/2026) |
 | P-07 | Antiabuso por IP | 3.4 | Hoy: honeypot + límite por email | ✅ **Hecho** (21/11/2026) |
 | P-08 | Dominios propios por hotel | 3.x | Configuración DNS/producción |

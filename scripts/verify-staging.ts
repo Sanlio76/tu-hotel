@@ -790,6 +790,38 @@ async function main() {
       setRules.error ? setRules.error.message : "guardadas y restauradas",
     );
 
+    // Baja inmediata de membresía (P-04): desactivar y reactivar recepción.
+    const recUser = await recepcion.auth.getUser();
+    const recId = recUser.data.user?.id;
+    if (recId) {
+      const disableRec = await duenia.rpc("set_membership_status", {
+        p_hotel_id: giraldilla.id,
+        p_user_id: recId,
+        p_status: "disabled",
+      });
+      if (!disableRec.error) {
+        const recBlind = await recepcion
+          .from("hotels")
+          .select("id")
+          .eq("id", giraldilla.id)
+          .maybeSingle();
+        record(
+          "Baja inmediata · acceso bloqueado (P-04)",
+          recBlind.data === null,
+          "recepción ya no ve el hotel",
+        );
+        await duenia.rpc("set_membership_status", {
+          p_hotel_id: giraldilla.id,
+          p_user_id: recId,
+          p_status: "active",
+        });
+      } else {
+        record("Baja inmediata · acceso bloqueado (P-04)", false, disableRec.error.message);
+      }
+    } else {
+      record("Baja inmediata · acceso bloqueado (P-04)", false, "sin id de recepción");
+    }
+
     // ---- Resumen ----
     const failed = results.filter((result) => !result.ok);
     console.log(

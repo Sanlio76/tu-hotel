@@ -152,9 +152,11 @@ presupuesto).
 
 Pendiente P-06 (pantalla de configuración de reglas de estadía) **resuelto el 21/11/2026**
 (migración `0033`, pantalla `/dashboard/[hotelId]/settings`). Pendiente P-07 (antiabuso por IP)
-**resuelto el 21/11/2026** (migración `0034`). Restantes pendientes técnicos:
-monitoreo de errores, CI remoto, 2FA, verificación de baja de sesiones, `pg_cron`,
-dominios propios y fotos reales (ver `docs/11_CIERRE_ETAPAS_0_7.md`).
+**resuelto el 21/11/2026** (migración `0034`). Pendiente P-04 (baja de membresías, bloqueo
+inmediato) **resuelto el 21/11/2026** (migración `0035`). Pendiente P-05 (pg_cron) con **script
+listo** (`scripts/pg-cron-setup.sql`, paso manual en Supabase). Restantes pendientes técnicos:
+monitoreo de errores, CI remoto, 2FA, dominios propios y fotos reales
+(ver `docs/11_CIERRE_ETAPAS_0_7.md`).
 
 ---
 
