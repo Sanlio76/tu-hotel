@@ -75,7 +75,7 @@ Tareas: 3.1 publicación+lectura anónima · 3.2 páginas públicas · 3.3 dispo
 | 3.4 | Solicitud de reserva web (pending + antiabuso) | P0 | La solicitud crea una pendiente visible en el panel | **Hecho y verificado** |
 | 3.5 | Notificaciones simuladas | P1 | Una solicitud web deja una notificación en el panel | **Hecho y verificado** |
 | 3.6 | Imágenes optimizadas (WebP) | P2 | Galería y hero con `next/image` y placeholders | **Hecho y verificado** |
-| 3.7 | Verificación de aceptación (demo end-to-end) | P0 | `verify:staging` ampliado: recorrido web completo en verde | Pendiente |
+| 3.7 | Verificación de aceptación (demo end-to-end) | P0 | `verify:staging` ampliado: recorrido web completo en verde | **Hecho: 25/25 comprobaciones** |
 
 ## Etapas posteriores
 

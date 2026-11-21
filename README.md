@@ -14,6 +14,7 @@ establecimiento; la arquitectura se diseña desde el inicio para incorporar otro
 | 0 · Paquete de inicio desde cero | **Completada** (21/11/2026) |
 | 1 · Fundación | **Completada y verificada en staging** (21/11/2026) |
 | 2 · Núcleo de reservas | **Completada y verificada en staging** (21/11/2026) |
+| 3 · Web pública y primera demostración | **Completada y verificada en staging** (21/11/2026) |
 
 La Fundación incluye: esquema multi-hotel con RLS, autenticación, roles y permisos como datos,
 auditoría inmutable, ADMIN global mínimo, restricción de exclusión, pruebas automáticas sobre

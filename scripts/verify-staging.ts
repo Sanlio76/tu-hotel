@@ -80,6 +80,7 @@ async function cleanupQa(admin: SupabaseClient, hotelId: string) {
     .delete()
     .eq("hotel_id", hotelId)
     .like("code", "qa-%");
+  await admin.from("notifications").delete().eq("hotel_id", hotelId);
 }
 
 async function main() {
@@ -386,6 +387,89 @@ async function main() {
       ["create", "confirm", "check_in", "check_out"].every((a) => actions.includes(a)),
       `acciones: [${actions.join(", ")}]`,
     );
+
+    // ---- Etapa 3 · Web pública ----
+    const anon = createClient(url!, anonKey!, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    const { data: publicHotels } = await anon.from("hotels").select("slug");
+    const publicSlugs = (publicHotels ?? []).map((h) => h.slug as string);
+    record(
+      "Etapa 3 · anon ve el hotel publicado",
+      publicSlugs.includes("demo-giraldilla"),
+      `ve [${publicSlugs.join(", ")}]`,
+    );
+    record(
+      "Etapa 3 · anon no ve el hotel no publicado",
+      !publicSlugs.includes("demo-otro-hotel"),
+      "demo-otro-hotel oculto",
+    );
+
+    const { data: dobleCat } = await admin
+      .from("room_categories")
+      .select("id")
+      .eq("hotel_id", giraldilla.id)
+      .eq("code", "doble")
+      .single();
+
+    const avail = await anon.rpc("category_availability", {
+      p_hotel_id: giraldilla.id,
+      p_check_in: "2027-12-01",
+      p_check_out: "2027-12-03",
+    });
+    record(
+      "Etapa 3 · disponibilidad anónima",
+      !avail.error && (avail.data?.length ?? 0) > 0,
+      avail.error ? avail.error.message : `${(avail.data ?? []).length} categorías`,
+    );
+
+    const anonWrite = await anon
+      .from("rooms")
+      .insert({ hotel_id: giraldilla.id, code: "qa-hack" });
+    record(
+      "Etapa 3 · anon no escribe",
+      Boolean(anonWrite.error),
+      anonWrite.error ? "rechazado" : "¡anon pudo escribir!",
+    );
+
+    const webBooking = await anon.rpc("create_web_booking", {
+      p_hotel_id: giraldilla.id,
+      p_check_in: "2027-12-10",
+      p_check_out: "2027-12-12",
+      p_category_id: dobleCat?.id,
+      p_rooms: 1,
+      p_guest_name: "QA Web",
+      p_guest_email: `qa-web-${Date.now()}@demo.local`,
+      p_guest_phone: "000",
+    });
+    record(
+      "Etapa 3 · solicitud web crea pendiente",
+      Boolean(webBooking.data && !webBooking.error),
+      webBooking.error ? webBooking.error.message : "creada",
+    );
+
+    if (webBooking.data) {
+      const { data: visibleWeb } = await duenia
+        .from("bookings")
+        .select("id")
+        .eq("id", webBooking.data);
+      record(
+        "Etapa 3 · solicitud visible en el panel",
+        (visibleWeb ?? []).length === 1,
+        "visible para la dueña",
+      );
+
+      const { data: notifs } = await duenia
+        .from("notifications")
+        .select("id")
+        .eq("hotel_id", giraldilla.id);
+      record(
+        "Etapa 3 · notificación creada",
+        (notifs ?? []).length >= 1,
+        `${(notifs ?? []).length} notificación(es)`,
+      );
+    }
 
     // ---- Resumen ----
     const failed = results.filter((result) => !result.ok);

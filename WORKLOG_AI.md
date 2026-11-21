@@ -600,3 +600,39 @@ Tarea 3.6 · Imágenes optimizadas (WebP) — ya parcialmente activo con `next/i
 ### Próximo paso
 
 Tarea 3.7 · Verificación de aceptación (demo end-to-end) y cierre de la Etapa 3.
+
+---
+
+## 2026-11-21 · Etapa 3 · Tarea 3.7 — Verificación de aceptación y cierre
+
+**Objetivo:** evidencia final de la Etapa 3 contra staging y cierre.
+
+### Hecho
+
+- `scripts/verify-staging.ts` ampliado con 7 comprobaciones de la Etapa 3: anon ve solo lo
+  publicado, disponibilidad anónima, anon no escribe, solicitud web crea pendiente, visible en el
+  panel y notificación creada. La limpieza QA ahora también borra notificaciones.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run verify:staging` | **25/25 comprobaciones correctas** |
+
+### Cierre de la Etapa 3
+
+Recorrido completo de la demo verificado en staging: web pública → disponibilidad → solicitud web →
+reserva pendiente visible en el panel → notificación → confirmar/vencer. Todo con datos ficticios,
+sin envíos reales y aislado por hotel.
+
+- Migraciones `0019`–`0023` aplicadas en staging.
+- `npm test` = 82 pruebas · `verify:staging` = 25/25 · typecheck/lint/build sin errores.
+
+### Pendiente transversal (no bloquea)
+
+- Dominios propios por hotel y fotos reales del establecimiento (futuro).
+- Antiabuso por IP (hoy: honeypot + límite por email).
+
+### Próximo paso
+
+Etapa 4 · Editor visual fase 1 (contenido del sitio editable desde el panel).
