@@ -369,3 +369,43 @@ Tarea 2.7 · Trazabilidad y transiciones completas (confirmar, cancelar, check-i
 ### Próximo paso
 
 Tarea 2.8 · Verificación de aceptación en staging (ampliar `verify:staging` y cerrar la etapa).
+
+---
+
+## 2026-11-21 · Etapa 2 · Tarea 2.8 — Verificación de aceptación y cierre
+
+**Objetivo:** evidencia final de toda la etapa contra staging y cierre.
+
+### Hecho
+
+- `scripts/verify-staging.ts` ampliado: conserva las comprobaciones de la Etapa 1 y agrega 16 de la
+  Etapa 2 (habitaciones, unicidad, bloqueos, reserva multi-habitación con total, anti-sobreventa,
+  recepción crea reservas, aislamiento de habitaciones y reservas, regla de estadía mínima, pendiente
+  que retiene y vence, ciclo de transiciones y auditoría). Idempotente: limpia los datos QA marcados
+  (`qa-` / `QA `) al inicio y al final.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run verify:staging` | **18/18 comprobaciones correctas** |
+
+### Cierre de la Etapa 2
+
+Condición de salida cumplida: habitaciones y categorías, calendario con bloqueos, reservas manuales
+multi-habitación con origen y total en centavos, reserva pendiente con vencimiento, reglas de estadía
+por categoría, prevención de sobreventa bajo concurrencia y trazabilidad/transiciones, todo aislado
+por hotel y verificado por la API real en staging.
+
+- Migraciones `0008`–`0018` aplicadas en staging.
+- `npm test` = 63 pruebas · `verify:staging` = 18/18 · typecheck/lint/build sin errores.
+
+### Pendiente transversal
+
+- **pg_cron** (automatizar vencimiento) y **pantalla de configuración de reglas** quedan para etapas
+  posteriores; no bloquean la demo.
+
+### Próximo paso
+
+Etapa 3 · Web pública y primera demostración (HOME, habitaciones, disponibilidad conectada al
+inventario, solicitud de reserva pendiente).

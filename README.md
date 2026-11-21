@@ -13,10 +13,16 @@ establecimiento; la arquitectura se diseña desde el inicio para incorporar otro
 |---|---|
 | 0 · Paquete de inicio desde cero | **Completada** (21/11/2026) |
 | 1 · Fundación | **Completada y verificada en staging** (21/11/2026) |
+| 2 · Núcleo de reservas | **Completada y verificada en staging** (21/11/2026) |
 
 La Fundación incluye: esquema multi-hotel con RLS, autenticación, roles y permisos como datos,
 auditoría inmutable, ADMIN global mínimo, restricción de exclusión, pruebas automáticas sobre
 PostgreSQL real y staging con datos ficticios.
+
+El Núcleo de reservas incluye: habitaciones y categorías, calendario con bloqueos, reservas
+manuales multi-habitación con origen y total en centavos, reserva pendiente con vencimiento,
+reglas de estadía por categoría, prevención de sobreventa bajo concurrencia y transiciones con
+trazabilidad. Ver `docs/05_PLAN_ETAPA_2_RESERVAS.md`.
 
 ## Arranque rápido
 

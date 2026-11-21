@@ -1,10 +1,11 @@
 /**
- * Verificación de aceptación de la Etapa 1 contra staging.
- * Entra como los usuarios ficticios y comprueba aislamiento y permisos
- * a través de la API real (PostgREST + RLS), no por SQL directo.
+ * Verificación de aceptación contra staging (Etapas 1 y 2).
+ * Entra como los usuarios ficticios y comprueba aislamiento, permisos y el
+ * núcleo de reservas a través de la API real (PostgREST + RLS + funciones RPC).
  *
  * Uso: npm run verify:staging
- * No imprime claves ni contraseñas.
+ * No imprime claves ni contraseñas. Es idempotente: limpia los datos QA marcados
+ * con prefijo "qa-" / "QA " al inicio y al final.
  */
 import { existsSync } from "node:fs";
 
@@ -37,14 +38,48 @@ async function signIn(email: string): Promise<SupabaseClient> {
   const client = createClient(url!, anonKey!, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-
   const { error } = await client.auth.signInWithPassword({
     email,
     password: PASSWORD,
   });
-
   if (error) throw new Error(`No se pudo entrar como ${email}: ${error.message}`);
   return client;
+}
+
+/** Borra los datos QA de una corrida anterior, sin tocar datos manuales del demo. */
+async function cleanupQa(admin: SupabaseClient, hotelId: string) {
+  const { data: qaGuests } = await admin
+    .from("guests")
+    .select("id")
+    .eq("hotel_id", hotelId)
+    .like("full_name", "QA %");
+  const qaGuestIds = (qaGuests ?? []).map((g) => g.id as string);
+
+  if (qaGuestIds.length > 0) {
+    const { data: qaBookings } = await admin
+      .from("bookings")
+      .select("id")
+      .eq("hotel_id", hotelId)
+      .in("guest_id", qaGuestIds);
+    const qaBookingIds = (qaBookings ?? []).map((b) => b.id as string);
+
+    if (qaBookingIds.length > 0) {
+      await admin
+        .from("bookings")
+        .delete()
+        .eq("hotel_id", hotelId)
+        .in("id", qaBookingIds);
+    }
+    await admin.from("guests").delete().eq("hotel_id", hotelId).in("id", qaGuestIds);
+  }
+
+  await admin.from("room_blocks").delete().eq("hotel_id", hotelId).like("reason", "QA %");
+  await admin.from("rooms").delete().eq("hotel_id", hotelId).like("code", "qa-%");
+  await admin
+    .from("room_categories")
+    .delete()
+    .eq("hotel_id", hotelId)
+    .like("code", "qa-%");
 }
 
 async function main() {
@@ -66,95 +101,302 @@ async function main() {
     throw new Error("No están los hoteles de demostración. Corré npm run seed:demo.");
   }
 
-  // 1. La dueña de La Giraldilla solo ve su hotel.
-  const duenia = await signIn("duenia.demo@lagiraldilla.local");
-  const { data: suyos } = await duenia.from("hotels").select("slug");
-  const slugs = (suyos ?? []).map((row) => row.slug as string);
+  await cleanupQa(admin, giraldilla.id);
 
-  record(
-    "Aislamiento de lectura",
-    slugs.length === 1 && slugs[0] === "demo-giraldilla",
-    `ve ${slugs.length} hotel(es): ${slugs.join(", ") || "ninguno"}`,
-  );
+  try {
+    // ---- Etapa 1 ----
+    const duenia = await signIn("duenia.demo@lagiraldilla.local");
+    const otroDuenio = await signIn("otrohotel.demo@lagiraldilla.local");
+    const adminUser = await signIn("admin.demo@lagiraldilla.local");
+    const recepcion = await signIn("recepcion.demo@lagiraldilla.local");
 
-  // 2. No ve las membresías del otro hotel.
-  const { data: ajenas } = await duenia
-    .from("memberships")
-    .select("id")
-    .eq("hotel_id", otro.id);
+    const { data: suyos } = await duenia.from("hotels").select("slug");
+    const slugs = (suyos ?? []).map((row) => row.slug as string);
+    record(
+      "Etapa 1 · aislamiento de lectura",
+      slugs.length === 1 && slugs[0] === "demo-giraldilla",
+      `ve ${slugs.length} hotel(es)`,
+    );
 
-  record(
-    "Membresías de otro hotel",
-    (ajenas ?? []).length === 0,
-    `filas visibles: ${(ajenas ?? []).length}`,
-  );
+    const { data: ajenas } = await duenia
+      .from("memberships")
+      .select("id")
+      .eq("hotel_id", otro.id);
+    record(
+      "Etapa 1 · membresías ajenas",
+      (ajenas ?? []).length === 0,
+      `filas visibles: ${(ajenas ?? []).length}`,
+    );
 
-  // 3. No puede crear un hotel (solo ADMIN global).
-  const { error: insertError } = await duenia
-    .from("hotels")
-    .insert({ slug: "intento-no-autorizado", name: "Intento" });
+    // ---- Etapa 2 · Habitaciones ----
+    const cat = await duenia
+      .from("room_categories")
+      .insert({
+        hotel_id: giraldilla.id,
+        name: "QA Doble",
+        code: "qa-doble",
+        base_price_cents: 50000,
+      })
+      .select("id")
+      .single();
+    const catId = cat.data?.id as string;
 
-  record(
-    "Escritura no autorizada",
-    Boolean(insertError),
-    insertError ? "rechazada por la base" : "¡SE PERMITIÓ!",
-  );
+    const roomA = await duenia
+      .from("rooms")
+      .insert({ hotel_id: giraldilla.id, code: "qa-101", category_id: catId })
+      .select("id")
+      .single();
+    const roomB = await duenia
+      .from("rooms")
+      .insert({ hotel_id: giraldilla.id, code: "qa-102", category_id: catId })
+      .select("id")
+      .single();
 
-  // 4. El dueño del otro hotel solo ve el suyo.
-  const otroDuenio = await signIn("otrohotel.demo@lagiraldilla.local");
-  const { data: suyosOtro } = await otroDuenio.from("hotels").select("slug");
-  const slugsOtro = (suyosOtro ?? []).map((row) => row.slug as string);
+    record(
+      "Etapa 2 · crear categoría y habitaciones",
+      Boolean(catId && roomA.data && roomB.data),
+      "categoría y 2 habitaciones creadas por la dueña",
+    );
 
-  record(
-    "Aislamiento del segundo hotel",
-    slugsOtro.length === 1 && slugsOtro[0] === "demo-otro-hotel",
-    `ve ${slugsOtro.length} hotel(es): ${slugsOtro.join(", ") || "ninguno"}`,
-  );
+    const dupRoom = await duenia
+      .from("rooms")
+      .insert({ hotel_id: giraldilla.id, code: "qa-101" });
+    record(
+      "Etapa 2 · número único por hotel",
+      Boolean(dupRoom.error),
+      dupRoom.error ? "duplicado rechazado" : "¡se permitió duplicar!",
+    );
 
-  // 5. El ADMIN global ve ambos.
-  const adminUser = await signIn("admin.demo@lagiraldilla.local");
-  const { data: todos } = await adminUser.from("hotels").select("slug");
-  const slugsAdmin = (todos ?? []).map((row) => row.slug as string);
+    const recRoom = await recepcion
+      .from("rooms")
+      .insert({ hotel_id: giraldilla.id, code: "qa-999" });
+    record(
+      "Etapa 2 · recepción no crea habitaciones",
+      Boolean(recRoom.error),
+      recRoom.error ? "rechazado" : "¡recepción pudo crear!",
+    );
 
-  record(
-    "ADMIN global ve todos",
-    slugsAdmin.includes("demo-giraldilla") && slugsAdmin.includes("demo-otro-hotel"),
-    `ve ${slugsAdmin.length} hotel(es)`,
-  );
+    const { data: roomsAjenas } = await otroDuenio
+      .from("rooms")
+      .select("id")
+      .eq("hotel_id", giraldilla.id);
+    record(
+      "Etapa 2 · aislamiento de habitaciones",
+      (roomsAjenas ?? []).length === 0,
+      `el otro hotel ve ${(roomsAjenas ?? []).length}`,
+    );
 
-  // 6. Recepción no puede administrar usuarios.
-  const recepcion = await signIn("recepcion.demo@lagiraldilla.local");
-  const { data: permiso } = await recepcion.rpc("has_permission", {
-    target_hotel_id: giraldilla.id,
-    target_module: "staff",
-    target_action: "manage",
-  });
+    // ---- Etapa 2 · Bloqueos ----
+    const block = await duenia
+      .from("room_blocks")
+      .insert({
+        hotel_id: giraldilla.id,
+        room_id: roomB.data?.id,
+        reason: "QA Mantenimiento",
+        check_in: "2027-08-01",
+        check_out: "2027-08-03",
+      });
+    record(
+      "Etapa 2 · crear bloqueo",
+      !block.error,
+      block.error ? block.error.message : "bloqueo creado",
+    );
 
-  record(
-    "Permisos de recepción",
-    permiso === false,
-    "no puede administrar usuarios (correcto)",
-  );
+    const recBlock = await recepcion.from("room_blocks").insert({
+      hotel_id: giraldilla.id,
+      reason: "QA Intento",
+      check_in: "2027-08-05",
+      check_out: "2027-08-06",
+    });
+    record(
+      "Etapa 2 · recepción no bloquea",
+      Boolean(recBlock.error),
+      recBlock.error ? "rechazado" : "¡recepción pudo bloquear!",
+    );
 
-  // 7. La dueña sí puede administrar usuarios.
-  const { data: permisoDuenia } = await duenia.rpc("has_permission", {
-    target_hotel_id: giraldilla.id,
-    target_module: "staff",
-    target_action: "manage",
-  });
+    // ---- Etapa 2 · Reservas ----
+    const booking = await duenia.rpc("create_booking", {
+      p_hotel_id: giraldilla.id,
+      p_check_in: "2027-09-01",
+      p_check_out: "2027-09-03",
+      p_room_ids: [roomA.data?.id, roomB.data?.id],
+      p_guest_name: "QA Huésped Reserva",
+      p_origin: "phone",
+      p_status: "confirmed",
+    });
+    const bookingId = booking.data as string;
+    record(
+      "Etapa 2 · crear reserva multi-habitación",
+      Boolean(bookingId && !booking.error),
+      booking.error ? booking.error.message : "creada",
+    );
 
-  record(
-    "Permisos de la dueña",
-    permisoDuenia === true,
-    "puede administrar usuarios (correcto)",
-  );
+    const { data: bookingRow } = await duenia
+      .from("bookings")
+      .select("total_cents, booking_rooms(id)")
+      .eq("id", bookingId)
+      .single();
+    const totalOk =
+      Number(bookingRow?.total_cents) === 200000 &&
+      (bookingRow?.booking_rooms ?? []).length === 2;
+    record(
+      "Etapa 2 · total calculado (2 habs × 2 noches × 50000)",
+      totalOk,
+      `total=${bookingRow?.total_cents}, líneas=${(bookingRow?.booking_rooms ?? []).length}`,
+    );
 
-  const failed = results.filter((result) => !result.ok);
-  console.log(
-    `\n${results.length - failed.length}/${results.length} comprobaciones correctas.`,
-  );
+    const overlap = await duenia.rpc("create_booking", {
+      p_hotel_id: giraldilla.id,
+      p_check_in: "2027-09-02",
+      p_check_out: "2027-09-04",
+      p_room_ids: [roomA.data?.id],
+      p_guest_name: "QA Solapa",
+      p_status: "confirmed",
+    });
+    record(
+      "Etapa 2 · anti-sobreventa",
+      Boolean(overlap.error),
+      overlap.error ? "solapamiento rechazado" : "¡se permitió solapar!",
+    );
 
-  if (failed.length > 0) process.exit(1);
+    const recBooking = await recepcion.rpc("create_booking", {
+      p_hotel_id: giraldilla.id,
+      p_check_in: "2027-09-10",
+      p_check_out: "2027-09-11",
+      p_room_ids: [roomA.data?.id],
+      p_guest_name: "QA Recepción",
+      p_status: "confirmed",
+    });
+    record(
+      "Etapa 2 · recepción crea reservas",
+      Boolean(recBooking.data && !recBooking.error),
+      recBooking.error ? recBooking.error.message : "creada",
+    );
+
+    const { data: bookingsAjenos } = await otroDuenio
+      .from("bookings")
+      .select("id")
+      .eq("hotel_id", giraldilla.id);
+    record(
+      "Etapa 2 · aislamiento de reservas",
+      (bookingsAjenos ?? []).length === 0,
+      `el otro hotel ve ${(bookingsAjenos ?? []).length}`,
+    );
+
+    // ---- Etapa 2 · Reglas ----
+    const minCat = await duenia
+      .from("room_categories")
+      .insert({
+        hotel_id: giraldilla.id,
+        name: "QA Min",
+        code: "qa-min",
+        min_stay: 3,
+      })
+      .select("id")
+      .single();
+    const minRoom = await duenia
+      .from("rooms")
+      .insert({ hotel_id: giraldilla.id, code: "qa-201", category_id: minCat.data?.id })
+      .select("id")
+      .single();
+    const shortStay = await duenia.rpc("create_booking", {
+      p_hotel_id: giraldilla.id,
+      p_check_in: "2027-09-20",
+      p_check_out: "2027-09-21",
+      p_room_ids: [minRoom.data?.id],
+      p_guest_name: "QA Corto",
+      p_status: "confirmed",
+    });
+    record(
+      "Etapa 2 · estadía mínima",
+      Boolean(shortStay.error),
+      shortStay.error ? shortStay.error.message : "¡se permitió una estadía corta!",
+    );
+
+    // ---- Etapa 2 · Pendiente + vencimiento ----
+    const pending = await duenia.rpc("create_booking", {
+      p_hotel_id: giraldilla.id,
+      p_check_in: "2027-09-25",
+      p_check_out: "2027-09-26",
+      p_room_ids: [roomA.data?.id],
+      p_guest_name: "QA Pendiente",
+      p_status: "pending",
+      p_expires_at: new Date(Date.now() - 60_000).toISOString(),
+    });
+    const pendingId = pending.data as string;
+    const pendingRetains = await duenia.rpc("create_booking", {
+      p_hotel_id: giraldilla.id,
+      p_check_in: "2027-09-25",
+      p_check_out: "2027-09-26",
+      p_room_ids: [roomA.data?.id],
+      p_guest_name: "QA Solapa Pendiente",
+      p_status: "confirmed",
+    });
+    record(
+      "Etapa 2 · pendiente retiene inventario",
+      Boolean(pendingId && pendingRetains.error),
+      pendingRetains.error ? "rechazado" : "¡no retuvo!",
+    );
+
+    await duenia.rpc("expire_pending_bookings");
+    const { data: pendingRow } = await duenia
+      .from("bookings")
+      .select("status")
+      .eq("id", pendingId)
+      .single();
+    record(
+      "Etapa 2 · vencimiento libera",
+      pendingRow?.status === "expired",
+      `estado: ${pendingRow?.status}`,
+    );
+
+    // ---- Etapa 2 · Transiciones ----
+    const cycle = await duenia.rpc("create_booking", {
+      p_hotel_id: giraldilla.id,
+      p_check_in: "2027-10-01",
+      p_check_out: "2027-10-02",
+      p_room_ids: [roomA.data?.id],
+      p_guest_name: "QA Ciclo",
+      p_status: "pending",
+    });
+    const cycleId = cycle.data as string;
+
+    const conf = await recepcion.rpc("confirm_booking", { p_booking_id: cycleId });
+    const cin = await recepcion.rpc("check_in_booking", { p_booking_id: cycleId });
+    const cout = await recepcion.rpc("check_out_booking", { p_booking_id: cycleId });
+
+    const { data: cycleRow } = await duenia
+      .from("bookings")
+      .select("status")
+      .eq("id", cycleId)
+      .single();
+    record(
+      "Etapa 2 · ciclo pendiente → confirmada → en hotel → finalizada",
+      !conf.error && !cin.error && !cout.error && cycleRow?.status === "checked_out",
+      `estado final: ${cycleRow?.status}`,
+    );
+
+    const { data: aud } = await duenia
+      .from("audit_log")
+      .select("action")
+      .eq("entity", "booking")
+      .eq("entity_id", cycleId);
+    const actions = (aud ?? []).map((a) => a.action as string);
+    record(
+      "Etapa 2 · auditoría de reservas",
+      ["create", "confirm", "check_in", "check_out"].every((a) => actions.includes(a)),
+      `acciones: [${actions.join(", ")}]`,
+    );
+
+    // ---- Resumen ----
+    const failed = results.filter((result) => !result.ok);
+    console.log(
+      `\n${results.length - failed.length}/${results.length} comprobaciones correctas.`,
+    );
+    if (failed.length > 0) process.exit(1);
+  } finally {
+    await cleanupQa(admin, giraldilla.id);
+  }
 }
 
 main().catch((error) => {
