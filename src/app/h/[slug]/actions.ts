@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 
+import { getClientIp } from "@/lib/client-ip";
 import { createAnonClient } from "@/lib/supabase/anon";
 
 export async function submitWebBooking(formData: FormData) {
@@ -29,6 +30,7 @@ export async function submitWebBooking(formData: FormData) {
   }
 
   const supabase = createAnonClient();
+  const ip = (await getClientIp())?.slice(0, 64) ?? null;
   const { error } = await supabase.rpc("create_web_booking", {
     p_hotel_id: hotelId,
     p_check_in: checkIn,
@@ -38,6 +40,7 @@ export async function submitWebBooking(formData: FormData) {
     p_guest_name: guestName,
     p_guest_email: guestEmail,
     p_guest_phone: guestPhone,
+    p_ip: ip,
   });
 
   if (error) {

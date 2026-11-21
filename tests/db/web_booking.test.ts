@@ -84,12 +84,13 @@ function webBooking(
     categoryId: string;
     checkIn: string;
     checkOut: string;
+    ip: string | null;
   }> = {},
 ) {
   return asAnonCommitting(async (c) => {
     const r = await c.query<{ id: string }>(
       `select public.create_web_booking(
-         $1::uuid, $2::date, $3::date, $4::uuid, $5::integer, $6::text, $7::text, $8::text
+         $1::uuid, $2::date, $3::date, $4::uuid, $5::integer, $6::text, $7::text, $8::text, null, $9::text
        ) as id`,
       [
         overrides.hotelId ?? hotelPub,
@@ -100,6 +101,7 @@ function webBooking(
         "Huésped Web",
         overrides.email ?? "web@demo.local",
         "+54 9 11 0000",
+        overrides.ip ?? null,
       ],
     );
     return r.rows[0].id;
@@ -156,6 +158,50 @@ describe("solicitud de reserva web (anónimo)", () => {
 
     const code = await expectSqlError(() =>
       webBooking({ email: "frecuencia@demo.local", checkIn: "2027-08-20", checkOut: "2027-08-22" }),
+    );
+    expect(code).toBe("23514");
+  });
+
+  it("guarda la IP de la solicitud", async () => {
+    const id = await webBooking({
+      ip: "203.0.113.10",
+      email: "ip-guarda@demo.local",
+      checkIn: "2027-09-01",
+      checkOut: "2027-09-02",
+    });
+
+    const r = await client.query<{ ip_address: string | null }>(
+      "select ip_address from public.bookings where id = $1",
+      [id],
+    );
+    expect(r.rows[0].ip_address).toBe("203.0.113.10");
+  });
+
+  it("limita la frecuencia por IP", async () => {
+    const dates = [
+      ["2027-09-03", "2027-09-04"],
+      ["2027-09-05", "2027-09-06"],
+      ["2027-09-07", "2027-09-08"],
+      ["2027-09-09", "2027-09-10"],
+      ["2027-09-11", "2027-09-12"],
+    ];
+
+    for (let i = 0; i < dates.length; i++) {
+      await webBooking({
+        ip: "203.0.113.99",
+        email: `ip-lim-${i}@demo.local`,
+        checkIn: dates[i][0],
+        checkOut: dates[i][1],
+      });
+    }
+
+    const code = await expectSqlError(() =>
+      webBooking({
+        ip: "203.0.113.99",
+        email: "ip-lim-extra@demo.local",
+        checkIn: "2027-09-13",
+        checkOut: "2027-09-14",
+      }),
     );
     expect(code).toBe("23514");
   });

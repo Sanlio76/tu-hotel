@@ -151,8 +151,9 @@ Tareas: 7.1 funciones SQL · 7.2 pantalla + export · 7.3 iCal · 7.4 QR · 7.5 
 presupuesto).
 
 Pendiente P-06 (pantalla de configuración de reglas de estadía) **resuelto el 21/11/2026**
-(migración `0033`, pantalla `/dashboard/[hotelId]/settings`). Restantes pendientes técnicos:
-monitoreo de errores, CI remoto, 2FA, verificación de baja de sesiones, `pg_cron`, antiabuso por IP,
+(migración `0033`, pantalla `/dashboard/[hotelId]/settings`). Pendiente P-07 (antiabuso por IP)
+**resuelto el 21/11/2026** (migración `0034`). Restantes pendientes técnicos:
+monitoreo de errores, CI remoto, 2FA, verificación de baja de sesiones, `pg_cron`,
 dominios propios y fotos reales (ver `docs/11_CIERRE_ETAPAS_0_7.md`).
 
 ---

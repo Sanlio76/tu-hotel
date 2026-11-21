@@ -1321,3 +1321,32 @@ Etapa 8 · Piloto y producción (requiere autorización explícita).
 | `npm run typecheck` / `lint` / `build` | sin errores |
 | `npm run db:migrate` (staging) | aplicada `0033` |
 | `npm run verify:staging` | **43/43 comprobaciones correctas** |
+
+---
+
+## 2026-11-21 · Pendiente P-07 — Antiabuso por IP en solicitudes web
+
+**Objetivo:** limitar las solicitudes de reserva web por dirección IP (defensa en profundidad,
+además del honeypot y del límite por email).
+
+### Hecho
+
+- Migración `0034_antiabuse_ip.sql`: columna `bookings.ip_address` + `create_web_booking` recibe
+  `p_ip` y limita a 5 solicitudes web pendientes por IP en 1 hora.
+- `src/lib/client-ip.ts`: lee la IP del cliente (best-effort, tras proxies).
+- `submitWebBooking` envía `p_ip`; las solicitudes guardan la IP para auditoría.
+- Pruebas: guarda la IP y limita la frecuencia por IP.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm test` | **120 pruebas** (19 archivos), 0 fallos |
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm run db:migrate` (staging) | aplicada `0034` |
+| `npm run verify:staging` | **44/44 comprobaciones correctas** |
+
+### Supuesto
+
+La IP es una heurística best-effort (`x-forwarded-for`); en producción conviene complementarla
+con un rate-limit en el borde (WAF/CDN).

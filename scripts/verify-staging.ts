@@ -442,6 +442,7 @@ async function main() {
       p_guest_name: "QA Web",
       p_guest_email: `qa-web-${Date.now()}@demo.local`,
       p_guest_phone: "000",
+      p_ip: "203.0.113.7",
     });
     record(
       "Etapa 3 · solicitud web crea pendiente",
@@ -458,6 +459,17 @@ async function main() {
         "Etapa 3 · solicitud visible en el panel",
         (visibleWeb ?? []).length === 1,
         "visible para la dueña",
+      );
+
+      const { data: ipRow } = await duenia
+        .from("bookings")
+        .select("ip_address")
+        .eq("id", webBooking.data)
+        .single();
+      record(
+        "Antiabuso · IP registrada",
+        ipRow?.ip_address === "203.0.113.7",
+        ipRow?.ip_address ?? "sin IP",
       );
 
       const { data: notifs } = await duenia
