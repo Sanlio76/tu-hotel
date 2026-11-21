@@ -107,7 +107,6 @@ async function main() {
     // ---- Etapa 1 ----
     const duenia = await signIn("duenia.demo@lagiraldilla.local");
     const otroDuenio = await signIn("otrohotel.demo@lagiraldilla.local");
-    const adminUser = await signIn("admin.demo@lagiraldilla.local");
     const recepcion = await signIn("recepcion.demo@lagiraldilla.local");
 
     const { data: suyos } = await duenia.from("hotels").select("slug");

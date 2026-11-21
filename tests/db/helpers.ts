@@ -74,3 +74,23 @@ export async function asUserCommitting<T>(
     await client.end();
   }
 }
+
+/**
+ * Ejecuta una consulta como usuario anónimo (rol `anon`, sin claim).
+ * Útil para probar las políticas de lectura pública de la Etapa 3.
+ */
+export async function asAnon<T>(
+  fn: (client: Client) => Promise<T>,
+): Promise<T> {
+  const client = new Client({ connectionString });
+  await client.connect();
+
+  try {
+    await client.query("begin");
+    await client.query("set local role anon");
+    return await fn(client);
+  } finally {
+    await client.query("rollback");
+    await client.end();
+  }
+}

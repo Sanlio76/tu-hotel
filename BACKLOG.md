@@ -67,6 +67,16 @@ simuladas.
 Tareas: 3.1 publicación+lectura anónima · 3.2 páginas públicas · 3.3 disponibilidad ·
 3.4 solicitud web · 3.5 notificaciones · 3.6 imágenes · 3.7 verificación de aceptación.
 
+| # | Tarea | Prio | Criterio de cierre | Estado |
+|---|---|---|---|---|
+| 3.1 | Publicación y lectura pública (RLS `anon`) | P0 | Un hotel publicado se lee sin login; uno no publicado, no | **Hecho y verificado** |
+| 3.2 | HOME, habitaciones, servicios, galería, contacto | P0 | Las páginas públicas renderizan el hotel correcto por `slug` | Pendiente |
+| 3.3 | Disponibilidad conectada al inventario | P0 | La web muestra fechas ocupadas según reservas y bloqueos | Pendiente |
+| 3.4 | Solicitud de reserva web (pending + antiabuso) | P0 | La solicitud crea una pendiente visible en el panel | Pendiente |
+| 3.5 | Notificaciones simuladas | P1 | Una solicitud web deja una notificación en el panel | Pendiente |
+| 3.6 | Imágenes optimizadas (WebP) | P2 | Galería y hero con `next/image` y placeholders | Pendiente |
+| 3.7 | Verificación de aceptación (demo end-to-end) | P0 | `verify:staging` ampliado: recorrido web completo en verde | Pendiente |
+
 ## Etapas posteriores
 
 4 · Editor visual fase 1 · 5 · Editor visual fase 2 (Estudio ADMIN) · 6 · Operación diaria · 7 · Reportes, iCal y QR ·

@@ -409,3 +409,39 @@ por hotel y verificado por la API real en staging.
 
 Etapa 3 · Web pública y primera demostración (HOME, habitaciones, disponibilidad conectada al
 inventario, solicitud de reserva pendiente).
+
+---
+
+## 2026-11-21 · Etapa 3 · Tarea 3.1 — Publicación y lectura pública anónima
+
+**Objetivo:** exponer en la web (sin login) un hotel publicado y activo, sin conceder escritura a `anon`.
+
+### Hecho
+
+- Migración `0019_hotel_publish.sql`: columna `hotels.published` + políticas `anon` de solo lectura
+  sobre `hotels`, `room_categories` y `rooms`, filtradas a hoteles **publicados y activos**.
+- Migración `0020_reharden_anon.sql`: **corrección** — Supabase otorga privilegios por defecto a
+  `anon` sobre tablas nuevas, así que las tablas creadas después de `0007` (reservas, huéspedes,
+  bloqueos…) tenían GRANT de anon (aunque RLS las bloqueaba). Se revoca `anon` sobre todo y se
+  restauran solo las 3 lecturas públicas. Ahora staging coincide con las pruebas.
+- Helpers de prueba: `asAnon` (rol `anon` sin sesión). Pruebas `tests/db/public.test.ts`: anon ve solo
+  lo publicado, no ve categorías/habitaciones de hoteles no publicados ni suspendidos, no escribe
+  (`42501`) y no lee reservas ni huéspedes (`42501`).
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm test` | 8 archivos, **68 pruebas**, 0 fallos |
+| `npm run typecheck` / `lint` | sin errores |
+| `npm run db:migrate` (staging) | aplicadas `0019` y `0020` |
+| Smoke en staging | anon ve `demo-giraldilla` ✓, no lee reservas ✓, no lee huéspedes ✓ |
+
+### Lección registrada
+
+- Las migraciones nuevas de tablas deben **revocar `anon` explícitamente** (o re-endurecer), porque
+  Supabase auto-otorga privilegios por defecto. Aplicar en las siguientes migraciones de la Etapa 3.
+
+### Próximo paso
+
+Tarea 3.2 · Páginas públicas (HOME, habitaciones, servicios, galería, contacto).
