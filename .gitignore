@@ -9,6 +9,7 @@ out/
 dist/
 build/
 .turbo/
+*.tsbuildinfo
 
 # Entorno y secretos
 .env
