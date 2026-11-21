@@ -1045,3 +1045,31 @@ La lógica de servidor (check-in/out y pagos) está cubierta por las pruebas de 
 ### Próximo paso
 
 Tarea 6.3 · Limpieza (estado por habitación + pizarra).
+
+---
+
+## 2026-11-21 · Etapa 6 · Tarea 6.3 — Limpieza
+
+**Objetivo:** estado limpia/sucia por habitación y pizarra de housekeeping.
+
+### Hecho
+
+- Migración `0028_room_clean_status.sql`: columna `rooms.clean_status`, función
+  `set_room_clean_status` (valida `housekeeping.operate`) y `room_occupancy` (ocupación de hoy, para
+  que housekeeping la vea sin `bookings.view`).
+- Pizarra `/dashboard/[hotelId]/housekeeping`: lista habitaciones con estado (limpia/por limpiar) y
+  ocupación (ocupada/libre), con botón para marcar el estado. Enlace "Limpieza →" en el panel.
+- Pruebas `tests/db/housekeeping.test.ts`: housekeeping marca sucia, recepción no puede (`42501`),
+  `room_occupancy` devuelve `occupied` con una reserva en curso.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm test` | 13 archivos, **100 pruebas**, 0 fallos |
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm run db:migrate` (staging) | aplicada `0028` |
+
+### Próximo paso
+
+Tarea 6.4 · Mantenimiento (incidencias).
