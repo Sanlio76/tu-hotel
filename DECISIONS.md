@@ -36,6 +36,9 @@ Estados posibles: `Confirmada` (responsable del proyecto) · `Confirmada (plan)`
 | D-026 | 2026-11-21 | Etapa 3: vencimiento de la solicitud web configurable por hotel (`settings.web_booking_ttl_hours`, defecto 24 h). | Confirmada | Responsable | Web pública |
 | D-027 | 2026-11-21 | Etapa 3: notificaciones simuladas con tabla `notifications` + aviso en el panel (sin envíos reales). | Confirmada | Responsable | Web pública |
 | D-028 | 2026-11-21 | Etapa 3: imágenes de banco de stock externo (placeholder sin clave, reemplazable por fotos reales del hotel). | Confirmada | Responsable | Web pública |
+| D-029 | 2026-11-21 | Etapa 4: las imágenes de la galería se **suben** a Supabase Storage (bucket público). | Confirmada | Responsable | Editor visual |
+| D-030 | 2026-11-21 | Etapa 4: flujo de **borrador + publicar** (la web lee solo la versión publicada). | Confirmada | Responsable | Editor visual |
+| D-031 | 2026-11-21 | Etapa 4: editor con **vista previa en vivo** (formularios + preview lado a lado). | Confirmada | Responsable | Editor visual |
 
 ## Propuestas pendientes de aprobación
 

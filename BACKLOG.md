@@ -77,9 +77,18 @@ Tareas: 3.1 publicación+lectura anónima · 3.2 páginas públicas · 3.3 dispo
 | 3.6 | Imágenes optimizadas (WebP) | P2 | Galería y hero con `next/image` y placeholders | **Hecho y verificado** |
 | 3.7 | Verificación de aceptación (demo end-to-end) | P0 | `verify:staging` ampliado: recorrido web completo en verde | **Hecho: 25/25 comprobaciones** |
 
+## Etapa 4 · Editor visual fase 1 (plan aprobado, ver `docs/07_PLAN_ETAPA_4_EDITOR.md`)
+
+Editor del contenido del sitio desde el panel: textos/contacto, servicios y galería, con borrador +
+publicación, subida de imágenes a Supabase Storage y vista previa en vivo. La web lee la versión
+publicada.
+
+Tareas: 4.1 modelo+migración+RLS · 4.2 Storage · 4.3 web lee publicado · 4.4 editor con preview ·
+4.5 publicar/despublicar · 4.6 verificación.
+
 ## Etapas posteriores
 
-4 · Editor visual fase 1 · 5 · Editor visual fase 2 (Estudio ADMIN) · 6 · Operación diaria · 7 · Reportes, iCal y QR ·
+5 · Editor visual fase 2 (Estudio ADMIN) · 6 · Operación diaria · 7 · Reportes, iCal y QR ·
 8 · Piloto y producción · Transversal · Channel Manager y agenda turística (sujetos a autorización y presupuesto).
 
 ---
