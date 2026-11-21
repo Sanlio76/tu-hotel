@@ -1498,3 +1498,25 @@ llamada a nivel de aplicación y requiere una pantalla de gestión de personal (
 |---|---|
 | `npm run typecheck` / `lint` / `build` | sin errores |
 | `npm run test:e2e` | 5/5 |
+
+---
+
+## 2026-11-21 · Pendiente P-03 — 2FA (TOTP)
+
+**Objetivo:** verificación en dos pasos para administradores.
+
+### Hecho
+
+- `/account/security`: enrolar TOTP (QR + clave manual + verificar código), desactivar y estado.
+- `/mfa`: página de desafío tras el login (código de 6 dígitos).
+- `(app)/layout.tsx`: si la sesión está en `aal1` y el siguiente nivel es `aal2`, redirige a `/mfa`.
+- Enlace "Seguridad" (candado) en la barra superior.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm test` | 123 |
+| `npm run test:e2e` | 5/5 |
+| Smoke integral (`scripts/mfa-smoke.ts`) | enrolar ✓ · verificar ✓ · login → `/mfa` ✓ · desafío ✓ · alta/baja de usuario temporal ✓ |

@@ -198,6 +198,13 @@ const bellIcon = (
 
 const shieldIcon = <path d="M12 3l7 3v5c0 4.4-3 7.4-7 9-4-1.6-7-4.6-7-9V6z" />;
 
+const lockIcon = (
+  <>
+    <rect x="5" y="11" width="14" height="9" rx="2" />
+    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+  </>
+);
+
 export function Sidebar({
   hotels,
   isPlatformAdmin,
@@ -294,6 +301,14 @@ export function Sidebar({
               <SvgIcon className="h-5 w-5">{shieldIcon}</SvgIcon>
             </Link>
           )}
+          <Link
+            href="/account/security"
+            className="rounded-lg p-2 text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+            aria-label="Seguridad"
+            title="Seguridad"
+          >
+            <SvgIcon className="h-5 w-5">{lockIcon}</SvgIcon>
+          </Link>
           <span className="hidden max-w-[160px] truncate text-sm text-white/80 md:inline">
             {userName}
           </span>

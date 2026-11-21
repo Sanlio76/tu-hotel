@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth/session";
 import { isSupabaseConfigured } from "@/lib/env";
 import { getUnreadNotificationCount } from "@/lib/notifications";
+import { createClient } from "@/lib/supabase/server";
 
 import { Sidebar } from "./sidebar";
 
@@ -32,6 +33,14 @@ export default async function AppLayout({
 
   if (!session) {
     redirect("/login");
+  }
+
+  // 2FA: si el usuario tiene un factor verificado pero la sesión aún está en
+  // aal1, lo mandamos a completar el desafío antes de entrar.
+  const supabase = await createClient();
+  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (aal && aal.currentLevel === "aal1" && aal.nextLevel === "aal2") {
+    redirect("/mfa");
   }
 
   const unread = await getUnreadNotificationCount();
