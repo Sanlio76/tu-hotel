@@ -1,8 +1,11 @@
+import { cookies } from "next/headers";
+
 import {
   getAvailability,
   getPublicCategories,
   getPublicHotel,
 } from "@/lib/website";
+import { parseLang, type Lang } from "@/lib/translations";
 
 import { SiteBlock } from "./site-block";
 
@@ -22,6 +25,9 @@ export default async function HotelHomePage({
 }) {
   const { slug } = await params;
   const { checkin, checkout, error, ok } = await searchParams;
+
+  const cookieStore = await cookies();
+  const lang: Lang = parseLang(cookieStore.get("lang")?.value);
 
   const hotel = await getPublicHotel(slug);
   const categories = await getPublicCategories(hotel.id);
@@ -43,6 +49,7 @@ export default async function HotelHomePage({
           hotelName={hotel.name}
           hotelId={hotel.id}
           slug={slug}
+          lang={lang}
           categories={categories}
           availabilityByCategory={availabilityByCategory}
           checkin={checkin}

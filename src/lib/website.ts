@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { createAnonClient } from "@/lib/supabase/anon";
 import { createClient } from "@/lib/supabase/server";
 
+import type { Lang } from "./translations";
+
 export type Theme = {
   primary: string;
   accent: string;
@@ -55,18 +57,20 @@ function asContent(raw: Partial<WebsiteContent> | null | undefined): WebsiteCont
   };
 }
 
-/** Accesores por tipo de bloque (los textos viven en `content.es` por ahora). */
-export function heroOf(block: Block): { subtitle: string; body: string } {
-  const es = ((block.content as Record<string, unknown>).es ?? {}) as {
-    subtitle?: string;
-    body?: string;
-  };
-  return { subtitle: es.subtitle ?? "", body: es.body ?? "" };
+function localized(block: Block, lang: Lang): unknown {
+  const c = block.content as Record<string, unknown>;
+  return c[lang] ?? c.es ?? {};
 }
 
-export function servicesOf(block: Block): Service[] {
-  const es = ((block.content as Record<string, unknown>).es ?? []) as Service[];
-  return Array.isArray(es) ? es : [];
+/** Accesores por tipo de bloque (los textos viven en `content.es` / `content.en`). */
+export function heroOf(block: Block, lang: Lang): { subtitle: string; body: string } {
+  const l = localized(block, lang) as { subtitle?: string; body?: string };
+  return { subtitle: l.subtitle ?? "", body: l.body ?? "" };
+}
+
+export function servicesOf(block: Block, lang: Lang): Service[] {
+  const l = localized(block, lang) as unknown;
+  return Array.isArray(l) ? (l as Service[]) : [];
 }
 
 export function galleryOf(block: Block): GalleryImage[] {
@@ -82,12 +86,9 @@ export function contactOf(block: Block): {
   return block.content as { phone?: string; email?: string; address?: string };
 }
 
-export function textOf(block: Block): { title: string; body: string } {
-  const es = ((block.content as Record<string, unknown>).es ?? {}) as {
-    title?: string;
-    body?: string;
-  };
-  return { title: es.title ?? "", body: es.body ?? "" };
+export function textOf(block: Block, lang: Lang): { title: string; body: string } {
+  const l = localized(block, lang) as { title?: string; body?: string };
+  return { title: l.title ?? "", body: l.body ?? "" };
 }
 
 /**

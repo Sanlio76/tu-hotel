@@ -134,6 +134,7 @@ export function WebsiteEditor({
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const [viewport, setViewport] = useState<"desktop" | "mobile">("desktop");
+  const [lang, setLang] = useState<"es" | "en">("es");
 
   function setBlocks(blocks: Block[]) {
     setDraft((d) => ({ ...d, blocks }));
@@ -230,6 +231,26 @@ export function WebsiteEditor({
     <div className="grid gap-6 lg:grid-cols-2">
       {/* ---- Editor ---- */}
       <div className="space-y-4">
+        <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-white p-4">
+          <span className="text-sm font-semibold uppercase text-stone-500">Idioma</span>
+          <div className="flex gap-1">
+            <button
+              type="button"
+              onClick={() => setLang("es")}
+              className={`rounded px-3 py-1 text-xs font-medium ${lang === "es" ? "bg-stone-900 text-white" : "text-stone-600 hover:bg-stone-200"}`}
+            >
+              Español
+            </button>
+            <button
+              type="button"
+              onClick={() => setLang("en")}
+              className={`rounded px-3 py-1 text-xs font-medium ${lang === "en" ? "bg-stone-900 text-white" : "text-stone-600 hover:bg-stone-200"}`}
+            >
+              English
+            </button>
+          </div>
+        </div>
+
         <section className="rounded-xl border border-stone-200 bg-white p-4">
           <h2 className="text-sm font-semibold uppercase text-stone-500">Tema</h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -321,6 +342,7 @@ export function WebsiteEditor({
                 >
                   <BlockEditor
                     block={block}
+                    lang={lang}
                     onChange={(content) => setBlockContent(i, content)}
                     onUpload={(file) => handleUpload(file, i)}
                   />
@@ -407,7 +429,7 @@ export function WebsiteEditor({
             }}
           >
             {draft.blocks.map((block, i) => (
-              <BlockPreview key={i} block={block} hotelName={hotelName} />
+              <BlockPreview key={i} block={block} hotelName={hotelName} lang={lang} />
             ))}
           </div>
         </div>
@@ -418,40 +440,52 @@ export function WebsiteEditor({
 
 function BlockEditor({
   block,
+  lang,
   onChange,
   onUpload,
 }: {
   block: Block;
+  lang: "es" | "en";
   onChange: (content: unknown) => void;
   onUpload: (file: File) => void;
 }) {
   switch (block.type) {
     case "hero":
     case "text": {
-      const es = ((block.content as Record<string, unknown>).es ?? {}) as { subtitle?: string; body?: string; title?: string };
+      const content = block.content as Record<string, unknown>;
+      const current = (content[lang] ?? content.es ?? {}) as {
+        subtitle?: string;
+        body?: string;
+        title?: string;
+      };
+      const setLocal = (patch: Record<string, unknown>) =>
+        onChange({ ...content, [lang]: { ...current, ...patch } });
       const isHero = block.type === "hero";
       return (
         <div className="space-y-2">
           {!isHero && (
             <label className={labelClass}>
               Título
-              <input className={inputClass} value={es.title ?? ""} onChange={(e) => onChange({ es: { ...es, title: e.target.value } })} />
+              <input className={inputClass} value={current.title ?? ""} onChange={(e) => setLocal({ title: e.target.value })} />
             </label>
           )}
           <label className={labelClass}>
             {isHero ? "Frase destacada" : "Texto"}
-            <input className={inputClass} value={es.subtitle ?? ""} onChange={(e) => onChange({ es: { ...es, subtitle: e.target.value } })} />
+            <input className={inputClass} value={current.subtitle ?? ""} onChange={(e) => setLocal({ subtitle: e.target.value })} />
           </label>
           <label className={labelClass}>
             Descripción
-            <textarea rows={3} className={inputClass} value={es.body ?? ""} onChange={(e) => onChange({ es: { ...es, body: e.target.value } })} />
+            <textarea rows={3} className={inputClass} value={current.body ?? ""} onChange={(e) => setLocal({ body: e.target.value })} />
           </label>
         </div>
       );
     }
 
     case "services": {
-      const items = (((block.content as Record<string, unknown>).es as unknown) ?? []) as { title: string; description: string }[];
+      const content = block.content as Record<string, unknown>;
+      const items = ((content[lang] ?? content.es) as unknown ?? []) as { title: string; description: string }[];
+      const setItems = (next: { title: string; description: string }[]) =>
+        onChange({ ...content, [lang]: next });
       return (
         <div className="space-y-2">
           {items.map((item, i) => (
@@ -459,17 +493,17 @@ function BlockEditor({
               <input className={inputClass} placeholder="Título" value={item.title} onChange={(e) => {
                 const next = [...items];
                 next[i] = { ...next[i], title: e.target.value };
-                onChange({ es: next });
+                setItems(next);
               }} />
               <input className={inputClass} placeholder="Descripción" value={item.description} onChange={(e) => {
                 const next = [...items];
                 next[i] = { ...next[i], description: e.target.value };
-                onChange({ es: next });
+                setItems(next);
               }} />
-              <button type="button" onClick={() => onChange({ es: items.filter((_, idx) => idx !== i) })} className="text-xs text-red-700 hover:underline">Quitar</button>
+              <button type="button" onClick={() => setItems(items.filter((_, idx) => idx !== i))} className="text-xs text-red-700 hover:underline">Quitar</button>
             </div>
           ))}
-          <button type="button" onClick={() => onChange({ es: [...items, { title: "", description: "" }] })} className="rounded-lg border border-stone-300 px-3 py-1 text-xs font-medium hover:bg-stone-100">Agregar servicio</button>
+          <button type="button" onClick={() => setItems([...items, { title: "", description: "" }])} className="rounded-lg border border-stone-300 px-3 py-1 text-xs font-medium hover:bg-stone-100">Agregar servicio</button>
         </div>
       );
     }
@@ -520,29 +554,32 @@ function BlockEditor({
   }
 }
 
-function BlockPreview({ block, hotelName }: { block: Block; hotelName: string }) {
+function BlockPreview({ block, hotelName, lang }: { block: Block; hotelName: string; lang: "es" | "en" }) {
   switch (block.type) {
     case "hero": {
-      const es = ((block.content as Record<string, unknown>).es ?? {}) as { subtitle?: string; body?: string };
+      const content = block.content as Record<string, unknown>;
+      const cur = (content[lang] ?? content.es ?? {}) as { subtitle?: string; body?: string };
       return (
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{hotelName}</h1>
-          {es.subtitle && <p className="mt-1 text-lg text-stone-600">{es.subtitle}</p>}
-          {es.body && <p className="mt-2 text-sm text-stone-500">{es.body}</p>}
+          {cur.subtitle && <p className="mt-1 text-lg text-stone-600">{cur.subtitle}</p>}
+          {cur.body && <p className="mt-2 text-sm text-stone-500">{cur.body}</p>}
         </div>
       );
     }
     case "text": {
-      const es = ((block.content as Record<string, unknown>).es ?? {}) as { title?: string; body?: string };
+      const content = block.content as Record<string, unknown>;
+      const cur = (content[lang] ?? content.es ?? {}) as { title?: string; body?: string };
       return (
         <div>
-          {es.title && <h2 className="text-lg font-semibold">{es.title}</h2>}
-          {es.body && <p className="text-sm text-stone-500">{es.body}</p>}
+          {cur.title && <h2 className="text-lg font-semibold">{cur.title}</h2>}
+          {cur.body && <p className="text-sm text-stone-500">{cur.body}</p>}
         </div>
       );
     }
     case "services": {
-      const items = (((block.content as Record<string, unknown>).es as unknown) ?? []) as { title: string; description: string }[];
+      const content = block.content as Record<string, unknown>;
+      const items = ((content[lang] ?? content.es) as unknown ?? []) as { title: string; description: string }[];
       return (
         <div>
           <h2 className="text-sm font-semibold uppercase text-stone-500">Servicios</h2>

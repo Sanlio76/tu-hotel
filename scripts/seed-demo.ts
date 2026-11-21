@@ -64,6 +64,10 @@ const websiteDemo = {
           subtitle: "Descanso junto a la laguna de Chascomús",
           body: "Hotel familiar a pasos de la laguna, con desayuno casero y atención personalizada. El lugar ideal para desconectar en la provincia de Buenos Aires.",
         },
+        en: {
+          subtitle: "Rest by the Chascomús lagoon",
+          body: "Family hotel steps from the lagoon, with homemade breakfast and personalized service. The ideal place to unwind in the province of Buenos Aires.",
+        },
       },
     },
     { type: "rooms", content: {} },
@@ -75,6 +79,12 @@ const websiteDemo = {
           { title: "Wi-Fi", description: "Internet libre en todas las áreas." },
           { title: "Estacionamiento", description: "Cochera propia sin cargo." },
           { title: "Pileta de temporada", description: "Con solárium y reposeras." },
+        ],
+        en: [
+          { title: "Breakfast included", description: "Homemade, with regional products." },
+          { title: "Wi-Fi", description: "Free internet in all areas." },
+          { title: "Parking", description: "Private parking at no charge." },
+          { title: "Seasonal pool", description: "With solarium and lounge chairs." },
         ],
       },
     },

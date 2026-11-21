@@ -929,3 +929,31 @@ previa del editor; en modo celular la vista previa se limita a un ancho de telé
 ### Próximo paso
 
 Tarea 5.5 · Idiomas ES/EN + selector (la parte más grande que quedó).
+
+---
+
+## 2026-11-21 · Etapa 5 · Tarea 5.5 — Idiomas ES/EN
+
+**Objetivo:** contenido y textos de la web en español e inglés, con selector de idioma.
+
+### Hecho
+
+- `src/lib/translations.ts`: diccionario ES/EN para los textos fijos de la web y `parseLang`.
+- Accesores por idioma en `website.ts` (`heroOf`, `textOf`, `servicesOf` aceptan `lang`, con
+  respaldo a `es`).
+- Web pública: el idioma se guarda en una **cookie `lang`** (los layouts no reciben `searchParams`);
+  selector **ES/EN** en la cabecera (`LanguageSwitcher`), y todos los bloques y textos usan el idioma.
+- Editor: pestaña **Idioma (Español/English)** para traducir portada, texto y servicios.
+- Seed con contenido `en` para el demo.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| HTTP (cookie `lang=en`) | etiquetas "Book"/"View rooms"/"Services" ✓ |
+| HTTP (contenido) | hero y servicios en inglés ✓; por defecto en español ✓ |
+
+### Próximo paso
+
+Tarea 5.7 · Verificación de aceptación y cierre de la Etapa 5.

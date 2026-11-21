@@ -1,6 +1,10 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 
+import { parseLang, T } from "@/lib/translations";
 import { getPublicHotel } from "@/lib/website";
+
+import { LanguageSwitcher } from "./language-switcher";
 
 export default async function HotelLayout({
   params,
@@ -11,6 +15,10 @@ export default async function HotelLayout({
 }) {
   const { slug } = await params;
   const hotel = await getPublicHotel(slug);
+
+  const cookieStore = await cookies();
+  const lang = parseLang(cookieStore.get("lang")?.value);
+  const t = T[lang];
 
   const themeStyle = {
     "--site-primary": hotel.content.theme.primary,
@@ -32,12 +40,15 @@ export default async function HotelLayout({
           <Link href={`/h/${slug}`} className="font-semibold tracking-tight">
             {hotel.name}
           </Link>
-          <a
-            href="#rooms"
-            className="rounded-lg bg-[var(--site-primary)] px-4 py-1.5 text-sm font-medium text-white transition-colors hover:opacity-90"
-          >
-            Reservar
-          </a>
+          <div className="flex items-center gap-3">
+            <LanguageSwitcher lang={lang} />
+            <a
+              href="#rooms"
+              className="rounded-lg bg-[var(--site-primary)] px-4 py-1.5 text-sm font-medium text-white transition-colors hover:opacity-90"
+            >
+              {t.reservar}
+            </a>
+          </div>
         </div>
       </header>
 
