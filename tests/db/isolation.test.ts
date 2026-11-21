@@ -46,7 +46,7 @@ describe("aislamiento multi-hotel", () => {
   it("el usuario del hotel A no puede leer el inventario del hotel B", async () => {
     const count = await asUser(fixture.userAdminA, async (client) => {
       const result = await client.query<{ count: string }>(
-        "select count(*) from public.booking_room_holds where hotel_id = $1",
+        "select count(*) from public.rooms where hotel_id = $1",
         [fixture.hotelB],
       );
       return Number(result.rows[0].count);

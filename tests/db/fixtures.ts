@@ -110,14 +110,13 @@ export async function buildFixture(): Promise<Fixture> {
     );
 
     // Inventario ficticio de cada hotel para probar el aislamiento de negocio.
-    for (const [hotelId, roomRef] of [
+    for (const [hotelId, code] of [
       [hotelA, "A-101"],
       [hotelB, "B-201"],
     ] as const) {
       await client.query(
-        `insert into public.booking_room_holds (hotel_id, room_ref, stay, status)
-         values ($1, $2, daterange('2026-12-01', '2026-12-05', '[)'), 'confirmed')`,
-        [hotelId, roomRef],
+        `insert into public.rooms (hotel_id, code) values ($1, $2)`,
+        [hotelId, code],
       );
     }
 
@@ -142,7 +141,7 @@ export async function cleanupFixture(fixture: Fixture) {
   const client = await superuserClient();
   try {
     await client.query(
-      `delete from public.booking_room_holds where hotel_id = any($1::uuid[])`,
+      `delete from public.rooms where hotel_id = any($1::uuid[])`,
       [[fixture.hotelA, fixture.hotelB, fixture.hotelSuspended]],
     );
     await client.query(

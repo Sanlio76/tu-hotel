@@ -1,0 +1,156 @@
+import Link from "next/link";
+
+import { requirePermission } from "@/lib/auth/session";
+import { can } from "@/lib/permissions";
+import { createClient } from "@/lib/supabase/server";
+
+export const instant = false;
+
+const STATUS_LABEL: Record<string, string> = {
+  pending: "Pendiente",
+  confirmed: "Confirmada",
+  cancelled: "Cancelada",
+  expired: "Vencida",
+  checked_in: "En hotel",
+  checked_out: "Finalizada",
+  no_show: "No show",
+};
+
+const ORIGIN_LABEL: Record<string, string> = {
+  phone: "Teléfono",
+  whatsapp: "WhatsApp",
+  walk_in: "Walk-in",
+  web: "Web",
+  email: "Email",
+  ota: "OTA",
+};
+
+type BookingRow = {
+  id: string;
+  code: string;
+  check_in: string;
+  check_out: string;
+  origin: string;
+  status: string;
+  total_cents: number;
+  guests: { full_name: string } | null;
+  booking_rooms: { room_id: string; rooms: { code: string } | null }[];
+};
+
+function pesos(cents: number): string {
+  return (cents / 100).toLocaleString("es-AR", {
+    style: "currency",
+    currency: "ARS",
+  });
+}
+
+function nights(checkIn: string, checkOut: string): number {
+  const a = new Date(checkIn);
+  const b = new Date(checkOut);
+  return Math.round((b.getTime() - a.getTime()) / 86_400_000);
+}
+
+export default async function BookingsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ hotelId: string }>;
+  searchParams: Promise<{ error?: string; ok?: string }>;
+}) {
+  const { hotelId } = await params;
+  const { error, ok } = await searchParams;
+
+  const hotel = await requirePermission(hotelId, "bookings", "view");
+  const canCreate = can(hotel.permissions, "bookings", "create");
+
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("bookings")
+    .select("*, guests(full_name), booking_rooms(room_id, rooms(code))")
+    .eq("hotel_id", hotelId)
+    .order("created_at", { ascending: false });
+
+  const bookings = (data ?? []) as unknown as BookingRow[];
+
+  return (
+    <div className="space-y-8">
+      <header className="space-y-1">
+        <p className="text-sm text-stone-500">
+          <Link href="/dashboard" className="hover:text-stone-900">
+            Panel
+          </Link>
+          {" · "}
+          <span className="text-stone-700">{hotel.hotelName}</span>
+        </p>
+        <div className="flex items-center justify-between gap-4">
+          <h1 className="text-2xl font-semibold tracking-tight">Reservas</h1>
+          {canCreate && (
+            <Link
+              href={`/dashboard/${hotelId}/bookings/new`}
+              className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-stone-700"
+            >
+              Nueva reserva
+            </Link>
+          )}
+        </div>
+      </header>
+
+      {error && (
+        <p
+          role="alert"
+          className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800"
+        >
+          {error}
+        </p>
+      )}
+
+      {ok && (
+        <p className="rounded-lg border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-800">
+          {ok}
+        </p>
+      )}
+
+      {bookings.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
+          Todavía no hay reservas.
+        </p>
+      ) : (
+        <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
+          {bookings.map((booking) => (
+            <li key={booking.id} className="px-5 py-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="font-mono text-sm font-medium">{booking.code}</p>
+                  <p className="mt-1 text-sm font-medium">
+                    {booking.guests?.full_name ?? "—"}
+                  </p>
+                  <p className="text-sm text-stone-500">
+                    {booking.check_in} → {booking.check_out} ·{" "}
+                    {nights(booking.check_in, booking.check_out)} noches
+                  </p>
+                  <p className="mt-1 text-xs text-stone-500">
+                    {booking.booking_rooms
+                      .map((line) => line.rooms?.code ?? "?")
+                      .join(", ")}
+                  </p>
+                </div>
+
+                <div className="text-right">
+                  <span className="inline-block rounded-full bg-stone-100 px-2.5 py-1 text-xs font-medium text-stone-700">
+                    {STATUS_LABEL[booking.status] ?? booking.status}
+                  </span>
+                  <p className="mt-2 text-sm font-medium">
+                    {pesos(booking.total_cents)}
+                  </p>
+                  <p className="text-xs text-stone-500">
+                    {ORIGIN_LABEL[booking.origin] ?? booking.origin}
+                  </p>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

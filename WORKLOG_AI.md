@@ -191,3 +191,46 @@ uso propio, cierre), con aislamiento por hotel.
 ### Próximo paso
 
 Tarea 2.3 · Reserva manual con origen y multi-habitación.
+
+---
+
+## 2026-11-21 · Etapa 2 · Tarea 2.3 — Reserva manual con origen y multi-habitación
+
+**Objetivo:** crear reservas confirmadas con una o varias habitaciones, origen y total en centavos,
+con prevención de sobreventa a nivel de base.
+
+### Hecho
+
+- Migraciones nuevas:
+  - `0011_guests.sql`: ficha básica de huésped (nombre, email, teléfono) con RLS.
+  - `0012_bookings.sql`: cabecera de reserva (fechas, ocupación, origen, estado, total, vencimiento).
+  - `0013_booking_rooms.sql`: líneas habitación × fechas con **restricción de exclusión**
+    anti-sobreventa y FKs compuestas que impiden mezclar hoteles. Elimina el prototipo
+    `booking_room_holds`.
+  - `0014_booking_functions.sql`: `create_booking` transaccional (valida permisos, fechas, bloqueos
+    y disponibilidad, crea huésped + cabecera + líneas, calcula el total) y `next_booking_code`.
+  - `0015_audit_actor_no_fk.sql`: **corrección** — quita la FK de `audit_log.actor_user_id`
+    (`on delete set null` chocaba con la inmutabilidad de la auditoría al borrar un usuario).
+- Pantallas `/dashboard/[hotelId]/bookings` (listado) y `/bookings/new` (alta con selección de
+  habitaciones, huésped, fechas y origen). Enlace "Reservas →" en el panel.
+- Pruebas `tests/db/bookings.test.ts`: creación confirmada con total calculado, multi-habitación,
+  origen, sobreventa rechazada, reservar habitación bloqueada, recepción crea, aislamiento y
+  exclusión directa. Se reemplazó `exclusion.test.ts` (prototipo).
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm test` | 5 archivos, **45 pruebas**, 0 fallos |
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm run db:migrate` (staging) | aplicadas `0011`–`0015` |
+| Smoke en staging | habitaciones ✓, reserva multi-habitación ✓, total 200000¢/2 líneas ✓, recepción crea ✓, sobreventa rechazada ✓ |
+
+### Supuesto registrado
+
+- Todas las líneas de una reserva usan las mismas fechas de la cabecera (el caso habitual). Las
+  fechas por habitación independientes quedan para más adelante si el hotel lo necesita.
+
+### Próximo paso
+
+Tarea 2.4 · Reserva pendiente con vencimiento.

@@ -10,9 +10,9 @@ let hotelB: string;
 let roomA: string;
 let roomB: string;
 
-const USER_ADMIN_A = "11111111-aaaa-4aaa-8aaa-111111111111";
-const USER_ADMIN_B = "22222222-bbbb-4bbb-8bbb-222222222222";
-const USER_RECEP_A = "33333333-cccc-4ccc-8ccc-333333333333";
+const USER_ADMIN_A = "11111111-dddd-4ddd-8ddd-111111111111";
+const USER_ADMIN_B = "22222222-eeee-4eee-8eee-222222222222";
+const USER_RECEP_A = "33333333-ffff-4fff-8fff-333333333333";
 
 async function createUser(id: string, email: string) {
   await client.query(

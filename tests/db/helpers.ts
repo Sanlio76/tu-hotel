@@ -45,3 +45,32 @@ export async function expectSqlError(
   }
   throw new Error("Se esperaba un error de base de datos y no ocurrió.");
 }
+
+/**
+ * Como `asUser`, pero CONFIRMA la transacción: útil para probar escrituras
+ * (p. ej. create_booking) cuyo resultado debe persistir para aserciones
+ * posteriores o para probar conflictos entre llamadas.
+ */
+export async function asUserCommitting<T>(
+  userId: string | null,
+  fn: (client: Client) => Promise<T>,
+): Promise<T> {
+  const client = new Client({ connectionString });
+  await client.connect();
+
+  try {
+    await client.query("begin");
+    await client.query("set local role authenticated");
+    await client.query("select set_config('request.jwt.claim.sub', $1, true)", [
+      userId ?? "",
+    ]);
+    const result = await fn(client);
+    await client.query("commit");
+    return result;
+  } catch (error) {
+    await client.query("rollback");
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
