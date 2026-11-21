@@ -1380,3 +1380,31 @@ con un rate-limit en el borde (WAF/CDN).
 
 La revocación del **token de Supabase Auth** (signOut global) al dar de baja a un usuario es una
 llamada a nivel de aplicación y requiere una pantalla de gestión de personal (pendiente de Etapa 8).
+
+---
+
+## 2026-11-21 · Pruebas E2E (Playwright)
+
+**Objetivo:** cubrir el recorrido completo en un navegador real, contra la build de producción.
+
+### Hecho
+
+- `@playwright/test` + `playwright.config.ts` + `e2e/` (5 pruebas) + `npm run test:e2e`.
+- Suite: sitio público (render + hotel no publicado oculto + solicitud de reserva) y panel
+  (login + recorrido de módulos + recepción sin Configuración).
+- Corren contra `next start` (build de producción), **no** contra `next dev`: en modo dev
+  (Turbopack) los formularios con server actions presentan un bucle de navegación en Next.js 16.
+- `scripts/clean-stale-categories.ts`: higiene de categorías obsoletas del seed (se usó para quitar
+  una categoría fantasma "Doble" heredada).
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run test:e2e` | **5/5 pasaron** |
+| `npm test` | 123 pruebas · `verify:staging` 45/45 |
+
+### Notas
+
+- El E2E escribe solicitudes "QA E2E" que limpia `verify:staging`.
+- `notFound()` devuelve 200 en producción (streaming); se verifica el contenido, no el código HTTP.

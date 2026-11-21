@@ -33,8 +33,10 @@ trazabilidad. Ver `docs/05_PLAN_ETAPA_2_RESERVAS.md`.
 
 ```powershell
 npm install
-npm test        # 26 pruebas: aislamiento, permisos, auditoría, concurrencia
-npm run dev     # http://localhost:3000
+npm test          # 123 pruebas: unitarias + base de datos (aislamiento, RLS, reglas, pagos…)
+npm run dev       # http://localhost:3000
+npm run build
+npm run test:e2e  # Playwright contra la build de producción (requiere staging)
 ```
 
 La aplicación arranca sin base de datos y muestra un aviso de configuración.
@@ -43,7 +45,7 @@ Para conectar staging, seguir `docs/04_ENTORNOS_Y_STAGING.md`.
 ## Stack
 
 Next.js 16 (App Router) · TypeScript estricto · Tailwind CSS 4 · Supabase (PostgreSQL, Auth, RLS) ·
-Vitest · PostgreSQL efímero para pruebas (sin Docker).
+Vitest · PostgreSQL efímero para pruebas (sin Docker) · Playwright (E2E).
 
 ## Documentación
 
