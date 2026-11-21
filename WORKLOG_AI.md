@@ -1208,3 +1208,32 @@ Tarea 7.2 · Pantalla de reportes + export CSV/PDF.
 ### Próximo paso
 
 Tarea 7.3 · iCal (exportar reservas a `.ics` + feed de disponibilidad).
+
+---
+
+## 2026-11-21 · Etapa 7 · Tarea 7.3 — iCal
+
+**Objetivo:** exportar reservas a `.ics` y publicar un feed de disponibilidad.
+
+### Hecho
+
+- Migración `0032_hotel_blocks.sql`: función `hotel_blocks` (bloqueos de un hotel publicado, solo
+  `anon`).
+- `src/lib/ical.ts`: generador de iCal (RFC 5545) para eventos de todo el día.
+- `/api/ical?hotelId=...` (autenticado, `bookings.view`): exporta las reservas a `.ics`.
+  Botón "Descargar iCal" en Reservas.
+- `/api/public/ical?slug=...` (público): feed de disponibilidad (bloqueos) en `.ics`.
+- Pruebas `tests/db/hotel_blocks.test.ts`: anon lee bloqueos de hotel publicado, no de no publicado.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm test` | 17 archivos, **114 pruebas**, 0 fallos |
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm run db:migrate` (staging) | aplicada `0032` |
+| HTTP | feed público devuelve `text/calendar` ✓; export sin sesión 401 ✓ |
+
+### Próximo paso
+
+Tarea 7.4 · QR de check-in por reserva.

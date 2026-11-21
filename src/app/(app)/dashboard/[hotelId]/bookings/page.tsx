@@ -100,14 +100,22 @@ export default async function BookingsPage({
         </p>
         <div className="flex items-center justify-between gap-4">
           <h1 className="text-2xl font-semibold tracking-tight">Reservas</h1>
-          {canCreate && (
-            <Link
-              href={`/dashboard/${hotelId}/bookings/new`}
-              className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-stone-700"
+          <div className="flex items-center gap-2">
+            <a
+              href={`/api/ical?hotelId=${hotelId}`}
+              className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium transition-colors hover:bg-stone-100"
             >
-              Nueva reserva
-            </Link>
-          )}
+              Descargar iCal
+            </a>
+            {canCreate && (
+              <Link
+                href={`/dashboard/${hotelId}/bookings/new`}
+                className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-stone-700"
+              >
+                Nueva reserva
+              </Link>
+            )}
+          </div>
         </div>
       </header>
 
