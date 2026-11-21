@@ -561,6 +561,166 @@ async function main() {
       .update({ published: origPublished, draft: origPublished })
       .eq("hotel_id", giraldilla.id);
 
+    // ---- Etapa 6 · Operación diaria ----
+    // Limpieza.
+    const cleanRoom = await duenia
+      .from("rooms")
+      .insert({ hotel_id: giraldilla.id, code: "qa-601" })
+      .select("id")
+      .single();
+    const markDirty = await duenia.rpc("set_room_clean_status", {
+      p_room_id: cleanRoom.data?.id,
+      p_status: "dirty",
+    });
+    record(
+      "Etapa 6 · marcar habitación sucia",
+      !markDirty.error,
+      markDirty.error ? markDirty.error.message : "marcada",
+    );
+    const { data: dirtyRoom } = await admin
+      .from("rooms")
+      .select("clean_status")
+      .eq("id", cleanRoom.data?.id)
+      .single();
+    record(
+      "Etapa 6 · estado de limpieza",
+      dirtyRoom?.clean_status === "dirty",
+      `estado: ${dirtyRoom?.clean_status}`,
+    );
+
+    // Mantenimiento.
+    const ticket = await duenia
+      .from("maintenance_tickets")
+      .insert({ hotel_id: giraldilla.id, description: "QA Incidencia", priority: "high" })
+      .select("id")
+      .single();
+    const setInProgress = await duenia
+      .from("maintenance_tickets")
+      .update({ status: "in_progress" })
+      .eq("id", ticket.data?.id)
+      .eq("hotel_id", giraldilla.id);
+    record(
+      "Etapa 6 · incidencia de mantenimiento",
+      !ticket.error && !setInProgress.error,
+      "creada y en curso",
+    );
+
+    // Huéspedes.
+    const guest = await duenia
+      .from("guests")
+      .insert({ hotel_id: giraldilla.id, full_name: "QA Huésped Ficha", document: "DNI 999" })
+      .select("id")
+      .single();
+    const editGuest = await duenia
+      .from("guests")
+      .update({ document: "DNI 888" })
+      .eq("id", guest.data?.id)
+      .eq("hotel_id", giraldilla.id);
+    record(
+      "Etapa 6 · ficha de huésped",
+      !guest.error && !editGuest.error,
+      "creada y editada",
+    );
+
+    // Pagos (se dejan: son inmutables).
+    const { data: payRoom } = await admin
+      .from("rooms")
+      .select("id")
+      .eq("hotel_id", giraldilla.id)
+      .eq("code", "101")
+      .single();
+    // Pagos (idempotente: reutiliza la reserva QA si ya quedó de una corrida anterior).
+    let payBookingId: string | undefined;
+    const { data: existingPayGuest } = await admin
+      .from("guests")
+      .select("id")
+      .eq("hotel_id", giraldilla.id)
+      .eq("full_name", "PagoVerificacion")
+      .maybeSingle();
+
+    if (existingPayGuest) {
+      const { data: existingPayBooking } = await admin
+        .from("bookings")
+        .select("id")
+        .eq("hotel_id", giraldilla.id)
+        .eq("guest_id", existingPayGuest.id)
+        .maybeSingle();
+      payBookingId = existingPayBooking?.id;
+    } else {
+      const { data: payRoom } = await admin
+        .from("rooms")
+        .select("id")
+        .eq("hotel_id", giraldilla.id)
+        .eq("code", "101")
+        .single();
+      const payBooking = await duenia.rpc("create_booking", {
+        p_hotel_id: giraldilla.id,
+        p_check_in: "2028-01-05",
+        p_check_out: "2028-01-06",
+        p_room_ids: [payRoom?.id],
+        p_guest_name: "PagoVerificacion",
+        p_status: "confirmed",
+      });
+      payBookingId = payBooking.data as string | undefined;
+    }
+
+    if (!payBookingId) {
+      record("Etapa 6 · pagos", false, "no se pudo crear la reserva QA");
+    } else {
+      const { data: payBookingRow } = await admin
+        .from("bookings")
+        .select("total_cents")
+        .eq("id", payBookingId)
+        .single();
+      const totalCents = Number(payBookingRow?.total_cents ?? 0);
+
+      const { data: existingPayments } = await admin
+        .from("payments")
+        .select("id")
+        .eq("booking_id", payBookingId);
+      if ((existingPayments ?? []).length === 0) {
+        const payAmount = Math.floor(totalCents / 2);
+        const payInsert = await duenia.from("payments").insert({
+          hotel_id: giraldilla.id,
+          booking_id: payBookingId,
+          amount_cents: payAmount,
+          method: "cash",
+          type: "deposit",
+        });
+        record(
+          "Etapa 6 · registrar pago",
+          !payInsert.error,
+          payInsert.error ? payInsert.error.message : "registrado",
+        );
+      } else {
+        record("Etapa 6 · registrar pago", true, "ya registrado");
+      }
+
+      const { data: balance } = await duenia.rpc("booking_balance", {
+        p_booking_id: payBookingId,
+      });
+      const { data: paidSum } = await admin
+        .from("payments")
+        .select("amount_cents")
+        .eq("booking_id", payBookingId);
+      const paid = (paidSum ?? []).reduce((s, p) => s + p.amount_cents, 0);
+      record(
+        "Etapa 6 · saldo correcto",
+        Number(balance) === totalCents - paid,
+        `saldo: ${balance} (total ${totalCents}, pagado ${paid})`,
+      );
+
+      const payUpdate = await duenia
+        .from("payments")
+        .update({ amount_cents: 1 })
+        .eq("booking_id", payBookingId);
+      record(
+        "Etapa 6 · pagos inmutables",
+        Boolean(payUpdate.error),
+        payUpdate.error ? "no se edita" : "¡se pudo editar!",
+      );
+    }
+
     // ---- Resumen ----
     const failed = results.filter((result) => !result.ok);
     console.log(

@@ -1126,3 +1126,33 @@ Tarea 6.5 · Huéspedes (ficha ampliada: documento, notas, preferencias).
 ### Próximo paso
 
 Tarea 6.6 · Verificación de aceptación y cierre de la Etapa 6.
+
+---
+
+## 2026-11-21 · Etapa 6 · Tarea 6.6 — Verificación de aceptación y cierre
+
+**Objetivo:** evidencia final de la Etapa 6 contra staging y cierre.
+
+### Hecho
+
+- `scripts/verify-staging.ts` ampliado con 8 comprobaciones de la Etapa 6: marcar habitación sucia,
+  estado de limpieza, incidencia de mantenimiento, ficha de huésped, registrar pago, saldo correcto e
+  inmutabilidad. La comprobación de pagos es idempotente (los pagos son inmutables y no se borran).
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run verify:staging` | **38/38 comprobaciones correctas** |
+
+### Cierre de la Etapa 6
+
+El hotel ya tiene el día a día completo: recepción con check-in/out y cobros, pagos inmutables con
+saldo, limpieza por habitación, mantenimiento con incidencias y ficha ampliada de huéspedes.
+
+- Migraciones `0027`–`0030` aplicadas en staging.
+- `npm test` = 107 pruebas · `verify:staging` = 38/38 · typecheck/lint/build sin errores.
+
+### Próximo paso
+
+Etapa 7 · Reportes, iCal y QR.

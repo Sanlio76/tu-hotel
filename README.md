@@ -17,6 +17,7 @@ establecimiento; la arquitectura se diseña desde el inicio para incorporar otro
 | 3 · Web pública y primera demostración | **Completada y verificada en staging** (21/11/2026) |
 | 4 · Editor visual fase 1 | **Completada y verificada en staging** (21/11/2026) |
 | 5 · Editor visual fase 2 (Estudio ADMIN) | **Completada y verificada en staging** (21/11/2026) |
+| 6 · Operación diaria | **Completada y verificada en staging** (21/11/2026) |
 
 La Fundación incluye: esquema multi-hotel con RLS, autenticación, roles y permisos como datos,
 auditoría inmutable, ADMIN global mínimo, restricción de exclusión, pruebas automáticas sobre
