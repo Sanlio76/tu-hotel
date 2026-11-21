@@ -307,3 +307,34 @@ rechazando en la base las reservas que violan una regla.
 ### Próximo paso
 
 Tarea 2.6 · Prevención de sobreventa bajo concurrencia.
+
+---
+
+## 2026-11-21 · Etapa 2 · Tarea 2.6 — Prevención de sobreventa bajo concurrencia
+
+**Objetivo:** demostrar que dos reservas simultáneas sobre la misma habitación no se solapan.
+
+### Hecho
+
+- Sin migración nueva: la barrera ya estaba construida (restricción de exclusión en `0013` y
+  `create_booking` transaccional en `0014`). Faltaba **evidencia de concurrencia real**.
+- Pruebas `tests/db/concurrency.test.ts`:
+  - 5 intentos simultáneos de `create_booking` sobre la misma habitación y fechas superpuestas:
+    **exactamente 1 gana** y 4 fallan con `23P01`.
+  - Inserciones directas concurrentes en `booking_rooms` (dos conexiones): la restricción de
+    exclusión deja pasar una y rechaza la otra (`23P01`).
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm test` | 6 archivos, **56 pruebas**, 0 fallos |
+| `npm run typecheck` / `lint` | sin errores |
+
+La restricción de exclusión usa el índice GiST de PostgreSQL, que es concurrency-safe por diseño
+(speculative insertion): ni dos conexiones al mismo tiempo pueden dejar dos líneas superpuestas
+en estado `pending`/`confirmed`.
+
+### Próximo paso
+
+Tarea 2.7 · Trazabilidad y transiciones completas (confirmar, cancelar, check-in/out, no-show + auditoría).
