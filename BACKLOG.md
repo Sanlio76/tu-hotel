@@ -121,6 +121,15 @@ incidencias y ficha ampliada de huéspedes.
 Tareas: 6.1 pagos · 6.2 recepción (panel hoy + check-in/out con cobro) · 6.3 limpieza ·
 6.4 mantenimiento · 6.5 huéspedes · 6.6 verificación.
 
+| # | Tarea | Prio | Criterio de cierre | Estado |
+|---|---|---|---|---|
+| 6.1 | Pagos (modelo + RLS + inmutabilidad) | P0 | Registrar un cobro; saldo correcto; no se puede editar/borrar | **Hecho y verificado** |
+| 6.2 | Recepción: panel "Hoy" + check-in/out con cobro | P0 | Check-in con seña, check-out con saldo | Pendiente |
+| 6.3 | Limpieza: estado por habitación + pizarra | P0 | Marcar limpia/sucia y ver el estado | Pendiente |
+| 6.4 | Mantenimiento: incidencias | P1 | Crear y cerrar una incidencia | Pendiente |
+| 6.5 | Huéspedes: ficha ampliada | P1 | Editar documento, notas y preferencias | Pendiente |
+| 6.6 | Verificación de aceptación | P0 | `verify:staging` ampliado en verde | Pendiente |
+
 ## Etapas posteriores
 
 7 · Reportes, iCal y QR · 8 · Piloto y producción · Transversal · Channel Manager y agenda turística

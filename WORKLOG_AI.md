@@ -987,3 +987,32 @@ previa en escritorio/celular y contenido bilingüe ES/EN, con borrador + publica
 ### Próximo paso
 
 Etapa 6 · Operación diaria (check-in/out con cobros, limpieza, mantenimiento, huéspedes).
+
+---
+
+## 2026-11-21 · Etapa 6 · Tarea 6.1 — Pagos
+
+**Objetivo:** registrar cobros de reservas, con saldo y **inmutabilidad**.
+
+### Hecho
+
+- Migración `0027_payments.sql`: tabla `payments` (reserva, importe en centavos, moneda, método,
+  tipo), FK compuesta que impide mezclar hoteles, **inmutabilidad** (revoca update/delete a
+  `authenticated` y trigger que bloquea incluso al propietario), RLS (`payments.view` /
+  `payments.create`) y función `booking_balance` (total − cobrado).
+- Pruebas `tests/db/payments.test.ts`: registrar pago + saldo correcto, inmutabilidad (usuario
+  `42501` y propietario `23001`), recepción crea pagos, aislamiento entre hoteles, y no se puede
+  pagar la reserva de otro hotel (`23503`).
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm test` | 12 archivos, **97 pruebas**, 0 fallos |
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm run db:migrate` (staging) | aplicada `0027` |
+| Smoke en staging (transacción revertida) | saldo correcto ✓, inmutabilidad ✓ |
+
+### Próximo paso
+
+Tarea 6.2 · Recepción: panel "Hoy" + check-in/out con cobro.
