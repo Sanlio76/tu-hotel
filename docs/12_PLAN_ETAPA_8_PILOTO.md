@@ -87,3 +87,47 @@ por escrito, tarea por tarea:
 
 Confirmar las decisiones de la sección 3 con el responsable. Cada tarea de la sección 4 se ejecuta
 **una por vez**, con autorización previa y evidencia de aceptación, igual que las etapas anteriores.
+
+---
+
+## 8. Alternativas gratuitas para la fase de prueba (investigado 21/11/2026)
+
+Para probar el piloto **sin gasto inicial**, y antes de contratar nada:
+
+### Dominio
+- **No existe un dominio TLD propio gratis** (Freenom cerró). Para la fase de prueba alcanza con el
+  **subdominio gratuito** de la plataforma de hosting.
+- Para producción: dominio `.com` (~USD 10/año) o `.com.ar` (NIC Argentina).
+
+### Hosting / despliegue (Next.js full-stack)
+| Plataforma | Gratis | Subdominio | Nota |
+|---|---|---|---|
+| **Vercel** | Hobby $0 | `*.vercel.app` | Mejor soporte Next.js, pero el plan gratis es **no comercial** ⚠️ |
+| **Netlify** | $0 | `*.netlify.app` | Soporta Next.js; admite dominio propio en el plan gratis |
+| **Cloudflare Pages** | $0 | `*.pages.dev` | Ancho de banda ilimitado y admite negocios; requiere adapter OpenNext para SSR |
+| **Render / Railway** | tier gratis | subdominio | Los servicios gratis pueden "dormirse" tras inactividad |
+
+→ Para un hotel (uso comercial), **Netlify** o **Cloudflare Pages** son más seguros que Vercel Hobby.
+
+### Base de datos / Auth
+- **Supabase**: plan gratis (2 proyectos, 500 MB). Ya se usa en staging; para el piloto se puede
+  usar un segundo proyecto gratuito o el mismo, **siempre con datos ficticios en pruebas**.
+
+### Email transaccional (notificaciones)
+| Proveedor | Gratis |
+|---|---|
+| **Resend** | 3.000/mes (100/día) |
+| **Brevo** | 300/día |
+| **MailerSend** | 12.000/mes |
+
+### Pagos
+- **Mercado Pago** o **Stripe** en modo **sandbox/test**: gratis para probar el flujo sin cobrar nada.
+
+### Monitoreo
+- **Sentry**: plan gratis (~5.000 eventos/mes). Alternativa self-hosted: **GlitchTip**.
+
+### CI
+- **GitHub Actions**: gratis (requiere crear el repositorio remoto, hoy inexistente).
+
+> Nota: desplegar en cualquiera de estas plataformas es "publicar el sitio" y **sigue requiriendo
+> autorización explícita** del responsable. Acá solo se listan las opciones para decidir.
