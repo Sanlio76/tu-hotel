@@ -703,3 +703,29 @@ Tarea 4.2 · Storage (bucket + políticas de subida de imágenes).
 ### Próximo paso
 
 Tarea 4.3 · La web pública lee la versión publicada desde `website_content`.
+
+---
+
+## 2026-11-21 · Etapa 4 · Tarea 4.3 — La web lee la versión publicada
+
+**Objetivo:** que el sitio público lea el contenido desde `website_content.published` (y no del
+jsonb anterior).
+
+### Hecho
+
+- `src/lib/website.ts`: `getPublicHotel` ahora lee el hotel y luego `website_content.published`
+  (con el cliente anónimo, que solo tiene grant sobre la columna `published`).
+- Seed actualizado: el contenido del demo se escribe en `website_content` (publicado + borrador)
+  vía `ensureWebsiteContent`; `hotels.settings` conserva solo `web_booking_ttl_hours`.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm run seed:demo` | contenido escrito en `website_content` |
+| HTTP en local | `/h/demo-giraldilla` muestra tagline, nombre y servicios ✓ |
+
+### Próximo paso
+
+Tarea 4.4 · Editor con textos, servicios y galería + vista previa en vivo.

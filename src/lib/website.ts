@@ -29,37 +29,42 @@ export type PublicCategory = {
   max_occupancy: number;
 };
 
-function asContent(settings: unknown): WebsiteContent {
-  const website = ((settings as Record<string, unknown> | null)?.website ??
-    {}) as Partial<WebsiteContent>;
+function asContent(published: Partial<WebsiteContent>): WebsiteContent {
   return {
-    tagline: website.tagline ?? "",
-    description: website.description ?? "",
-    contact: website.contact ?? {},
-    services: website.services ?? [],
-    gallery: website.gallery ?? [],
+    tagline: published.tagline ?? "",
+    description: published.description ?? "",
+    contact: published.contact ?? {},
+    services: published.services ?? [],
+    gallery: published.gallery ?? [],
   };
 }
 
 /**
  * Lee un hotel público por slug. Como usa el cliente anónimo, solo devuelve
  * hoteles publicados y activos; si no existe o no está publicado, responde 404.
+ * El contenido sale de `website_content.published` (la versión en vivo).
  */
 export async function getPublicHotel(slug: string): Promise<PublicHotel> {
   const supabase = createAnonClient();
   const { data } = await supabase
     .from("hotels")
-    .select("id, slug, name, settings")
+    .select("id, slug, name")
     .eq("slug", slug)
     .maybeSingle();
 
   if (!data) notFound();
 
+  const { data: content } = await supabase
+    .from("website_content")
+    .select("published")
+    .eq("hotel_id", data.id)
+    .maybeSingle();
+
   return {
     id: data.id,
     slug: data.slug,
     name: data.name,
-    content: asContent(data.settings),
+    content: asContent((content?.published ?? {}) as Partial<WebsiteContent>),
   };
 }
 

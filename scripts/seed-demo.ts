@@ -48,38 +48,44 @@ const users = [
   { email: "otrohotel.demo@lagiraldilla.local", fullName: "Admin Otro Hotel", platformAdmin: false },
 ];
 
+const websiteDemo = {
+  tagline: "Descanso junto a la laguna de Chascomús",
+  description:
+    "Hotel familiar a pasos de la laguna, con desayuno casero y atención personalizada. El lugar ideal para desconectar en la provincia de Buenos Aires.",
+  contact: {
+    phone: "+54 2241 15-0000",
+    email: "hola@lagiraldilla.local",
+    address: "Av. Costanera s/n, Chascomús, Buenos Aires",
+  },
+  services: [
+    { title: "Desayuno incluido", description: "Casero, con productos regionales." },
+    { title: "Wi-Fi", description: "Internet libre en todas las áreas." },
+    { title: "Estacionamiento", description: "Cochera propia sin cargo." },
+    { title: "Pileta de temporada", description: "Con solárium y reposeras." },
+  ],
+  gallery: [
+    { url: "https://picsum.photos/seed/lagiraldilla-1/1200/800", alt: "Vista de la laguna" },
+    { url: "https://picsum.photos/seed/lagiraldilla-2/1200/800", alt: "Habitación doble" },
+    { url: "https://picsum.photos/seed/lagiraldilla-3/1200/800", alt: "Desayuno" },
+    { url: "https://picsum.photos/seed/lagiraldilla-4/1200/800", alt: "Jardín" },
+  ],
+};
+
 const hotels = [
   {
     slug: "demo-giraldilla",
     name: "Hotel Demo Giraldilla",
     published: true,
-    settings: {
-      web_booking_ttl_hours: 24,
-      website: {
-        tagline: "Descanso junto a la laguna de Chascomús",
-        description:
-          "Hotel familiar a pasos de la laguna, con desayuno casero y atención personalizada. El lugar ideal para desconectar en la provincia de Buenos Aires.",
-        contact: {
-          phone: "+54 2241 15-0000",
-          email: "hola@lagiraldilla.local",
-          address: "Av. Costanera s/n, Chascomús, Buenos Aires",
-        },
-        services: [
-          { title: "Desayuno incluido", description: "Casero, con productos regionales." },
-          { title: "Wi-Fi", description: "Internet libre en todas las áreas." },
-          { title: "Estacionamiento", description: "Cochera propia sin cargo." },
-          { title: "Pileta de temporada", description: "Con solárium y reposeras." },
-        ],
-        gallery: [
-          { url: "https://picsum.photos/seed/lagiraldilla-1/1200/800", alt: "Vista de la laguna" },
-          { url: "https://picsum.photos/seed/lagiraldilla-2/1200/800", alt: "Habitación doble" },
-          { url: "https://picsum.photos/seed/lagiraldilla-3/1200/800", alt: "Desayuno" },
-          { url: "https://picsum.photos/seed/lagiraldilla-4/1200/800", alt: "Jardín" },
-        ],
-      },
-    },
+    settings: { web_booking_ttl_hours: 24 },
+    website: websiteDemo,
   },
-  { slug: "demo-otro-hotel", name: "Hotel Demo Otro", published: false, settings: {} },
+  {
+    slug: "demo-otro-hotel",
+    name: "Hotel Demo Otro",
+    published: false,
+    settings: {},
+    website: null,
+  },
 ];
 
 const memberships = [
@@ -265,6 +271,31 @@ async function ensureRoom(hotelId: string, categoryId: string, code: string) {
   if (error) throw error;
 }
 
+async function ensureWebsiteContent(
+  hotelId: string,
+  website: Record<string, unknown>,
+) {
+  const { data: existing } = await admin
+    .from("website_content")
+    .select("hotel_id")
+    .eq("hotel_id", hotelId)
+    .maybeSingle();
+
+  if (existing) {
+    await admin
+      .from("website_content")
+      .update({ published: website, draft: website })
+      .eq("hotel_id", hotelId);
+    return;
+  }
+
+  const { error } = await admin
+    .from("website_content")
+    .insert({ hotel_id: hotelId, published: website, draft: website });
+
+  if (error) throw error;
+}
+
 async function main() {
   console.log("Cargando datos ficticios de demostración...");
 
@@ -313,6 +344,14 @@ async function main() {
         await ensureRoom(giraldillaId, categoryId, code);
       }
     }
+  }
+
+  // Contenido del sitio (borrador + publicado).
+  for (const hotel of hotels) {
+    if (!hotel.website) continue;
+    const hotelId = hotelIds.get(hotel.slug);
+    if (!hotelId) continue;
+    await ensureWebsiteContent(hotelId, hotel.website);
   }
 
   console.log("Listo. Usuarios ficticios (contraseña: %s):", PASSWORD);
