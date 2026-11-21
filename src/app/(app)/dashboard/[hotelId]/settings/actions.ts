@@ -1,0 +1,87 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+
+import { requirePermission } from "@/lib/auth/session";
+import { createClient } from "@/lib/supabase/server";
+
+const DAYS = [1, 2, 3, 4, 5, 6, 7] as const;
+
+function parseOptionalInt(value: string): number | null {
+  const v = value.trim();
+  if (!v) return null;
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 1 ? n : null;
+}
+
+function parseDays(values: string[]): number[] | null {
+  const days = [...new Set(values.map(Number))]
+    .filter((n): n is number => (DAYS as readonly number[]).includes(n))
+    .sort((a, b) => a - b);
+  return days.length > 0 ? days : null;
+}
+
+function fail(hotelId: string, message: string): never {
+  redirect(`/dashboard/${hotelId}/settings?error=${encodeURIComponent(message)}`);
+}
+
+function ok(hotelId: string, message: string): never {
+  revalidatePath(`/dashboard/${hotelId}/settings`);
+  redirect(`/dashboard/${hotelId}/settings?ok=${encodeURIComponent(message)}`);
+}
+
+export async function saveHotelRules(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "settings", "manage");
+
+  const minStay = parseOptionalInt(String(formData.get("minStay") ?? ""));
+  const maxStay = parseOptionalInt(String(formData.get("maxStay") ?? ""));
+  const checkinDays = parseDays(formData.getAll("checkinDays").map(String));
+  const checkoutDays = parseDays(formData.getAll("checkoutDays").map(String));
+
+  if (minStay !== null && maxStay !== null && minStay > maxStay) {
+    fail(hotelId, "La estadía mínima no puede superar a la máxima.");
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_hotel_stay_rules", {
+    p_hotel_id: hotelId,
+    p_min_stay: minStay,
+    p_max_stay: maxStay,
+    p_checkin_days: checkinDays,
+    p_checkout_days: checkoutDays,
+  });
+
+  if (error) fail(hotelId, error.message);
+  ok(hotelId, "Reglas del hotel guardadas");
+}
+
+export async function saveCategoryRules(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "settings", "manage");
+
+  const categoryId = String(formData.get("categoryId") ?? "");
+  const minStay = parseOptionalInt(String(formData.get("minStay") ?? ""));
+  const maxStay = parseOptionalInt(String(formData.get("maxStay") ?? ""));
+  const checkinDays = parseDays(formData.getAll("checkinDays").map(String));
+  const checkoutDays = parseDays(formData.getAll("checkoutDays").map(String));
+
+  if (!categoryId) fail(hotelId, "Categoría inválida.");
+  if (minStay !== null && maxStay !== null && minStay > maxStay) {
+    fail(hotelId, "La estadía mínima no puede superar a la máxima.");
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_category_stay_rules", {
+    p_hotel_id: hotelId,
+    p_category_id: categoryId,
+    p_min_stay: minStay,
+    p_max_stay: maxStay,
+    p_checkin_days: checkinDays,
+    p_checkout_days: checkoutDays,
+  });
+
+  if (error) fail(hotelId, error.message);
+  ok(hotelId, "Reglas de la categoría guardadas");
+}

@@ -755,6 +755,29 @@ async function main() {
       blocks.error ? blocks.error.message : "funciona",
     );
 
+    // Reglas de estadía (P-06): guardar y restaurar para no alterar la demo.
+    const setRules = await duenia.rpc("set_hotel_stay_rules", {
+      p_hotel_id: giraldilla.id,
+      p_min_stay: 2,
+      p_max_stay: null,
+      p_checkin_days: null,
+      p_checkout_days: null,
+    });
+    if (!setRules.error) {
+      await duenia.rpc("set_hotel_stay_rules", {
+        p_hotel_id: giraldilla.id,
+        p_min_stay: null,
+        p_max_stay: null,
+        p_checkin_days: null,
+        p_checkout_days: null,
+      });
+    }
+    record(
+      "Reglas · configurar estadía (P-06)",
+      !setRules.error,
+      setRules.error ? setRules.error.message : "guardadas y restauradas",
+    );
+
     // ---- Resumen ----
     const failed = results.filter((result) => !result.ok);
     console.log(

@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { requireSession } from "@/lib/auth/session";
+import { can } from "@/lib/permissions";
 
 // Panel dinámico: lee sesión y cookies por request.
 export const instant = false;
@@ -92,6 +93,14 @@ export default async function DashboardPage() {
                 >
                   Sitio web →
                 </Link>
+                {can(hotel.permissions, "settings", "view") && (
+                  <Link
+                    href={`/dashboard/${hotel.hotelId}/settings`}
+                    className="inline-block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium transition-colors hover:bg-stone-100"
+                  >
+                    Configuración →
+                  </Link>
+                )}
               </div>
             </li>
           ))}

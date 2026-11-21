@@ -1296,3 +1296,28 @@ Etapa 8 · Piloto y producción (requiere autorización explícita).
 - Evidencia final: `npm test` = **114 pruebas** (18 archivos) · `verify:staging` = **42/42** ·
   migraciones `0001`–`0032` · typecheck/lint/build sin errores.
 - Pendientes clasificados: 9 técnicos reversibles + Etapa 8/transversal (requieren autorización).
+
+---
+
+## 2026-11-21 · Pendiente P-06 — Pantalla de configuración de reglas de estadía
+
+**Objetivo:** dar al hotel una pantalla para editar las reglas de estadía que ya se validaban en la base.
+
+### Hecho
+
+- Migración `0033_stay_rules.sql`: funciones `set_hotel_stay_rules` y `set_category_stay_rules`
+  (SECURITY DEFINER, validan `settings.manage`, auditan).
+- Pantalla `/dashboard/[hotelId]/settings`: defaults del hotel + override por categoría
+  (estadía mínima/máxima y días de ingreso/salida), con herencia (campo vacío = hereda del hotel).
+- Acceso por `settings.manage` (dueño); enlace "Configuración" en el Panel solo si corresponde.
+- Pruebas `tests/db/stay_rules.test.ts`: admin guarda reglas, recepción no puede, override por
+  categoría, no cruza hoteles.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm test` | **118 pruebas** (19 archivos), 0 fallos |
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm run db:migrate` (staging) | aplicada `0033` |
+| `npm run verify:staging` | **43/43 comprobaciones correctas** |
