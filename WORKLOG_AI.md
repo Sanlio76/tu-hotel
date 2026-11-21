@@ -548,3 +548,32 @@ visible en el panel, con antiabuso.
 ### Próximo paso
 
 Tarea 3.5 · Notificaciones simuladas (tabla + aviso en el panel).
+
+---
+
+## 2026-11-21 · Etapa 3 · Tarea 3.5 — Notificaciones simuladas
+
+**Objetivo:** que una solicitud web deje un aviso visible en el panel (sin envíos reales).
+
+### Hecho
+
+- Migración `0023_notifications.sql`: tabla `notifications` (hotel, tipo, título, cuerpo, leída,
+  fecha) con RLS por hotel, y un **trigger** que crea una notificación al insertar una reserva
+  `pending` con `origin = 'web'`.
+- Panel: enlace "Notificaciones" con **badge** de no leídas en la cabecera, y página
+  `/dashboard/notifications` (listado + marcar leída + marcar todas).
+- Pruebas `tests/db/notifications.test.ts`: solicitud web genera notificación, reserva manual no,
+  aislamiento entre hoteles, anon no lee notificaciones.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm test` | 10 archivos, **82 pruebas**, 0 fallos |
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm run db:migrate` (staging) | aplicada `0023` |
+| Smoke en staging | notificación creada y visible para la dueña (1 sin leer) ✓, título correcto ✓ |
+
+### Próximo paso
+
+Tarea 3.6 · Imágenes optimizadas (WebP) — ya parcialmente activo con `next/image` y el banco de stock.

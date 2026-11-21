@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { getSession } from "@/lib/auth/session";
 import { isSupabaseConfigured } from "@/lib/env";
+import { getUnreadNotificationCount } from "@/lib/notifications";
 
 import { signOut } from "./actions";
 
@@ -33,6 +34,8 @@ export default async function AppLayout({
     redirect("/login");
   }
 
+  const unread = await getUnreadNotificationCount();
+
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="border-b border-stone-200 bg-white">
@@ -44,6 +47,17 @@ export default async function AppLayout({
             <nav className="flex items-center gap-4 text-sm text-stone-600">
               <Link href="/dashboard" className="hover:text-stone-900">
                 Panel
+              </Link>
+              <Link
+                href="/dashboard/notifications"
+                className="flex items-center gap-1.5 hover:text-stone-900"
+              >
+                Notificaciones
+                {unread > 0 && (
+                  <span className="rounded-full bg-amber-600 px-1.5 py-0.5 text-xs font-medium text-white">
+                    {unread}
+                  </span>
+                )}
               </Link>
               {session.user.isPlatformAdmin && (
                 <Link href="/admin" className="hover:text-stone-900">
