@@ -1,0 +1,99 @@
+import { NextResponse } from "next/server";
+import PDFDocument from "pdfkit";
+
+import { requirePermission } from "@/lib/auth/session";
+import { isAppError } from "@/lib/errors";
+import { fetchReportData, pesos } from "@/lib/reports";
+
+function toCSV(report: Awaited<ReturnType<typeof fetchReportData>>): string {
+  const lines: string[] = [];
+  lines.push("Métrica,Valor");
+  lines.push(`Ingresos,${report.revenue.revenue_cents}`);
+  lines.push(`Cobros,${report.revenue.collected_cents}`);
+  lines.push(`Tarifa media,${report.adr}`);
+  lines.push("");
+  lines.push("Día,Ocupadas,Total,%");
+  for (const row of report.occupancy) {
+    const pct = row.total > 0 ? `${((row.occupied / row.total) * 100).toFixed(0)}%` : "";
+    lines.push(`${row.day},${row.occupied},${row.total},${pct}`);
+  }
+  lines.push("");
+  lines.push("Día,Llegadas,Salidas");
+  for (const row of report.arrivals) {
+    lines.push(`${row.day},${row.arrivals},${row.departures}`);
+  }
+  return lines.join("\n");
+}
+
+function toPDF(report: Awaited<ReturnType<typeof fetchReportData>>, title: string): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ margin: 50 });
+    const chunks: Buffer[] = [];
+    doc.on("data", (chunk: Buffer) => chunks.push(chunk));
+    doc.on("end", () => resolve(Buffer.concat(chunks)));
+    doc.on("error", reject);
+
+    doc.fontSize(18).text(title);
+    doc.moveDown();
+    doc.fontSize(11).text(`Ingresos: ${pesos(report.revenue.revenue_cents)}`);
+    doc.text(`Cobros: ${pesos(report.revenue.collected_cents)}`);
+    doc.text(`Tarifa media: ${pesos(report.adr)}`);
+    doc.moveDown();
+
+    doc.fontSize(13).text("Ocupación por día");
+    for (const row of report.occupancy) {
+      const pct = row.total > 0 ? `${((row.occupied / row.total) * 100).toFixed(0)}%` : "—";
+      doc.fontSize(10).text(`${row.day}  ${row.occupied}/${row.total}  ${pct}`);
+    }
+    doc.moveDown();
+
+    doc.fontSize(13).text("Llegadas y salidas");
+    for (const row of report.arrivals) {
+      doc.fontSize(10).text(`${row.day}  llegadas ${row.arrivals} · salidas ${row.departures}`);
+    }
+
+    doc.end();
+  });
+}
+
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const format = searchParams.get("format") ?? "csv";
+  const hotelId = searchParams.get("hotelId") ?? "";
+  const from = searchParams.get("from") ?? "";
+  const to = searchParams.get("to") ?? "";
+
+  if (!hotelId || !from || !to) {
+    return NextResponse.json({ error: "Parámetros faltantes." }, { status: 400 });
+  }
+
+  try {
+    await requirePermission(hotelId, "reports", "export");
+  } catch (error) {
+    return NextResponse.json(
+      { error: isAppError(error) ? error.message : "Sin permiso." },
+      { status: isAppError(error) ? error.status : 403 },
+    );
+  }
+
+  const report = await fetchReportData(hotelId, from, to);
+  const title = `Reporte ${from} → ${to}`;
+
+  if (format === "pdf") {
+    const pdf = await toPDF(report, title);
+    return new NextResponse(new Uint8Array(pdf), {
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="reporte-${from}-${to}.pdf"`,
+      },
+    });
+  }
+
+  const csv = toCSV(report);
+  return new NextResponse(csv, {
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="reporte-${from}-${to}.csv"`,
+    },
+  });
+}

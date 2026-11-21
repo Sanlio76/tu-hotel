@@ -1182,3 +1182,29 @@ Etapa 7 · Reportes, iCal y QR.
 ### Próximo paso
 
 Tarea 7.2 · Pantalla de reportes + export CSV/PDF.
+
+---
+
+## 2026-11-21 · Etapa 7 · Tarea 7.2 — Pantalla de reportes + export CSV/PDF
+
+**Objetivo:** ver las métricas y descargarlas en CSV o PDF.
+
+### Hecho
+
+- `src/lib/reports.ts`: helper `fetchReportData` (llama a las 4 funciones de reportes).
+- Página `/dashboard/[hotelId]/reports`: selector de fechas, tarjetas de resumen (ingresos, cobros,
+  tarifa media, ocupación promedio) y tablas de ocupación y llegadas/salidas. Enlace "Reportes →".
+- Export en `/api/reports/export` (`format=csv|pdf`): CSV en texto y **PDF con `pdfkit`**, con
+  `reports.export`.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| Ruta `/dashboard/[...]/reports` | protegida (307 → login) |
+| Export sin sesión | 401 |
+
+### Próximo paso
+
+Tarea 7.3 · iCal (exportar reservas a `.ics` + feed de disponibilidad).
