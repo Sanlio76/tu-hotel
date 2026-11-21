@@ -31,11 +31,13 @@ export async function createBooking(formData: FormData) {
   const children = Number(formData.get("children") ?? "0");
   const origin = String(formData.get("origin") ?? "phone");
   const notes = String(formData.get("notes") ?? "").trim();
+  const status = String(formData.get("status") ?? "confirmed");
 
   if (!guestName) fail(hotelId, "Completá el nombre del huésped.");
   if (!checkIn || !checkOut) fail(hotelId, "Completá las fechas.");
   if (checkIn >= checkOut) fail(hotelId, "La salida debe ser posterior al ingreso.");
   if (roomIds.length === 0) fail(hotelId, "Seleccioná al menos una habitación.");
+  if (!["confirmed", "pending"].includes(status)) fail(hotelId, "Estado inválido.");
 
   const supabase = await createClient();
   const { error } = await supabase.rpc("create_booking", {
@@ -49,7 +51,7 @@ export async function createBooking(formData: FormData) {
     p_adults: adults,
     p_children: children,
     p_origin: origin,
-    p_status: "confirmed",
+    p_status: status,
     p_notes: notes || null,
   });
 

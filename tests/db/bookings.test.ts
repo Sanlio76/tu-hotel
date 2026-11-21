@@ -113,6 +113,7 @@ type BookingArgs = {
   status?: string;
   adults?: number;
   children?: number;
+  expiresAt?: string | null;
 };
 
 async function createBooking(userId: string, args: BookingArgs): Promise<string> {
@@ -136,7 +137,7 @@ async function createBooking(userId: string, args: BookingArgs): Promise<string>
         args.origin ?? "phone",
         args.status ?? "confirmed",
         null,
-        null,
+        args.expiresAt ?? null,
       ],
     );
     return result.rows[0].booking_id;
@@ -339,5 +340,97 @@ describe("reservas manuales (create_booking)", () => {
     });
 
     expect(count).toBe(0);
+  });
+});
+
+async function expirePending(): Promise<number> {
+  return asUserCommitting(USER_ADMIN_A, async (c) => {
+    const r = await c.query<{ expire_pending_bookings: number }>(
+      "select public.expire_pending_bookings()",
+    );
+    return Number(r.rows[0].expire_pending_bookings);
+  });
+}
+
+describe("reservas pendientes y vencimiento", () => {
+  it("una reserva pendiente retiene inventario", async () => {
+    await createBooking(USER_ADMIN_A, {
+      hotelId: hotelA,
+      checkIn: "2027-02-10",
+      checkOut: "2027-02-11",
+      roomIds: [room101],
+      guestName: "Pendiente Retiene",
+      status: "pending",
+      expiresAt: "2026-12-31T00:00:00Z",
+    });
+
+    const code = await expectSqlError(() =>
+      createBooking(USER_ADMIN_A, {
+        hotelId: hotelA,
+        checkIn: "2027-02-10",
+        checkOut: "2027-02-11",
+        roomIds: [room101],
+        guestName: "Intento sobre pendiente",
+      }),
+    );
+
+    expect(code).toBe("23P01");
+  });
+
+  it("vence una reserva pendiente vencida y libera la habitación", async () => {
+    const pendingId = await createBooking(USER_ADMIN_A, {
+      hotelId: hotelA,
+      checkIn: "2027-02-15",
+      checkOut: "2027-02-16",
+      roomIds: [room102],
+      guestName: "Vencida",
+      status: "pending",
+      expiresAt: "2026-11-20T00:00:00Z",
+    });
+
+    const expired = await expirePending();
+    expect(expired).toBeGreaterThan(0);
+
+    const status = await asUser(USER_ADMIN_A, async (c) => {
+      const r = await c.query<{ status: string }>(
+        "select status from public.bookings where id = $1",
+        [pendingId],
+      );
+      return r.rows[0]?.status;
+    });
+    expect(status).toBe("expired");
+
+    // La habitación quedó libre: una nueva reserva sobre las mismas fechas funciona.
+    const id = await createBooking(USER_ADMIN_A, {
+      hotelId: hotelA,
+      checkIn: "2027-02-15",
+      checkOut: "2027-02-16",
+      roomIds: [room102],
+      guestName: "Después de vencer",
+    });
+    expect(id).toBeTruthy();
+  });
+
+  it("no vence una reserva pendiente con vencimiento futuro", async () => {
+    const pendingId = await createBooking(USER_ADMIN_A, {
+      hotelId: hotelA,
+      checkIn: "2027-02-20",
+      checkOut: "2027-02-21",
+      roomIds: [room101],
+      guestName: "Pendiente Futuro",
+      status: "pending",
+      expiresAt: "2026-12-31T00:00:00Z",
+    });
+
+    await expirePending();
+
+    const status = await asUser(USER_ADMIN_A, async (c) => {
+      const r = await c.query<{ status: string }>(
+        "select status from public.bookings where id = $1",
+        [pendingId],
+      );
+      return r.rows[0]?.status;
+    });
+    expect(status).toBe("pending");
   });
 });

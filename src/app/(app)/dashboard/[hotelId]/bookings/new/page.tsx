@@ -144,6 +144,18 @@ export default async function NewBookingPage({
           </div>
 
           <label className="block text-xs text-stone-600">
+            Estado
+            <select
+              name="status"
+              defaultValue="confirmed"
+              className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-900"
+            >
+              <option value="confirmed">Confirmada</option>
+              <option value="pending">Pendiente (retiene y vence)</option>
+            </select>
+          </label>
+
+          <label className="block text-xs text-stone-600">
             Notas (opcional)
             <textarea
               name="notes"

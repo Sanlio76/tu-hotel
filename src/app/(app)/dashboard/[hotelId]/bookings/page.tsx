@@ -64,6 +64,11 @@ export default async function BookingsPage({
   const canCreate = can(hotel.permissions, "bookings", "create");
 
   const supabase = await createClient();
+
+  // Vence reservas pendientes vencidas antes de mostrar la lista
+  // (respaldo bajo demanda; pg_cron lo automatiza cuando esté habilitado).
+  await supabase.rpc("expire_pending_bookings");
+
   const { data } = await supabase
     .from("bookings")
     .select("*, guests(full_name), booking_rooms(room_id, rooms(code))")

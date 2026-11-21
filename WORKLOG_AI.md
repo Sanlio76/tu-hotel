@@ -234,3 +234,39 @@ con prevención de sobreventa a nivel de base.
 ### Próximo paso
 
 Tarea 2.4 · Reserva pendiente con vencimiento.
+
+---
+
+## 2026-11-21 · Etapa 2 · Tarea 2.4 — Reserva pendiente con vencimiento
+
+**Objetivo:** reserva pendiente que retiene inventario y, al vencer, se libera sola.
+
+### Hecho
+
+- Migración `0016_expire_pending.sql`: `expire_pending_bookings()` (idempotente, con bloqueo por
+  fila) marca `expired` las pendientes vencidas, libera sus líneas (`cancelled`) y deja auditoría.
+- Vencimiento **bajo demanda**: el listado de reservas llama a `expire_pending_bookings()` al cargar,
+  de modo que las pendientes vencidas se liberan aunque no haya cron.
+- Alta manual con **estado** (`Confirmada` / `Pendiente`): `create_booking` ya soportaba `pending` con
+  `expires_at` (por defecto 24 h); el formulario ahora lo expone.
+- Pruebas nuevas: una pendiente retiene inventario (`23P01`), una vencida se expira y libera la
+  habitación, una con vencimiento futuro no se vence.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm test` | 5 archivos, **48 pruebas**, 0 fallos |
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm run db:migrate` (staging) | aplicada `0016` |
+| Smoke en staging | crear pendiente ✓, retiene ✓, expira (1 vencida) ✓, estado `expired` ✓, habitación liberada ✓ |
+
+### Pendiente (no bloquea)
+
+- **pg_cron**: automatizar el vencimiento con cron. Es un paso manual cuando se habilite la extensión
+  en el dashboard: `select cron.schedule('expire-pending', '*/1 * * * *', $$select public.expire_pending_bookings()$$);`.
+  Hasta entonces, el vencimiento bajo demanda cubre la demo.
+
+### Próximo paso
+
+Tarea 2.5 · Reglas de estadía (mín/máx, ingreso/salida).
