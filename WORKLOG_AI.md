@@ -668,3 +668,38 @@ contenido actual y lectura anónima segura.
 ### Próximo paso
 
 Tarea 4.2 · Storage (bucket + políticas de subida de imágenes).
+
+---
+
+## 2026-11-21 · Etapa 4 · Tarea 4.2 — Storage (subida de imágenes)
+
+**Objetivo:** subir imágenes del sitio a Supabase Storage y obtener URLs públicas.
+
+### Hecho
+
+- `scripts/setup-storage.ts` (`npm run setup:storage`): crea el bucket público `website`
+  (idempotente). Aplicado en staging.
+- `src/app/api/upload/route.ts`: endpoint `POST /api/upload` que valida `website.edit` con
+  `requirePermission` y sube el archivo con la **clave de servicio** a `website/{hotel_id}/{archivo}`,
+  devolviendo la URL pública. Límite de 5 MB.
+- `next.config.ts`: agrega `*.supabase.co` a `images.remotePatterns` para que `next/image` optimice
+  las imágenes subidas.
+
+### Decisión de implementación (ajuste al plan)
+
+- En lugar de políticas RLS sobre `storage.objects`, la subida se hace **solo por el servidor** con
+  clave de servicio, y el permiso se verifica en el endpoint. El bucket es público para lectura (las
+  imágenes son contenido público). Esto simplifica y mantiene el aislamiento: nadie sube sin pasar por
+  `requirePermission`, y la base sigue siendo la barrera de datos.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm run setup:storage` | bucket `website` creado |
+| Smoke en staging | subida ✓, URL pública ✓, lectura pública (200) ✓, limpieza ✓ |
+
+### Próximo paso
+
+Tarea 4.3 · La web pública lee la versión publicada desde `website_content`.
