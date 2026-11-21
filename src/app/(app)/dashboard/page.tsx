@@ -51,6 +51,12 @@ export default async function DashboardPage() {
                   Reservas →
                 </Link>
                 <Link
+                  href={`/dashboard/${hotel.hotelId}/reception`}
+                  className="inline-block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium transition-colors hover:bg-stone-100"
+                >
+                  Recepción →
+                </Link>
+                <Link
                   href={`/dashboard/${hotel.hotelId}/rooms`}
                   className="inline-block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium transition-colors hover:bg-stone-100"
                 >

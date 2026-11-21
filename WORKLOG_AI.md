@@ -1016,3 +1016,32 @@ Etapa 6 · Operación diaria (check-in/out con cobros, limpieza, mantenimiento, 
 ### Próximo paso
 
 Tarea 6.2 · Recepción: panel "Hoy" + check-in/out con cobro.
+
+---
+
+## 2026-11-21 · Etapa 6 · Tarea 6.2 — Recepción
+
+**Objetivo:** panel "Hoy" y check-in/out con cobro.
+
+### Hecho
+
+- `/dashboard/[hotelId]/reception`: panel con **Llegadas de hoy** (reservas confirmadas) y
+  **En casa** (reservas checked_in, con aviso "sale hoy"), mostrando saldo por reserva.
+- Acciones: `checkIn` (hace check-in y registra una **seña** opcional), `checkOut` y
+  `registerPayment` (cobrar el saldo). Permisos: `reception.operate` para check-in/out y
+  `payments.create` para cobrar.
+- Enlace "Recepción →" en el panel.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| Ruta `/dashboard/[...]/reception` | registrada y protegida (307 → login sin sesión) |
+
+La lógica de servidor (check-in/out y pagos) está cubierta por las pruebas de DB (`bookings` y
+`payments`); la interfaz los compone.
+
+### Próximo paso
+
+Tarea 6.3 · Limpieza (estado por habitación + pizarra).
