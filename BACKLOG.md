@@ -54,7 +54,7 @@ Tareas: 2.1 categorías+habitaciones · 2.2 calendario+bloqueos · 2.3 reserva m
 | 2.4 | Reserva pendiente con vencimiento | P0 | Crear pendiente, retiene, vence sola y libera | **Hecho y verificado** |
 | 2.5 | Reglas de estadía (min/max, ingreso/salida) | P1 | La base rechaza una reserva que viola una regla | **Hecho y verificado** |
 | 2.6 | Anti-sobreventa bajo concurrencia | P0 | Dos reservas superpuestas: una se rechaza | **Hecho y verificado** |
-| 2.7 | Trazabilidad y transiciones completas | P1 | Toda creación/edición deja registro de auditoría | Pendiente |
+| 2.7 | Trazabilidad y transiciones completas | P1 | Toda creación/edición deja registro de auditoría | **Hecho y verificado** |
 | 2.8 | Verificación de aceptación en staging | P0 | `verify:staging` ampliado en verde | Pendiente |
 
 ## Etapa 3 · Web pública y primera demostración (vista previa)

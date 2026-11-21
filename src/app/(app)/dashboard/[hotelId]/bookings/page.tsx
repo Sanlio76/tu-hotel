@@ -4,6 +4,14 @@ import { requirePermission } from "@/lib/auth/session";
 import { can } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
 
+import {
+  cancelBooking,
+  checkInBooking,
+  checkOutBooking,
+  confirmBooking,
+  markNoShow,
+} from "./actions";
+
 export const instant = false;
 
 const STATUS_LABEL: Record<string, string> = {
@@ -62,6 +70,9 @@ export default async function BookingsPage({
 
   const hotel = await requirePermission(hotelId, "bookings", "view");
   const canCreate = can(hotel.permissions, "bookings", "create");
+  const canConfirm = can(hotel.permissions, "bookings", "edit");
+  const canCancel = can(hotel.permissions, "bookings", "cancel");
+  const canOperate = can(hotel.permissions, "reception", "operate");
 
   const supabase = await createClient();
 
@@ -151,6 +162,69 @@ export default async function BookingsPage({
                     {ORIGIN_LABEL[booking.origin] ?? booking.origin}
                   </p>
                 </div>
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-2">
+                {canConfirm && booking.status === "pending" && (
+                  <form action={confirmBooking}>
+                    <input type="hidden" name="hotelId" value={hotelId} />
+                    <input type="hidden" name="bookingId" value={booking.id} />
+                    <button
+                      type="submit"
+                      className="rounded-lg border border-emerald-300 px-3 py-1 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-50"
+                    >
+                      Confirmar
+                    </button>
+                  </form>
+                )}
+                {canCancel && ["pending", "confirmed"].includes(booking.status) && (
+                  <form action={cancelBooking}>
+                    <input type="hidden" name="hotelId" value={hotelId} />
+                    <input type="hidden" name="bookingId" value={booking.id} />
+                    <button
+                      type="submit"
+                      className="rounded-lg border border-red-300 px-3 py-1 text-xs font-medium text-red-700 transition-colors hover:bg-red-50"
+                    >
+                      Cancelar
+                    </button>
+                  </form>
+                )}
+                {canOperate && booking.status === "confirmed" && (
+                  <>
+                    <form action={checkInBooking}>
+                      <input type="hidden" name="hotelId" value={hotelId} />
+                      <input type="hidden" name="bookingId" value={booking.id} />
+                      <button
+                        type="submit"
+                        className="rounded-lg border border-stone-300 px-3 py-1 text-xs font-medium transition-colors hover:bg-stone-100"
+                      >
+                        Check-in
+                      </button>
+                    </form>
+                    <form action={markNoShow}>
+                      <input type="hidden" name="hotelId" value={hotelId} />
+                      <input type="hidden" name="bookingId" value={booking.id} />
+                      <button
+                        type="submit"
+                        className="rounded-lg border border-stone-300 px-3 py-1 text-xs font-medium transition-colors hover:bg-stone-100"
+                      >
+                        No show
+                      </button>
+                    </form>
+                  </>
+                )}
+                {canOperate && booking.status === "checked_in" && (
+                  <form action={checkOutBooking}>
+                    <input type="hidden" name="hotelId" value={hotelId} />
+                    <input type="hidden" name="bookingId" value={booking.id} />
+                    <button
+                      type="submit"
+                      className="rounded-lg bg-stone-900 px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-stone-700"
+                    >
+                      Check-out
+                    </button>
+                  </form>
+                )}
               </div>
             </li>
           ))}

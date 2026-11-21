@@ -338,3 +338,34 @@ en estado `pending`/`confirmed`.
 ### Próximo paso
 
 Tarea 2.7 · Trazabilidad y transiciones completas (confirmar, cancelar, check-in/out, no-show + auditoría).
+
+---
+
+## 2026-11-21 · Etapa 2 · Tarea 2.7 — Trazabilidad y transiciones completas
+
+**Objetivo:** ciclo completo de estados de la reserva, cada transición con auditoría.
+
+### Hecho
+
+- Migración `0018_booking_transitions.sql`: `confirm_booking`, `cancel_booking`,
+  `check_in_booking`, `check_out_booking` y `mark_no_show`. Cada una valida el estado actual
+  (`for update`), los permisos, actualiza cabecera y líneas, y deja auditoría.
+- Permisos: confirmar usa `bookings.edit`, cancelar `bookings.cancel`, check-in/out y no-show
+  `reception.operate` (recepción puede hacer todo el ciclo).
+- Interfaz: el listado de reservas muestra botones según el estado (Confirmar, Cancelar, Check-in,
+  Check-out, No show).
+- Pruebas nuevas: confirmar (limpia vencimiento), transición inválida, cancelar/no-show liberan la
+  habitación, ciclo check-in→check-out, auditoría por transición, aislamiento entre hoteles.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm test` | 6 archivos, **63 pruebas**, 0 fallos |
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm run db:migrate` (staging) | aplicada `0018` |
+| Smoke en staging | crear pendiente ✓, recepción confirma ✓, check-in ✓, check-out ✓, estado final `checked_out` ✓, auditoría `[create, confirm, check_in, check_out]` ✓ |
+
+### Próximo paso
+
+Tarea 2.8 · Verificación de aceptación en staging (ampliar `verify:staging` y cerrar la etapa).

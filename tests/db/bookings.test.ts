@@ -434,3 +434,168 @@ describe("reservas pendientes y vencimiento", () => {
     expect(status).toBe("pending");
   });
 });
+
+async function runTransition(
+  userId: string,
+  fn: "confirm_booking" | "cancel_booking" | "check_in_booking" | "check_out_booking" | "mark_no_show",
+  bookingId: string,
+): Promise<void> {
+  await asUserCommitting(userId, async (c) => {
+    await c.query(`select public.${fn}($1::uuid)`, [bookingId]);
+  });
+}
+
+describe("transiciones de reserva", () => {
+  it("confirma una reserva pendiente y limpia su vencimiento", async () => {
+    const id = await createBooking(USER_ADMIN_A, {
+      hotelId: hotelA,
+      checkIn: "2027-06-01",
+      checkOut: "2027-06-02",
+      roomIds: [room101],
+      guestName: "Para Confirmar",
+      status: "pending",
+      expiresAt: "2026-12-31T00:00:00Z",
+    });
+
+    await runTransition(USER_ADMIN_A, "confirm_booking", id);
+
+    const row = await asUser(USER_ADMIN_A, async (c) => {
+      const r = await c.query<{ status: string; expires_at: string | null }>(
+        "select status, expires_at from public.bookings where id = $1",
+        [id],
+      );
+      return r.rows[0];
+    });
+
+    expect(row.status).toBe("confirmed");
+    expect(row.expires_at).toBeNull();
+  });
+
+  it("no se puede confirmar una reserva ya confirmada", async () => {
+    const id = await createBooking(USER_ADMIN_A, {
+      hotelId: hotelA,
+      checkIn: "2027-06-02",
+      checkOut: "2027-06-03",
+      roomIds: [room101],
+      guestName: "Ya Confirmada",
+    });
+
+    const code = await expectSqlError(() =>
+      runTransition(USER_ADMIN_A, "confirm_booking", id),
+    );
+    expect(code).toBe("23514");
+  });
+
+  it("cancelar libera la habitación", async () => {
+    const id = await createBooking(USER_ADMIN_A, {
+      hotelId: hotelA,
+      checkIn: "2027-06-10",
+      checkOut: "2027-06-11",
+      roomIds: [room102],
+      guestName: "Para Cancelar",
+    });
+
+    await runTransition(USER_ADMIN_A, "cancel_booking", id);
+
+    const rebooked = await createBooking(USER_ADMIN_A, {
+      hotelId: hotelA,
+      checkIn: "2027-06-10",
+      checkOut: "2027-06-11",
+      roomIds: [room102],
+      guestName: "Reemplazo",
+    });
+    expect(rebooked).toBeTruthy();
+  });
+
+  it("check-in y check-out completan el ciclo", async () => {
+    const id = await createBooking(USER_ADMIN_A, {
+      hotelId: hotelA,
+      checkIn: "2027-06-20",
+      checkOut: "2027-06-21",
+      roomIds: [room101],
+      guestName: "Ciclo",
+    });
+
+    await runTransition(USER_ADMIN_A, "check_in_booking", id);
+
+    const inStatus = await asUser(USER_ADMIN_A, async (c) => {
+      const r = await c.query<{ status: string }>(
+        "select status from public.bookings where id = $1",
+        [id],
+      );
+      return r.rows[0].status;
+    });
+    expect(inStatus).toBe("checked_in");
+
+    await runTransition(USER_ADMIN_A, "check_out_booking", id);
+
+    const outStatus = await asUser(USER_ADMIN_A, async (c) => {
+      const r = await c.query<{ status: string }>(
+        "select status from public.bookings where id = $1",
+        [id],
+      );
+      return r.rows[0].status;
+    });
+    expect(outStatus).toBe("checked_out");
+  });
+
+  it("no-show libera la habitación", async () => {
+    const id = await createBooking(USER_ADMIN_A, {
+      hotelId: hotelA,
+      checkIn: "2027-06-25",
+      checkOut: "2027-06-26",
+      roomIds: [room102],
+      guestName: "No Show",
+    });
+
+    await runTransition(USER_ADMIN_A, "mark_no_show", id);
+
+    const rebooked = await createBooking(USER_ADMIN_A, {
+      hotelId: hotelA,
+      checkIn: "2027-06-25",
+      checkOut: "2027-06-26",
+      roomIds: [room102],
+      guestName: "Después del no-show",
+    });
+    expect(rebooked).toBeTruthy();
+  });
+
+  it("las transiciones dejan auditoría", async () => {
+    const id = await createBooking(USER_ADMIN_A, {
+      hotelId: hotelA,
+      checkIn: "2027-06-30",
+      checkOut: "2027-07-01",
+      roomIds: [room101],
+      guestName: "Auditada",
+      status: "pending",
+      expiresAt: "2026-12-31T00:00:00Z",
+    });
+
+    await runTransition(USER_ADMIN_A, "confirm_booking", id);
+
+    const count = await asUser(USER_ADMIN_A, async (c) => {
+      const r = await c.query<{ count: string }>(
+        `select count(*) from public.audit_log
+         where hotel_id = $1 and entity = 'booking' and entity_id = $2 and action = 'confirm'`,
+        [hotelA, id],
+      );
+      return Number(r.rows[0].count);
+    });
+    expect(count).toBe(1);
+  });
+
+  it("un usuario de otro hotel no puede transicionar", async () => {
+    const id = await createBooking(USER_ADMIN_A, {
+      hotelId: hotelA,
+      checkIn: "2027-07-05",
+      checkOut: "2027-07-06",
+      roomIds: [room101],
+      guestName: "Ajeno",
+    });
+
+    const code = await expectSqlError(() =>
+      runTransition(USER_ADMIN_B, "cancel_booking", id),
+    );
+    expect(code).toBe("42501");
+  });
+});
