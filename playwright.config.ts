@@ -1,9 +1,12 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /**
- * Las pruebas E2E corren contra la build de producción (`next start`), no contra
- * `next dev`: en modo dev (Turbopack) los formularios con server actions presentan
- * un bucle de navegación en Next.js 16. Antes de correrlas: `npm run build`.
+ * Las pruebas E2E corren contra la build de producción (`next start`), porque es
+ * la que más se parece a lo que se publica. Requiere `npm run build` previo.
+ *
+ * Importante: no redirigir la salida de `next dev` a un archivo dentro del
+ * proyecto (p. ej. `dev.log` en la raíz) — el watcher de archivos lo detecta y
+ * entra en un bucle de recompilación que deja "Compiling" parpadeando.
  */
 export default defineConfig({
   testDir: "./e2e",

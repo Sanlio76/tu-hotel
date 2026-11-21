@@ -1587,3 +1587,20 @@ llamada a nivel de aplicación y requiere una pantalla de gestión de personal (
 | `npm run typecheck` / `lint` / `build` | sin errores |
 | `npm run test:e2e` | 5/5 |
 | 404 en español + noindex | `Volver al inicio` ✓ · `noindex` ✓ |
+
+---
+
+## 2026-11-21 · Fix — Bucle de "Compiling" en el dev server
+
+**Problema:** el indicador "Compiling" no paraba de parpadear y no se podía entrar a nada.
+
+**Causa:** el dev server (`next dev`) estaba redirigiendo su salida a `dev.log` **dentro de la
+carpeta del proyecto**. El watcher de archivos de Turbopack detectaba cada escritura de ese log y
+volvía a recompilar, en un bucle infinito.
+
+**Solución:** matar el proceso, borrar `dev.log`/`dev.err`/`prod.log`/`prod.err` de la raíz, y
+reiniciar redirigiendo la salida a `%TEMP%` (fuera del proyecto). Verificado: `POST /login` +
+redirect al calendario en dev.
+
+**Nota:** el "bucle de navegación en dev" que se había atribuido a Turbopack era en realidad este
+bucle de recompilación por el log. Dev funciona correctamente sin la redirección indebida.
