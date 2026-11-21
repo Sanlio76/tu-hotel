@@ -445,3 +445,33 @@ inventario, solicitud de reserva pendiente).
 ### Próximo paso
 
 Tarea 3.2 · Páginas públicas (HOME, habitaciones, servicios, galería, contacto).
+
+---
+
+## 2026-11-21 · Etapa 3 · Tarea 3.2 — Páginas públicas
+
+**Objetivo:** sitio público por hotel en `/h/[slug]` con contenido ficticio leído como anónimo.
+
+### Hecho
+
+- `src/lib/website.ts`: `getPublicHotel` (lee el hotel publicado por slug, 404 si no lo está) y
+  `getPublicCategories`; parsea el contenido desde `hotels.settings.website`.
+- Páginas públicas con layout de navegación: HOME (hero + servicios destacados), Habitaciones
+  (categorías con precio y ocupación), Servicios, Galería y Contacto.
+- `next.config.ts`: `images.remotePatterns` para el banco de imágenes (picsum.photos).
+- Seed ampliado: contenido ficticio del sitio + `published` para `demo-giraldilla`; el otro hotel
+  queda sin publicar. El seed ahora es idempotente sobre `settings` y `published`.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm test` | 68 pruebas (sin cambios de esquema) |
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm run seed:demo` | contenido aplicado |
+| HTTP en local | `/h/demo-giraldilla` y subpáginas → **200**; `/h/demo-otro-hotel` → **404** |
+| Contenido | nombre y tagline presentes; página de habitaciones renderiza |
+
+### Próximo paso
+
+Tarea 3.3 · Disponibilidad conectada al inventario (la web muestra fechas ocupadas).

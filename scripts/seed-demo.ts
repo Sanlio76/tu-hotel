@@ -49,8 +49,37 @@ const users = [
 ];
 
 const hotels = [
-  { slug: "demo-giraldilla", name: "Hotel Demo Giraldilla" },
-  { slug: "demo-otro-hotel", name: "Hotel Demo Otro" },
+  {
+    slug: "demo-giraldilla",
+    name: "Hotel Demo Giraldilla",
+    published: true,
+    settings: {
+      web_booking_ttl_hours: 24,
+      website: {
+        tagline: "Descanso junto a la laguna de Chascomús",
+        description:
+          "Hotel familiar a pasos de la laguna, con desayuno casero y atención personalizada. El lugar ideal para desconectar en la provincia de Buenos Aires.",
+        contact: {
+          phone: "+54 2241 15-0000",
+          email: "hola@lagiraldilla.local",
+          address: "Av. Costanera s/n, Chascomús, Buenos Aires",
+        },
+        services: [
+          { title: "Desayuno incluido", description: "Casero, con productos regionales." },
+          { title: "Wi-Fi", description: "Internet libre en todas las áreas." },
+          { title: "Estacionamiento", description: "Cochera propia sin cargo." },
+          { title: "Pileta de temporada", description: "Con solárium y reposeras." },
+        ],
+        gallery: [
+          { url: "https://picsum.photos/seed/lagiraldilla-1/1200/800", alt: "Vista de la laguna" },
+          { url: "https://picsum.photos/seed/lagiraldilla-2/1200/800", alt: "Habitación doble" },
+          { url: "https://picsum.photos/seed/lagiraldilla-3/1200/800", alt: "Desayuno" },
+          { url: "https://picsum.photos/seed/lagiraldilla-4/1200/800", alt: "Jardín" },
+        ],
+      },
+    },
+  },
+  { slug: "demo-otro-hotel", name: "Hotel Demo Otro", published: false, settings: {} },
 ];
 
 const memberships = [
@@ -94,7 +123,12 @@ async function ensureUser(email: string, fullName: string, platformAdmin: boolea
   return userId;
 }
 
-async function ensureHotel(slug: string, name: string) {
+async function ensureHotel(
+  slug: string,
+  name: string,
+  published: boolean,
+  settings: Record<string, unknown>,
+) {
   const { data: existing, error: findError } = await admin
     .from("hotels")
     .select("id")
@@ -102,11 +136,15 @@ async function ensureHotel(slug: string, name: string) {
     .maybeSingle();
 
   if (findError) throw findError;
-  if (existing) return existing.id as string;
+
+  if (existing) {
+    await admin.from("hotels").update({ published, settings }).eq("id", existing.id);
+    return existing.id as string;
+  }
 
   const { data: created, error } = await admin
     .from("hotels")
-    .insert({ slug, name })
+    .insert({ slug, name, published, settings })
     .select("id")
     .single();
 
@@ -167,7 +205,7 @@ async function main() {
 
   const hotelIds = new Map<string, string>();
   for (const hotel of hotels) {
-    const id = await ensureHotel(hotel.slug, hotel.name);
+    const id = await ensureHotel(hotel.slug, hotel.name, hotel.published, hotel.settings);
     hotelIds.set(hotel.slug, id);
     await ensureRoles(id);
   }

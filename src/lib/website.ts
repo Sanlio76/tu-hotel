@@ -1,0 +1,85 @@
+import { notFound } from "next/navigation";
+
+import { createClient } from "@/lib/supabase/server";
+
+export type Service = { title: string; description: string };
+export type GalleryImage = { url: string; alt: string };
+
+export type WebsiteContent = {
+  tagline: string;
+  description: string;
+  contact: { phone?: string; email?: string; address?: string };
+  services: Service[];
+  gallery: GalleryImage[];
+};
+
+export type PublicHotel = {
+  id: string;
+  slug: string;
+  name: string;
+  content: WebsiteContent;
+};
+
+export type PublicCategory = {
+  id: string;
+  name: string;
+  code: string;
+  description: string | null;
+  base_price_cents: number;
+  max_occupancy: number;
+};
+
+function asContent(settings: unknown): WebsiteContent {
+  const website = ((settings as Record<string, unknown> | null)?.website ??
+    {}) as Partial<WebsiteContent>;
+  return {
+    tagline: website.tagline ?? "",
+    description: website.description ?? "",
+    contact: website.contact ?? {},
+    services: website.services ?? [],
+    gallery: website.gallery ?? [],
+  };
+}
+
+/**
+ * Lee un hotel público por slug. Como usa el cliente anónimo, solo devuelve
+ * hoteles publicados y activos; si no existe o no está publicado, responde 404.
+ */
+export async function getPublicHotel(slug: string): Promise<PublicHotel> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("hotels")
+    .select("id, slug, name, settings")
+    .eq("slug", slug)
+    .maybeSingle();
+
+  if (!data) notFound();
+
+  return {
+    id: data.id,
+    slug: data.slug,
+    name: data.name,
+    content: asContent(data.settings),
+  };
+}
+
+export async function getPublicCategories(
+  hotelId: string,
+): Promise<PublicCategory[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("room_categories")
+    .select("id, name, code, description, base_price_cents, max_occupancy")
+    .eq("hotel_id", hotelId)
+    .eq("status", "active")
+    .order("sort_order", { ascending: true });
+
+  return (data ?? []) as unknown as PublicCategory[];
+}
+
+export function pesos(cents: number): string {
+  return (cents / 100).toLocaleString("es-AR", {
+    style: "currency",
+    currency: "ARS",
+  });
+}
