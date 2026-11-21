@@ -25,7 +25,7 @@ function SvgIcon({
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.7}
+      strokeWidth={1.8}
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}
@@ -36,132 +36,167 @@ function SvgIcon({
   );
 }
 
-type Module = {
+type Item = {
   key: string;
   label: string;
   module: string;
   action: string;
+  color: string;
   icon: React.ReactNode;
 };
 
-const MODULES: Module[] = [
+type Group = { label: string; items: Item[] };
+
+const GROUPS: Group[] = [
   {
-    key: "calendar",
-    label: "Calendario",
-    module: "bookings",
-    action: "view",
-    icon: (
-      <>
-        <rect x="3" y="4" width="18" height="17" rx="2" />
-        <path d="M8 2v4M16 2v4M3 9h18" />
-      </>
-    ),
+    label: "Operación",
+    items: [
+      {
+        key: "calendar",
+        label: "Calendario",
+        module: "bookings",
+        action: "view",
+        color: "bg-emerald-100 text-emerald-700",
+        icon: (
+          <>
+            <rect x="3" y="4" width="18" height="17" rx="2" />
+            <path d="M8 2v4M16 2v4M3 9h18" />
+          </>
+        ),
+      },
+      {
+        key: "bookings",
+        label: "Reservas",
+        module: "bookings",
+        action: "view",
+        color: "bg-teal-100 text-teal-700",
+        icon: (
+          <>
+            <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+            <rect x="9" y="3" width="6" height="4" rx="1" />
+            <path d="M9 12h6M9 16h6" />
+          </>
+        ),
+      },
+      {
+        key: "reception",
+        label: "Recepción",
+        module: "reception",
+        action: "view",
+        color: "bg-amber-100 text-amber-700",
+        icon: (
+          <>
+            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+            <path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" />
+          </>
+        ),
+      },
+      {
+        key: "guests",
+        label: "Huéspedes",
+        module: "guests",
+        action: "view",
+        color: "bg-violet-100 text-violet-700",
+        icon: (
+          <>
+            <circle cx="9" cy="8" r="3.5" />
+            <path d="M2.5 20a6.5 6.5 0 0 1 13 0" />
+            <path d="M16 4.6a3 3 0 0 1 0 6.8M17 14.5a6.5 6.5 0 0 1 4.5 5.5" />
+          </>
+        ),
+      },
+    ],
   },
   {
-    key: "bookings",
-    label: "Reservas",
-    module: "bookings",
-    action: "view",
-    icon: (
-      <>
-        <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
-        <rect x="9" y="3" width="6" height="4" rx="1" />
-        <path d="M9 12h6M9 16h6" />
-      </>
-    ),
+    label: "Servicios",
+    items: [
+      {
+        key: "housekeeping",
+        label: "Limpieza",
+        module: "housekeeping",
+        action: "view",
+        color: "bg-cyan-100 text-cyan-700",
+        icon: <path d="M12 3l1.7 4.6 4.8 1.4-4.8 1.7L12 15.5l-1.7-4.8-4.8-1.7 4.8-1.4z" />,
+      },
+      {
+        key: "maintenance",
+        label: "Mantenimiento",
+        module: "maintenance",
+        action: "view",
+        color: "bg-orange-100 text-orange-700",
+        icon: (
+          <path d="M14.7 6.3a4.2 4.2 0 0 0-5.8 5L4 16.4V20h3.6l4.9-4.9a4.2 4.2 0 0 0 5.8-5L15.7 12l-2.5-.7-.7-2.5z" />
+        ),
+      },
+      {
+        key: "rooms",
+        label: "Habitaciones",
+        module: "rooms",
+        action: "view",
+        color: "bg-brand-100 text-brand-700",
+        icon: (
+          <>
+            <path d="M2 10v10M22 10v10M2 10h20M4 10V5h16v5" />
+            <path d="M7 15h3M14 15h3" />
+          </>
+        ),
+      },
+    ],
   },
   {
-    key: "reception",
-    label: "Recepción",
-    module: "reception",
-    action: "view",
-    icon: (
-      <>
-        <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-        <path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" />
-      </>
-    ),
-  },
-  {
-    key: "housekeeping",
-    label: "Limpieza",
-    module: "housekeeping",
-    action: "view",
-    icon: (
-      <path d="M12 3l1.7 4.6 4.8 1.4-4.8 1.7L12 15.5l-1.7-4.8-4.8-1.7 4.8-1.4z" />
-    ),
-  },
-  {
-    key: "maintenance",
-    label: "Mantenimiento",
-    module: "maintenance",
-    action: "view",
-    icon: (
-      <path d="M14.7 6.3a4.2 4.2 0 0 0-5.8 5L4 16.4V20h3.6l4.9-4.9a4.2 4.2 0 0 0 5.8-5L15.7 12l-2.5-.7-.7-2.5z" />
-    ),
-  },
-  {
-    key: "guests",
-    label: "Huéspedes",
-    module: "guests",
-    action: "view",
-    icon: (
-      <>
-        <circle cx="9" cy="8" r="3.5" />
-        <path d="M2.5 20a6.5 6.5 0 0 1 13 0" />
-        <path d="M16 4.6a3 3 0 0 1 0 6.8M17 14.5a6.5 6.5 0 0 1 4.5 5.5" />
-      </>
-    ),
-  },
-  {
-    key: "reports",
-    label: "Reportes",
-    module: "reports",
-    action: "view",
-    icon: (
-      <>
-        <path d="M3 3v18h18" />
-        <path d="M8 17v-5M13 17V8M18 17v-3" />
-      </>
-    ),
-  },
-  {
-    key: "rooms",
-    label: "Habitaciones",
-    module: "rooms",
-    action: "view",
-    icon: (
-      <>
-        <path d="M2 10v10M22 10v10M2 10h20M4 10V5h16v5" />
-        <path d="M7 15h3M14 15h3" />
-      </>
-    ),
-  },
-  {
-    key: "website",
-    label: "Sitio web",
-    module: "website",
-    action: "view",
-    icon: (
-      <>
-        <circle cx="12" cy="12" r="9" />
-        <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
-      </>
-    ),
-  },
-  {
-    key: "settings",
-    label: "Configuración",
-    module: "settings",
-    action: "view",
-    icon: (
-      <>
-        <circle cx="12" cy="12" r="3" />
-        <path d="M12 2.5V6M12 18v3.5M2.5 12H6M18 12h3.5M5 5l2.5 2.5M16.5 16.5L19 19M19 5l-2.5 2.5M7.5 16.5L5 19" />
-      </>
-    ),
+    label: "Gestión",
+    items: [
+      {
+        key: "reports",
+        label: "Reportes",
+        module: "reports",
+        action: "view",
+        color: "bg-indigo-100 text-indigo-700",
+        icon: (
+          <>
+            <path d="M3 3v18h18" />
+            <path d="M8 17v-5M13 17V8M18 17v-3" />
+          </>
+        ),
+      },
+      {
+        key: "website",
+        label: "Sitio web",
+        module: "website",
+        action: "view",
+        color: "bg-sky-100 text-sky-700",
+        icon: (
+          <>
+            <circle cx="12" cy="12" r="9" />
+            <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+          </>
+        ),
+      },
+      {
+        key: "settings",
+        label: "Configuración",
+        module: "settings",
+        action: "view",
+        color: "bg-stone-200 text-stone-700",
+        icon: (
+          <>
+            <circle cx="12" cy="12" r="3" />
+            <path d="M12 2.5V6M12 18v3.5M2.5 12H6M18 12h3.5M5 5l2.5 2.5M16.5 16.5L19 19M19 5l-2.5 2.5M7.5 16.5L5 19" />
+          </>
+        ),
+      },
+    ],
   },
 ];
+
+const bellIcon = (
+  <>
+    <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+    <path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" />
+  </>
+);
+
+const shieldIcon = <path d="M12 3l7 3v5c0 4.4-3 7.4-7 9-4-1.6-7-4.6-7-9V6z" />;
 
 export function Sidebar({
   hotels,
@@ -182,174 +217,147 @@ export function Sidebar({
   const moduleKey = match?.[2] ?? null;
   const hotel = hotels.find((h) => h.hotelId === hotelId) ?? null;
 
-  const visibleModules = hotel
-    ? MODULES.filter((m) => can(hotel.permissions, m.module, m.action))
-    : [];
-
   function changeHotel(id: string) {
     router.push(`/dashboard/${id}/calendar`);
   }
 
-  const navLink = (m: Module, active: boolean) => (
+  const renderItem = (item: Item, active: boolean) => (
     <Link
-      key={m.key}
-      href={`/dashboard/${hotelId}/${m.key}`}
+      key={item.key}
+      href={`/dashboard/${hotelId}/${item.key}`}
       className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
         active
-          ? "bg-brand-700 text-white"
-          : "text-brand-200 hover:bg-white/5 hover:text-white"
+          ? "bg-brand-50 text-brand-900"
+          : "text-stone-600 hover:bg-stone-100 hover:text-stone-900"
       }`}
     >
-      <SvgIcon className="h-5 w-5 shrink-0">{m.icon}</SvgIcon>
-      {m.label}
+      <span
+        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${item.color}`}
+      >
+        <SvgIcon className="h-5 w-5">{item.icon}</SvgIcon>
+      </span>
+      {item.label}
     </Link>
   );
 
   return (
     <>
-      {/* Barra lateral (escritorio) */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-brand-900 lg:flex">
-        <div className="flex h-16 items-center border-b border-white/10 px-5">
-          <Link href="/dashboard" className="text-lg font-semibold tracking-tight text-white">
+      {/* Barra superior */}
+      <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between gap-4 bg-brand-900 px-4 text-white sm:px-6">
+        <div className="flex min-w-0 items-center gap-3">
+          <Link href="/dashboard" className="shrink-0 text-base font-semibold tracking-tight">
             La Giraldilla
           </Link>
+          <span className="hidden h-5 w-px bg-white/20 sm:block" />
+          {hotels.length > 0 && (
+            <div className="min-w-0">
+              {hotels.length > 1 ? (
+                <select
+                  value={hotelId ?? ""}
+                  onChange={(e) => changeHotel(e.target.value)}
+                  className="w-full max-w-[220px] truncate rounded-lg border border-white/20 bg-brand-800 px-2 py-1 text-sm text-white outline-none focus:border-accent-400"
+                >
+                  {hotels.map((h) => (
+                    <option key={h.hotelId} value={h.hotelId}>
+                      {h.hotelName}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <p className="truncate text-sm font-medium text-white/90">
+                  {hotels[0].hotelName}
+                </p>
+              )}
+            </div>
+          )}
         </div>
 
-        {hotels.length > 0 && (
-          <div className="px-3 pt-4">
-            {hotels.length > 1 ? (
-              <select
-                value={hotelId ?? ""}
-                onChange={(e) => changeHotel(e.target.value)}
-                className="w-full rounded-lg border border-white/10 bg-brand-800 px-3 py-2 text-sm text-white outline-none focus:border-accent-500"
-              >
-                {hotels.map((h) => (
-                  <option key={h.hotelId} value={h.hotelId}>
-                    {h.hotelName}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <p className="truncate px-2 text-sm font-medium text-white">
-                {hotels[0].hotelName}
-              </p>
+        <div className="flex shrink-0 items-center gap-2">
+          <Link
+            href="/dashboard/notifications"
+            className="relative rounded-lg p-2 text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+            aria-label="Notificaciones"
+          >
+            <SvgIcon className="h-5 w-5">{bellIcon}</SvgIcon>
+            {unread > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-500 px-1 text-[10px] font-semibold text-brand-900">
+                {unread}
+              </span>
             )}
-          </div>
-        )}
+          </Link>
+          {isPlatformAdmin && (
+            <Link
+              href="/admin"
+              className="rounded-lg p-2 text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+              aria-label="Administración global"
+            >
+              <SvgIcon className="h-5 w-5">{shieldIcon}</SvgIcon>
+            </Link>
+          )}
+          <span className="hidden max-w-[160px] truncate text-sm text-white/80 md:inline">
+            {userName}
+          </span>
+          <form action={signOut}>
+            <button
+              type="submit"
+              className="rounded-lg border border-white/20 px-3 py-1.5 text-xs font-medium text-white/90 transition-colors hover:bg-white/10"
+            >
+              Salir
+            </button>
+          </form>
+        </div>
+      </header>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-4">
+      {/* Menú lateral */}
+      <aside className="fixed bottom-0 left-0 top-14 z-30 hidden w-64 flex-col overflow-y-auto border-r border-stone-200 bg-white lg:flex">
+        <nav className="flex-1 px-3 py-4">
           {hotel ? (
-            <ul className="space-y-1">{visibleModules.map((m) => navLink(m, moduleKey === m.key))}</ul>
+            GROUPS.map((group) => {
+              const items = group.items.filter((item) =>
+                can(hotel.permissions, item.module, item.action),
+              );
+              if (items.length === 0) return null;
+              return (
+                <div key={group.label} className="mb-5">
+                  <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-stone-400">
+                    {group.label}
+                  </p>
+                  <ul className="space-y-1">
+                    {items.map((item) => renderItem(item, moduleKey === item.key))}
+                  </ul>
+                </div>
+              );
+            })
           ) : (
-            <p className="px-2 text-sm text-brand-300">
+            <p className="px-3 text-sm text-stone-500">
               {hotels.length > 0
                 ? "Seleccioná un establecimiento para ver sus módulos."
                 : "No tenés acceso a ningún establecimiento."}
             </p>
           )}
         </nav>
-
-        <div className="space-y-1 border-t border-white/10 px-3 py-3">
-          <Link
-            href="/dashboard/notifications"
-            className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-brand-200 transition-colors hover:bg-white/5 hover:text-white"
-          >
-            <SvgIcon className="h-5 w-5 shrink-0">
-              <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-              <path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" />
-            </SvgIcon>
-            Notificaciones
-            {unread > 0 && (
-              <span className="ml-auto rounded-full bg-accent-500 px-1.5 py-0.5 text-xs font-semibold text-brand-900">
-                {unread}
-              </span>
-            )}
-          </Link>
-
-          {isPlatformAdmin && (
-            <Link
-              href="/admin"
-              className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-brand-200 transition-colors hover:bg-white/5 hover:text-white"
-            >
-              <SvgIcon className="h-5 w-5 shrink-0">
-                <path d="M12 3l7 3v5c0 4.4-3 7.4-7 9-4-1.6-7-4.6-7-9V6z" />
-              </SvgIcon>
-              Administración global
-            </Link>
-          )}
-
-          <div className="flex items-center justify-between gap-2 rounded-lg px-3 py-2">
-            <span className="truncate text-sm text-brand-200">{userName}</span>
-            <form action={signOut}>
-              <button
-                type="submit"
-                className="rounded-md px-2 py-1 text-xs font-medium text-brand-300 transition-colors hover:bg-white/5 hover:text-white"
-              >
-                Salir
-              </button>
-            </form>
-          </div>
-        </div>
       </aside>
 
-      {/* Barra superior (móvil) */}
-      <div className="sticky top-0 z-30 border-b border-stone-200 bg-white lg:hidden">
-        <div className="flex items-center gap-3 px-4 py-2.5">
-          <Link href="/dashboard" className="shrink-0 font-semibold tracking-tight text-brand-800">
-            La Giraldilla
-          </Link>
-          {hotels.length > 1 && hotel && (
-            <select
-              value={hotelId ?? ""}
-              onChange={(e) => changeHotel(e.target.value)}
-              className="rounded-lg border border-stone-300 px-2 py-1 text-sm"
-            >
-              {hotels.map((h) => (
-                <option key={h.hotelId} value={h.hotelId}>
-                  {h.hotelName}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
+      {/* Navegación móvil */}
+      <div className="sticky top-14 z-20 border-b border-stone-200 bg-white lg:hidden">
         {hotel && (
-          <nav className="flex gap-1 overflow-x-auto px-3 pb-2">
-            {visibleModules.map((m) => {
-              const active = moduleKey === m.key;
-              return (
-                <Link
-                  key={m.key}
-                  href={`/dashboard/${hotelId}/${m.key}`}
-                  className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-                    active ? "bg-brand-800 text-white" : "bg-stone-100 text-stone-600"
-                  }`}
-                >
-                  {m.label}
-                </Link>
-              );
-            })}
-            <Link
-              href="/dashboard/notifications"
-              className="shrink-0 rounded-full bg-stone-100 px-3 py-1 text-xs font-medium text-stone-600"
-            >
-              Notificaciones{unread > 0 ? ` (${unread})` : ""}
-            </Link>
-            {isPlatformAdmin && (
-              <Link
-                href="/admin"
-                className="shrink-0 rounded-full bg-stone-100 px-3 py-1 text-xs font-medium text-stone-600"
-              >
-                Admin
-              </Link>
-            )}
-            <form action={signOut}>
-              <button
-                type="submit"
-                className="shrink-0 rounded-full bg-stone-100 px-3 py-1 text-xs font-medium text-stone-600"
-              >
-                Salir
-              </button>
-            </form>
+          <nav className="flex gap-1 overflow-x-auto px-3 py-2">
+            {GROUPS.flatMap((g) => g.items)
+              .filter((item) => can(hotel.permissions, item.module, item.action))
+              .map((item) => {
+                const active = moduleKey === item.key;
+                return (
+                  <Link
+                    key={item.key}
+                    href={`/dashboard/${hotelId}/${item.key}`}
+                    className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                      active ? "bg-brand-800 text-white" : "bg-stone-100 text-stone-600"
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
           </nav>
         )}
       </div>

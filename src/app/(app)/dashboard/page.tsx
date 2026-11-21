@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 import { requireSession } from "@/lib/auth/session";
 
@@ -7,6 +8,11 @@ export const instant = false;
 
 export default async function DashboardPage() {
   const session = await requireSession();
+
+  // Con un solo establecimiento, entramos directo (los módulos se ven de una).
+  if (session.hotels.length === 1) {
+    redirect(`/dashboard/${session.hotels[0].hotelId}/calendar`);
+  }
 
   return (
     <div className="space-y-8">
