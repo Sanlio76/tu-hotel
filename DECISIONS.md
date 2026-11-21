@@ -39,6 +39,11 @@ Estados posibles: `Confirmada` (responsable del proyecto) · `Confirmada (plan)`
 | D-029 | 2026-11-21 | Etapa 4: las imágenes de la galería se **suben** a Supabase Storage (bucket público). | Confirmada | Responsable | Editor visual |
 | D-030 | 2026-11-21 | Etapa 4: flujo de **borrador + publicar** (la web lee solo la versión publicada). | Confirmada | Responsable | Editor visual |
 | D-031 | 2026-11-21 | Etapa 4: editor con **vista previa en vivo** (formularios + preview lado a lado). | Confirmada | Responsable | Editor visual |
+| D-032 | 2026-11-21 | Etapa 5: **drag & drop libre** de bloques. | Confirmada | Responsable | Editor visual fase 2 |
+| D-033 | 2026-11-21 | Etapa 5: **personalización libre de colores** (tema con paleta y tipografía editables). | Confirmada | Responsable | Editor visual fase 2 |
+| D-034 | 2026-11-21 | Etapa 5: vista previa **escritorio + celular**. | Confirmada | Responsable | Editor visual fase 2 |
+| D-035 | 2026-11-21 | Etapa 5: publicación **manual** (sin programar fecha). | Confirmada | Responsable | Editor visual fase 2 |
+| D-036 | 2026-11-21 | Etapa 5: contenido y web en **español + inglés**, con selector de idioma. | Confirmada | Responsable | Editor visual fase 2 |
 
 ## Propuestas pendientes de aprobación
 

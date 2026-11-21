@@ -95,10 +95,18 @@ Tareas: 4.1 modelo+migración+RLS · 4.2 Storage · 4.3 web lee publicado · 4.4
 | 4.5 | Publicar / despublicar | P0 | Publicar copia borrador → publicado; despublicar oculta el sitio | **Hecho y verificado** |
 | 4.6 | Verificación de aceptación | P0 | `verify:staging` ampliado en verde | **Hecho: 29/29 comprobaciones** |
 
+## Etapa 5 · Editor visual fase 2 · Estudio ADMIN (plan aprobado, ver `docs/08_PLAN_ETAPA_5_ESTUDIO.md`)
+
+Editor visual con drag & drop libre de bloques, personalización libre de colores, vista previa
+escritorio/celular y contenido en español e inglés. Publicación manual.
+
+Tareas: 5.1 modelo theme+blocks+migración · 5.2 temas con colores libres · 5.3 drag & drop ·
+5.4 bloques · 5.5 idiomas ES/EN · 5.6 vista previa responsive · 5.7 verificación.
+
 ## Etapas posteriores
 
-5 · Editor visual fase 2 (Estudio ADMIN) · 6 · Operación diaria · 7 · Reportes, iCal y QR ·
-8 · Piloto y producción · Transversal · Channel Manager y agenda turística (sujetos a autorización y presupuesto).
+6 · Operación diaria · 7 · Reportes, iCal y QR · 8 · Piloto y producción · Transversal · Channel
+Manager y agenda turística (sujetos a autorización y presupuesto).
 
 ---
 
