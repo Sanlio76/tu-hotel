@@ -1430,3 +1430,27 @@ llamada a nivel de aplicación y requiere una pantalla de gestión de personal (
 | `npm run typecheck` / `lint` / `build` | sin errores |
 | `npm run test:e2e` | 5/5 |
 | QA numérico | colores `#134e48`, `#b98a2e`, `#f8f4eb` presentes en el HTML servido |
+
+---
+
+## 2026-11-21 · UX/UI — Panel (misma paleta)
+
+**Objetivo:** llevar la identidad verde laguna + crema al panel de gestión.
+
+### Hecho
+
+- Escala `brand` y `accent` + `cream` en `@theme` (Tailwind 4), además de los `--site-*`.
+- Botones primarios `bg-stone-900` → `bg-brand-800` en todo el panel (13 archivos); hover a
+  `brand-700`; tabla/cabeceras `bg-stone-50` → `bg-brand-50`; fondo `bg-cream`.
+- Header del panel: logo en verde laguna, badge de notificaciones en dorado.
+- Dashboard: tarjetas con sombra, enlaces con hover de marca, y texto de estado actualizado
+  (dejó de decir "Etapa 1 / pendiente conectar staging").
+- `e2e/global-setup.ts`: limpia solicitudes "QA E2E" previas (las fechas fijas agotaban inventario).
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm test` | 123 |
+| `npm run test:e2e` | 5/5 |
