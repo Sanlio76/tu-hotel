@@ -21,6 +21,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 
 import { publishContent, saveDraft, setSitePublished } from "./actions";
+import { CanvasEditor, type CanvasObject } from "./canvas-editor";
 
 type Theme = { primary: string; accent: string; background: string; text: string; font: string };
 type Block = { type: string; content: unknown; id?: string };
@@ -32,6 +33,7 @@ const labelClass = "block text-xs text-stone-600";
 
 const BLOCK_TYPES = [
   { type: "hero", label: "Portada" },
+  { type: "canvas", label: "Lienzo" },
   { type: "text", label: "Texto" },
   { type: "services", label: "Servicios" },
   { type: "gallery", label: "Galería" },
@@ -47,6 +49,12 @@ function emptyBlock(type: string): Block {
   switch (type) {
     case "hero":
       return { type, id: newId(), content: { es: { subtitle: "", body: "" } } };
+    case "canvas":
+      return {
+        type,
+        id: newId(),
+        content: { width: 1000, height: 700, background: "#f8f4eb", objects: [] },
+      };
     case "text":
       return { type, id: newId(), content: { es: { title: "", body: "" } } };
     case "services":
@@ -227,6 +235,21 @@ export function WebsiteEditor({
     }
   }
 
+  async function uploadFile(file: File): Promise<string | null> {
+    setMessage("Subiendo imagen…");
+    const fd = new FormData();
+    fd.append("hotelId", hotelId);
+    fd.append("file", file);
+    const res = await fetch("/api/upload", { method: "POST", body: fd });
+    const json = (await res.json()) as { url?: string; error?: string };
+    if (json.url) {
+      setMessage("Imagen subida.");
+      return json.url;
+    }
+    setMessage(json.error ?? "No se pudo subir.");
+    return null;
+  }
+
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       {/* ---- Editor ---- */}
@@ -345,6 +368,7 @@ export function WebsiteEditor({
                     lang={lang}
                     onChange={(content) => setBlockContent(i, content)}
                     onUpload={(file) => handleUpload(file, i)}
+                    onUploadUrl={uploadFile}
                   />
                 </SortableBlockItem>
               ))}
@@ -443,13 +467,33 @@ function BlockEditor({
   lang,
   onChange,
   onUpload,
+  onUploadUrl,
 }: {
   block: Block;
   lang: "es" | "en";
   onChange: (content: unknown) => void;
   onUpload: (file: File) => void;
+  onUploadUrl: (file: File) => Promise<string | null>;
 }) {
   switch (block.type) {
+    case "canvas": {
+      const content = block.content as {
+        width: number;
+        height: number;
+        background: string;
+        objects: CanvasObject[];
+      };
+      return (
+        <CanvasEditor
+          width={content.width ?? 1000}
+          height={content.height ?? 700}
+          background={content.background ?? "#f8f4eb"}
+          objects={content.objects ?? []}
+          onChange={(objects) => onChange({ ...content, objects })}
+          onUpload={onUploadUrl}
+        />
+      );
+    }
     case "hero":
     case "text": {
       const content = block.content as Record<string, unknown>;
@@ -556,6 +600,66 @@ function BlockEditor({
 
 function BlockPreview({ block, hotelName, lang }: { block: Block; hotelName: string; lang: "es" | "en" }) {
   switch (block.type) {
+    case "canvas": {
+      const content = block.content as {
+        width: number;
+        height: number;
+        background: string;
+        objects: CanvasObject[];
+      };
+      const w = content.width ?? 1000;
+      const h = content.height ?? 700;
+      return (
+        <div
+          style={{
+            containerType: "inline-size",
+            position: "relative",
+            width: "100%",
+            aspectRatio: `${w} / ${h}`,
+            backgroundColor: content.background ?? "#f8f4eb",
+            overflow: "hidden",
+            borderRadius: 8,
+          }}
+        >
+          {(content.objects ?? []).map((obj) => (
+            <div
+              key={obj.id}
+              style={{
+                position: "absolute",
+                left: `${(obj.x / w) * 100}%`,
+                top: `${(obj.y / h) * 100}%`,
+                width: `${(obj.w / w) * 100}%`,
+                height: `${(obj.h / h) * 100}%`,
+              }}
+            >
+              {obj.type === "text" ? (
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent:
+                      obj.align === "center" ? "center" : obj.align === "right" ? "flex-end" : "flex-start",
+                    height: "100%",
+                    color: obj.color,
+                    fontSize: `${((obj.fontSize ?? 24) / w) * 100}cqw`,
+                    fontWeight: obj.bold ? 700 : 400,
+                    textAlign: obj.align,
+                    lineHeight: 1.2,
+                    whiteSpace: "pre-wrap",
+                    overflow: "hidden",
+                  }}
+                >
+                  {obj.text}
+                </div>
+              ) : obj.url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={obj.url} alt={obj.alt ?? ""} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+              ) : null}
+            </div>
+          ))}
+        </div>
+      );
+    }
     case "hero": {
       const content = block.content as Record<string, unknown>;
       const cur = (content[lang] ?? content.es ?? {}) as { subtitle?: string; body?: string };

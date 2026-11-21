@@ -37,6 +37,8 @@ export function SiteBlock(props: SiteBlockProps) {
   switch (props.block.type) {
     case "hero":
       return <Hero {...props} />;
+    case "canvas":
+      return <Canvas {...props} />;
     case "rooms":
       return <Rooms {...props} />;
     case "services":
@@ -92,6 +94,80 @@ function Hero({ block, hotelName, lang }: SiteBlockProps) {
           </a>
         </div>
       </div>
+    </section>
+  );
+}
+
+function Canvas({ block }: SiteBlockProps) {
+  const content = block.content as {
+    width: number;
+    height: number;
+    background: string;
+    objects: Array<{
+      id: string;
+      type: "text" | "image";
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+      text?: string;
+      fontSize?: number;
+      color?: string;
+      align?: "left" | "center" | "right";
+      bold?: boolean;
+      url?: string;
+      alt?: string;
+    }>;
+  };
+  const w = content.width ?? 1000;
+  const h = content.height ?? 700;
+  return (
+    <section
+      style={{
+        containerType: "inline-size",
+        position: "relative",
+        width: "100%",
+        aspectRatio: `${w} / ${h}`,
+        backgroundColor: content.background ?? "#f8f4eb",
+        overflow: "hidden",
+      }}
+    >
+      {(content.objects ?? []).map((obj) => (
+        <div
+          key={obj.id}
+          style={{
+            position: "absolute",
+            left: `${(obj.x / w) * 100}%`,
+            top: `${(obj.y / h) * 100}%`,
+            width: `${(obj.w / w) * 100}%`,
+            height: `${(obj.h / h) * 100}%`,
+          }}
+        >
+          {obj.type === "text" ? (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent:
+                  obj.align === "center" ? "center" : obj.align === "right" ? "flex-end" : "flex-start",
+                height: "100%",
+                color: obj.color,
+                fontSize: `${((obj.fontSize ?? 24) / w) * 100}cqw`,
+                fontWeight: obj.bold ? 700 : 400,
+                textAlign: obj.align,
+                lineHeight: 1.2,
+                whiteSpace: "pre-wrap",
+                overflow: "hidden",
+              }}
+            >
+              {obj.text}
+            </div>
+          ) : obj.url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={obj.url} alt={obj.alt ?? ""} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+          ) : null}
+        </div>
+      ))}
     </section>
   );
 }
