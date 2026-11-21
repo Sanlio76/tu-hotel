@@ -113,10 +113,18 @@ Tareas: 5.1 modelo theme+blocks+migración · 5.2 temas con colores libres · 5.
 | 5.5 | Idiomas ES/EN + selector | P0 | La web alterna idioma (contenido y textos) | **Hecho y verificado** |
 | 5.7 | Verificación de aceptación | P0 | `verify:staging` ampliado en verde | **Hecho: 31/31 comprobaciones** |
 
+## Etapa 6 · Operación diaria (plan aprobado, ver `docs/09_PLAN_ETAPA_6_OPERACION.md`)
+
+Recepción (check-in/out con cobros), pagos inmutables, limpieza por habitación, mantenimiento con
+incidencias y ficha ampliada de huéspedes.
+
+Tareas: 6.1 pagos · 6.2 recepción (panel hoy + check-in/out con cobro) · 6.3 limpieza ·
+6.4 mantenimiento · 6.5 huéspedes · 6.6 verificación.
+
 ## Etapas posteriores
 
-6 · Operación diaria · 7 · Reportes, iCal y QR · 8 · Piloto y producción · Transversal · Channel
-Manager y agenda turística (sujetos a autorización y presupuesto).
+7 · Reportes, iCal y QR · 8 · Piloto y producción · Transversal · Channel Manager y agenda turística
+(sujetos a autorización y presupuesto).
 
 ---
 

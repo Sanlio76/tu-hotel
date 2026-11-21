@@ -46,6 +46,11 @@ Estados posibles: `Confirmada` (responsable del proyecto) · `Confirmada (plan)`
 | D-036 | 2026-11-21 | Etapa 5: contenido y web en **español + inglés**, con selector de idioma. | Confirmada | Responsable | Editor visual fase 2 |
 | D-037 | 2026-11-21 | Etapa 5: el sitio público pasa a **una sola página** con bloques (scroll); se eliminan las subpáginas del menú. | Confirmada | Responsable | Editor visual fase 2 |
 | D-038 | 2026-11-21 | Etapa 5: orden de implementación — primero lo visual (bloques, colores, drag & drop, responsive) y los idiomas ES/EN al final. | Confirmada | Responsable | Editor visual fase 2 |
+| D-039 | 2026-11-21 | Etapa 6: métodos de pago — efectivo, débito, crédito, transferencia, QR, otro. | Confirmada | Responsable | Operación diaria |
+| D-040 | 2026-11-21 | Etapa 6: pagos parciales (seña + saldo pendiente). | Confirmada | Responsable | Operación diaria |
+| D-041 | 2026-11-21 | Etapa 6: limpieza con estado simple limpia/sucia por habitación. | Confirmada | Responsable | Operación diaria |
+| D-042 | 2026-11-21 | Etapa 6: mantenimiento con incidencias (tickets) con estado. | Confirmada | Responsable | Operación diaria |
+| D-043 | 2026-11-21 | Etapa 6: huéspedes con documento + notas + preferencias. | Confirmada | Responsable | Operación diaria |
 
 ## Propuestas pendientes de aprobación
 
