@@ -12,14 +12,6 @@ export default async function HotelLayout({
   const { slug } = await params;
   const hotel = await getPublicHotel(slug);
 
-  const links = [
-    { href: `/h/${slug}`, label: "Inicio" },
-    { href: `/h/${slug}/habitaciones`, label: "Habitaciones" },
-    { href: `/h/${slug}/servicios`, label: "Servicios" },
-    { href: `/h/${slug}/galeria`, label: "Galería" },
-    { href: `/h/${slug}/contacto`, label: "Contacto" },
-  ];
-
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="border-b border-stone-200 bg-white">
@@ -27,13 +19,12 @@ export default async function HotelLayout({
           <Link href={`/h/${slug}`} className="font-semibold tracking-tight">
             {hotel.name}
           </Link>
-          <nav className="flex flex-wrap items-center gap-4 text-sm text-stone-600">
-            {links.map((link) => (
-              <Link key={link.href} href={link.href} className="hover:text-stone-900">
-                {link.label}
-              </Link>
-            ))}
-          </nav>
+          <a
+            href="#rooms"
+            className="rounded-lg bg-stone-900 px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-stone-700"
+          >
+            Reservar
+          </a>
         </div>
       </header>
 

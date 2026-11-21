@@ -11,7 +11,7 @@ export async function submitWebBooking(formData: FormData) {
 
   // Honeypot: los bots lo rellenan. Fingimos éxito sin tocar la base.
   if (honeypot) {
-    redirect(`/h/${slug}/habitaciones?ok=${encodeURIComponent("Solicitud recibida.")}`);
+    redirect(`/h/${slug}?ok=${encodeURIComponent("Solicitud recibida.")}`);
   }
 
   const checkIn = String(formData.get("checkIn") ?? "").trim();
@@ -24,7 +24,7 @@ export async function submitWebBooking(formData: FormData) {
 
   if (!checkIn || !checkOut || !categoryId || !guestName || !guestEmail) {
     redirect(
-      `/h/${slug}/habitaciones?error=${encodeURIComponent("Completá los campos obligatorios.")}`,
+      `/h/${slug}?error=${encodeURIComponent("Completá los campos obligatorios.")}`,
     );
   }
 
@@ -41,10 +41,10 @@ export async function submitWebBooking(formData: FormData) {
   });
 
   if (error) {
-    redirect(`/h/${slug}/habitaciones?error=${encodeURIComponent(error.message)}`);
+    redirect(`/h/${slug}?error=${encodeURIComponent(error.message)}`);
   }
 
   redirect(
-    `/h/${slug}/habitaciones?ok=${encodeURIComponent("Solicitud recibida. Te contactaremos para confirmar.")}`,
+    `/h/${slug}?ok=${encodeURIComponent("Solicitud recibida. Te contactaremos para confirmar.")}`,
   );
 }

@@ -3,15 +3,25 @@ import { notFound } from "next/navigation";
 import { createAnonClient } from "@/lib/supabase/anon";
 import { createClient } from "@/lib/supabase/server";
 
+export type Theme = {
+  primary: string;
+  accent: string;
+  background: string;
+  text: string;
+  font: string;
+};
+
 export type Service = { title: string; description: string };
 export type GalleryImage = { url: string; alt: string };
 
+export type Block = {
+  type: string;
+  content: unknown;
+};
+
 export type WebsiteContent = {
-  tagline: string;
-  description: string;
-  contact: { phone?: string; email?: string; address?: string };
-  services: Service[];
-  gallery: GalleryImage[];
+  theme: Theme;
+  blocks: Block[];
 };
 
 export type PublicHotel = {
@@ -30,14 +40,54 @@ export type PublicCategory = {
   max_occupancy: number;
 };
 
-function asContent(published: Partial<WebsiteContent>): WebsiteContent {
+export const DEFAULT_THEME: Theme = {
+  primary: "#0f766e",
+  accent: "#d97706",
+  background: "#fafaf9",
+  text: "#1c1917",
+  font: "sans",
+};
+
+function asContent(raw: Partial<WebsiteContent> | null | undefined): WebsiteContent {
   return {
-    tagline: published.tagline ?? "",
-    description: published.description ?? "",
-    contact: published.contact ?? {},
-    services: published.services ?? [],
-    gallery: published.gallery ?? [],
+    theme: { ...DEFAULT_THEME, ...(raw?.theme ?? {}) },
+    blocks: raw?.blocks ?? [],
   };
+}
+
+/** Accesores por tipo de bloque (los textos viven en `content.es` por ahora). */
+export function heroOf(block: Block): { subtitle: string; body: string } {
+  const es = ((block.content as Record<string, unknown>).es ?? {}) as {
+    subtitle?: string;
+    body?: string;
+  };
+  return { subtitle: es.subtitle ?? "", body: es.body ?? "" };
+}
+
+export function servicesOf(block: Block): Service[] {
+  const es = ((block.content as Record<string, unknown>).es ?? []) as Service[];
+  return Array.isArray(es) ? es : [];
+}
+
+export function galleryOf(block: Block): GalleryImage[] {
+  const images = block.content as unknown;
+  return Array.isArray(images) ? (images as GalleryImage[]) : [];
+}
+
+export function contactOf(block: Block): {
+  phone?: string;
+  email?: string;
+  address?: string;
+} {
+  return block.content as { phone?: string; email?: string; address?: string };
+}
+
+export function textOf(block: Block): { title: string; body: string } {
+  const es = ((block.content as Record<string, unknown>).es ?? {}) as {
+    title?: string;
+    body?: string;
+  };
+  return { title: es.title ?? "", body: es.body ?? "" };
 }
 
 /**
@@ -65,7 +115,7 @@ export async function getPublicHotel(slug: string): Promise<PublicHotel> {
     id: data.id,
     slug: data.slug,
     name: data.name,
-    content: asContent((content?.published ?? {}) as Partial<WebsiteContent>),
+    content: asContent(content?.published as Partial<WebsiteContent> | null),
   };
 }
 
@@ -94,7 +144,7 @@ export async function getWebsiteDraft(
     .eq("hotel_id", hotelId)
     .maybeSingle();
 
-  return asContent((data?.draft ?? {}) as Partial<WebsiteContent>);
+  return asContent(data?.draft as Partial<WebsiteContent> | null);
 }
 
 /** Lee la versión publicada del sitio (cliente autenticado). */
@@ -108,7 +158,7 @@ export async function getWebsitePublished(
     .eq("hotel_id", hotelId)
     .maybeSingle();
 
-  return asContent((data?.published ?? {}) as Partial<WebsiteContent>);
+  return asContent(data?.published as Partial<WebsiteContent> | null);
 }
 
 export type Availability = {

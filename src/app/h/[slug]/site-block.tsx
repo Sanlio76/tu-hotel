@@ -1,0 +1,319 @@
+import Image from "next/image";
+
+import {
+  contactOf,
+  galleryOf,
+  heroOf,
+  pesos,
+  servicesOf,
+  textOf,
+  type Availability,
+  type Block,
+  type PublicCategory,
+} from "@/lib/website";
+
+import { submitWebBooking } from "./actions";
+
+function todayISO(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+type SiteBlockProps = {
+  block: Block;
+  hotelName: string;
+  hotelId: string;
+  slug: string;
+  categories: PublicCategory[];
+  availabilityByCategory: Map<string, Availability>;
+  checkin?: string;
+  checkout?: string;
+  error?: string;
+  ok?: string;
+};
+
+export function SiteBlock(props: SiteBlockProps) {
+  const { block } = props;
+
+  switch (block.type) {
+    case "hero":
+      return <Hero {...props} />;
+    case "rooms":
+      return <Rooms {...props} />;
+    case "services":
+      return <Services {...props} />;
+    case "gallery":
+      return <Gallery {...props} />;
+    case "contact":
+      return <Contact {...props} />;
+    case "text":
+      return <Text {...props} />;
+    default:
+      return null;
+  }
+}
+
+function Hero({ block, hotelName }: SiteBlockProps) {
+  const hero = heroOf(block);
+  const gallery = galleryOf(block);
+  const image = gallery[0];
+
+  return (
+    <section className="relative overflow-hidden bg-stone-900 text-white">
+      {image ? (
+        <Image
+          src={image.url}
+          alt={image.alt}
+          fill
+          priority
+          className="object-cover opacity-40"
+          sizes="100vw"
+        />
+      ) : null}
+      <div className="relative mx-auto flex w-full max-w-5xl flex-col gap-4 px-6 py-24">
+        <h1 className="text-4xl font-semibold tracking-tight">{hotelName}</h1>
+        {hero.subtitle ? (
+          <p className="max-w-xl text-lg text-stone-200">{hero.subtitle}</p>
+        ) : null}
+        {hero.body ? (
+          <p className="max-w-xl text-sm text-stone-300">{hero.body}</p>
+        ) : null}
+        <div>
+          <a
+            href="#rooms"
+            className="inline-block rounded-lg bg-amber-600 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-amber-500"
+          >
+            Ver habitaciones
+          </a>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Rooms(props: SiteBlockProps) {
+  const { categories, availabilityByCategory, checkin, checkout, error, ok, hotelId, slug } =
+    props;
+
+  return (
+    <section id="rooms" className="mx-auto w-full max-w-5xl px-6 py-12">
+      <h2 className="text-2xl font-semibold tracking-tight">Habitaciones</h2>
+      <p className="mt-1 text-stone-600">
+        Elegí tus fechas para ver la disponibilidad.
+      </p>
+
+      {error ? (
+        <p className="mt-4 rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800">
+          {error}
+        </p>
+      ) : null}
+      {ok ? (
+        <p className="mt-4 rounded-lg border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-800">
+          {ok}
+        </p>
+      ) : null}
+
+      <form method="get" action={`/h/${slug}`} className="mt-4 flex flex-wrap items-end gap-3">
+        <label className="text-xs text-stone-600">
+          Ingreso
+          <input
+            type="date"
+            name="checkin"
+            defaultValue={checkin ?? todayISO()}
+            className="mt-1 rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+          />
+        </label>
+        <label className="text-xs text-stone-600">
+          Salida
+          <input
+            type="date"
+            name="checkout"
+            defaultValue={checkout ?? todayISO()}
+            className="mt-1 rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+          />
+        </label>
+        <button
+          type="submit"
+          className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-stone-700"
+        >
+          Consultar
+        </button>
+      </form>
+
+      {categories.length === 0 ? (
+        <p className="mt-6 rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
+          Próximamente.
+        </p>
+      ) : (
+        <ul className="mt-6 grid gap-4 sm:grid-cols-2">
+          {categories.map((category) => {
+            const av = availabilityByCategory.get(category.id);
+            return (
+              <li key={category.id} className="rounded-xl border border-stone-200 bg-white p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="text-lg font-medium">{category.name}</h3>
+                  <span className="text-lg font-semibold">
+                    {pesos(category.base_price_cents)}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-stone-500">por noche</p>
+                {category.description ? (
+                  <p className="mt-3 text-sm text-stone-600">{category.description}</p>
+                ) : null}
+                <p className="mt-3 text-sm text-stone-600">
+                  Hasta {category.max_occupancy} huéspedes
+                </p>
+                {av ? (
+                  <p
+                    className={`mt-3 rounded-lg px-3 py-2 text-sm font-medium ${
+                      av.available_rooms > 0
+                        ? "bg-emerald-50 text-emerald-800"
+                        : "bg-stone-100 text-stone-600"
+                    }`}
+                  >
+                    {av.available_rooms > 0
+                      ? `${av.available_rooms} de ${av.total_rooms} libres`
+                      : "Sin disponibilidad"}
+                  </p>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <form action={submitWebBooking} className="mt-8 grid gap-4 rounded-xl border border-stone-200 bg-white p-6 sm:grid-cols-2">
+        <h3 className="text-lg font-semibold sm:col-span-2">Solicitar reserva</h3>
+        <input type="hidden" name="slug" value={slug} />
+        <input type="hidden" name="hotelId" value={hotelId} />
+        <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
+
+        <label className="text-xs text-stone-600">
+          Nombre completo
+          <input name="guestName" required className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900" />
+        </label>
+        <label className="text-xs text-stone-600">
+          Email
+          <input name="guestEmail" type="email" required className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900" />
+        </label>
+        <label className="text-xs text-stone-600">
+          Teléfono
+          <input name="guestPhone" className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900" />
+        </label>
+        <label className="text-xs text-stone-600">
+          Categoría
+          <select name="categoryId" required defaultValue="" className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-900">
+            <option value="" disabled>Elegí una habitación</option>
+            {categories.map((category) => (
+              <option key={category.id} value={category.id}>{category.name}</option>
+            ))}
+          </select>
+        </label>
+        <label className="text-xs text-stone-600">
+          Ingreso
+          <input name="checkIn" type="date" required defaultValue={checkin ?? todayISO()} className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900" />
+        </label>
+        <label className="text-xs text-stone-600">
+          Salida
+          <input name="checkOut" type="date" required defaultValue={checkout ?? todayISO()} className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900" />
+        </label>
+        <label className="text-xs text-stone-600">
+          Habitaciones
+          <select name="rooms" defaultValue="1" className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-900">
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+          </select>
+        </label>
+        <button type="submit" className="sm:col-span-2 rounded-lg bg-amber-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-amber-500">
+          Enviar solicitud
+        </button>
+      </form>
+    </section>
+  );
+}
+
+function Services({ block }: SiteBlockProps) {
+  const services = servicesOf(block);
+  if (services.length === 0) return null;
+
+  return (
+    <section className="border-t border-stone-200 bg-white">
+      <div className="mx-auto w-full max-w-5xl px-6 py-12">
+        <h2 className="text-2xl font-semibold tracking-tight">Servicios</h2>
+        <ul className="mt-6 grid gap-4 sm:grid-cols-2">
+          {services.map((service, i) => (
+            <li key={i} className="rounded-xl border border-stone-200 p-5">
+              <h3 className="font-medium">{service.title}</h3>
+              <p className="mt-1 text-sm text-stone-600">{service.description}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+function Gallery({ block }: SiteBlockProps) {
+  const gallery = galleryOf(block);
+  if (gallery.length === 0) return null;
+
+  return (
+    <section className="mx-auto w-full max-w-5xl px-6 py-12">
+      <h2 className="text-2xl font-semibold tracking-tight">Galería</h2>
+      <ul className="mt-6 grid gap-4 sm:grid-cols-2">
+        {gallery.map((image, i) => (
+          <li key={i} className="relative aspect-[3/2] overflow-hidden rounded-xl border border-stone-200 bg-stone-100">
+            <Image src={image.url} alt={image.alt} fill className="object-cover" sizes="(max-width: 640px) 100vw, 50vw" />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Contact({ block }: SiteBlockProps) {
+  const contact = contactOf(block);
+  if (!contact.phone && !contact.email && !contact.address) return null;
+
+  return (
+    <section className="border-t border-stone-200 bg-white">
+      <div className="mx-auto w-full max-w-5xl px-6 py-12">
+        <h2 className="text-2xl font-semibold tracking-tight">Contacto</h2>
+        <div className="mt-6 grid gap-4 sm:grid-cols-3">
+          {contact.phone ? (
+            <div className="rounded-xl border border-stone-200 p-5">
+              <h3 className="text-sm font-semibold uppercase text-stone-500">Teléfono</h3>
+              <p className="mt-2">{contact.phone}</p>
+            </div>
+          ) : null}
+          {contact.email ? (
+            <div className="rounded-xl border border-stone-200 p-5">
+              <h3 className="text-sm font-semibold uppercase text-stone-500">Email</h3>
+              <p className="mt-2">{contact.email}</p>
+            </div>
+          ) : null}
+          {contact.address ? (
+            <div className="rounded-xl border border-stone-200 p-5">
+              <h3 className="text-sm font-semibold uppercase text-stone-500">Dirección</h3>
+              <p className="mt-2">{contact.address}</p>
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Text({ block }: SiteBlockProps) {
+  const text = textOf(block);
+  if (!text.title && !text.body) return null;
+
+  return (
+    <section className="mx-auto w-full max-w-5xl px-6 py-12">
+      {text.title ? (
+        <h2 className="text-2xl font-semibold tracking-tight">{text.title}</h2>
+      ) : null}
+      {text.body ? <p className="mt-3 text-stone-600">{text.body}</p> : null}
+    </section>
+  );
+}

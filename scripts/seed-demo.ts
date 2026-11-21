@@ -49,25 +49,52 @@ const users = [
 ];
 
 const websiteDemo = {
-  tagline: "Descanso junto a la laguna de Chascomús",
-  description:
-    "Hotel familiar a pasos de la laguna, con desayuno casero y atención personalizada. El lugar ideal para desconectar en la provincia de Buenos Aires.",
-  contact: {
-    phone: "+54 2241 15-0000",
-    email: "hola@lagiraldilla.local",
-    address: "Av. Costanera s/n, Chascomús, Buenos Aires",
+  theme: {
+    primary: "#0f766e",
+    accent: "#d97706",
+    background: "#fafaf9",
+    text: "#1c1917",
+    font: "sans",
   },
-  services: [
-    { title: "Desayuno incluido", description: "Casero, con productos regionales." },
-    { title: "Wi-Fi", description: "Internet libre en todas las áreas." },
-    { title: "Estacionamiento", description: "Cochera propia sin cargo." },
-    { title: "Pileta de temporada", description: "Con solárium y reposeras." },
-  ],
-  gallery: [
-    { url: "https://picsum.photos/seed/lagiraldilla-1/1200/800", alt: "Vista de la laguna" },
-    { url: "https://picsum.photos/seed/lagiraldilla-2/1200/800", alt: "Habitación doble" },
-    { url: "https://picsum.photos/seed/lagiraldilla-3/1200/800", alt: "Desayuno" },
-    { url: "https://picsum.photos/seed/lagiraldilla-4/1200/800", alt: "Jardín" },
+  blocks: [
+    {
+      type: "hero",
+      content: {
+        es: {
+          subtitle: "Descanso junto a la laguna de Chascomús",
+          body: "Hotel familiar a pasos de la laguna, con desayuno casero y atención personalizada. El lugar ideal para desconectar en la provincia de Buenos Aires.",
+        },
+      },
+    },
+    { type: "rooms", content: {} },
+    {
+      type: "services",
+      content: {
+        es: [
+          { title: "Desayuno incluido", description: "Casero, con productos regionales." },
+          { title: "Wi-Fi", description: "Internet libre en todas las áreas." },
+          { title: "Estacionamiento", description: "Cochera propia sin cargo." },
+          { title: "Pileta de temporada", description: "Con solárium y reposeras." },
+        ],
+      },
+    },
+    {
+      type: "gallery",
+      content: [
+        { url: "https://picsum.photos/seed/lagiraldilla-1/1200/800", alt: "Vista de la laguna" },
+        { url: "https://picsum.photos/seed/lagiraldilla-2/1200/800", alt: "Habitación doble" },
+        { url: "https://picsum.photos/seed/lagiraldilla-3/1200/800", alt: "Desayuno" },
+        { url: "https://picsum.photos/seed/lagiraldilla-4/1200/800", alt: "Jardín" },
+      ],
+    },
+    {
+      type: "contact",
+      content: {
+        phone: "+54 2241 15-0000",
+        email: "hola@lagiraldilla.local",
+        address: "Av. Costanera s/n, Chascomús, Buenos Aires",
+      },
+    },
   ],
 };
 

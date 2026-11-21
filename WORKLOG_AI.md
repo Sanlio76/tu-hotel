@@ -821,3 +821,35 @@ y aislamiento por hotel.
 ### Próximo paso
 
 Etapa 5 · Editor visual fase 2 (Estudio ADMIN): plantillas, drag & drop y vista previa avanzada.
+
+---
+
+## 2026-11-21 · Etapa 5 · Tarea 5.1 — Modelo de bloques + migración + sitio de una sola página
+
+**Objetivo:** reestructurar el contenido a bloques (theme + blocks) y pasar la web a una sola página.
+
+### Hecho
+
+- Migración `0026_website_blocks.sql`: función `website_to_blocks` que convierte el contenido plano
+  (`tagline`, `description`, `services`, `gallery`, `contact`) a `{ theme, blocks }` con `es` por
+  defecto, y migra `published` y `draft`.
+- `src/lib/website.ts`: tipos nuevos (`Theme`, `Block`, `WebsiteContent`) y accesores por tipo de
+  bloque (`heroOf`, `servicesOf`, `galleryOf`, `contactOf`, `textOf`).
+- Sitio público **de una sola página**: `/h/[slug]` renderiza los bloques en orden (hero, habitaciones
+  con disponibilidad + reserva, servicios, galería, contacto, texto). Se eliminan las subpáginas.
+- Editor reescrito por bloques: lista con reordenar (arriba/abajo), agregar/quitar y edición por tipo.
+  (El drag & drop real llega en 5.3.)
+- Seed actualizado para escribir bloques.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm test` | 12 archivos, **91 pruebas**, 0 fallos |
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm run db:migrate` + `seed:demo` (staging) | aplicadas |
+| HTTP en local | una página muestra hero, servicios, contacto y habitaciones ✓; subpáginas → 404 ✓ |
+
+### Próximo paso
+
+Tarea 5.2 · Temas con colores libres (variables CSS).
