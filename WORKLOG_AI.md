@@ -577,3 +577,26 @@ Tarea 3.5 · Notificaciones simuladas (tabla + aviso en el panel).
 ### Próximo paso
 
 Tarea 3.6 · Imágenes optimizadas (WebP) — ya parcialmente activo con `next/image` y el banco de stock.
+
+---
+
+## 2026-11-21 · Etapa 3 · Tarea 3.6 — Imágenes optimizadas (WebP)
+
+**Objetivo:** servir las imágenes del sitio optimizadas (WebP) y con placeholder de carga.
+
+### Hecho
+
+- `next/image` ya se usaba en la portada (hero) y la galería desde la 3.2, con `images.remotePatterns`
+  para el banco de stock (`picsum.photos`). `next/image` negocia WebP/AVIF automáticamente.
+- Placeholder de carga en la galería (fondo visible mientras la imagen se descarga).
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| Imagen vía `/_next/image` con `Accept: image/webp` | **200 · `Content-Type: image/webp`** |
+| `npm run typecheck` / `lint` | sin errores |
+
+### Próximo paso
+
+Tarea 3.7 · Verificación de aceptación (demo end-to-end) y cierre de la Etapa 3.

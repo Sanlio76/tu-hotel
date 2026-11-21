@@ -28,7 +28,7 @@ export default async function HotelGalleryPage({
           {hotel.content.gallery.map((image) => (
             <li
               key={image.url}
-              className="relative aspect-[3/2] overflow-hidden rounded-xl border border-stone-200"
+              className="relative aspect-[3/2] overflow-hidden rounded-xl border border-stone-200 bg-stone-100"
             >
               <Image
                 src={image.url}
