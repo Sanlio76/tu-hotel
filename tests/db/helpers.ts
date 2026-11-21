@@ -94,3 +94,27 @@ export async function asAnon<T>(
     await client.end();
   }
 }
+
+/**
+ * Como `asAnon`, pero CONFIRMA la transacción: para probar escrituras anónimas
+ * (p. ej. create_web_booking) cuyo resultado debe persistir.
+ */
+export async function asAnonCommitting<T>(
+  fn: (client: Client) => Promise<T>,
+): Promise<T> {
+  const client = new Client({ connectionString });
+  await client.connect();
+
+  try {
+    await client.query("begin");
+    await client.query("set local role anon");
+    const result = await fn(client);
+    await client.query("commit");
+    return result;
+  } catch (error) {
+    await client.query("rollback");
+    throw error;
+  } finally {
+    await client.end();
+  }
+}

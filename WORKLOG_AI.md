@@ -512,3 +512,39 @@ categoría, según reservas y bloqueos del inventario central.
 ### Próximo paso
 
 Tarea 3.4 · Solicitud de reserva web (pending + antiabuso).
+
+---
+
+## 2026-11-21 · Etapa 3 · Tarea 3.4 — Solicitud de reserva web
+
+**Objetivo:** que un visitante anónimo mande una solicitud que se convierte en reserva `pending`
+visible en el panel, con antiabuso.
+
+### Hecho
+
+- Migración `0022_web_booking.sql`: `create_web_booking` (única vía de escritura anónima). Crea una
+  reserva `pending` (jamás `confirmed`) para un hotel publicado: valida fechas, categoría, email,
+  reglas de estadía y disponibilidad; selecciona habitaciones libres; aplica **antiabuso por email**
+  (una solicitud cada 10 min); y usa el vencimiento configurable (`web_booking_ttl_hours`, defecto 24 h).
+- Formulario público en la página de habitaciones: nombre, email, teléfono, categoría, habitaciones y
+  fechas, con **honeypot** (campo oculto). Acción de servidor `submitWebBooking` (usa el cliente anónimo).
+- Pruebas `tests/db/web_booking.test.ts`: crea pendiente web con vencimiento, rechaza hotel no
+  publicado (`42501`), email inválido (`23514`), sin disponibilidad (`23P01`) y límite por email.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm test` | 9 archivos, **78 pruebas**, 0 fallos |
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm run db:migrate` (staging) | aplicada `0022` |
+| Smoke en staging | anon crea reserva web ✓, estado `pending`/origen `web` ✓, visible en el panel ✓ |
+
+### Supuesto registrado
+
+- `adults` se setea en 1 por habitación (la ocupación exacta la ajusta el hotel al confirmar).
+- El antiabuso por IP se deja para una etapa posterior; hoy es honeypot + límite por email.
+
+### Próximo paso
+
+Tarea 3.5 · Notificaciones simuladas (tabla + aviso en el panel).

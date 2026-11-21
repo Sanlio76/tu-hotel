@@ -1,0 +1,162 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Client } from "pg";
+
+import { asAnonCommitting, expectSqlError, superuserClient } from "./helpers";
+
+let client: Client;
+let hotelPub: string;
+let hotelPriv: string;
+let catDoble: string;
+let room101: string;
+let room102: string;
+let room103: string;
+
+beforeAll(async () => {
+  client = await superuserClient();
+
+  hotelPub = (
+    await client.query(
+      `insert into public.hotels (slug, name, status, published)
+       values ('web-pub', 'Web Público', 'active', true) returning id`,
+    )
+  ).rows[0].id;
+  hotelPriv = (
+    await client.query(
+      `insert into public.hotels (slug, name, status, published)
+       values ('web-priv', 'Web Privado', 'active', false) returning id`,
+    )
+  ).rows[0].id;
+
+  catDoble = (
+    await client.query<{ id: string }>(
+      `insert into public.room_categories (hotel_id, name, code, base_price_cents)
+       values ($1, 'Doble', 'doble', 50000) returning id`,
+      [hotelPub],
+    )
+  ).rows[0].id;
+
+  room101 = (
+    await client.query<{ id: string }>(
+      `insert into public.rooms (hotel_id, category_id, code) values ($1, $2, '101') returning id`,
+      [hotelPub, catDoble],
+    )
+  ).rows[0].id;
+  room102 = (
+    await client.query<{ id: string }>(
+      `insert into public.rooms (hotel_id, category_id, code) values ($1, $2, '102') returning id`,
+      [hotelPub, catDoble],
+    )
+  ).rows[0].id;
+  room103 = (
+    await client.query<{ id: string }>(
+      `insert into public.rooms (hotel_id, category_id, code) values ($1, $2, '103') returning id`,
+      [hotelPub, catDoble],
+    )
+  ).rows[0].id;
+});
+
+afterAll(async () => {
+  if (!client) return;
+  await client.query("delete from public.booking_rooms where hotel_id = any($1::uuid[])", [
+    [hotelPub, hotelPriv],
+  ]);
+  await client.query("delete from public.bookings where hotel_id = any($1::uuid[])", [
+    [hotelPub, hotelPriv],
+  ]);
+  await client.query("delete from public.guests where hotel_id = any($1::uuid[])", [
+    [hotelPub, hotelPriv],
+  ]);
+  await client.query("delete from public.rooms where hotel_id = any($1::uuid[])", [
+    [hotelPub, hotelPriv],
+  ]);
+  await client.query("delete from public.room_categories where hotel_id = any($1::uuid[])", [
+    [hotelPub, hotelPriv],
+  ]);
+  // Los hoteles no se borran: audit_log los referencia con ON DELETE RESTRICT.
+  await client.end();
+});
+
+function webBooking(
+  overrides: Partial<{
+    hotelId: string;
+    email: string;
+    rooms: number;
+    categoryId: string;
+    checkIn: string;
+    checkOut: string;
+  }> = {},
+) {
+  return asAnonCommitting(async (c) => {
+    const r = await c.query<{ id: string }>(
+      `select public.create_web_booking(
+         $1::uuid, $2::date, $3::date, $4::uuid, $5::integer, $6::text, $7::text, $8::text
+       ) as id`,
+      [
+        overrides.hotelId ?? hotelPub,
+        overrides.checkIn ?? "2027-08-01",
+        overrides.checkOut ?? "2027-08-03",
+        overrides.categoryId ?? catDoble,
+        overrides.rooms ?? 1,
+        "Huésped Web",
+        overrides.email ?? "web@demo.local",
+        "+54 9 11 0000",
+      ],
+    );
+    return r.rows[0].id;
+  });
+}
+
+describe("solicitud de reserva web (anónimo)", () => {
+  it("crea una reserva pendiente con origen web y vencimiento", async () => {
+    const id = await webBooking();
+
+    const r = await client.query<{ status: string; origin: string; expires_at: string | null }>(
+      "select status, origin, expires_at from public.bookings where id = $1",
+      [id],
+    );
+    const booking = r.rows[0];
+
+    expect(booking.status).toBe("pending");
+    expect(booking.origin).toBe("web");
+    expect(booking.expires_at).not.toBeNull();
+  });
+
+  it("rechaza un hotel no publicado", async () => {
+    const code = await expectSqlError(() => webBooking({ hotelId: hotelPriv }));
+    expect(code).toBe("42501");
+  });
+
+  it("rechaza un email inválido", async () => {
+    const code = await expectSqlError(() => webBooking({ email: "no-es-email" }));
+    expect(code).toBe("23514");
+  });
+
+  it("rechaza si no hay suficientes habitaciones", async () => {
+    const booking = await client.query<{ id: string }>(
+      `insert into public.bookings (hotel_id, code, check_in, check_out)
+       values ($1, 'B-FULL', '2027-08-10', '2027-08-12') returning id`,
+      [hotelPub],
+    );
+    for (const room of [room101, room102, room103]) {
+      await client.query(
+        `insert into public.booking_rooms (booking_id, hotel_id, room_id, check_in, check_out, status)
+         values ($1, $2, $3, '2027-08-10', '2027-08-12', 'confirmed')`,
+        [booking.rows[0].id, hotelPub, room],
+      );
+    }
+
+    const code = await expectSqlError(() =>
+      webBooking({ checkIn: "2027-08-10", checkOut: "2027-08-12", rooms: 1, email: "sinhabitaciones@demo.local" }),
+    );
+    expect(code).toBe("23P01");
+  });
+
+  it("limita la frecuencia por email", async () => {
+    await webBooking({ email: "frecuencia@demo.local", checkIn: "2027-08-20", checkOut: "2027-08-22" });
+
+    const code = await expectSqlError(() =>
+      webBooking({ email: "frecuencia@demo.local", checkIn: "2027-08-20", checkOut: "2027-08-22" }),
+    );
+    expect(code).toBe("23514");
+  });
+});

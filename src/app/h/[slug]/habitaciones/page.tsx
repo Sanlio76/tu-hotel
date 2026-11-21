@@ -5,6 +5,8 @@ import {
   pesos,
 } from "@/lib/website";
 
+import { submitWebBooking } from "../actions";
+
 export const instant = false;
 
 function todayISO(): string {
@@ -16,10 +18,15 @@ export default async function HotelRoomsPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ checkin?: string; checkout?: string }>;
+  searchParams: Promise<{
+    checkin?: string;
+    checkout?: string;
+    error?: string;
+    ok?: string;
+  }>;
 }) {
   const { slug } = await params;
-  const { checkin, checkout } = await searchParams;
+  const { checkin, checkout, error, ok } = await searchParams;
 
   const hotel = await getPublicHotel(slug);
   const categories = await getPublicCategories(hotel.id);
@@ -37,9 +44,24 @@ export default async function HotelRoomsPage({
       <header className="space-y-1">
         <h1 className="text-3xl font-semibold tracking-tight">Habitaciones</h1>
         <p className="text-stone-600">
-          Elegí tus fechas para ver la disponibilidad.
+          Elegí tus fechas para ver la disponibilidad y solicitá tu reserva.
         </p>
       </header>
+
+      {error ? (
+        <p
+          role="alert"
+          className="mt-6 rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800"
+        >
+          {error}
+        </p>
+      ) : null}
+
+      {ok ? (
+        <p className="mt-6 rounded-lg border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-800">
+          {ok}
+        </p>
+      ) : null}
 
       <form method="get" className="mt-6 flex flex-wrap items-end gap-3">
         <label className="text-xs text-stone-600">
@@ -115,6 +137,109 @@ export default async function HotelRoomsPage({
           })}
         </ul>
       )}
+
+      <section className="mt-10 rounded-xl border border-stone-200 bg-white p-6">
+        <h2 className="text-lg font-semibold">Solicitar reserva</h2>
+        <p className="mt-1 text-sm text-stone-600">
+          Completá el formulario y te contactamos para confirmar.
+        </p>
+
+        <form action={submitWebBooking} className="mt-5 grid gap-4 sm:grid-cols-2">
+          <input type="hidden" name="slug" value={slug} />
+          <input type="hidden" name="hotelId" value={hotel.id} />
+          {/* Honeypot: campo oculto para bots. */}
+          <input
+            type="text"
+            name="website"
+            tabIndex={-1}
+            autoComplete="off"
+            className="hidden"
+            aria-hidden="true"
+          />
+
+          <label className="text-xs text-stone-600">
+            Nombre completo
+            <input
+              name="guestName"
+              required
+              className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+            />
+          </label>
+          <label className="text-xs text-stone-600">
+            Email
+            <input
+              name="guestEmail"
+              type="email"
+              required
+              className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+            />
+          </label>
+          <label className="text-xs text-stone-600">
+            Teléfono
+            <input
+              name="guestPhone"
+              className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+            />
+          </label>
+          <label className="text-xs text-stone-600">
+            Categoría
+            <select
+              name="categoryId"
+              required
+              defaultValue=""
+              className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-900"
+            >
+              <option value="" disabled>
+                Elegí una habitación
+              </option>
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-xs text-stone-600">
+            Ingreso
+            <input
+              name="checkIn"
+              type="date"
+              required
+              defaultValue={checkin ?? todayISO()}
+              className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+            />
+          </label>
+          <label className="text-xs text-stone-600">
+            Salida
+            <input
+              name="checkOut"
+              type="date"
+              required
+              defaultValue={checkout ?? todayISO()}
+              className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+            />
+          </label>
+          <label className="text-xs text-stone-600">
+            Habitaciones
+            <select
+              name="rooms"
+              defaultValue="1"
+              className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-900"
+            >
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+            </select>
+          </label>
+
+          <button
+            type="submit"
+            className="sm:col-span-2 rounded-lg bg-amber-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-amber-500"
+          >
+            Enviar solicitud
+          </button>
+        </form>
+      </section>
     </div>
   );
 }
