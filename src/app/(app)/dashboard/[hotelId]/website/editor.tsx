@@ -68,55 +68,53 @@ function emptyBlock(type: string): Block {
   }
 }
 
-function SortableBlockItem({
+function LayerItem({
   id,
   label,
+  selected,
+  onSelect,
   onRemove,
-  children,
 }: {
   id: string;
   label: string;
+  selected: boolean;
+  onSelect: () => void;
   onRemove: () => void;
-  children: React.ReactNode;
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
-    useSortable({ id });
-
+  const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id });
   const style: React.CSSProperties = {
     transform: CSS.Transform.toString(transform),
     transition,
-    opacity: isDragging ? 0.5 : 1,
   };
-
   return (
-    <div
-      ref={setNodeRef}
-      style={style}
-      className="rounded-xl border border-stone-200 bg-white p-4"
-    >
-      <div className="mb-3 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            className="cursor-grab touch-none rounded px-1 text-stone-400 hover:text-stone-700"
-            aria-label="Arrastrar"
-            {...attributes}
-            {...listeners}
-          >
-            ⠿
-          </button>
-          <span className="text-sm font-medium">{label}</span>
-        </div>
+    <li ref={setNodeRef} style={style}>
+      <div
+        className={`flex items-center gap-1 rounded-md px-2 py-1.5 text-sm transition-colors ${
+          selected ? "bg-brand-100 text-brand-900" : "text-stone-600 hover:bg-stone-100"
+        }`}
+      >
+        <button
+          type="button"
+          className="cursor-grab touch-none text-stone-400 hover:text-stone-700"
+          aria-label="Arrastrar"
+          {...attributes}
+          {...listeners}
+        >
+          ⠿
+        </button>
+        <button type="button" onClick={onSelect} className="flex-1 truncate text-left">
+          {label}
+        </button>
         <button
           type="button"
           onClick={onRemove}
-          className="rounded border border-stone-300 px-2 py-0.5 text-xs text-red-700 hover:bg-red-50"
+          className="rounded px-1 text-xs text-red-700 hover:bg-red-50"
+          aria-label="Eliminar"
         >
           ✕
         </button>
       </div>
-      {children}
-    </div>
+    </li>
   );
 }
 
@@ -143,6 +141,7 @@ export function WebsiteEditor({
   const [saving, setSaving] = useState(false);
   const [viewport, setViewport] = useState<"desktop" | "mobile">("desktop");
   const [lang, setLang] = useState<"es" | "en">("es");
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(0);
 
   function setBlocks(blocks: Block[]) {
     setDraft((d) => ({ ...d, blocks }));
@@ -172,16 +171,20 @@ export function WebsiteEditor({
       const newIndex = draft.blocks.findIndex((b) => b.id === over.id);
       if (oldIndex >= 0 && newIndex >= 0) {
         setBlocks(arrayMove(draft.blocks, oldIndex, newIndex));
+        setSelectedIndex(newIndex);
       }
     }
   }
 
   function remove(i: number) {
     setBlocks(draft.blocks.filter((_, idx) => idx !== i));
+    setSelectedIndex((sel) => (sel === i ? null : sel !== null && sel > i ? sel - 1 : sel));
   }
 
   function add(type: string) {
-    setBlocks([...draft.blocks, emptyBlock(type)]);
+    const next = [...draft.blocks, emptyBlock(type)];
+    setBlocks(next);
+    setSelectedIndex(next.length - 1);
   }
 
   async function handleSave() {
@@ -250,213 +253,160 @@ export function WebsiteEditor({
     return null;
   }
 
+  const selectedBlock = selectedIndex !== null ? draft.blocks[selectedIndex] : null;
+
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
-      {/* ---- Editor ---- */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-white p-4">
-          <span className="text-sm font-semibold uppercase text-stone-500">Idioma</span>
-          <div className="flex gap-1">
-            <button
-              type="button"
-              onClick={() => setLang("es")}
-              className={`rounded px-3 py-1 text-xs font-medium ${lang === "es" ? "bg-brand-800 text-white" : "text-stone-600 hover:bg-stone-200"}`}
-            >
-              Español
-            </button>
-            <button
-              type="button"
-              onClick={() => setLang("en")}
-              className={`rounded px-3 py-1 text-xs font-medium ${lang === "en" ? "bg-brand-800 text-white" : "text-stone-600 hover:bg-stone-200"}`}
-            >
-              English
-            </button>
-          </div>
-        </div>
-
-        <section className="rounded-xl border border-stone-200 bg-white p-4">
-          <h2 className="text-sm font-semibold uppercase text-stone-500">Tema</h2>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <label className="text-xs text-stone-600">
-              Color principal
-              <input
-                type="color"
-                value={draft.theme.primary}
-                onChange={(e) => setTheme({ primary: e.target.value })}
-                className="mt-1 h-9 w-full cursor-pointer rounded border border-stone-300"
-              />
-            </label>
-            <label className="text-xs text-stone-600">
-              Color de acento
-              <input
-                type="color"
-                value={draft.theme.accent}
-                onChange={(e) => setTheme({ accent: e.target.value })}
-                className="mt-1 h-9 w-full cursor-pointer rounded border border-stone-300"
-              />
-            </label>
-            <label className="text-xs text-stone-600">
-              Fondo
-              <input
-                type="color"
-                value={draft.theme.background}
-                onChange={(e) => setTheme({ background: e.target.value })}
-                className="mt-1 h-9 w-full cursor-pointer rounded border border-stone-300"
-              />
-            </label>
-            <label className="text-xs text-stone-600">
-              Texto
-              <input
-                type="color"
-                value={draft.theme.text}
-                onChange={(e) => setTheme({ text: e.target.value })}
-                className="mt-1 h-9 w-full cursor-pointer rounded border border-stone-300"
-              />
-            </label>
-            <label className="text-xs text-stone-600 sm:col-span-2">
-              Tipografía
-              <select
-                value={draft.theme.font}
-                onChange={(e) => setTheme({ font: e.target.value })}
-                className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-900"
-              >
-                <option value="sans">Sin serif (moderna)</option>
-                <option value="serif">Con serif (clásica)</option>
-              </select>
-            </label>
-          </div>
-        </section>
-
-        <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-white p-4">
-          <h2 className="text-sm font-semibold uppercase text-stone-500">Bloques</h2>
-          <div className="flex flex-wrap gap-1.5">
-            {BLOCK_TYPES.map((bt) => (
-              <button
-                key={bt.type}
-                type="button"
-                onClick={() => add(bt.type)}
-                className="rounded-lg border border-stone-300 px-2.5 py-1 text-xs font-medium hover:bg-stone-100"
-              >
-                + {bt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragEnd={handleDragEnd}
-        >
-          <SortableContext
-            items={draft.blocks.map((b) => b.id!)}
-            strategy={verticalListSortingStrategy}
+    <div className="flex h-[calc(100vh-9rem)] min-h-[560px] flex-col overflow-hidden rounded-xl border border-stone-200 bg-white">
+      {/* Barra superior */}
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-stone-200 bg-stone-50 px-3 py-2">
+        <span className="mr-1 text-[11px] font-semibold uppercase text-stone-400">Insertar</span>
+        {BLOCK_TYPES.map((bt) => (
+          <button
+            key={bt.type}
+            type="button"
+            onClick={() => add(bt.type)}
+            className="rounded-md border border-stone-300 bg-white px-2 py-1 text-xs font-medium hover:bg-stone-100"
           >
-            <div className="space-y-4">
-              {draft.blocks.map((block, i) => (
-                <SortableBlockItem
-                  key={block.id}
-                  id={block.id!}
-                  label={
-                    BLOCK_TYPES.find((bt) => bt.type === block.type)?.label ??
-                    block.type
-                  }
-                  onRemove={() => remove(i)}
-                >
-                  <BlockEditor
-                    block={block}
-                    lang={lang}
-                    onChange={(content) => setBlockContent(i, content)}
-                    onUpload={(file) => handleUpload(file, i)}
-                    onUploadUrl={uploadFile}
-                  />
-                </SortableBlockItem>
-              ))}
-            </div>
-          </SortableContext>
-        </DndContext>
+            + {bt.label}
+          </button>
+        ))}
 
-        {draft.blocks.length === 0 && (
-          <p className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
-            No hay bloques. Agregá uno con los botones de arriba.
-          </p>
-        )}
-
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={handleSave} disabled={saving} className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50">
-              {saving ? "Guardando…" : "Guardar borrador"}
-            </button>
-            <button type="button" onClick={handlePublish} disabled={saving || !hasChanges} className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white hover:bg-amber-500 disabled:opacity-50">
-              Publicar cambios
-            </button>
-            <button type="button" onClick={handleToggleSite} disabled={saving} className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium hover:bg-stone-100">
-              {sitePublished ? "Despublicar sitio" : "Publicar sitio"}
-            </button>
-          </div>
-          <div className="flex flex-wrap items-center gap-3 text-sm text-stone-600">
-            {hasChanges ? (
-              <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-800">Cambios sin publicar</span>
-            ) : (
-              <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-800">Todo publicado</span>
-            )}
-            <span className={sitePublished ? "text-emerald-700" : "text-stone-500"}>
-              {sitePublished ? "Sitio visible al público" : "Sitio oculto"}
-            </span>
-            {message && <span>{message}</span>}
-          </div>
+        <div className="ml-auto flex items-center gap-1.5">
+          <button type="button" onClick={() => setLang("es")} className={`rounded-md px-2 py-1 text-xs ${lang === "es" ? "bg-brand-800 text-white" : "text-stone-600 hover:bg-stone-200"}`}>ES</button>
+          <button type="button" onClick={() => setLang("en")} className={`rounded-md px-2 py-1 text-xs ${lang === "en" ? "bg-brand-800 text-white" : "text-stone-600 hover:bg-stone-200"}`}>EN</button>
+          <span className="mx-1 h-4 w-px bg-stone-300" />
+          <button type="button" onClick={() => setViewport("desktop")} className={`rounded-md px-2 py-1 text-xs ${viewport === "desktop" ? "bg-brand-800 text-white" : "text-stone-600 hover:bg-stone-200"}`}>Escritorio</button>
+          <button type="button" onClick={() => setViewport("mobile")} className={`rounded-md px-2 py-1 text-xs ${viewport === "mobile" ? "bg-brand-800 text-white" : "text-stone-600 hover:bg-stone-200"}`}>Celular</button>
         </div>
       </div>
 
-      {/* ---- Vista previa ---- */}
-      <div className="overflow-hidden rounded-xl border border-stone-200 bg-white">
-        <div className="flex items-center justify-between border-b border-stone-200 bg-brand-50 px-4 py-2">
-          <span className="text-xs font-medium uppercase text-stone-500">
-            Vista previa
-          </span>
-          <div className="flex gap-1">
-            <button
-              type="button"
-              onClick={() => setViewport("desktop")}
-              className={`rounded px-2.5 py-1 text-xs font-medium ${
-                viewport === "desktop"
-                  ? "bg-brand-800 text-white"
-                  : "text-stone-600 hover:bg-stone-200"
-              }`}
+      <div className="flex flex-1 overflow-hidden">
+        {/* Capas (izquierda) */}
+        <aside className="flex w-44 shrink-0 flex-col border-r border-stone-200">
+          <p className="border-b border-stone-200 px-3 py-2 text-[11px] font-semibold uppercase text-stone-400">Capas</p>
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+            <SortableContext items={draft.blocks.map((b) => b.id!)} strategy={verticalListSortingStrategy}>
+              <ul className="flex-1 space-y-0.5 overflow-y-auto p-2">
+                {draft.blocks.map((block, i) => (
+                  <LayerItem
+                    key={block.id}
+                    id={block.id!}
+                    label={BLOCK_TYPES.find((bt) => bt.type === block.type)?.label ?? block.type}
+                    selected={i === selectedIndex}
+                    onSelect={() => setSelectedIndex(i)}
+                    onRemove={() => remove(i)}
+                  />
+                ))}
+              </ul>
+            </SortableContext>
+          </DndContext>
+        </aside>
+
+        {/* Lienzo (centro) */}
+        <div className="flex-1 overflow-auto bg-stone-200/60">
+          <div className={viewport === "mobile" ? "mx-auto my-6 w-[390px]" : "mx-auto my-6 max-w-5xl"}>
+            <div
+              className="space-y-6 p-6"
+              style={{
+                backgroundColor: draft.theme.background,
+                color: draft.theme.text,
+                fontFamily: draft.theme.font === "serif" ? 'Georgia, "Times New Roman", serif' : undefined,
+              }}
             >
-              Escritorio
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewport("mobile")}
-              className={`rounded px-2.5 py-1 text-xs font-medium ${
-                viewport === "mobile"
-                  ? "bg-brand-800 text-white"
-                  : "text-stone-600 hover:bg-stone-200"
-              }`}
-            >
-              Celular
-            </button>
+              {draft.blocks.map((block, i) => (
+                <div
+                  key={block.id}
+                  onClick={() => setSelectedIndex(i)}
+                  className={`cursor-pointer rounded-md transition-shadow ${i === selectedIndex ? "ring-2 ring-brand-600 ring-offset-2" : "hover:ring-1 hover:ring-stone-300"}`}
+                >
+                  {block.type === "canvas" ? (
+                    <CanvasEditor
+                      width={(block.content as { width?: number }).width ?? 1000}
+                      height={(block.content as { height?: number }).height ?? 700}
+                      background={(block.content as { background?: string }).background ?? "#f8f4eb"}
+                      objects={(block.content as { objects?: CanvasObject[] }).objects ?? []}
+                      onChange={(objects) => setBlockContent(i, { ...(block.content as object), objects })}
+                      onUpload={uploadFile}
+                    />
+                  ) : (
+                    <div className="p-1">
+                      <BlockPreview block={block} hotelName={hotelName} lang={lang} />
+                    </div>
+                  )}
+                </div>
+              ))}
+              {draft.blocks.length === 0 && (
+                <p className="rounded-xl border border-dashed border-stone-300 p-10 text-center text-sm text-stone-500">
+                  No hay bloques. Usá &quot;Insertar&quot; arriba para agregar contenido.
+                </p>
+              )}
+            </div>
           </div>
         </div>
 
-        <div className={viewport === "mobile" ? "mx-auto max-w-[390px]" : ""}>
-          <div
-            className="space-y-6 p-5"
-            style={{
-              backgroundColor: draft.theme.background,
-              color: draft.theme.text,
-              fontFamily:
-                draft.theme.font === "serif"
-                  ? 'Georgia, "Times New Roman", serif'
-                  : undefined,
-            }}
-          >
-            {draft.blocks.map((block, i) => (
-              <BlockPreview key={i} block={block} hotelName={hotelName} lang={lang} />
-            ))}
+        {/* Propiedades (derecha) */}
+        <aside className="flex w-72 shrink-0 flex-col overflow-y-auto border-l border-stone-200">
+          <p className="border-b border-stone-200 px-3 py-2 text-[11px] font-semibold uppercase text-stone-400">Propiedades</p>
+          <div className="space-y-5 p-4">
+            <section>
+              <h3 className="mb-2 text-xs font-semibold uppercase text-stone-500">Tema</h3>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="text-xs text-stone-600">Principal
+                  <input type="color" value={draft.theme.primary} onChange={(e) => setTheme({ primary: e.target.value })} className="mt-1 h-8 w-full cursor-pointer rounded border border-stone-300" />
+                </label>
+                <label className="text-xs text-stone-600">Acento
+                  <input type="color" value={draft.theme.accent} onChange={(e) => setTheme({ accent: e.target.value })} className="mt-1 h-8 w-full cursor-pointer rounded border border-stone-300" />
+                </label>
+                <label className="text-xs text-stone-600">Fondo
+                  <input type="color" value={draft.theme.background} onChange={(e) => setTheme({ background: e.target.value })} className="mt-1 h-8 w-full cursor-pointer rounded border border-stone-300" />
+                </label>
+                <label className="text-xs text-stone-600">Texto
+                  <input type="color" value={draft.theme.text} onChange={(e) => setTheme({ text: e.target.value })} className="mt-1 h-8 w-full cursor-pointer rounded border border-stone-300" />
+                </label>
+              </div>
+              <label className="mt-2 block text-xs text-stone-600">Tipografía
+                <select value={draft.theme.font} onChange={(e) => setTheme({ font: e.target.value })} className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-900">
+                  <option value="sans">Sin serif (moderna)</option>
+                  <option value="serif">Con serif (clásica)</option>
+                </select>
+              </label>
+            </section>
+
+            <section>
+              <h3 className="mb-2 text-xs font-semibold uppercase text-stone-500">Bloque seleccionado</h3>
+              {selectedBlock ? (
+                <BlockEditor
+                  block={selectedBlock}
+                  lang={lang}
+                  onChange={(content) => selectedIndex !== null && setBlockContent(selectedIndex, content)}
+                  onUpload={(file) => selectedIndex !== null && handleUpload(file, selectedIndex)}
+                />
+              ) : (
+                <p className="text-sm text-stone-500">Seleccioná un bloque de la lista.</p>
+              )}
+            </section>
+
+            <div className="space-y-2 border-t border-stone-200 pt-4">
+              <button type="button" onClick={handleSave} disabled={saving} className="w-full rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50">
+                {saving ? "Guardando…" : "Guardar borrador"}
+              </button>
+              <button type="button" onClick={handlePublish} disabled={saving || !hasChanges} className="w-full rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white hover:bg-amber-500 disabled:opacity-50">
+                Publicar cambios
+              </button>
+              <button type="button" onClick={handleToggleSite} disabled={saving} className="w-full rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium hover:bg-stone-100">
+                {sitePublished ? "Despublicar sitio" : "Publicar sitio"}
+              </button>
+              <div className="pt-1 text-center text-xs text-stone-600">
+                {hasChanges ? (
+                  <span className="rounded-full bg-amber-100 px-2.5 py-1 font-medium text-amber-800">Cambios sin publicar</span>
+                ) : (
+                  <span className="rounded-full bg-emerald-100 px-2.5 py-1 font-medium text-emerald-800">Todo publicado</span>
+                )}
+                {message && <p className="mt-2">{message}</p>}
+              </div>
+            </div>
           </div>
-        </div>
+        </aside>
       </div>
     </div>
   );
@@ -467,31 +417,19 @@ function BlockEditor({
   lang,
   onChange,
   onUpload,
-  onUploadUrl,
 }: {
   block: Block;
   lang: "es" | "en";
   onChange: (content: unknown) => void;
   onUpload: (file: File) => void;
-  onUploadUrl: (file: File) => Promise<string | null>;
 }) {
   switch (block.type) {
     case "canvas": {
-      const content = block.content as {
-        width: number;
-        height: number;
-        background: string;
-        objects: CanvasObject[];
-      };
       return (
-        <CanvasEditor
-          width={content.width ?? 1000}
-          height={content.height ?? 700}
-          background={content.background ?? "#f8f4eb"}
-          objects={content.objects ?? []}
-          onChange={(objects) => onChange({ ...content, objects })}
-          onUpload={onUploadUrl}
-        />
+        <p className="text-sm text-stone-500">
+          Los objetos de este lienzo se editan directamente sobre él, en el área
+          central. Usá &quot;+ Texto&quot; e &quot;+ Imagen&quot; y arrastralos.
+        </p>
       );
     }
     case "hero":
