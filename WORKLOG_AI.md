@@ -1073,3 +1073,30 @@ Tarea 6.3 · Limpieza (estado por habitación + pizarra).
 ### Próximo paso
 
 Tarea 6.4 · Mantenimiento (incidencias).
+
+---
+
+## 2026-11-21 · Etapa 6 · Tarea 6.4 — Mantenimiento
+
+**Objetivo:** registrar incidencias de mantenimiento y su resolución.
+
+### Hecho
+
+- Migración `0029_maintenance.sql`: tabla `maintenance_tickets` (habitación, descripción, estado
+  `open`/`in_progress`/`done`, prioridad) con RLS (`maintenance.view`/`create`/`manage`).
+- Página `/dashboard/[hotelId]/maintenance`: alta de incidencia y cambio de estado (En curso →
+  Resolver). Enlace "Mantenimiento →" en el panel.
+- Pruebas `tests/db/maintenance.test.ts`: admin registra incidencia, recepción no puede (`42501`),
+  admin cambia el estado, aislamiento entre hoteles.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm test` | 14 archivos, **104 pruebas**, 0 fallos |
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm run db:migrate` (staging) | aplicada `0029` |
+
+### Próximo paso
+
+Tarea 6.5 · Huéspedes (ficha ampliada: documento, notas, preferencias).
