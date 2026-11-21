@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { createClient } from "@/lib/supabase/server";
+import { createAnonClient } from "@/lib/supabase/anon";
 
 export type Service = { title: string; description: string };
 export type GalleryImage = { url: string; alt: string };
@@ -46,7 +46,7 @@ function asContent(settings: unknown): WebsiteContent {
  * hoteles publicados y activos; si no existe o no está publicado, responde 404.
  */
 export async function getPublicHotel(slug: string): Promise<PublicHotel> {
-  const supabase = await createClient();
+  const supabase = createAnonClient();
   const { data } = await supabase
     .from("hotels")
     .select("id, slug, name, settings")
@@ -66,7 +66,7 @@ export async function getPublicHotel(slug: string): Promise<PublicHotel> {
 export async function getPublicCategories(
   hotelId: string,
 ): Promise<PublicCategory[]> {
-  const supabase = await createClient();
+  const supabase = createAnonClient();
   const { data } = await supabase
     .from("room_categories")
     .select("id, name, code, description, base_price_cents, max_occupancy")
@@ -75,6 +75,31 @@ export async function getPublicCategories(
     .order("sort_order", { ascending: true });
 
   return (data ?? []) as unknown as PublicCategory[];
+}
+
+export type Availability = {
+  category_id: string;
+  category_name: string;
+  total_rooms: number;
+  booked_rooms: number;
+  blocked_rooms: number;
+  available_rooms: number;
+};
+
+export async function getAvailability(
+  hotelId: string,
+  checkIn: string,
+  checkOut: string,
+): Promise<Availability[]> {
+  const supabase = createAnonClient();
+  const { data, error } = await supabase.rpc("category_availability", {
+    p_hotel_id: hotelId,
+    p_check_in: checkIn,
+    p_check_out: checkOut,
+  });
+
+  if (error) return [];
+  return (data ?? []) as unknown as Availability[];
 }
 
 export function pesos(cents: number): string {

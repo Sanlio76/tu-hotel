@@ -32,17 +32,26 @@ beforeAll(async () => {
 
   const catPublic = await client.query<{ id: string }>(
     `insert into public.room_categories (hotel_id, name, code, base_price_cents)
-     values ($1, 'Doble', 'doble', 50000) returning id`,
+     values ($1, 'Cat Publica', 'cat-publica', 50000) returning id`,
     [hotelPublic],
+  );
+  const catPrivate = await client.query<{ id: string }>(
+    `insert into public.room_categories (hotel_id, name, code)
+     values ($1, 'Cat Privada', 'cat-privada') returning id`,
+    [hotelPrivate],
   );
 
   await client.query(
-    `insert into public.rooms (hotel_id, category_id, code) values ($1, $2, '101')`,
+    `insert into public.rooms (hotel_id, category_id, code) values ($1, $2, 'pub-101')`,
     [hotelPublic, catPublic.rows[0].id],
   );
   await client.query(
-    `insert into public.rooms (hotel_id, code) values ($1, '201')`,
-    [hotelPrivate],
+    `insert into public.rooms (hotel_id, category_id, code) values ($1, $2, 'priv-201')`,
+    [hotelPrivate, catPrivate.rows[0].id],
+  );
+  await client.query(
+    `insert into public.rooms (hotel_id, code) values ($1, 'susp-301')`,
+    [hotelSuspended],
   );
 });
 
@@ -62,26 +71,30 @@ afterAll(async () => {
 });
 
 describe("lectura pública anónima", () => {
-  it("anon ve solo los hoteles publicados y activos", async () => {
+  it("anon ve el hotel publicado y no los demás", async () => {
     const slugs = await asAnon(async (c) => {
       const r = await c.query<{ slug: string }>(
-        "select slug from public.hotels order by slug",
+        "select slug from public.hotels",
       );
       return r.rows.map((row) => row.slug);
     });
 
-    expect(slugs).toEqual(["publico"]);
+    expect(slugs).toContain("publico");
+    expect(slugs).not.toContain("privado");
+    expect(slugs).not.toContain("suspendido");
   });
 
-  it("anon ve las habitaciones del hotel publicado", async () => {
+  it("anon ve solo las habitaciones del hotel publicado", async () => {
     const codes = await asAnon(async (c) => {
       const r = await c.query<{ code: string }>(
-        "select code from public.rooms order by code",
+        "select code from public.rooms",
       );
       return r.rows.map((row) => row.code);
     });
 
-    expect(codes).toEqual(["101"]);
+    expect(codes).toContain("pub-101");
+    expect(codes).not.toContain("priv-201");
+    expect(codes).not.toContain("susp-301");
   });
 
   it("anon no ve categorías de hoteles no publicados", async () => {
@@ -92,8 +105,8 @@ describe("lectura pública anónima", () => {
       return r.rows.map((row) => row.name);
     });
 
-    // Solo la categoría del hotel público es visible.
-    expect(names).toEqual(["Doble"]);
+    expect(names).toContain("Cat Publica");
+    expect(names).not.toContain("Cat Privada");
   });
 
   it("anon no puede escribir en hoteles ni habitaciones", async () => {

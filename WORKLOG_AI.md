@@ -475,3 +475,40 @@ Tarea 3.2 · Páginas públicas (HOME, habitaciones, servicios, galería, contac
 ### Próximo paso
 
 Tarea 3.3 · Disponibilidad conectada al inventario (la web muestra fechas ocupadas).
+
+---
+
+## 2026-11-21 · Etapa 3 · Tarea 3.3 — Disponibilidad conectada al inventario
+
+**Objetivo:** que la web muestre, para un rango de fechas, cuántas habitaciones hay libres por
+categoría, según reservas y bloqueos del inventario central.
+
+### Hecho
+
+- Migración `0021_category_availability.sql`: función `category_availability(hotel, ingreso, salida)`
+  que devuelve por categoría `total / reservadas / bloqueadas / libres`. Solo `anon` puede ejecutarla
+  y valida que el hotel esté publicado (en la base).
+- Cliente anónimo dedicado (`src/lib/supabase/anon.ts`): las páginas públicas leen **siempre** como
+  `anon`, incluso si el visitante tiene sesión (evita que un usuario de otro hotel vea 404).
+- `src/lib/website.ts` usa el cliente anónimo y agrega `getAvailability`.
+- Página de habitaciones: formulario de fechas (GET) + disponibilidad por categoría
+  ("X de Y libres" / "Sin disponibilidad").
+- Seed ampliado con inventario ficticio: 3 categorías (Doble, Triple, Suite) y 6 habitaciones para
+  `demo-giraldilla`, idempotente.
+- Pruebas `tests/db/availability.test.ts`: todo libre, reserva reduce, bloqueo reduce, bloqueo total
+  del hotel, y anon no consulta un hotel no publicado (`42501`). Se ajustó `public.test.ts` para
+  aserciones por identificador único (las pruebas corren en paralelo y comparten la base).
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm test` | 8 archivos, **73 pruebas**, 0 fallos |
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm run db:migrate` (staging) | aplicada `0021` |
+| `npm run seed:demo` | inventario ficticio creado |
+| HTTP en local | página de habitaciones muestra categorías y "libres" ✓ |
+
+### Próximo paso
+
+Tarea 3.4 · Solicitud de reserva web (pending + antiabuso).

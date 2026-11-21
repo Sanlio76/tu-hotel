@@ -90,6 +90,18 @@ const memberships = [
   { email: "otrohotel.demo@lagiraldilla.local", slug: "demo-otro-hotel", role: "hotel_admin" },
 ];
 
+const demoCategories = [
+  { code: "doble", name: "Habitación Doble", basePriceCents: 50000, maxOccupancy: 2, description: "Ideal para parejas. Cama matrimonial y vista al jardín." },
+  { code: "triple", name: "Habitación Triple", basePriceCents: 65000, maxOccupancy: 3, description: "Para familias. Una cama doble y una individual." },
+  { code: "suite", name: "Suite", basePriceCents: 90000, maxOccupancy: 4, description: "Amplia, con living y vista a la laguna." },
+];
+
+const demoRooms = [
+  { categoryCode: "doble", codes: ["101", "102", "103"] },
+  { categoryCode: "triple", codes: ["201", "202"] },
+  { categoryCode: "suite", codes: ["301"] },
+];
+
 async function ensureUser(email: string, fullName: string, platformAdmin: boolean) {
   const { data: created, error } = await admin.auth.admin.createUser({
     email,
@@ -195,6 +207,64 @@ async function ensureRoles(hotelId: string) {
   }
 }
 
+async function ensureCategory(
+  hotelId: string,
+  category: { code: string; name: string; basePriceCents: number; maxOccupancy: number; description: string },
+) {
+  const { data: existing } = await admin
+    .from("room_categories")
+    .select("id")
+    .eq("hotel_id", hotelId)
+    .eq("code", category.code)
+    .maybeSingle();
+
+  if (existing) {
+    await admin
+      .from("room_categories")
+      .update({
+        name: category.name,
+        base_price_cents: category.basePriceCents,
+        max_occupancy: category.maxOccupancy,
+        description: category.description,
+      })
+      .eq("id", existing.id);
+    return existing.id as string;
+  }
+
+  const { data: created, error } = await admin
+    .from("room_categories")
+    .insert({
+      hotel_id: hotelId,
+      code: category.code,
+      name: category.name,
+      base_price_cents: category.basePriceCents,
+      max_occupancy: category.maxOccupancy,
+      description: category.description,
+    })
+    .select("id")
+    .single();
+
+  if (error) throw error;
+  return created.id as string;
+}
+
+async function ensureRoom(hotelId: string, categoryId: string, code: string) {
+  const { data: existing } = await admin
+    .from("rooms")
+    .select("id")
+    .eq("hotel_id", hotelId)
+    .eq("code", code)
+    .maybeSingle();
+
+  if (existing) return;
+
+  const { error } = await admin
+    .from("rooms")
+    .insert({ hotel_id: hotelId, category_id: categoryId, code });
+
+  if (error) throw error;
+}
+
 async function main() {
   console.log("Cargando datos ficticios de demostración...");
 
@@ -230,6 +300,19 @@ async function main() {
     );
 
     if (error) throw error;
+  }
+
+  // Inventario ficticio para el hotel publicado (demo de disponibilidad).
+  const giraldillaId = hotelIds.get("demo-giraldilla");
+  if (giraldillaId) {
+    for (const category of demoCategories) {
+      const categoryId = await ensureCategory(giraldillaId, category);
+      const roomCodes =
+        demoRooms.find((room) => room.categoryCode === category.code)?.codes ?? [];
+      for (const code of roomCodes) {
+        await ensureRoom(giraldillaId, categoryId, code);
+      }
+    }
   }
 
   console.log("Listo. Usuarios ficticios (contraseña: %s):", PASSWORD);
