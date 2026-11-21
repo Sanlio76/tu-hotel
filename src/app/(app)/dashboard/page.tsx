@@ -37,12 +37,20 @@ export default async function DashboardPage() {
               <p className="mt-3 font-mono text-xs text-stone-400">
                 {hotel.hotelSlug}
               </p>
-              <Link
-                href={`/dashboard/${hotel.hotelId}/rooms`}
-                className="mt-4 inline-block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium transition-colors hover:bg-stone-100"
-              >
-                Habitaciones →
-              </Link>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Link
+                  href={`/dashboard/${hotel.hotelId}/calendar`}
+                  className="inline-block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium transition-colors hover:bg-stone-100"
+                >
+                  Calendario →
+                </Link>
+                <Link
+                  href={`/dashboard/${hotel.hotelId}/rooms`}
+                  className="inline-block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium transition-colors hover:bg-stone-100"
+                >
+                  Habitaciones →
+                </Link>
+              </div>
             </li>
           ))}
         </ul>

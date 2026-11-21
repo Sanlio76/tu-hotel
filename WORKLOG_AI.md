@@ -152,3 +152,42 @@ Etapa 2 · Núcleo de reservas.
 ### Próximo paso
 
 Tarea 2.2 · Calendario central + bloqueos de disponibilidad.
+
+---
+
+## 2026-11-21 · Etapa 2 · Tarea 2.2 — Calendario central + bloqueos
+
+**Objetivo:** calendario de disponibilidad por habitación y bloqueos manuales (mantenimiento,
+uso propio, cierre), con aislamiento por hotel.
+
+### Hecho
+
+- Migración `0010_room_blocks.sql`: tabla `room_blocks` con `room_id` NULL = todo el hotel,
+  FK compuesta `(hotel_id, room_id) → rooms(hotel_id, id)` que impide referenciar una habitación
+  de otro hotel, `created_by` con `default auth.uid()`. RLS: `rooms.view` para leer, `rooms.edit`
+  para alta/baja/modificación.
+- Pantalla `/dashboard/[hotelId]/calendar`: grilla de 14 días × habitaciones activas, navegación
+  por semana, alta de bloqueo (habitación o todo el hotel) y eliminación. Enlace "Calendario →"
+  en el panel.
+- Pruebas `tests/db/room_blocks.test.ts`: alta de bloqueo, bloqueo de todo el hotel, recepción no
+  crea (`42501`), no insertar para otro hotel (`42501`), bloqueo no puede apuntar a habitación de
+  otro hotel (`23503`), aislamiento de lectura.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm test` | 5 archivos, **39 pruebas**, 0 fallos |
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm run db:migrate` (staging) | aplicada `0010` |
+| Smoke en staging (PostgREST + RLS) | crear habitación ✓, crear bloqueo ✓, recepción no crea ✓, aislamiento ✓ |
+
+### Supuesto registrado
+
+- Los bloqueos usan el módulo `rooms` (`view` para leer, `edit` para escribir). Si la propietaria
+  quiere que recepción también pueda bloquear, se revisa en la matriz de permisos.
+- El "choque entre bloqueo y reserva" se implementa en la 2.3 (cuando existan reservas).
+
+### Próximo paso
+
+Tarea 2.3 · Reserva manual con origen y multi-habitación.

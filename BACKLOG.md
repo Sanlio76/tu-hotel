@@ -49,7 +49,7 @@ Tareas: 2.1 categorías+habitaciones · 2.2 calendario+bloqueos · 2.3 reserva m
 | # | Tarea | Prio | Criterio de cierre | Estado |
 |---|---|---|---|---|
 | 2.1 | Categorías y habitaciones (modelo, RLS, CRUD) | P0 | Crear categoría y habitación; único por hotel; RLS verificado | **Hecho y verificado** |
-| 2.2 | Calendario central + bloqueos | P0 | Ver disponibilidad por día; bloquear habitación; bloqueo choca con reserva | Pendiente |
+| 2.2 | Calendario central + bloqueos | P0 | Ver disponibilidad por día; bloquear habitación; bloqueo choca con reserva | **Hecho** (choque con reserva se completa en 2.3) |
 | 2.3 | Reserva manual con origen y multi-habitación | P0 | Crear reserva confirmada con N habitaciones; total en centavos correcto | Pendiente |
 | 2.4 | Reserva pendiente con vencimiento | P0 | Crear pendiente, retiene, vence sola y libera | Pendiente |
 | 2.5 | Reglas de estadía (min/max, ingreso/salida) | P1 | La base rechaza una reserva que viola una regla | Pendiente |
