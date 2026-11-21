@@ -134,7 +134,15 @@ export function CanvasEditor({
     origY: number;
   } | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [resize, setResize] = useState<{
+    id: string;
+    startX: number;
+    startY: number;
+    origW: number;
+    origH: number;
+  } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const svgRef = useRef<HTMLInputElement>(null);
 
   const selected = objects.find((o) => o.id === selectedId) ?? null;
 
@@ -212,6 +220,25 @@ export function CanvasEditor({
     setGuides([]);
   }
 
+  function startResize(e: React.PointerEvent, obj: CanvasObject) {
+    e.preventDefault();
+    e.stopPropagation();
+    setSelectedId(obj.id);
+    setResize({ id: obj.id, startX: e.clientX, startY: e.clientY, origW: obj.w, origH: obj.h });
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+  }
+
+  function moveResize(e: React.PointerEvent) {
+    if (!resize) return;
+    const nw = Math.max(24, resize.origW + (e.clientX - resize.startX));
+    const nh = Math.max(24, resize.origH + (e.clientY - resize.startY));
+    update(resize.id, { w: nw, h: nh });
+  }
+
+  function endResize() {
+    setResize(null);
+  }
+
   function toggleBold() {
     if (selected) update(selected.id, { bold: !selected.bold });
   }
@@ -241,6 +268,25 @@ export function CanvasEditor({
           ref={fileRef}
           type="file"
           accept="image/*"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) addImage(f);
+            e.target.value = "";
+          }}
+        />
+        <button
+          type="button"
+          onClick={() => svgRef.current?.click()}
+          className="rounded-lg border border-stone-300 px-2.5 py-1 text-xs font-medium hover:bg-stone-100"
+          title="Vector / SVG"
+        >
+          + Vector
+        </button>
+        <input
+          ref={svgRef}
+          type="file"
+          accept=".svg,image/svg+xml"
           className="hidden"
           onChange={(e) => {
             const f = e.target.files?.[0];
@@ -399,6 +445,26 @@ export function CanvasEditor({
                     style={{ width: "100%", height: "100%", objectFit: "cover", pointerEvents: "none" }}
                   />
                 ) : null}
+
+                {selectedId === obj.id && (
+                  <div
+                    onPointerDown={(e) => startResize(e, obj)}
+                    onPointerMove={moveResize}
+                    onPointerUp={endResize}
+                    style={{
+                      position: "absolute",
+                      right: -5,
+                      bottom: -5,
+                      width: 12,
+                      height: 12,
+                      background: "#fff",
+                      border: "1px solid #b98a2e",
+                      borderRadius: 2,
+                      cursor: "nwse-resize",
+                      zIndex: 5,
+                    }}
+                  />
+                )}
               </div>
             ))}
 

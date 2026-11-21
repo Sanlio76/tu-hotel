@@ -58,7 +58,7 @@ export default async function AppLayout({
         userName={session.user.fullName || session.user.email}
       />
 
-      <main className="min-h-dvh pt-14 lg:pl-64">
+      <main className="min-h-dvh pt-14 lg:pl-16">
         <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">{children}</div>
       </main>
     </div>

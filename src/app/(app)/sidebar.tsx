@@ -232,7 +232,8 @@ export function Sidebar({
     <Link
       key={item.key}
       href={`/dashboard/${hotelId}/${item.key}`}
-      className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+      title={item.label}
+      className={`flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${
         active
           ? "bg-brand-50 text-brand-900"
           : "text-stone-600 hover:bg-stone-100 hover:text-stone-900"
@@ -243,7 +244,7 @@ export function Sidebar({
       >
         <SvgIcon className="h-5 w-5">{item.icon}</SvgIcon>
       </span>
-      {item.label}
+      <span className="hidden whitespace-nowrap group-hover:inline">{item.label}</span>
     </Link>
   );
 
@@ -323,9 +324,9 @@ export function Sidebar({
         </div>
       </header>
 
-      {/* Menú lateral */}
-      <aside className="fixed bottom-0 left-0 top-14 z-30 hidden w-64 flex-col overflow-y-auto border-r border-stone-200 bg-white lg:flex">
-        <nav className="flex-1 px-3 py-4">
+      {/* Menú lateral (auto-ocultable: se expande al pasar el mouse) */}
+      <aside className="group fixed bottom-0 left-0 top-14 z-30 hidden w-16 flex-col overflow-y-auto overflow-x-hidden border-r border-stone-200 bg-white transition-all duration-150 hover:w-64 lg:flex">
+        <nav className="flex-1 px-2 py-4">
           {hotel ? (
             GROUPS.map((group) => {
               const items = group.items.filter((item) =>
@@ -334,7 +335,7 @@ export function Sidebar({
               if (items.length === 0) return null;
               return (
                 <div key={group.label} className="mb-5">
-                  <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-stone-400">
+                  <p className="hidden whitespace-nowrap px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-stone-400 group-hover:block">
                     {group.label}
                   </p>
                   <ul className="space-y-1">
@@ -344,10 +345,8 @@ export function Sidebar({
               );
             })
           ) : (
-            <p className="px-3 text-sm text-stone-500">
-              {hotels.length > 0
-                ? "Seleccioná un establecimiento para ver sus módulos."
-                : "No tenés acceso a ningún establecimiento."}
+            <p className="px-1 text-sm text-stone-500">
+              {hotels.length > 0 ? "—" : "—"}
             </p>
           )}
         </nav>
