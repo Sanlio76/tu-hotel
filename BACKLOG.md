@@ -106,7 +106,7 @@ Tareas: 5.1 modelo theme+blocks+migración · 5.2 temas con colores libres · 5.
 | # | Tarea | Prio | Criterio de cierre | Estado |
 |---|---|---|---|---|
 | 5.1 | Modelo: theme + blocks + migración | P0 | El contenido actual migra a bloques; sitio de una sola página | **Hecho y verificado** |
-| 5.2 | Temas con colores libres (variables CSS) | P0 | Cambiar un color se refleja en la web | Pendiente |
+| 5.2 | Temas con colores libres (variables CSS) | P0 | Cambiar un color se refleja en la web | **Hecho y verificado** |
 | 5.3 | Editor drag & drop de bloques | P0 | Arrastrar/reordenar/agregar bloques desde el panel | Pendiente |
 | 5.4 | Bloques: hero, texto, servicios, galería, contacto, habitaciones | P0 | Cada bloque se edita y renderiza | Pendiente |
 | 5.6 | Vista previa responsive | P1 | Alternar escritorio/celular | Pendiente |

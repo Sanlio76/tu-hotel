@@ -12,8 +12,21 @@ export default async function HotelLayout({
   const { slug } = await params;
   const hotel = await getPublicHotel(slug);
 
+  const themeStyle = {
+    "--site-primary": hotel.content.theme.primary,
+    "--site-accent": hotel.content.theme.accent,
+    "--site-background": hotel.content.theme.background,
+    "--site-text": hotel.content.theme.text,
+    backgroundColor: "var(--site-background)",
+    color: "var(--site-text)",
+    fontFamily:
+      hotel.content.theme.font === "serif"
+        ? 'Georgia, "Times New Roman", serif'
+        : undefined,
+  } as React.CSSProperties;
+
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex min-h-dvh flex-col" style={themeStyle}>
       <header className="border-b border-stone-200 bg-white">
         <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-6 py-3">
           <Link href={`/h/${slug}`} className="font-semibold tracking-tight">
@@ -21,7 +34,7 @@ export default async function HotelLayout({
           </Link>
           <a
             href="#rooms"
-            className="rounded-lg bg-stone-900 px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-stone-700"
+            className="rounded-lg bg-[var(--site-primary)] px-4 py-1.5 text-sm font-medium text-white transition-colors hover:opacity-90"
           >
             Reservar
           </a>

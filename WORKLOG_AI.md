@@ -853,3 +853,30 @@ Etapa 5 · Editor visual fase 2 (Estudio ADMIN): plantillas, drag & drop y vista
 ### Próximo paso
 
 Tarea 5.2 · Temas con colores libres (variables CSS).
+
+---
+
+## 2026-11-21 · Etapa 5 · Tarea 5.2 — Temas con colores libres
+
+**Objetivo:** que cambiar un color del tema se refleje en toda la web.
+
+### Hecho
+
+- Variables CSS (`--site-primary`, `--site-accent`, `--site-background`, `--site-text`) con valores
+  por defecto en `globals.css`.
+- La web pública aplica el tema: el layout inyecta las variables según `website_content.theme`
+  (fondo, texto y tipografía) y la portada/CTAs usan `var(--site-primary)` / `var(--site-accent)`.
+- Editor: sección **Tema** con selectores de color (principal, acento, fondo, texto) y tipografía
+  (sans/serif); la vista previa aplica el tema en vivo.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| HTTP en local | variables de tema presentes ✓, hero usa `var(--site-primary)` ✓ |
+| Smoke en staging | cambiar el color principal se refleja en la web ✓ (y se restaura) |
+
+### Próximo paso
+
+Tarea 5.3 · Drag & drop de bloques en el editor.

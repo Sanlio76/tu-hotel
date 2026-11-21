@@ -62,6 +62,11 @@ export function WebsiteEditor({
     setHasChanges(true);
   }
 
+  function setTheme(patch: Partial<Theme>) {
+    setDraft((d) => ({ ...d, theme: { ...d.theme, ...patch } }));
+    setHasChanges(true);
+  }
+
   function setBlockContent(i: number, content: unknown) {
     const blocks = [...draft.blocks];
     blocks[i] = { ...blocks[i], content };
@@ -139,6 +144,59 @@ export function WebsiteEditor({
     <div className="grid gap-6 lg:grid-cols-2">
       {/* ---- Editor ---- */}
       <div className="space-y-4">
+        <section className="rounded-xl border border-stone-200 bg-white p-4">
+          <h2 className="text-sm font-semibold uppercase text-stone-500">Tema</h2>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <label className="text-xs text-stone-600">
+              Color principal
+              <input
+                type="color"
+                value={draft.theme.primary}
+                onChange={(e) => setTheme({ primary: e.target.value })}
+                className="mt-1 h-9 w-full cursor-pointer rounded border border-stone-300"
+              />
+            </label>
+            <label className="text-xs text-stone-600">
+              Color de acento
+              <input
+                type="color"
+                value={draft.theme.accent}
+                onChange={(e) => setTheme({ accent: e.target.value })}
+                className="mt-1 h-9 w-full cursor-pointer rounded border border-stone-300"
+              />
+            </label>
+            <label className="text-xs text-stone-600">
+              Fondo
+              <input
+                type="color"
+                value={draft.theme.background}
+                onChange={(e) => setTheme({ background: e.target.value })}
+                className="mt-1 h-9 w-full cursor-pointer rounded border border-stone-300"
+              />
+            </label>
+            <label className="text-xs text-stone-600">
+              Texto
+              <input
+                type="color"
+                value={draft.theme.text}
+                onChange={(e) => setTheme({ text: e.target.value })}
+                className="mt-1 h-9 w-full cursor-pointer rounded border border-stone-300"
+              />
+            </label>
+            <label className="text-xs text-stone-600 sm:col-span-2">
+              Tipografía
+              <select
+                value={draft.theme.font}
+                onChange={(e) => setTheme({ font: e.target.value })}
+                className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-900"
+              >
+                <option value="sans">Sin serif (moderna)</option>
+                <option value="serif">Con serif (clásica)</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
         <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-white p-4">
           <h2 className="text-sm font-semibold uppercase text-stone-500">Bloques</h2>
           <div className="flex flex-wrap gap-1.5">
@@ -209,7 +267,17 @@ export function WebsiteEditor({
         <div className="border-b border-stone-200 bg-stone-50 px-4 py-2 text-xs font-medium uppercase text-stone-500">
           Vista previa
         </div>
-        <div className="space-y-6 p-5">
+        <div
+          className="space-y-6 p-5"
+          style={{
+            backgroundColor: draft.theme.background,
+            color: draft.theme.text,
+            fontFamily:
+              draft.theme.font === "serif"
+                ? 'Georgia, "Times New Roman", serif'
+                : undefined,
+          }}
+        >
           {draft.blocks.map((block, i) => (
             <BlockPreview key={i} block={block} hotelName={hotelName} />
           ))}

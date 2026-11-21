@@ -5,6 +5,13 @@
   --font-mono: var(--font-geist-mono);
 }
 
+:root {
+  --site-primary: #0f766e;
+  --site-accent: #d97706;
+  --site-background: #fafaf9;
+  --site-text: #1c1917;
+}
+
 body {
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
 }

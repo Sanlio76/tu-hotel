@@ -58,7 +58,7 @@ function Hero({ block, hotelName }: SiteBlockProps) {
   const image = gallery[0];
 
   return (
-    <section className="relative overflow-hidden bg-stone-900 text-white">
+    <section className="relative overflow-hidden bg-[var(--site-primary)] text-white">
       {image ? (
         <Image
           src={image.url}
@@ -80,7 +80,7 @@ function Hero({ block, hotelName }: SiteBlockProps) {
         <div>
           <a
             href="#rooms"
-            className="inline-block rounded-lg bg-amber-600 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-amber-500"
+            className="inline-block rounded-lg bg-[var(--site-accent)] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:opacity-90"
           >
             Ver habitaciones
           </a>
@@ -224,7 +224,7 @@ function Rooms(props: SiteBlockProps) {
             <option value="3">3</option>
           </select>
         </label>
-        <button type="submit" className="sm:col-span-2 rounded-lg bg-amber-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-amber-500">
+        <button type="submit" className="sm:col-span-2 rounded-lg bg-[var(--site-accent)] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:opacity-90">
           Enviar solicitud
         </button>
       </form>
