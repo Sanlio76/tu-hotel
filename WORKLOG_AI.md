@@ -1659,3 +1659,24 @@ guías de alineación.
 | `npm run typecheck` / `lint` / `build` | sin errores |
 | `npm run test:e2e` | 5/5 |
 | Smoke | agregar lienzo + texto → aparece el objeto ✓ |
+
+---
+
+## 2026-11-21 · Editor: sidebar auto-ocultable, resize y SVG
+
+**Objetivo:** pulir el editor estilo Figma y el panel.
+
+### Hecho
+
+- **Panel de módulos auto-ocultable**: el menú lateral colapsa a íconos (`w-16`) y se expande
+  (`w-64`) al pasar el mouse (`group-hover`), con transición.
+- **Redimensionar objetos** en el lienzo: manija en la esquina inferior-derecha del objeto
+  seleccionado (arrastrar para cambiar tamaño).
+- **Soporte SVG/vectores**: botón "+ Vector" para subir archivos SVG (se renderizan escalables).
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm run test:e2e` | 5/5 |
