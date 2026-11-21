@@ -91,7 +91,7 @@ Tareas: 4.1 modelo+migración+RLS · 4.2 Storage · 4.3 web lee publicado · 4.4
 | 4.1 | Modelo de contenido + migración + RLS | P0 | La tabla existe, el contenido actual se migra, anon lee solo publicado | **Hecho y verificado** |
 | 4.2 | Storage: bucket + políticas de subida | P0 | La dueña sube una imagen y obtiene URL pública | **Hecho y verificado** |
 | 4.3 | Web pública lee la versión publicada | P0 | `/h/[slug]` muestra lo publicado desde `website_content` | **Hecho y verificado** |
-| 4.4 | Editor: textos, servicios y galería + vista previa en vivo | P0 | Editar el borrador y ver el cambio en la vista previa al instante | Pendiente |
+| 4.4 | Editor: textos, servicios y galería + vista previa en vivo | P0 | Editar el borrador y ver el cambio en la vista previa al instante | **Hecho y verificado** |
 | 4.5 | Publicar / despublicar | P0 | Publicar copia borrador → publicado; despublicar oculta el sitio | Pendiente |
 | 4.6 | Verificación de aceptación | P0 | `verify:staging` ampliado en verde | Pendiente |
 

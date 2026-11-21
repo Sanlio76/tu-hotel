@@ -729,3 +729,34 @@ jsonb anterior).
 ### Próximo paso
 
 Tarea 4.4 · Editor con textos, servicios y galería + vista previa en vivo.
+
+---
+
+## 2026-11-21 · Etapa 4 · Tarea 4.4 — Editor con vista previa en vivo
+
+**Objetivo:** editar el borrador del sitio (textos, servicios, galería) con vista previa en vivo.
+
+### Hecho
+
+- `/dashboard/[hotelId]/website` (server) carga el borrador y monta el editor; guard
+  `requirePermission(website.edit)`.
+- `WebsiteEditor` (cliente): formularios para tagline, descripción y contacto; CRUD de servicios y
+  galería; **vista previa en vivo** al lado; subida de imágenes vía `/api/upload`; botón
+  "Guardar borrador".
+- `saveDraft` (server action): valida `website.edit` y guarda el borrador en `website_content.draft`.
+- Enlace "Sitio web →" en el panel.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| Ruta `/dashboard/[...]/website` | registrada y protegida (307 → login sin sesión) |
+| `/h/demo-giraldilla` | 200 tras el reinicio |
+
+La lógica de servidor (permiso + actualización del borrador) está cubierta por las pruebas de
+`website_content`; la subida por el smoke de Storage de la 4.2.
+
+### Próximo paso
+
+Tarea 4.5 · Publicar / despublicar.

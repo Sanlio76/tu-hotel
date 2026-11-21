@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { createAnonClient } from "@/lib/supabase/anon";
+import { createClient } from "@/lib/supabase/server";
 
 export type Service = { title: string; description: string };
 export type GalleryImage = { url: string; alt: string };
@@ -80,6 +81,20 @@ export async function getPublicCategories(
     .order("sort_order", { ascending: true });
 
   return (data ?? []) as unknown as PublicCategory[];
+}
+
+/** Lee el borrador del sitio para el editor (cliente autenticado). */
+export async function getWebsiteDraft(
+  hotelId: string,
+): Promise<WebsiteContent> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("website_content")
+    .select("draft")
+    .eq("hotel_id", hotelId)
+    .maybeSingle();
+
+  return asContent((data?.draft ?? {}) as Partial<WebsiteContent>);
 }
 
 export type Availability = {
