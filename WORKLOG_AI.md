@@ -1408,3 +1408,25 @@ llamada a nivel de aplicación y requiere una pantalla de gestión de personal (
 
 - El E2E escribe solicitudes "QA E2E" que limpia `verify:staging`.
 - `notFound()` devuelve 200 en producción (streaming); se verifica el contenido, no el código HTTP.
+
+---
+
+## 2026-11-21 · UX/UI — Sitio público (verde laguna + crema)
+
+**Objetivo:** identidad visual para la web pública, con la paleta confirmada por el responsable.
+
+### Hecho
+
+- Paleta **verde laguna + crema + dorado**: `primary #134e48`, `accent #b98a2e`,
+  `background #f8f4eb`, `text #22302c` (en `globals.css`, `DEFAULT_THEME` y seed; re-seed aplicado).
+- Hero: gradiente para legibilidad, tipografía más grande y botón CTA dorado con texto oscuro.
+- Botones, tarjetas y formulario: radios `rounded-2xl`, sombras suaves y hover.
+- Header sticky con blur y footer en crema.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm run test:e2e` | 5/5 |
+| QA numérico | colores `#134e48`, `#b98a2e`, `#f8f4eb` presentes en el HTML servido |
