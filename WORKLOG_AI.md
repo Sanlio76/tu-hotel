@@ -1564,3 +1564,26 @@ llamada a nivel de aplicación y requiere una pantalla de gestión de personal (
 |---|---|
 | `npm run typecheck` / `lint` / `build` | sin errores |
 | `npm run test:e2e` | 5/5 |
+
+---
+
+## 2026-11-21 · Corregir errores — detalles menores
+
+**Objetivo:** resolver los dos detalles menores detectados.
+
+### Hecho
+
+- `src/app/not-found.tsx`: página 404 en español (reemplaza la genérica "could not be found").
+- **`notFound()` con 200**: es **comportamiento documentado de Next.js** (antes de empezar el
+  streaming devuelve 404; después, queda 200 y Next.js inyecta `<meta name="robots" content="noindex">`
+  en ambos casos). No es un bug: el contenido se oculta por RLS y el noindex cubre el SEO.
+- **Warning `blocking-prerender-current-time`**: cosmético, solo en consola del servidor. Viene del
+  `new Date()` legítimo (fecha de "hoy") en páginas marcadas `instant = false`; no afecta al usuario.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm run test:e2e` | 5/5 |
+| 404 en español + noindex | `Volver al inicio` ✓ · `noindex` ✓ |
