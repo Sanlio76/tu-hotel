@@ -1,0 +1,23 @@
+# Configuración de despliegue para Netlify (Next.js App Router + Supabase SSR).
+#
+# ⚠️  Esto NO publica nada por sí solo. Solo se usa cuando el responsable
+#     autoriza explícitamente "publicar el sitio" (Etapa 8).
+#
+# Netlify detecta Next.js y usa su runtime automáticamente (SSR vía funciones).
+
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NEXT_TELEMETRY_DISABLED = "1"
+
+# Variables de entorno: se configuran en el dashboard de Netlify (Site settings →
+# Environment variables), NUNCA en el repositorio. Ver docs/13_DESPLIEGUE.md.
+#
+#   NEXT_PUBLIC_SUPABASE_URL
+#   NEXT_PUBLIC_SUPABASE_ANON_KEY
+#   SUPABASE_SERVICE_ROLE_KEY   (solo servidor, NO llega al navegador)
+#   DATABASE_URL                (solo para migraciones/seed)
+#   APP_ENV=production

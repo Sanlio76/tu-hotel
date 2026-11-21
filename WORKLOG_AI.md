@@ -1529,3 +1529,15 @@ llamada a nivel de aplicación y requiere una pantalla de gestión de personal (
   aceptación, transversales y riesgos. **Sin ejecutar nada** (producción, pagos y envíos reales
   siguen requiriendo autorización explícita).
 - Actualizado `BACKLOG.md` con la referencia al plan.
+- Investigadas alternativas gratuitas (dominios, hosting, email, pagos, monitoreo, CI) →
+  sección 8 del plan.
+
+---
+
+## 2026-11-21 · Etapa 8 — Configuración de despliegue (Netlify)
+
+- `netlify.toml`: build (`npm run build`, `.next`, Node 22) + lista de variables de entorno.
+- `docs/13_DESPLIEGUE.md`: pasos para publicar en Netlify (gratis, apto negocio), Supabase para el
+  piloto, variables, verificación y alternativa Cloudflare Pages.
+- **Sin desplegar**: preparar la configuración no publica nada; el despliegue sigue requiriendo
+  autorización explícita del responsable.
