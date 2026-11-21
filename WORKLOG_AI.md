@@ -1100,3 +1100,29 @@ Tarea 6.4 · Mantenimiento (incidencias).
 ### Próximo paso
 
 Tarea 6.5 · Huéspedes (ficha ampliada: documento, notas, preferencias).
+
+---
+
+## 2026-11-21 · Etapa 6 · Tarea 6.5 — Huéspedes (ficha ampliada)
+
+**Objetivo:** editar documento, notas y preferencias en la ficha del huésped.
+
+### Hecho
+
+- Migración `0030_guests_ext.sql`: columnas `document`, `notes` y `preferences` en `guests`.
+- Página `/dashboard/[hotelId]/guests`: listado + alta + edición de la ficha. Enlace "Huéspedes →".
+- Pruebas `tests/db/guests.test.ts`: alta con ficha ampliada, recepción edita, aislamiento.
+- Corrección: la prueba de concurrencia ahora acepta `40P01` (deadlock) además de `23P01` como
+  rechazo válido.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm test` | 15 archivos, **107 pruebas**, 0 fallos |
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm run db:migrate` (staging) | aplicada `0030` |
+
+### Próximo paso
+
+Tarea 6.6 · Verificación de aceptación y cierre de la Etapa 6.

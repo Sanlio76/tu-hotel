@@ -127,7 +127,7 @@ Tareas: 6.1 pagos · 6.2 recepción (panel hoy + check-in/out con cobro) · 6.3 
 | 6.2 | Recepción: panel "Hoy" + check-in/out con cobro | P0 | Check-in con seña, check-out con saldo | **Hecho y verificado** |
 | 6.3 | Limpieza: estado por habitación + pizarra | P0 | Marcar limpia/sucia y ver el estado | **Hecho y verificado** |
 | 6.4 | Mantenimiento: incidencias | P1 | Crear y cerrar una incidencia | **Hecho y verificado** |
-| 6.5 | Huéspedes: ficha ampliada | P1 | Editar documento, notas y preferencias | Pendiente |
+| 6.5 | Huéspedes: ficha ampliada | P1 | Editar documento, notas y preferencias | **Hecho y verificado** |
 | 6.6 | Verificación de aceptación | P0 | `verify:staging` ampliado en verde | Pendiente |
 
 ## Etapas posteriores

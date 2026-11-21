@@ -69,6 +69,12 @@ export default async function DashboardPage() {
                   Mantenimiento →
                 </Link>
                 <Link
+                  href={`/dashboard/${hotel.hotelId}/guests`}
+                  className="inline-block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium transition-colors hover:bg-stone-100"
+                >
+                  Huéspedes →
+                </Link>
+                <Link
                   href={`/dashboard/${hotel.hotelId}/rooms`}
                   className="inline-block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium transition-colors hover:bg-stone-100"
                 >

@@ -111,7 +111,11 @@ describe("prevención de sobreventa bajo concurrencia", () => {
 
       expect(succeeded.length).toBe(1);
       expect(failed.length).toBe(1);
-      expect((failed[0] as PromiseRejectedResult).reason?.code).toBe("23P01");
+      // Bajo concurrencia, una inserción se rechaza por exclusión (23P01) o por
+      // deadlock detectado (40P01); ambos son rechazos correctos.
+      expect(["23P01", "40P01"]).toContain(
+        (failed[0] as PromiseRejectedResult).reason?.code,
+      );
     } finally {
       await c1.end();
       await c2.end();
