@@ -1,7 +1,8 @@
 import Link from "next/link";
 
 import { requirePermission } from "@/lib/auth/session";
-import { getWebsiteDraft } from "@/lib/website";
+import { createClient } from "@/lib/supabase/server";
+import { getWebsiteDraft, getWebsitePublished } from "@/lib/website";
 
 import { WebsiteEditor } from "./editor";
 
@@ -14,7 +15,19 @@ export default async function WebsitePage({
 }) {
   const { hotelId } = await params;
   const hotel = await requirePermission(hotelId, "website", "edit");
+
   const draft = await getWebsiteDraft(hotelId);
+  const published = await getWebsitePublished(hotelId);
+
+  const supabase = await createClient();
+  const { data: hotelRow } = await supabase
+    .from("hotels")
+    .select("published")
+    .eq("id", hotelId)
+    .single();
+
+  const sitePublished = hotelRow?.published ?? false;
+  const hasChanges = JSON.stringify(draft) !== JSON.stringify(published);
 
   return (
     <div className="space-y-6">
@@ -29,7 +42,7 @@ export default async function WebsitePage({
         <h1 className="text-2xl font-semibold tracking-tight">Sitio web</h1>
         <p className="text-sm text-stone-600">
           Editá el contenido y mirá la vista previa en vivo. Guardá el borrador
-          y luego publicalo.
+          y publicalo cuando esté listo.
         </p>
       </header>
 
@@ -37,6 +50,8 @@ export default async function WebsitePage({
         hotelId={hotelId}
         hotelName={hotel.hotelName}
         initialDraft={draft}
+        sitePublished={sitePublished}
+        hasChanges={hasChanges}
       />
     </div>
   );

@@ -97,6 +97,20 @@ export async function getWebsiteDraft(
   return asContent((data?.draft ?? {}) as Partial<WebsiteContent>);
 }
 
+/** Lee la versión publicada del sitio (cliente autenticado). */
+export async function getWebsitePublished(
+  hotelId: string,
+): Promise<WebsiteContent> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("website_content")
+    .select("published")
+    .eq("hotel_id", hotelId)
+    .maybeSingle();
+
+  return asContent((data?.published ?? {}) as Partial<WebsiteContent>);
+}
+
 export type Availability = {
   category_id: string;
   category_name: string;

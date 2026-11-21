@@ -760,3 +760,34 @@ La lógica de servidor (permiso + actualización del borrador) está cubierta po
 ### Próximo paso
 
 Tarea 4.5 · Publicar / despublicar.
+
+---
+
+## 2026-11-21 · Etapa 4 · Tarea 4.5 — Publicar / despublicar
+
+**Objetivo:** publicar el borrador (hacer visible el contenido editado) y controlar la visibilidad
+del sitio.
+
+### Hecho
+
+- Migración `0025_publish_website.sql`: `publish_website_content` (copia `draft` → `published`) y
+  `set_site_published` (cambia `hotels.published`). Ambas SECURITY DEFINER, validan `website.publish`
+  en la base (el flag de hotels solo lo escribe el ADMIN global por RLS).
+- Acciones en el editor: `publishContent` y `setSitePublished`.
+- Editor: botones **Publicar cambios**, **Publicar/Despublicar sitio**, con indicadores de estado
+  ("Cambios sin publicar" / "Todo publicado" y "Sitio visible/oculto").
+- Pruebas nuevas: publicar copia el borrador, publicar/despublicar cambia la visibilidad, recepción
+  no puede publicar (`42501`).
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm test` | 11 archivos, **91 pruebas**, 0 fallos |
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm run db:migrate` (staging) | aplicada `0025` |
+| Smoke en staging | publicar ✓, despublicar ✓, anon deja de ver el hotel ✓, restaurado ✓ |
+
+### Próximo paso
+
+Tarea 4.6 · Verificación de aceptación y cierre de la Etapa 4.

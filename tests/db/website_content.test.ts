@@ -140,4 +140,46 @@ describe("contenido del sitio (borrador + publicado)", () => {
     });
     expect(count).toBe(0);
   });
+
+  it("publicar copia el borrador a la versión publicada", async () => {
+    await client.query(
+      `update public.website_content set draft = '{"tagline":"nueva publicada"}'::jsonb where hotel_id = $1`,
+      [hotelPub],
+    );
+
+    const result = await asUser(USER_ADMIN, async (c) => {
+      await c.query("select public.publish_website_content($1::uuid)", [hotelPub]);
+      const r = await c.query<{ pub: string; dr: string }>(
+        `select published->>'tagline' as pub, draft->>'tagline' as dr
+         from public.website_content where hotel_id = $1`,
+        [hotelPub],
+      );
+      return r.rows[0];
+    });
+
+    expect(result.pub).toBe("nueva publicada");
+    expect(result.dr).toBe("nueva publicada");
+  });
+
+  it("publicar/despublicar cambia la visibilidad del sitio", async () => {
+    const after = await asUser(USER_ADMIN, async (c) => {
+      await c.query("select public.set_site_published($1::uuid, false)", [hotelPub]);
+      const r = await c.query<{ published: boolean }>(
+        "select published from public.hotels where id = $1",
+        [hotelPub],
+      );
+      return r.rows[0].published;
+    });
+
+    expect(after).toBe(false);
+  });
+
+  it("recepción no puede publicar", async () => {
+    const code = await expectSqlError(() =>
+      asUser(USER_RECEP, (c) =>
+        c.query("select public.publish_website_content($1::uuid)", [hotelPub]),
+      ),
+    );
+    expect(code).toBe("42501");
+  });
 });

@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 
-import { saveDraft } from "./actions";
+import { publishContent, saveDraft, setSitePublished } from "./actions";
 
 type Service = { title: string; description: string };
 type GalleryImage = { url: string; alt: string };
@@ -22,22 +22,30 @@ export function WebsiteEditor({
   hotelId,
   hotelName,
   initialDraft,
+  sitePublished: initialSitePublished,
+  hasChanges: initialHasChanges,
 }: {
   hotelId: string;
   hotelName: string;
   initialDraft: Draft;
+  sitePublished: boolean;
+  hasChanges: boolean;
 }) {
   const [draft, setDraft] = useState<Draft>(initialDraft);
+  const [sitePublished, setSitePublishedState] = useState(initialSitePublished);
+  const [hasChanges, setHasChanges] = useState(initialHasChanges);
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   function update<K extends keyof Draft>(key: K, value: Draft[K]) {
     setDraft((d) => ({ ...d, [key]: value }));
+    setHasChanges(true);
   }
 
   function updateContact(key: keyof Draft["contact"], value: string) {
     setDraft((d) => ({ ...d, contact: { ...d.contact, [key]: value } }));
+    setHasChanges(true);
   }
 
   async function handleSave() {
@@ -60,6 +68,32 @@ export function WebsiteEditor({
       setMessage("Imagen subida.");
     } else {
       setMessage(json.error ?? "No se pudo subir.");
+    }
+  }
+
+  async function handlePublish() {
+    setSaving(true);
+    setMessage("");
+    const result = await publishContent(hotelId);
+    setSaving(false);
+    if (result.ok) {
+      setHasChanges(false);
+      setMessage("Publicado: los cambios ya se ven en la web.");
+    } else {
+      setMessage(result.error ?? "Error.");
+    }
+  }
+
+  async function handleToggleSite() {
+    setSaving(true);
+    setMessage("");
+    const result = await setSitePublished(hotelId, !sitePublished);
+    setSaving(false);
+    if (result.ok) {
+      setSitePublishedState(!sitePublished);
+      setMessage(!sitePublished ? "Sitio publicado." : "Sitio despublicado.");
+    } else {
+      setMessage(result.error ?? "Error.");
     }
   }
 
@@ -233,16 +267,53 @@ export function WebsiteEditor({
           ))}
         </section>
 
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={saving}
-            className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-stone-700 disabled:opacity-50"
-          >
-            {saving ? "Guardando…" : "Guardar borrador"}
-          </button>
-          {message && <span className="text-sm text-stone-600">{message}</span>}
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={saving}
+              className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-stone-700 disabled:opacity-50"
+            >
+              {saving ? "Guardando…" : "Guardar borrador"}
+            </button>
+            <button
+              type="button"
+              onClick={handlePublish}
+              disabled={saving || !hasChanges}
+              className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-amber-500 disabled:opacity-50"
+            >
+              Publicar cambios
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleSite}
+              disabled={saving}
+              className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium transition-colors hover:bg-stone-100"
+            >
+              {sitePublished ? "Despublicar sitio" : "Publicar sitio"}
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 text-sm text-stone-600">
+            {hasChanges ? (
+              <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-800">
+                Cambios sin publicar
+              </span>
+            ) : (
+              <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-800">
+                Todo publicado
+              </span>
+            )}
+            <span
+              className={
+                sitePublished ? "text-emerald-700" : "text-stone-500"
+              }
+            >
+              {sitePublished ? "Sitio visible al público" : "Sitio oculto"}
+            </span>
+            {message && <span>{message}</span>}
+          </div>
         </div>
       </div>
 
