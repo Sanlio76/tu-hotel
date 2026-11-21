@@ -26,6 +26,12 @@ Estados posibles: `Confirmada` (responsable del proyecto) · `Confirmada (plan)`
 | D-016 | 2026-11-21 | Los hoteles no se borran físicamente: `audit_log` los referencia con `ON DELETE RESTRICT`; se suspenden. | Confirmada | Responsable | Ciclo de vida de hoteles |
 | D-017 | 2026-11-21 | Staging creado en Supabase (plan gratuito, región São Paulo) con datos ficticios y credenciales solo en `.env.local`. | Confirmada | Responsable | Entorno de validación de todas las etapas |
 | D-018 | 2026-11-21 | Se usan las claves nuevas de Supabase (`sb_publishable_` / `sb_secret_`) cuando el panel las ofrece; las legacy siguen soportadas. | Confirmada | Responsable | Configuración de entornos |
+| D-019 | 2026-11-21 | Etapa 2: tabla `guests` mínima desde ahora (nombre, email, teléfono). | Confirmada | Responsable | Núcleo de reservas |
+| D-020 | 2026-11-21 | Etapa 2: incluir estados `checked_in` / `checked_out` / `no_show` y sus transiciones ya. | Confirmada | Responsable | Núcleo de reservas |
+| D-021 | 2026-11-21 | Etapa 2: reglas de estadía por categoría, con herencia del hotel. | Confirmada | Responsable | Núcleo de reservas |
+| D-022 | 2026-11-21 | Etapa 2: incluir bloqueos de disponibilidad (`room_blocks`). | Confirmada | Responsable | Núcleo de reservas |
+| D-023 | 2026-11-21 | Etapa 2: vencimiento automático con `pg_cron` + respaldo bajo demanda. | Confirmada | Responsable | Núcleo de reservas |
+| D-024 | 2026-11-21 | Etapa 2: orígenes de reserva `phone` / `whatsapp` / `walk_in` / `web` / `email` / `ota`. | Confirmada | Responsable | Núcleo de reservas |
 
 ## Propuestas pendientes de aprobación
 

@@ -35,11 +35,16 @@ secretos fuera del repositorio y staging operativo con datos ficticios.
 
 ---
 
-## Etapa 2 · Núcleo de reservas (vista previa, no iniciar)
+## Etapa 2 · Núcleo de reservas (plan aprobado, ver `docs/05_PLAN_ETAPA_2_RESERVAS.md`)
 
 Habitaciones físicas y categorías comerciales · calendario central · bloqueos · reservas manuales con origen ·
-reservas con varias habitaciones · estados y transiciones · reserva pendiente con vencimiento · estadía mínima y
-restricciones de ingreso/salida · prevención de sobreventa bajo concurrencia · trazabilidad de creación y edición.
+reservas con varias habitaciones · estados y transiciones (incluye check-in/out) · reserva pendiente con vencimiento ·
+estadía mínima/máxima y restricciones de ingreso/salida **por categoría** · prevención de sobreventa bajo concurrencia ·
+trazabilidad de creación y edición.
+
+Tareas: 2.1 categorías+habitaciones · 2.2 calendario+bloqueos · 2.3 reserva manual multi-habitación ·
+2.4 reserva pendiente con vencimiento · 2.5 reglas de estadía · 2.6 anti-sobreventa · 2.7 trazabilidad ·
+2.8 verificación en staging.
 
 ## Etapa 3 · Web pública y primera demostración (vista previa)
 
