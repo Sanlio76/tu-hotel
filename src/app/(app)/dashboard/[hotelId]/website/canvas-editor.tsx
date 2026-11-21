@@ -24,6 +24,7 @@ type Guide = { axis: "x" | "y"; pos: number };
 
 const RULER = 24;
 const SNAP = 5;
+const GRID = 20;
 
 function newId(): string {
   return Math.random().toString(36).slice(2, 9);
@@ -141,6 +142,7 @@ export function CanvasEditor({
     origW: number;
     origH: number;
   } | null>(null);
+  const [snapGrid, setSnapGrid] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const svgRef = useRef<HTMLInputElement>(null);
 
@@ -212,7 +214,13 @@ export function CanvasEditor({
       height,
     );
     setGuides(result.guides);
-    update(drag.id, { x: Math.max(0, result.x), y: Math.max(0, result.y) });
+    let fx = result.x;
+    let fy = result.y;
+    if (snapGrid) {
+      fx = Math.round(fx / GRID) * GRID;
+      fy = Math.round(fy / GRID) * GRID;
+    }
+    update(drag.id, { x: Math.max(0, fx), y: Math.max(0, fy) });
   }
 
   function endDrag() {
@@ -248,6 +256,16 @@ export function CanvasEditor({
     const order: Array<"left" | "center" | "right"> = ["left", "center", "right"];
     const next = order[(order.indexOf(selected.align ?? "left") + 1) % order.length];
     update(selected.id, { align: next });
+  }
+
+  function moveLayer(delta: number) {
+    if (!selectedId) return;
+    const i = objects.findIndex((o) => o.id === selectedId);
+    const j = i + delta;
+    if (i < 0 || j < 0 || j >= objects.length) return;
+    const next = [...objects];
+    [next[i], next[j]] = [next[j], next[i]];
+    onChange(next);
   }
 
   return (
@@ -326,6 +344,22 @@ export function CanvasEditor({
             </button>
           </>
         )}
+
+        {selected && (
+          <>
+            <button type="button" onClick={() => moveLayer(1)} title="Traer adelante" className="rounded border border-stone-300 px-2 py-0.5 text-xs hover:bg-stone-100">▲</button>
+            <button type="button" onClick={() => moveLayer(-1)} title="Enviar atrás" className="rounded border border-stone-300 px-2 py-0.5 text-xs hover:bg-stone-100">▼</button>
+          </>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setSnapGrid((v) => !v)}
+          title="Ajustar a la rejilla (20px)"
+          className={`rounded border px-2 py-0.5 text-xs ${snapGrid ? "border-brand-800 bg-brand-800 text-white" : "border-stone-300 text-stone-600 hover:bg-stone-100"}`}
+        >
+          Rejilla
+        </button>
 
         <button type="button" onClick={removeSelected} disabled={!selected} className="ml-auto rounded border border-red-300 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-40">
           Eliminar
