@@ -32,6 +32,10 @@ Estados posibles: `Confirmada` (responsable del proyecto) · `Confirmada (plan)`
 | D-022 | 2026-11-21 | Etapa 2: incluir bloqueos de disponibilidad (`room_blocks`). | Confirmada | Responsable | Núcleo de reservas |
 | D-023 | 2026-11-21 | Etapa 2: vencimiento automático con `pg_cron` + respaldo bajo demanda. | Confirmada | Responsable | Núcleo de reservas |
 | D-024 | 2026-11-21 | Etapa 2: orígenes de reserva `phone` / `whatsapp` / `walk_in` / `web` / `email` / `ota`. | Confirmada | Responsable | Núcleo de reservas |
+| D-025 | 2026-11-21 | Etapa 3: contenido del sitio en `hotels.settings` (jsonb) ahora; tablas propias con el editor de la Etapa 4. | Confirmada | Responsable | Web pública |
+| D-026 | 2026-11-21 | Etapa 3: vencimiento de la solicitud web configurable por hotel (`settings.web_booking_ttl_hours`, defecto 24 h). | Confirmada | Responsable | Web pública |
+| D-027 | 2026-11-21 | Etapa 3: notificaciones simuladas con tabla `notifications` + aviso en el panel (sin envíos reales). | Confirmada | Responsable | Web pública |
+| D-028 | 2026-11-21 | Etapa 3: imágenes de banco de stock externo (placeholder sin clave, reemplazable por fotos reales del hotel). | Confirmada | Responsable | Web pública |
 
 ## Propuestas pendientes de aprobación
 

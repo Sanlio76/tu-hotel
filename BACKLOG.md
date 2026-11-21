@@ -57,10 +57,15 @@ Tareas: 2.1 categorías+habitaciones · 2.2 calendario+bloqueos · 2.3 reserva m
 | 2.7 | Trazabilidad y transiciones completas | P1 | Toda creación/edición deja registro de auditoría | **Hecho y verificado** |
 | 2.8 | Verificación de aceptación en staging | P0 | `verify:staging` ampliado en verde | **Hecho: 18/18 comprobaciones** |
 
-## Etapa 3 · Web pública y primera demostración (vista previa)
+## Etapa 3 · Web pública y primera demostración (plan aprobado, ver `docs/06_PLAN_ETAPA_3_WEB.md`)
 
-HOME, habitaciones, servicios, galería, contacto · disponibilidad conectada al inventario central · solicitud de
-reserva pendiente · protección antiabuso · imágenes optimizadas (WebP) · notificaciones simuladas.
+Sitio público por hotel (`/h/[slug]`): HOME, habitaciones, servicios, galería y contacto ·
+disponibilidad conectada al inventario central · solicitud de reserva `pending` (nunca `confirmed`)
+con antiabuso · lectura anónima solo de hoteles publicados · imágenes de stock · notificaciones
+simuladas.
+
+Tareas: 3.1 publicación+lectura anónima · 3.2 páginas públicas · 3.3 disponibilidad ·
+3.4 solicitud web · 3.5 notificaciones · 3.6 imágenes · 3.7 verificación de aceptación.
 
 ## Etapas posteriores
 
