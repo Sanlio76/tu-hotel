@@ -957,3 +957,33 @@ Tarea 5.5 · Idiomas ES/EN + selector (la parte más grande que quedó).
 ### Próximo paso
 
 Tarea 5.7 · Verificación de aceptación y cierre de la Etapa 5.
+
+---
+
+## 2026-11-21 · Etapa 5 · Tarea 5.7 — Verificación de aceptación y cierre
+
+**Objetivo:** evidencia final de la Etapa 5 contra staging y cierre.
+
+### Hecho
+
+- `scripts/verify-staging.ts` actualizado: los checks del editor usan ahora la estructura de bloques
+  y agregan 6 comprobaciones de la Etapa 5 (contenido bilingüe es/en, tema guardado, editar bloques,
+  publicar, anon lee el bloque publicado, recepción no publica).
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run verify:staging` | **31/31 comprobaciones correctas** |
+
+### Cierre de la Etapa 5
+
+El hotel ya construye su sitio con un editor visual: bloques arrastrables, colores libres, vista
+previa en escritorio/celular y contenido bilingüe ES/EN, con borrador + publicación.
+
+- Migración `0026` aplicada en staging.
+- `npm test` = 91 pruebas · `verify:staging` = 31/31 · typecheck/lint/build sin errores.
+
+### Próximo paso
+
+Etapa 6 · Operación diaria (check-in/out con cobros, limpieza, mantenimiento, huéspedes).

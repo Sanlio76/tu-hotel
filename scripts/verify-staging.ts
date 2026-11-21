@@ -471,7 +471,7 @@ async function main() {
       );
     }
 
-    // ---- Etapa 4 · Editor ----
+    // ---- Etapa 4-5 · Editor visual (Estudio) ----
     const { data: origContent } = await admin
       .from("website_content")
       .select("published")
@@ -479,12 +479,35 @@ async function main() {
       .single();
     const origPublished = origContent?.published ?? {};
 
+    // i18n: el contenido del demo tiene es y en.
+    const origHero = (origPublished as {
+      blocks?: { type: string; content?: Record<string, unknown> }[];
+    }).blocks?.find((b) => b.type === "hero");
+    const heroContent = origHero?.content as Record<string, unknown> | undefined;
+    record(
+      "Etapa 5 · contenido bilingüe (es/en)",
+      Boolean(heroContent?.es && heroContent?.en),
+      "bloque hero con es y en",
+    );
+
+    const origTheme = (origPublished as { theme?: { primary?: string } }).theme;
+    record(
+      "Etapa 5 · tema guardado",
+      Boolean(origTheme?.primary),
+      `primary: ${origTheme?.primary ?? "—"}`,
+    );
+
     const newDraft = {
-      tagline: "QA Etapa 4",
-      description: "Contenido de prueba",
-      contact: {},
-      services: [],
-      gallery: [],
+      theme: {
+        primary: "#123456",
+        accent: "#d97706",
+        background: "#fafaf9",
+        text: "#1c1917",
+        font: "sans",
+      },
+      blocks: [
+        { type: "hero", content: { es: { subtitle: "QA Etapa 5", body: "" } } },
+      ],
     };
 
     const editDraft = await duenia
@@ -492,7 +515,7 @@ async function main() {
       .update({ draft: newDraft })
       .eq("hotel_id", giraldilla.id);
     record(
-      "Etapa 4 · editar borrador",
+      "Etapa 5 · editar bloques",
       !editDraft.error,
       editDraft.error ? editDraft.error.message : "borrador editado",
     );
@@ -501,7 +524,7 @@ async function main() {
       p_hotel_id: giraldilla.id,
     });
     record(
-      "Etapa 4 · publicar",
+      "Etapa 5 · publicar",
       !publish.error,
       publish.error ? publish.error.message : "publicado",
     );
@@ -511,19 +534,23 @@ async function main() {
       .select("published")
       .eq("hotel_id", giraldilla.id)
       .single();
-    const anonTagline = (anonContent?.published as { tagline?: string } | null)
-      ?.tagline;
+    const pubBlocks = (anonContent?.published as {
+      blocks?: { type: string; content?: { es?: { subtitle?: string } } }[];
+    } | null)?.blocks;
+    const heroSubtitle = pubBlocks
+      ?.find((b) => b.type === "hero")
+      ?.content?.es?.subtitle;
     record(
-      "Etapa 4 · anon lee lo publicado",
-      anonTagline === "QA Etapa 4",
-      `tagline publicado: ${anonTagline ?? "—"}`,
+      "Etapa 5 · anon lee el bloque publicado",
+      heroSubtitle === "QA Etapa 5",
+      `subtitle: ${heroSubtitle ?? "—"}`,
     );
 
     const recPublish = await recepcion.rpc("publish_website_content", {
       p_hotel_id: giraldilla.id,
     });
     record(
-      "Etapa 4 · recepción no publica",
+      "Etapa 5 · recepción no publica",
       Boolean(recPublish.error),
       recPublish.error ? "rechazado" : "¡recepción pudo publicar!",
     );

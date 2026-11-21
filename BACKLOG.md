@@ -111,7 +111,7 @@ Tareas: 5.1 modelo theme+blocks+migración · 5.2 temas con colores libres · 5.
 | 5.4 | Bloques: hero, texto, servicios, galería, contacto, habitaciones | P0 | Cada bloque se edita y renderiza | **Hecho** (cubierto en 5.1) |
 | 5.6 | Vista previa responsive | P1 | Alternar escritorio/celular | **Hecho y verificado** |
 | 5.5 | Idiomas ES/EN + selector | P0 | La web alterna idioma (contenido y textos) | **Hecho y verificado** |
-| 5.7 | Verificación de aceptación | P0 | `verify:staging` ampliado en verde | Pendiente |
+| 5.7 | Verificación de aceptación | P0 | `verify:staging` ampliado en verde | **Hecho: 31/31 comprobaciones** |
 
 ## Etapas posteriores
 
