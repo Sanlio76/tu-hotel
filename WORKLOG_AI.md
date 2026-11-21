@@ -1454,3 +1454,25 @@ llamada a nivel de aplicación y requiere una pantalla de gestión de personal (
 | `npm run typecheck` / `lint` / `build` | sin errores |
 | `npm test` | 123 |
 | `npm run test:e2e` | 5/5 |
+
+---
+
+## 2026-11-21 · UX/UI — Barra lateral de navegación
+
+**Objetivo:** panel de gestión moderno con navegación lateral en lugar de botones sueltos.
+
+### Hecho
+
+- `src/app/(app)/sidebar.tsx`: barra lateral fija (escritorio, `w-64`, verde laguna oscuro) con
+  marca, selector de establecimiento, módulos con íconos y permiso (`can`), estado activo, y
+  notificaciones / administración global / salir al pie. En móvil, barra superior con píldoras.
+- `(app)/layout.tsx`: layout de dos columnas (barra + contenido); se quitó el header viejo.
+- `/dashboard`: tarjetas de hotel limpias (sin botones sueltos) que enlazan al calendario.
+- E2E actualizado para navegar por la barra lateral.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm run test:e2e` | 5/5 |
