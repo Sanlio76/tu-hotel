@@ -34,7 +34,8 @@ personalizables, vista previa en escritorio y celular, y contenido **en español
 
 ## 3. Modelo de datos [Propuesta]
 
-Se **reestructura** el jsonb de `website_content` (migración del contenido actual):
+Se **reestructura** el jsonb de `website_content` (migración del contenido actual). El sitio pasa a
+ser **una sola página** [D-037]: los bloques se apilan y se recorren con scroll.
 
 ```json
 {
@@ -46,20 +47,22 @@ Se **reestructura** el jsonb de `website_content` (migración del contenido actu
     "font": "sans"
   },
   "blocks": [
-    { "type": "hero", "content": { "es": { "title": "...", "subtitle": "..." },
-                                    "en": { "title": "...", "subtitle": "..." } } },
-    { "type": "services", "content": { "es": [{ "title": "...", "description": "..." }],
-                                        "en": [{ "title": "...", "description": "..." }] } },
+    { "type": "hero", "content": { "es": { "subtitle": "...", "body": "..." } } },
+    { "type": "rooms", "content": {} },
+    { "type": "services", "content": { "es": [{ "title": "...", "description": "..." }] } },
     { "type": "gallery", "content": [{ "url": "...", "alt": "..." }] },
     { "type": "contact", "content": { "phone": "...", "email": "...", "address": "..." } }
   ]
 }
 ```
 
-- `blocks`: lista ordenada (el orden define el layout); se pueden agregar/quitar/reordenar.
-- Contenido bilingüe en los textos; contacto y galería son comunes a ambos idiomas.
+- `blocks`: lista ordenada (el orden define el layout de la página); se pueden agregar/quitar/reordenar.
+- Tipos de bloque: `hero`, `rooms` (habitaciones + disponibilidad + reserva), `services`, `gallery`,
+  `contact`, `text`.
+- Contenido bilingüe en los textos (`es`, y `en` cuando se implemente 5.5); galería y contacto son
+  comunes.
 - **Migración**: el contenido actual (`tagline`, `description`, `services`, `gallery`, `contact`) se
-  convierte a bloques con `es` como idioma por defecto.
+  convierte a bloques con `es` por defecto.
 
 ---
 

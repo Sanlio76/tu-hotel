@@ -44,6 +44,8 @@ Estados posibles: `Confirmada` (responsable del proyecto) · `Confirmada (plan)`
 | D-034 | 2026-11-21 | Etapa 5: vista previa **escritorio + celular**. | Confirmada | Responsable | Editor visual fase 2 |
 | D-035 | 2026-11-21 | Etapa 5: publicación **manual** (sin programar fecha). | Confirmada | Responsable | Editor visual fase 2 |
 | D-036 | 2026-11-21 | Etapa 5: contenido y web en **español + inglés**, con selector de idioma. | Confirmada | Responsable | Editor visual fase 2 |
+| D-037 | 2026-11-21 | Etapa 5: el sitio público pasa a **una sola página** con bloques (scroll); se eliminan las subpáginas del menú. | Confirmada | Responsable | Editor visual fase 2 |
+| D-038 | 2026-11-21 | Etapa 5: orden de implementación — primero lo visual (bloques, colores, drag & drop, responsive) y los idiomas ES/EN al final. | Confirmada | Responsable | Editor visual fase 2 |
 
 ## Propuestas pendientes de aprobación
 
