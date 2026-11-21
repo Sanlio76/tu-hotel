@@ -1287,3 +1287,12 @@ reservas a iCal, publica un feed de disponibilidad y genera QR de check-in.
 ### Próximo paso
 
 Etapa 8 · Piloto y producción (requiere autorización explícita).
+
+---
+
+## 2026-11-21 · Cierre de Etapas 0–7
+
+- Documento de cierre: `docs/11_CIERRE_ETAPAS_0_7.md` (estado, evidencia, pendientes).
+- Evidencia final: `npm test` = **114 pruebas** (18 archivos) · `verify:staging` = **42/42** ·
+  migraciones `0001`–`0032` · typecheck/lint/build sin errores.
+- Pendientes clasificados: 9 técnicos reversibles + Etapa 8/transversal (requieren autorización).
