@@ -270,3 +270,40 @@ Tarea 2.4 · Reserva pendiente con vencimiento.
 ### Próximo paso
 
 Tarea 2.5 · Reglas de estadía (mín/máx, ingreso/salida).
+
+---
+
+## 2026-11-21 · Etapa 2 · Tarea 2.5 — Reglas de estadía
+
+**Objetivo:** estadía mínima/máxima y días de ingreso/salida por categoría, con herencia del hotel,
+rechazando en la base las reservas que violan una regla.
+
+### Hecho
+
+- Migración `0017_booking_rules.sql`:
+  - `validate_booking_rules(hotel, ingreso, salida, habitaciones)`: valida cada habitación contra su
+    categoría; si una regla es NULL, hereda el valor por defecto del hotel (`hotels.settings`).
+  - Redefine `create_booking` para aplicar la validación antes de insertar (la reserva se rechaza con
+    mensaje claro si viola una regla).
+- Pruebas `tests/db/rules.test.ts`: mínima, máxima, ingreso/salida en días no permitidos, herencia del
+  hotel, y una reserva válida dentro de las reglas.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm test` | 5 archivos, **54 pruebas**, 0 fallos |
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm run db:migrate` (staging) | aplicada `0017` |
+| Smoke en staging | 1 noche rechazada ("La estadía mínima es de 2 noches") ✓, 2 noches aceptada ✓ |
+
+### Supuesto registrado
+
+- En una reserva con varias habitaciones de categorías distintas, se aplica la regla de **cada**
+  categoría; si alguna se viola, la reserva se rechaza (enfoque estricto).
+- El UI todavía no expone la configuración de reglas por categoría (se editan por SQL o en una etapa
+  posterior); la validación en base ya está activa.
+
+### Próximo paso
+
+Tarea 2.6 · Prevención de sobreventa bajo concurrencia.
