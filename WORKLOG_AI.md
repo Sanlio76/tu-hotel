@@ -1541,3 +1541,26 @@ llamada a nivel de aplicación y requiere una pantalla de gestión de personal (
   piloto, variables, verificación y alternativa Cloudflare Pages.
 - **Sin desplegar**: preparar la configuración no publica nada; el despliegue sigue requiriendo
   autorización explícita del responsable.
+
+---
+
+## 2026-11-21 · Etapa 8 — Email y pagos preparados (simulados)
+
+**Objetivo:** dejar listos los módulos de notificaciones y pagos para activarlos cuando se autorice.
+
+### Hecho
+
+- `src/lib/email.ts`: `sendEmail` vía Resend; si no hay `RESEND_API_KEY` + `EMAIL_ENABLED=true`,
+  simula (loguea) sin contactar al proveedor. Conectado a la solicitud de reserva web (avisa al email
+  de contacto del hotel).
+- `src/lib/payments.ts`: `createPaymentPreference` (Mercado Pago Checkout Pro); si no hay
+  `MERCADO_PAGO_ACCESS_TOKEN` + `PAYMENTS_ENABLED=true`, simula. Monto en centavos → ARS.
+- `.env.example`: documenta `RESEND_API_KEY`, `EMAIL_ENABLED`, `EMAIL_FROM`,
+  `MERCADO_PAGO_ACCESS_TOKEN`, `PAYMENTS_ENABLED`.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run typecheck` / `lint` / `build` | sin errores |
+| `npm run test:e2e` | 5/5 |

@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 
 import { getClientIp } from "@/lib/client-ip";
+import { sendEmail } from "@/lib/email";
 import { createAnonClient } from "@/lib/supabase/anon";
 
 export async function submitWebBooking(formData: FormData) {
@@ -45,6 +46,31 @@ export async function submitWebBooking(formData: FormData) {
 
   if (error) {
     redirect(`/h/${slug}?error=${encodeURIComponent(error.message)}`);
+  }
+
+  // Aviso por email al establecimiento (simulado si no hay Resend configurado).
+  try {
+    const { data: content } = await supabase
+      .from("website_content")
+      .select("published")
+      .eq("hotel_id", hotelId)
+      .maybeSingle();
+
+    const published = content?.published as
+      | { blocks?: Array<{ type: string; content: { email?: string } }> }
+      | null;
+    const contactEmail = published?.blocks?.find((b) => b.type === "contact")
+      ?.content?.email;
+
+    if (contactEmail) {
+      await sendEmail({
+        to: contactEmail,
+        subject: "Nueva solicitud de reserva",
+        text: `Llegó una solicitud de reserva de ${guestName} (${guestEmail}) para ${checkIn} → ${checkOut}.`,
+      });
+    }
+  } catch {
+    // Un fallo del email no debe romper la creación de la reserva.
   }
 
   redirect(
