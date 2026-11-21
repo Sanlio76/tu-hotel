@@ -1,0 +1,98 @@
+# WORKLOG_AI
+
+Registro de trabajo del proyecto. Sin claves, secretos ni datos personales.
+
+---
+
+## 2026-11-21 · Etapa 0 · Paso 1 — Paquete de inicio
+
+**Objetivo:** convertir el Plan Maestro v2.3 en un arranque ejecutable sin esperar entrevistas operativas.
+
+### Hecho
+
+- Lectura completa del Plan Maestro v2.3 (23 páginas) y de la Guía de inicio.
+- Resumen de producto, usuarios, módulos y etapas → `docs/00_PAQUETE_DE_INICIO.md`.
+- Backlog priorizado de la Etapa 1 y recorrido demostrable → `BACKLOG.md`.
+- Arquitectura candidata comparada (4 opciones), con costos, límites y reversibilidad
+  → `docs/01_ARQUITECTURA_INICIAL.md`.
+- Separación de decisiones, supuestos, preguntas que pueden esperar y bloqueos → `DECISIONS.md`,
+  `ASSUMPTIONS.md`, `docs/00_PAQUETE_DE_INICIO.md`.
+- Ubicación autorizada y estructura vacía del proyecto nuevo creada.
+
+### Decisiones tomadas en este paso
+
+- **D-001** Ubicación: `D:\PROYECTOS\LaGiraldilla\plataforma` (autorizada por el responsable).
+- **D-003** El editor anterior se usa solo como referencia funcional; no se reutiliza código.
+  Resuelve la contradicción interna del v2.3 (§7, §8, §21 y §26 mencionan "preservar y auditar" el editor,
+  mientras la nota de versión, el §34 y la Guía indican descartarlo como base).
+
+### Verificación
+
+- `D:\PROYECTOS\LaGiraldilla\plataforma` no existía antes de este paso: no se sobrescribió nada.
+- El material anterior (`D:\PROYECTOS\PDF LA GIRALDILLA`) no fue modificado.
+- No se crearon cuentas, no se contrataron servicios, no se conectó nada externo.
+- No hay secretos ni datos reales en ningún archivo del repositorio.
+
+### Pendiente
+
+- Aprobación del responsable sobre la arquitectura propuesta (opción A: Next.js + Supabase).
+- Arranque de la Etapa 1 · Fundación (ver `BACKLOG.md`).
+- Confirmar dedicación semanal para recalibrar estimaciones (el plan asume 20 h/semana como base).
+- Cerrar con el responsable si se mantiene la división MVP-A / MVP-B propuesta por el plan.
+
+### Próximo paso
+
+Etapa 1 · Fundación: repositorio Git, reglas, estructura, esquema base, RLS, autenticación, ADMIN global
+mínimo, auditoría y staging con datos ficticios.
+
+---
+
+## 2026-11-21 · Etapa 1 · Fundación
+
+**Objetivo:** base segura y verificable: multi-hotel, permisos en servidor, auditoría y staging.
+
+### Hecho
+
+- Repositorio Git inicializado con `.gitignore`, reglas (`AGENTS.md`) y estructura (`src/`, `supabase/`,
+  `tests/`, `docs/`, `scripts/`).
+- Aplicación Next.js 16 + TypeScript estricto + Tailwind 4 + Supabase SSR.
+- Migraciones versionadas:
+  - `0001_schema.sql`: perfiles, hoteles, roles, permisos, membresías, auditoría.
+  - `0002_functions.sql`: `is_platform_admin`, `is_hotel_member`, `has_permission`, auditoría inmutable.
+  - `0003_rls.sql`: RLS y políticas por tabla.
+  - `0004_permissions_catalog.sql`: catálogo de permisos y plantillas de roles.
+  - `0005_proto_exclusion.sql`: restricción de exclusión por hotel + habitación + fechas.
+  - `0006_admin_functions.sql`: `create_hotel` y `set_hotel_status` atómicas.
+- Autenticación con Supabase SSR, guardas `requireSession`, `requirePlatformAdmin`,
+  `requireHotelAccess` y `requirePermission`.
+- Pantallas: inicio, login, panel y administración global mínima (alta y suspensión de hoteles).
+- Pruebas: **26 pasando** (15 de aislamiento/permisos/auditoría, 4 de exclusión, 7 unitarias).
+- PostgreSQL efímero para pruebas, sin Docker, emulando `auth.uid()` como Supabase.
+- CI en GitHub Actions (lint, typecheck, tests, build).
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npm test` | 3 archivos, 26 pruebas, 0 fallos |
+| `npm run typecheck` | sin errores |
+| `npm run lint` | sin errores |
+| `npm run build` | build de producción correcto |
+| `/api/health` en servidor local | `{"ok":true,...}` |
+| Portada en servidor local | HTTP 200 |
+
+Evidencia de aislamiento: el usuario del hotel A no ve el hotel B, no ve sus membresías ni su
+inventario, no puede insertar una membresía en B (`42501`) y no puede modificar B (0 filas).
+La auditoría no se puede borrar ni con el propietario de la tabla (`23001`).
+
+### Pendiente
+
+- **Staging bloqueado**: crear el proyecto de Supabase requiere cuenta y autorización del responsable.
+  Pasos exactos en `docs/04_ENTORNOS_Y_STAGING.md`.
+- Monitoreo de errores (tarea 1.10): no se conectó ningún proveedor externo.
+- Primera ejecución del pipeline de CI: requiere repositorio remoto (GitHub), aún no autorizado.
+- Baja inmediata de sesiones: implementada a nivel de esquema, falta probarla contra Supabase.
+
+### Próximo paso
+
+Autorizar staging y avanzar a la Etapa 2 · Núcleo de reservas.

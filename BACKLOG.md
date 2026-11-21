@@ -1,0 +1,60 @@
+# Backlog
+
+Prioridades: **P0** = bloquea la etapa · **P1** = necesario para cerrarla · **P2** = deseable.
+
+## Recorrido demostrable objetivo (primera demo)
+
+```
+habitación / inventario  →  calendario central  →  reserva pendiente (con vencimiento)  →  reserva web
+```
+
+Criterio de la demo: una solicitud desde la web crea una reserva pendiente visible en el panel, que retiene
+inventario, vence sola y libera la habitación.
+
+---
+
+## Etapa 1 · Fundación
+
+| # | Tarea | Prio | Criterio de cierre | Estado |
+|---|---|---|---|---|
+| 1.1 | Repositorio Git + `.gitignore` + reglas (`AGENTS.md`) + estructura | P0 | Repo creado, rama principal protegida, reglas versionadas | Hecho (rama principal a definir en remoto) |
+| 1.2 | Entorno local reproducible + `.env.example` + manejo de secretos | P0 | Un colaborador nuevo levanta el proyecto siguiendo el README | Hecho |
+| 1.3 | Esquema base: `hotels`, `users`, `memberships`, `roles`, `permissions`, `role_permissions`, `audit_log` | P0 | Migración versionada aplicada y reversible | Hecho |
+| 1.4 | RLS por hotel + pruebas automáticas de aislamiento | P0 | Usuario del hotel A no lee ni escribe datos del hotel B (API y DB) | Hecho y verificado |
+| 1.5 | Autenticación: usuarios individuales, sesiones, baja inmediata, 2FA para administradores | P0 | Desactivar un usuario cierra sus sesiones al instante | Hecho (2FA pendiente de configurar en Supabase) |
+| 1.6 | ADMIN global mínimo | P0 | Crear, suspender y reactivar un hotel ficticio; activar módulos; usuarios globales | Hecho (activación de módulos pendiente) |
+| 1.7 | Auditoría de acciones sensibles | P0 | Toda acción sensible deja registro inmutable con actor, fecha y detalle | Hecho y verificado |
+| 1.8 | Staging con datos ficticios (seed) y servicios externos apagados | P0 | URL protegida, datos 100 % ficticios, sin envíos ni pagos | **Bloqueado**: requiere crear el proyecto Supabase |
+| 1.9 | CI: lint + typecheck + tests | P1 | Pipeline verde obligatorio para integrar | Hecho (sin primera ejecución remota) |
+| 1.10 | Monitoreo de errores y logs | P1 | Error de prueba genera alerta visible | Pendiente: no se conectó proveedor externo |
+| 1.11 | Documentación: arquitectura, modelo de datos, matriz de permisos inicial | P1 | Documentos en repo; matriz marcada como "a validar con el hotel" | Hecho |
+| 1.12 | Prototipo de restricción de exclusión por fechas/habitación | P1 | La base rechaza dos estadías superpuestas en una prueba | Hecho y verificado |
+
+**Condición de salida de la Etapa 1:** se demuestra aislamiento entre hoteles, permisos verificados en servidor,
+secretos fuera del repositorio y staging operativo con datos ficticios.
+
+---
+
+## Etapa 2 · Núcleo de reservas (vista previa, no iniciar)
+
+Habitaciones físicas y categorías comerciales · calendario central · bloqueos · reservas manuales con origen ·
+reservas con varias habitaciones · estados y transiciones · reserva pendiente con vencimiento · estadía mínima y
+restricciones de ingreso/salida · prevención de sobreventa bajo concurrencia · trazabilidad de creación y edición.
+
+## Etapa 3 · Web pública y primera demostración (vista previa)
+
+HOME, habitaciones, servicios, galería, contacto · disponibilidad conectada al inventario central · solicitud de
+reserva pendiente · protección antiabuso · imágenes optimizadas (WebP) · notificaciones simuladas.
+
+## Etapas posteriores
+
+4 · Editor visual fase 1 · 5 · Editor visual fase 2 (Estudio ADMIN) · 6 · Operación diaria · 7 · Reportes, iCal y QR ·
+8 · Piloto y producción · Transversal · Channel Manager y agenda turística (sujetos a autorización y presupuesto).
+
+---
+
+## Cambios de alcance
+
+| Fecha | Cambio | Motivo | Impacto | Autorizado por |
+|---|---|---|---|---|
+| — | — | — | — | — |

@@ -1,0 +1,34 @@
+# Decisiones
+
+Solo se listan acá las decisiones **confirmadas**. Las propuestas y los supuestos viven en
+`ASSUMPTIONS.md` y en `docs/00_PAQUETE_DE_INICIO.md`.
+
+Estados posibles: `Confirmada` (responsable del proyecto) · `Confirmada (plan)` (decisión del Plan Maestro v2.3)
+· `Propuesta` (pendiente de aprobación, no se implementa como definitiva).
+
+| N.º | Fecha | Decisión | Estado | Origen | Impacto |
+|---|---|---|---|---|---|
+| D-001 | 2026-11-21 | El proyecto nuevo se crea en `D:\PROYECTOS\LaGiraldilla\plataforma`. | Confirmada | Responsable | Ubicación de todo el trabajo |
+| D-002 | 2026-11-21 | El desarrollo empieza desde cero. El programa, sitio y editor anteriores quedan descartados como base. | Confirmada (plan) | Plan v2.3 + Guía | No se reutiliza código ni arquitectura previa |
+| D-003 | 2026-11-21 | El editor anterior se usa **solo como referencia funcional/de experiencia**. No se copia código, componentes, estilos ni marca. | Confirmada | Responsable (resuelve contradicción del v2.3) | Alcance del módulo Sitio web (Etapas 4 y 5) |
+| D-004 | 2026-11-21 | El material anterior se conserva intacto y no se modifica desde este proyecto. | Confirmada (plan) | Plan v2.3 | Ninguna acción destructiva sobre carpetas previas |
+| D-005 | 2026-11-21 | Multi-hotel con `hotel_id` en toda tabla de hotel, RLS activo y verificación adicional en servidor. | Confirmada (plan) | Plan v2.3 §5, §20 | Modelo de datos y todas las consultas |
+| D-006 | 2026-11-21 | Permisos por módulo y acción, almacenados como datos, validados en el servidor. | Confirmada (plan) | Plan v2.3 §6.2 | Autenticación y autorización (Etapa 1) |
+| D-007 | 2026-11-21 | Dinero como enteros en centavos con moneda; los movimientos económicos no se editan ni se borran. | Confirmada (plan) | Plan v2.3 §11.1 | Pagos y saldos (Etapa 6) |
+| D-008 | 2026-11-21 | ADMIN global mínimo desde el inicio: alta/suspensión de hoteles, activación de módulos, usuarios globales y auditoría. | Confirmada (plan) | Plan v2.3 §4.1, A-1 | Etapa 1 |
+| D-009 | 2026-11-21 | Supabase en plan gratuito solo para desarrollo y staging con datos ficticios; plan pago antes de datos reales. | Confirmada (plan) | Plan v2.3 §21.2, A-5 | Entornos y costos |
+| D-010 | 2026-11-21 | Staging se crea en la Fundación (Etapa 1), no al final. | Confirmada (plan) | Plan v2.3 §22 | Etapa 1 |
+| D-011 | 2026-11-21 | Sin pagos reales, envíos reales, publicación, despliegue a producción ni integraciones externas sin autorización explícita. | Confirmada (plan + Guía) | Plan v2.3 §34 | Todas las etapas |
+| D-012 | 2026-11-21 | Stack aprobado: Next.js 16 + TypeScript + Tailwind 4 + Supabase (PostgreSQL, Auth, RLS). | Confirmada | Responsable | Implementación de todas las etapas |
+| D-013 | 2026-11-21 | Pruebas de base de datos con PostgreSQL efímero (`embedded-postgres`), sin Docker, emulando `auth.uid()` como Supabase. | Confirmada | Responsable (aprobó el plan técnico) | Evidencia de aislamiento en cada entrega |
+| D-014 | 2026-11-21 | Un rol por membresía en la Etapa 1. Multi-rol se evalúa si el hotel lo necesita. | Confirmada | Responsable | Modelo de permisos |
+| D-015 | 2026-11-21 | La auditoría es inmutable por trigger: ni el propietario de la tabla puede borrarla. | Confirmada | Responsable | Operaciones sensibles |
+| D-016 | 2026-11-21 | Los hoteles no se borran físicamente: `audit_log` los referencia con `ON DELETE RESTRICT`; se suspenden. | Confirmada | Responsable | Ciclo de vida de hoteles |
+
+## Propuestas pendientes de aprobación
+
+| N.º | Propuesta | Estado | Qué se necesita |
+|---|---|---|---|
+| P-001 | Stack: Next.js + TypeScript + Tailwind + shadcn/ui + Supabase (Postgres, Auth, Storage) + Vercel. | Propuesta | Aprobación del responsable antes de la Etapa 1 |
+| P-002 | División MVP-A / MVP-B tal como la propone el plan. | Propuesta | Validación con la propietaria sobre la demo |
+| P-003 | Vencimiento de reserva pendiente de 30 min en la demo. | Propuesta | Aprobación como supuesto de demo |

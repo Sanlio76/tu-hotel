@@ -1,0 +1,204 @@
+/**
+ * Carga datos FICTICIOS de demostración en el proyecto de staging.
+ *
+ * Requiere .env.local con:
+ *   NEXT_PUBLIC_SUPABASE_URL
+ *   SUPABASE_SERVICE_ROLE_KEY
+ *
+ * Uso: npm run seed:demo
+ *
+ * Nunca ejecutar contra producción. El script aborta si APP_ENV=production.
+ */
+import { existsSync } from "node:fs";
+
+import { createClient } from "@supabase/supabase-js";
+import { z } from "zod";
+
+if (existsSync(".env.local")) {
+  process.loadEnvFile(".env.local");
+}
+
+const envSchema = z.object({
+  NEXT_PUBLIC_SUPABASE_URL: z.string().url(),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().min(20),
+  APP_ENV: z.string().default("development"),
+});
+
+const env = envSchema.parse(process.env);
+
+if (env.APP_ENV === "production") {
+  console.error("Este seed es solo para desarrollo y staging. Abortado.");
+  process.exit(1);
+}
+
+const admin = createClient(
+  env.NEXT_PUBLIC_SUPABASE_URL,
+  env.SUPABASE_SERVICE_ROLE_KEY,
+  { auth: { persistSession: false, autoRefreshToken: false } },
+);
+
+const PASSWORD = "Demo1234!";
+
+const users = [
+  { email: "admin.demo@lagiraldilla.local", fullName: "Admin Demo", platformAdmin: true },
+  { email: "duenia.demo@lagiraldilla.local", fullName: "Dueña Demo", platformAdmin: false },
+  { email: "recepcion.demo@lagiraldilla.local", fullName: "Recepción Demo", platformAdmin: false },
+  { email: "contenido.demo@lagiraldilla.local", fullName: "Contenido Demo", platformAdmin: false },
+  { email: "limpieza.demo@lagiraldilla.local", fullName: "Limpieza Demo", platformAdmin: false },
+  { email: "otrohotel.demo@lagiraldilla.local", fullName: "Admin Otro Hotel", platformAdmin: false },
+];
+
+const hotels = [
+  { slug: "demo-giraldilla", name: "Hotel Demo Giraldilla" },
+  { slug: "demo-otro-hotel", name: "Hotel Demo Otro" },
+];
+
+const memberships = [
+  { email: "duenia.demo@lagiraldilla.local", slug: "demo-giraldilla", role: "hotel_admin" },
+  { email: "recepcion.demo@lagiraldilla.local", slug: "demo-giraldilla", role: "reception" },
+  { email: "contenido.demo@lagiraldilla.local", slug: "demo-giraldilla", role: "content" },
+  { email: "limpieza.demo@lagiraldilla.local", slug: "demo-giraldilla", role: "housekeeping" },
+  { email: "otrohotel.demo@lagiraldilla.local", slug: "demo-otro-hotel", role: "hotel_admin" },
+];
+
+async function ensureUser(email: string, fullName: string, platformAdmin: boolean) {
+  const { data: created, error } = await admin.auth.admin.createUser({
+    email,
+    password: PASSWORD,
+    email_confirm: true,
+    user_metadata: { full_name: fullName },
+  });
+
+  let userId = created?.user?.id;
+
+  if (error) {
+    if (!error.message.toLowerCase().includes("already")) {
+      throw new Error(`No se pudo crear ${email}: ${error.message}`);
+    }
+    const { data: list, error: listError } = await admin.auth.admin.listUsers({
+      page: 1,
+      perPage: 200,
+    });
+    if (listError) throw listError;
+    userId = list.users.find((user) => user.email === email)?.id;
+  }
+
+  if (!userId) throw new Error(`No se pudo resolver el usuario ${email}`);
+
+  const { error: profileError } = await admin
+    .from("profiles")
+    .upsert({ id: userId, full_name: fullName, is_platform_admin: platformAdmin });
+
+  if (profileError) throw profileError;
+
+  return userId;
+}
+
+async function ensureHotel(slug: string, name: string) {
+  const { data: existing, error: findError } = await admin
+    .from("hotels")
+    .select("id")
+    .eq("slug", slug)
+    .maybeSingle();
+
+  if (findError) throw findError;
+  if (existing) return existing.id as string;
+
+  const { data: created, error } = await admin
+    .from("hotels")
+    .insert({ slug, name })
+    .select("id")
+    .single();
+
+  if (error) throw error;
+  return created.id as string;
+}
+
+async function ensureRoles(hotelId: string) {
+  const { data: templates, error } = await admin
+    .from("roles")
+    .select("id, code, name")
+    .is("hotel_id", null);
+
+  if (error) throw error;
+
+  for (const template of templates ?? []) {
+    const { data: existing } = await admin
+      .from("roles")
+      .select("id")
+      .eq("hotel_id", hotelId)
+      .eq("code", template.code)
+      .maybeSingle();
+
+    let roleId = existing?.id as string | undefined;
+
+    if (!roleId) {
+      const { data: created, error: insertError } = await admin
+        .from("roles")
+        .insert({ hotel_id: hotelId, code: template.code, name: template.name, is_system: true })
+        .select("id")
+        .single();
+      if (insertError) throw insertError;
+      roleId = created.id as string;
+
+      const { data: grants, error: grantsError } = await admin
+        .from("role_permissions")
+        .select("permission_id")
+        .eq("role_id", template.id);
+      if (grantsError) throw grantsError;
+
+      if (grants?.length) {
+        const { error: copyError } = await admin.from("role_permissions").insert(
+          grants.map((grant) => ({ role_id: roleId, permission_id: grant.permission_id })),
+        );
+        if (copyError) throw copyError;
+      }
+    }
+  }
+}
+
+async function main() {
+  console.log("Cargando datos ficticios de demostración...");
+
+  const userIds = new Map<string, string>();
+  for (const user of users) {
+    userIds.set(user.email, await ensureUser(user.email, user.fullName, user.platformAdmin));
+  }
+
+  const hotelIds = new Map<string, string>();
+  for (const hotel of hotels) {
+    const id = await ensureHotel(hotel.slug, hotel.name);
+    hotelIds.set(hotel.slug, id);
+    await ensureRoles(id);
+  }
+
+  for (const membership of memberships) {
+    const userId = userIds.get(membership.email);
+    const hotelId = hotelIds.get(membership.slug);
+    if (!userId || !hotelId) continue;
+
+    const { data: role } = await admin
+      .from("roles")
+      .select("id")
+      .eq("hotel_id", hotelId)
+      .eq("code", membership.role)
+      .single();
+
+    if (!role) continue;
+
+    const { error } = await admin.from("memberships").upsert(
+      { hotel_id: hotelId, user_id: userId, role_id: role.id, status: "active" },
+      { onConflict: "hotel_id,user_id" },
+    );
+
+    if (error) throw error;
+  }
+
+  console.log("Listo. Usuarios ficticios (contraseña: %s):", PASSWORD);
+  for (const user of users) console.log(" -", user.email);
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

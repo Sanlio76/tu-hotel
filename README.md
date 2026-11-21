@@ -1,0 +1,70 @@
+# La Giraldilla — Plataforma hotelera
+
+Plataforma web modular y multi-hotel. **Hotel La Giraldilla** (Chascomús, Buenos Aires) es el primer
+establecimiento; la arquitectura se diseña desde el inicio para incorporar otros hoteles sin mezclar datos.
+
+> Este repositorio es el **proyecto nuevo**, construido desde cero.
+> El programa, sitio y editor anteriores **no se reutilizan** como base. El material previo queda intacto en
+> `D:\PROYECTOS\PDF LA GIRALDILLA` y no se modifica desde acá.
+
+## Estado
+
+| Etapa | Estado |
+|---|---|
+| 0 · Paquete de inicio desde cero | **Completada** (21/11/2026) |
+| 1 · Fundación | **Implementada** · staging pendiente de autorización |
+
+La Fundación incluye: esquema multi-hotel con RLS, autenticación, roles y permisos como datos,
+auditoría inmutable, ADMIN global mínimo, restricción de exclusión y pruebas automáticas sobre
+PostgreSQL real. Ver `docs/04_ENTORNOS_Y_STAGING.md` para el estado exacto.
+
+## Arranque rápido
+
+```powershell
+npm install
+npm test        # 26 pruebas: aislamiento, permisos, auditoría, concurrencia
+npm run dev     # http://localhost:3000
+```
+
+La aplicación arranca sin base de datos y muestra un aviso de configuración.
+Para conectar staging, seguir `docs/04_ENTORNOS_Y_STAGING.md`.
+
+## Stack
+
+Next.js 16 (App Router) · TypeScript estricto · Tailwind CSS 4 · Supabase (PostgreSQL, Auth, RLS) ·
+Vitest · PostgreSQL efímero para pruebas (sin Docker).
+
+## Documentación
+
+| Archivo | Contenido |
+|---|---|
+| `docs/00_PAQUETE_DE_INICIO.md` | Alcance, usuarios, módulos, etapas, recorrido demostrable |
+| `docs/01_ARQUITECTURA_INICIAL.md` | Comparación de stacks y arquitectura propuesta |
+| `docs/02_MODELO_DE_DATOS.md` | Tablas, funciones, políticas RLS y exclusión |
+| `docs/03_MATRIZ_DE_PERMISOS.md` | Matriz propuesta por rol (a validar con el hotel) |
+| `docs/04_ENTORNOS_Y_STAGING.md` | Entornos, comandos y puesta en marcha de staging |
+| `BACKLOG.md` | Backlog priorizado por etapa |
+| `DECISIONS.md` | Decisiones confirmadas con fecha y origen |
+| `ASSUMPTIONS.md` | Supuestos configurables de demostración |
+| `WORKLOG_AI.md` | Registro de trabajo, verificación y pendientes |
+| `AGENTS.md` | Reglas obligatorias para asistentes de IA y colaboradores |
+
+## Reglas que no se negocian
+
+1. Datos ficticios en desarrollo y staging. Nunca datos reales de huéspedes.
+2. Aislamiento por hotel en base de datos, backend, archivos, búsquedas y exportaciones.
+3. Permisos verificados en el servidor, no solo en la interfaz.
+4. Dinero como enteros (centavos) con moneda; los movimientos no se editan ni se borran.
+5. Sin secretos en el código ni en la documentación.
+6. Nada de pagos reales, envíos reales, publicación, despliegue a producción ni integraciones externas sin
+   autorización explícita para esa acción.
+
+## Cómo se trabaja
+
+Un paso por vez. Antes de cada entrega se informa qué cambia y qué artefactos quedan listos; después se
+resume archivo, decisión, evidencia, estado y próximo paso. Las propuestas del plan no se presentan como
+políticas aprobadas por el hotel.
+
+## Próximo paso
+
+Autorizar la creación del proyecto de staging y avanzar a la **Etapa 2 · Núcleo de reservas**.
