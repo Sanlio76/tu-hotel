@@ -171,7 +171,7 @@ export default async function ReceptionPage({
                     )}
                     <button
                       type="submit"
-                      className="rounded-lg bg-stone-900 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-stone-700"
+                      className="rounded-lg bg-brand-800 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-brand-700"
                     >
                       Check-in
                     </button>
@@ -247,7 +247,7 @@ export default async function ReceptionPage({
                       <form action={checkOut}>
                         <input type="hidden" name="hotelId" value={hotelId} />
                         <input type="hidden" name="bookingId" value={booking.id} />
-                        <button type="submit" className="rounded-lg bg-stone-900 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-stone-700">
+                        <button type="submit" className="rounded-lg bg-brand-800 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-brand-700">
                           Check-out
                         </button>
                       </form>

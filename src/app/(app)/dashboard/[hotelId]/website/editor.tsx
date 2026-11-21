@@ -237,14 +237,14 @@ export function WebsiteEditor({
             <button
               type="button"
               onClick={() => setLang("es")}
-              className={`rounded px-3 py-1 text-xs font-medium ${lang === "es" ? "bg-stone-900 text-white" : "text-stone-600 hover:bg-stone-200"}`}
+              className={`rounded px-3 py-1 text-xs font-medium ${lang === "es" ? "bg-brand-800 text-white" : "text-stone-600 hover:bg-stone-200"}`}
             >
               Español
             </button>
             <button
               type="button"
               onClick={() => setLang("en")}
-              className={`rounded px-3 py-1 text-xs font-medium ${lang === "en" ? "bg-stone-900 text-white" : "text-stone-600 hover:bg-stone-200"}`}
+              className={`rounded px-3 py-1 text-xs font-medium ${lang === "en" ? "bg-brand-800 text-white" : "text-stone-600 hover:bg-stone-200"}`}
             >
               English
             </button>
@@ -360,7 +360,7 @@ export function WebsiteEditor({
 
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={handleSave} disabled={saving} className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-700 disabled:opacity-50">
+            <button type="button" onClick={handleSave} disabled={saving} className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50">
               {saving ? "Guardando…" : "Guardar borrador"}
             </button>
             <button type="button" onClick={handlePublish} disabled={saving || !hasChanges} className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white hover:bg-amber-500 disabled:opacity-50">
@@ -386,7 +386,7 @@ export function WebsiteEditor({
 
       {/* ---- Vista previa ---- */}
       <div className="overflow-hidden rounded-xl border border-stone-200 bg-white">
-        <div className="flex items-center justify-between border-b border-stone-200 bg-stone-50 px-4 py-2">
+        <div className="flex items-center justify-between border-b border-stone-200 bg-brand-50 px-4 py-2">
           <span className="text-xs font-medium uppercase text-stone-500">
             Vista previa
           </span>
@@ -396,7 +396,7 @@ export function WebsiteEditor({
               onClick={() => setViewport("desktop")}
               className={`rounded px-2.5 py-1 text-xs font-medium ${
                 viewport === "desktop"
-                  ? "bg-stone-900 text-white"
+                  ? "bg-brand-800 text-white"
                   : "text-stone-600 hover:bg-stone-200"
               }`}
             >
@@ -407,7 +407,7 @@ export function WebsiteEditor({
               onClick={() => setViewport("mobile")}
               className={`rounded px-2.5 py-1 text-xs font-medium ${
                 viewport === "mobile"
-                  ? "bg-stone-900 text-white"
+                  ? "bg-brand-800 text-white"
                   : "text-stone-600 hover:bg-stone-200"
               }`}
             >

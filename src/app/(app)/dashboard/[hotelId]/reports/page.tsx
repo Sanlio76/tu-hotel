@@ -63,7 +63,7 @@ export default async function ReportsPage({
             Hasta
             <input type="date" name="to" defaultValue={toDate} className="mt-1 rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900" />
           </label>
-          <button type="submit" className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-stone-700">
+          <button type="submit" className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700">
             Ver
           </button>
         </form>
@@ -115,7 +115,7 @@ export default async function ReportsPage({
           <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-stone-200 bg-stone-50 text-left">
+                <tr className="border-b border-stone-200 bg-brand-50 text-left">
                   <th className="px-4 py-2 font-medium text-stone-600">Día</th>
                   <th className="px-4 py-2 font-medium text-stone-600">Ocupadas</th>
                   <th className="px-4 py-2 font-medium text-stone-600">Total</th>
@@ -149,7 +149,7 @@ export default async function ReportsPage({
           <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-stone-200 bg-stone-50 text-left">
+                <tr className="border-b border-stone-200 bg-brand-50 text-left">
                   <th className="px-4 py-2 font-medium text-stone-600">Día</th>
                   <th className="px-4 py-2 font-medium text-stone-600">Llegadas</th>
                   <th className="px-4 py-2 font-medium text-stone-600">Salidas</th>

@@ -87,7 +87,7 @@ export default async function GuestsPage({
               <input name="document" placeholder="Documento (DNI/pasaporte)" defaultValue={editing?.document ?? ""} className="rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900" />
               <textarea name="notes" placeholder="Notas" rows={2} defaultValue={editing?.notes ?? ""} className="rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900" />
               <input name="preferences" placeholder="Preferencias" defaultValue={editing?.preferences ?? ""} className="rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900" />
-              <button type="submit" className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-stone-700">
+              <button type="submit" className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700">
                 {editing ? "Guardar cambios" : "Crear huésped"}
               </button>
               {editing && (

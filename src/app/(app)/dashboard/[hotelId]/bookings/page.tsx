@@ -110,7 +110,7 @@ export default async function BookingsPage({
             {canCreate && (
               <Link
                 href={`/dashboard/${hotelId}/bookings/new`}
-                className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-stone-700"
+                className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
               >
                 Nueva reserva
               </Link>
@@ -227,7 +227,7 @@ export default async function BookingsPage({
                     <input type="hidden" name="bookingId" value={booking.id} />
                     <button
                       type="submit"
-                      className="rounded-lg bg-stone-900 px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-stone-700"
+                      className="rounded-lg bg-brand-800 px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-brand-700"
                     >
                       Check-out
                     </button>

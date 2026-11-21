@@ -29,9 +29,9 @@ export default async function DashboardPage() {
           {session.hotels.map((hotel) => (
             <li
               key={hotel.hotelId}
-              className="rounded-xl border border-stone-200 bg-white p-5"
+              className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm"
             >
-              <h2 className="text-lg font-medium">{hotel.hotelName}</h2>
+              <h2 className="text-lg font-medium text-brand-900">{hotel.hotelName}</h2>
               <p className="mt-1 text-sm text-stone-600">
                 Rol: {hotel.roleName} · {hotel.permissions.length} permisos
               </p>
@@ -41,62 +41,62 @@ export default async function DashboardPage() {
               <div className="mt-4 flex flex-wrap gap-2">
                 <Link
                   href={`/dashboard/${hotel.hotelId}/calendar`}
-                  className="inline-block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium transition-colors hover:bg-stone-100"
+                  className="inline-block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium transition-colors hover:bg-brand-50 hover:border-brand-300"
                 >
                   Calendario →
                 </Link>
                 <Link
                   href={`/dashboard/${hotel.hotelId}/bookings`}
-                  className="inline-block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium transition-colors hover:bg-stone-100"
+                  className="inline-block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium transition-colors hover:bg-brand-50 hover:border-brand-300"
                 >
                   Reservas →
                 </Link>
                 <Link
                   href={`/dashboard/${hotel.hotelId}/reception`}
-                  className="inline-block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium transition-colors hover:bg-stone-100"
+                  className="inline-block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium transition-colors hover:bg-brand-50 hover:border-brand-300"
                 >
                   Recepción →
                 </Link>
                 <Link
                   href={`/dashboard/${hotel.hotelId}/housekeeping`}
-                  className="inline-block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium transition-colors hover:bg-stone-100"
+                  className="inline-block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium transition-colors hover:bg-brand-50 hover:border-brand-300"
                 >
                   Limpieza →
                 </Link>
                 <Link
                   href={`/dashboard/${hotel.hotelId}/maintenance`}
-                  className="inline-block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium transition-colors hover:bg-stone-100"
+                  className="inline-block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium transition-colors hover:bg-brand-50 hover:border-brand-300"
                 >
                   Mantenimiento →
                 </Link>
                 <Link
                   href={`/dashboard/${hotel.hotelId}/guests`}
-                  className="inline-block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium transition-colors hover:bg-stone-100"
+                  className="inline-block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium transition-colors hover:bg-brand-50 hover:border-brand-300"
                 >
                   Huéspedes →
                 </Link>
                 <Link
                   href={`/dashboard/${hotel.hotelId}/reports`}
-                  className="inline-block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium transition-colors hover:bg-stone-100"
+                  className="inline-block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium transition-colors hover:bg-brand-50 hover:border-brand-300"
                 >
                   Reportes →
                 </Link>
                 <Link
                   href={`/dashboard/${hotel.hotelId}/rooms`}
-                  className="inline-block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium transition-colors hover:bg-stone-100"
+                  className="inline-block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium transition-colors hover:bg-brand-50 hover:border-brand-300"
                 >
                   Habitaciones →
                 </Link>
                 <Link
                   href={`/dashboard/${hotel.hotelId}/website`}
-                  className="inline-block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium transition-colors hover:bg-stone-100"
+                  className="inline-block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium transition-colors hover:bg-brand-50 hover:border-brand-300"
                 >
                   Sitio web →
                 </Link>
                 {can(hotel.permissions, "settings", "view") && (
                   <Link
                     href={`/dashboard/${hotel.hotelId}/settings`}
-                    className="inline-block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium transition-colors hover:bg-stone-100"
+                    className="inline-block rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium transition-colors hover:bg-brand-50 hover:border-brand-300"
                   >
                     Configuración →
                   </Link>
@@ -110,19 +110,19 @@ export default async function DashboardPage() {
       {session.user.isPlatformAdmin && (
         <Link
           href="/admin"
-          className="inline-block rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium transition-colors hover:bg-stone-100"
+          className="inline-block rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium transition-colors hover:bg-brand-50 hover:border-brand-300"
         >
           Ir a administración global
         </Link>
       )}
 
-      <section className="rounded-xl border border-stone-200 bg-white p-5 text-sm text-stone-600">
-        <h2 className="font-medium text-stone-900">Estado de la Etapa 1</h2>
+      <section className="rounded-2xl border border-stone-200 bg-white p-5 text-sm text-stone-600">
+        <h2 className="font-medium text-brand-900">Estado de la plataforma</h2>
         <ul className="mt-2 list-inside list-disc space-y-1">
-          <li>Esquema multi-hotel y RLS implementados.</li>
-          <li>Permisos por módulo y acción verificados en el servidor.</li>
-          <li>Auditoría inmutable de acciones sensibles.</li>
-          <li>Pendiente: conectar el proyecto de staging con datos ficticios.</li>
+          <li>Etapas 0–7 completas y verificadas en staging.</li>
+          <li>Multi-hotel con aislamiento (RLS), permisos y auditoría.</li>
+          <li>Reservas, web pública, editor, operación diaria y reportes.</li>
+          <li>Datos 100 % ficticios · sin pagos ni envíos reales.</li>
         </ul>
       </section>
     </div>

@@ -178,7 +178,7 @@ export default async function CalendarPage({
             />
             <button
               type="submit"
-              className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-stone-700"
+              className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
             >
               Bloquear
             </button>
@@ -228,8 +228,8 @@ export default async function CalendarPage({
           <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
             <table className="w-full min-w-max text-sm">
               <thead>
-                <tr className="border-b border-stone-200 bg-stone-50">
-                  <th className="sticky left-0 bg-stone-50 px-4 py-2 text-left font-medium text-stone-600">
+                <tr className="border-b border-stone-200 bg-brand-50">
+                  <th className="sticky left-0 bg-brand-50 px-4 py-2 text-left font-medium text-stone-600">
                     Habitación
                   </th>
                   {dayStrings.map((day) => {

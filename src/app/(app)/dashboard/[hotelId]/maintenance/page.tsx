@@ -125,7 +125,7 @@ export default async function MaintenancePage({
             </select>
             <button
               type="submit"
-              className="sm:col-span-4 rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-stone-700"
+              className="sm:col-span-4 rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
             >
               Registrar incidencia
             </button>

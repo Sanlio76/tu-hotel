@@ -50,7 +50,7 @@ function DayCheckboxes({
         return (
           <label
             key={day}
-            className="flex cursor-pointer items-center gap-1 rounded-lg border border-stone-300 px-2 py-1 text-xs text-stone-700 has-checked:border-stone-900 has-checked:bg-stone-900 has-checked:text-white"
+            className="flex cursor-pointer items-center gap-1 rounded-lg border border-stone-300 px-2 py-1 text-xs text-stone-700 has-checked:border-brand-800 has-checked:bg-brand-800 has-checked:text-white"
           >
             <input
               type="checkbox"
@@ -192,7 +192,7 @@ export default async function SettingsPage({
           {canManage && (
             <button
               type="submit"
-              className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-stone-700"
+              className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
             >
               Guardar reglas del hotel
             </button>

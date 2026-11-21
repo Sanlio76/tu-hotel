@@ -81,7 +81,7 @@ export default async function LoginPage({
         <button
           type="submit"
           disabled={!configured}
-          className="w-full rounded-lg bg-stone-900 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-stone-700 disabled:cursor-not-allowed disabled:bg-stone-400"
+          className="w-full rounded-lg bg-brand-800 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-stone-400"
         >
           Entrar
         </button>

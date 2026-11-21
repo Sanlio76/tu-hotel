@@ -41,7 +41,7 @@ export default async function AppLayout({
       <header className="border-b border-stone-200 bg-white">
         <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-6 py-3">
           <div className="flex items-center gap-6">
-            <Link href="/dashboard" className="font-semibold tracking-tight">
+            <Link href="/dashboard" className="font-semibold tracking-tight text-brand-800">
               La Giraldilla
             </Link>
             <nav className="flex items-center gap-4 text-sm text-stone-600">
@@ -54,7 +54,7 @@ export default async function AppLayout({
               >
                 Notificaciones
                 {unread > 0 && (
-                  <span className="rounded-full bg-amber-600 px-1.5 py-0.5 text-xs font-medium text-white">
+                  <span className="rounded-full bg-accent-600 px-1.5 py-0.5 text-xs font-medium text-white">
                     {unread}
                   </span>
                 )}

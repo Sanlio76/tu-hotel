@@ -49,7 +49,7 @@ export default function Home() {
       <nav className="flex flex-wrap gap-3">
         <Link
           href="/login"
-          className="rounded-lg bg-stone-900 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-stone-700"
+          className="rounded-lg bg-brand-800 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-700"
         >
           Iniciar sesión
         </Link>

@@ -5,6 +5,23 @@
   --font-mono: var(--font-geist-mono);
 }
 
+@theme {
+  --color-brand-50: #edf5f2;
+  --color-brand-100: #d8e8e3;
+  --color-brand-200: #b3d2ca;
+  --color-brand-300: #85b8ad;
+  --color-brand-400: #569a8d;
+  --color-brand-500: #2f7d70;
+  --color-brand-600: #1d685c;
+  --color-brand-700: #18574d;
+  --color-brand-800: #134e48;
+  --color-brand-900: #0f3e39;
+  --color-accent-500: #c19a3d;
+  --color-accent-600: #b98a2e;
+  --color-accent-700: #9c7226;
+  --color-cream: #f7f4ee;
+}
+
 :root {
   --site-primary: #134e48;
   --site-accent: #b98a2e;
