@@ -1793,10 +1793,8 @@ mejora posterior.
 | `npm run build` | OK |
 | `npm test` | 123/123 |
 | Consola del servidor en `/website` y `/calendar` | 0 avisos `unstable value` / `Date.now()` |
-| Publicación real (clic en "Publicar cambios") | **No ejecutada**: requiere autorización |
+| Publicación real (prueba reversible autorizada) | **OK**: X 80 → 160 publicó `left:13.333 %` en la web; restaurado a 80 y republicado, HTML idéntico al inicial (solo cambia el id de request de Next) |
 
 ### Pendiente
 
-- Confirmar en vivo el guardado + publicación (una prueba reversible: cambiar, publicar,
-  verificar y restaurar) cuando el responsable lo autorice.
 - E.8: edición de nodos de un trazo ya creado.

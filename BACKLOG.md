@@ -165,7 +165,7 @@ Correcciones del editor:
 
 | # | Hallazgo | Estado |
 |---|---|---|
-| E.9 | "Publicar cambios" publica el borrador guardado, no el estado en pantalla | **Corregido**: `saveAndPublish` guarda y publica en un paso. Falta confirmación en vivo |
+| E.9 | "Publicar cambios" publica el borrador guardado, no el estado en pantalla | **Corregido y verificado en vivo** (prueba reversible) |
 | E.10 | Aviso `Date.now()` al prerenderizar el layout | **Corregido**: `connection()` en `getSession()`; sin avisos en `/website` y `/calendar` |
 
 ## Etapas posteriores
