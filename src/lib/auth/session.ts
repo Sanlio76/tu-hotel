@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { connection } from "next/server";
 
 import { AppError } from "@/lib/errors";
 import { can, type PermissionGrant } from "@/lib/permissions";
@@ -45,6 +46,10 @@ type SessionContextRow = {
  * membresías, hoteles y permisos (antes eran 3 consultas separadas).
  */
 export const getSession = cache(async (): Promise<SessionContext | null> => {
+  // La sesión depende de la request (cookies) y del reloj del servidor
+  // (expiración de tokens en Supabase): nunca se prerenderiza.
+  await connection();
+
   const supabase = await createClient();
 
   const {

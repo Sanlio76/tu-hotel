@@ -34,8 +34,16 @@ export async function saveDraft(
   return { ok: true };
 }
 
-export async function publishContent(hotelId: string): Promise<SaveResult> {
+/**
+ * Guarda el borrador y publica en un solo paso, para que "Publicar cambios"
+ * publique exactamente lo que se ve en el editor y no el borrador anterior.
+ */
+export async function saveAndPublish(
+  hotelId: string,
+  draft: unknown,
+): Promise<SaveResult> {
   try {
+    await requirePermission(hotelId, "website", "edit");
     await requirePermission(hotelId, "website", "publish");
   } catch (error) {
     return {
@@ -44,12 +52,29 @@ export async function publishContent(hotelId: string): Promise<SaveResult> {
     };
   }
 
+  if (typeof draft !== "object" || draft === null) {
+    return { ok: false, error: "Borrador inválido." };
+  }
+
   const supabase = await createClient();
-  const { error } = await supabase.rpc("publish_website_content", {
+
+  const { error: saveError } = await supabase
+    .from("website_content")
+    .update({ draft })
+    .eq("hotel_id", hotelId);
+
+  if (saveError) {
+    return { ok: false, error: `No se pudo guardar: ${saveError.message}` };
+  }
+
+  const { error: publishError } = await supabase.rpc("publish_website_content", {
     p_hotel_id: hotelId,
   });
 
-  if (error) return { ok: false, error: error.message };
+  if (publishError) {
+    return { ok: false, error: `Se guardó, pero no se pudo publicar: ${publishError.message}` };
+  }
+
   return { ok: true };
 }
 

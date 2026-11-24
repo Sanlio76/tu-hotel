@@ -1764,3 +1764,39 @@ mejora posterior.
 
 - "Publicar cambios" publica el borrador guardado, no lo que está en pantalla (hay que guardar antes).
 - Aviso de desarrollo `Date.now()` en el layout (preexistente, también en `/calendar`; no rompe).
+
+---
+
+## 2026-11-23 · Correcciones E.9 y E.10
+
+**Objetivo:** que "Publicar cambios" publique lo que se ve en el editor y quitar el aviso de
+`Date.now()` al prerenderizar.
+
+### Hecho
+
+- **E.9**: nueva acción de servidor `saveAndPublish(hotelId, draft)` que exige permisos
+  `website.edit` y `website.publish`, guarda el borrador y después ejecuta
+  `publish_website_content` en un solo paso. El botón "Publicar cambios" ahora la usa.
+  Se eliminó `publishContent`, que quedó sin uso.
+  El mensaje distingue si el sitio está publicado o despublicado.
+- **E.10**: `await connection()` dentro de `getSession()` (envuelto en `cache()`), que es el punto
+  por el que pasa toda página autenticada antes de llamar a Supabase. Así el layout y las páginas
+  del panel se renderizan siempre en la request y no durante el prerender. Se probó en `/website`
+  y `/calendar`: el aviso desapareció de la consola del servidor.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npx tsc --noEmit` | sin errores |
+| `npm run lint` | 0 errores / 0 warnings |
+| `npm run build` | OK |
+| `npm test` | 123/123 |
+| Consola del servidor en `/website` y `/calendar` | 0 avisos `unstable value` / `Date.now()` |
+| Publicación real (clic en "Publicar cambios") | **No ejecutada**: requiere autorización |
+
+### Pendiente
+
+- Confirmar en vivo el guardado + publicación (una prueba reversible: cambiar, publicar,
+  verificar y restaurar) cuando el responsable lo autorice.
+- E.8: edición de nodos de un trazo ya creado.

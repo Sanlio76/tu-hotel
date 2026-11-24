@@ -161,12 +161,12 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.7 | Pluma / trazo bézier | P1 | Crear trazo con curvas, cerrar, terminar y estilizar | **Hecho** |
 | E.8 | Editar nodos de un trazo existente | P2 | Mover, agregar y quitar anclas | **Pendiente** |
 
-Correcciones pendientes del editor (detectadas, sin autorización para tocar aún):
+Correcciones del editor:
 
-| # | Hallazgo | Impacto |
+| # | Hallazgo | Estado |
 |---|---|---|
-| E.9 | "Publicar cambios" publica el borrador guardado, no el estado en pantalla | Hay que guardar antes de publicar |
-| E.10 | Aviso de desarrollo `Date.now()` al prerenderizar el layout | Ruido en consola; no rompe la página |
+| E.9 | "Publicar cambios" publica el borrador guardado, no el estado en pantalla | **Corregido**: `saveAndPublish` guarda y publica en un paso. Falta confirmación en vivo |
+| E.10 | Aviso `Date.now()` al prerenderizar el layout | **Corregido**: `connection()` en `getSession()`; sin avisos en `/website` y `/calendar` |
 
 ## Etapas posteriores
 

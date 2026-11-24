@@ -6,7 +6,7 @@ import { SITE_TEMPLATES, type SiteTemplate } from "@/lib/site-templates";
 import { SITE_FONTS } from "@/lib/site-fonts";
 import type { CanvasObject, WebsiteContent } from "@/lib/website";
 
-import { publishContent, saveDraft, setSitePublished } from "./actions";
+import { saveAndPublish, saveDraft, setSitePublished } from "./actions";
 import { CanvasEditor } from "./canvas-editor";
 
 const inputClass =
@@ -326,11 +326,15 @@ export function WebsiteEditor({
   async function handlePublish() {
     setSaving(true);
     setMessage("");
-    const result = await publishContent(hotelId);
+    const result = await saveAndPublish(hotelId, draft);
     setSaving(false);
     if (result.ok) {
       setHasChanges(false);
-      setMessage("Publicado: los cambios ya se ven en la web.");
+      setMessage(
+        sitePublished
+          ? "Publicado: lo que ves en el editor ya está en la web."
+          : "Guardado y publicado. El sitio está despublicado: activalo para que se vea.",
+      );
     } else {
       setMessage(result.error ?? "Error.");
     }
