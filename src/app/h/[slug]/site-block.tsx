@@ -63,6 +63,7 @@ export function SiteCanvas(props: SiteCanvasProps) {
                   obj.align === "center" ? "center" : obj.align === "right" ? "flex-end" : "flex-start",
                 height: "100%",
                 color: obj.color,
+                fontFamily: obj.fontFamily,
                 fontSize: `${((obj.fontSize ?? 24) / w) * 100}cqw`,
                 fontWeight: obj.bold ? 700 : 400,
                 textAlign: obj.align,
@@ -82,6 +83,57 @@ export function SiteCanvas(props: SiteCanvasProps) {
                 style={{ width: "100%", height: "100%", objectFit: "cover" }}
               />
             ) : null
+          ) : obj.type === "shape" ? (
+            obj.shape === "line" ? (
+              <svg
+                width="100%"
+                height="100%"
+                preserveAspectRatio="none"
+                style={{ display: "block", overflow: "visible" }}
+              >
+                <line
+                  x1="0"
+                  y1="50%"
+                  x2="100%"
+                  y2="50%"
+                  stroke={obj.stroke && obj.stroke !== "none" ? obj.stroke : "#134e48"}
+                  strokeWidth={obj.strokeWidth ?? 3}
+                  vectorEffect="non-scaling-stroke"
+                />
+              </svg>
+            ) : (
+              <div
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  background: obj.fill && obj.fill !== "none" ? obj.fill : "transparent",
+                  border:
+                    obj.stroke && obj.stroke !== "none"
+                      ? `${obj.strokeWidth ?? 1}px solid ${obj.stroke}`
+                      : "none",
+                  borderRadius: obj.shape === "ellipse" ? "50%" : (obj.radius ?? 0),
+                  boxSizing: "border-box",
+                }}
+              />
+            )
+          ) : obj.type === "path" ? (
+            <svg
+              width="100%"
+              height="100%"
+              viewBox={`0 0 ${obj.baseW ?? obj.w} ${obj.baseH ?? obj.h}`}
+              preserveAspectRatio="none"
+              style={{ display: "block", overflow: "visible" }}
+            >
+              <path
+                d={obj.d ?? ""}
+                fill={obj.fill && obj.fill !== "none" ? obj.fill : "none"}
+                stroke={obj.stroke && obj.stroke !== "none" ? obj.stroke : "none"}
+                strokeWidth={obj.strokeWidth ?? 2}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                vectorEffect="non-scaling-stroke"
+              />
+            </svg>
           ) : (
             <Rooms {...props} />
           )}

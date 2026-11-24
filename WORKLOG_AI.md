@@ -1716,3 +1716,51 @@ guías de alineación.
 
 Se quitó el contenido bilingüe ES/EN de los textos del lienzo (cada objeto de texto es de un idioma).
 El widget de reserva sigue traduciéndose por la cookie `lang`.
+
+---
+
+## 2026-11-23 · Editor: alineación, tipografía, formas y pluma
+
+**Objetivo:** acercar el editor del sitio a Illustrator: alinear objetos, elegir tipografía por
+objeto, crear colocando en el lienzo, formas y trazo libre.
+
+### Hecho
+
+- **Alinear al lienzo**: panel con 6 íconos SVG estilo Illustrator (izquierda, centrar horizontal,
+  derecha, arriba, centrar vertical, abajo). Aplica sobre el objeto seleccionado.
+- **Tipografía por objeto**: selector `Fuente` con 9 familias del sistema (sin servicios externos,
+  sin pedidos a internet). Aplica en el editor y en la web pública.
+- **Crear colocando**: `T Texto` y las formas ya no aparecen arriba; el siguiente clic (o arrastre)
+  en el lienzo define posición y tamaño. Imagen y vector se colocan en el centro visible del lienzo.
+- **Formas**: nuevo tipo de objeto `shape` con rectángulo, elipse y línea; relleno, borde, grosor y
+  radio, editables en Propiedades.
+- **Cajas de texto**: la caja se dibuja con clic/arrastre y se edita en el lugar.
+- **Pluma / bézier**: nuevo tipo de objeto `path`. Clic agrega puntos de ancla, arrastrar desde un
+  punto crea curvas simétricas, clic en el primer punto cierra el trazo, Enter termina y Esc cancela.
+  El trazo se puede mover, redimensionar, reordenar y ajustar (relleno, borde, grosor).
+- **Web pública**: renderiza formas y trazos (`viewBox` con escalado) y respeta `fontFamily`.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npx tsc --noEmit` | sin errores |
+| `npm run lint` | 0 errores / 0 warnings |
+| `npm run build` | OK |
+| `npm test` | 123/123 |
+| Editor en navegador: texto por clic | creado en X=360/Y=760 (30 %/40 % del lienzo) |
+| Editor en navegador: pluma | trazo de 3 puntos con `d="M 0 0 L 480 190 L 240 760"` |
+| Editor en navegador: forma por arrastre | rectángulo 360×380 en la posición arrastrada |
+| Editor en navegador: alinear izquierda | X pasó de 80 a 0 |
+| Web pública `/h/demo-giraldilla` | 200 |
+
+### Nota
+
+La verificación en navegador fue sobre estado local del editor; no se guardó ni publicó nada y el
+borrador en base quedó intacto. La edición de nodos de un trazo ya creado (mover anclas) queda como
+mejora posterior.
+
+### Pendiente detectado (sin corregir)
+
+- "Publicar cambios" publica el borrador guardado, no lo que está en pantalla (hay que guardar antes).
+- Aviso de desarrollo `Date.now()` en el layout (preexistente, también en `/calendar`; no rompe).

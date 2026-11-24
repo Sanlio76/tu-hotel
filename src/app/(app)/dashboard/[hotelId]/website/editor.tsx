@@ -2,13 +2,233 @@
 
 import { useState } from "react";
 
-import type { WebsiteContent } from "@/lib/website";
+import { SITE_TEMPLATES, type SiteTemplate } from "@/lib/site-templates";
+import { SITE_FONTS } from "@/lib/site-fonts";
+import type { CanvasObject, WebsiteContent } from "@/lib/website";
 
 import { publishContent, saveDraft, setSitePublished } from "./actions";
 import { CanvasEditor } from "./canvas-editor";
 
 const inputClass =
-  "mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-900";
+  "w-full rounded border border-stone-300 px-2 py-1 text-xs text-stone-800 outline-none focus:border-brand-800";
+
+function NumField({
+  label,
+  value,
+  onChange,
+  min = 0,
+}: {
+  label: string;
+  value: number;
+  onChange: (v: number) => void;
+  min?: number;
+}) {
+  return (
+    <label className="flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
+      {label}
+      <input
+        type="number"
+        value={Math.round(value)}
+        min={min}
+        onChange={(e) => onChange(Number(e.target.value) || 0)}
+        className={`${inputClass} tabular-nums`}
+      />
+    </label>
+  );
+}
+
+function ColorField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <label className="flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
+      {label}
+      <input
+        type="color"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-8 w-full cursor-pointer rounded border border-stone-300"
+      />
+    </label>
+  );
+}
+
+function layerLabel(o: CanvasObject): string {
+  if (o.type === "text") return (o.text ?? "").split("\n")[0].trim() || "Texto";
+  if (o.type === "image") return o.alt?.trim() || "Imagen";
+  if (o.type === "shape") {
+    return o.shape === "ellipse" ? "Elipse" : o.shape === "line" ? "Línea" : "Rectángulo";
+  }
+  if (o.type === "path") return "Trazo libre";
+  return "Widget de reservas";
+}
+
+function layerIcon(o: CanvasObject): string {
+  if (o.type === "text") return "T";
+  if (o.type === "image") return "▣";
+  if (o.type === "shape") return o.shape === "ellipse" ? "◯" : o.shape === "line" ? "╱" : "▭";
+  if (o.type === "path") return "✎";
+  return "▤";
+}
+
+type AlignKind = "left" | "hcenter" | "right" | "top" | "vcenter" | "bottom";
+
+function AlignIcon({ kind }: { kind: AlignKind }) {
+  const bar = "#1c1917";
+  const obj = "#a8a29e";
+  const shapes: Record<AlignKind, React.ReactNode> = {
+    left: (
+      <>
+        <rect x="1" y="1" width="1.5" height="14" fill={bar} />
+        <rect x="5" y="3" width="9" height="3" fill={obj} />
+        <rect x="5" y="10" width="6" height="3" fill={obj} />
+      </>
+    ),
+    hcenter: (
+      <>
+        <rect x="7.25" y="1" width="1.5" height="14" fill={bar} />
+        <rect x="3.5" y="3" width="9" height="3" fill={obj} />
+        <rect x="5" y="10" width="6" height="3" fill={obj} />
+      </>
+    ),
+    right: (
+      <>
+        <rect x="13.5" y="1" width="1.5" height="14" fill={bar} />
+        <rect x="2" y="3" width="9" height="3" fill={obj} />
+        <rect x="5" y="10" width="6" height="3" fill={obj} />
+      </>
+    ),
+    top: (
+      <>
+        <rect x="1" y="1" width="14" height="1.5" fill={bar} />
+        <rect x="3" y="5" width="3" height="9" fill={obj} />
+        <rect x="10" y="5" width="3" height="6" fill={obj} />
+      </>
+    ),
+    vcenter: (
+      <>
+        <rect x="1" y="7.25" width="14" height="1.5" fill={bar} />
+        <rect x="3" y="3.5" width="3" height="9" fill={obj} />
+        <rect x="10" y="5" width="3" height="6" fill={obj} />
+      </>
+    ),
+    bottom: (
+      <>
+        <rect x="1" y="13.5" width="14" height="1.5" fill={bar} />
+        <rect x="3" y="2" width="3" height="9" fill={obj} />
+        <rect x="10" y="5" width="3" height="6" fill={obj} />
+      </>
+    ),
+  };
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      {shapes[kind]}
+    </svg>
+  );
+}
+
+function PaintField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  const none = !value || value === "none";
+  return (
+    <div className="flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
+      <div className="flex items-center justify-between">
+        <span>{label}</span>
+        <label className="flex items-center gap-1 text-[10px] font-normal text-stone-500">
+          <input
+            type="checkbox"
+            checked={none}
+            onChange={(e) => onChange(e.target.checked ? "none" : "#134e48")}
+          />
+          sin
+        </label>
+      </div>
+      <input
+        type="color"
+        value={none ? "#ffffff" : value}
+        disabled={none}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-8 w-full cursor-pointer rounded border border-stone-300 disabled:opacity-40"
+      />
+    </div>
+  );
+}
+
+function TemplatePreview({ tpl }: { tpl: SiteTemplate }) {
+  const { canvas } = tpl;
+  return (
+    <div
+      className="relative overflow-hidden rounded-md border border-stone-200"
+      style={{
+        aspectRatio: `${canvas.width} / ${canvas.height}`,
+        height: "100%",
+        backgroundColor: canvas.background,
+      }}
+    >
+      {canvas.objects.map((o) => (
+        <div
+          key={o.id}
+          style={{
+            position: "absolute",
+            left: `${(o.x / canvas.width) * 100}%`,
+            top: `${(o.y / canvas.height) * 100}%`,
+            width: `${(o.w / canvas.width) * 100}%`,
+            height: `${(o.h / canvas.height) * 100}%`,
+          }}
+        >
+          {o.type === "text" ? (
+            <div
+              style={{
+                height: "100%",
+                overflow: "hidden",
+                color: o.color,
+                fontSize: 7,
+                lineHeight: 1.1,
+                fontWeight: o.bold ? 700 : 400,
+                textAlign: o.align,
+                whiteSpace: "pre-wrap",
+              }}
+            >
+              {o.text}
+            </div>
+          ) : o.type === "image" ? (
+            <div style={{ width: "100%", height: "100%", background: "#d6d3d1", borderRadius: 2 }} />
+          ) : (
+            <div
+              style={{
+                display: "flex",
+                width: "100%",
+                height: "100%",
+                alignItems: "center",
+                justifyContent: "center",
+                border: "1px dashed #a8a29e",
+                borderRadius: 3,
+                background: "#ffffffcc",
+                color: "#57534e",
+                fontSize: 7,
+              }}
+            >
+              Reservas
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export function WebsiteEditor({
   hotelId,
@@ -26,6 +246,10 @@ export function WebsiteEditor({
   const [hasChanges, setHasChanges] = useState(initialHasChanges);
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
+
+  const selected = draft.canvas.objects.find((o) => o.id === selectedId) ?? null;
 
   function setTheme(patch: Partial<WebsiteContent["theme"]>) {
     setDraft((d) => ({ ...d, theme: { ...d.theme, ...patch } }));
@@ -35,6 +259,60 @@ export function WebsiteEditor({
   function setCanvas(patch: Partial<WebsiteContent["canvas"]>) {
     setDraft((d) => ({ ...d, canvas: { ...d.canvas, ...patch } }));
     setHasChanges(true);
+  }
+
+  function setObjects(objects: CanvasObject[]) {
+    setCanvas({ objects });
+  }
+
+  function updateObject(id: string, patch: Partial<CanvasObject>) {
+    setObjects(draft.canvas.objects.map((o) => (o.id === id ? { ...o, ...patch } : o)));
+  }
+
+  function removeSelected() {
+    if (!selectedId) return;
+    setObjects(draft.canvas.objects.filter((o) => o.id !== selectedId));
+    setSelectedId(null);
+  }
+
+  function moveLayer(delta: number) {
+    if (!selectedId) return;
+    const i = draft.canvas.objects.findIndex((o) => o.id === selectedId);
+    const j = i + delta;
+    if (i < 0 || j < 0 || j >= draft.canvas.objects.length) return;
+    const next = [...draft.canvas.objects];
+    [next[i], next[j]] = [next[j], next[i]];
+    setObjects(next);
+  }
+
+  function alignTo(kind: AlignKind) {
+    if (!selected) return;
+    const cw = draft.canvas.width;
+    const ch = draft.canvas.height;
+    const patch: Partial<CanvasObject> = {};
+    if (kind === "left") patch.x = 0;
+    if (kind === "hcenter") patch.x = Math.round((cw - selected.w) / 2);
+    if (kind === "right") patch.x = Math.round(cw - selected.w);
+    if (kind === "top") patch.y = 0;
+    if (kind === "vcenter") patch.y = Math.round((ch - selected.h) / 2);
+    if (kind === "bottom") patch.y = Math.round(ch - selected.h);
+    updateObject(selected.id, patch);
+  }
+
+  function applyTemplate(tpl: SiteTemplate) {
+    setDraft({
+      theme: { ...tpl.theme },
+      canvas: {
+        width: tpl.canvas.width,
+        height: tpl.canvas.height,
+        background: tpl.canvas.background,
+        objects: tpl.canvas.objects.map((o) => ({ ...o })),
+      },
+    });
+    setSelectedId(null);
+    setHasChanges(true);
+    setTemplatesOpen(false);
+    setMessage(`Plantilla "${tpl.name}" aplicada. Guardá el borrador para conservarla.`);
   }
 
   async function handleSave() {
@@ -90,31 +368,26 @@ export function WebsiteEditor({
     <div className="flex h-[calc(100vh-9rem)] min-h-[560px] flex-col overflow-hidden rounded-xl border border-stone-200 bg-white">
       {/* Barra superior */}
       <div className="flex flex-wrap items-center gap-2 border-b border-stone-200 bg-stone-50 px-3 py-2">
-        <span className="text-[11px] font-semibold uppercase text-stone-400">Lienzo</span>
-        <label className="flex items-center gap-1 text-xs text-stone-600">
-          Ancho
-          <input
-            type="number"
-            min={400}
-            max={2000}
-            step={10}
-            value={draft.canvas.width}
-            onChange={(e) => setCanvas({ width: Number(e.target.value) || 1000 })}
-            className="w-20 rounded border border-stone-300 px-2 py-1 text-xs"
-          />
-        </label>
-        <label className="flex items-center gap-1 text-xs text-stone-600">
-          Alto
-          <input
-            type="number"
-            min={400}
-            max={4000}
-            step={10}
-            value={draft.canvas.height}
-            onChange={(e) => setCanvas({ height: Number(e.target.value) || 1600 })}
-            className="w-20 rounded border border-stone-300 px-2 py-1 text-xs"
-          />
-        </label>
+        <span className="text-[11px] font-semibold uppercase text-stone-400">Editor del sitio</span>
+        <button
+          type="button"
+          onClick={() => setTemplatesOpen(true)}
+          className="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium hover:bg-stone-100"
+        >
+          Plantillas
+        </button>
+        {hasChanges ? (
+          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+            Sin publicar
+          </span>
+        ) : (
+          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
+            Publicado
+          </span>
+        )}
+        <span className="text-[11px] text-stone-500">
+          {sitePublished ? "Sitio visible" : "Sitio oculto"}
+        </span>
 
         <div className="ml-auto flex items-center gap-1.5">
           <button
@@ -144,98 +417,430 @@ export function WebsiteEditor({
         </div>
       </div>
 
-      <div className="flex flex-1 overflow-hidden">
-        {/* Lienzo central */}
-        <div className="flex-1 overflow-auto bg-stone-200/60 p-6">
-          <div className="mx-auto w-fit">
-            <CanvasEditor
-              width={draft.canvas.width}
-              height={draft.canvas.height}
-              background={draft.canvas.background}
-              objects={draft.canvas.objects}
-              onChange={(objects) => setCanvas({ objects })}
-              onUpload={uploadFile}
-            />
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        {/* Capas (izquierda) */}
+        <aside className="flex w-44 shrink-0 flex-col border-r border-stone-200 bg-stone-50/60">
+          <p className="border-b border-stone-200 px-3 py-2 text-[11px] font-semibold uppercase text-stone-400">
+            Capas
+          </p>
+          <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
+            <button
+              type="button"
+              onClick={() => setSelectedId(null)}
+              className={`mb-1 flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-xs ${
+                selectedId === null ? "bg-brand-800 text-white" : "text-stone-600 hover:bg-stone-200/70"
+              }`}
+            >
+              <span className="text-[10px]">▢</span>
+              <span className="truncate">Lienzo / fondo</span>
+            </button>
+            {[...draft.canvas.objects].reverse().map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                onClick={() => setSelectedId(o.id)}
+                className={`mb-1 flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-xs ${
+                  selectedId === o.id ? "bg-brand-800 text-white" : "text-stone-600 hover:bg-stone-200/70"
+                }`}
+              >
+                <span className="w-3 shrink-0 text-center text-[10px] opacity-70">{layerIcon(o)}</span>
+                <span className="truncate">{layerLabel(o)}</span>
+              </button>
+            ))}
+            {draft.canvas.objects.length === 0 && (
+              <p className="px-2 py-3 text-[11px] text-stone-400">
+                Todavía no hay objetos. Usá las herramientas del lienzo.
+              </p>
+            )}
           </div>
+        </aside>
+
+        {/* Lienzo (centro) */}
+        <div className="flex min-w-0 flex-1 flex-col bg-stone-200/60 p-4">
+          <CanvasEditor
+            width={draft.canvas.width}
+            height={draft.canvas.height}
+            background={draft.canvas.background}
+            objects={draft.canvas.objects}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            onChange={setObjects}
+            onUpload={uploadFile}
+          />
         </div>
 
         {/* Propiedades (derecha) */}
-        <aside className="flex w-64 shrink-0 flex-col overflow-y-auto border-l border-stone-200">
-          <p className="border-b border-stone-200 px-3 py-2 text-[11px] font-semibold uppercase text-stone-400">
+        <aside className="flex w-72 shrink-0 flex-col overflow-y-auto border-l border-stone-200">
+          <p className="sticky top-0 border-b border-stone-200 bg-white px-3 py-2 text-[11px] font-semibold uppercase text-stone-400">
             Propiedades
           </p>
-          <div className="space-y-5 p-4">
-            <section>
-              <h3 className="mb-2 text-xs font-semibold uppercase text-stone-500">Tema</h3>
-              <div className="grid grid-cols-2 gap-2">
-                <label className="text-xs text-stone-600">
-                  Principal
-                  <input
-                    type="color"
-                    value={draft.theme.primary}
-                    onChange={(e) => setTheme({ primary: e.target.value })}
-                    className="mt-1 h-8 w-full cursor-pointer rounded border border-stone-300"
-                  />
-                </label>
-                <label className="text-xs text-stone-600">
-                  Acento
-                  <input
-                    type="color"
-                    value={draft.theme.accent}
-                    onChange={(e) => setTheme({ accent: e.target.value })}
-                    className="mt-1 h-8 w-full cursor-pointer rounded border border-stone-300"
-                  />
-                </label>
-                <label className="text-xs text-stone-600">
-                  Texto
-                  <input
-                    type="color"
-                    value={draft.theme.text}
-                    onChange={(e) => setTheme({ text: e.target.value })}
-                    className="mt-1 h-8 w-full cursor-pointer rounded border border-stone-300"
-                  />
-                </label>
-                <label className="text-xs text-stone-600">
-                  Fondo
-                  <input
-                    type="color"
-                    value={draft.canvas.background}
-                    onChange={(e) => setCanvas({ background: e.target.value })}
-                    className="mt-1 h-8 w-full cursor-pointer rounded border border-stone-300"
-                  />
-                </label>
-              </div>
-              <label className="mt-2 block text-xs text-stone-600">
-                Tipografía
-                <select
-                  value={draft.theme.font}
-                  onChange={(e) => setTheme({ font: e.target.value })}
-                  className={inputClass}
-                >
-                  <option value="sans">Sin serif (moderna)</option>
-                  <option value="serif">Con serif (clásica)</option>
-                </select>
-              </label>
-            </section>
 
-            <div className="space-y-2 border-t border-stone-200 pt-4 text-center text-xs text-stone-600">
-              {hasChanges ? (
-                <span className="rounded-full bg-amber-100 px-2.5 py-1 font-medium text-amber-800">
-                  Cambios sin publicar
+          {selected ? (
+            <div className="space-y-4 p-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-stone-700">
+                  {selected.type === "text"
+                    ? "Texto"
+                    : selected.type === "image"
+                      ? "Imagen"
+                      : selected.type === "shape"
+                        ? "Forma"
+                        : selected.type === "path"
+                          ? "Trazo libre"
+                          : "Reservas"}
                 </span>
-              ) : (
-                <span className="rounded-full bg-emerald-100 px-2.5 py-1 font-medium text-emerald-800">
-                  Todo publicado
-                </span>
+                <span className="text-[10px] text-stone-400">#{selected.id}</span>
+              </div>
+
+              <section>
+                <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">Posición y tamaño</h3>
+                <div className="grid grid-cols-2 gap-2">
+                  <NumField label="X" value={selected.x} onChange={(v) => updateObject(selected.id, { x: v })} />
+                  <NumField label="Y" value={selected.y} onChange={(v) => updateObject(selected.id, { y: v })} />
+                  <NumField label="Ancho" value={selected.w} min={24} onChange={(v) => updateObject(selected.id, { w: v })} />
+                  <NumField label="Alto" value={selected.h} min={24} onChange={(v) => updateObject(selected.id, { h: v })} />
+                </div>
+              </section>
+
+              <section>
+                <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">Alinear al lienzo</h3>
+                <div className="flex items-center gap-1">
+                  {(["left", "hcenter", "right"] as AlignKind[]).map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => alignTo(k)}
+                      title={k === "left" ? "Alinear a la izquierda" : k === "hcenter" ? "Centrar horizontal" : "Alinear a la derecha"}
+                      className="rounded border border-stone-300 p-1 hover:bg-stone-100"
+                    >
+                      <AlignIcon kind={k} />
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-1 flex items-center gap-1">
+                  {(["top", "vcenter", "bottom"] as AlignKind[]).map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => alignTo(k)}
+                      title={k === "top" ? "Alinear arriba" : k === "vcenter" ? "Centrar vertical" : "Alinear abajo"}
+                      className="rounded border border-stone-300 p-1 hover:bg-stone-100"
+                    >
+                      <AlignIcon kind={k} />
+                    </button>
+                  ))}
+                </div>
+              </section>
+
+              {selected.type === "text" && (
+                <section>
+                  <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">Tipografía</h3>
+                  <textarea
+                    value={selected.text ?? ""}
+                    onChange={(e) => updateObject(selected.id, { text: e.target.value })}
+                    rows={4}
+                    className={inputClass}
+                  />
+                  <label className="mt-2 flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
+                    Fuente
+                    <select
+                      value={selected.fontFamily ?? ""}
+                      onChange={(e) => updateObject(selected.id, { fontFamily: e.target.value || undefined })}
+                      className={`${inputClass} bg-white`}
+                    >
+                      <option value="">Heredar del tema</option>
+                      {SITE_FONTS.map((f) => (
+                        <option key={f.value} value={f.value} style={{ fontFamily: f.value }}>
+                          {f.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <NumField
+                      label="Tamaño"
+                      value={selected.fontSize ?? 24}
+                      min={8}
+                      onChange={(v) => updateObject(selected.id, { fontSize: v })}
+                    />
+                    <ColorField
+                      label="Color"
+                      value={selected.color ?? "#22302c"}
+                      onChange={(v) => updateObject(selected.id, { color: v })}
+                    />
+                  </div>
+                  <div className="mt-2 flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => updateObject(selected.id, { bold: !selected.bold })}
+                      className={`rounded border px-2 py-1 text-xs font-bold ${
+                        selected.bold ? "border-brand-800 bg-brand-800 text-white" : "border-stone-300"
+                      }`}
+                      title="Negrita"
+                    >
+                      N
+                    </button>
+                    {(["left", "center", "right"] as const).map((a) => (
+                      <button
+                        key={a}
+                        type="button"
+                        onClick={() => updateObject(selected.id, { align: a })}
+                        className={`rounded border p-1 ${
+                          (selected.align ?? "left") === a
+                            ? "border-brand-800 bg-brand-800 text-white"
+                            : "border-stone-300"
+                        }`}
+                        title={a === "left" ? "Izquierda" : a === "center" ? "Centro" : "Derecha"}
+                      >
+                        <AlignIcon kind={a === "left" ? "left" : a === "center" ? "hcenter" : "right"} />
+                      </button>
+                    ))}
+                  </div>
+                </section>
               )}
-              <p className={sitePublished ? "text-emerald-700" : "text-stone-500"}>
-                {sitePublished ? "Sitio visible al público" : "Sitio oculto"}
-              </p>
-              {message && <p>{message}</p>}
+
+              {selected.type === "shape" && (
+                <section>
+                  <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">Forma</h3>
+                  <label className="flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
+                    Tipo
+                    <select
+                      value={selected.shape ?? "rect"}
+                      onChange={(e) =>
+                        updateObject(selected.id, { shape: e.target.value as "rect" | "ellipse" | "line" })
+                      }
+                      className={`${inputClass} bg-white`}
+                    >
+                      <option value="rect">Rectángulo</option>
+                      <option value="ellipse">Elipse</option>
+                      <option value="line">Línea</option>
+                    </select>
+                  </label>
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <PaintField
+                      label="Relleno"
+                      value={selected.fill ?? "none"}
+                      onChange={(v) => updateObject(selected.id, { fill: v })}
+                    />
+                    <PaintField
+                      label="Borde"
+                      value={selected.stroke ?? "#134e48"}
+                      onChange={(v) => updateObject(selected.id, { stroke: v })}
+                    />
+                  </div>
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <NumField
+                      label="Grosor borde"
+                      value={selected.strokeWidth ?? 1}
+                      min={0}
+                      onChange={(v) => updateObject(selected.id, { strokeWidth: v })}
+                    />
+                    {selected.shape !== "line" && (
+                      <NumField
+                        label="Radio"
+                        value={selected.radius ?? 0}
+                        min={0}
+                        onChange={(v) => updateObject(selected.id, { radius: v })}
+                      />
+                    )}
+                  </div>
+                </section>
+              )}
+
+              {selected.type === "path" && (
+                <section>
+                  <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">Trazo libre</h3>
+                  <div className="grid grid-cols-2 gap-2">
+                    <PaintField
+                      label="Relleno"
+                      value={selected.fill ?? "none"}
+                      onChange={(v) => updateObject(selected.id, { fill: v })}
+                    />
+                    <PaintField
+                      label="Borde"
+                      value={selected.stroke ?? "#134e48"}
+                      onChange={(v) => updateObject(selected.id, { stroke: v })}
+                    />
+                  </div>
+                  <div className="mt-2">
+                    <NumField
+                      label="Grosor borde"
+                      value={selected.strokeWidth ?? 2}
+                      min={0}
+                      onChange={(v) => updateObject(selected.id, { strokeWidth: v })}
+                    />
+                  </div>
+                </section>
+              )}
+
+              {selected.type === "image" && (
+                <section>
+                  <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">Imagen</h3>
+                  <label className="flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
+                    Dirección (URL)
+                    <input
+                      value={selected.url ?? ""}
+                      onChange={(e) => updateObject(selected.id, { url: e.target.value })}
+                      className={inputClass}
+                    />
+                  </label>
+                  <label className="mt-2 flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
+                    Texto alternativo
+                    <input
+                      value={selected.alt ?? ""}
+                      onChange={(e) => updateObject(selected.id, { alt: e.target.value })}
+                      className={inputClass}
+                    />
+                  </label>
+                </section>
+              )}
+
+              {selected.type === "booking" && (
+                <p className="rounded-lg border border-dashed border-stone-300 bg-stone-50 p-2.5 text-[11px] leading-relaxed text-stone-600">
+                  Este bloque muestra el buscador de disponibilidad y el formulario de reserva real del hotel.
+                  No se edita acá: cambiá el tamaño o la posición para ubicarlo en la página.
+                </p>
+              )}
+
+              <section className="border-t border-stone-200 pt-3">
+                <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">Capa</h3>
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => moveLayer(1)}
+                    className="flex-1 rounded border border-stone-300 px-2 py-1 text-xs hover:bg-stone-100"
+                  >
+                    ▲ Subir
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => moveLayer(-1)}
+                    className="flex-1 rounded border border-stone-300 px-2 py-1 text-xs hover:bg-stone-100"
+                  >
+                    ▼ Bajar
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={removeSelected}
+                  className="mt-2 w-full rounded border border-red-300 px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-50"
+                >
+                  Eliminar objeto
+                </button>
+              </section>
             </div>
-          </div>
+          ) : (
+            <div className="space-y-4 p-3">
+              <section>
+                <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">Lienzo</h3>
+                <div className="grid grid-cols-2 gap-2">
+                  <NumField
+                    label="Ancho"
+                    value={draft.canvas.width}
+                    min={400}
+                    onChange={(v) => setCanvas({ width: v || 1000 })}
+                  />
+                  <NumField
+                    label="Alto"
+                    value={draft.canvas.height}
+                    min={400}
+                    onChange={(v) => setCanvas({ height: v || 1600 })}
+                  />
+                </div>
+                <div className="mt-2">
+                  <ColorField
+                    label="Fondo del lienzo"
+                    value={draft.canvas.background}
+                    onChange={(v) => setCanvas({ background: v })}
+                  />
+                </div>
+              </section>
+
+              <section className="border-t border-stone-200 pt-3">
+                <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">Tema</h3>
+                <div className="grid grid-cols-3 gap-2">
+                  <ColorField label="Principal" value={draft.theme.primary} onChange={(v) => setTheme({ primary: v })} />
+                  <ColorField label="Acento" value={draft.theme.accent} onChange={(v) => setTheme({ accent: v })} />
+                  <ColorField label="Texto" value={draft.theme.text} onChange={(v) => setTheme({ text: v })} />
+                </div>
+                <label className="mt-2 flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
+                  Tipografía
+                  <select
+                    value={draft.theme.font}
+                    onChange={(e) => setTheme({ font: e.target.value })}
+                    className={`${inputClass} bg-white`}
+                  >
+                    <option value="sans">Sin serif (moderna)</option>
+                    <option value="serif">Con serif (clásica)</option>
+                  </select>
+                </label>
+              </section>
+
+              <section className="border-t border-stone-200 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setTemplatesOpen(true)}
+                  className="w-full rounded-lg border border-stone-300 px-2 py-1.5 text-xs font-medium hover:bg-stone-100"
+                >
+                  Elegir una plantilla
+                </button>
+              </section>
+            </div>
+          )}
+
+          {message && (
+            <p className="mt-auto border-t border-stone-200 px-3 py-2 text-[11px] text-stone-600">{message}</p>
+          )}
         </aside>
       </div>
+
+      {/* Modal de plantillas */}
+      {templatesOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/40 p-4"
+          onClick={() => setTemplatesOpen(false)}
+        >
+          <div
+            className="max-h-[85vh] w-full max-w-4xl overflow-y-auto rounded-xl bg-white p-5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-start justify-between">
+              <div>
+                <h2 className="text-base font-semibold text-stone-800">Plantillas</h2>
+                <p className="text-xs text-stone-500">
+                  Elegí un diseño ya armado y después personalizalo. Reemplaza el lienzo actual del borrador.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTemplatesOpen(false)}
+                className="rounded border border-stone-300 px-2 py-1 text-xs hover:bg-stone-100"
+              >
+                Cerrar
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {SITE_TEMPLATES.map((tpl) => (
+                <div key={tpl.id} className="flex flex-col rounded-xl border border-stone-200 p-3">
+                  <div className="flex h-44 items-center justify-center overflow-hidden rounded-lg bg-stone-100 p-2">
+                    <TemplatePreview tpl={tpl} />
+                  </div>
+                  <h3 className="mt-2 text-sm font-semibold text-stone-800">{tpl.name}</h3>
+                  <p className="mt-0.5 flex-1 text-[11px] leading-relaxed text-stone-500">{tpl.description}</p>
+                  <button
+                    type="button"
+                    onClick={() => applyTemplate(tpl)}
+                    className="mt-2 rounded-lg bg-brand-800 px-2 py-1.5 text-xs font-medium text-white hover:bg-brand-700"
+                  >
+                    Usar esta plantilla
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

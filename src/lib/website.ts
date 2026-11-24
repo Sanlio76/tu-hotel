@@ -11,9 +11,11 @@ export type Theme = {
   font: string;
 };
 
+export type ShapeKind = "rect" | "ellipse" | "line";
+
 export type CanvasObject = {
   id: string;
-  type: "text" | "image" | "booking";
+  type: "text" | "image" | "booking" | "shape" | "path";
   x: number;
   y: number;
   w: number;
@@ -24,9 +26,21 @@ export type CanvasObject = {
   color?: string;
   align?: "left" | "center" | "right";
   bold?: boolean;
+  fontFamily?: string;
   // imagen
   url?: string;
   alt?: string;
+  // forma
+  shape?: ShapeKind;
+  fill?: string;
+  stroke?: string;
+  strokeWidth?: number;
+  radius?: number;
+  // trazo libre (pluma)
+  d?: string;
+  baseW?: number;
+  baseH?: number;
+  closed?: boolean;
 };
 
 export type WebsiteContent = {

@@ -1,17 +1,62 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { CanvasObject } from "@/lib/website";
+import type { CanvasObject, ShapeKind } from "@/lib/website";
 
 type Guide = { axis: "x" | "y"; pos: number };
+type Tool = "select" | "text" | "shape" | "pen";
+type PenPoint = {
+  x: number;
+  y: number;
+  c1x?: number;
+  c1y?: number;
+  c2x?: number;
+  c2y?: number;
+};
 
 const RULER = 24;
 const SNAP = 5;
 const GRID = 20;
 
+function clamp(s: number): number {
+  return Math.max(0.05, Math.min(2, s));
+}
+
 function newId(): string {
   return Math.random().toString(36).slice(2, 9);
+}
+
+function round(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+function capturePointer(el: Element, pointerId: number) {
+  try {
+    (el as Element & { setPointerCapture?: (id: number) => void }).setPointerCapture?.(pointerId);
+  } catch {
+    // algunos entornos no permiten capturar el puntero; no es crítico
+  }
+}
+
+/** Construye el atributo `d` de un SVG a partir de puntos con manejadores bézier. */
+function pathFromPoints(points: PenPoint[], closed: boolean): string {
+  if (points.length === 0) return "";
+  let d = `M ${round(points[0].x)} ${round(points[0].y)}`;
+  const n = points.length;
+  const segments = closed ? n : n - 1;
+  for (let i = 0; i < segments; i++) {
+    const a = points[i];
+    const b = points[(i + 1) % n];
+    const curved = a.c2x != null || a.c2y != null || b.c1x != null || b.c1y != null;
+    if (curved) {
+      d += ` C ${round(a.c2x ?? a.x)} ${round(a.c2y ?? a.y)} ${round(b.c1x ?? b.x)} ${round(b.c1y ?? b.y)} ${round(b.x)} ${round(b.y)}`;
+    } else {
+      d += ` L ${round(b.x)} ${round(b.y)}`;
+    }
+  }
+  if (closed) d += " Z";
+  return d;
 }
 
 function computeGuides(
@@ -41,7 +86,6 @@ function computeGuides(
       centerY: o.y + o.h / 2,
       bottom: o.y + o.h,
     }));
-  // centro del lienzo
   targets.push({
     left: width / 2,
     centerX: width / 2,
@@ -55,7 +99,6 @@ function computeGuides(
   let bestDy = 0;
 
   for (const t of targets) {
-    // ejes verticales (x)
     const xChecks: Array<[number, number]> = [
       [d.left, t.left],
       [d.centerX, t.centerX],
@@ -68,7 +111,6 @@ function computeGuides(
         guides.push({ axis: "x", pos: tv });
       }
     }
-    // ejes horizontales (y)
     const yChecks: Array<[number, number]> = [
       [d.top, t.top],
       [d.centerY, t.centerY],
@@ -86,7 +128,6 @@ function computeGuides(
   if (bestDx !== 0) x += bestDx;
   if (bestDy !== 0) y += bestDy;
 
-  // dedupe guides
   const unique = guides.filter(
     (g, i) => guides.findIndex((h) => h.axis === g.axis && h.pos === g.pos) === i,
   );
@@ -99,6 +140,8 @@ export function CanvasEditor({
   height,
   background,
   objects,
+  selectedId,
+  onSelect,
   onChange,
   onUpload,
 }: {
@@ -106,10 +149,11 @@ export function CanvasEditor({
   height: number;
   background: string;
   objects: CanvasObject[];
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
   onChange: (objects: CanvasObject[]) => void;
   onUpload: (file: File) => Promise<string | null>;
 }) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [guides, setGuides] = useState<Guide[]>([]);
   const [drag, setDrag] = useState<{
     id: string;
@@ -127,83 +171,236 @@ export function CanvasEditor({
     origH: number;
   } | null>(null);
   const [snapGrid, setSnapGrid] = useState(false);
+  const [scale, setScale] = useState(1);
+  const [tool, setTool] = useState<Tool>("select");
+  const [shapeKind, setShapeKind] = useState<ShapeKind>("rect");
+  const [creating, setCreating] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [penPoints, setPenPoints] = useState<PenPoint[]>([]);
+  const [penCursor, setPenCursor] = useState<{ x: number; y: number } | null>(null);
+  const [penDrag, setPenDrag] = useState<{ index: number; startX: number; startY: number } | null>(null);
+
   const fileRef = useRef<HTMLInputElement>(null);
   const svgRef = useRef<HTMLInputElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
 
-  const selected = objects.find((o) => o.id === selectedId) ?? null;
+  const fitWidth = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const pad = 40;
+    setScale(clamp((el.clientWidth - pad) / (width + RULER)));
+  }, [width]);
+
+  const fitAll = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const pad = 40;
+    setScale(
+      clamp(
+        Math.min(
+          (el.clientWidth - pad) / (width + RULER),
+          (el.clientHeight - pad) / (height + RULER),
+        ),
+      ),
+    );
+  }, [width, height]);
+
+  useEffect(() => {
+    fitWidth();
+  }, [fitWidth]);
+
+  function zoomBy(factor: number) {
+    setScale((s) => clamp(s * factor));
+  }
 
   function update(id: string, patch: Partial<CanvasObject>) {
     onChange(objects.map((o) => (o.id === id ? { ...o, ...patch } : o)));
   }
 
-  function addText() {
-    const obj: CanvasObject = {
-      id: newId(),
-      type: "text",
-      x: 80,
-      y: 80,
-      w: 240,
-      h: 70,
-      text: "Escribí tu texto",
-      fontSize: 28,
-      color: "#22302c",
-      align: "left",
-      bold: false,
+  function toCanvas(e: { clientX: number; clientY: number }): { x: number; y: number } {
+    const el = canvasRef.current;
+    if (!el) return { x: 0, y: 0 };
+    const rect = el.getBoundingClientRect();
+    return { x: (e.clientX - rect.left) / scale, y: (e.clientY - rect.top) / scale };
+  }
+
+  function viewportCenter(w: number, h: number): { x: number; y: number } {
+    const el = scrollRef.current;
+    if (!el) return { x: Math.max(0, (width - w) / 2), y: 80 };
+    const cx = (el.scrollLeft + el.clientWidth / 2) / scale - RULER;
+    const cy = (el.scrollTop + el.clientHeight / 2) / scale - RULER;
+    return {
+      x: Math.max(0, Math.min(width - w, cx - w / 2)),
+      y: Math.max(0, Math.min(height - h, cy - h / 2)),
     };
-    onChange([...objects, obj]);
-    setSelectedId(obj.id);
+  }
+
+  function createObject(kind: "text" | "shape", x: number, y: number, w: number, h: number) {
+    const id = newId();
+    if (kind === "text") {
+      const obj: CanvasObject = {
+        id,
+        type: "text",
+        x,
+        y,
+        w,
+        h,
+        text: "Escribí tu texto",
+        fontSize: 28,
+        color: "#22302c",
+        align: "left",
+      };
+      onChange([...objects, obj]);
+      onSelect(id);
+      setEditingId(id);
+    } else {
+      const obj: CanvasObject = {
+        id,
+        type: "shape",
+        shape: shapeKind,
+        x,
+        y,
+        w,
+        h,
+        fill: shapeKind === "line" ? "none" : "#134e4822",
+        stroke: "#134e48",
+        strokeWidth: shapeKind === "line" ? 3 : 1,
+        radius: 0,
+      };
+      onChange([...objects, obj]);
+      onSelect(id);
+    }
+    setTool("select");
+  }
+
+  function finishCreate() {
+    if (!creating) return;
+    const x = Math.min(creating.x, creating.x + creating.w);
+    const y = Math.min(creating.y, creating.y + creating.h);
+    const w = Math.abs(creating.w);
+    const h = Math.abs(creating.h);
+    setCreating(null);
+    if (tool === "text") {
+      createObject("text", x, y, Math.max(120, w || 320), Math.max(40, h || 80));
+    } else if (tool === "shape") {
+      createObject("shape", x, y, Math.max(20, w || 200), Math.max(20, h || 140));
+    }
   }
 
   async function addImage(file: File) {
     const url = await onUpload(file);
     if (!url) return;
-    const obj: CanvasObject = {
-      id: newId(),
-      type: "image",
-      x: 120,
-      y: 120,
-      w: 240,
-      h: 160,
-      url,
-      alt: "",
-    };
+    const w = 320;
+    const h = 220;
+    const c = viewportCenter(w, h);
+    const obj: CanvasObject = { id: newId(), type: "image", x: c.x, y: c.y, w, h, url, alt: "" };
     onChange([...objects, obj]);
-    setSelectedId(obj.id);
+    onSelect(obj.id);
   }
 
   function addBooking() {
-    const obj: CanvasObject = {
-      id: newId(),
-      type: "booking",
-      x: 100,
-      y: 400,
-      w: 420,
-      h: 320,
-    };
+    const w = 420;
+    const h = 320;
+    const c = viewportCenter(w, h);
+    const obj: CanvasObject = { id: newId(), type: "booking", x: c.x, y: c.y, w, h };
     onChange([...objects, obj]);
-    setSelectedId(obj.id);
+    onSelect(obj.id);
   }
 
-  function removeSelected() {
-    if (!selectedId) return;
-    onChange(objects.filter((o) => o.id !== selectedId));
-    setSelectedId(null);
+  function cancelTool() {
+    setTool("select");
+    setCreating(null);
+    setPenPoints([]);
+    setPenDrag(null);
+    setPenCursor(null);
   }
+
+  const finishPen = useCallback(
+    (closed: boolean) => {
+      if (penPoints.length < 2) {
+        cancelTool();
+        return;
+      }
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      for (const p of penPoints) {
+        for (const [px, py] of [
+          [p.x, p.y],
+          [p.c1x ?? p.x, p.c1y ?? p.y],
+          [p.c2x ?? p.x, p.c2y ?? p.y],
+        ]) {
+          minX = Math.min(minX, px);
+          minY = Math.min(minY, py);
+          maxX = Math.max(maxX, px);
+          maxY = Math.max(maxY, py);
+        }
+      }
+      const local = penPoints.map((p) => ({
+        x: p.x - minX,
+        y: p.y - minY,
+        c1x: p.c1x != null ? p.c1x - minX : undefined,
+        c1y: p.c1y != null ? p.c1y - minY : undefined,
+        c2x: p.c2x != null ? p.c2x - minX : undefined,
+        c2y: p.c2y != null ? p.c2y - minY : undefined,
+      }));
+      const w = Math.max(1, maxX - minX);
+      const h = Math.max(1, maxY - minY);
+      const obj: CanvasObject = {
+        id: newId(),
+        type: "path",
+        x: minX,
+        y: minY,
+        w,
+        h,
+        d: pathFromPoints(local, closed),
+        baseW: w,
+        baseH: h,
+        closed,
+        fill: closed ? "#134e4822" : "none",
+        stroke: "#134e48",
+        strokeWidth: 2,
+      };
+      onChange([...objects, obj]);
+      onSelect(obj.id);
+      setPenPoints([]);
+      setPenDrag(null);
+      setPenCursor(null);
+      setTool("select");
+    },
+    [penPoints, objects, onChange, onSelect],
+  );
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        cancelTool();
+      } else if (e.key === "Enter" && tool === "pen") {
+        e.preventDefault();
+        finishPen(false);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [tool, finishPen]);
 
   function startDrag(e: React.PointerEvent, obj: CanvasObject) {
+    if (tool !== "select") return;
     e.preventDefault();
-    setSelectedId(obj.id);
+    e.stopPropagation();
+    onSelect(obj.id);
     setEditingId(null);
     setDrag({ id: obj.id, startX: e.clientX, startY: e.clientY, origX: obj.x, origY: obj.y });
-    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    capturePointer(e.currentTarget as Element, e.pointerId);
   }
 
   function moveDrag(e: React.PointerEvent) {
     if (!drag) return;
     const obj = objects.find((o) => o.id === drag.id);
     if (!obj) return;
-    const nx = drag.origX + (e.clientX - drag.startX);
-    const ny = drag.origY + (e.clientY - drag.startY);
+    const nx = drag.origX + (e.clientX - drag.startX) / scale;
+    const ny = drag.origY + (e.clientY - drag.startY) / scale;
     const result = computeGuides(
       { ...obj, x: nx, y: ny },
       objects.filter((o) => o.id !== drag.id),
@@ -228,15 +425,15 @@ export function CanvasEditor({
   function startResize(e: React.PointerEvent, obj: CanvasObject) {
     e.preventDefault();
     e.stopPropagation();
-    setSelectedId(obj.id);
+    onSelect(obj.id);
     setResize({ id: obj.id, startX: e.clientX, startY: e.clientY, origW: obj.w, origH: obj.h });
-    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    capturePointer(e.currentTarget as Element, e.pointerId);
   }
 
   function moveResize(e: React.PointerEvent) {
     if (!resize) return;
-    const nw = Math.max(24, resize.origW + (e.clientX - resize.startX));
-    const nh = Math.max(24, resize.origH + (e.clientY - resize.startY));
+    const nw = Math.max(24, resize.origW + (e.clientX - resize.startX) / scale);
+    const nh = Math.max(24, resize.origH + (e.clientY - resize.startY) / scale);
     update(resize.id, { w: nw, h: nh });
   }
 
@@ -244,34 +441,134 @@ export function CanvasEditor({
     setResize(null);
   }
 
-  function toggleBold() {
-    if (selected) update(selected.id, { bold: !selected.bold });
+  function canvasPointerDown(e: React.PointerEvent) {
+    if (tool === "select") {
+      onSelect(null);
+      return;
+    }
+    if (tool === "pen") {
+      const p = toCanvas(e);
+      if (penPoints.length >= 2) {
+        const first = penPoints[0];
+        const dist = Math.hypot(p.x - first.x, p.y - first.y);
+        if (dist < 10 / scale) {
+          finishPen(true);
+          return;
+        }
+      }
+      const index = penPoints.length;
+      setPenPoints((pts) => [...pts, { x: p.x, y: p.y }]);
+      setPenDrag({ index, startX: p.x, startY: p.y });
+      setPenCursor(p);
+      capturePointer(e.currentTarget as Element, e.pointerId);
+      return;
+    }
+    const p = toCanvas(e);
+    setCreating({ x: p.x, y: p.y, w: 0, h: 0 });
+    capturePointer(e.currentTarget as Element, e.pointerId);
   }
 
-  function cycleAlign() {
-    if (!selected) return;
-    const order: Array<"left" | "center" | "right"> = ["left", "center", "right"];
-    const next = order[(order.indexOf(selected.align ?? "left") + 1) % order.length];
-    update(selected.id, { align: next });
+  function canvasPointerMove(e: React.PointerEvent) {
+    if (tool === "pen") {
+      const p = toCanvas(e);
+      setPenCursor(p);
+      if (penDrag) {
+        const dx = p.x - penDrag.startX;
+        const dy = p.y - penDrag.startY;
+        setPenPoints((pts) =>
+          pts.map((pt, i) =>
+            i === penDrag.index
+              ? {
+                  ...pt,
+                  c2x: penDrag.startX + dx,
+                  c2y: penDrag.startY + dy,
+                  c1x: penDrag.startX - dx,
+                  c1y: penDrag.startY - dy,
+                }
+              : pt,
+          ),
+        );
+      }
+      return;
+    }
+    if (creating) {
+      const p = toCanvas(e);
+      setCreating((c) => (c ? { ...c, w: p.x - c.x, h: p.y - c.y } : c));
+    }
   }
 
-  function moveLayer(delta: number) {
-    if (!selectedId) return;
-    const i = objects.findIndex((o) => o.id === selectedId);
-    const j = i + delta;
-    if (i < 0 || j < 0 || j >= objects.length) return;
-    const next = [...objects];
-    [next[i], next[j]] = [next[j], next[i]];
-    onChange(next);
+  function canvasPointerUp() {
+    if (tool === "pen") {
+      setPenDrag(null);
+      return;
+    }
+    if (creating) finishCreate();
   }
+
+  const penPreview =
+    penPoints.length > 0
+      ? pathFromPoints(penPoints, false) +
+        (penCursor && !penDrag ? ` L ${round(penCursor.x)} ${round(penCursor.y)}` : "")
+      : "";
 
   return (
-    <div className="space-y-3">
+    <div className="flex h-full min-h-0 flex-col gap-3">
       {/* barra de herramientas */}
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={addText} className="rounded-lg border border-stone-300 px-2.5 py-1 text-xs font-medium hover:bg-stone-100">
-          + Texto
+        <button
+          type="button"
+          onClick={() => setTool("text")}
+          className={`rounded-lg border px-2.5 py-1 text-xs font-medium ${
+            tool === "text" ? "border-brand-800 bg-brand-800 text-white" : "border-stone-300 hover:bg-stone-100"
+          }`}
+          title="Texto: clic o arrastrá en el lienzo"
+        >
+          T Texto
         </button>
+
+        <div
+          className={`flex items-center gap-0.5 rounded-lg border p-0.5 ${
+            tool === "shape" ? "border-brand-800" : "border-stone-300"
+          }`}
+        >
+          <span className="px-1 text-[10px] font-semibold uppercase text-stone-400">Forma</span>
+          {(
+            [
+              ["rect", "▭", "Rectángulo"],
+              ["ellipse", "◯", "Elipse"],
+              ["line", "╱", "Línea"],
+            ] as Array<[ShapeKind, string, string]>
+          ).map(([kind, icon, title]) => (
+            <button
+              key={kind}
+              type="button"
+              title={title}
+              onClick={() => {
+                setShapeKind(kind);
+                setTool("shape");
+              }}
+              className={`rounded px-1.5 py-0.5 text-xs ${
+                tool === "shape" && shapeKind === kind
+                  ? "bg-brand-800 text-white"
+                  : "text-stone-600 hover:bg-stone-100"
+              }`}
+            >
+              {icon}
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setTool("pen")}
+          className={`rounded-lg border px-2.5 py-1 text-xs font-medium ${
+            tool === "pen" ? "border-brand-800 bg-brand-800 text-white" : "border-stone-300 hover:bg-stone-100"
+          }`}
+          title="Pluma: dibujá un trazo"
+        >
+          ✒ Pluma
+        </button>
+
         <button
           type="button"
           onClick={() => fileRef.current?.click()}
@@ -317,231 +614,319 @@ export function CanvasEditor({
           + Reserva
         </button>
 
-        {selected?.type === "text" && (
-          <>
-            <label className="flex items-center gap-1 text-xs text-stone-600">
-              Tamaño
-              <input
-                type="range"
-                min={10}
-                max={96}
-                value={selected.fontSize ?? 28}
-                onChange={(e) => update(selected.id, { fontSize: Number(e.target.value) })}
-                className="w-24"
-              />
-              <span className="tabular-nums">{selected.fontSize ?? 28}px</span>
-            </label>
-            <label className="flex items-center gap-1 text-xs text-stone-600">
-              Color
-              <input
-                type="color"
-                value={selected.color ?? "#22302c"}
-                onChange={(e) => update(selected.id, { color: e.target.value })}
-                className="h-6 w-8 cursor-pointer rounded border border-stone-300"
-              />
-            </label>
-            <button type="button" onClick={toggleBold} className={`rounded border px-2 py-0.5 text-xs ${selected.bold ? "border-brand-800 bg-brand-800 text-white" : "border-stone-300"}`}>
-              N
-            </button>
-            <button type="button" onClick={cycleAlign} className="rounded border border-stone-300 px-2 py-0.5 text-xs">
-              Alinear: {selected.align ?? "izq"}
-            </button>
-          </>
-        )}
-
-        {selected && (
-          <>
-            <button type="button" onClick={() => moveLayer(1)} title="Traer adelante" className="rounded border border-stone-300 px-2 py-0.5 text-xs hover:bg-stone-100">▲</button>
-            <button type="button" onClick={() => moveLayer(-1)} title="Enviar atrás" className="rounded border border-stone-300 px-2 py-0.5 text-xs hover:bg-stone-100">▼</button>
-          </>
-        )}
-
         <button
           type="button"
           onClick={() => setSnapGrid((v) => !v)}
           title="Ajustar a la rejilla (20px)"
-          className={`rounded border px-2 py-0.5 text-xs ${snapGrid ? "border-brand-800 bg-brand-800 text-white" : "border-stone-300 text-stone-600 hover:bg-stone-100"}`}
+          className={`rounded border px-2 py-0.5 text-xs ${
+            snapGrid ? "border-brand-800 bg-brand-800 text-white" : "border-stone-300 text-stone-600 hover:bg-stone-100"
+          }`}
         >
           Rejilla
         </button>
 
-        <button type="button" onClick={removeSelected} disabled={!selected} className="ml-auto rounded border border-red-300 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-40">
-          Eliminar
-        </button>
+        <div className="flex items-center gap-1 border-l border-stone-200 pl-2">
+          <button type="button" onClick={() => zoomBy(1 / 1.2)} className="rounded border border-stone-300 px-1.5 text-xs hover:bg-stone-100" title="Alejar">−</button>
+          <span className="w-10 text-center text-xs tabular-nums">{Math.round(scale * 100)}%</span>
+          <button type="button" onClick={() => zoomBy(1.2)} className="rounded border border-stone-300 px-1.5 text-xs hover:bg-stone-100" title="Acercar">+</button>
+          <button type="button" onClick={fitWidth} className="rounded border border-stone-300 px-2 py-0.5 text-xs hover:bg-stone-100" title="Ajustar al ancho disponible">Ancho</button>
+          <button type="button" onClick={fitAll} className="rounded border border-stone-300 px-2 py-0.5 text-xs hover:bg-stone-100" title="Ver todo el lienzo">Todo</button>
+        </div>
       </div>
 
-      {/* lienzo con reglas */}
-      <div className="overflow-auto rounded-xl border border-stone-300 bg-stone-100">
-        <div style={{ position: "relative", width: width + RULER, height: height + RULER }}>
-          {/* regla superior */}
-          <div
-            className="absolute bg-stone-200 text-stone-500"
-            style={{ top: 0, left: RULER, width, height: RULER, fontSize: 9 }}
-          >
-            {Array.from({ length: Math.floor(width / 50) + 1 }, (_, i) => i * 50).map((p) => (
-              <span key={p} style={{ position: "absolute", left: p, top: 0 }}>
-                <span style={{ position: "absolute", left: 0, top: 0, width: 1, height: p % 100 === 0 ? RULER : RULER / 2, background: "#a8a29e" }} />
-                {p % 100 === 0 && <span style={{ position: "absolute", left: 3, top: 10 }}>{p}</span>}
-              </span>
-            ))}
-          </div>
-          {/* regla izquierda */}
-          <div
-            className="absolute bg-stone-200 text-stone-500"
-            style={{ top: RULER, left: 0, width: RULER, height, fontSize: 9 }}
-          >
-            {Array.from({ length: Math.floor(height / 50) + 1 }, (_, i) => i * 50).map((p) => (
-              <span key={p} style={{ position: "absolute", top: p, left: 0 }}>
-                <span style={{ position: "absolute", top: 0, left: 0, height: 1, width: p % 100 === 0 ? RULER : RULER / 2, background: "#a8a29e" }} />
-                {p % 100 === 0 && <span style={{ position: "absolute", top: 3, left: 3, transform: "rotate(-90deg)", transformOrigin: "left top" }}>{p}</span>}
-              </span>
-            ))}
-          </div>
+      {tool !== "select" && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-900">
+          {tool === "text" && <span>Hacé clic o arrastrá en el lienzo para ubicar la caja de texto.</span>}
+          {tool === "shape" && <span>Hacé clic o arrastrá en el lienzo para dibujar la forma.</span>}
+          {tool === "pen" && (
+            <span>Clic para agregar puntos; arrastrá desde un punto para curvar. Enter termina, Esc cancela.</span>
+          )}
+          {tool === "pen" && penPoints.length >= 2 && (
+            <button
+              type="button"
+              onClick={() => finishPen(false)}
+              className="rounded bg-brand-800 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-brand-700"
+            >
+              Terminar trazo
+            </button>
+          )}
+          <button type="button" onClick={cancelTool} className="ml-auto rounded border border-amber-300 px-2 py-0.5 text-[11px] hover:bg-amber-100">
+            Cancelar
+          </button>
+        </div>
+      )}
 
-          {/* área del lienzo */}
-          <div
-            style={{
-              position: "absolute",
-              top: RULER,
-              left: RULER,
-              width,
-              height,
-              backgroundColor: background,
-              backgroundImage: "radial-gradient(circle, #00000010 1px, transparent 1px)",
-              backgroundSize: "20px 20px",
-            }}
-          >
-            {objects.map((obj) => (
-              <div
-                key={obj.id}
-                onPointerDown={(e) => startDrag(e, obj)}
-                onPointerMove={moveDrag}
-                onPointerUp={endDrag}
-                onDoubleClick={() => obj.type === "text" && setEditingId(obj.id)}
-                style={{
-                  position: "absolute",
-                  left: obj.x,
-                  top: obj.y,
-                  width: obj.w,
-                  height: obj.h,
-                  cursor: "move",
-                  outline: selectedId === obj.id ? "2px solid #b98a2e" : "1px solid transparent",
-                  boxShadow: selectedId === obj.id ? "0 0 0 1px #fff inset" : undefined,
-                }}
-              >
-                {obj.type === "text" ? (
-                  editingId === obj.id ? (
-                    <textarea
-                      autoFocus
-                      value={obj.text ?? ""}
-                      onChange={(e) => update(obj.id, { text: e.target.value })}
-                      onBlur={() => setEditingId(null)}
-                      style={{
-                        width: "100%",
-                        height: "100%",
-                        background: "transparent",
-                        color: obj.color,
-                        fontSize: obj.fontSize,
-                        fontWeight: obj.bold ? 700 : 400,
-                        textAlign: obj.align,
-                        border: "none",
-                        outline: "1px dashed #b98a2e",
-                        resize: "none",
-                        lineHeight: 1.2,
-                        padding: 0,
-                        touchAction: "none",
-                      }}
-                    />
-                  ) : (
+      {/* lienzo con reglas */}
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto rounded-xl border border-stone-300 bg-stone-100">
+        <div style={{ width: (width + RULER) * scale, height: (height + RULER) * scale }}>
+          <div style={{ position: "relative", width: width + RULER, height: height + RULER, transform: `scale(${scale})`, transformOrigin: "top left" }}>
+            {/* regla superior */}
+            <div className="absolute bg-stone-200 text-stone-500" style={{ top: 0, left: RULER, width, height: RULER, fontSize: 9 }}>
+              {Array.from({ length: Math.floor(width / 50) + 1 }, (_, i) => i * 50).map((p) => (
+                <span key={p} style={{ position: "absolute", left: p, top: 0 }}>
+                  <span style={{ position: "absolute", left: 0, top: 0, width: 1, height: p % 100 === 0 ? RULER : RULER / 2, background: "#a8a29e" }} />
+                  {p % 100 === 0 && <span style={{ position: "absolute", left: 3, top: 10 }}>{p}</span>}
+                </span>
+              ))}
+            </div>
+            {/* regla izquierda */}
+            <div className="absolute bg-stone-200 text-stone-500" style={{ top: RULER, left: 0, width: RULER, height, fontSize: 9 }}>
+              {Array.from({ length: Math.floor(height / 50) + 1 }, (_, i) => i * 50).map((p) => (
+                <span key={p} style={{ position: "absolute", top: p, left: 0 }}>
+                  <span style={{ position: "absolute", top: 0, left: 0, height: 1, width: p % 100 === 0 ? RULER : RULER / 2, background: "#a8a29e" }} />
+                  {p % 100 === 0 && <span style={{ position: "absolute", top: 3, left: 3, transform: "rotate(-90deg)", transformOrigin: "left top" }}>{p}</span>}
+                </span>
+              ))}
+            </div>
+
+            {/* área del lienzo */}
+            <div
+              ref={canvasRef}
+              onPointerDown={canvasPointerDown}
+              onPointerMove={canvasPointerMove}
+              onPointerUp={canvasPointerUp}
+              style={{
+                position: "absolute",
+                top: RULER,
+                left: RULER,
+                width,
+                height,
+                backgroundColor: background,
+                backgroundImage: "radial-gradient(circle, #00000010 1px, transparent 1px)",
+                backgroundSize: "20px 20px",
+                cursor: tool === "select" ? "default" : "crosshair",
+                touchAction: "none",
+              }}
+            >
+              {objects.map((obj) => (
+                <div
+                  key={obj.id}
+                  onPointerDown={(e) => startDrag(e, obj)}
+                  onPointerMove={moveDrag}
+                  onPointerUp={endDrag}
+                  onDoubleClick={() => obj.type === "text" && setEditingId(obj.id)}
+                  style={{
+                    position: "absolute",
+                    left: obj.x,
+                    top: obj.y,
+                    width: obj.w,
+                    height: obj.h,
+                    cursor: tool === "select" ? "move" : "crosshair",
+                    pointerEvents: tool === "select" ? "auto" : "none",
+                    outline: selectedId === obj.id ? "2px solid #b98a2e" : "1px solid transparent",
+                    boxShadow: selectedId === obj.id ? "0 0 0 1px #fff inset" : undefined,
+                    userSelect: "none",
+                  }}
+                >
+                  {obj.type === "text" ? (
+                    editingId === obj.id ? (
+                      <textarea
+                        autoFocus
+                        value={obj.text ?? ""}
+                        onChange={(e) => update(obj.id, { text: e.target.value })}
+                        onBlur={() => setEditingId(null)}
+                        style={{
+                          width: "100%",
+                          height: "100%",
+                          background: "transparent",
+                          color: obj.color,
+                          fontSize: obj.fontSize,
+                          fontFamily: obj.fontFamily,
+                          fontWeight: obj.bold ? 700 : 400,
+                          textAlign: obj.align,
+                          border: "none",
+                          outline: "1px dashed #b98a2e",
+                          resize: "none",
+                          lineHeight: 1.2,
+                          padding: 0,
+                          touchAction: "none",
+                        }}
+                      />
+                    ) : (
+                      <div
+                        style={{
+                          width: "100%",
+                          height: "100%",
+                          display: "flex",
+                          alignItems: "center",
+                          color: obj.color,
+                          fontSize: obj.fontSize,
+                          fontFamily: obj.fontFamily,
+                          fontWeight: obj.bold ? 700 : 400,
+                          textAlign: obj.align,
+                          justifyContent:
+                            obj.align === "center" ? "center" : obj.align === "right" ? "flex-end" : "flex-start",
+                          lineHeight: 1.2,
+                          whiteSpace: "pre-wrap",
+                          overflow: "hidden",
+                          pointerEvents: "none",
+                        }}
+                      >
+                        {obj.text || " "}
+                      </div>
+                    )
+                  ) : obj.type === "booking" ? (
                     <div
                       style={{
                         width: "100%",
                         height: "100%",
                         display: "flex",
                         alignItems: "center",
-                        color: obj.color,
-                        fontSize: obj.fontSize,
-                        fontWeight: obj.bold ? 700 : 400,
-                        textAlign: obj.align,
-                        justifyContent:
-                          obj.align === "center" ? "center" : obj.align === "right" ? "flex-end" : "flex-start",
-                        lineHeight: 1.2,
-                        whiteSpace: "pre-wrap",
-                        overflow: "hidden",
+                        justifyContent: "center",
+                        flexDirection: "column",
+                        gap: 4,
+                        border: "1px dashed #b98a2e",
+                        borderRadius: 8,
+                        background: "rgba(185,138,46,0.08)",
+                        color: "#9c7226",
+                        fontSize: 14,
+                        fontWeight: 600,
                         pointerEvents: "none",
                       }}
                     >
-                      {obj.text || " "}
+                      <span>🛏️ Reservas</span>
+                      <span style={{ fontSize: 11, fontWeight: 400 }}>disponibilidad y reserva</span>
                     </div>
-                  )
-                ) : obj.type === "booking" ? (
-                  <div
-                    style={{
-                      width: "100%",
-                      height: "100%",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      flexDirection: "column",
-                      gap: 4,
-                      border: "1px dashed #b98a2e",
-                      borderRadius: 8,
-                      background: "rgba(185,138,46,0.08)",
-                      color: "#9c7226",
-                      fontSize: 14,
-                      fontWeight: 600,
-                      pointerEvents: "none",
-                    }}
-                  >
-                    <span>🛏️ Reservas</span>
-                    <span style={{ fontSize: 11, fontWeight: 400 }}>disponibilidad y reserva</span>
-                  </div>
-                ) : obj.url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={obj.url}
-                    alt={obj.alt ?? ""}
-                    draggable={false}
-                    style={{ width: "100%", height: "100%", objectFit: "cover", pointerEvents: "none" }}
-                  />
-                ) : null}
+                  ) : obj.type === "shape" ? (
+                    obj.shape === "line" ? (
+                      <svg
+                        width="100%"
+                        height="100%"
+                        preserveAspectRatio="none"
+                        style={{ display: "block", overflow: "visible", pointerEvents: "none" }}
+                      >
+                        <line
+                          x1="0"
+                          y1="50%"
+                          x2="100%"
+                          y2="50%"
+                          stroke={obj.stroke ?? "#134e48"}
+                          strokeWidth={obj.strokeWidth ?? 3}
+                          vectorEffect="non-scaling-stroke"
+                        />
+                      </svg>
+                    ) : (
+                      <div
+                        style={{
+                          width: "100%",
+                          height: "100%",
+                          background: obj.fill && obj.fill !== "none" ? obj.fill : "transparent",
+                          border: obj.stroke && obj.stroke !== "none" ? `${obj.strokeWidth ?? 1}px solid ${obj.stroke}` : "none",
+                          borderRadius: obj.shape === "ellipse" ? "50%" : (obj.radius ?? 0),
+                          boxSizing: "border-box",
+                          pointerEvents: "none",
+                        }}
+                      />
+                    )
+                  ) : obj.type === "path" ? (
+                    <svg
+                      width="100%"
+                      height="100%"
+                      viewBox={`0 0 ${obj.baseW ?? obj.w} ${obj.baseH ?? obj.h}`}
+                      preserveAspectRatio="none"
+                      style={{ display: "block", overflow: "visible", pointerEvents: "none" }}
+                    >
+                      <path
+                        d={obj.d ?? ""}
+                        fill={obj.fill && obj.fill !== "none" ? obj.fill : "none"}
+                        stroke={obj.stroke && obj.stroke !== "none" ? obj.stroke : "none"}
+                        strokeWidth={obj.strokeWidth ?? 2}
+                        strokeLinejoin="round"
+                        strokeLinecap="round"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    </svg>
+                  ) : obj.url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={obj.url}
+                      alt={obj.alt ?? ""}
+                      draggable={false}
+                      style={{ width: "100%", height: "100%", objectFit: "cover", pointerEvents: "none" }}
+                    />
+                  ) : null}
 
-                {selectedId === obj.id && (
-                  <div
-                    onPointerDown={(e) => startResize(e, obj)}
-                    onPointerMove={moveResize}
-                    onPointerUp={endResize}
-                    style={{
-                      position: "absolute",
-                      right: -5,
-                      bottom: -5,
-                      width: 12,
-                      height: 12,
-                      background: "#fff",
-                      border: "1px solid #b98a2e",
-                      borderRadius: 2,
-                      cursor: "nwse-resize",
-                      zIndex: 5,
-                    }}
-                  />
-                )}
-              </div>
-            ))}
+                  {selectedId === obj.id && (
+                    <div
+                      onPointerDown={(e) => startResize(e, obj)}
+                      onPointerMove={moveResize}
+                      onPointerUp={endResize}
+                      style={{
+                        position: "absolute",
+                        right: -5,
+                        bottom: -5,
+                        width: 12,
+                        height: 12,
+                        background: "#fff",
+                        border: "1px solid #b98a2e",
+                        borderRadius: 2,
+                        cursor: "nwse-resize",
+                        zIndex: 5,
+                      }}
+                    />
+                  )}
+                </div>
+              ))}
 
-            {/* guías de alineación */}
-            {guides.map((g, i) =>
-              g.axis === "x" ? (
+              {/* vista previa al crear (arrastre) */}
+              {creating && (
                 <div
-                  key={`x-${i}`}
-                  style={{ position: "absolute", left: g.pos, top: 0, width: 1, height: "100%", background: "#e11d48", pointerEvents: "none", zIndex: 10 }}
+                  style={{
+                    position: "absolute",
+                    left: Math.min(creating.x, creating.x + creating.w),
+                    top: Math.min(creating.y, creating.y + creating.h),
+                    width: Math.abs(creating.w),
+                    height: Math.abs(creating.h),
+                    border: "1px dashed #134e48",
+                    background: "rgba(19,78,72,0.08)",
+                    pointerEvents: "none",
+                  }}
                 />
-              ) : (
-                <div
-                  key={`y-${i}`}
-                  style={{ position: "absolute", top: g.pos, left: 0, height: 1, width: "100%", background: "#e11d48", pointerEvents: "none", zIndex: 10 }}
-                />
-              ),
-            )}
+              )}
+
+              {/* vista previa de la pluma */}
+              {tool === "pen" && penPoints.length > 0 && (
+                <svg
+                  width={width}
+                  height={height}
+                  style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "visible" }}
+                >
+                  <path
+                    d={penPreview}
+                    fill="none"
+                    stroke="#e11d48"
+                    strokeWidth={1.5 / scale}
+                    strokeDasharray={`${4 / scale} ${3 / scale}`}
+                  />
+                  {penPoints.map((p, i) => (
+                    <circle
+                      key={i}
+                      cx={p.x}
+                      cy={p.y}
+                      r={3 / scale}
+                      fill="#fff"
+                      stroke="#e11d48"
+                      strokeWidth={1.5 / scale}
+                    />
+                  ))}
+                </svg>
+              )}
+
+              {/* guías de alineación */}
+              {guides.map((g, i) =>
+                g.axis === "x" ? (
+                  <div
+                    key={`x-${i}`}
+                    style={{ position: "absolute", left: g.pos, top: 0, width: 1, height: "100%", background: "#e11d48", pointerEvents: "none", zIndex: 10 }}
+                  />
+                ) : (
+                  <div
+                    key={`y-${i}`}
+                    style={{ position: "absolute", top: g.pos, left: 0, height: 1, width: "100%", background: "#e11d48", pointerEvents: "none", zIndex: 10 }}
+                  />
+                ),
+              )}
+            </div>
           </div>
         </div>
       </div>

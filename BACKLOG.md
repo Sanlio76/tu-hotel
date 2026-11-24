@@ -145,6 +145,29 @@ Tareas: 7.1 funciones SQL · 7.2 pantalla + export · 7.3 iCal · 7.4 QR · 7.5 
 | 7.4 | QR de check-in por reserva | P1 | Generar y mostrar el QR | **Hecho y verificado** |
 | 7.5 | Verificación de aceptación | P0 | `verify:staging` ampliado en verde | **Hecho: 42/42 comprobaciones** |
 
+## Editor del sitio · lienzo único (posterior a la Etapa 7)
+
+Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detalle en
+`WORKLOG_AI.md` (21/11/2026 y 23/11/2026).
+
+| # | Tarea | Prio | Criterio de cierre | Estado |
+|---|---|---|---|---|
+| E.1 | Lienzo único con texto, imagen y widget de reserva | P0 | Mover, redimensionar, ordenar y publicar | **Hecho y verificado** |
+| E.2 | Zoom, 4 plantillas y panel de propiedades estilo Figma | P0 | Plantillas aplicables; X/Y/ancho/alto; tipografía | **Hecho y verificado** |
+| E.3 | Alinear al lienzo con íconos estilo Illustrator | P1 | 6 alineaciones aplican al objeto seleccionado | **Hecho y verificado** |
+| E.4 | Tipografía por objeto (fuentes del sistema) | P1 | Cambiar fuente se ve en editor y web pública | **Hecho y verificado** |
+| E.5 | Crear objetos colocándolos con clic/arrastre | P1 | El objeto nace donde se hace clic o se arrastra | **Hecho y verificado** |
+| E.6 | Formas (rectángulo, elipse, línea) y cajas de texto | P1 | Crear, mover, redimensionar y editar relleno/borde | **Hecho y verificado** |
+| E.7 | Pluma / trazo bézier | P1 | Crear trazo con curvas, cerrar, terminar y estilizar | **Hecho** |
+| E.8 | Editar nodos de un trazo existente | P2 | Mover, agregar y quitar anclas | **Pendiente** |
+
+Correcciones pendientes del editor (detectadas, sin autorización para tocar aún):
+
+| # | Hallazgo | Impacto |
+|---|---|---|
+| E.9 | "Publicar cambios" publica el borrador guardado, no el estado en pantalla | Hay que guardar antes de publicar |
+| E.10 | Aviso de desarrollo `Date.now()` al prerenderizar el layout | Ruido en consola; no rompe la página |
+
 ## Etapas posteriores
 
 8 · Piloto y producción · Transversal · Channel Manager y agenda turística (sujetos a autorización y
