@@ -160,6 +160,7 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.6 | Formas (rectángulo, elipse, línea) y cajas de texto | P1 | Crear, mover, redimensionar y editar relleno/borde | **Hecho y verificado** |
 | E.7 | Pluma / trazo bézier | P1 | Crear trazo con curvas, cerrar, terminar y estilizar | **Hecho** |
 | E.8 | Editar nodos de un trazo existente | P2 | Mover, agregar y quitar anclas | **Hecho y verificado** |
+| E.11 | Guías manuales arrastrando desde las reglas | P2 | Crear guías, ajustar objetos a ellas y quitarlas | **Hecho y verificado** |
 
 Correcciones del editor:
 
@@ -167,6 +168,7 @@ Correcciones del editor:
 |---|---|---|
 | E.9 | "Publicar cambios" publica el borrador guardado, no el estado en pantalla | **Corregido y verificado en vivo** (prueba reversible) |
 | E.10 | Aviso `Date.now()` al prerenderizar el layout | **Corregido**: `connection()` en `getSession()`; sin avisos en `/website` y `/calendar` |
+| E.12 | Las guías inteligentes no ajustaban nunca (`Math.abs(diff) < Math.abs(bestDx)` con `bestDx = 0`) | **Corregido y verificado**: ahora ajusta a otros objetos, al centro y a las guías manuales |
 
 ## Etapas posteriores
 

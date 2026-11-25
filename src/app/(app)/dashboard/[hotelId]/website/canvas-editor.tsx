@@ -77,6 +77,7 @@ function computeGuides(
   others: CanvasObject[],
   width: number,
   height: number,
+  extra: { xs: number[]; ys: number[] } = { xs: [], ys: [] },
 ): { guides: Guide[]; x: number; y: number } {
   const d = {
     left: dragged.x,
@@ -86,66 +87,59 @@ function computeGuides(
     centerY: dragged.y + dragged.h / 2,
     bottom: dragged.y + dragged.h,
   };
-  const guides: Guide[] = [];
-  let x = dragged.x;
-  let y = dragged.y;
-
-  const targets: { left: number; centerX: number; right: number; top: number; centerY: number; bottom: number }[] =
-    others.map((o) => ({
-      left: o.x,
-      centerX: o.x + o.w / 2,
-      right: o.x + o.w,
-      top: o.y,
-      centerY: o.y + o.h / 2,
-      bottom: o.y + o.h,
-    }));
-  targets.push({
-    left: width / 2,
-    centerX: width / 2,
-    right: width / 2,
-    top: height / 2,
-    centerY: height / 2,
-    bottom: height / 2,
-  });
-
   let bestDx = 0;
+  let bestDxDist = SNAP;
   let bestDy = 0;
+  let bestDyDist = SNAP;
+  let guideX: number | null = null;
+  let guideY: number | null = null;
 
-  for (const t of targets) {
-    const xChecks: Array<[number, number]> = [
-      [d.left, t.left],
-      [d.centerX, t.centerX],
-      [d.right, t.right],
-    ];
-    for (const [dv, tv] of xChecks) {
-      const diff = tv - dv;
-      if (Math.abs(diff) < SNAP && Math.abs(diff) < Math.abs(bestDx)) {
+  function checkX(candidate: number) {
+    for (const dv of [d.left, d.centerX, d.right]) {
+      const diff = candidate - dv;
+      const dist = Math.abs(diff);
+      if (dist < bestDxDist) {
+        bestDxDist = dist;
         bestDx = diff;
-        guides.push({ axis: "x", pos: tv });
-      }
-    }
-    const yChecks: Array<[number, number]> = [
-      [d.top, t.top],
-      [d.centerY, t.centerY],
-      [d.bottom, t.bottom],
-    ];
-    for (const [dv, tv] of yChecks) {
-      const diff = tv - dv;
-      if (Math.abs(diff) < SNAP && Math.abs(diff) < Math.abs(bestDy)) {
-        bestDy = diff;
-        guides.push({ axis: "y", pos: tv });
+        guideX = candidate;
       }
     }
   }
 
-  if (bestDx !== 0) x += bestDx;
-  if (bestDy !== 0) y += bestDy;
+  function checkY(candidate: number) {
+    for (const dv of [d.top, d.centerY, d.bottom]) {
+      const diff = candidate - dv;
+      const dist = Math.abs(diff);
+      if (dist < bestDyDist) {
+        bestDyDist = dist;
+        bestDy = diff;
+        guideY = candidate;
+      }
+    }
+  }
 
-  const unique = guides.filter(
-    (g, i) => guides.findIndex((h) => h.axis === g.axis && h.pos === g.pos) === i,
-  );
+  for (const o of others) {
+    checkX(o.x);
+    checkX(o.x + o.w / 2);
+    checkX(o.x + o.w);
+    checkY(o.y);
+    checkY(o.y + o.h / 2);
+    checkY(o.y + o.h);
+  }
 
-  return { guides: unique, x, y };
+  // centro del lienzo
+  checkX(width / 2);
+  checkY(height / 2);
+
+  // guías manuales (arrastradas desde las reglas)
+  for (const gx of extra.xs) checkX(gx);
+  for (const gy of extra.ys) checkY(gy);
+
+  const guides: Guide[] = [];
+  if (guideX !== null) guides.push({ axis: "x", pos: guideX });
+  if (guideY !== null) guides.push({ axis: "y", pos: guideY });
+
+  return { guides, x: dragged.x + bestDx, y: dragged.y + bestDy };
 }
 
 export function CanvasEditor({
@@ -199,6 +193,10 @@ export function CanvasEditor({
     start: { x: number; y: number };
     orig: PathPoint;
   } | null>(null);
+  const [guidesV, setGuidesV] = useState<number[]>([]);
+  const [guidesH, setGuidesH] = useState<number[]>([]);
+  const [draftGuide, setDraftGuide] = useState<{ axis: "x" | "y"; pos: number } | null>(null);
+  const guideAxisRef = useRef<"x" | "y" | null>(null);
 
   const fileRef = useRef<HTMLInputElement>(null);
   const svgRef = useRef<HTMLInputElement>(null);
@@ -445,6 +443,7 @@ export function CanvasEditor({
       objects.filter((o) => o.id !== drag.id),
       width,
       height,
+      { xs: guidesV, ys: guidesH },
     );
     setGuides(result.guides);
     let fx = result.x;
@@ -484,6 +483,35 @@ export function CanvasEditor({
     setNodeEditId(null);
     setSelectedNode(null);
     setDragNode(null);
+  }
+
+  function startGuide(e: React.PointerEvent, axis: "x" | "y") {
+    e.preventDefault();
+    e.stopPropagation();
+    guideAxisRef.current = axis;
+    const p = toCanvas(e);
+    setDraftGuide({ axis, pos: axis === "x" ? p.x : p.y });
+    capturePointer(e.currentTarget as Element, e.pointerId);
+  }
+
+  function moveGuide(e: React.PointerEvent) {
+    const axis = guideAxisRef.current;
+    if (!axis) return;
+    const p = toCanvas(e);
+    setDraftGuide({ axis, pos: axis === "x" ? p.x : p.y });
+  }
+
+  function endGuide(e: React.PointerEvent) {
+    const axis = guideAxisRef.current;
+    if (!axis) return;
+    guideAxisRef.current = null;
+    setDraftGuide(null);
+    const p = toCanvas(e);
+    const pos = Math.round(axis === "x" ? p.x : p.y);
+    const max = axis === "x" ? width : height;
+    if (pos < 0 || pos > max) return;
+    if (axis === "x") setGuidesV((g) => [...g, pos]);
+    else setGuidesH((g) => [...g, pos]);
   }
 
   function applyPathPoints(obj: CanvasObject, pts: PathPoint[]) {
@@ -760,6 +788,20 @@ export function CanvasEditor({
           Rejilla
         </button>
 
+        {(guidesV.length > 0 || guidesH.length > 0) && (
+          <button
+            type="button"
+            onClick={() => {
+              setGuidesV([]);
+              setGuidesH([]);
+            }}
+            className="rounded border border-sky-300 bg-sky-50 px-2 py-0.5 text-xs text-sky-800 hover:bg-sky-100"
+            title="Quitar todas las guías manuales"
+          >
+            Guías ({guidesV.length + guidesH.length}) ✕
+          </button>
+        )}
+
         <div className="flex items-center gap-1 border-l border-stone-200 pl-2">
           <button type="button" onClick={() => zoomBy(1 / 1.2)} className="rounded border border-stone-300 px-1.5 text-xs hover:bg-stone-100" title="Alejar">−</button>
           <span className="w-10 text-center text-xs tabular-nums">{Math.round(scale * 100)}%</span>
@@ -812,7 +854,22 @@ export function CanvasEditor({
         <div style={{ width: (width + RULER) * scale, height: (height + RULER) * scale }}>
           <div style={{ position: "relative", width: width + RULER, height: height + RULER, transform: `scale(${scale})`, transformOrigin: "top left" }}>
             {/* regla superior */}
-            <div className="absolute bg-stone-200 text-stone-500" style={{ top: 0, left: RULER, width, height: RULER, fontSize: 9 }}>
+            <div
+              className="absolute bg-stone-200 text-stone-500"
+              title="Arrastrá hacia el lienzo para crear una guía horizontal"
+              onPointerDown={(e) => startGuide(e, "y")}
+              onPointerMove={moveGuide}
+              onPointerUp={endGuide}
+              style={{
+                top: 0,
+                left: RULER,
+                width,
+                height: RULER,
+                fontSize: 9,
+                cursor: "row-resize",
+                touchAction: "none",
+              }}
+            >
               {Array.from({ length: Math.floor(width / 50) + 1 }, (_, i) => i * 50).map((p) => (
                 <span key={p} style={{ position: "absolute", left: p, top: 0 }}>
                   <span style={{ position: "absolute", left: 0, top: 0, width: 1, height: p % 100 === 0 ? RULER : RULER / 2, background: "#a8a29e" }} />
@@ -821,7 +878,22 @@ export function CanvasEditor({
               ))}
             </div>
             {/* regla izquierda */}
-            <div className="absolute bg-stone-200 text-stone-500" style={{ top: RULER, left: 0, width: RULER, height, fontSize: 9 }}>
+            <div
+              className="absolute bg-stone-200 text-stone-500"
+              title="Arrastrá hacia el lienzo para crear una guía vertical"
+              onPointerDown={(e) => startGuide(e, "x")}
+              onPointerMove={moveGuide}
+              onPointerUp={endGuide}
+              style={{
+                top: RULER,
+                left: 0,
+                width: RULER,
+                height,
+                fontSize: 9,
+                cursor: "col-resize",
+                touchAction: "none",
+              }}
+            >
               {Array.from({ length: Math.floor(height / 50) + 1 }, (_, i) => i * 50).map((p) => (
                 <span key={p} style={{ position: "absolute", top: p, left: 0 }}>
                   <span style={{ position: "absolute", top: 0, left: 0, height: 1, width: p % 100 === 0 ? RULER : RULER / 2, background: "#a8a29e" }} />
@@ -1104,6 +1176,71 @@ export function CanvasEditor({
                     />
                   ))}
                 </svg>
+              )}
+
+              {/* guías manuales (arrastradas desde las reglas) */}
+              {guidesV.map((gx, i) => (
+                <div
+                  key={`gv-${i}`}
+                  title="Doble clic para quitar esta guía"
+                  onDoubleClick={() => setGuidesV((g) => g.filter((_, j) => j !== i))}
+                  style={{
+                    position: "absolute",
+                    left: gx - 3,
+                    top: 0,
+                    width: 7,
+                    height: "100%",
+                    cursor: "col-resize",
+                    zIndex: 9,
+                  }}
+                >
+                  <div style={{ width: 1, height: "100%", marginLeft: 3, background: "#0ea5e9" }} />
+                </div>
+              ))}
+              {guidesH.map((gy, i) => (
+                <div
+                  key={`gh-${i}`}
+                  title="Doble clic para quitar esta guía"
+                  onDoubleClick={() => setGuidesH((g) => g.filter((_, j) => j !== i))}
+                  style={{
+                    position: "absolute",
+                    top: gy - 3,
+                    left: 0,
+                    height: 7,
+                    width: "100%",
+                    cursor: "row-resize",
+                    zIndex: 9,
+                  }}
+                >
+                  <div style={{ height: 1, width: "100%", marginTop: 3, background: "#0ea5e9" }} />
+                </div>
+              ))}
+              {draftGuide && (
+                <div
+                  style={
+                    draftGuide.axis === "x"
+                      ? {
+                          position: "absolute",
+                          left: draftGuide.pos,
+                          top: 0,
+                          width: 1,
+                          height: "100%",
+                          background: "#0ea5e9",
+                          pointerEvents: "none",
+                          zIndex: 12,
+                        }
+                      : {
+                          position: "absolute",
+                          top: draftGuide.pos,
+                          left: 0,
+                          height: 1,
+                          width: "100%",
+                          background: "#0ea5e9",
+                          pointerEvents: "none",
+                          zIndex: 12,
+                        }
+                  }
+                />
               )}
 
               {/* guías de alineación */}

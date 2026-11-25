@@ -1836,3 +1836,47 @@ mejora posterior.
 
 La prueba fue sobre el estado local del editor; no se guardó ni publicó. El borrador en base quedó
 intacto (recargar descartó el trazo de prueba).
+
+---
+
+## 2026-11-25 · E.11: guías manuales desde las reglas
+
+**Objetivo:** poder trazar guías de referencia propias, como en Illustrator, y que los objetos se
+ajusten a ellas.
+
+### Hecho
+
+- Arrastrar desde la **regla superior** crea una guía **horizontal**; desde la **regla izquierda**,
+  una guía **vertical**. Se ve una línea provisoria mientras se arrastra.
+- Si se suelta fuera del lienzo, la guía no se crea.
+- Las guías se dibujan en celeste sobre el lienzo, con un área de agarre de 7 px.
+- **Doble clic** sobre una guía la elimina.
+- Botón **“Guías (n) ✕”** en la barra del lienzo: aparece cuando hay guías y las quita todas.
+- Al mover un objeto, se ajusta a las guías manuales con la misma tolerancia que a los otros
+  objetos (5 unidades).
+- Las guías son **de sesión**: no se guardan en el borrador ni se publican (son ayudas de edición).
+- Se corrigió un error previo: las guías inteligentes **nunca** ajustaban (la comparación se hacía
+  contra `0`, así que ninguna distancia podía ser menor). Ahora ajustan a otros objetos, al centro
+  del lienzo y a las guías manuales, y muestran la línea de referencia.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npx tsc --noEmit` | sin errores |
+| `npm run lint` | 0 errores / 0 warnings |
+| `npm run build` | OK |
+| `npm test` | 123/123 |
+| Arrastrar desde la regla superior | guía horizontal en `y = 950`; botón “Guías (1)” |
+| Arrastrar desde la regla izquierda | guía vertical en `x = 360`; botón “Guías (2)” |
+| Mover el título a (363, 948) | se ajusta a **(360, 950)**: ambas guías engancharon |
+| Doble clic en cada guía | “Guías (1)” y luego ninguna |
+| Recargar | sin guías y el título vuelve a (80, 80): no se guardó nada |
+
+### Nota operativa (tests)
+
+Después de matar el servidor de desarrollo, `npm test` falló con `No test files found` y
+`Unknown Error: undefined`. La causa no era el código: había quedado un **PostgreSQL efímero** de
+una corrida anterior escuchando en el puerto 55432, así que `globalSetup` no podía arrancar la base.
+Se terminó ese proceso (`node_modules/@embedded-postgres/.../postgres.exe`) y los tests volvieron a
+pasar 123/123. Si vuelve a aparecer ese mensaje, revisar el puerto 55432 antes de sospechar del código.
