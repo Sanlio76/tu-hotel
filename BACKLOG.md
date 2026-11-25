@@ -159,7 +159,7 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.5 | Crear objetos colocándolos con clic/arrastre | P1 | El objeto nace donde se hace clic o se arrastra | **Hecho y verificado** |
 | E.6 | Formas (rectángulo, elipse, línea) y cajas de texto | P1 | Crear, mover, redimensionar y editar relleno/borde | **Hecho y verificado** |
 | E.7 | Pluma / trazo bézier | P1 | Crear trazo con curvas, cerrar, terminar y estilizar | **Hecho** |
-| E.8 | Editar nodos de un trazo existente | P2 | Mover, agregar y quitar anclas | **Pendiente** |
+| E.8 | Editar nodos de un trazo existente | P2 | Mover, agregar y quitar anclas | **Hecho y verificado** |
 
 Correcciones del editor:
 

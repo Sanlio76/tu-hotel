@@ -2,18 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { CanvasObject, ShapeKind } from "@/lib/website";
+import type { CanvasObject, PathPoint, ShapeKind } from "@/lib/website";
 
 type Guide = { axis: "x" | "y"; pos: number };
 type Tool = "select" | "text" | "shape" | "pen";
-type PenPoint = {
-  x: number;
-  y: number;
-  c1x?: number;
-  c1y?: number;
-  c2x?: number;
-  c2y?: number;
-};
+type PenPoint = PathPoint;
 
 const RULER = 24;
 const SNAP = 5;
@@ -57,6 +50,26 @@ function pathFromPoints(points: PenPoint[], closed: boolean): string {
   }
   if (closed) d += " Z";
   return d;
+}
+
+/** Punto sobre el segmento a→b en el parámetro t (0..1), respetando los manejadores. */
+function pointOnSegment(a: PenPoint, b: PenPoint, t: number): { x: number; y: number } {
+  const c1x = a.c2x ?? a.x;
+  const c1y = a.c2y ?? a.y;
+  const c2x = b.c1x ?? b.x;
+  const c2y = b.c1y ?? b.y;
+  const mt = 1 - t;
+  return {
+    x: mt * mt * mt * a.x + 3 * mt * mt * t * c1x + 3 * mt * t * t * c2x + t * t * t * b.x,
+    y: mt * mt * mt * a.y + 3 * mt * mt * t * c1y + 3 * mt * t * t * c2y + t * t * t * b.y,
+  };
+}
+
+/** Escala entre el sistema local del trazo y su caja actual (por si se redimensionó). */
+function pathScale(obj: CanvasObject): { sx: number; sy: number } {
+  const bw = obj.baseW ?? obj.w;
+  const bh = obj.baseH ?? obj.h;
+  return { sx: obj.w / Math.max(1, bw), sy: obj.h / Math.max(1, bh) };
 }
 
 function computeGuides(
@@ -178,6 +191,14 @@ export function CanvasEditor({
   const [penPoints, setPenPoints] = useState<PenPoint[]>([]);
   const [penCursor, setPenCursor] = useState<{ x: number; y: number } | null>(null);
   const [penDrag, setPenDrag] = useState<{ index: number; startX: number; startY: number } | null>(null);
+  const [nodeEditId, setNodeEditId] = useState<string | null>(null);
+  const [selectedNode, setSelectedNode] = useState<number | null>(null);
+  const [dragNode, setDragNode] = useState<{
+    id: string;
+    index: number;
+    start: { x: number; y: number };
+    orig: PathPoint;
+  } | null>(null);
 
   const fileRef = useRef<HTMLInputElement>(null);
   const svgRef = useRef<HTMLInputElement>(null);
@@ -358,6 +379,7 @@ export function CanvasEditor({
         baseW: w,
         baseH: h,
         closed,
+        pts: local,
         fill: closed ? "#134e4822" : "none",
         stroke: "#134e48",
         strokeWidth: 2,
@@ -375,18 +397,35 @@ export function CanvasEditor({
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") {
-        cancelTool();
-      } else if (e.key === "Enter" && tool === "pen") {
+        if (nodeEditId) {
+          exitNodeEdit();
+        } else {
+          cancelTool();
+        }
+        return;
+      }
+      if (e.key === "Enter" && tool === "pen") {
         e.preventDefault();
         finishPen(false);
+        return;
+      }
+      if ((e.key === "Delete" || e.key === "Backspace") && nodeEditId && selectedNode != null) {
+        e.preventDefault();
+        deleteNode();
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [tool, finishPen]);
+  });
 
   function startDrag(e: React.PointerEvent, obj: CanvasObject) {
     if (tool !== "select") return;
+    if (nodeEditId === obj.id) {
+      // Editando nodos: el clic sobre el trazo agrega un punto (se maneja en onClick).
+      e.stopPropagation();
+      return;
+    }
+    if (nodeEditId && nodeEditId !== obj.id) exitNodeEdit();
     e.preventDefault();
     e.stopPropagation();
     onSelect(obj.id);
@@ -441,8 +480,104 @@ export function CanvasEditor({
     setResize(null);
   }
 
+  function exitNodeEdit() {
+    setNodeEditId(null);
+    setSelectedNode(null);
+    setDragNode(null);
+  }
+
+  function applyPathPoints(obj: CanvasObject, pts: PathPoint[]) {
+    update(obj.id, {
+      pts,
+      d: pathFromPoints(pts, obj.closed ?? false),
+    });
+  }
+
+  function startNodeDrag(e: React.PointerEvent, obj: CanvasObject, index: number) {
+    if (!obj.pts) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onSelect(obj.id);
+    setSelectedNode(index);
+    setDragNode({
+      id: obj.id,
+      index,
+      start: toCanvas(e),
+      orig: obj.pts[index],
+    });
+    capturePointer(e.currentTarget as Element, e.pointerId);
+  }
+
+  function moveNode(e: React.PointerEvent, obj: CanvasObject) {
+    if (!dragNode || dragNode.id !== obj.id || !obj.pts) return;
+    const p = toCanvas(e);
+    const { sx, sy } = pathScale(obj);
+    const dx = (p.x - dragNode.start.x) / sx;
+    const dy = (p.y - dragNode.start.y) / sy;
+    const moved: PathPoint = {
+      x: dragNode.orig.x + dx,
+      y: dragNode.orig.y + dy,
+      c1x: dragNode.orig.c1x != null ? dragNode.orig.c1x + dx : undefined,
+      c1y: dragNode.orig.c1y != null ? dragNode.orig.c1y + dy : undefined,
+      c2x: dragNode.orig.c2x != null ? dragNode.orig.c2x + dx : undefined,
+      c2y: dragNode.orig.c2y != null ? dragNode.orig.c2y + dy : undefined,
+    };
+    applyPathPoints(
+      obj,
+      obj.pts.map((pt, i) => (i === dragNode.index ? moved : pt)),
+    );
+  }
+
+  function endNodeDrag(e: React.PointerEvent) {
+    e.stopPropagation();
+    setDragNode(null);
+  }
+
+  /** Clic sobre el trazo: agrega un nodo en el punto más cercano del segmento más cercano. */
+  function addNodeAt(e: React.MouseEvent, obj: CanvasObject) {
+    if (!obj.pts || obj.pts.length < 2) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const p = toCanvas(e);
+    const { sx, sy } = pathScale(obj);
+    const lx = (p.x - obj.x) / sx;
+    const ly = (p.y - obj.y) / sy;
+
+    const n = obj.pts.length;
+    const segments = obj.closed ? n : n - 1;
+    let best = { dist: Infinity, index: 0 };
+    for (let i = 0; i < segments; i++) {
+      const a = obj.pts[i];
+      const b = obj.pts[(i + 1) % n];
+      for (let k = 1; k < 24; k++) {
+        const q = pointOnSegment(a, b, k / 24);
+        const dist = Math.hypot(q.x - lx, q.y - ly);
+        if (dist < best.dist) best = { dist, index: i };
+      }
+    }
+
+    if (best.dist > 20) return;
+
+    const pts = [...obj.pts];
+    pts.splice(best.index + 1, 0, { x: lx, y: ly });
+    applyPathPoints(obj, pts);
+    setSelectedNode(best.index + 1);
+  }
+
+  function deleteNode() {
+    if (!nodeEditId || selectedNode == null) return;
+    const obj = objects.find((o) => o.id === nodeEditId);
+    if (!obj?.pts || obj.pts.length <= 2) return;
+    applyPathPoints(
+      obj,
+      obj.pts.filter((_, i) => i !== selectedNode),
+    );
+    setSelectedNode(null);
+  }
+
   function canvasPointerDown(e: React.PointerEvent) {
     if (tool === "select") {
+      exitNodeEdit();
       onSelect(null);
       return;
     }
@@ -656,6 +791,22 @@ export function CanvasEditor({
         </div>
       )}
 
+      {nodeEditId && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-900">
+          <span>
+            Editando nodos: arrastrá un punto para moverlo, hacé clic sobre el trazo para agregar uno,
+            Supr borra el punto seleccionado y Esc sale.
+          </span>
+          <button
+            type="button"
+            onClick={exitNodeEdit}
+            className="ml-auto rounded border border-amber-300 px-2 py-0.5 text-[11px] hover:bg-amber-100"
+          >
+            Listo
+          </button>
+        </div>
+      )}
+
       {/* lienzo con reglas */}
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto rounded-xl border border-stone-300 bg-stone-100">
         <div style={{ width: (width + RULER) * scale, height: (height + RULER) * scale }}>
@@ -704,7 +855,17 @@ export function CanvasEditor({
                   onPointerDown={(e) => startDrag(e, obj)}
                   onPointerMove={moveDrag}
                   onPointerUp={endDrag}
-                  onDoubleClick={() => obj.type === "text" && setEditingId(obj.id)}
+                  onClick={(e) => {
+                    if (nodeEditId === obj.id) addNodeAt(e, obj);
+                  }}
+                  onDoubleClick={() => {
+                    if (obj.type === "text") {
+                      setEditingId(obj.id);
+                    } else if (obj.type === "path") {
+                      setNodeEditId(obj.id);
+                      setSelectedNode(null);
+                    }
+                  }}
                   style={{
                     position: "absolute",
                     left: obj.x,
@@ -846,7 +1007,40 @@ export function CanvasEditor({
                     />
                   ) : null}
 
-                  {selectedId === obj.id && (
+                  {nodeEditId === obj.id && obj.pts && (
+                    <svg
+                      width="100%"
+                      height="100%"
+                      style={{
+                        position: "absolute",
+                        inset: 0,
+                        overflow: "visible",
+                        pointerEvents: "none",
+                      }}
+                    >
+                      {obj.pts.map((pt, i) => {
+                        const { sx, sy } = pathScale(obj);
+                        return (
+                          <circle
+                            key={i}
+                            cx={pt.x * sx}
+                            cy={pt.y * sy}
+                            r={4 / scale}
+                            fill={selectedNode === i ? "#b98a2e" : "#ffffff"}
+                            stroke="#b98a2e"
+                            strokeWidth={1.5 / scale}
+                            style={{ cursor: "move", pointerEvents: "all" }}
+                            onPointerDown={(e) => startNodeDrag(e, obj, i)}
+                            onPointerMove={(e) => moveNode(e, obj)}
+                            onPointerUp={endNodeDrag}
+                            onClick={(e) => e.stopPropagation()}
+                          />
+                        );
+                      })}
+                    </svg>
+                  )}
+
+                  {selectedId === obj.id && nodeEditId !== obj.id && (
                     <div
                       onPointerDown={(e) => startResize(e, obj)}
                       onPointerMove={moveResize}

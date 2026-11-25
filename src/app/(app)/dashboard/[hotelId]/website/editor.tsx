@@ -674,6 +674,10 @@ export function WebsiteEditor({
                       onChange={(v) => updateObject(selected.id, { strokeWidth: v })}
                     />
                   </div>
+                  <p className="mt-2 text-[11px] leading-snug text-stone-500">
+                    Doble clic sobre el trazo en el lienzo para editar sus nodos: arrastrá un punto,
+                    clic sobre la línea para agregar y Supr para borrar.
+                  </p>
                 </section>
               )}
 

@@ -13,6 +13,16 @@ export type Theme = {
 
 export type ShapeKind = "rect" | "ellipse" | "line";
 
+/** Punto de un trazo libre, en coordenadas locales del objeto. */
+export type PathPoint = {
+  x: number;
+  y: number;
+  c1x?: number;
+  c1y?: number;
+  c2x?: number;
+  c2y?: number;
+};
+
 export type CanvasObject = {
   id: string;
   type: "text" | "image" | "booking" | "shape" | "path";
@@ -41,6 +51,7 @@ export type CanvasObject = {
   baseW?: number;
   baseH?: number;
   closed?: boolean;
+  pts?: PathPoint[];
 };
 
 export type WebsiteContent = {

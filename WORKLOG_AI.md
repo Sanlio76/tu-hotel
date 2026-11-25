@@ -1798,3 +1798,41 @@ mejora posterior.
 ### Pendiente
 
 - E.8: edición de nodos de un trazo ya creado.
+
+---
+
+## 2026-11-24 · E.8: editar nodos de un trazo
+
+**Objetivo:** que un trazo creado con la pluma se pueda corregir después, sin rehacerlo.
+
+### Hecho
+
+- El objeto `path` guarda ahora sus nodos (`pts`) en coordenadas locales, además del `d`.
+- **Doble clic** sobre un trazo en el lienzo entra en modo edición de nodos (con barra de ayuda).
+- **Arrastrar un nodo** lo mueve junto con sus manejadores; el trazado se recalcula en vivo.
+- **Clic sobre el trazo** agrega un nodo en el punto más cercano del segmento más cercano
+  (muestreo del segmento; si el clic está a más de 20 unidades, no agrega nada).
+- **Supr / Backspace** borra el nodo seleccionado, con un mínimo de 2 nodos.
+- **Esc** o “Listo” sale del modo edición; también se sale al hacer clic fuera.
+- En Propiedades, el trazo muestra una ayuda con estas instrucciones.
+- Al redimensionar el trazo, los nodos se escalan con la caja (`baseW`/`baseH`).
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npx tsc --noEmit` | sin errores |
+| `npm run lint` | 0 errores / 0 warnings |
+| `npm run build` | OK |
+| `npm test` | 123/123 |
+| Trazo de 3 puntos con la pluma | `d="M 0 0 L 480 133 L 240 703"` |
+| Doble clic en el trazo | 3 nodos visibles + barra “Editando nodos” |
+| Arrastrar el nodo 2 | nodo de (480,133) a (851,318); `d` actualizado a `M 0 0 L 850.91 318.45 L 240 703` |
+| Clic sobre el segmento | 4 nodos (nuevo en 424,153) |
+| Supr sobre el nodo nuevo | vuelve a 3 nodos y al `d` anterior |
+| Esc | sale del modo edición (sin nodos ni barra) |
+
+### Nota
+
+La prueba fue sobre el estado local del editor; no se guardó ni publicó. El borrador en base quedó
+intacto (recargar descartó el trazo de prueba).
