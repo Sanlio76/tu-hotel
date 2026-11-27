@@ -1880,3 +1880,27 @@ Después de matar el servidor de desarrollo, `npm test` falló con `No test file
 una corrida anterior escuchando en el puerto 55432, así que `globalSetup` no podía arrancar la base.
 Se terminó ese proceso (`node_modules/@embedded-postgres/.../postgres.exe`) y los tests volvieron a
 pasar 123/123. Si vuelve a aparecer ese mensaje, revisar el puerto 55432 antes de sospechar del código.
+
+---
+
+## 2026-11-25 · E.7: verificación de la pluma
+
+**Objetivo:** cerrar el último punto del editor que estaba “Hecho” pero sin verificación en navegador.
+
+### Verificación ejecutada (sin guardar ni publicar)
+
+| Comprobación | Resultado |
+|---|---|
+| Arrastrar al colocar un punto | genera curva: `d` con `C` (manejadores simétricos) |
+| Clic simple al colocar un punto | genera esquina (`L`) |
+| Clic sobre el primer punto | cierra el trazo: `M 0 0 L 420 0 L 204 475 L 0 0 Z` |
+| Estilo por defecto del trazo cerrado | relleno `#134e4822`, borde `#134e48`, grosor 2 |
+| Cambiar relleno en Propiedades | el SVG pasa a `fill="#b98a2e"` en vivo |
+| Cambiar grosor de borde a 4 | `stroke-width="4"` en vivo |
+| Recargar | el borrador queda intacto (el trazo de prueba desaparece) |
+
+### Observación menor (sin cambio)
+
+El selector de color del panel usa `<input type="color">`, que no admite hex de 8 dígitos: el relleno
+translúcido por defecto (`#134e4822`) se muestra como `#134e48` y, si se toca el selector, se pierde la
+transparencia. Es solo una limitación del control; el valor guardado y el render son correctos.
