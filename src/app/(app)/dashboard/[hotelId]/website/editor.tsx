@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { SITE_TEMPLATES, type SiteTemplate } from "@/lib/site-templates";
 import { SITE_FONTS } from "@/lib/site-fonts";
+import { newObjectId } from "@/lib/canvas-ids";
 import type { CanvasObject, WebsiteContent } from "@/lib/website";
 
 import { saveAndPublish, saveDraft, setSitePublished } from "./actions";
@@ -331,6 +332,8 @@ export function WebsiteEditor({
   useEffect(() => {
     draftRef.current = draft;
   }, [draft]);
+  /** Portapapeles interno del editor (no usa el del sistema). */
+  const clipboard = useRef<CanvasObject[]>([]);
   const [historyState, setHistoryState] = useState({ canUndo: false, canRedo: false });
 
   function syncHistory() {
@@ -390,6 +393,43 @@ export function WebsiteEditor({
     });
   }, []);
 
+  /** Portapapeles interno del editor (no usa el del sistema). */
+  function cloneObjects(objs: CanvasObject[], dx: number, dy: number): CanvasObject[] {
+    return objs.map((o) => {
+      const copy = JSON.parse(JSON.stringify(o)) as CanvasObject;
+      copy.id = newObjectId();
+      copy.x = o.x + dx;
+      copy.y = o.y + dy;
+      return copy;
+    });
+  }
+
+  function addCopies(copies: CanvasObject[]) {
+    const d = draftRef.current;
+    applyDraft({ ...d, canvas: { ...d.canvas, objects: [...d.canvas.objects, ...copies] } }, false);
+    setSelectedIds(copies.map((c) => c.id));
+  }
+
+  function duplicateSelected() {
+    const objs = draftRef.current.canvas.objects.filter((o) => selectedIds.includes(o.id));
+    if (objs.length === 0) return;
+    addCopies(cloneObjects(objs, 20, 20));
+  }
+
+  function copySelected() {
+    const objs = draftRef.current.canvas.objects.filter((o) => selectedIds.includes(o.id));
+    if (objs.length === 0) return;
+    clipboard.current = objs.map((o) => JSON.parse(JSON.stringify(o)) as CanvasObject);
+    setMessage(objs.length === 1 ? "Objeto copiado." : `${objs.length} objetos copiados.`);
+  }
+
+  function pasteClipboard() {
+    if (clipboard.current.length === 0) return;
+    addCopies(cloneObjects(clipboard.current, 20, 20));
+    // cada pegado se corre un poco más, para que no queden apilados
+    clipboard.current = clipboard.current.map((o) => ({ ...o, x: o.x + 20, y: o.y + 20 }));
+  }
+
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       const t = e.target as HTMLElement | null;
@@ -404,11 +444,20 @@ export function WebsiteEditor({
       } else if ((key === "z" && e.shiftKey) || key === "y") {
         e.preventDefault();
         redo();
+      } else if (key === "d") {
+        e.preventDefault();
+        duplicateSelected();
+      } else if (key === "c") {
+        e.preventDefault();
+        copySelected();
+      } else if (key === "v") {
+        e.preventDefault();
+        pasteClipboard();
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [undo, redo]);
+  });
 
   function setTheme(patch: Partial<WebsiteContent["theme"]>) {
     applyDraft({ ...draftRef.current, theme: { ...draftRef.current.theme, ...patch } });
@@ -719,8 +768,16 @@ export function WebsiteEditor({
                 <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">Selección</h3>
                 <button
                   type="button"
+                  onClick={duplicateSelected}
+                  className="w-full rounded border border-stone-300 px-2 py-1 text-xs hover:bg-stone-100"
+                  title="Duplicar (Ctrl+D)"
+                >
+                  Duplicar seleccionados
+                </button>
+                <button
+                  type="button"
                   onClick={removeSelected}
-                  className="w-full rounded border border-red-200 px-2 py-1 text-xs text-red-700 hover:bg-red-50"
+                  className="mt-2 w-full rounded border border-red-200 px-2 py-1 text-xs text-red-700 hover:bg-red-50"
                 >
                   Eliminar seleccionados
                 </button>
@@ -951,6 +1008,14 @@ export function WebsiteEditor({
                     ▼ Bajar
                   </button>
                 </div>
+                <button
+                  type="button"
+                  onClick={duplicateSelected}
+                  className="mt-2 w-full rounded border border-stone-300 px-2 py-1 text-xs hover:bg-stone-100"
+                  title="Duplicar (Ctrl+D)"
+                >
+                  Duplicar
+                </button>
                 <button
                   type="button"
                   onClick={removeSelected}

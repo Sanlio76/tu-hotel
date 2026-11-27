@@ -163,6 +163,7 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.11 | Guías manuales arrastrando desde las reglas | P2 | Crear guías, ajustar objetos a ellas y quitarlas | **Hecho y verificado** |
 | E.13 | Deshacer / rehacer en el lienzo | P1 | Ctrl+Z y Ctrl+Shift+Z revierten y rehacen los cambios | **Hecho y verificado** |
 | E.14 | Selección múltiple | P1 | Shift+clic suma objetos; se mueven y alinean en grupo | **Hecho y verificado** |
+| E.15 | Duplicar, copiar y pegar | P1 | Ctrl+D duplica; Ctrl+C / Ctrl+V copian y pegan con desplazamiento | **Hecho y verificado** |
 
 Correcciones del editor:
 

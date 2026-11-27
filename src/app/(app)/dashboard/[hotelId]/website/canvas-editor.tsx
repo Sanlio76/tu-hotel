@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { newObjectId } from "@/lib/canvas-ids";
 import type { CanvasObject, PathPoint, ShapeKind } from "@/lib/website";
 
 type Guide = { axis: "x" | "y"; pos: number };
@@ -14,10 +15,6 @@ const GRID = 20;
 
 function clamp(s: number): number {
   return Math.max(0.05, Math.min(2, s));
-}
-
-function newId(): string {
-  return Math.random().toString(36).slice(2, 9);
 }
 
 function round(n: number): number {
@@ -262,7 +259,7 @@ export function CanvasEditor({
   }
 
   function createObject(kind: "text" | "shape", x: number, y: number, w: number, h: number) {
-    const id = newId();
+    const id = newObjectId();
     if (kind === "text") {
       const obj: CanvasObject = {
         id,
@@ -319,7 +316,7 @@ export function CanvasEditor({
     const w = 320;
     const h = 220;
     const c = viewportCenter(w, h);
-    const obj: CanvasObject = { id: newId(), type: "image", x: c.x, y: c.y, w, h, url, alt: "" };
+    const obj: CanvasObject = { id: newObjectId(), type: "image", x: c.x, y: c.y, w, h, url, alt: "" };
     onChange([...objects, obj]);
     onSelect([obj.id]);
   }
@@ -328,7 +325,7 @@ export function CanvasEditor({
     const w = 420;
     const h = 320;
     const c = viewportCenter(w, h);
-    const obj: CanvasObject = { id: newId(), type: "booking", x: c.x, y: c.y, w, h };
+    const obj: CanvasObject = { id: newObjectId(), type: "booking", x: c.x, y: c.y, w, h };
     onChange([...objects, obj]);
     onSelect([obj.id]);
   }
@@ -374,7 +371,7 @@ export function CanvasEditor({
       const w = Math.max(1, maxX - minX);
       const h = Math.max(1, maxY - minY);
       const obj: CanvasObject = {
-        id: newId(),
+        id: newObjectId(),
         type: "path",
         x: minX,
         y: minY,

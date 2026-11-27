@@ -1989,3 +1989,40 @@ tema se agrupan; crear, borrar, reordenar o cambiar una propiedad puntual **nunc
 | Clic en el fondo | selección vacía, panel “Lienzo” |
 | Shift+clic en Capas | 2 capas activas, panel “2 objetos seleccionados” |
 | Recargar | sin cambios guardados |
+
+---
+
+## 2026-11-25 · E.15: duplicar, copiar y pegar
+
+**Objetivo:** repetir objetos sin volver a crearlos (títulos, botones, tarjetas).
+
+### Hecho
+
+- **Ctrl+D** duplica la selección (uno o varios objetos) con un corrimiento de +20/+20 y deja
+  seleccionadas las copias.
+- **Ctrl+C / Ctrl+V** con portapapeles **interno del editor** (no toca el del sistema): pegar
+  crea una copia +20/+20 y cada pegado sucesivo se corre otro tanto, para que no queden apiladas.
+- **Botón “Duplicar”** en el panel de propiedades, tanto con un objeto como con varios
+  (“Duplicar seleccionados”).
+- Las copias se agregan arriba de la pila de capas, con **id nuevo** y copia profunda
+  (incluye los `pts` de los trazos y los `c1/c2` de las curvas).
+- Cada duplicado o pegado es **un paso propio del historial** (`applyDraft(..., false)`),
+  aunque se hagan dos seguidos dentro de los 400 ms.
+- El helper de ids se movió a `src/lib/canvas-ids.ts` para compartirlo entre el editor y el lienzo
+  sin arrastrar código de servidor al bundle de cliente.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npx tsc --noEmit` | sin errores |
+| `npm run lint` | 0 errores / 0 warnings |
+| `npm run build` | OK |
+| `npm test` | 123/123 |
+| Ctrl+D con el título | 7 → 8 objetos; copia en (100,100) seleccionada, original sin selección |
+| Ctrl+Z | vuelve a 7 objetos |
+| Ctrl+C / Ctrl+V | 7 → 8, copia en (100,100) seleccionada; aviso “Objeto copiado.” |
+| Segundo Ctrl+V | 8 → 9, copia en (120,120) (cascada) |
+| Ctrl+D con 2 seleccionados (botón) | 9 → 11 objetos, las 2 copias seleccionadas |
+| Ctrl+Z ×3 | 11 → 9 → 8 → 7: cada pegado y el duplicado de grupo son pasos separados |
+| Recargar | 7 objetos: no se guardó nada |
