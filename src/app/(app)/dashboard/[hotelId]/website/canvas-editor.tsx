@@ -147,7 +147,7 @@ export function CanvasEditor({
   height,
   background,
   objects,
-  selectedId,
+  selectedIds,
   onSelect,
   onChange,
   onUpload,
@@ -160,8 +160,8 @@ export function CanvasEditor({
   height: number;
   background: string;
   objects: CanvasObject[];
-  selectedId: string | null;
-  onSelect: (id: string | null) => void;
+  selectedIds: string[];
+  onSelect: (ids: string[]) => void;
   onChange: (objects: CanvasObject[]) => void;
   onUpload: (file: File) => Promise<string | null>;
   canUndo: boolean;
@@ -171,11 +171,10 @@ export function CanvasEditor({
 }) {
   const [guides, setGuides] = useState<Guide[]>([]);
   const [drag, setDrag] = useState<{
-    id: string;
+    leadId: string;
     startX: number;
     startY: number;
-    origX: number;
-    origY: number;
+    originals: Array<{ id: string; x: number; y: number }>;
   } | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [resize, setResize] = useState<{
@@ -278,7 +277,7 @@ export function CanvasEditor({
         align: "left",
       };
       onChange([...objects, obj]);
-      onSelect(id);
+      onSelect([id]);
       setEditingId(id);
     } else {
       const obj: CanvasObject = {
@@ -295,7 +294,7 @@ export function CanvasEditor({
         radius: 0,
       };
       onChange([...objects, obj]);
-      onSelect(id);
+      onSelect([id]);
     }
     setTool("select");
   }
@@ -322,7 +321,7 @@ export function CanvasEditor({
     const c = viewportCenter(w, h);
     const obj: CanvasObject = { id: newId(), type: "image", x: c.x, y: c.y, w, h, url, alt: "" };
     onChange([...objects, obj]);
-    onSelect(obj.id);
+    onSelect([obj.id]);
   }
 
   function addBooking() {
@@ -331,7 +330,7 @@ export function CanvasEditor({
     const c = viewportCenter(w, h);
     const obj: CanvasObject = { id: newId(), type: "booking", x: c.x, y: c.y, w, h };
     onChange([...objects, obj]);
-    onSelect(obj.id);
+    onSelect([obj.id]);
   }
 
   function cancelTool() {
@@ -391,7 +390,7 @@ export function CanvasEditor({
         strokeWidth: 2,
       };
       onChange([...objects, obj]);
-      onSelect(obj.id);
+      onSelect([obj.id]);
       setPenPoints([]);
       setPenDrag(null);
       setPenCursor(null);
@@ -418,6 +417,15 @@ export function CanvasEditor({
       if ((e.key === "Delete" || e.key === "Backspace") && nodeEditId && selectedNode != null) {
         e.preventDefault();
         deleteNode();
+        return;
+      }
+      if ((e.key === "Delete" || e.key === "Backspace") && !nodeEditId && selectedIds.length > 0) {
+        const t = e.target as HTMLElement | null;
+        const tag = t?.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || t?.isContentEditable) return;
+        e.preventDefault();
+        onChange(objects.filter((o) => !selectedIds.includes(o.id)));
+        onSelect([]);
       }
     }
     window.addEventListener("keydown", onKey);
@@ -434,21 +442,41 @@ export function CanvasEditor({
     if (nodeEditId && nodeEditId !== obj.id) exitNodeEdit();
     e.preventDefault();
     e.stopPropagation();
-    onSelect(obj.id);
     setEditingId(null);
-    setDrag({ id: obj.id, startX: e.clientX, startY: e.clientY, origX: obj.x, origY: obj.y });
+
+    // Shift+clic agrega o quita de la selección; sin Shift, si ya era parte del
+    // grupo se conserva el grupo (para poder arrastrarlo entero).
+    let ids: string[];
+    if (e.shiftKey) {
+      ids = selectedIds.includes(obj.id)
+        ? selectedIds.filter((x) => x !== obj.id)
+        : [...selectedIds, obj.id];
+    } else {
+      ids = selectedIds.includes(obj.id) ? selectedIds : [obj.id];
+    }
+    onSelect(ids);
+    if (!ids.includes(obj.id)) return;
+
+    setDrag({
+      leadId: obj.id,
+      startX: e.clientX,
+      startY: e.clientY,
+      originals: objects.filter((o) => ids.includes(o.id)).map((o) => ({ id: o.id, x: o.x, y: o.y })),
+    });
     capturePointer(e.currentTarget as Element, e.pointerId);
   }
 
   function moveDrag(e: React.PointerEvent) {
     if (!drag) return;
-    const obj = objects.find((o) => o.id === drag.id);
-    if (!obj) return;
-    const nx = drag.origX + (e.clientX - drag.startX) / scale;
-    const ny = drag.origY + (e.clientY - drag.startY) / scale;
+    const lead = drag.originals.find((o) => o.id === drag.leadId);
+    const obj = objects.find((o) => o.id === drag.leadId);
+    if (!lead || !obj) return;
+    const nx = lead.x + (e.clientX - drag.startX) / scale;
+    const ny = lead.y + (e.clientY - drag.startY) / scale;
+    const moving = new Set(drag.originals.map((o) => o.id));
     const result = computeGuides(
       { ...obj, x: nx, y: ny },
-      objects.filter((o) => o.id !== drag.id),
+      objects.filter((o) => !moving.has(o.id)),
       width,
       height,
       { xs: guidesV, ys: guidesH },
@@ -460,7 +488,22 @@ export function CanvasEditor({
       fx = Math.round(fx / GRID) * GRID;
       fy = Math.round(fy / GRID) * GRID;
     }
-    update(drag.id, { x: Math.max(0, fx), y: Math.max(0, fy) });
+    let dx = fx - lead.x;
+    let dy = fy - lead.y;
+    // ningún objeto del grupo puede salir por el borde izquierdo/superior
+    const minX = Math.min(...drag.originals.map((o) => o.x));
+    const minY = Math.min(...drag.originals.map((o) => o.y));
+    if (minX + dx < 0) dx = -minX;
+    if (minY + dy < 0) dy = -minY;
+    if (dx === 0 && dy === 0) return;
+
+    const byId = new Map(drag.originals.map((o) => [o.id, o]));
+    onChange(
+      objects.map((o) => {
+        const orig = byId.get(o.id);
+        return orig ? { ...o, x: orig.x + dx, y: orig.y + dy } : o;
+      }),
+    );
   }
 
   function endDrag() {
@@ -471,7 +514,7 @@ export function CanvasEditor({
   function startResize(e: React.PointerEvent, obj: CanvasObject) {
     e.preventDefault();
     e.stopPropagation();
-    onSelect(obj.id);
+    onSelect([obj.id]);
     setResize({ id: obj.id, startX: e.clientX, startY: e.clientY, origW: obj.w, origH: obj.h });
     capturePointer(e.currentTarget as Element, e.pointerId);
   }
@@ -533,7 +576,7 @@ export function CanvasEditor({
     if (!obj.pts) return;
     e.preventDefault();
     e.stopPropagation();
-    onSelect(obj.id);
+    onSelect([obj.id]);
     setSelectedNode(index);
     setDragNode({
       id: obj.id,
@@ -614,7 +657,7 @@ export function CanvasEditor({
   function canvasPointerDown(e: React.PointerEvent) {
     if (tool === "select") {
       exitNodeEdit();
-      onSelect(null);
+      onSelect([]);
       return;
     }
     if (tool === "pen") {
@@ -975,8 +1018,8 @@ export function CanvasEditor({
                     height: obj.h,
                     cursor: tool === "select" ? "move" : "crosshair",
                     pointerEvents: tool === "select" ? "auto" : "none",
-                    outline: selectedId === obj.id ? "2px solid #b98a2e" : "1px solid transparent",
-                    boxShadow: selectedId === obj.id ? "0 0 0 1px #fff inset" : undefined,
+                    outline: selectedIds.includes(obj.id) ? "2px solid #b98a2e" : "1px solid transparent",
+                    boxShadow: selectedIds.includes(obj.id) ? "0 0 0 1px #fff inset" : undefined,
                     userSelect: "none",
                   }}
                 >
@@ -1141,7 +1184,7 @@ export function CanvasEditor({
                     </svg>
                   )}
 
-                  {selectedId === obj.id && nodeEditId !== obj.id && (
+                  {selectedIds.length === 1 && selectedIds[0] === obj.id && nodeEditId !== obj.id && (
                     <div
                       onPointerDown={(e) => startResize(e, obj)}
                       onPointerMove={moveResize}

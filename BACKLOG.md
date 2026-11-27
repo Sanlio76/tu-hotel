@@ -162,6 +162,7 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.8 | Editar nodos de un trazo existente | P2 | Mover, agregar y quitar anclas | **Hecho y verificado** |
 | E.11 | Guías manuales arrastrando desde las reglas | P2 | Crear guías, ajustar objetos a ellas y quitarlas | **Hecho y verificado** |
 | E.13 | Deshacer / rehacer en el lienzo | P1 | Ctrl+Z y Ctrl+Shift+Z revierten y rehacen los cambios | **Hecho y verificado** |
+| E.14 | Selección múltiple | P1 | Shift+clic suma objetos; se mueven y alinean en grupo | **Hecho y verificado** |
 
 Correcciones del editor:
 

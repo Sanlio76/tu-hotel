@@ -17,6 +17,50 @@ const COALESCE_MS = 400;
 /** Máximo de pasos guardados en el historial del editor. */
 const HISTORY_LIMIT = 60;
 
+/** Campos que se consideran "continuos" (se pueden agrupar mientras se arrastra o se tipea). */
+const CONTINUOUS_FIELDS = new Set(["x", "y", "w", "h", "text", "pts", "d", "fontSize"]);
+
+/**
+ * Clave que identifica un cambio continuo (mover, redimensionar, tipear, ajustar
+ * un color del tema). Devuelve null si el cambio no es continuo: crear, borrar,
+ * reordenar o tocar una propiedad puntual. Así dos acciones distintas —por
+ * ejemplo alinear y después borrar— nunca se agrupan en un mismo paso.
+ */
+function continuousKey(a: WebsiteContent, b: WebsiteContent): string | null {
+  const parts: string[] = [];
+  const themeKeys = new Set([...Object.keys(a.theme), ...Object.keys(b.theme)]);
+  for (const k of themeKeys) {
+    const av = (a.theme as Record<string, unknown>)[k];
+    const bv = (b.theme as Record<string, unknown>)[k];
+    if (JSON.stringify(av) !== JSON.stringify(bv)) parts.push(`theme.${k}`);
+  }
+  if (a.canvas.width !== b.canvas.width || a.canvas.height !== b.canvas.height) return null;
+  if (a.canvas.background !== b.canvas.background) parts.push("canvas.background");
+  if (a.canvas.objects.length !== b.canvas.objects.length) return null;
+
+  const changed: string[] = [];
+  const fields = new Set<string>();
+  for (let i = 0; i < a.canvas.objects.length; i++) {
+    const oa = a.canvas.objects[i];
+    const ob = b.canvas.objects[i];
+    if (oa === ob) continue;
+    if (oa.id !== ob.id) return null;
+    changed.push(oa.id);
+    const pa = oa as unknown as Record<string, unknown>;
+    const pb = ob as unknown as Record<string, unknown>;
+    for (const k of new Set([...Object.keys(pa), ...Object.keys(pb)])) {
+      if (JSON.stringify(pa[k]) !== JSON.stringify(pb[k])) {
+        if (!CONTINUOUS_FIELDS.has(k)) return null;
+        fields.add(k);
+      }
+    }
+  }
+  if (changed.length > 0) {
+    parts.push(`objs:${changed.sort().join(",")}:${[...fields].sort().join(",")}`);
+  }
+  return parts.length > 0 ? parts.join("|") : null;
+}
+
 /**
  * Reloj del historial. Vive fuera del componente porque solo se usa desde
  * manejadores de eventos (nunca durante el render).
@@ -259,10 +303,11 @@ export function WebsiteEditor({
   const [hasChanges, setHasChanges] = useState(initialHasChanges);
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [templatesOpen, setTemplatesOpen] = useState(false);
 
-  const selected = draft.canvas.objects.find((o) => o.id === selectedId) ?? null;
+  const selected = selectedIds.length === 1 ? draft.canvas.objects.find((o) => o.id === selectedIds[0]) ?? null : null;
+  const multiSelected = selectedIds.length > 1;
 
   /**
    * Historial de deshacer/rehacer sobre el borrador completo.
@@ -271,10 +316,16 @@ export function WebsiteEditor({
    * agrupan en un solo paso: se fusionan si pasó menos de COALESCE_MS del
    * cambio anterior.
    */
-  const history = useRef<{ past: WebsiteContent[]; future: WebsiteContent[]; lastAt: number }>({
+  const history = useRef<{
+    past: WebsiteContent[];
+    future: WebsiteContent[];
+    lastAt: number;
+    lastKey: string | null;
+  }>({
     past: [],
     future: [],
     lastAt: 0,
+    lastKey: null,
   });
   const draftRef = useRef(draft);
   useEffect(() => {
@@ -290,13 +341,15 @@ export function WebsiteEditor({
   function applyDraft(next: WebsiteContent, coalesce = true) {
     const h = history.current;
     const now = nowMs();
-    const merge = coalesce && now - h.lastAt < COALESCE_MS && h.past.length > 0;
+    const key = coalesce ? continuousKey(draftRef.current, next) : null;
+    const merge = key !== null && key === h.lastKey && now - h.lastAt < COALESCE_MS;
     if (!merge) {
       h.past.push(draftRef.current);
       if (h.past.length > HISTORY_LIMIT) h.past.shift();
     }
     h.future = [];
     h.lastAt = now;
+    h.lastKey = key;
     draftRef.current = next;
     setDraft(next);
     setHasChanges(true);
@@ -309,12 +362,16 @@ export function WebsiteEditor({
     if (!prev) return;
     h.future.push(draftRef.current);
     h.lastAt = 0;
+    h.lastKey = null;
     draftRef.current = prev;
     setDraft(prev);
     setHasChanges(true);
     setHistoryState({ canUndo: h.past.length > 0, canRedo: h.future.length > 0 });
-    if (selectedId && !prev.canvas.objects.some((o) => o.id === selectedId)) setSelectedId(null);
-  }, [selectedId]);
+    setSelectedIds((ids) => {
+      const keep = ids.filter((id) => prev.canvas.objects.some((o) => o.id === id));
+      return keep.length === ids.length ? ids : keep;
+    });
+  }, []);
 
   const redo = useCallback(() => {
     const h = history.current;
@@ -322,12 +379,16 @@ export function WebsiteEditor({
     if (!next) return;
     h.past.push(draftRef.current);
     h.lastAt = 0;
+    h.lastKey = null;
     draftRef.current = next;
     setDraft(next);
     setHasChanges(true);
     setHistoryState({ canUndo: h.past.length > 0, canRedo: h.future.length > 0 });
-    if (selectedId && !next.canvas.objects.some((o) => o.id === selectedId)) setSelectedId(null);
-  }, [selectedId]);
+    setSelectedIds((ids) => {
+      const keep = ids.filter((id) => next.canvas.objects.some((o) => o.id === id));
+      return keep.length === ids.length ? ids : keep;
+    });
+  }, []);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -366,14 +427,14 @@ export function WebsiteEditor({
   }
 
   function removeSelected() {
-    if (!selectedId) return;
-    setObjects(draft.canvas.objects.filter((o) => o.id !== selectedId));
-    setSelectedId(null);
+    if (selectedIds.length === 0) return;
+    setObjects(draft.canvas.objects.filter((o) => !selectedIds.includes(o.id)));
+    setSelectedIds([]);
   }
 
   function moveLayer(delta: number) {
-    if (!selectedId) return;
-    const i = draft.canvas.objects.findIndex((o) => o.id === selectedId);
+    if (selectedIds.length !== 1) return;
+    const i = draft.canvas.objects.findIndex((o) => o.id === selectedIds[0]);
     const j = i + delta;
     if (i < 0 || j < 0 || j >= draft.canvas.objects.length) return;
     const next = [...draft.canvas.objects];
@@ -382,17 +443,64 @@ export function WebsiteEditor({
   }
 
   function alignTo(kind: AlignKind) {
-    if (!selected) return;
+    const objs = draft.canvas.objects.filter((o) => selectedIds.includes(o.id));
+    if (objs.length === 0) return;
     const cw = draft.canvas.width;
     const ch = draft.canvas.height;
-    const patch: Partial<CanvasObject> = {};
-    if (kind === "left") patch.x = 0;
-    if (kind === "hcenter") patch.x = Math.round((cw - selected.w) / 2);
-    if (kind === "right") patch.x = Math.round(cw - selected.w);
-    if (kind === "top") patch.y = 0;
-    if (kind === "vcenter") patch.y = Math.round((ch - selected.h) / 2);
-    if (kind === "bottom") patch.y = Math.round(ch - selected.h);
-    updateObject(selected.id, patch);
+    // con varios objetos se alinea la caja que los contiene
+    const left = Math.min(...objs.map((o) => o.x));
+    const right = Math.max(...objs.map((o) => o.x + o.w));
+    const top = Math.min(...objs.map((o) => o.y));
+    const bottom = Math.max(...objs.map((o) => o.y + o.h));
+    let dx = 0;
+    let dy = 0;
+    if (kind === "left") dx = -left;
+    if (kind === "hcenter") dx = Math.round((cw - (right - left)) / 2) - left;
+    if (kind === "right") dx = cw - (right - left) - left;
+    if (kind === "top") dy = -top;
+    if (kind === "vcenter") dy = Math.round((ch - (bottom - top)) / 2) - top;
+    if (kind === "bottom") dy = ch - (bottom - top) - top;
+    if (dx === 0 && dy === 0) return;
+    setObjects(
+      draft.canvas.objects.map((o) =>
+        selectedIds.includes(o.id) ? { ...o, x: o.x + dx, y: o.y + dy } : o,
+      ),
+    );
+  }
+
+  /** Botones de alineación (sirven para un objeto o para el grupo seleccionado). */
+  function alignSection() {
+    return (
+      <section>
+        <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">Alinear al lienzo</h3>
+        <div className="flex items-center gap-1">
+          {(["left", "hcenter", "right"] as AlignKind[]).map((k) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => alignTo(k)}
+              title={k === "left" ? "Alinear a la izquierda" : k === "hcenter" ? "Centrar horizontal" : "Alinear a la derecha"}
+              className="rounded border border-stone-300 p-1 hover:bg-stone-100"
+            >
+              <AlignIcon kind={k} />
+            </button>
+          ))}
+        </div>
+        <div className="mt-1 flex items-center gap-1">
+          {(["top", "vcenter", "bottom"] as AlignKind[]).map((k) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => alignTo(k)}
+              title={k === "top" ? "Alinear arriba" : k === "vcenter" ? "Centrar vertical" : "Alinear abajo"}
+              className="rounded border border-stone-300 p-1 hover:bg-stone-100"
+            >
+              <AlignIcon kind={k} />
+            </button>
+          ))}
+        </div>
+      </section>
+    );
   }
 
   function applyTemplate(tpl: SiteTemplate) {
@@ -408,7 +516,7 @@ export function WebsiteEditor({
       },
       false,
     );
-    setSelectedId(null);
+    setSelectedIds([]);
     setTemplatesOpen(false);
     setMessage(`Plantilla "${tpl.name}" aplicada. Guardá el borrador para conservarla.`);
   }
@@ -528,9 +636,9 @@ export function WebsiteEditor({
           <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
             <button
               type="button"
-              onClick={() => setSelectedId(null)}
+              onClick={() => setSelectedIds([])}
               className={`mb-1 flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-xs ${
-                selectedId === null ? "bg-brand-800 text-white" : "text-stone-600 hover:bg-stone-200/70"
+                selectedIds.length === 0 ? "bg-brand-800 text-white" : "text-stone-600 hover:bg-stone-200/70"
               }`}
             >
               <span className="text-[10px]">▢</span>
@@ -540,9 +648,18 @@ export function WebsiteEditor({
               <button
                 key={o.id}
                 type="button"
-                onClick={() => setSelectedId(o.id)}
+                onClick={(e) =>
+                  setSelectedIds((ids) =>
+                    e.shiftKey
+                      ? ids.includes(o.id)
+                        ? ids.filter((x) => x !== o.id)
+                        : [...ids, o.id]
+                      : [o.id],
+                  )
+                }
+                title="Clic para seleccionar · Shift+clic para sumar a la selección"
                 className={`mb-1 flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-xs ${
-                  selectedId === o.id ? "bg-brand-800 text-white" : "text-stone-600 hover:bg-stone-200/70"
+                  selectedIds.includes(o.id) ? "bg-brand-800 text-white" : "text-stone-600 hover:bg-stone-200/70"
                 }`}
               >
                 <span className="w-3 shrink-0 text-center text-[10px] opacity-70">{layerIcon(o)}</span>
@@ -564,8 +681,8 @@ export function WebsiteEditor({
             height={draft.canvas.height}
             background={draft.canvas.background}
             objects={draft.canvas.objects}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
+            selectedIds={selectedIds}
+            onSelect={setSelectedIds}
             onChange={setObjects}
             onUpload={uploadFile}
             canUndo={historyState.canUndo}
@@ -581,7 +698,39 @@ export function WebsiteEditor({
             Propiedades
           </p>
 
-          {selected ? (
+          {multiSelected ? (
+            <div className="space-y-4 p-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-stone-700">
+                  {selectedIds.length} objetos seleccionados
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedIds([])}
+                  className="text-[10px] text-stone-500 underline hover:text-stone-700"
+                >
+                  Quitar selección
+                </button>
+              </div>
+
+              {alignSection()}
+
+              <section>
+                <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">Selección</h3>
+                <button
+                  type="button"
+                  onClick={removeSelected}
+                  className="w-full rounded border border-red-200 px-2 py-1 text-xs text-red-700 hover:bg-red-50"
+                >
+                  Eliminar seleccionados
+                </button>
+                <p className="mt-2 text-[11px] leading-relaxed text-stone-500">
+                  Shift+clic en el lienzo o en Capas suma o quita objetos. Arrastrá cualquiera del grupo
+                  para moverlos todos juntos; Supr los borra.
+                </p>
+              </section>
+            </div>
+          ) : selected ? (
             <div className="space-y-4 p-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-stone-700">
@@ -608,35 +757,7 @@ export function WebsiteEditor({
                 </div>
               </section>
 
-              <section>
-                <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">Alinear al lienzo</h3>
-                <div className="flex items-center gap-1">
-                  {(["left", "hcenter", "right"] as AlignKind[]).map((k) => (
-                    <button
-                      key={k}
-                      type="button"
-                      onClick={() => alignTo(k)}
-                      title={k === "left" ? "Alinear a la izquierda" : k === "hcenter" ? "Centrar horizontal" : "Alinear a la derecha"}
-                      className="rounded border border-stone-300 p-1 hover:bg-stone-100"
-                    >
-                      <AlignIcon kind={k} />
-                    </button>
-                  ))}
-                </div>
-                <div className="mt-1 flex items-center gap-1">
-                  {(["top", "vcenter", "bottom"] as AlignKind[]).map((k) => (
-                    <button
-                      key={k}
-                      type="button"
-                      onClick={() => alignTo(k)}
-                      title={k === "top" ? "Alinear arriba" : k === "vcenter" ? "Centrar vertical" : "Alinear abajo"}
-                      className="rounded border border-stone-300 p-1 hover:bg-stone-100"
-                    >
-                      <AlignIcon kind={k} />
-                    </button>
-                  ))}
-                </div>
-              </section>
+              {alignSection()}
 
               {selected.type === "text" && (
                 <section>

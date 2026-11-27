@@ -1940,3 +1940,52 @@ transparencia. Es solo una limitación del control; el valor guardado y el rende
 | Cambiar una propiedad y deshacer dos veces con el botón | primero revierte la propiedad, luego el arrastre |
 | Ctrl+Z con el foco en el campo X | el lienzo **no** cambia (deshacer nativo) |
 | Recargar | sin historial y el título en 80: no se guardó nada |
+
+---
+
+## 2026-11-25 · E.14: selección múltiple
+
+**Objetivo:** mover y alinear varios objetos a la vez, sin repetir la operación uno por uno.
+
+### Hecho
+
+- **Shift+clic** en el lienzo (o en **Capas**) suma o quita objetos de la selección.
+- Clic normal sobre un objeto ya seleccionado **conserva el grupo**, para poder arrastrarlo entero.
+- **Arrastrar cualquier objeto del grupo mueve todos** por el mismo delta; el ajuste a guías,
+  a otros objetos y a la rejilla se calcula con el objeto que se agarró.
+- El grupo no puede salirse por el borde izquierdo/superior (se limita el delta, no cada objeto).
+- **Alinear al lienzo** con varios seleccionados alinea la **caja que los contiene**.
+- **Supr** borra todos los seleccionados; el historial lo revierte de una vez.
+- Panel de propiedades: con varios seleccionados muestra el conteo, la alineación de grupo,
+  “Eliminar seleccionados” y la ayuda de Shift+clic.
+- La manija de redimensionar aparece solo con **un** objeto seleccionado (no se redimensiona en grupo).
+- Clic en el fondo del lienzo limpia la selección.
+
+### Arreglo asociado en el historial
+
+La agrupación de pasos (E.13) fusionaba por tiempo cualquier cambio seguido: alinear y borrar
+inmediatamente quedaban en un solo paso. Ahora además del tiempo se exige que sea el **mismo tipo
+de cambio sobre los mismos objetos** (`continuousKey`): mover, redimensionar, tipear o ajustar el
+tema se agrupan; crear, borrar, reordenar o cambiar una propiedad puntual **nunca** se agrupan.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npx tsc --noEmit` | sin errores |
+| `npm run lint` | 0 errores / 0 warnings |
+| `npm run build` | OK |
+| `npm test` | 123/123 |
+| Clic en el título | 1 seleccionado (“Texto”) |
+| Shift+clic en Contacto | 2 seleccionados; el panel lo indica |
+| Shift+clic otra vez en Contacto | vuelve a 1 |
+| Arrastrar el título con 2 seleccionados | ambos +100/+50: título (180,130), Contacto (800,850) |
+| Ctrl+Z | ambos vuelven a (80,80) y (700,800) |
+| Alinear a la izquierda en grupo | título x=0, Contacto x=620 (borde izquierdo del grupo en 0) |
+| Supr con 2 seleccionados | 7 → 5 objetos |
+| Ctrl+Z (borrado) | 7 objetos, en la posición alineada (0 / 620) |
+| Ctrl+Z (alineación) | vuelve a 80 / 700 |
+| Manija de redimensionar | 1 con un objeto, 0 con dos |
+| Clic en el fondo | selección vacía, panel “Lienzo” |
+| Shift+clic en Capas | 2 capas activas, panel “2 objetos seleccionados” |
+| Recargar | sin cambios guardados |
