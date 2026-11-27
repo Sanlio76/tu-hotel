@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { SITE_TEMPLATES, type SiteTemplate } from "@/lib/site-templates";
 import { SITE_FONTS } from "@/lib/site-fonts";
@@ -11,6 +11,19 @@ import { CanvasEditor } from "./canvas-editor";
 
 const inputClass =
   "w-full rounded border border-stone-300 px-2 py-1 text-xs text-stone-800 outline-none focus:border-brand-800";
+
+/** Ventana para agrupar cambios seguidos (arrastres, tipeo) en un solo paso de deshacer. */
+const COALESCE_MS = 400;
+/** Máximo de pasos guardados en el historial del editor. */
+const HISTORY_LIMIT = 60;
+
+/**
+ * Reloj del historial. Vive fuera del componente porque solo se usa desde
+ * manejadores de eventos (nunca durante el render).
+ */
+function nowMs(): number {
+  return Date.now();
+}
 
 function NumField({
   label,
@@ -251,14 +264,97 @@ export function WebsiteEditor({
 
   const selected = draft.canvas.objects.find((o) => o.id === selectedId) ?? null;
 
-  function setTheme(patch: Partial<WebsiteContent["theme"]>) {
-    setDraft((d) => ({ ...d, theme: { ...d.theme, ...patch } }));
+  /**
+   * Historial de deshacer/rehacer sobre el borrador completo.
+   * Vive en un ref (no dispara renders) y un contador fuerza el redibujado de
+   * los botones. Los cambios seguidos —por ejemplo, arrastrar un objeto— se
+   * agrupan en un solo paso: se fusionan si pasó menos de COALESCE_MS del
+   * cambio anterior.
+   */
+  const history = useRef<{ past: WebsiteContent[]; future: WebsiteContent[]; lastAt: number }>({
+    past: [],
+    future: [],
+    lastAt: 0,
+  });
+  const draftRef = useRef(draft);
+  useEffect(() => {
+    draftRef.current = draft;
+  }, [draft]);
+  const [historyState, setHistoryState] = useState({ canUndo: false, canRedo: false });
+
+  function syncHistory() {
+    const h = history.current;
+    setHistoryState({ canUndo: h.past.length > 0, canRedo: h.future.length > 0 });
+  }
+
+  function applyDraft(next: WebsiteContent, coalesce = true) {
+    const h = history.current;
+    const now = nowMs();
+    const merge = coalesce && now - h.lastAt < COALESCE_MS && h.past.length > 0;
+    if (!merge) {
+      h.past.push(draftRef.current);
+      if (h.past.length > HISTORY_LIMIT) h.past.shift();
+    }
+    h.future = [];
+    h.lastAt = now;
+    draftRef.current = next;
+    setDraft(next);
     setHasChanges(true);
+    syncHistory();
+  }
+
+  const undo = useCallback(() => {
+    const h = history.current;
+    const prev = h.past.pop();
+    if (!prev) return;
+    h.future.push(draftRef.current);
+    h.lastAt = 0;
+    draftRef.current = prev;
+    setDraft(prev);
+    setHasChanges(true);
+    setHistoryState({ canUndo: h.past.length > 0, canRedo: h.future.length > 0 });
+    if (selectedId && !prev.canvas.objects.some((o) => o.id === selectedId)) setSelectedId(null);
+  }, [selectedId]);
+
+  const redo = useCallback(() => {
+    const h = history.current;
+    const next = h.future.pop();
+    if (!next) return;
+    h.past.push(draftRef.current);
+    h.lastAt = 0;
+    draftRef.current = next;
+    setDraft(next);
+    setHasChanges(true);
+    setHistoryState({ canUndo: h.past.length > 0, canRedo: h.future.length > 0 });
+    if (selectedId && !next.canvas.objects.some((o) => o.id === selectedId)) setSelectedId(null);
+  }, [selectedId]);
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      const t = e.target as HTMLElement | null;
+      const tag = t?.tagName;
+      // dentro de un campo de texto manda el deshacer nativo
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || t?.isContentEditable) return;
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const key = e.key.toLowerCase();
+      if (key === "z" && !e.shiftKey) {
+        e.preventDefault();
+        undo();
+      } else if ((key === "z" && e.shiftKey) || key === "y") {
+        e.preventDefault();
+        redo();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [undo, redo]);
+
+  function setTheme(patch: Partial<WebsiteContent["theme"]>) {
+    applyDraft({ ...draftRef.current, theme: { ...draftRef.current.theme, ...patch } });
   }
 
   function setCanvas(patch: Partial<WebsiteContent["canvas"]>) {
-    setDraft((d) => ({ ...d, canvas: { ...d.canvas, ...patch } }));
-    setHasChanges(true);
+    applyDraft({ ...draftRef.current, canvas: { ...draftRef.current.canvas, ...patch } });
   }
 
   function setObjects(objects: CanvasObject[]) {
@@ -300,17 +396,19 @@ export function WebsiteEditor({
   }
 
   function applyTemplate(tpl: SiteTemplate) {
-    setDraft({
-      theme: { ...tpl.theme },
-      canvas: {
-        width: tpl.canvas.width,
-        height: tpl.canvas.height,
-        background: tpl.canvas.background,
-        objects: tpl.canvas.objects.map((o) => ({ ...o })),
+    applyDraft(
+      {
+        theme: { ...tpl.theme },
+        canvas: {
+          width: tpl.canvas.width,
+          height: tpl.canvas.height,
+          background: tpl.canvas.background,
+          objects: tpl.canvas.objects.map((o) => ({ ...o })),
+        },
       },
-    });
+      false,
+    );
     setSelectedId(null);
-    setHasChanges(true);
     setTemplatesOpen(false);
     setMessage(`Plantilla "${tpl.name}" aplicada. Guardá el borrador para conservarla.`);
   }
@@ -470,6 +568,10 @@ export function WebsiteEditor({
             onSelect={setSelectedId}
             onChange={setObjects}
             onUpload={uploadFile}
+            canUndo={historyState.canUndo}
+            canRedo={historyState.canRedo}
+            onUndo={undo}
+            onRedo={redo}
           />
         </div>
 

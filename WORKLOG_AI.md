@@ -1904,3 +1904,39 @@ pasar 123/123. Si vuelve a aparecer ese mensaje, revisar el puerto 55432 antes d
 El selector de color del panel usa `<input type="color">`, que no admite hex de 8 dígitos: el relleno
 translúcido por defecto (`#134e4822`) se muestra como `#134e48` y, si se toca el selector, se pierde la
 transparencia. Es solo una limitación del control; el valor guardado y el render son correctos.
+
+---
+
+## 2026-11-25 · E.13: deshacer / rehacer
+
+**Objetivo:** poder equivocarse sin miedo en el lienzo.
+
+### Hecho
+
+- **Ctrl+Z** deshace y **Ctrl+Shift+Z** (o **Ctrl+Y**) rehace; también con ⌘ en macOS.
+- Botones **↶ / ↷** al inicio de la barra del lienzo, deshabilitados cuando no hay nada que
+  deshacer o rehacer.
+- El historial guarda el **borrador completo** (tema + lienzo + objetos), hasta **60 pasos**.
+- Los cambios seguidos se agrupan en **un solo paso**: un arrastre completo (muchos eventos de
+  movimiento) se deshace de una vez; lo mismo un resize o el tipeo continuo. Se fusionan si pasan
+  menos de 400 ms entre cambios.
+- Al deshacer/rehacer, si el objeto seleccionado ya no existe, se limpia la selección.
+- Aplicar una plantilla es un solo paso.
+- Con el foco en un campo de texto, Ctrl+Z usa el **deshacer nativo** del campo y no toca el lienzo.
+- El historial es de sesión: no se guarda en la base ni viaja al publicar.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npx tsc --noEmit` | sin errores |
+| `npm run lint` | 0 errores / 0 warnings |
+| `npm run build` | OK |
+| `npm test` | 123/123 |
+| Carga inicial | ↶ y ↷ deshabilitados |
+| Arrastrar el título 80 → 220 (varios movimientos) | 1 paso; ↶ habilitado |
+| Ctrl+Z | vuelve a `left: 80px`; ↷ habilitado |
+| Ctrl+Shift+Z | vuelve a `left: 220px` |
+| Cambiar una propiedad y deshacer dos veces con el botón | primero revierte la propiedad, luego el arrastre |
+| Ctrl+Z con el foco en el campo X | el lienzo **no** cambia (deshacer nativo) |
+| Recargar | sin historial y el título en 80: no se guardó nada |

@@ -151,6 +151,10 @@ export function CanvasEditor({
   onSelect,
   onChange,
   onUpload,
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
 }: {
   width: number;
   height: number;
@@ -160,6 +164,10 @@ export function CanvasEditor({
   onSelect: (id: string | null) => void;
   onChange: (objects: CanvasObject[]) => void;
   onUpload: (file: File) => Promise<string | null>;
+  canUndo: boolean;
+  canRedo: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
 }) {
   const [guides, setGuides] = useState<Guide[]>([]);
   const [drag, setDrag] = useState<{
@@ -678,6 +686,27 @@ export function CanvasEditor({
     <div className="flex h-full min-h-0 flex-col gap-3">
       {/* barra de herramientas */}
       <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-0.5 rounded-lg border border-stone-300 p-0.5">
+          <button
+            type="button"
+            onClick={onUndo}
+            disabled={!canUndo}
+            title="Deshacer (Ctrl+Z)"
+            className="rounded px-1.5 py-0.5 text-sm text-stone-700 hover:bg-stone-100 disabled:opacity-30"
+          >
+            ↶
+          </button>
+          <button
+            type="button"
+            onClick={onRedo}
+            disabled={!canRedo}
+            title="Rehacer (Ctrl+Shift+Z)"
+            className="rounded px-1.5 py-0.5 text-sm text-stone-700 hover:bg-stone-100 disabled:opacity-30"
+          >
+            ↷
+          </button>
+        </div>
+
         <button
           type="button"
           onClick={() => setTool("text")}
