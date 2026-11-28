@@ -2026,3 +2026,43 @@ tema se agrupan; crear, borrar, reordenar o cambiar una propiedad puntual **nunc
 | Ctrl+D con 2 seleccionados (botón) | 9 → 11 objetos, las 2 copias seleccionadas |
 | Ctrl+Z ×3 | 11 → 9 → 8 → 7: cada pegado y el duplicado de grupo son pasos separados |
 | Recargar | 7 objetos: no se guardó nada |
+
+---
+
+## 2026-11-28 · E.16: bloquear objetos
+
+**Objetivo:** fijar fondo, fotos y textos ya aprobados para que no se muevan ni se borren por accidente.
+
+### Hecho
+
+- **Candado por capa** (🔒/🔓) en el panel de Capas; la capa bloqueada se muestra en cursiva.
+- **Botón “Bloquear” / “Desbloquear”** en Propiedades, para un objeto o para varios
+  (“Bloquear seleccionados”).
+- Un objeto bloqueado **no se agarra desde el lienzo**: no se arrastra, no se redimensiona
+  (no aparece la manija) y los clics lo atraviesan, así que se puede seguir trabajando sobre lo
+  que está detrás. Se selecciona desde **Capas**.
+- **Supr**, **alinear**, **duplicar**, **copiar** y el **arrastre en grupo** lo ignoran: si está
+  dentro de una selección múltiple, los demás se mueven y él se queda quieto.
+- X/Y/Ancho/Alto quedan deshabilitados y el panel muestra el aviso “🔒 Bloqueado: no se mueve ni
+  se redimensiona”.
+- El contorno de selección de un objeto bloqueado es **gris discontinuo** (ámbar = editable).
+- Las **copias nacen desbloqueadas** (si no, no se podrían colocar).
+- `locked?: boolean` es opcional: el contenido guardado y las 4 plantillas siguen siendo válidos
+  sin migración. El sitio público ignora el campo.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npx tsc --noEmit` | sin errores |
+| `npm run lint` | 0 errores / 0 warnings |
+| `npm run build` | OK |
+| `npm test` | 123/123 |
+| Bloquear el título | `pointer-events: none`, contorno gris discontinuo, X/Y/Ancho/Alto deshabilitados, capa con 🔒 |
+| Clic sobre el objeto bloqueado | no lo selecciona (panel vuelve a “Lienzo”) |
+| Seleccionarlo desde Capas | se selecciona y muestra el aviso de bloqueado |
+| Supr / alinear / Ctrl+D | 7 objetos y posición (80,80) sin cambios |
+| Arrastre sintético sobre el bloqueado | no se mueve |
+| Desbloquear y arrastrar | pasa a (200,135) |
+| Grupo con un bloqueado (título + Contacto) | el título se mueve +60/+60; Contacto queda en (700,800) |
+| Recargar | vuelve a (80,80) desbloqueado: no se guardó nada |

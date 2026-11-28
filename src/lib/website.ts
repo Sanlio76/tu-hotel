@@ -52,6 +52,8 @@ export type CanvasObject = {
   baseH?: number;
   closed?: boolean;
   pts?: PathPoint[];
+  /** Bloqueado: no se puede arrastrar, redimensionar, alinear ni borrar desde el lienzo. */
+  locked?: boolean;
 };
 
 export type WebsiteContent = {

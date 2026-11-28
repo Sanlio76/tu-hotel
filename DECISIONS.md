@@ -55,6 +55,7 @@ Estados posibles: `Confirmada` (responsable del proyecto) · `Confirmada (plan)`
 | D-045 | 2026-11-21 | Etapa 7: exportación de reportes en CSV y PDF (a elección). | Confirmada | Responsable | Reportes |
 | D-046 | 2026-11-21 | Etapa 7: iCal — exportar reservas a `.ics` y feed público de disponibilidad. | Confirmada | Responsable | iCal |
 | D-047 | 2026-11-21 | Etapa 7: QR de check-in por reserva. | Confirmada | Responsable | QR |
+| D-048 | 2026-11-28 | Editor: un objeto bloqueado no se agarra desde el lienzo (se selecciona en Capas para desbloquearlo); no se arrastra, redimensiona, alinea, duplica ni borra. Las copias nacen desbloqueadas. | Confirmada | Responsable (lista de mejoras del editor) | Sitio web |
 
 ## Propuestas pendientes de aprobación
 

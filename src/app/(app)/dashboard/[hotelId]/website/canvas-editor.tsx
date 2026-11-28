@@ -420,8 +420,10 @@ export function CanvasEditor({
         const t = e.target as HTMLElement | null;
         const tag = t?.tagName;
         if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || t?.isContentEditable) return;
+        const borrables = objects.filter((o) => selectedIds.includes(o.id) && !o.locked);
+        if (borrables.length === 0) return;
         e.preventDefault();
-        onChange(objects.filter((o) => !selectedIds.includes(o.id)));
+        onChange(objects.filter((o) => !borrables.some((b) => b.id === o.id)));
         onSelect([]);
       }
     }
@@ -431,6 +433,8 @@ export function CanvasEditor({
 
   function startDrag(e: React.PointerEvent, obj: CanvasObject) {
     if (tool !== "select") return;
+    // bloqueado: no se agarra desde el lienzo (se selecciona en Capas para desbloquearlo)
+    if (obj.locked) return;
     if (nodeEditId === obj.id) {
       // Editando nodos: el clic sobre el trazo agrega un punto (se maneja en onClick).
       e.stopPropagation();
@@ -458,7 +462,10 @@ export function CanvasEditor({
       leadId: obj.id,
       startX: e.clientX,
       startY: e.clientY,
-      originals: objects.filter((o) => ids.includes(o.id)).map((o) => ({ id: o.id, x: o.x, y: o.y })),
+      // los bloqueados que estén en la selección no se mueven
+      originals: objects
+        .filter((o) => ids.includes(o.id) && !o.locked)
+        .map((o) => ({ id: o.id, x: o.x, y: o.y })),
     });
     capturePointer(e.currentTarget as Element, e.pointerId);
   }
@@ -1013,9 +1020,14 @@ export function CanvasEditor({
                     top: obj.y,
                     width: obj.w,
                     height: obj.h,
-                    cursor: tool === "select" ? "move" : "crosshair",
-                    pointerEvents: tool === "select" ? "auto" : "none",
-                    outline: selectedIds.includes(obj.id) ? "2px solid #b98a2e" : "1px solid transparent",
+                    cursor: tool === "select" ? (obj.locked ? "default" : "move") : "crosshair",
+                    // un objeto bloqueado no recibe clics: se elige desde Capas
+                    pointerEvents: tool === "select" && !obj.locked ? "auto" : "none",
+                    outline: selectedIds.includes(obj.id)
+                      ? obj.locked
+                        ? "2px dashed #a8a29e"
+                        : "2px solid #b98a2e"
+                      : "1px solid transparent",
                     boxShadow: selectedIds.includes(obj.id) ? "0 0 0 1px #fff inset" : undefined,
                     userSelect: "none",
                   }}
@@ -1181,7 +1193,7 @@ export function CanvasEditor({
                     </svg>
                   )}
 
-                  {selectedIds.length === 1 && selectedIds[0] === obj.id && nodeEditId !== obj.id && (
+                  {selectedIds.length === 1 && selectedIds[0] === obj.id && !obj.locked && nodeEditId !== obj.id && (
                     <div
                       onPointerDown={(e) => startResize(e, obj)}
                       onPointerMove={moveResize}

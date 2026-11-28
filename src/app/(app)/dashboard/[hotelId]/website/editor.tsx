@@ -75,11 +75,13 @@ function NumField({
   value,
   onChange,
   min = 0,
+  disabled = false,
 }: {
   label: string;
   value: number;
   onChange: (v: number) => void;
   min?: number;
+  disabled?: boolean;
 }) {
   return (
     <label className="flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
@@ -88,8 +90,9 @@ function NumField({
         type="number"
         value={Math.round(value)}
         min={min}
+        disabled={disabled}
         onChange={(e) => onChange(Number(e.target.value) || 0)}
-        className={`${inputClass} tabular-nums`}
+        className={`${inputClass} tabular-nums disabled:bg-stone-100 disabled:text-stone-400`}
       />
     </label>
   );
@@ -400,6 +403,8 @@ export function WebsiteEditor({
       copy.id = newObjectId();
       copy.x = o.x + dx;
       copy.y = o.y + dy;
+      // la copia nace desbloqueada: si no, no se podría mover
+      copy.locked = false;
       return copy;
     });
   }
@@ -411,13 +416,13 @@ export function WebsiteEditor({
   }
 
   function duplicateSelected() {
-    const objs = draftRef.current.canvas.objects.filter((o) => selectedIds.includes(o.id));
+    const objs = draftRef.current.canvas.objects.filter((o) => selectedIds.includes(o.id) && !o.locked);
     if (objs.length === 0) return;
     addCopies(cloneObjects(objs, 20, 20));
   }
 
   function copySelected() {
-    const objs = draftRef.current.canvas.objects.filter((o) => selectedIds.includes(o.id));
+    const objs = draftRef.current.canvas.objects.filter((o) => selectedIds.includes(o.id) && !o.locked);
     if (objs.length === 0) return;
     clipboard.current = objs.map((o) => JSON.parse(JSON.stringify(o)) as CanvasObject);
     setMessage(objs.length === 1 ? "Objeto copiado." : `${objs.length} objetos copiados.`);
@@ -477,8 +482,25 @@ export function WebsiteEditor({
 
   function removeSelected() {
     if (selectedIds.length === 0) return;
-    setObjects(draft.canvas.objects.filter((o) => !selectedIds.includes(o.id)));
-    setSelectedIds([]);
+    const borrables = draft.canvas.objects.filter((o) => selectedIds.includes(o.id) && !o.locked);
+    if (borrables.length === 0) return;
+    setObjects(draft.canvas.objects.filter((o) => !borrables.some((b) => b.id === o.id)));
+    setSelectedIds((ids) => ids.filter((id) => !borrables.some((b) => b.id === id)));
+  }
+
+  /** Bloquea o desbloquea objetos: no se agarran, ni se mueven, ni se borran desde el lienzo. */
+  function toggleLock(ids: string[], locked: boolean) {
+    const d = draftRef.current;
+    applyDraft(
+      {
+        ...d,
+        canvas: {
+          ...d.canvas,
+          objects: d.canvas.objects.map((o) => (ids.includes(o.id) ? { ...o, locked } : o)),
+        },
+      },
+      false,
+    );
   }
 
   function moveLayer(delta: number) {
@@ -492,7 +514,7 @@ export function WebsiteEditor({
   }
 
   function alignTo(kind: AlignKind) {
-    const objs = draft.canvas.objects.filter((o) => selectedIds.includes(o.id));
+    const objs = draft.canvas.objects.filter((o) => selectedIds.includes(o.id) && !o.locked);
     if (objs.length === 0) return;
     const cw = draft.canvas.width;
     const ch = draft.canvas.height;
@@ -512,7 +534,7 @@ export function WebsiteEditor({
     if (dx === 0 && dy === 0) return;
     setObjects(
       draft.canvas.objects.map((o) =>
-        selectedIds.includes(o.id) ? { ...o, x: o.x + dx, y: o.y + dy } : o,
+        selectedIds.includes(o.id) && !o.locked ? { ...o, x: o.x + dx, y: o.y + dy } : o,
       ),
     );
   }
@@ -694,26 +716,38 @@ export function WebsiteEditor({
               <span className="truncate">Lienzo / fondo</span>
             </button>
             {[...draft.canvas.objects].reverse().map((o) => (
-              <button
-                key={o.id}
-                type="button"
-                onClick={(e) =>
-                  setSelectedIds((ids) =>
-                    e.shiftKey
-                      ? ids.includes(o.id)
-                        ? ids.filter((x) => x !== o.id)
-                        : [...ids, o.id]
-                      : [o.id],
-                  )
-                }
-                title="Clic para seleccionar · Shift+clic para sumar a la selección"
-                className={`mb-1 flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-xs ${
-                  selectedIds.includes(o.id) ? "bg-brand-800 text-white" : "text-stone-600 hover:bg-stone-200/70"
-                }`}
-              >
-                <span className="w-3 shrink-0 text-center text-[10px] opacity-70">{layerIcon(o)}</span>
-                <span className="truncate">{layerLabel(o)}</span>
-              </button>
+              <div key={o.id} className="mb-1 flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={(e) =>
+                    setSelectedIds((ids) =>
+                      e.shiftKey
+                        ? ids.includes(o.id)
+                          ? ids.filter((x) => x !== o.id)
+                          : [...ids, o.id]
+                        : [o.id],
+                    )
+                  }
+                  title="Clic para seleccionar · Shift+clic para sumar a la selección"
+                  className={`flex min-w-0 flex-1 items-center gap-1.5 rounded px-2 py-1 text-left text-xs ${
+                    selectedIds.includes(o.id) ? "bg-brand-800 text-white" : "text-stone-600 hover:bg-stone-200/70"
+                  }`}
+                >
+                  <span className="w-3 shrink-0 text-center text-[10px] opacity-70">{layerIcon(o)}</span>
+                  <span className={`truncate ${o.locked ? "italic opacity-60" : ""}`}>{layerLabel(o)}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleLock([o.id], !o.locked)}
+                  title={o.locked ? "Desbloquear" : "Bloquear"}
+                  aria-label={o.locked ? `Desbloquear ${layerLabel(o)}` : `Bloquear ${layerLabel(o)}`}
+                  className={`shrink-0 rounded px-1 py-1 text-[11px] leading-none hover:bg-stone-200/70 ${
+                    o.locked ? "opacity-100" : "opacity-40"
+                  }`}
+                >
+                  {o.locked ? "🔒" : "🔓"}
+                </button>
+              </div>
             ))}
             {draft.canvas.objects.length === 0 && (
               <p className="px-2 py-3 text-[11px] text-stone-400">
@@ -776,6 +810,20 @@ export function WebsiteEditor({
                 </button>
                 <button
                   type="button"
+                  onClick={() =>
+                    toggleLock(
+                      selectedIds,
+                      !draft.canvas.objects.filter((o) => selectedIds.includes(o.id)).every((o) => o.locked),
+                    )
+                  }
+                  className="mt-2 w-full rounded border border-stone-300 px-2 py-1 text-xs hover:bg-stone-100"
+                >
+                  {draft.canvas.objects.filter((o) => selectedIds.includes(o.id)).every((o) => o.locked)
+                    ? "Desbloquear seleccionados"
+                    : "Bloquear seleccionados"}
+                </button>
+                <button
+                  type="button"
                   onClick={removeSelected}
                   className="mt-2 w-full rounded border border-red-200 px-2 py-1 text-xs text-red-700 hover:bg-red-50"
                 >
@@ -806,11 +854,38 @@ export function WebsiteEditor({
 
               <section>
                 <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">Posición y tamaño</h3>
+                {selected.locked && (
+                  <p className="mb-2 rounded border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] text-amber-900">
+                    🔒 Bloqueado: no se mueve ni se redimensiona. Desbloquealo para editarlo.
+                  </p>
+                )}
                 <div className="grid grid-cols-2 gap-2">
-                  <NumField label="X" value={selected.x} onChange={(v) => updateObject(selected.id, { x: v })} />
-                  <NumField label="Y" value={selected.y} onChange={(v) => updateObject(selected.id, { y: v })} />
-                  <NumField label="Ancho" value={selected.w} min={24} onChange={(v) => updateObject(selected.id, { w: v })} />
-                  <NumField label="Alto" value={selected.h} min={24} onChange={(v) => updateObject(selected.id, { h: v })} />
+                  <NumField
+                    label="X"
+                    value={selected.x}
+                    disabled={selected.locked}
+                    onChange={(v) => updateObject(selected.id, { x: v })}
+                  />
+                  <NumField
+                    label="Y"
+                    value={selected.y}
+                    disabled={selected.locked}
+                    onChange={(v) => updateObject(selected.id, { y: v })}
+                  />
+                  <NumField
+                    label="Ancho"
+                    value={selected.w}
+                    min={24}
+                    disabled={selected.locked}
+                    onChange={(v) => updateObject(selected.id, { w: v })}
+                  />
+                  <NumField
+                    label="Alto"
+                    value={selected.h}
+                    min={24}
+                    disabled={selected.locked}
+                    onChange={(v) => updateObject(selected.id, { h: v })}
+                  />
                 </div>
               </section>
 
@@ -1015,6 +1090,13 @@ export function WebsiteEditor({
                   title="Duplicar (Ctrl+D)"
                 >
                   Duplicar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleLock([selected.id], !selected.locked)}
+                  className="mt-2 w-full rounded border border-stone-300 px-2 py-1 text-xs hover:bg-stone-100"
+                >
+                  {selected.locked ? "Desbloquear" : "Bloquear"}
                 </button>
                 <button
                   type="button"
