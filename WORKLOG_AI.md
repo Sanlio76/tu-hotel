@@ -2066,3 +2066,44 @@ tema se agrupan; crear, borrar, reordenar o cambiar una propiedad puntual **nunc
 | Desbloquear y arrastrar | pasa a (200,135) |
 | Grupo con un bloqueado (título + Contacto) | el título se mueve +60/+60; Contacto queda en (700,800) |
 | Recargar | vuelve a (80,80) desbloqueado: no se guardó nada |
+
+---
+
+## 2026-11-28 · E.17: atajos de precisión
+
+**Objetivo:** acomodar sin mouse fino y repetir/agrupar bloques de objetos.
+
+### Hecho
+
+- **Flechas**: mueven la selección **1 px**; con **Shift, 10 px**. No salen por el borde
+  izquierdo/superior. Varias pulsaciones seguidas se deshacen **en un solo paso**.
+- **Alt+arrastrar**: arrastra **copias** y el original queda en su lugar; las copias quedan
+  seleccionadas (2 pasos de historial: crear + mover).
+- **Ctrl+G** agrupa la selección y **Ctrl+Shift+G** desagrupa. Un objeto agrupado se selecciona,
+  arrastra, alinea, duplica y borra **con todo su grupo**; en Capas se marca con **⛓**.
+- Botones **Agrupar / Desagrupar** en Propiedades (selección múltiple y objeto agrupado).
+- Al duplicar un grupo, las copias forman **un grupo nuevo** (no se mezclan con el original).
+- **Clic sin arrastre** sobre un objeto que ya estaba en una selección múltiple: la selección se
+  reduce a ese objeto (o a su grupo), como en Figma/Illustrator. Arrastrar sigue moviendo todo.
+- `cloneObjects` pasó a `src/lib/canvas-objects.ts` (junto con `newObjectId`), compartido entre
+  editor y lienzo; `canvas-ids.ts` se eliminó.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npx tsc --noEmit` | sin errores |
+| `npm run lint` | 0 errores / 0 warnings |
+| `npm run build` | OK |
+| `npm test` | 123/123 |
+| Flecha derecha ×2 | 80 → 81 → 82 px |
+| Shift+abajo | +10 px en Y |
+| Flecha derecha ×3 + Ctrl+Z | 81 → 84 y vuelve a 81 en un solo paso |
+| Alt+arrastrar el título +50/+30 | 7 → 8 objetos: original en (81,90), copia en (131,120) seleccionada |
+| Ctrl+G con 2 objetos | ambos con ⛓; al tocar uno se seleccionan los dos |
+| Arrastrar un miembro del grupo | los dos se mueven (+40/+40) |
+| Ctrl+Shift+G | desaparece ⛓ |
+| Clic sin arrastre tras desagrupar | la selección baja a 1 objeto (“Texto”) |
+| Arrastrar con 2 seleccionados | mueve ambos y conserva la selección |
+| Ctrl+D sobre un grupo | 7 → 9 objetos; las copias (+20/+20) quedan como grupo nuevo |
+| Recargar | 7 objetos en su posición original: no se guardó nada |

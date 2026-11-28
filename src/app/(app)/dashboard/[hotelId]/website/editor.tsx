@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { SITE_TEMPLATES, type SiteTemplate } from "@/lib/site-templates";
 import { SITE_FONTS } from "@/lib/site-fonts";
-import { newObjectId } from "@/lib/canvas-ids";
+import { cloneObjects, newObjectId } from "@/lib/canvas-objects";
 import type { CanvasObject, WebsiteContent } from "@/lib/website";
 
 import { saveAndPublish, saveDraft, setSitePublished } from "./actions";
@@ -396,19 +396,6 @@ export function WebsiteEditor({
     });
   }, []);
 
-  /** Portapapeles interno del editor (no usa el del sistema). */
-  function cloneObjects(objs: CanvasObject[], dx: number, dy: number): CanvasObject[] {
-    return objs.map((o) => {
-      const copy = JSON.parse(JSON.stringify(o)) as CanvasObject;
-      copy.id = newObjectId();
-      copy.x = o.x + dx;
-      copy.y = o.y + dy;
-      // la copia nace desbloqueada: si no, no se podría mover
-      copy.locked = false;
-      return copy;
-    });
-  }
-
   function addCopies(copies: CanvasObject[]) {
     const d = draftRef.current;
     applyDraft({ ...d, canvas: { ...d.canvas, objects: [...d.canvas.objects, ...copies] } }, false);
@@ -458,6 +445,10 @@ export function WebsiteEditor({
       } else if (key === "v") {
         e.preventDefault();
         pasteClipboard();
+      } else if (key === "g") {
+        e.preventDefault();
+        if (e.shiftKey) ungroupSelected();
+        else groupSelected();
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -497,6 +488,44 @@ export function WebsiteEditor({
         canvas: {
           ...d.canvas,
           objects: d.canvas.objects.map((o) => (ids.includes(o.id) ? { ...o, locked } : o)),
+        },
+      },
+      false,
+    );
+  }
+
+  /** Agrupa la selección: al tocar uno se seleccionan y mueven todos. */
+  function groupSelected() {
+    if (selectedIds.length < 2) return;
+    const gid = newObjectId();
+    const d = draftRef.current;
+    applyDraft(
+      {
+        ...d,
+        canvas: {
+          ...d.canvas,
+          objects: d.canvas.objects.map((o) =>
+            selectedIds.includes(o.id) ? { ...o, groupId: gid } : o,
+          ),
+        },
+      },
+      false,
+    );
+  }
+
+  /** Desagrupa los objetos seleccionados que estén en un grupo. */
+  function ungroupSelected() {
+    const d = draftRef.current;
+    const conGrupo = d.canvas.objects.filter((o) => selectedIds.includes(o.id) && o.groupId);
+    if (conGrupo.length === 0) return;
+    applyDraft(
+      {
+        ...d,
+        canvas: {
+          ...d.canvas,
+          objects: d.canvas.objects.map((o) =>
+            conGrupo.some((g) => g.id === o.id) ? { ...o, groupId: undefined } : o,
+          ),
         },
       },
       false,
@@ -720,13 +749,16 @@ export function WebsiteEditor({
                 <button
                   type="button"
                   onClick={(e) =>
-                    setSelectedIds((ids) =>
-                      e.shiftKey
-                        ? ids.includes(o.id)
-                          ? ids.filter((x) => x !== o.id)
-                          : [...ids, o.id]
-                        : [o.id],
-                    )
+                    setSelectedIds((ids) => {
+                      const grupo = o.groupId
+                        ? draft.canvas.objects.filter((x) => x.groupId === o.groupId).map((x) => x.id)
+                        : [o.id];
+                      if (!e.shiftKey) return grupo;
+                      const yaEstaba = grupo.every((id) => ids.includes(id));
+                      return yaEstaba
+                        ? ids.filter((id) => !grupo.includes(id))
+                        : [...ids, ...grupo.filter((id) => !ids.includes(id))];
+                    })
                   }
                   title="Clic para seleccionar · Shift+clic para sumar a la selección"
                   className={`flex min-w-0 flex-1 items-center gap-1.5 rounded px-2 py-1 text-left text-xs ${
@@ -735,6 +767,11 @@ export function WebsiteEditor({
                 >
                   <span className="w-3 shrink-0 text-center text-[10px] opacity-70">{layerIcon(o)}</span>
                   <span className={`truncate ${o.locked ? "italic opacity-60" : ""}`}>{layerLabel(o)}</span>
+                  {o.groupId && (
+                    <span className="ml-auto shrink-0 text-[10px] opacity-70" title="Agrupado con otros objetos">
+                      ⛓
+                    </span>
+                  )}
                 </button>
                 <button
                   type="button"
@@ -822,6 +859,24 @@ export function WebsiteEditor({
                     ? "Desbloquear seleccionados"
                     : "Bloquear seleccionados"}
                 </button>
+                <button
+                  type="button"
+                  onClick={groupSelected}
+                  className="mt-2 w-full rounded border border-stone-300 px-2 py-1 text-xs hover:bg-stone-100"
+                  title="Agrupar (Ctrl+G)"
+                >
+                  Agrupar
+                </button>
+                {draft.canvas.objects.some((o) => selectedIds.includes(o.id) && o.groupId) && (
+                  <button
+                    type="button"
+                    onClick={ungroupSelected}
+                    className="mt-2 w-full rounded border border-stone-300 px-2 py-1 text-xs hover:bg-stone-100"
+                    title="Desagrupar (Ctrl+Shift+G)"
+                  >
+                    Desagrupar
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={removeSelected}
@@ -1098,6 +1153,16 @@ export function WebsiteEditor({
                 >
                   {selected.locked ? "Desbloquear" : "Bloquear"}
                 </button>
+                {selected.groupId && (
+                  <button
+                    type="button"
+                    onClick={ungroupSelected}
+                    className="mt-2 w-full rounded border border-stone-300 px-2 py-1 text-xs hover:bg-stone-100"
+                    title="Desagrupar (Ctrl+Shift+G)"
+                  >
+                    Desagrupar
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={removeSelected}

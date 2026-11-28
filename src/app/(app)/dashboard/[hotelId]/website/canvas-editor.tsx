@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { newObjectId } from "@/lib/canvas-ids";
+import { cloneObjects, newObjectId } from "@/lib/canvas-objects";
 import type { CanvasObject, PathPoint, ShapeKind } from "@/lib/website";
 
 type Guide = { axis: "x" | "y"; pos: number };
@@ -12,6 +12,14 @@ type PenPoint = PathPoint;
 const RULER = 24;
 const SNAP = 5;
 const GRID = 20;
+
+/** Desplazamiento de la selección con las flechas (1 px; con Shift, 10 px). */
+const ARROWS: Record<string, [number, number]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
 
 function clamp(s: number): number {
   return Math.max(0.05, Math.min(2, s));
@@ -172,7 +180,11 @@ export function CanvasEditor({
     startX: number;
     startY: number;
     originals: Array<{ id: string; x: number; y: number }>;
+    /** Si el clic no arrastra, la selección se reduce a estos ids. */
+    collapseTo?: string[];
   } | null>(null);
+  /** ¿El arrastre actual movió algo? Un clic sin movimiento reduce la selección. */
+  const movedRef = useRef(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [resize, setResize] = useState<{
     id: string;
@@ -425,6 +437,32 @@ export function CanvasEditor({
         e.preventDefault();
         onChange(objects.filter((o) => !borrables.some((b) => b.id === o.id)));
         onSelect([]);
+        return;
+      }
+
+      // flechas: mover la selección 1 px (Shift = 10 px)
+      const paso = ARROWS[e.key];
+      if (paso && !nodeEditId && selectedIds.length > 0 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const t = e.target as HTMLElement | null;
+        const tag = t?.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || t?.isContentEditable) return;
+        const movibles = objects.filter((o) => selectedIds.includes(o.id) && !o.locked);
+        if (movibles.length === 0) return;
+        e.preventDefault();
+        const d = e.shiftKey ? 10 : 1;
+        const dx = paso[0] * d;
+        const dy = paso[1] * d;
+        // ningún objeto puede salir por el borde izquierdo/superior
+        const minX = Math.min(...movibles.map((o) => o.x));
+        const minY = Math.min(...movibles.map((o) => o.y));
+        const ax = Math.max(dx, -minX);
+        const ay = Math.max(dy, -minY);
+        if (ax === 0 && ay === 0) return;
+        onChange(
+          objects.map((o) =>
+            movibles.some((m) => m.id === o.id) ? { ...o, x: o.x + ax, y: o.y + ay } : o,
+          ),
+        );
       }
     }
     window.addEventListener("keydown", onKey);
@@ -444,19 +482,43 @@ export function CanvasEditor({
     e.preventDefault();
     e.stopPropagation();
     setEditingId(null);
+    movedRef.current = false;
 
     // Shift+clic agrega o quita de la selección; sin Shift, si ya era parte del
     // grupo se conserva el grupo (para poder arrastrarlo entero).
+    // Un objeto agrupado arrastra y selecciona a todo su grupo.
+    const grupo = obj.groupId
+      ? objects.filter((o) => o.groupId === obj.groupId).map((o) => o.id)
+      : [obj.id];
     let ids: string[];
     if (e.shiftKey) {
-      ids = selectedIds.includes(obj.id)
-        ? selectedIds.filter((x) => x !== obj.id)
-        : [...selectedIds, obj.id];
+      const yaEstaba = grupo.every((id) => selectedIds.includes(id));
+      ids = yaEstaba
+        ? selectedIds.filter((x) => !grupo.includes(x))
+        : [...selectedIds, ...grupo.filter((id) => !selectedIds.includes(id))];
     } else {
-      ids = selectedIds.includes(obj.id) ? selectedIds : [obj.id];
+      ids = grupo.every((id) => selectedIds.includes(id)) ? selectedIds : grupo;
     }
     onSelect(ids);
     if (!ids.includes(obj.id)) return;
+
+    // Alt+arrastrar: se arrastran copias y el original queda donde estaba.
+    if (e.altKey) {
+      const originales = objects.filter((o) => ids.includes(o.id) && !o.locked);
+      if (originales.length === 0) return;
+      const copias = cloneObjects(originales, 0, 0);
+      const lead = copias[originales.findIndex((o) => o.id === obj.id)] ?? copias[0];
+      onChange([...objects, ...copias]);
+      onSelect(copias.map((c) => c.id));
+      setDrag({
+        leadId: lead.id,
+        startX: e.clientX,
+        startY: e.clientY,
+        originals: copias.map((c) => ({ id: c.id, x: c.x, y: c.y })),
+      });
+      capturePointer(e.currentTarget as Element, e.pointerId);
+      return;
+    }
 
     setDrag({
       leadId: obj.id,
@@ -466,6 +528,7 @@ export function CanvasEditor({
       originals: objects
         .filter((o) => ids.includes(o.id) && !o.locked)
         .map((o) => ({ id: o.id, x: o.x, y: o.y })),
+      collapseTo: grupo,
     });
     capturePointer(e.currentTarget as Element, e.pointerId);
   }
@@ -501,6 +564,7 @@ export function CanvasEditor({
     if (minY + dy < 0) dy = -minY;
     if (dx === 0 && dy === 0) return;
 
+    movedRef.current = true;
     const byId = new Map(drag.originals.map((o) => [o.id, o]));
     onChange(
       objects.map((o) => {
@@ -511,8 +575,16 @@ export function CanvasEditor({
   }
 
   function endDrag() {
+    const d = drag;
+    const movio = movedRef.current;
+    movedRef.current = false;
     setDrag(null);
     setGuides([]);
+    // Clic sin arrastre sobre un objeto que ya estaba en una selección múltiple:
+    // la selección se reduce a ese objeto (o a su grupo), como en Figma/Illustrator.
+    if (d && !movio && d.collapseTo && d.collapseTo.length < selectedIds.length) {
+      onSelect(d.collapseTo);
+    }
   }
 
   function startResize(e: React.PointerEvent, obj: CanvasObject) {

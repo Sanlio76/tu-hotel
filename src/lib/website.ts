@@ -54,6 +54,8 @@ export type CanvasObject = {
   pts?: PathPoint[];
   /** Bloqueado: no se puede arrastrar, redimensionar, alinear ni borrar desde el lienzo. */
   locked?: boolean;
+  /** Grupo: los objetos con el mismo valor se seleccionan y mueven juntos. */
+  groupId?: string;
 };
 
 export type WebsiteContent = {
