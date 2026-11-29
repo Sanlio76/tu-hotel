@@ -28,7 +28,8 @@ Comprobaciones revisadas:
 - `next.config.ts` no definía cabeceras de seguridad HTTP (`CSP`, `X-Frame-Options`, etc.).
   **Corregido** el 2026-11-29 (ver § "Corrección de cabeceras HTTP").
 - La antiabuso por IP usa la cabecera `x-forwarded-for` (configurable por el cliente; documentado, sin cambio).
-- El nombre de archivo de exportación del lienzo no se sanea antes de usarse como descarga.
+- El nombre de archivo de exportación de reportes se construía con parámetros de consulta sin validar.
+  **Corregido** el 2026-11-29 (ver § "Corrección del nombre de exportación").
 - El QR 2FA usa `dangerouslySetInnerHTML` con contenido generado por la propia aplicación
   (origen confiable); se acepta y se documenta.
 
@@ -75,8 +76,21 @@ Antes de aplicar el cambio, ambos hallazgos eran **propuestas**, no políticas a
   correctamente y la respuesta es HTTP 200.
 - Verificación tras el cambio: `tsc` y lint sin errores, `npm test` 23 archivos / 140 pruebas,
   `npm run build` correcto, E2E 5/5.
-- Sin cambio: antiabuso por IP, nombre de export y QR 2FA (los dos primeros requieren decisiones
-  de producto; el tercero es origen confiable).
+- Sin cambio en ese momento: antiabuso por IP, nombre de export y QR 2FA.
+
+## Corrección del nombre de exportación (aprobada por el responsable el 2026-11-29)
+
+- `src/app/api/reports/export/route.ts` usaba `from`/`to` de la URL directamente en
+  `Content-Disposition`. Ahora se validan como fechas ISO reales antes de cualquier consulta.
+- Nuevo helper `src/lib/report-export.ts`: `isValidReportDate()` y `safeReportFilename()`,
+  que devuelven `reporte-YYYY-MM-DD-YYYY-MM-DD.csv|pdf` o `null` si los parámetros no son fechas.
+  Las peticiones con fechas inválidas reciben HTTP 400 con `Fechas inválidas.`.
+- Prueba nueva `tests/unit/report-export.test.ts` (5 pruebas).
+- Comprobación en servidor real: `curl` con `from=../../etc/passwd` devuelve 400 y el JSON de error.
+- Verificación tras el cambio: `tsc` y lint sin errores, `npm test` 24 archivos / 145 pruebas,
+  `npm run build` correcto, E2E 5/5.
+- Sin cambio: antiabuso por IP (requiere decisión de producto sobre confianza del proxy) y QR 2FA
+  (contenido de origen confiable).
 
 Las tareas de producción siguen **bloqueadas** (D-055): publicación, pagos reales, envíos reales,
 dominios, monitoreo y CI remoto requieren autorización explícita tarea por tarea.

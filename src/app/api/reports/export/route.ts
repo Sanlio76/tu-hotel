@@ -4,6 +4,7 @@ import PDFDocument from "pdfkit";
 import { requirePermission } from "@/lib/auth/session";
 import { isAppError } from "@/lib/errors";
 import { fetchReportData, pesos } from "@/lib/reports";
+import { safeReportFilename } from "@/lib/report-export";
 
 function toCSV(report: Awaited<ReturnType<typeof fetchReportData>>): string {
   const lines: string[] = [];
@@ -67,6 +68,12 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Parámetros faltantes." }, { status: 400 });
   }
 
+  const extension = format === "pdf" ? "pdf" : "csv";
+  const filename = safeReportFilename(from, to, extension);
+  if (!filename) {
+    return NextResponse.json({ error: "Fechas inválidas." }, { status: 400 });
+  }
+
   try {
     await requirePermission(hotelId, "reports", "export");
   } catch (error) {
@@ -84,7 +91,7 @@ export async function GET(request: Request) {
     return new NextResponse(new Uint8Array(pdf), {
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": `attachment; filename="reporte-${from}-${to}.pdf"`,
+        "Content-Disposition": `attachment; filename="${filename}"`,
       },
     });
   }
@@ -93,7 +100,7 @@ export async function GET(request: Request) {
   return new NextResponse(csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="reporte-${from}-${to}.csv"`,
+      "Content-Disposition": `attachment; filename="${filename}"`,
     },
   });
 }

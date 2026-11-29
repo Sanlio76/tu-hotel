@@ -2417,7 +2417,37 @@ Sin autorización para publicar ni desplegar.
 | `npm run test:e2e` | 5/5 |
 | `curl -I /login` sobre `next start` | HTTP 200 con las cinco cabeceras presentes |
 
-**Supuesto:** los hallazgos bajos restantes siguen sin aplicación: `x-forwarded-for` y nombre de
-export requieren una decisión de producto; el QR 2FA usa contenido de origen confiable.
+**Supuesto:** los hallazgos bajos restantes siguen sin aplicación: `x-forwarded-for` requiere una
+decisión de producto; el QR 2FA usa contenido de origen confiable. El nombre de export se aplicó en 8.9.
+
+**Pendiente:** tareas de producción de D-055 bloqueadas.
+
+---
+
+## 2026-11-29 · Etapa 8 — nombre seguro de exportación (8.9)
+
+**Decisión del responsable:** aprobó sanear el nombre de archivo de exportación ("Sí"). Entrega
+local reversible, sin publicación ni despliegue.
+
+**Cambios:**
+
+- `src/lib/report-export.ts` (nuevo): valida que `from`/`to` sean fechas ISO reales y construye
+  `reporte-YYYY-MM-DD-YYYY-MM-DD.csv|pdf`, o devuelve `null`.
+- `src/app/api/reports/export/route.ts` usa el nombre seguro; las fechas inválidas responden 400
+  antes de consultar la base de datos.
+- Prueba nueva `tests/unit/report-export.test.ts` (5 pruebas). Informe 8.6 actualizado.
+
+**Hecho comprobado:**
+
+| Comprobación | Resultado |
+|---|---|
+| `npx tsc --noEmit` / `npm run lint` | sin errores |
+| `npm test` | 24 archivos / 145 pruebas |
+| `npm run build` | correcto |
+| `npm run test:e2e` | 5/5 |
+| `curl` a `/api/reports/export` con `from=../../etc/passwd` | HTTP 400 `Fechas inválidas.` |
+
+**Supuesto:** no se modifica la detección de IP antiabuso (depende de la configuración del proxy
+inverso); el QR 2FA se mantiene por origen confiable.
 
 **Pendiente:** tareas de producción de D-055 bloqueadas.
