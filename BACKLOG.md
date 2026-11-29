@@ -208,6 +208,8 @@ WhatsApp, Netlify con subdominio gratuito, staging con datos ficticios, sin migr
 GitHub Actions en repo privado y borrador local de términos y manual. El monto mensual lo define cada
 hotel (D-071), sin valor global pendiente. Ninguna decisión autoriza su ejecución.
 
+**D-08-09 ejecutado en local (8.15):** borradores en `docs/17_TERMINOS_BORRADOR.md` y `docs/18_MANUAL_USO.md`; pendientes de revisión, sin envío ni firma.
+
 Pendiente P-06 (pantalla de configuración de reglas de estadía) **resuelto el 21/11/2026**
 (migración `0033`, pantalla `/dashboard/[hotelId]/settings`). Pendiente P-07 (antiabuso por IP)
 **resuelto el 21/11/2026** (migración `0034`). Pendiente P-04 (baja de membresías, bloqueo

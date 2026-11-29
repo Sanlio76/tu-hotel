@@ -2580,3 +2580,22 @@ la base de datos ni que se vaya a cobrar algo. D-055 sigue vigente.
 
 **Pregunta abierta:** ¿debe el sistema guardar y mostrar ese monto por hotel (nueva tarea local
 reversible: campo en ajustes, sin cobros), o queda solo como acuerdo comercial externo?
+
+
+---
+
+## 2026-11-29 · Borradores de términos y manual de uso (8.15)
+
+**Pedido del responsable:** seguir con lo pactado (D-070): preparar en local el borrador de términos y el manual de uso.
+
+**Hecho comprobado:**
+
+- `docs/17_TERMINOS_BORRADOR.md`: borrador no aprobado, con campos pendientes y advertencia de que no es asesoramiento legal. No enviado ni firmado.
+- `docs/18_MANUAL_USO.md`: basado en el código versionado; cubre acceso, administración, configuración inicial, operación diaria, editor web, reportes, seguridad, límites actuales y problemas frecuentes.
+- Inventario de módulos revisado solo en lectura. No se contactó a terceros; no se desplegó, cobró ni envió nada. Sin cambios de código.
+
+**Decisión:** D-070 ejecutado como tarea local reversible; D-055 sigue vigente para producción.
+
+**Supuesto:** ambos textos son base de trabajo y requieren revisión del responsable o su asesoría antes de uso real.
+
+**Pendiente:** revisión de los borradores y, si se autoriza, despliegue del piloto en Netlify.
