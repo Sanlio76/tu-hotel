@@ -2107,3 +2107,38 @@ tema se agrupan; crear, borrar, reordenar o cambiar una propiedad puntual **nunc
 | Arrastrar con 2 seleccionados | mueve ambos y conserva la selección |
 | Ctrl+D sobre un grupo | 7 → 9 objetos; las copias (+20/+20) quedan como grupo nuevo |
 | Recargar | 7 objetos en su posición original: no se guardó nada |
+
+---
+
+## 2026-11-28 · E.18: reglas con posición y unidades (px / cm)
+
+**Objetivo:** saber en qué coordenada está el puntero y poder medir en cm, sin cambiar el lienzo.
+
+### Hecho
+
+- **Marca del puntero en las reglas**: una línea verde en la regla superior (X) y otra en la izquierda (Y),
+  con una etiqueta que muestra el valor. Se apaga al salir del lienzo.
+- **Botón de unidad** en la barra (px ↔ cm). Afecta las **reglas**, las etiquetas de las **guías** y el
+  **lector mientras se arrastra una guía**; el lienzo se sigue guardando en px.
+- **Reglas en cm**: marcas cada 1 cm (1 cm = 96/2.54 ≈ 37,8 px) con etiquetas cada 5 cm; en px queda
+  como antes (marcas cada 50, etiquetas cada 100).
+- **Guías**: al arrastrar desde la regla, la etiqueta azul muestra la posición en la unidad elegida;
+  el tooltip de cada guía dice “Guía en 200 px” o “Guía en 5.3 cm” según la unidad activa.
+- La unidad es una preferencia **de sesión**: no se guarda ni se publica.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npx tsc --noEmit` | sin errores |
+| `npm run lint` | 0 errores / 0 warnings |
+| `npm run build` | OK |
+| `npm test` | 123/123 |
+| Reglas en px | etiquetas 0, 100, 200, 300… |
+| Puntero en (250, 300) | marca en 250 px con “250 px”; regla izquierda “300 px” |
+| Pasar a cm | etiquetas 0, 5, 10, 15; etiquetas “6.6 cm” y “7.9 cm” |
+| Arrastrar guía desde la regla | lectura “5.3 cm” durante el arrastre |
+| Guía creada | aparece “Guías (1)”; tooltip “Guía en 5.3 cm” |
+| Volver a px | el tooltip pasa a “Guía en 200 px” |
+| Doble clic en la guía | se elimina y desaparece el botón “Guías” |
+| Recargar | sin guías y en px: no se guardó nada |

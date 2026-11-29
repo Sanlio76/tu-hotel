@@ -166,6 +166,7 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.15 | Duplicar, copiar y pegar | P1 | Ctrl+D duplica; Ctrl+C / Ctrl+V copian y pegan con desplazamiento | **Hecho y verificado** |
 | E.16 | Bloquear objetos | P1 | Candado por capa; el objeto bloqueado no se agarra, mueve ni borra | **Hecho y verificado** |
 | E.17 | Atajos de precisión | P1 | Flechas (1 px / 10 px), Alt+arrastrar duplica, Ctrl+G agrupa | **Hecho y verificado** |
+| E.18 | Reglas con posición y unidades | P1 | Marca del puntero en las reglas; guías y reglas en px o cm | **Hecho y verificado** |
 
 Correcciones del editor:
 

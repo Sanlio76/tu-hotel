@@ -21,6 +21,33 @@ const ARROWS: Record<string, [number, number]> = {
   ArrowDown: [0, 1],
 };
 
+/** Unidad de las reglas. El lienzo se guarda siempre en px. */
+type Unit = "px" | "cm";
+const PX_PER_CM = 96 / 2.54;
+
+/** Valor en la unidad elegida (para mostrar en reglas y guías). */
+function unitValue(px: number, unit: Unit): string {
+  return unit === "cm" ? `${(px / PX_PER_CM).toFixed(1)} cm` : `${Math.round(px)} px`;
+}
+
+/** Marcas de una regla: cada 50 px (etiqueta cada 100) o cada 1 cm (etiqueta cada 5). */
+function rulerTicks(length: number, unit: Unit): Array<{ pos: number; major: boolean; label: string | null }> {
+  const out: Array<{ pos: number; major: boolean; label: string | null }> = [];
+  if (unit === "cm") {
+    const n = Math.floor(length / PX_PER_CM) + 1;
+    for (let i = 0; i < n; i++) {
+      const major = i % 5 === 0;
+      out.push({ pos: i * PX_PER_CM, major, label: major ? String(i) : null });
+    }
+  } else {
+    for (let p = 0; p <= length; p += 50) {
+      const major = p % 100 === 0;
+      out.push({ pos: p, major, label: major ? String(p) : null });
+    }
+  }
+  return out;
+}
+
 function clamp(s: number): number {
   return Math.max(0.05, Math.min(2, s));
 }
@@ -211,6 +238,9 @@ export function CanvasEditor({
   } | null>(null);
   const [guidesV, setGuidesV] = useState<number[]>([]);
   const [guidesH, setGuidesH] = useState<number[]>([]);
+  const [unit, setUnit] = useState<Unit>("px");
+  /** Posición del puntero sobre el lienzo (para las marcas de las reglas). */
+  const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
   const [draftGuide, setDraftGuide] = useState<{ axis: "x" | "y"; pos: number } | null>(null);
   const guideAxisRef = useRef<"x" | "y" | null>(null);
 
@@ -759,6 +789,7 @@ export function CanvasEditor({
   }
 
   function canvasPointerMove(e: React.PointerEvent) {
+    setCursor(toCanvas(e));
     if (tool === "pen") {
       const p = toCanvas(e);
       setPenCursor(p);
@@ -936,6 +967,15 @@ export function CanvasEditor({
           Rejilla
         </button>
 
+        <button
+          type="button"
+          onClick={() => setUnit((u) => (u === "px" ? "cm" : "px"))}
+          title="Unidad de las reglas y de las guías (el lienzo se guarda en px)"
+          className="rounded border border-stone-300 px-2 py-0.5 text-xs text-stone-600 hover:bg-stone-100"
+        >
+          {unit}
+        </button>
+
         {(guidesV.length > 0 || guidesH.length > 0) && (
           <button
             type="button"
@@ -1003,7 +1043,7 @@ export function CanvasEditor({
           <div style={{ position: "relative", width: width + RULER, height: height + RULER, transform: `scale(${scale})`, transformOrigin: "top left" }}>
             {/* regla superior */}
             <div
-              className="absolute bg-stone-200 text-stone-500"
+              className="absolute overflow-hidden bg-stone-200 text-stone-500"
               title="Arrastrá hacia el lienzo para crear una guía horizontal"
               onPointerDown={(e) => startGuide(e, "y")}
               onPointerMove={moveGuide}
@@ -1018,16 +1058,59 @@ export function CanvasEditor({
                 touchAction: "none",
               }}
             >
-              {Array.from({ length: Math.floor(width / 50) + 1 }, (_, i) => i * 50).map((p) => (
-                <span key={p} style={{ position: "absolute", left: p, top: 0 }}>
-                  <span style={{ position: "absolute", left: 0, top: 0, width: 1, height: p % 100 === 0 ? RULER : RULER / 2, background: "#a8a29e" }} />
-                  {p % 100 === 0 && <span style={{ position: "absolute", left: 3, top: 10 }}>{p}</span>}
+              {rulerTicks(width, unit).map((t) => (
+                <span key={t.pos} style={{ position: "absolute", left: t.pos, top: 0 }}>
+                  <span
+                    style={{
+                      position: "absolute",
+                      left: 0,
+                      top: 0,
+                      width: 1,
+                      height: t.major ? RULER : RULER / 2,
+                      background: "#a8a29e",
+                    }}
+                  />
+                  {t.label && (
+                    <span style={{ position: "absolute", left: 3, top: 10, whiteSpace: "nowrap" }}>{t.label}</span>
+                  )}
                 </span>
               ))}
+              {cursor && (
+                <>
+                  <span
+                    style={{
+                      position: "absolute",
+                      left: cursor.x,
+                      top: 0,
+                      width: 1,
+                      height: RULER,
+                      background: "#0f766e",
+                      pointerEvents: "none",
+                    }}
+                  />
+                  <span
+                    style={{
+                      position: "absolute",
+                      left: cursor.x + 2,
+                      top: 1,
+                      padding: "0 2px",
+                      borderRadius: 2,
+                      background: "#0f766e",
+                      color: "#fff",
+                      fontSize: 8,
+                      lineHeight: "10px",
+                      whiteSpace: "nowrap",
+                      pointerEvents: "none",
+                    }}
+                  >
+                    {unitValue(cursor.x, unit)}
+                  </span>
+                </>
+              )}
             </div>
             {/* regla izquierda */}
             <div
-              className="absolute bg-stone-200 text-stone-500"
+              className="absolute overflow-hidden bg-stone-200 text-stone-500"
               title="Arrastrá hacia el lienzo para crear una guía vertical"
               onPointerDown={(e) => startGuide(e, "x")}
               onPointerMove={moveGuide}
@@ -1042,12 +1125,68 @@ export function CanvasEditor({
                 touchAction: "none",
               }}
             >
-              {Array.from({ length: Math.floor(height / 50) + 1 }, (_, i) => i * 50).map((p) => (
-                <span key={p} style={{ position: "absolute", top: p, left: 0 }}>
-                  <span style={{ position: "absolute", top: 0, left: 0, height: 1, width: p % 100 === 0 ? RULER : RULER / 2, background: "#a8a29e" }} />
-                  {p % 100 === 0 && <span style={{ position: "absolute", top: 3, left: 3, transform: "rotate(-90deg)", transformOrigin: "left top" }}>{p}</span>}
+              {rulerTicks(height, unit).map((t) => (
+                <span key={t.pos} style={{ position: "absolute", top: t.pos, left: 0 }}>
+                  <span
+                    style={{
+                      position: "absolute",
+                      top: 0,
+                      left: 0,
+                      height: 1,
+                      width: t.major ? RULER : RULER / 2,
+                      background: "#a8a29e",
+                    }}
+                  />
+                  {t.label && (
+                    <span
+                      style={{
+                        position: "absolute",
+                        top: 3,
+                        left: 3,
+                        transform: "rotate(-90deg)",
+                        transformOrigin: "left top",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {t.label}
+                    </span>
+                  )}
                 </span>
               ))}
+              {cursor && (
+                <>
+                  <span
+                    style={{
+                      position: "absolute",
+                      top: cursor.y,
+                      left: 0,
+                      height: 1,
+                      width: RULER,
+                      background: "#0f766e",
+                      pointerEvents: "none",
+                    }}
+                  />
+                  <span
+                    style={{
+                      position: "absolute",
+                      top: cursor.y + 2,
+                      left: 1,
+                      padding: "0 2px",
+                      borderRadius: 2,
+                      background: "#0f766e",
+                      color: "#fff",
+                      fontSize: 8,
+                      lineHeight: "10px",
+                      whiteSpace: "nowrap",
+                      pointerEvents: "none",
+                      transform: "rotate(-90deg)",
+                      transformOrigin: "left top",
+                    }}
+                  >
+                    {unitValue(cursor.y, unit)}
+                  </span>
+                </>
+              )}
             </div>
 
             {/* área del lienzo */}
@@ -1056,6 +1195,7 @@ export function CanvasEditor({
               onPointerDown={canvasPointerDown}
               onPointerMove={canvasPointerMove}
               onPointerUp={canvasPointerUp}
+              onPointerLeave={() => setCursor(null)}
               style={{
                 position: "absolute",
                 top: RULER,
@@ -1335,7 +1475,7 @@ export function CanvasEditor({
               {guidesV.map((gx, i) => (
                 <div
                   key={`gv-${i}`}
-                  title="Doble clic para quitar esta guía"
+                  title={`Guía en ${unitValue(gx, unit)} · doble clic para quitarla`}
                   onDoubleClick={() => setGuidesV((g) => g.filter((_, j) => j !== i))}
                   style={{
                     position: "absolute",
@@ -1353,7 +1493,7 @@ export function CanvasEditor({
               {guidesH.map((gy, i) => (
                 <div
                   key={`gh-${i}`}
-                  title="Doble clic para quitar esta guía"
+                  title={`Guía en ${unitValue(gy, unit)} · doble clic para quitarla`}
                   onDoubleClick={() => setGuidesH((g) => g.filter((_, j) => j !== i))}
                   style={{
                     position: "absolute",
@@ -1369,31 +1509,51 @@ export function CanvasEditor({
                 </div>
               ))}
               {draftGuide && (
-                <div
-                  style={
-                    draftGuide.axis === "x"
-                      ? {
-                          position: "absolute",
-                          left: draftGuide.pos,
-                          top: 0,
-                          width: 1,
-                          height: "100%",
-                          background: "#0ea5e9",
-                          pointerEvents: "none",
-                          zIndex: 12,
-                        }
-                      : {
-                          position: "absolute",
-                          top: draftGuide.pos,
-                          left: 0,
-                          height: 1,
-                          width: "100%",
-                          background: "#0ea5e9",
-                          pointerEvents: "none",
-                          zIndex: 12,
-                        }
-                  }
-                />
+                <>
+                  <div
+                    style={
+                      draftGuide.axis === "x"
+                        ? {
+                            position: "absolute",
+                            left: draftGuide.pos,
+                            top: 0,
+                            width: 1,
+                            height: "100%",
+                            background: "#0ea5e9",
+                            pointerEvents: "none",
+                            zIndex: 12,
+                          }
+                        : {
+                            position: "absolute",
+                            top: draftGuide.pos,
+                            left: 0,
+                            height: 1,
+                            width: "100%",
+                            background: "#0ea5e9",
+                            pointerEvents: "none",
+                            zIndex: 12,
+                          }
+                    }
+                  />
+                  <span
+                    style={{
+                      position: "absolute",
+                      left: draftGuide.axis === "x" ? draftGuide.pos + 4 : 4,
+                      top: draftGuide.axis === "x" ? 4 : draftGuide.pos + 4,
+                      padding: "0 3px",
+                      borderRadius: 2,
+                      background: "#0284c7",
+                      color: "#fff",
+                      fontSize: 9,
+                      lineHeight: "13px",
+                      whiteSpace: "nowrap",
+                      pointerEvents: "none",
+                      zIndex: 13,
+                    }}
+                  >
+                    {unitValue(draftGuide.pos, unit)}
+                  </span>
+                </>
               )}
 
               {/* guías de alineación */}
