@@ -2142,3 +2142,37 @@ tema se agrupan; crear, borrar, reordenar o cambiar una propiedad puntual **nunc
 | Volver a px | el tooltip pasa a “Guía en 200 px” |
 | Doble clic en la guía | se elimina y desaparece el botón “Guías” |
 | Recargar | sin guías y en px: no se guardó nada |
+
+---
+
+## 2026-11-28 · E.19: alinear entre objetos y distribuir
+
+**Objetivo:** alinear objetos unos con otros (no solo con el lienzo) y repartirlos a distancias iguales.
+
+### Hecho
+
+- Nueva sección **“Alinear entre objetos”** en Propiedades, visible con 2 o más objetos seleccionados.
+- **Objeto de referencia = el último seleccionado**; el panel lo muestra (“Referencia: Hotel Demo Giraldilla”).
+  Si el último está bloqueado se usa el último desbloqueado de la selección.
+- Seis botones (izquierda / centro H / derecha / arriba / centro V / abajo) que mueven **cada** objeto
+  contra la referencia; la referencia no se mueve. Los objetos bloqueados se omiten.
+- **Distribuir** horizontal (⇔) y vertical (⇕): se activan con 3 o más objetos, dejan quietos los dos
+  extremos y reparten los centros equidistantes (deshabilitados con menos de 3).
+- Cada acción es un paso propio del historial (deshacer revierte solo esa acción).
+- La sección “Alinear al lienzo” sigue igual y con varios objetos alinea el **conjunto** (caja envolvente).
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npx tsc --noEmit` | sin errores |
+| `npm run lint` | 0 errores / 0 warnings |
+| `npm run build` | OK |
+| `npm test` | 123/123 |
+| 3 objetos, referencia = último clic | panel muestra “Referencia: Hotel Demo Giraldilla” |
+| Alinear izquierda con la referencia | Desayuno 800→80 y Contacto 700→80; el título (referencia) queda en 80 |
+| Distribuir vertical | solo se mueve el del medio: 280→413 (centros 125 / 517,5 / 910); extremos intactos |
+| Deshacer | vuelve el objeto del medio a 280 (la alineación anterior se mantiene: pasos separados) |
+| 2 objetos | Distribuir aparece deshabilitado |
+| Alinear al lienzo con 2 objetos | se desplaza el conjunto (700,800 → 0,100) |
+| Recargar | objetos en su posición original: no se guardó nada |

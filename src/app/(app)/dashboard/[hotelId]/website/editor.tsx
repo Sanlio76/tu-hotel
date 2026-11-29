@@ -568,6 +568,132 @@ export function WebsiteEditor({
     );
   }
 
+  /** Objeto de referencia para alinear entre objetos: el último seleccionado. */
+  function keyObject(): CanvasObject | null {
+    const objs = draft.canvas.objects.filter((o) => selectedIds.includes(o.id) && !o.locked);
+    if (objs.length === 0) return null;
+    const ultimo = selectedIds[selectedIds.length - 1];
+    return objs.find((o) => o.id === ultimo) ?? objs[objs.length - 1];
+  }
+
+  /** Alinea los demás objetos con la referencia (cada uno se mueve por su cuenta). */
+  function alignBetween(kind: AlignKind) {
+    const key = keyObject();
+    if (!key) return;
+    const movibles = draft.canvas.objects.filter(
+      (o) => selectedIds.includes(o.id) && !o.locked && o.id !== key.id,
+    );
+    if (movibles.length === 0) return;
+    setObjects(
+      draft.canvas.objects.map((o) => {
+        if (!movibles.some((m) => m.id === o.id)) return o;
+        let x = o.x;
+        let y = o.y;
+        if (kind === "left") x = key.x;
+        if (kind === "hcenter") x = key.x + (key.w - o.w) / 2;
+        if (kind === "right") x = key.x + key.w - o.w;
+        if (kind === "top") y = key.y;
+        if (kind === "vcenter") y = key.y + (key.h - o.h) / 2;
+        if (kind === "bottom") y = key.y + key.h - o.h;
+        return { ...o, x: Math.round(x), y: Math.round(y) };
+      }),
+    );
+  }
+
+  /** Reparte los objetos dejando los extremos quietos y los centros equidistantes. */
+  function distribute(axis: "x" | "y") {
+    const objs = draft.canvas.objects.filter((o) => selectedIds.includes(o.id) && !o.locked);
+    if (objs.length < 3) return;
+    const centro = (o: CanvasObject) => (axis === "x" ? o.x + o.w / 2 : o.y + o.h / 2);
+    const orden = [...objs].sort((a, b) => centro(a) - centro(b));
+    const inicio = centro(orden[0]);
+    const fin = centro(orden[orden.length - 1]);
+    const paso = (fin - inicio) / (orden.length - 1);
+    const desplazamientos = new Map<string, number>();
+    orden.forEach((o, i) => {
+      if (i === 0 || i === orden.length - 1) return;
+      desplazamientos.set(o.id, Math.round(inicio + paso * i - centro(o)));
+    });
+    if (desplazamientos.size === 0) return;
+    setObjects(
+      draft.canvas.objects.map((o) => {
+        const d = desplazamientos.get(o.id);
+        if (!d) return o;
+        return axis === "x" ? { ...o, x: o.x + d } : { ...o, y: o.y + d };
+      }),
+    );
+  }
+
+  /** Alineación entre objetos (referencia: el último seleccionado) y distribución. */
+  function alignBetweenSection() {
+    const key = keyObject();
+    if (!key || selectedIds.length < 2) return null;
+    const titulos: Record<AlignKind, string> = {
+      left: "Alinear a la izquierda de la referencia",
+      hcenter: "Centrar horizontalmente con la referencia",
+      right: "Alinear a la derecha de la referencia",
+      top: "Alinear arriba de la referencia",
+      vcenter: "Centrar verticalmente con la referencia",
+      bottom: "Alinear abajo de la referencia",
+    };
+    return (
+      <section>
+        <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">
+          Alinear entre objetos
+        </h3>
+        <p className="mb-1.5 text-[11px] text-stone-500">
+          Referencia: <span className="font-medium text-stone-700">{layerLabel(key)}</span>
+        </p>
+        <div className="flex items-center gap-1">
+          {(["left", "hcenter", "right"] as AlignKind[]).map((k) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => alignBetween(k)}
+              title={titulos[k]}
+              className="rounded border border-stone-300 p-1 hover:bg-stone-100"
+            >
+              <AlignIcon kind={k} />
+            </button>
+          ))}
+        </div>
+        <div className="mt-1 flex items-center gap-1">
+          {(["top", "vcenter", "bottom"] as AlignKind[]).map((k) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => alignBetween(k)}
+              title={titulos[k]}
+              className="rounded border border-stone-300 p-1 hover:bg-stone-100"
+            >
+              <AlignIcon kind={k} />
+            </button>
+          ))}
+        </div>
+        <div className="mt-2 flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => distribute("x")}
+            disabled={selectedIds.length < 3}
+            title="Distribuir horizontalmente (centros equidistantes)"
+            className="flex-1 rounded border border-stone-300 px-1 py-0.5 text-[11px] hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            ⇔ Distribuir
+          </button>
+          <button
+            type="button"
+            onClick={() => distribute("y")}
+            disabled={selectedIds.length < 3}
+            title="Distribuir verticalmente (centros equidistantes)"
+            className="flex-1 rounded border border-stone-300 px-1 py-0.5 text-[11px] hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            ⇕ Distribuir
+          </button>
+        </div>
+      </section>
+    );
+  }
+
   /** Botones de alineación (sirven para un objeto o para el grupo seleccionado). */
   function alignSection() {
     return (
@@ -834,6 +960,7 @@ export function WebsiteEditor({
               </div>
 
               {alignSection()}
+              {alignBetweenSection()}
 
               <section>
                 <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">Selección</h3>
