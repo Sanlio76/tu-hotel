@@ -2507,3 +2507,29 @@ fail-open/fail-closed, IP en claro o HMAC, y si se añade rate-limit en el borde
 petición con `X-Forwarded-For` falso. Siguen sin aplicar HMAC de IP, fail-closed y rate-limit en borde.
 
 **Pendiente:** verificación en plataforma cuando se autorice el despliegue; D-055 sigue bloqueado.
+
+---
+
+## 2026-11-29 · Etapa 8 — cierre de la etapa local (8.12)
+
+**Pedido del responsable:** cerrar formalmente la Etapa 8 en modo local y dejar el piloto como tarea
+futura autorizable.
+
+**Hecho comprobado:**
+
+- 8.0: `env:check` OK, `/api/health` 200 con `env:"staging"`, 123 pruebas y 5/5 E2E.
+- 8.6: revisión de seguridad local sin hallazgos críticos/altos; M-01 y M-02 corregidos en 8.7.
+- 8.8: cabeceras HTTP; 8.9: nombre seguro de exportación; 8.10: estudio del proxy; 8.11: IP
+  antiabuso de confianza (`TRUSTED_IP_HEADER`, XFF ignorado, fail-open).
+- Estado final: `npx tsc --noEmit` y `npm run lint` sin errores, `npm test` 25 archivos / 150 pruebas,
+  `npm run build` correcto, `npm run test:e2e` 5/5, árbol de trabajo limpio y sin remote.
+- Commits locales de la etapa: `ef409f6`, `9d4254c`, `8615c7b`, `9134d40`, `bec5368`, `cda590f`.
+- No se publicó ni desplegó; no se activaron pagos ni envíos reales; no se usaron datos reales.
+
+**Decisión:** D-061. Etapa 8 local cerrada; D-055 sigue vigente para cualquier tarea de producción.
+
+**Supuesto:** la cabecera `x-nf-client-connection-ip` debe confirmarse en plataforma durante el piloto.
+Siguen sin aplicar IP con HMAC, fail-closed y rate-limit en el borde.
+
+**Pendiente:** piloto en Netlify con datos ficticios y sin integraciones reales, solo si el responsable
+lo autoriza expresamente como tarea puntual.

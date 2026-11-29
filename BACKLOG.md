@@ -190,15 +190,18 @@ Correcciones del editor:
 ## Etapas posteriores
 
 8 · Piloto y producción · Transversal · Channel Manager y agenda turística (sujetos a autorización y
-presupuesto). **Plan redactado** en `docs/12_PLAN_ETAPA_8_PILOTO.md` (borrador). El responsable
-autorizó el avance **solo en modo local** (D-055). **8.0 verificación local completada** y documentada
-en `docs/14_CHECKLIST_ETAPA_8_LOCAL.md`: env OK, flags simulados, sin secretos versionados, 36
-migraciones, `/api/health` 200, 123 pruebas y 5/5 E2E. Publicación, pagos, envíos reales, dominios,
-monitoreo y CI remoto siguen **bloqueados** y requieren autorización tarea por tarea.
+presupuesto). **Plan redactado** en `docs/12_PLAN_ETAPA_8_PILOTO.md`. El responsable autorizó el avance
+**solo en modo local** (D-055) y aprobó el **cierre de la Etapa 8 local** (D-061). Evidencia en
+`docs/14_CHECKLIST_ETAPA_8_LOCAL.md` y `docs/15_REVISION_SEGURIDAD_LOCAL_8_6.md`: env OK, flags
+simulados, sin secretos versionados, 36 migraciones, `/api/health` 200 y sin hallazgos críticos/altos.
+Cierre verificado con `tsc`, lint, 25 archivos / 150 pruebas, build y 5/5 E2E.
 
-**8.6 revisión de seguridad local completada** (solo lectura) en
-`docs/15_REVISION_SEGURIDAD_LOCAL_8_6.md`: sin hallazgos críticos/altos; M-01 (MIME en upload) y
-M-02 (esquema del JSON del lienzo) propuestos para corregir antes del piloto; bajos documentados.
+**Estado final local (E.24–E.29):** revisión 8.6 ejecutada; M-01 (MIME en upload), M-02 (esquema del
+lienzo), cabeceras HTTP, nombre seguro de exportación e IP antiabuso de confianza aplicados y
+verificados. Sin HMAC de IP, fail-closed ni rate-limit en borde; QR 2FA aceptado por origen confiable.
+
+**Bloqueado:** publicación/despliegue, pagos reales, envíos reales, dominios, monitoreo, CI remoto y la
+verificación en plataforma de `TRUSTED_IP_HEADER`; requieren autorización tarea por tarea (D-055).
 
 Pendiente P-06 (pantalla de configuración de reglas de estadía) **resuelto el 21/11/2026**
 (migración `0033`, pantalla `/dashboard/[hotelId]/settings`). Pendiente P-07 (antiabuso por IP)

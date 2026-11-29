@@ -1,6 +1,6 @@
 # Checklist local — Etapa 8 (piloto y producción)
 
-Fecha: **29/11/2026** · Estado: **verificación local completada**.
+Fecha: **29/11/2026** · Estado: **Etapa 8 local cerrada (D-061)**; piloto pendiente de autorización.
 
 ## Alcance autorizado
 
@@ -37,7 +37,15 @@ conectar integraciones externas, usar datos reales de huéspedes ni contratar se
 D-08-01 a D-08-09 del plan: pasarela de pagos, envío de notificaciones, dominio, monitoreo, CI
 remoto, etc. **No se eligió proveedor ni se contactó a terceros.**
 
-## Próximo paso propuesto
+## Cierre local (29/11/2026)
 
-Revisión de seguridad local (8.6) del código del editor y del endpoint público. Cualquier tarea
-que toque producción requiere autorización explícita y por separado.
+Tras 8.6 se aplicaron y verificaron M-01 (MIME en upload), M-02 (esquema del lienzo), cabeceras HTTP,
+el nombre seguro de exportación y la IP antiabuso de confianza (`TRUSTED_IP_HEADER`). Estado final:
+`tsc` y lint sin errores, **25 archivos / 150 pruebas**, build correcto y **E2E 5/5**. Detalle en
+`docs/15_REVISION_SEGURIDAD_LOCAL_8_6.md` y `WORKLOG_AI.md` (8.7–8.12).
+
+## Próximo paso (solo con autorización)
+
+Piloto en Netlify con datos ficticios, `APP_ENV=staging` y sin pagos, emails reales ni dominio propio;
+verificar `/api/health` con `trustedIpHeaderConfigured:true` y que un `X-Forwarded-For` falso no altere
+la IP registrada. Cualquier tarea que toque producción requiere autorización explícita y por separado.
