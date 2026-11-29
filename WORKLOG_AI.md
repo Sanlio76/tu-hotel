@@ -2272,3 +2272,35 @@ tema se agrupan; crear, borrar, reordenar o cambiar una propiedad puntual **nunc
 | Doble clic en el nodo | “Nodo 2 de 3 · curva”, 2 manijas, `d` con C |
 | Segundo doble clic | “Nodo 2 de 3 · esquina”, 0 manijas, `d` vuelve al original |
 | Recargar | 7 objetos, ningún trazo: no se guardó nada |
+
+---
+
+## 2026-11-29 · E.23: atajos de alineación y referencia manual
+
+**Objetivo:** alinear sin ir al panel y poder elegir contra qué objeto se alinea.
+
+### Hecho
+
+- **Selector “Referencia”** en la sección “Alinear entre objetos”: lista los objetos seleccionados y
+  desbloqueados. Si el elegido deja de estar en la selección, se vuelve al último seleccionado automáticamente.
+- **Atajos Ctrl/Cmd+Shift+1…6**: alinean (izquierda, centro H, derecha, arriba, centro V, abajo).
+  Con 2+ objetos alinean contra la referencia; con 1 objeto alinean al lienzo.
+- **Ctrl/Cmd+Shift+7 / 8**: distribuyen horizontal / verticalmente (solo con 3+ objetos).
+- El panel muestra la lista de atajos como ayuda. Los atajos no se activan mientras un campo de texto,
+  `select` o `textarea` tiene el foco.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npx tsc --noEmit` | sin errores |
+| `npm run lint` | 0 errores / 0 warnings |
+| `npm run build` | OK |
+| `npm test` | 123/123 |
+| 3 objetos seleccionados | selector con 3 opciones; referencia por defecto = “Hotel Demo Giraldilla” |
+| Elegir “Contacto” como referencia | el selector muestra Contacto |
+| Alinear izquierda | título y habitación pasan a x=700; Contacto queda en 700 |
+| Ctrl+Shift+3 | bordes derechos en 1120 → título 300, habitación 800, Contacto 700 |
+| Ctrl+Shift+7 | Contacto 700→625, extremos quietos (300 y 800) |
+| Ctrl+Shift+1 con 1 objeto | el título pasa a x=0 (alineado al lienzo) |
+| Recargar | posiciones originales: no se guardó nada |

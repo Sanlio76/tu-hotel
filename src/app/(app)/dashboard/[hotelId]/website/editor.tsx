@@ -312,6 +312,8 @@ export function WebsiteEditor({
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  /** Referencia elegida a mano para alinear; si no sigue en la selección se usa el último seleccionado. */
+  const [referenceId, setReferenceId] = useState<string | null>(null);
   const [templatesOpen, setTemplatesOpen] = useState(false);
 
   const selected = selectedIds.length === 1 ? draft.canvas.objects.find((o) => o.id === selectedIds[0]) ?? null : null;
@@ -453,6 +455,17 @@ export function WebsiteEditor({
         e.preventDefault();
         if (e.shiftKey) ungroupSelected();
         else groupSelected();
+      } else if (e.shiftKey && /^[1-8]$/.test(e.key)) {
+        // 1..6 alinean (entre objetos si hay 2+, al lienzo si hay uno), 7..8 distribuyen
+        e.preventDefault();
+        const orden: AlignKind[] = ["left", "hcenter", "right", "top", "vcenter", "bottom"];
+        const n = Number(e.key);
+        if (selectedIds.length >= 2) {
+          if (n <= 6) alignBetween(orden[n - 1]);
+          else distribute(n === 7 ? "x" : "y");
+        } else if (selectedIds.length === 1 && n <= 6) {
+          alignTo(orden[n - 1]);
+        }
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -572,12 +585,20 @@ export function WebsiteEditor({
     );
   }
 
-  /** Objeto de referencia para alinear entre objetos: el último seleccionado. */
+  function selectedMovables(): CanvasObject[] {
+    return draft.canvas.objects.filter((o) => selectedIds.includes(o.id) && !o.locked);
+  }
+
+  /** Objeto de referencia: el elegido a mano, o el último seleccionado. */
   function keyObject(): CanvasObject | null {
-    const objs = draft.canvas.objects.filter((o) => selectedIds.includes(o.id) && !o.locked);
+    const objs = selectedMovables();
     if (objs.length === 0) return null;
     const ultimo = selectedIds[selectedIds.length - 1];
-    return objs.find((o) => o.id === ultimo) ?? objs[objs.length - 1];
+    return (
+      objs.find((o) => o.id === referenceId) ??
+      objs.find((o) => o.id === ultimo) ??
+      objs[objs.length - 1]
+    );
   }
 
   /** Alinea los demás objetos con la referencia (cada uno se mueve por su cuenta). */
@@ -645,8 +666,23 @@ export function WebsiteEditor({
         <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">
           Alinear entre objetos
         </h3>
-        <p className="mb-1.5 text-[11px] text-stone-500">
-          Referencia: <span className="font-medium text-stone-700">{layerLabel(key)}</span>
+        <label className="mb-1.5 flex items-center gap-1 text-[11px] text-stone-500">
+          Referencia:
+          <select
+            value={key.id}
+            onChange={(e) => setReferenceId(e.target.value)}
+            className={`${inputClass} w-auto flex-1 py-0.5 text-[11px]`}
+            title="Objeto contra el que se alinea; por defecto el último seleccionado"
+          >
+            {selectedMovables().map((o) => (
+              <option key={o.id} value={o.id}>
+                {layerLabel(o)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="mb-1.5 text-[10px] text-stone-400">
+          Atajos: Ctrl+Shift+1…6 alinea · 7/8 distribuyen
         </p>
         <div className="flex items-center gap-1">
           {(["left", "hcenter", "right"] as AlignKind[]).map((k) => (

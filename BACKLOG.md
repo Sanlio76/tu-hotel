@@ -171,6 +171,7 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.20 | Editor de nodos ampliado | P1 | Insertar nodo en curvas sin deformarlas; convertir esquina ↔ curva; manijas arrastrables | **Hecho y verificado** |
 | E.21 | Equivalente en cm en Propiedades | P2 | X/Y/Ancho/Alto y tamaño del lienzo muestran cm junto a px | **Hecho y verificado** |
 | E.22 | Doble clic en nodo | P2 | Doble clic alterna curva ↔ esquina sin salir del modo nodos | **Hecho y verificado** |
+| E.23 | Atajos de alineación y referencia manual | P2 | Ctrl+Shift+1…8; selector de objeto de referencia | **Hecho y verificado** |
 
 Correcciones del editor:
 
