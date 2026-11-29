@@ -32,7 +32,7 @@ por escrito, tarea por tarea:
 | D-08-05 | Migración de datos existentes | **Cerrada para el piloto** (D-066) | Sin migración; altas ficticias manuales |
 | D-08-06 | Monitoreo de errores | **Cerrada** (D-067) | Sentry gratuito más adelante; sin cuenta conectada |
 | D-08-07 | CI remoto | **Cerrada** (D-068) | GitHub Actions en repo privado; el remoto no existe aún |
-| D-08-08 | Precio mensual del servicio | **Parcial** (D-069) | Tarifa fija por hotel y mes; **monto pendiente** |
+| D-08-08 | Precio mensual del servicio | **Cerrada** (D-069 + D-071) | Tarifa fija por hotel y mes; el monto lo define cada hotel, no la plataforma |
 | D-08-09 | Contrato, términos y capacitación | **Cerrada** (D-070) | Borrador local de términos y manual; sin envío ni firma |
 
 Estas decisiones no ejecutan nada: cada integración, cuenta, despliegue o cobro requiere

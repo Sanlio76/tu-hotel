@@ -2552,7 +2552,7 @@ Se hizo una pregunta por vez; no se ejecutó ninguna de las opciones elegidas.
 | D-08-05 · Migración | Sin migración en el piloto; altas ficticias manuales |
 | D-08-06 · Monitoreo | Sentry gratuito más adelante; sin cuenta conectada |
 | D-08-07 · CI | GitHub Actions en repo privado; remoto no creado |
-| D-08-08 · Precio | Tarifa fija por hotel y mes; **monto diferido** |
+| D-08-08 · Precio | Tarifa fija por hotel y mes; monto definido por cada hotel (D-071) |
 | D-08-09 · Entrega | Borrador local de términos y manual de uso |
 
 **Hecho comprobado:** actualizados `docs/12_PLAN_ETAPA_8_PILOTO.md` (§3),
@@ -2562,4 +2562,21 @@ reales y no se creó el remoto. No hubo cambios de código.
 
 **Supuesto:** las preferencias quedan registradas, pero no autorizan su ejecución; D-055 sigue vigente.
 
-**Pendiente:** el monto de D-08-08 y la autorización puntual para desplegar el piloto en Netlify.
+**Pendiente:** la autorización puntual para desplegar el piloto en Netlify.
+
+---
+
+## 2026-11-29 · Aclaración del precio mensual (8.14)
+
+**Decisión del responsable:** el monto de la tarifa mensual **lo ponen los hoteles**, no la plataforma;
+están armando el sistema completo. Con esto D-08-08 queda cerrado (D-069 + D-071) y no hay un valor
+global pendiente.
+
+**Hecho comprobado:** actualizados `DECISIONS.md`, `docs/12_PLAN_ETAPA_8_PILOTO.md`,
+`docs/14_CHECKLIST_ETAPA_8_LOCAL.md`, `BACKLOG.md` y esta entrada. Sin cambios de código.
+
+**Supuesto:** la aclaración es comercial; **no** implica que ya exista un campo de precio por hotel en
+la base de datos ni que se vaya a cobrar algo. D-055 sigue vigente.
+
+**Pregunta abierta:** ¿debe el sistema guardar y mostrar ese monto por hotel (nueva tarea local
+reversible: campo en ajustes, sin cobros), o queda solo como acuerdo comercial externo?

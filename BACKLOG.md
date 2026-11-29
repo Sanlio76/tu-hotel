@@ -205,8 +205,8 @@ verificación en plataforma de `TRUSTED_IP_HEADER`; requieren autorización tare
 
 **Decisiones de producto cerradas el 29/11/2026** (D-062…D-070): Mercado Pago sandbox, Resend sin
 WhatsApp, Netlify con subdominio gratuito, staging con datos ficticios, sin migración, Sentry después,
-GitHub Actions en repo privado y borrador local de términos y manual. **Pendiente:** monto de la tarifa
-fija por hotel (D-069). Ninguna decisión autoriza su ejecución.
+GitHub Actions en repo privado y borrador local de términos y manual. El monto mensual lo define cada
+hotel (D-071), sin valor global pendiente. Ninguna decisión autoriza su ejecución.
 
 Pendiente P-06 (pantalla de configuración de reglas de estadía) **resuelto el 21/11/2026**
 (migración `0033`, pantalla `/dashboard/[hotelId]/settings`). Pendiente P-07 (antiabuso por IP)

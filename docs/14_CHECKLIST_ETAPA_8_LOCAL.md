@@ -38,8 +38,8 @@ Cerradas el 29/11/2026 (D-062…D-070): Mercado Pago sandbox, Resend para email 
 Netlify con subdominio gratuito, staging con datos ficticios, sin migración en el piloto, Sentry
 más adelante, GitHub Actions en repo privado y borrador local de términos y manual.
 
-**Sigue abierto:** el monto exacto de la tarifa fija por hotel y mes (D-069).
-**No se contactó a terceros ni se ejecutó ninguna de estas decisiones.**
+El monto de la tarifa mensual **lo define cada hotel**, no la plataforma (D-071); no hay un valor
+global pendiente. No se contactó a terceros ni se ejecutó ninguna de estas decisiones.
 
 ## Cierre local (29/11/2026)
 

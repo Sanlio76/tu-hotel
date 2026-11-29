@@ -76,8 +76,9 @@ Estados posibles: `Confirmada` (responsable del proyecto) · `Confirmada (plan)`
 | D-066 | 2026-11-29 | D-08-05: **sin migración de datos en el piloto**; altas ficticias manuales. Los datos reales de huéspedes siguen prohibidos sin autorización y revisión legal. | Confirmada | Responsable (selección guiada) | Piloto / Etapa 8 |
 | D-067 | 2026-11-29 | D-08-06: monitoreo = **Sentry en plan gratuito, más adelante**. No se crea cuenta ni se conecta el servicio. | Confirmada | Responsable (selección guiada) | Piloto / Etapa 8 |
 | D-068 | 2026-11-29 | D-08-07: CI = **GitHub Actions en repositorio privado**. Hoy no hay remoto; crearlo requiere autorización separada. | Confirmada | Responsable (selección guiada) | Piloto / Etapa 8 |
-| D-069 | 2026-11-29 | D-08-08: modelo de precio = **tarifa fija por hotel y mes**; el **monto exacto queda diferido** a decisión del responsable. No se aplica ningún cobro. | Confirmada parcialmente | Responsable (selección guiada) | Piloto / Etapa 8 |
+| D-069 | 2026-11-29 | D-08-08: modelo de precio = **tarifa fija por hotel y mes**. El monto no lo fija la plataforma; lo define cada hotel (ver D-071). No se aplica ningún cobro. | Confirmada (complementada por D-071) | Responsable (selección guiada) | Piloto / Etapa 8 |
 | D-070 | 2026-11-29 | D-08-09: preparar **borrador local de términos y manual de uso** para revisión; sin envío, firma ni contacto con terceros. | Confirmada | Responsable (selección guiada) | Piloto / Etapa 8 |
+| D-071 | 2026-11-29 | Aclaración del responsable sobre D-069: **el monto de la tarifa mensual lo ponen los hoteles**, no la plataforma. No hay un valor global pendiente de decisión. Esto no activa cobros ni define por sí solo un campo en la base de datos; su implementación requiere una tarea aprobada por separado. | Confirmada | Responsable ("El monto lo van a poner los hoteles") | Piloto / Etapa 8 |
 
 > Nota: D-062…D-070 fijan preferencias de producto. **No autorizan** crear cuentas, contratar,
 > desplegar, cobrar, enviar emails reales, usar datos reales ni crear el repositorio remoto. Cada
