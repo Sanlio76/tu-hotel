@@ -62,6 +62,7 @@ Estados posibles: `Confirmada` (responsable del proyecto) · `Confirmada (plan)`
 | D-052 | 2026-11-29 | Editor: el panel Propiedades muestra siempre el equivalente en cm junto a los px (X, Y, Ancho, Alto y tamaño del lienzo), pero los px siguen siendo el único valor editable y guardado. La conversión vive en `src/lib/canvas-units.ts` y la comparten el panel y las reglas. | Confirmada | Responsable (lista de mejoras del editor) | Sitio web |
 | D-053 | 2026-11-29 | Editor: doble clic sobre un nodo alterna esquina ↔ curva; el evento se consume en el nodo para no reiniciar el modo nodos ni perder la selección. | Confirmada | Responsable (lista de mejoras del editor) | Sitio web |
 | D-054 | 2026-11-29 | Editor: la referencia de alineación se puede elegir en un selector (por defecto, el último seleccionado; si sale de la selección se recalcula). Atajos Ctrl/Cmd+Shift+1…6 alinean (entre objetos con 2+, al lienzo con 1) y 7/8 distribuyen. | Confirmada | Responsable (lista de mejoras del editor) | Sitio web |
+| D-055 | 2026-11-29 | Etapa 8 autorizada **solo en modo local** por el responsable. No se publica ni despliega; cada tarea de producción, pagos reales, envíos reales o integraciones externas requiere autorización explícita tarea por tarea (`docs/12_PLAN_ETAPA_8_PILOTO.md` §2). | Confirmada | Responsable ("SI" a avanzar en modo local) | Etapa 8 |
 
 ## Propuestas pendientes de aprobación
 

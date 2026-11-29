@@ -2304,3 +2304,34 @@ tema se agrupan; crear, borrar, reordenar o cambiar una propiedad puntual **nunc
 | Ctrl+Shift+7 | Contacto 700→625, extremos quietos (300 y 800) |
 | Ctrl+Shift+1 con 1 objeto | el título pasa a x=0 (alineado al lienzo) |
 | Recargar | posiciones originales: no se guardó nada |
+
+---
+
+## 2026-11-29 · Etapa 8 — verificación local (8.0)
+
+**Decisión del responsable:** autorizó avanzar con la Etapa 8 **en modo local** (D-055). No se
+publicó ni desplegó nada, no se activaron pagos/envíos reales, no se usaron datos reales ni se
+contactó a terceros.
+
+**Artefacto:** `docs/14_CHECKLIST_ETAPA_8_LOCAL.md` con la evidencia.
+
+### Hecho comprobado
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run env:check` | 4/4 variables OK, sin imprimir valores |
+| Flags `EMAIL_ENABLED` / `PAYMENTS_ENABLED` | no definidas → modo simulado |
+| `git grep` de secretos | solo placeholders en `.env.example`, `DECISIONS.md` y `docs/` |
+| Migraciones | 36 (`0001`…`0036`) |
+| `GET /api/health` local | 200 · `ok:true` · `env:"staging"` · `supabaseConfigured:true` |
+| `npm test` | 20 archivos / 123 pruebas |
+| `npm run test:e2e` | 5/5 sobre `next start` (3100) |
+| `git status` | solo `next-env.d.ts` (generado por Next), no commiteado |
+
+### Propuesta / observaciones
+
+- Aviso de Supabase SSR sobre `getSession()` durante E2E; no hay llamadas en código versionado.
+  Queda para la revisión de seguridad previa al piloto.
+- Siguen abiertas D-08-01…D-08-09 (pasarela, envíos, dominio, monitoreo, CI). No se eligió
+  proveedor.
+- Próximo paso propuesto: revisión de seguridad local (8.6), sin despliegue.

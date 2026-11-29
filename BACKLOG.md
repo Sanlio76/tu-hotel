@@ -184,7 +184,11 @@ Correcciones del editor:
 ## Etapas posteriores
 
 8 · Piloto y producción · Transversal · Channel Manager y agenda turística (sujetos a autorización y
-presupuesto). **Plan redactado** en `docs/12_PLAN_ETAPA_8_PILOTO.md` (borrador, sin ejecutar).
+presupuesto). **Plan redactado** en `docs/12_PLAN_ETAPA_8_PILOTO.md` (borrador). El responsable
+autorizó el avance **solo en modo local** (D-055). **8.0 verificación local completada** y documentada
+en `docs/14_CHECKLIST_ETAPA_8_LOCAL.md`: env OK, flags simulados, sin secretos versionados, 36
+migraciones, `/api/health` 200, 123 pruebas y 5/5 E2E. Publicación, pagos, envíos reales, dominios,
+monitoreo y CI remoto siguen **bloqueados** y requieren autorización tarea por tarea.
 
 Pendiente P-06 (pantalla de configuración de reglas de estadía) **resuelto el 21/11/2026**
 (migración `0033`, pantalla `/dashboard/[hotelId]/settings`). Pendiente P-07 (antiabuso por IP)

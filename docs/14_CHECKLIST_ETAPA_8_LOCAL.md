@@ -1,0 +1,43 @@
+# Checklist local — Etapa 8 (piloto y producción)
+
+Fecha: **29/11/2026** · Estado: **verificación local completada**.
+
+## Alcance autorizado
+
+El responsable autorizó avanzar con la Etapa 8 **en modo local**. Según
+`docs/12_PLAN_ETAPA_8_PILOTO.md` §2, cada tarea que implique publicación, pagos reales, envíos
+reales o integraciones externas necesita autorización explícita **tarea por tarea**.
+
+**No se hizo:** publicar ni desplegar, activar pagos reales, enviar emails/WhatsApp reales,
+conectar integraciones externas, usar datos reales de huéspedes ni contratar servicios.
+
+## Evidencia de la verificación 8.0
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run env:check` | 4/4 variables correctas (URL, anon `publishable`, service `secret`, `DATABASE_URL`). No imprime valores. |
+| Flags `EMAIL_ENABLED` / `PAYMENTS_ENABLED` | No definidas en `.env.local`: se mantiene el modo simulado. |
+| `git grep` de secretos en archivos versionados | Solo placeholders en `.env.example`, `DECISIONS.md` y `docs/`. Sin credenciales reales. |
+| Migraciones | 36 archivos (`0001`…`0036`). |
+| `GET /api/health` en local | HTTP 200 · `ok:true` · `env:"staging"` · `supabaseConfigured:true`. |
+| `npm test` | 20 archivos / **123 pruebas** (incluye RLS y `publish_website_content`). |
+| `npm run test:e2e` | **5/5** sobre `next start` (puerto 3100): 2 de panel, 3 de sitio público. |
+| `git status` | Único cambio: `next-env.d.ts` (generado por Next), no commiteado. |
+
+## Observaciones (no bloqueantes)
+
+- Durante E2E, Supabase SSR emite un aviso sobre el uso de `getSession()` en el servidor. No hay
+  llamadas a `getSession`/`getUser` en el código versionado (`git grep` sin resultados); queda
+  registrado para la revisión de seguridad previa al piloto.
+- `/api/health` informa `env:"staging"`, coherente con el entorno local. Antes de cualquier piloto
+  habría que definir el valor de entorno, **sin publicar**.
+
+## Decisiones que siguen abiertas
+
+D-08-01 a D-08-09 del plan: pasarela de pagos, envío de notificaciones, dominio, monitoreo, CI
+remoto, etc. **No se eligió proveedor ni se contactó a terceros.**
+
+## Próximo paso propuesto
+
+Revisión de seguridad local (8.6) del código del editor y del endpoint público. Cualquier tarea
+que toque producción requiere autorización explícita y por separado.
