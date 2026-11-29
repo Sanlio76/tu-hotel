@@ -169,6 +169,7 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.18 | Reglas con posición y unidades | P1 | Marca del puntero en las reglas; guías y reglas en px o cm | **Hecho y verificado** |
 | E.19 | Alinear entre objetos y distribuir | P1 | Alinear contra el objeto de referencia (último seleccionado) y distribuir centros | **Hecho y verificado** |
 | E.20 | Editor de nodos ampliado | P1 | Insertar nodo en curvas sin deformarlas; convertir esquina ↔ curva; manijas arrastrables | **Hecho y verificado** |
+| E.21 | Equivalente en cm en Propiedades | P2 | X/Y/Ancho/Alto y tamaño del lienzo muestran cm junto a px | **Hecho y verificado** |
 
 Correcciones del editor:
 

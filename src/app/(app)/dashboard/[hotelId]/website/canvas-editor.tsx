@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { cloneObjects, newObjectId } from "@/lib/canvas-objects";
+import { formatCm, PX_PER_CM } from "@/lib/canvas-units";
 import type { CanvasObject, PathPoint, ShapeKind } from "@/lib/website";
 
 type Guide = { axis: "x" | "y"; pos: number };
@@ -23,11 +24,10 @@ const ARROWS: Record<string, [number, number]> = {
 
 /** Unidad de las reglas. El lienzo se guarda siempre en px. */
 type Unit = "px" | "cm";
-const PX_PER_CM = 96 / 2.54;
 
 /** Valor en la unidad elegida (para mostrar en reglas y guías). */
 function unitValue(px: number, unit: Unit): string {
-  return unit === "cm" ? `${(px / PX_PER_CM).toFixed(1)} cm` : `${Math.round(px)} px`;
+  return unit === "cm" ? formatCm(px) : `${Math.round(px)} px`;
 }
 
 /** Marcas de una regla: cada 50 px (etiqueta cada 100) o cada 1 cm (etiqueta cada 5). */

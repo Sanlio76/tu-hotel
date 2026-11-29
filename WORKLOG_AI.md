@@ -2218,3 +2218,32 @@ tema se agrupan; crear, borrar, reordenar o cambiar una propiedad puntual **nunc
 
 - Un trazo cerrado guarda el último segmento como `C`/`L` explícito hacia el primer nodo y además `Z`
   (el `d` repite el punto inicial). Es correcto y no duplica nodos, pero se podría simplificar.
+
+---
+
+## 2026-11-29 · E.21: equivalente en cm en Propiedades
+
+**Objetivo:** leer en centímetros las medidas del panel sin dejar de guardar en px.
+
+### Hecho
+
+- **Nuevo módulo `src/lib/canvas-units.ts`** con `PX_PER_CM` (96/2.54) y `formatCm(px)`; lo usan el
+  editor (panel) y el lienzo (reglas y guías), para no duplicar la conversión.
+- `NumField` acepta un `hint` opcional. Se muestra en X, Y, Ancho y Alto del objeto seleccionado **y**
+  en Ancho/Alto del lienzo (cuando no hay selección).
+- Los px siguen siendo el valor editable y guardado; el cm es solo informativo y se actualiza al cambiar
+  el valor o mover/redimensionar el objeto.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npx tsc --noEmit` | sin errores |
+| `npm run lint` | 0 errores / 0 warnings |
+| `npm run build` | OK |
+| `npm test` | 123/123 |
+| Sin selección (lienzo 1200×1900) | Ancho “31.8 cm”, Alto “50.3 cm” |
+| Título seleccionado (80,80,820×90) | X “2.1 cm”, Y “2.1 cm”, Ancho “21.7 cm”, Alto “2.4 cm” |
+| Cambiar X a 200 | sugerencia “5.3 cm” y el objeto pasa a `left: 200px` |
+| Botón px↔cm del lienzo tras el refactor | etiquetas 0, 5, 10… (sin regresión) |
+| Recargar | X vuelve a 80 y la unidad a px: no se guardó nada |

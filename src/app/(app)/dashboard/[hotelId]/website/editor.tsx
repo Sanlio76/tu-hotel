@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { SITE_TEMPLATES, type SiteTemplate } from "@/lib/site-templates";
 import { SITE_FONTS } from "@/lib/site-fonts";
 import { cloneObjects, newObjectId } from "@/lib/canvas-objects";
+import { formatCm } from "@/lib/canvas-units";
 import type { CanvasObject, WebsiteContent } from "@/lib/website";
 
 import { saveAndPublish, saveDraft, setSitePublished } from "./actions";
@@ -76,12 +77,14 @@ function NumField({
   onChange,
   min = 0,
   disabled = false,
+  hint,
 }: {
   label: string;
   value: number;
   onChange: (v: number) => void;
   min?: number;
   disabled?: boolean;
+  hint?: string;
 }) {
   return (
     <label className="flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
@@ -94,6 +97,7 @@ function NumField({
         onChange={(e) => onChange(Number(e.target.value) || 0)}
         className={`${inputClass} tabular-nums disabled:bg-stone-100 disabled:text-stone-400`}
       />
+      {hint && <span className="text-[10px] font-normal tabular-nums text-stone-400">{hint}</span>}
     </label>
   );
 }
@@ -1046,12 +1050,14 @@ export function WebsiteEditor({
                     label="X"
                     value={selected.x}
                     disabled={selected.locked}
+                    hint={formatCm(selected.x)}
                     onChange={(v) => updateObject(selected.id, { x: v })}
                   />
                   <NumField
                     label="Y"
                     value={selected.y}
                     disabled={selected.locked}
+                    hint={formatCm(selected.y)}
                     onChange={(v) => updateObject(selected.id, { y: v })}
                   />
                   <NumField
@@ -1059,6 +1065,7 @@ export function WebsiteEditor({
                     value={selected.w}
                     min={24}
                     disabled={selected.locked}
+                    hint={formatCm(selected.w)}
                     onChange={(v) => updateObject(selected.id, { w: v })}
                   />
                   <NumField
@@ -1066,6 +1073,7 @@ export function WebsiteEditor({
                     value={selected.h}
                     min={24}
                     disabled={selected.locked}
+                    hint={formatCm(selected.h)}
                     onChange={(v) => updateObject(selected.id, { h: v })}
                   />
                 </div>
@@ -1308,12 +1316,14 @@ export function WebsiteEditor({
                     label="Ancho"
                     value={draft.canvas.width}
                     min={400}
+                    hint={formatCm(draft.canvas.width)}
                     onChange={(v) => setCanvas({ width: v || 1000 })}
                   />
                   <NumField
                     label="Alto"
                     value={draft.canvas.height}
                     min={400}
+                    hint={formatCm(draft.canvas.height)}
                     onChange={(v) => setCanvas({ height: v || 1600 })}
                   />
                 </div>
