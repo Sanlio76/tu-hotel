@@ -97,6 +97,40 @@ function pointOnSegment(a: PenPoint, b: PenPoint, t: number): { x: number; y: nu
   };
 }
 
+/**
+ * Divide el segmento a→b en el parámetro t (de Casteljau) y devuelve el nodo nuevo
+ * más los extremos ajustados, de modo que el trazo conserve exactamente su forma.
+ */
+function splitSegment(
+  a: PenPoint,
+  b: PenPoint,
+  t: number,
+): { mid: PenPoint; a2: PenPoint; b2: PenPoint } {
+  const c1x = a.c2x ?? a.x;
+  const c1y = a.c2y ?? a.y;
+  const c2x = b.c1x ?? b.x;
+  const c2y = b.c1y ?? b.y;
+  const lerp = (p: number, q: number) => p + (q - p) * t;
+  const q0 = { x: lerp(a.x, c1x), y: lerp(a.y, c1y) };
+  const q1 = { x: lerp(c1x, c2x), y: lerp(c1y, c2y) };
+  const q2 = { x: lerp(c2x, b.x), y: lerp(c2y, b.y) };
+  const r0 = { x: lerp(q0.x, q1.x), y: lerp(q0.y, q1.y) };
+  const r1 = { x: lerp(q1.x, q2.x), y: lerp(q1.y, q2.y) };
+  const s = { x: lerp(r0.x, r1.x), y: lerp(r0.y, r1.y) };
+  const curved = a.c2x != null || a.c2y != null || b.c1x != null || b.c1y != null;
+  const mid: PenPoint = curved
+    ? { x: round(s.x), y: round(s.y), c1x: round(r0.x), c1y: round(r0.y), c2x: round(r1.x), c2y: round(r1.y) }
+    : { x: round(s.x), y: round(s.y) };
+  const a2: PenPoint = curved ? { ...a, c2x: round(q0.x), c2y: round(q0.y) } : { ...a };
+  const b2: PenPoint = curved ? { ...b, c1x: round(q2.x), c1y: round(q2.y) } : { ...b };
+  return { mid, a2, b2 };
+}
+
+/** Un nodo es curva si tiene algún manejador. */
+function isCurveNode(pt: PathPoint): boolean {
+  return pt.c1x != null || pt.c1y != null || pt.c2x != null || pt.c2y != null;
+}
+
 /** Escala entre el sistema local del trazo y su caja actual (por si se redimensionó). */
 function pathScale(obj: CanvasObject): { sx: number; sy: number } {
   const bw = obj.baseW ?? obj.w;
@@ -238,6 +272,13 @@ export function CanvasEditor({
   } | null>(null);
   const [guidesV, setGuidesV] = useState<number[]>([]);
   const [guidesH, setGuidesH] = useState<number[]>([]);
+  /** Manija de curva que se está arrastrando (c1 = entrada, c2 = salida). */
+  const [dragHandle, setDragHandle] = useState<{
+    id: string;
+    index: number;
+    side: "c1" | "c2";
+    orig: PathPoint;
+  } | null>(null);
   const [unit, setUnit] = useState<Unit>("px");
   /** Posición del puntero sobre el lienzo (para las marcas de las reglas). */
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
@@ -730,21 +771,40 @@ export function CanvasEditor({
 
     const n = obj.pts.length;
     const segments = obj.closed ? n : n - 1;
-    let best = { dist: Infinity, index: 0 };
+    let best = { dist: Infinity, index: 0, t: 0.5 };
     for (let i = 0; i < segments; i++) {
       const a = obj.pts[i];
       const b = obj.pts[(i + 1) % n];
       for (let k = 1; k < 24; k++) {
-        const q = pointOnSegment(a, b, k / 24);
+        const t = k / 24;
+        const q = pointOnSegment(a, b, t);
         const dist = Math.hypot(q.x - lx, q.y - ly);
-        if (dist < best.dist) best = { dist, index: i };
+        if (dist < best.dist) best = { dist, index: i, t };
       }
     }
 
     if (best.dist > 20) return;
 
+    // afinar el punto dentro del tramo elegido
+    {
+      const a = obj.pts[best.index];
+      const b = obj.pts[(best.index + 1) % n];
+      for (let k = -4; k <= 4; k++) {
+        const t = Math.min(0.98, Math.max(0.02, best.t + k / 96));
+        const q = pointOnSegment(a, b, t);
+        const dist = Math.hypot(q.x - lx, q.y - ly);
+        if (dist < best.dist) best = { ...best, dist, t };
+      }
+    }
+
+    // dividir el segmento en dos: si era curva, conserva la forma
+    const a = obj.pts[best.index];
+    const b = obj.pts[(best.index + 1) % n];
+    const { mid, a2, b2 } = splitSegment(a, b, best.t);
     const pts = [...obj.pts];
-    pts.splice(best.index + 1, 0, { x: lx, y: ly });
+    pts[best.index] = a2;
+    pts[(best.index + 1) % n] = b2;
+    pts.splice(best.index + 1, 0, mid);
     applyPathPoints(obj, pts);
     setSelectedNode(best.index + 1);
   }
@@ -758,6 +818,161 @@ export function CanvasEditor({
       obj.pts.filter((_, i) => i !== selectedNode),
     );
     setSelectedNode(null);
+  }
+
+  /** Convierte el nodo elegido en curva: manejadores suaves según la dirección de sus vecinos. */
+  function makeCurve() {
+    const obj = nodeEditId ? objects.find((o) => o.id === nodeEditId) : undefined;
+    if (!obj?.pts || selectedNode == null) return;
+    const pts = obj.pts;
+    const n = pts.length;
+    const i = selectedNode;
+    if (n < 2 || i >= n) return;
+    const cur = pts[i];
+    const prev = pts[(i - 1 + n) % n];
+    const next = pts[(i + 1) % n];
+    const abierto = obj.closed === false;
+    const esPrimero = abierto && i === 0;
+    const esUltimo = abierto && i === n - 1;
+    const tx = esPrimero ? next.x - cur.x : esUltimo ? cur.x - prev.x : next.x - prev.x;
+    const ty = esPrimero ? next.y - cur.y : esUltimo ? cur.y - prev.y : next.y - prev.y;
+    const tl = Math.hypot(tx, ty) || 1;
+    const ux = tx / tl;
+    const uy = ty / tl;
+    let dPrev = Math.hypot(cur.x - prev.x, cur.y - prev.y) / 3;
+    let dNext = Math.hypot(next.x - cur.x, next.y - cur.y) / 3;
+    if (esPrimero) dPrev = dNext;
+    if (esUltimo) dNext = dPrev;
+    const updated: PathPoint = {
+      x: cur.x,
+      y: cur.y,
+      c1x: round(cur.x - ux * dPrev),
+      c1y: round(cur.y - uy * dPrev),
+      c2x: round(cur.x + ux * dNext),
+      c2y: round(cur.y + uy * dNext),
+    };
+    applyPathPoints(
+      obj,
+      pts.map((pt, j) => (j === i ? updated : pt)),
+    );
+  }
+
+  /** Convierte el nodo elegido en esquina: quita los manejadores. */
+  function makeCorner() {
+    const obj = nodeEditId ? objects.find((o) => o.id === nodeEditId) : undefined;
+    if (!obj?.pts || selectedNode == null) return;
+    const cur = obj.pts[selectedNode];
+    if (!cur) return;
+    const updated: PathPoint = { x: cur.x, y: cur.y };
+    applyPathPoints(
+      obj,
+      obj.pts.map((pt, j) => (j === selectedNode ? updated : pt)),
+    );
+  }
+
+  function startHandleDrag(e: React.PointerEvent, obj: CanvasObject, index: number, side: "c1" | "c2") {
+    if (!obj.pts) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setSelectedNode(index);
+    setDragHandle({ id: obj.id, index, side, orig: obj.pts[index] });
+    capturePointer(e.currentTarget as Element, e.pointerId);
+  }
+
+  /** Arrastra una manija; sin Alt la manija opuesta se refleja (curva suave). */
+  function moveHandle(e: React.PointerEvent, obj: CanvasObject) {
+    if (!dragHandle || dragHandle.id !== obj.id || !obj.pts) return;
+    const p = toCanvas(e);
+    const { sx, sy } = pathScale(obj);
+    const lx = (p.x - obj.x) / sx;
+    const ly = (p.y - obj.y) / sy;
+    const orig = dragHandle.orig;
+    const actualizada: PathPoint = { ...orig };
+    if (dragHandle.side === "c2") {
+      actualizada.c2x = round(lx);
+      actualizada.c2y = round(ly);
+      if (!e.altKey) {
+        const largo =
+          orig.c1x != null && orig.c1y != null
+            ? Math.hypot(orig.c1x - orig.x, orig.c1y - orig.y)
+            : Math.hypot(lx - orig.x, ly - orig.y);
+        const dx = lx - orig.x;
+        const dy = ly - orig.y;
+        const d = Math.hypot(dx, dy) || 1;
+        actualizada.c1x = round(orig.x - (dx / d) * largo);
+        actualizada.c1y = round(orig.y - (dy / d) * largo);
+      }
+    } else {
+      actualizada.c1x = round(lx);
+      actualizada.c1y = round(ly);
+      if (!e.altKey) {
+        const largo =
+          orig.c2x != null && orig.c2y != null
+            ? Math.hypot(orig.c2x - orig.x, orig.c2y - orig.y)
+            : Math.hypot(lx - orig.x, ly - orig.y);
+        const dx = lx - orig.x;
+        const dy = ly - orig.y;
+        const d = Math.hypot(dx, dy) || 1;
+        actualizada.c2x = round(orig.x - (dx / d) * largo);
+        actualizada.c2y = round(orig.y - (dy / d) * largo);
+      }
+    }
+    applyPathPoints(
+      obj,
+      obj.pts.map((pt, i) => (i === dragHandle.index ? actualizada : pt)),
+    );
+  }
+
+  function endHandleDrag(e: React.PointerEvent) {
+    e.stopPropagation();
+    setDragHandle(null);
+  }
+
+  /** Barra del modo nodos: tipo del nodo elegido y conversión esquina ↔ curva. */
+  function nodeEditBar() {
+    if (!nodeEditId) return null;
+    const obj = objects.find((o) => o.id === nodeEditId);
+    const total = obj?.pts?.length ?? 0;
+    const cur = obj?.pts && selectedNode != null ? obj.pts[selectedNode] : null;
+    const curva = cur ? isCurveNode(cur) : false;
+    return (
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-900">
+        <span>
+          Editando nodos: arrastrá un punto para moverlo, clic sobre el trazo agrega uno, Supr borra el
+          punto elegido y Esc sale.
+        </span>
+        <span className="rounded bg-white px-1.5 py-0.5 font-medium text-stone-700">
+          {cur
+            ? `Nodo ${(selectedNode ?? 0) + 1} de ${total} · ${curva ? "curva" : "esquina"}`
+            : `${total} nodos`}
+        </span>
+        <button
+          type="button"
+          onClick={makeCurve}
+          disabled={!cur || curva}
+          title="Convertir el nodo en curva (manejadores suaves)"
+          className="rounded border border-amber-300 px-2 py-0.5 hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          Curva
+        </button>
+        <button
+          type="button"
+          onClick={makeCorner}
+          disabled={!cur || !curva}
+          title="Convertir el nodo en esquina (sin manejadores)"
+          className="rounded border border-amber-300 px-2 py-0.5 hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          Esquina
+        </button>
+        <button
+          type="button"
+          onClick={exitNodeEdit}
+          className="ml-auto rounded border border-amber-300 px-2 py-0.5 text-[11px] hover:bg-amber-100"
+        >
+          Listo
+        </button>
+      </div>
+    );
   }
 
   function canvasPointerDown(e: React.PointerEvent) {
@@ -1021,21 +1236,7 @@ export function CanvasEditor({
         </div>
       )}
 
-      {nodeEditId && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-900">
-          <span>
-            Editando nodos: arrastrá un punto para moverlo, hacé clic sobre el trazo para agregar uno,
-            Supr borra el punto seleccionado y Esc sale.
-          </span>
-          <button
-            type="button"
-            onClick={exitNodeEdit}
-            className="ml-auto rounded border border-amber-300 px-2 py-0.5 text-[11px] hover:bg-amber-100"
-          >
-            Listo
-          </button>
-        </div>
-      )}
+      {nodeEditBar()}
 
       {/* lienzo con reglas */}
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto rounded-xl border border-stone-300 bg-stone-100">
@@ -1383,6 +1584,54 @@ export function CanvasEditor({
                         pointerEvents: "none",
                       }}
                     >
+                      {(() => {
+                        const idx = selectedNode;
+                        if (idx == null) return null;
+                        const pt = obj.pts[idx];
+                        if (!pt) return null;
+                        const { sx, sy } = pathScale(obj);
+                        const nx = pt.x * sx;
+                        const ny = pt.y * sy;
+                        const c1 =
+                          pt.c1x != null && pt.c1y != null ? { x: pt.c1x * sx, y: pt.c1y * sy } : null;
+                        const c2 =
+                          pt.c2x != null && pt.c2y != null ? { x: pt.c2x * sx, y: pt.c2y * sy } : null;
+                        const lado = 7 / scale;
+                        const manija = (h: { x: number; y: number }, side: "c1" | "c2") => (
+                          <>
+                            <line
+                              x1={nx}
+                              y1={ny}
+                              x2={h.x}
+                              y2={h.y}
+                              stroke="#0ea5e9"
+                              strokeWidth={1 / scale}
+                            />
+                            <rect
+                              x={h.x - lado / 2}
+                              y={h.y - lado / 2}
+                              width={lado}
+                              height={lado}
+                              fill="#ffffff"
+                              stroke="#0ea5e9"
+                              strokeWidth={1.5 / scale}
+                              style={{ cursor: "pointer", pointerEvents: "all" }}
+                              onPointerDown={(e) => startHandleDrag(e, obj, idx, side)}
+                              onPointerMove={(e) => moveHandle(e, obj)}
+                              onPointerUp={endHandleDrag}
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <title>Arrastrá la manija (Alt para moverla sola)</title>
+                            </rect>
+                          </>
+                        );
+                        return (
+                          <>
+                            {c1 && manija(c1, "c1")}
+                            {c2 && manija(c2, "c2")}
+                          </>
+                        );
+                      })()}
                       {obj.pts.map((pt, i) => {
                         const { sx, sy } = pathScale(obj);
                         return (

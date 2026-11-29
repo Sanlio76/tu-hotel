@@ -2176,3 +2176,45 @@ tema se agrupan; crear, borrar, reordenar o cambiar una propiedad puntual **nunc
 | 2 objetos | Distribuir aparece deshabilitado |
 | Alinear al lienzo con 2 objetos | se desplaza el conjunto (700,800 → 0,100) |
 | Recargar | objetos en su posición original: no se guardó nada |
+
+---
+
+## 2026-11-29 · E.20: editor de nodos ampliado
+
+**Objetivo:** editar curvas de verdad: insertar nodos sin deformar el trazo y pasar de esquina a curva y viceversa.
+
+### Hecho
+
+- **Insertar nodo sobre una curva ya no deforma el trazo**: al hacer clic sobre un tramo curvo se divide el
+  segmento con de Casteljau (se afina antes el parámetro `t` del punto más cercano) y se generan los
+  manejadores de las dos mitades. En tramos rectos se inserta un nodo normal.
+- **Botones “Curva” / “Esquina”** en la barra del modo nodos, activos según el tipo del nodo elegido:
+  - *Curva*: crea manijas simétricas siguiendo la dirección entre los vecinos (en extremos de trazo abierto
+    usa el único vecino); largo = 1/3 de la distancia a cada vecino.
+  - *Esquina*: quita los manejadores del nodo.
+- **Manijas visibles y arrastrables** del nodo elegido (línea celeste + cuadradito). Al arrastrar una manija,
+  la opuesta se refleja conservando su largo (**Alt** mueve solo la manija agarrada).
+- La barra muestra **“Nodo k de N · curva/esquina”**.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npx tsc --noEmit` | sin errores |
+| `npm run lint` | 0 errores / 0 warnings |
+| `npm run build` | OK |
+| `npm test` | 123/123 |
+| Trazo cerrado de 4 nodos con la pluma | 4 nodos; barra “4 nodos” |
+| Elegir el nodo 2 | “Nodo 2 de 4 · esquina”; Curva activo, Esquina deshabilitado |
+| Botón Curva | “Nodo 2 de 4 · curva”; `d` pasa a C; aparecen 2 líneas y 2 manijas |
+| Clic sobre un tramo curvo | 4→5 nodos; el tramo se parte en dos C; **desvío máximo 0,003 px** (forma intacta) |
+| Clic sobre un tramo recto | 4→5 nodos; se inserta un nodo recto; desvío 0 |
+| Arrastrar la manija de salida | c2 se mueve; c1 se refleja con su largo original (verificado numéricamente) |
+| Botón Esquina | “Nodo 2 de 5 · esquina”; manijas y líneas desaparecen |
+| Esc | sale del modo nodos |
+| Recargar | 7 objetos y ningún trazo: no se guardó nada |
+
+### Observación (sin corregir, fuera de alcance)
+
+- Un trazo cerrado guarda el último segmento como `C`/`L` explícito hacia el primer nodo y además `Z`
+  (el `d` repite el punto inicial). Es correcto y no duplica nodos, pero se podría simplificar.
