@@ -60,6 +60,7 @@ Estados posibles: `Confirmada` (responsable del proyecto) · `Confirmada (plan)`
 | D-050 | 2026-11-28 | Editor: al alinear entre objetos, la referencia es el **último objeto seleccionado** (se muestra en Propiedades). "Alinear al lienzo" sigue alineando el conjunto; "Alinear entre objetos" mueve cada objeto contra la referencia sin moverla. Distribuir exige 3+ objetos, fija los extremos y reparte centros. | Confirmada | Responsable (lista de mejoras del editor) | Sitio web |
 | D-051 | 2026-11-29 | Editor de nodos: insertar un nodo sobre una curva divide el segmento con de Casteljau para conservar la forma (en tramos rectos se inserta normal). Curva = manejadores simétricos según los vecinos (1/3 de la distancia); Esquina = sin manejadores. Al arrastrar una manija, la opuesta se refleja conservando su largo; Alt la deja independiente. | Confirmada | Responsable (lista de mejoras del editor) | Sitio web |
 | D-052 | 2026-11-29 | Editor: el panel Propiedades muestra siempre el equivalente en cm junto a los px (X, Y, Ancho, Alto y tamaño del lienzo), pero los px siguen siendo el único valor editable y guardado. La conversión vive en `src/lib/canvas-units.ts` y la comparten el panel y las reglas. | Confirmada | Responsable (lista de mejoras del editor) | Sitio web |
+| D-053 | 2026-11-29 | Editor: doble clic sobre un nodo alterna esquina ↔ curva; el evento se consume en el nodo para no reiniciar el modo nodos ni perder la selección. | Confirmada | Responsable (lista de mejoras del editor) | Sitio web |
 
 ## Propuestas pendientes de aprobación
 

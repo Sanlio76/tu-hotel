@@ -857,6 +857,16 @@ export function CanvasEditor({
     );
   }
 
+  /** Doble clic en un nodo: alterna entre curva y esquina. */
+  function toggleNodeCurve() {
+    const obj = nodeEditId ? objects.find((o) => o.id === nodeEditId) : undefined;
+    if (!obj?.pts || selectedNode == null) return;
+    const pt = obj.pts[selectedNode];
+    if (!pt) return;
+    if (isCurveNode(pt)) makeCorner();
+    else makeCurve();
+  }
+
   /** Convierte el nodo elegido en esquina: quita los manejadores. */
   function makeCorner() {
     const obj = nodeEditId ? objects.find((o) => o.id === nodeEditId) : undefined;
@@ -1648,6 +1658,10 @@ export function CanvasEditor({
                             onPointerMove={(e) => moveNode(e, obj)}
                             onPointerUp={endNodeDrag}
                             onClick={(e) => e.stopPropagation()}
+                            onDoubleClick={(e) => {
+                              e.stopPropagation();
+                              toggleNodeCurve();
+                            }}
                           />
                         );
                       })}

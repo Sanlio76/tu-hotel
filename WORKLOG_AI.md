@@ -2247,3 +2247,28 @@ tema se agrupan; crear, borrar, reordenar o cambiar una propiedad puntual **nunc
 | Cambiar X a 200 | sugerencia “5.3 cm” y el objeto pasa a `left: 200px` |
 | Botón px↔cm del lienzo tras el refactor | etiquetas 0, 5, 10… (sin regresión) |
 | Recargar | X vuelve a 80 y la unidad a px: no se guardó nada |
+
+---
+
+## 2026-11-29 · E.22: doble clic en un nodo
+
+**Objetivo:** alternar entre esquina y curva sin ir a los botones de la barra.
+
+### Hecho
+
+- Doble clic sobre un nodo en modo edición alterna **esquina ↔ curva** (usa la misma lógica que los botones).
+- El evento se detiene en el nodo: no vuelve a disparar el doble clic del objeto (que reingresaba al modo
+  nodos y limpiaba la selección), así que el nodo elegido y la barra se conservan.
+
+### Verificación ejecutada
+
+| Comprobación | Resultado |
+|---|---|
+| `npx tsc --noEmit` | sin errores |
+| `npm run lint` | 0 errores / 0 warnings |
+| `npm run build` | OK |
+| `npm test` | 123/123 |
+| Doble clic en el objeto | entra en modo nodos, “Nodo 2 de 3 · esquina” |
+| Doble clic en el nodo | “Nodo 2 de 3 · curva”, 2 manijas, `d` con C |
+| Segundo doble clic | “Nodo 2 de 3 · esquina”, 0 manijas, `d` vuelve al original |
+| Recargar | 7 objetos, ningún trazo: no se guardó nada |
