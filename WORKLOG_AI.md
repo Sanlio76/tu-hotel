@@ -2451,3 +2451,27 @@ local reversible, sin publicación ni despliegue.
 inverso); el QR 2FA se mantiene por origen confiable.
 
 **Pendiente:** tareas de producción de D-055 bloqueadas.
+
+---
+
+## 2026-11-29 · Etapa 8 — estudio de confianza del proxy (8.10)
+
+**Pedido del responsable:** estudiar el ajuste de confianza para la IP antiabuso. Solo análisis;
+no se modificó código ni se desplegó.
+
+**Hecho comprobado (fuentes públicas y código versionado):**
+
+- `src/lib/client-ip.ts` toma la primera IP de `x-forwarded-for`; esa posición es controlable por el
+  cliente, por lo que el límite de 5 solicitudes/h de `0034` es eludible.
+- Netlify garantiza `x-nf-client-connection-ip` (no `x-forwarded-for` ni `client-ip`) y conserva esa
+  cabecera al pasar las peticiones a Functions; Cloudflare garantiza `cf-connecting-ip`.
+- El impacto está acotado: solo reservas `pending`, huéspedes y email al hotel; nunca confirma ni cobra.
+
+**Propuesta:** configurar `TRUSTED_IP_HEADER` por entorno, leer solo esa cabecera, validarla con
+`net.isIP` y devolver `null` en local; fail-open monitorizado, sin tocar la RPC ni permisos.
+Detalle, opciones y decisiones abiertas en `docs/16_ESTUDIO_CONFIANZA_PROXY.md`.
+
+**Decisión:** pendiente. El responsable debe elegir plataforma del piloto, fail-open/fail-closed,
+IP en claro o HMAC, y si se añade rate-limit en el borde.
+
+**Pendiente:** ninguna implementación autorizada todavía; D-055 sigue bloqueando producción.

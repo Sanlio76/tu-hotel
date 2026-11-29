@@ -75,3 +75,4 @@ Estados posibles: `Confirmada` (responsable del proyecto) · `Confirmada (plan)`
 | P-001 | Stack: Next.js + TypeScript + Tailwind + shadcn/ui + Supabase (Postgres, Auth, Storage) + Vercel. | Propuesta | Aprobación del responsable antes de la Etapa 1 |
 | P-002 | División MVP-A / MVP-B tal como la propone el plan. | Propuesta | Validación con la propietaria sobre la demo |
 | P-003 | Vencimiento de reserva pendiente de 30 min en la demo. | Propuesta | Aprobación como supuesto de demo |
+| P-004 | Antiabuso por IP: usar `TRUSTED_IP_HEADER` por entorno (Netlify: `x-nf-client-connection-ip`), validar con `net.isIP` y dejar `null` en local. Estudio en `docs/16_ESTUDIO_CONFIANZA_PROXY.md`. | Propuesta | Elegir plataforma del piloto, fail-open/closed, claro vs HMAC y rate-limit en borde |
