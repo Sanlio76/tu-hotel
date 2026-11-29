@@ -67,6 +67,7 @@ Estados posibles: `Confirmada` (responsable del proyecto) · `Confirmada (plan)`
 | D-057 | 2026-11-29 | El responsable autorizó aplicar M-01 y M-02 en una entrega reversible y local. Se validan imágenes por MIME, extensión y bytes mágicos (PNG/JPG/WebP/GIF, sin SVG) y se valida el contenido del lienzo con Zod al guardar/publicar y al leer, con fallback a defaults. Los hallazgos bajos siguen documentados sin aplicar. | Confirmada | Responsable ("Sí" a aplicar M-01 y M-02) | Etapa 8 |
 | D-058 | 2026-11-29 | El responsable autorizó añadir cabeceras de seguridad HTTP en `next.config.ts` para todas las rutas, manteniendo una CSP compatible con Next.js y el lienzo (scripts y estilos en línea permitidos; objetos y framing prohibidos). En ese momento quedaban sin aplicar los otros tres hallazgos bajos de 8.6. | Confirmada | Responsable ("Sí" a aplicar cabeceras) | Etapa 8 |
 | D-059 | 2026-11-29 | El responsable autorizó sanear el nombre de archivo de exportación de reportes: `from`/`to` deben ser fechas ISO reales y el nombre se construye solo con dígitos y guiones; parámetros inválidos responden 400. Quedan sin aplicar el antiabuso por IP y el QR 2FA. | Confirmada | Responsable ("Sí" a sanear exportación) | Etapa 8 |
+| D-060 | 2026-11-29 | Se adopta la opción recomendada del estudio 8.10: antiabuso por IP basado en `TRUSTED_IP_HEADER` (Netlify: `x-nf-client-connection-ip`), validado con `net.isIP`, ignorando `x-forwarded-for`/`x-real-ip`, con fail-open monitorizado en `/api/health`. No se cambia la RPC ni se activa HMAC o rate-limit en el borde. | Confirmada | Responsable ("La recomendada") | Etapa 8 |
 
 ## Propuestas pendientes de aprobación
 
@@ -75,4 +76,4 @@ Estados posibles: `Confirmada` (responsable del proyecto) · `Confirmada (plan)`
 | P-001 | Stack: Next.js + TypeScript + Tailwind + shadcn/ui + Supabase (Postgres, Auth, Storage) + Vercel. | Propuesta | Aprobación del responsable antes de la Etapa 1 |
 | P-002 | División MVP-A / MVP-B tal como la propone el plan. | Propuesta | Validación con la propietaria sobre la demo |
 | P-003 | Vencimiento de reserva pendiente de 30 min en la demo. | Propuesta | Aprobación como supuesto de demo |
-| P-004 | Antiabuso por IP: usar `TRUSTED_IP_HEADER` por entorno (Netlify: `x-nf-client-connection-ip`), validar con `net.isIP` y dejar `null` en local. Estudio en `docs/16_ESTUDIO_CONFIANZA_PROXY.md`. | Propuesta | Elegir plataforma del piloto, fail-open/closed, claro vs HMAC y rate-limit en borde |
+| P-004 | Antiabuso por IP: usar `TRUSTED_IP_HEADER` por entorno (Netlify: `x-nf-client-connection-ip`), validar con `net.isIP` y dejar `null` en local. Estudio en `docs/16_ESTUDIO_CONFIANZA_PROXY.md`. | Aprobada e implementada (D-060) | Solo queda la verificación en plataforma al desplegar |

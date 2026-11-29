@@ -21,3 +21,4 @@
 #   SUPABASE_SERVICE_ROLE_KEY   (solo servidor, NO llega al navegador)
 #   DATABASE_URL                (solo para migraciones/seed)
 #   APP_ENV=production
+#   TRUSTED_IP_HEADER=x-nf-client-connection-ip   (antiabuso; ver docs/16)

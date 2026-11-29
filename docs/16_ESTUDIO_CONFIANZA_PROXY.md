@@ -1,7 +1,10 @@
 # 16 — Estudio: confianza de la IP antiabuso
 
-Fecha: 2026-11-29. Alcance: **estudio, sin cambios de código ni despliegue**. Responde al último
-hallazgo bajo de `docs/15_REVISION_SEGURIDAD_LOCAL_8_6.md`.
+Fecha: 2026-11-29. Responde al último hallazgo bajo de `docs/15_REVISION_SEGURIDAD_LOCAL_8_6.md`.
+
+**Estado (2026-11-29):** estudio completado y opción recomendada aprobada e implementada en local
+(D-060): `TRUSTED_IP_HEADER` + validación `net.isIP` + fail-open monitorizado. No se desplegó.
+Las decisiones 2–4 de §6 (fail-closed, HMAC, rate-limit en el borde) siguen sin aplicar.
 
 ## 1. Situación actual
 
@@ -85,5 +88,5 @@ Matriz de referencia: <https://httptoolkit.com/blog/what-is-x-forwarded-for/>.
 ## 7. Conclusión
 
 El riesgo es real pero acotado. La corrección mínima (opción B con Netlify y fail-open monitorizado) es
-pequeña, reversible y no toca la base de datos ni los permisos. **No se ha aplicado ningún cambio**;
-requiere autorización explícita antes de implementarla.
+pequeña, reversible y no toca la base de datos ni los permisos. Fue aprobada e implementada en local
+el 2026-11-29 (D-060); la verificación en plataforma sigue pendiente del piloto autorizado.

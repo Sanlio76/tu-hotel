@@ -10,6 +10,7 @@ export async function GET() {
     app: "la-giraldilla-plataforma",
     env: appEnv,
     supabaseConfigured: isSupabaseConfigured(),
+    trustedIpHeaderConfigured: Boolean(process.env.TRUSTED_IP_HEADER?.trim()),
     timestamp: new Date().toISOString(),
   });
 }

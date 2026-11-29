@@ -2471,7 +2471,39 @@ no se modificó código ni se desplegó.
 `net.isIP` y devolver `null` en local; fail-open monitorizado, sin tocar la RPC ni permisos.
 Detalle, opciones y decisiones abiertas en `docs/16_ESTUDIO_CONFIANZA_PROXY.md`.
 
-**Decisión:** pendiente. El responsable debe elegir plataforma del piloto, fail-open/fail-closed,
-IP en claro o HMAC, y si se añade rate-limit en el borde.
+**Decisión en ese momento:** pendiente. El responsable debía elegir plataforma del piloto,
+fail-open/fail-closed, IP en claro o HMAC, y si se añade rate-limit en el borde.
 
-**Pendiente:** ninguna implementación autorizada todavía; D-055 sigue bloqueando producción.
+**Pendiente en ese momento:** implementación no autorizada todavía; D-055 bloquea producción.
+
+---
+
+## 2026-11-29 · Etapa 8 — IP antiabuso de confianza (8.11)
+
+**Decisión del responsable:** aprobó la opción recomendada del estudio ("La recomendada"): Netlify +
+`TRUSTED_IP_HEADER` + fail-open. Sin autorización para desplegar.
+
+**Cambios:**
+
+- `src/lib/client-ip-address.ts` (nuevo): lee solo la cabecera configurada, valida una única IP
+  IPv4/IPv6 con `node:net.isIP` e ignora `x-forwarded-for`/`x-real-ip`.
+- `src/lib/client-ip.ts` adapta `next/headers`; sin variable en local devuelve `null` (fail-open).
+- `/api/health` expone `trustedIpHeaderConfigured` para monitorizar la configuración.
+- `docs/13_DESPLIEGUE.md` y `netlify.toml` documentan `TRUSTED_IP_HEADER=x-nf-client-connection-ip`.
+  Informes 8.6 y 8.10 actualizados. No se cambió la RPC `0034` ni permisos.
+- Prueba nueva `tests/unit/client-ip.test.ts` (5 pruebas).
+
+**Hecho comprobado:**
+
+| Comprobación | Resultado |
+|---|---|
+| `npx tsc --noEmit` / `npm run lint` | sin errores |
+| `npm test` | 25 archivos / 150 pruebas |
+| `npm run build` | correcto |
+| `npm run test:e2e` | 5/5 |
+| `curl /api/health` sobre `next start` | `trustedIpHeaderConfigured:false` en local (sin variable) |
+
+**Supuesto:** en Netlify la cabecera es fijada por el borde; debe confirmarse en el piloto con una
+petición con `X-Forwarded-For` falso. Siguen sin aplicar HMAC de IP, fail-closed y rate-limit en borde.
+
+**Pendiente:** verificación en plataforma cuando se autorice el despliegue; D-055 sigue bloqueado.

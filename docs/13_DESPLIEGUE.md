@@ -36,6 +36,7 @@ En Netlify → **Site settings → Environment variables**, agregar:
 | `SUPABASE_SERVICE_ROLE_KEY` | `service_role` / `sb_secret_...` | solo servidor |
 | `DATABASE_URL` | cadena PostgreSQL (Session pooler, puerto 5432) | solo migraciones/seed |
 | `APP_ENV` | `staging` (ficticio) o `production` (real) | |
+| `TRUSTED_IP_HEADER` | `x-nf-client-connection-ip` en Netlify (`cf-connecting-ip` en Cloudflare) | Antiabuso; solo servidor. No definir en local |
 
 ## 4. Publicar
 
@@ -52,6 +53,8 @@ Al conectar el repo, Netlify lee `netlify.toml` automáticamente (`npm run build
 - Login funciona con los usuarios demo (o reales si `APP_ENV=production`).
 - El sitio público `/h/[slug]` renderiza.
 - RLS y aislamiento por hotel siguen activos (no se pierde seguridad al publicar).
+- `/api/health` muestra `trustedIpHeaderConfigured: true` y una solicitud de prueba con
+  `X-Forwarded-For` falso no cambia la IP registrada (`docs/16_ESTUDIO_CONFIANZA_PROXY.md`).
 
 ## 6. Alternativa: Cloudflare Pages
 

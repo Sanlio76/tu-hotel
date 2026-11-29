@@ -177,6 +177,7 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.26 | Cabeceras de seguridad HTTP | P2 | CSP, nosniff, DENY de framing, referrer y permisos en todas las rutas | **Hecho y verificado** |
 | E.27 | Nombre seguro de exportación | P2 | Fechas ISO validadas en `/api/reports/export`; 400 si son inválidas | **Hecho y verificado** |
 | E.28 | Estudio de confianza del proxy | P2 | Cabecera garantizada por plataforma, validación IP y opciones documentadas | **Hecho (estudio, sin cambio de código)** |
+| E.29 | IP antiabuso de confianza | P2 | `TRUSTED_IP_HEADER` + `net.isIP`; XFF ignorado; fail-open monitorizado | **Hecho y verificado** |
 
 Correcciones del editor:
 
