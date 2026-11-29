@@ -2386,8 +2386,38 @@ autorización para publicar ni desplegar.
 | `npm run build` | correcto |
 | `npm run test:e2e` | 5/5 |
 
-**Supuesto:** se mantienen sin aplicar los hallazgos bajos de 8.6 (cabeceras HTTP, `x-forwarded-for`,
-nombre de export y QR 2FA), documentados en el informe.
+**Supuesto:** se mantienen sin aplicar los hallazgos bajos de 8.6 (cabeceras HTTP —aplicadas en 8.8—,
+`x-forwarded-for`, nombre de export y QR 2FA), documentados en el informe.
 
 **Pendiente:** las cuatro tareas de producción de D-055 siguen bloqueadas; próximo paso posible: cabeceras de
 seguridad HTTP (bajo), solo si el responsable lo autoriza.
+
+---
+
+## 2026-11-29 · Etapa 8 — cabeceras de seguridad HTTP (8.8)
+
+**Decisión del responsable:** aprobó aplicar las cabeceras de seguridad HTTP propuestas en 8.6 ("Sí").
+Sin autorización para publicar ni desplegar.
+
+**Cambios:**
+
+- `next.config.ts` añade `headers()` para `/:path*`: CSP, `nosniff`, `X-Frame-Options: DENY`,
+  `Referrer-Policy` y `Permissions-Policy`. La CSP permite scripts en línea y estilos de Next.js
+  y del lienzo; bloquea objetos, framing y `base-uri` externo.
+- Prueba nueva `tests/unit/security-headers.test.ts` (3 pruebas).
+- Informe `docs/15_REVISION_SEGURIDAD_LOCAL_8_6.md` actualizado con el estado corregido.
+
+**Hecho comprobado:**
+
+| Comprobación | Resultado |
+|---|---|
+| `npx tsc --noEmit` / `npm run lint` | sin errores |
+| `npm test` | 23 archivos / 140 pruebas |
+| `npm run build` | correcto |
+| `npm run test:e2e` | 5/5 |
+| `curl -I /login` sobre `next start` | HTTP 200 con las cinco cabeceras presentes |
+
+**Supuesto:** los hallazgos bajos restantes siguen sin aplicación: `x-forwarded-for` y nombre de
+export requieren una decisión de producto; el QR 2FA usa contenido de origen confiable.
+
+**Pendiente:** tareas de producción de D-055 bloqueadas.

@@ -23,10 +23,11 @@ Comprobaciones revisadas:
 | M-01 | `/api/upload` aceptaba cualquier `file.type` y subía el archivo a un bucket público sin verificar MIME, extensión ni bytes reales. | **Corregido** (ver abajo) |
 | M-02 | `saveDraft`/`saveAndPublish` solo comprobaban `typeof draft === "object"`; `asContent()` no normalizaba un JSON malformado. | **Corregido** (ver abajo) |
 
-### Hallazgos bajos (documentados, sin cambio)
+### Hallazgos bajos
 
-- `next.config.ts` no define cabeceras de seguridad HTTP (`CSP`, `X-Frame-Options`, etc.).
-- La antiabuso por IP usa la cabecera `x-forwarded-for` (configurable por el cliente).
+- `next.config.ts` no definía cabeceras de seguridad HTTP (`CSP`, `X-Frame-Options`, etc.).
+  **Corregido** el 2026-11-29 (ver § "Corrección de cabeceras HTTP").
+- La antiabuso por IP usa la cabecera `x-forwarded-for` (configurable por el cliente; documentado, sin cambio).
 - El nombre de archivo de exportación del lienzo no se sanea antes de usarse como descarga.
 - El QR 2FA usa `dangerouslySetInnerHTML` con contenido generado por la propia aplicación
   (origen confiable); se acepta y se documenta.
@@ -62,6 +63,20 @@ Antes de aplicar el cambio, ambos hallazgos eran **propuestas**, no políticas a
 | `npm test` | 22 archivos / 137 pruebas (14 nuevas) |
 | `npm run build` | correcto |
 | `npm run test:e2e` | 5/5 |
+
+## Corrección de cabeceras HTTP (aprobada por el responsable el 2026-11-29)
+
+- `next.config.ts` define `headers()` para `/:path*` con `Content-Security-Policy`,
+  `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy` y
+  `Permissions-Policy`. La CSP permite scripts en línea y estilos necesarios para Next.js
+  y el lienzo, pero restringe el resto de fuentes y prohíbe objetos, framing y `base-uri` externo.
+- Prueba nueva `tests/unit/security-headers.test.ts` (3 pruebas).
+- Comprobación en servidor real (`next start`, `curl -I /login`): las cinco cabeceras aparecen
+  correctamente y la respuesta es HTTP 200.
+- Verificación tras el cambio: `tsc` y lint sin errores, `npm test` 23 archivos / 140 pruebas,
+  `npm run build` correcto, E2E 5/5.
+- Sin cambio: antiabuso por IP, nombre de export y QR 2FA (los dos primeros requieren decisiones
+  de producto; el tercero es origen confiable).
 
 Las tareas de producción siguen **bloqueadas** (D-055): publicación, pagos reales, envíos reales,
 dominios, monitoreo y CI remoto requieren autorización explícita tarea por tarea.

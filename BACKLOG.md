@@ -174,6 +174,7 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.23 | Atajos de alineación y referencia manual | P2 | Ctrl+Shift+1…8; selector de objeto de referencia | **Hecho y verificado** |
 | E.24 | Revisión de seguridad local 8.6 | P1 | Sin hallazgos críticos; 2 medios y 4 bajos documentados | **Hecho (solo lectura)** |
 | E.25 | Corrección de M-01 y M-02 | P1 | Whitelist de imágenes en upload; esquema Zod del lienzo y fallback seguro | **Hecho y verificado** |
+| E.26 | Cabeceras de seguridad HTTP | P2 | CSP, nosniff, DENY de framing, referrer y permisos en todas las rutas | **Hecho y verificado** |
 
 Correcciones del editor:
 
