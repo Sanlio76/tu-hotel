@@ -32,10 +32,14 @@ conectar integraciones externas, usar datos reales de huéspedes ni contratar se
 - `/api/health` informa `env:"staging"`, coherente con el entorno local. Antes de cualquier piloto
   habría que definir el valor de entorno, **sin publicar**.
 
-## Decisiones que siguen abiertas
+## Decisiones de producto
 
-D-08-01 a D-08-09 del plan: pasarela de pagos, envío de notificaciones, dominio, monitoreo, CI
-remoto, etc. **No se eligió proveedor ni se contactó a terceros.**
+Cerradas el 29/11/2026 (D-062…D-070): Mercado Pago sandbox, Resend para email (sin WhatsApp),
+Netlify con subdominio gratuito, staging con datos ficticios, sin migración en el piloto, Sentry
+más adelante, GitHub Actions en repo privado y borrador local de términos y manual.
+
+**Sigue abierto:** el monto exacto de la tarifa fija por hotel y mes (D-069).
+**No se contactó a terceros ni se ejecutó ninguna de estas decisiones.**
 
 ## Cierre local (29/11/2026)
 

@@ -69,6 +69,19 @@ Estados posibles: `Confirmada` (responsable del proyecto) · `Confirmada (plan)`
 | D-059 | 2026-11-29 | El responsable autorizó sanear el nombre de archivo de exportación de reportes: `from`/`to` deben ser fechas ISO reales y el nombre se construye solo con dígitos y guiones; parámetros inválidos responden 400. Quedan sin aplicar el antiabuso por IP y el QR 2FA. | Confirmada | Responsable ("Sí" a sanear exportación) | Etapa 8 |
 | D-060 | 2026-11-29 | Se adopta la opción recomendada del estudio 8.10: antiabuso por IP basado en `TRUSTED_IP_HEADER` (Netlify: `x-nf-client-connection-ip`), validado con `net.isIP`, ignorando `x-forwarded-for`/`x-real-ip`, con fail-open monitorizado en `/api/health`. No se cambia la RPC ni se activa HMAC o rate-limit en el borde. | Confirmada | Responsable ("La recomendada") | Etapa 8 |
 | D-061 | 2026-11-29 | La Etapa 8 se cierra en modo local: 8.0–8.11 completados y verificados (150 pruebas, 5/5 E2E, build y lint). El piloto y cualquier tarea de producción quedan como trabajo futuro que exige autorización explícita tarea por tarea (D-055). | Confirmada | Responsable ("Sí" al cierre propuesto) | Etapa 8 |
+| D-062 | 2026-11-29 | D-08-01: pasarela de pagos elegida = **Mercado Pago en sandbox**. No crea cuenta ni activa cobros; la integración real requerirá autorización. | Confirmada | Responsable (selección guiada) | Piloto / Etapa 8 |
+| D-063 | 2026-11-29 | D-08-02: notificaciones = **Resend para email, sin WhatsApp** en el piloto. No configura envíos reales ni autentica dominio. | Confirmada | Responsable (selección guiada) | Piloto / Etapa 8 |
+| D-064 | 2026-11-29 | D-08-03: hosting = **Netlify con subdominio gratuito** (`*.netlify.app`) para el piloto; dominio propio se evalúa después. No autoriza despliegue ni compra. | Confirmada | Responsable (selección guiada) | Piloto / Etapa 8 |
+| D-065 | 2026-11-29 | D-08-04: el piloto **reutiliza el proyecto Supabase de staging con datos ficticios** y `APP_ENV=staging`. No crea proyectos ni aplica migraciones en producción. | Confirmada | Responsable (selección guiada) | Piloto / Etapa 8 |
+| D-066 | 2026-11-29 | D-08-05: **sin migración de datos en el piloto**; altas ficticias manuales. Los datos reales de huéspedes siguen prohibidos sin autorización y revisión legal. | Confirmada | Responsable (selección guiada) | Piloto / Etapa 8 |
+| D-067 | 2026-11-29 | D-08-06: monitoreo = **Sentry en plan gratuito, más adelante**. No se crea cuenta ni se conecta el servicio. | Confirmada | Responsable (selección guiada) | Piloto / Etapa 8 |
+| D-068 | 2026-11-29 | D-08-07: CI = **GitHub Actions en repositorio privado**. Hoy no hay remoto; crearlo requiere autorización separada. | Confirmada | Responsable (selección guiada) | Piloto / Etapa 8 |
+| D-069 | 2026-11-29 | D-08-08: modelo de precio = **tarifa fija por hotel y mes**; el **monto exacto queda diferido** a decisión del responsable. No se aplica ningún cobro. | Confirmada parcialmente | Responsable (selección guiada) | Piloto / Etapa 8 |
+| D-070 | 2026-11-29 | D-08-09: preparar **borrador local de términos y manual de uso** para revisión; sin envío, firma ni contacto con terceros. | Confirmada | Responsable (selección guiada) | Piloto / Etapa 8 |
+
+> Nota: D-062…D-070 fijan preferencias de producto. **No autorizan** crear cuentas, contratar,
+> desplegar, cobrar, enviar emails reales, usar datos reales ni crear el repositorio remoto. Cada
+> ejecución sigue requiriendo autorización explícita tarea por tarea (D-055).
 
 ## Propuestas pendientes de aprobación
 

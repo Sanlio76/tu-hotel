@@ -2533,3 +2533,33 @@ Siguen sin aplicar IP con HMAC, fail-closed y rate-limit en el borde.
 
 **Pendiente:** piloto en Netlify con datos ficticios y sin integraciones reales, solo si el responsable
 lo autoriza expresamente como tarea puntual.
+
+---
+
+## 2026-11-29 · Cierre de decisiones de producto del piloto (8.13)
+
+**Pedido del responsable:** cerrar las decisiones D-08-01 a D-08-09 del plan de la Etapa 8.
+Se hizo una pregunta por vez; no se ejecutó ninguna de las opciones elegidas.
+
+**Decisiones confirmadas (D-062…D-070):**
+
+| Decisión | Resolución |
+|---|---|
+| D-08-01 · Pagos | Mercado Pago en sandbox (sin cuenta ni cobros) |
+| D-08-02 · Notificaciones | Resend para email; sin WhatsApp en el piloto |
+| D-08-03 · Hosting/dominio | Netlify + subdominio gratuito; dominio propio después |
+| D-08-04 · Supabase | Reutilizar staging con datos ficticios y `APP_ENV=staging` |
+| D-08-05 · Migración | Sin migración en el piloto; altas ficticias manuales |
+| D-08-06 · Monitoreo | Sentry gratuito más adelante; sin cuenta conectada |
+| D-08-07 · CI | GitHub Actions en repo privado; remoto no creado |
+| D-08-08 · Precio | Tarifa fija por hotel y mes; **monto diferido** |
+| D-08-09 · Entrega | Borrador local de términos y manual de uso |
+
+**Hecho comprobado:** actualizados `docs/12_PLAN_ETAPA_8_PILOTO.md` (§3),
+`docs/14_CHECKLIST_ETAPA_8_LOCAL.md`, `DECISIONS.md` y `BACKLOG.md`. No se contactó a proveedores,
+no se crearon cuentas, no se desplegó, no se cobró, no se enviaron emails reales, no se usaron datos
+reales y no se creó el remoto. No hubo cambios de código.
+
+**Supuesto:** las preferencias quedan registradas, pero no autorizan su ejecución; D-055 sigue vigente.
+
+**Pendiente:** el monto de D-08-08 y la autorización puntual para desplegar el piloto en Netlify.

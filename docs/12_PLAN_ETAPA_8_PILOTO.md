@@ -23,17 +23,20 @@ por escrito, tarea por tarea:
 
 ## 3. Decisiones que hay que cerrar antes de arrancar
 
-| # | Decisión | Estado | Opciones / nota |
+| # | Decisión | Estado | Resolución (29/11/2026) |
 |---|---|---|---|
-| D-08-01 | Pasarela de pagos | abierta | Mercado Pago u otra; requiere cuenta y credenciales |
-| D-08-02 | Envío de notificaciones | abierta | Proveedor email (SMTP/SendGrid) y/o WhatsApp Business |
-| D-08-03 | Dominio y hosting | abierta | Dominio propio + plataforma de despliegue (p. ej. Vercel) |
-| D-08-04 | Entorno productivo Supabase | abierta | Proyecto separado de staging, plan pago si corresponde |
-| D-08-05 | Migración de datos existentes | abierta | Si el sistema anterior tiene datos a migrar |
-| D-08-06 | Monitoreo de errores | abierta | Sentry u otro; requiere cuenta |
-| D-08-07 | CI remoto | abierta | Repositorio GitHub (hoy sin remoto) |
-| D-08-08 | Precio mensual del servicio | abierta | Definir modelo (por hotel / por habitación / fijo) |
-| D-08-09 | Contrato, términos y capacitación | abierta | Documentación legal + onboarding |
+| D-08-01 | Pasarela de pagos | **Cerrada** (D-062) | Mercado Pago en sandbox. Sin cuenta ni cobros reales todavía |
+| D-08-02 | Envío de notificaciones | **Cerrada** (D-063) | Resend para email; sin WhatsApp en el piloto |
+| D-08-03 | Dominio y hosting | **Cerrada** (D-064) | Netlify + subdominio gratuito; dominio propio después |
+| D-08-04 | Entorno productivo Supabase | **Cerrada para el piloto** (D-065) | Reutilizar staging con datos ficticios y `APP_ENV=staging` |
+| D-08-05 | Migración de datos existentes | **Cerrada para el piloto** (D-066) | Sin migración; altas ficticias manuales |
+| D-08-06 | Monitoreo de errores | **Cerrada** (D-067) | Sentry gratuito más adelante; sin cuenta conectada |
+| D-08-07 | CI remoto | **Cerrada** (D-068) | GitHub Actions en repo privado; el remoto no existe aún |
+| D-08-08 | Precio mensual del servicio | **Parcial** (D-069) | Tarifa fija por hotel y mes; **monto pendiente** |
+| D-08-09 | Contrato, términos y capacitación | **Cerrada** (D-070) | Borrador local de términos y manual; sin envío ni firma |
+
+Estas decisiones no ejecutan nada: cada integración, cuenta, despliegue o cobro requiere
+autorización explícita tarea por tarea (D-055).
 
 ## 4. Tareas (con criterios de aceptación)
 
