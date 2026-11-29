@@ -3,6 +3,7 @@
 import { requirePermission } from "@/lib/auth/session";
 import { isAppError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/server";
+import { invalidDraftMessage, websiteContentSchema } from "@/lib/website-schema";
 
 export type SaveResult = { ok: boolean; error?: string };
 
@@ -19,14 +20,15 @@ export async function saveDraft(
     };
   }
 
-  if (typeof draft !== "object" || draft === null) {
-    return { ok: false, error: "Borrador inválido." };
+  const parsed = websiteContentSchema.safeParse(draft);
+  if (!parsed.success) {
+    return { ok: false, error: invalidDraftMessage() };
   }
 
   const supabase = await createClient();
   const { error } = await supabase
     .from("website_content")
-    .update({ draft })
+    .update({ draft: parsed.data })
     .eq("hotel_id", hotelId);
 
   if (error) return { ok: false, error: error.message };
@@ -52,15 +54,16 @@ export async function saveAndPublish(
     };
   }
 
-  if (typeof draft !== "object" || draft === null) {
-    return { ok: false, error: "Borrador inválido." };
+  const parsed = websiteContentSchema.safeParse(draft);
+  if (!parsed.success) {
+    return { ok: false, error: invalidDraftMessage() };
   }
 
   const supabase = await createClient();
 
   const { error: saveError } = await supabase
     .from("website_content")
-    .update({ draft })
+    .update({ draft: parsed.data })
     .eq("hotel_id", hotelId);
 
   if (saveError) {

@@ -3,8 +3,7 @@ import { NextResponse } from "next/server";
 import { requirePermission } from "@/lib/auth/session";
 import { isAppError } from "@/lib/errors";
 import { createAdminClient } from "@/lib/supabase/admin";
-
-const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
+import { safeUploadName, validateImage } from "@/lib/image-upload";
 
 /**
  * Sube una imagen al bucket público `website`, bajo la carpeta del hotel.
@@ -21,22 +20,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Falta el archivo." }, { status: 400 });
     }
 
-    if (file.size > MAX_BYTES) {
-      return NextResponse.json(
-        { error: "El archivo supera los 5 MB." },
-        { status: 400 },
-      );
+    const validation = await validateImage(file);
+    if (!validation.ok) {
+      return NextResponse.json({ error: validation.error }, { status: 400 });
     }
 
     await requirePermission(hotelId, "website", "edit");
 
     const admin = createAdminClient();
-    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
+    const safeName = safeUploadName(file.name);
     const path = `${hotelId}/${Date.now()}-${safeName}`;
 
     const { error } = await admin.storage
       .from("website")
-      .upload(path, file, { upsert: false, contentType: file.type });
+      .upload(path, file, { upsert: false, contentType: validation.mime });
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });

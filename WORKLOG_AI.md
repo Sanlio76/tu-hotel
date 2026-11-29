@@ -2335,3 +2335,59 @@ contactó a terceros.
 - Siguen abiertas D-08-01…D-08-09 (pasarela, envíos, dominio, monitoreo, CI). No se eligió
   proveedor.
 - Próximo paso propuesto: revisión de seguridad local (8.6), sin despliegue.
+
+---
+
+## 2026-11-29 · Etapa 8 — revisión de seguridad local (8.6)
+
+**Hecho comprobado (solo lectura, sin cambios de código):** informe en
+`docs/15_REVISION_SEGURIDAD_LOCAL_8_6.md`.
+
+- **Sin hallazgos críticos ni altos.** Render público sin `innerHTML` con datos del editor; RLS
+  anónima restringida a hoteles publicados; 36 funciones `security definer` con `search_path` fijo;
+  guards de servidor en actions y rutas revisadas; clave de servicio solo en `admin.ts`.
+- **M-01 (medio):** `/api/upload` no restringe MIME; whitelist propuesta.
+- **M-02 (medio):** `saveDraft`/`saveAndPublish` no validan el esquema del JSON del lienzo;
+  esquema Zod + normalización defensiva propuestos.
+- **Bajos:** sin cabeceras de seguridad en `next.config.ts`; IP antiabuso vía `x-forwarded-for`;
+  filename de export sin sanear; QR 2FA vía `dangerouslySetInnerHTML` (origen confiable, aceptado).
+
+**Decisión:** no se modifica código en esta entrega; los arreglos de M-01/M-02 son propuestas
+pendientes de aprobación.
+
+**Próximo paso propuesto:** corregir M-01 y M-02 en una entrega reversible con pruebas y volver a
+verificar `tsc`/`lint`/`build`/`test`/E2E.
+
+---
+
+## 2026-11-29 · Etapa 8 — corrección de M-01 y M-02 (8.7)
+
+**Decisión del responsable:** aprobó aplicar las correcciones propuestas en 8.6 ("Sí"). Sin
+autorización para publicar ni desplegar.
+
+**Cambios:**
+
+- `src/lib/image-upload.ts` (nuevo): whitelist MIME + extensión + bytes mágicos para PNG/JPG/WebP/GIF,
+  límite de 5 MB y nombre saneado. `src/app/api/upload/route.ts` usa la validación y el MIME normalizado.
+- `src/lib/website-schema.ts` (nuevo): esquema Zod del lienzo (tipos, coordenadas, longitudes, URLs,
+  colores y paths SVG acotados). `saveDraft`/`saveAndPublish` validan antes de escribir; `asContent()`
+  valida lo publicado y cae a defaults si está malformado.
+- Pruebas nuevas: `tests/unit/image-upload.test.ts` y `tests/unit/website-schema.test.ts`.
+- Se recreó `docs/15_REVISION_SEGURIDAD_LOCAL_8_6.md` (la escritura anterior no había quedado en disco)
+  y se actualizó con el estado corregido.
+
+**Hecho comprobado:**
+
+| Comprobación | Resultado |
+|---|---|
+| `npx tsc --noEmit` | sin errores |
+| `npm run lint` | sin errores |
+| `npm test` | 22 archivos / 137 pruebas |
+| `npm run build` | correcto |
+| `npm run test:e2e` | 5/5 |
+
+**Supuesto:** se mantienen sin aplicar los hallazgos bajos de 8.6 (cabeceras HTTP, `x-forwarded-for`,
+nombre de export y QR 2FA), documentados en el informe.
+
+**Pendiente:** las cuatro tareas de producción de D-055 siguen bloqueadas; próximo paso posible: cabeceras de
+seguridad HTTP (bajo), solo si el responsable lo autoriza.

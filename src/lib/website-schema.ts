@@ -1,0 +1,94 @@
+import { z } from "zod";
+
+/**
+ * Esquema del contenido del sitio en el límite del servidor.
+ * Se valida al guardar/publicar y al leer la versión publicada: un JSON
+ * malformado no debe romper la web ni inyectar CSS/atributos extraños.
+ */
+
+/** Valor de estilo/atributo: sin delimitadores para escapar CSS o HTML. */
+const cssValue = z
+  .string()
+  .max(200)
+  .refine((v) => !/[;{}<>]/.test(v), "Carácter no permitido");
+
+const coordinate = z.number().finite().min(-100000).max(100000);
+const positiveNumber = z.number().finite().min(0).max(100000);
+
+const pathPointSchema = z
+  .object({
+    x: coordinate,
+    y: coordinate,
+    c1x: coordinate.optional(),
+    c1y: coordinate.optional(),
+    c2x: coordinate.optional(),
+    c2y: coordinate.optional(),
+  })
+  .passthrough();
+
+const objectSchema = z
+  .object({
+    id: z.string().min(1).max(100),
+    type: z.enum(["text", "image", "booking", "shape", "path"]),
+    x: coordinate,
+    y: coordinate,
+    w: positiveNumber,
+    h: positiveNumber,
+    text: z.string().max(20000).optional(),
+    fontSize: z.number().finite().min(1).max(2000).optional(),
+    color: cssValue.optional(),
+    align: z.enum(["left", "center", "right"]).optional(),
+    bold: z.boolean().optional(),
+    fontFamily: cssValue.optional(),
+    url: z
+      .string()
+      .max(2048)
+      .refine((v) => /^(https?:\/\/|\/|data:image\/)/i.test(v), "URL no permitida")
+      .optional(),
+    alt: z.string().max(500).optional(),
+    shape: z.enum(["rect", "ellipse", "line"]).optional(),
+    fill: cssValue.optional(),
+    stroke: cssValue.optional(),
+    strokeWidth: z.number().finite().min(0).max(200).optional(),
+    radius: z.number().finite().min(0).max(10000).optional(),
+    // Datos de path SVG: solo comandos, números y separadores.
+    d: z
+      .string()
+      .max(50000)
+      .regex(/^[MmLlHhVvCcSsQqTtAaZz0-9eE.,+\-\s]*$/)
+      .optional(),
+    baseW: positiveNumber.optional(),
+    baseH: positiveNumber.optional(),
+    closed: z.boolean().optional(),
+    pts: z.array(pathPointSchema).max(500).optional(),
+    locked: z.boolean().optional(),
+    groupId: z.string().max(100).optional(),
+  })
+  .passthrough();
+
+export const websiteContentSchema = z
+  .object({
+    theme: z
+      .object({
+        primary: cssValue,
+        accent: cssValue,
+        background: cssValue,
+        text: cssValue,
+        font: cssValue,
+      })
+      .passthrough(),
+    canvas: z
+      .object({
+        width: z.number().finite().int().min(400).max(10000),
+        height: z.number().finite().int().min(400).max(20000),
+        background: cssValue,
+        objects: z.array(objectSchema).max(500),
+      })
+      .passthrough(),
+  })
+  .passthrough();
+
+/** Mensaje breve para el cliente (sin detalles internos del esquema). */
+export function invalidDraftMessage(): string {
+  return "El contenido del sitio no tiene un formato válido.";
+}

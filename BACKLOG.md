@@ -172,6 +172,8 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.21 | Equivalente en cm en Propiedades | P2 | X/Y/Ancho/Alto y tamaño del lienzo muestran cm junto a px | **Hecho y verificado** |
 | E.22 | Doble clic en nodo | P2 | Doble clic alterna curva ↔ esquina sin salir del modo nodos | **Hecho y verificado** |
 | E.23 | Atajos de alineación y referencia manual | P2 | Ctrl+Shift+1…8; selector de objeto de referencia | **Hecho y verificado** |
+| E.24 | Revisión de seguridad local 8.6 | P1 | Sin hallazgos críticos; 2 medios y 4 bajos documentados | **Hecho (solo lectura)** |
+| E.25 | Corrección de M-01 y M-02 | P1 | Whitelist de imágenes en upload; esquema Zod del lienzo y fallback seguro | **Hecho y verificado** |
 
 Correcciones del editor:
 
@@ -189,6 +191,10 @@ autorizó el avance **solo en modo local** (D-055). **8.0 verificación local co
 en `docs/14_CHECKLIST_ETAPA_8_LOCAL.md`: env OK, flags simulados, sin secretos versionados, 36
 migraciones, `/api/health` 200, 123 pruebas y 5/5 E2E. Publicación, pagos, envíos reales, dominios,
 monitoreo y CI remoto siguen **bloqueados** y requieren autorización tarea por tarea.
+
+**8.6 revisión de seguridad local completada** (solo lectura) en
+`docs/15_REVISION_SEGURIDAD_LOCAL_8_6.md`: sin hallazgos críticos/altos; M-01 (MIME en upload) y
+M-02 (esquema del JSON del lienzo) propuestos para corregir antes del piloto; bajos documentados.
 
 Pendiente P-06 (pantalla de configuración de reglas de estadía) **resuelto el 21/11/2026**
 (migración `0033`, pantalla `/dashboard/[hotelId]/settings`). Pendiente P-07 (antiabuso por IP)

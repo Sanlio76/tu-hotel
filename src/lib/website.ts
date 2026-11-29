@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 
 import { createAnonClient } from "@/lib/supabase/anon";
 import { createClient } from "@/lib/supabase/server";
+import { websiteContentSchema } from "@/lib/website-schema";
 
 export type Theme = {
   primary: string;
@@ -84,9 +85,13 @@ export const DEFAULT_CANVAS: WebsiteContent["canvas"] = {
 };
 
 function asContent(raw: Partial<WebsiteContent> | null | undefined): WebsiteContent {
+  // Si el contenido publicado está malformado, se cae a los defaults en vez de
+  // romper el render público (objects.map, aspect-ratio, estilos).
+  const parsed = websiteContentSchema.safeParse(raw);
+  if (parsed.success) return parsed.data;
   return {
-    theme: { ...DEFAULT_THEME, ...(raw?.theme ?? {}) },
-    canvas: raw?.canvas ?? DEFAULT_CANVAS,
+    theme: { ...DEFAULT_THEME },
+    canvas: { ...DEFAULT_CANVAS, objects: [] },
   };
 }
 
