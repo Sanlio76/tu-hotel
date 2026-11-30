@@ -2716,3 +2716,23 @@ reversible: campo en ajustes, sin cobros), o queda solo como acuerdo comercial e
 - Verificación: `tsc`, lint, **27 archivos / 175 pruebas** y E2E **5/5** con build previo. Sin despliegue ni datos reales.
 
 **Pendiente:** P1.1 (cobertura y E2E del editor) y P1.3 (registrar bloques → lienzo y corregir `docs/14`).
+
+
+---
+
+## 2026-11-30 · Cobertura y E2E del editor: P1.1 (8.22)
+
+**Pedido del responsable:** continuar con el bloque P1 de la auditoría.
+
+**Hecho comprobado:**
+
+- Se extrajo la lógica pura del editor a `src/lib/editor-history.ts` y `src/lib/canvas-geometry.ts`; `editor.tsx` y `canvas-editor.tsx` la consumen sin cambiar la UI. `continuousKey` ahora ignora copias estructuralmente iguales en vez de generar una clave vacía.
+- Cobertura medible: `@vitest/coverage-v8`, script `npm run test:coverage` y umbrales sobre los módulos puros del editor. Resultado: **100% sentencias/funciones/líneas y 95,12% ramas**.
+- Nuevas unitarias de historial, duplicado de objetos, geometría de trazos/nodos y unidades. `npm test`: **31 archivos / 207 pruebas** (83 unitarias + 124 de base).
+- E2E `e2e/editor.spec.ts`: cuenta `content`, crear texto, deshacer/rehacer, bloquear y comprobar que Supr no borra, trazo libre con modo nodos, guardar borrador, publicar cambios y verificar el texto en `/h/demo-giraldilla`.
+- `e2e/global-setup.ts` guarda y restaura borrador, publicado y flag del hotel demo al terminar la suite. Se añadieron solo atributos de prueba (`data-testid`, `data-canvas-object`).
+- Verificación: `tsc`, lint, build, `npm test` y `npm run test:e2e` **6/6**. Sin despliegue, cobros, envíos reales ni datos reales.
+
+**Decisión:** D-075 registra el alcance de la cobertura y la restauración automática del sitio demo.
+
+**Pendiente:** P1.3 (registrar formalmente bloques → lienzo y corregir `docs/14_CHECKLIST_ETAPA_8_LOCAL.md`).

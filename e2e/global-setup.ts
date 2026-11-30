@@ -30,7 +30,7 @@ export default async function globalSetup() {
 
   const { data: hotel, error: hotelError } = await admin
     .from("hotels")
-    .select("id")
+    .select("id, published")
     .eq("slug", DEMO_HOTEL_SLUG)
     .maybeSingle();
   if (hotelError) {
@@ -41,6 +41,27 @@ export default async function globalSetup() {
       `falta el hotel demo "${DEMO_HOTEL_SLUG}". Ejecutá \`npm run seed:demo\` contra el entorno configurado.`,
     );
   }
+
+  // El E2E edita y publica el sitio demo. Guardamos una copia para restaurarla
+  // al terminar la suite, incluso si una prueba falla.
+  const { data: website, error: websiteError } = await admin
+    .from("website_content")
+    .select("draft, published")
+    .eq("hotel_id", hotel.id)
+    .maybeSingle();
+  if (websiteError) {
+    fail(`no se pudo leer el contenido del sitio demo: ${websiteError.message}`);
+  }
+  if (!website) {
+    fail(
+      `falta el contenido del sitio demo. Ejecutá \`npm run seed:demo\` contra el entorno configurado.`,
+    );
+  }
+  const websiteSnapshot = {
+    draft: website.draft,
+    published: website.published,
+    sitePublished: hotel.published,
+  };
 
   const { data: users, error: usersError } = await admin.auth.admin.listUsers({
     page: 1,
@@ -134,4 +155,31 @@ export default async function globalSetup() {
   console.log(
     `E2E: hotel demo OK; limpiadas ${guestIds.length} solicitud(es) QA E2E previas.`,
   );
+
+  return async () => {
+    const { error: websiteRestoreError } = await admin
+      .from("website_content")
+      .update({
+        draft: websiteSnapshot.draft,
+        published: websiteSnapshot.published,
+      })
+      .eq("hotel_id", hotel.id);
+    if (websiteRestoreError) {
+      console.error(
+        `E2E: no se pudo restaurar el contenido del sitio demo: ${websiteRestoreError.message}`,
+      );
+    }
+
+    const { error: hotelRestoreError } = await admin
+      .from("hotels")
+      .update({ published: websiteSnapshot.sitePublished })
+      .eq("id", hotel.id);
+    if (hotelRestoreError) {
+      console.error(
+        `E2E: no se pudo restaurar la publicación del hotel demo: ${hotelRestoreError.message}`,
+      );
+    }
+
+    console.log("E2E: contenido del sitio demo restaurado.");
+  };
 }

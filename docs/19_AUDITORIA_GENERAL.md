@@ -206,3 +206,18 @@ después, actualizar documentos y aplicar la remediación P1; recién entonces p
 3. ¿Autoriza el registro formal del cambio de alcance bloques → lienzo único?
 4. ¿Autoriza añadir tooling de cobertura y E2E del editor?
 5. ¿Se mantiene bloqueado el piloto hasta cerrar P0?
+
+---
+
+## 13. Actualización de remediación (30/11/2026)
+
+- **P0 cerrado en local:** S-01…S-04 (`0037`), S-05/S-06 (2FA y reautenticación) y S-07 (`0038`)
+  corregidos y verificados. Ver `WORKLOG_AI.md` 8.17–8.19.
+- **P1.2 cerrado:** Vitest separado en unitarias y base, PostgreSQL efímero con puerto libre y E2E
+  con build previo. Ver `WORKLOG_AI.md` 8.21.
+- **P1.1 cerrado:** cobertura medida de los módulos puros del editor (`canvas-objects`,
+  `canvas-units`, `canvas-geometry`, `editor-history`) y E2E de guardar/publicar, undo/redo,
+  bloqueo, nodos y render público. Resultado: 31 archivos / 207 pruebas y E2E 6/6; cobertura
+  100% en líneas/funciones y 95% en ramas de esos módulos. Ver D-075 y `WORKLOG_AI.md` 8.22.
+- **Pendiente:** P1.3 (registro formal bloques → lienzo y corrección de
+  `docs/14_CHECKLIST_ETAPA_8_LOCAL.md`) y los hallazgos P2. El piloto sigue bloqueado por D-055.

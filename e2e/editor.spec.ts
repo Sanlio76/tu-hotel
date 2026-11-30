@@ -1,0 +1,95 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import { DEMO, login } from "./helpers";
+
+const QA_TEXT = `QA Editor P1.1 ${Date.now()}`;
+
+async function canvasBox(page: Page) {
+  const canvas = page.getByTestId("canvas-area");
+  await expect(canvas).toBeVisible();
+  await canvas.scrollIntoViewIfNeeded();
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error("No se pudo medir el lienzo del editor.");
+  return { box, canvas };
+}
+
+test.describe("editor del sitio", () => {
+  test("guarda, publica, deshace, bloquea y renderiza el lienzo editado", async ({ page }) => {
+    const { enrolledMfa } = await login(
+      page,
+      DEMO.contenido.email,
+      DEMO.contenido.password,
+    );
+    // Contenido no es administrador: no se le exige 2FA.
+    expect(enrolledMfa).toBe(false);
+
+    await page.getByRole("link", { name: "Sitio web" }).click();
+    await page.waitForURL(/\/website$/);
+    await expect(page.getByText("Editor del sitio")).toBeVisible();
+
+    let { box } = await canvasBox(page);
+
+    // Crear un texto nuevo en una zona vacía del lienzo.
+    await page.getByRole("button", { name: "T Texto" }).click();
+    await page.mouse.click(box.x + 32, box.y + 300);
+
+    const inlineEditor = page.getByTestId("canvas-area").locator("textarea");
+    await expect(inlineEditor).toBeVisible();
+    await inlineEditor.fill(QA_TEXT);
+    await page.keyboard.press("Tab");
+
+    await expect(page.getByText("Sin publicar")).toBeVisible();
+    const capa = page.getByRole("button", { name: `T ${QA_TEXT}`, exact: true });
+    await expect(capa).toBeVisible();
+
+    // Deshacer revierte el texto; rehacer lo recupera.
+    await page.getByTitle("Deshacer (Ctrl+Z)").click();
+    await expect(page.getByText(QA_TEXT)).toHaveCount(0);
+    await page.getByTitle("Rehacer (Ctrl+Shift+Z)").click();
+    await expect(page.getByText(QA_TEXT).first()).toBeVisible();
+
+    // Bloquear evita que Supr borre el objeto; desbloquear lo libera.
+    await capa.click();
+    await page.getByRole("button", { name: `Bloquear ${QA_TEXT}` }).click();
+    await expect(page.getByText(/Bloqueado: no se mueve ni se redimensiona/)).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: `Desbloquear ${QA_TEXT}` }),
+    ).toBeVisible();
+
+    await page.keyboard.press("Delete");
+    await expect(capa).toBeVisible();
+
+    await page.getByRole("button", { name: `Desbloquear ${QA_TEXT}` }).click();
+    await expect(page.getByRole("button", { name: `Bloquear ${QA_TEXT}` })).toBeVisible();
+
+    // Dibujar un trazo libre y entrar en modo nodos con doble clic.
+    await page.getByRole("button", { name: "✒ Pluma" }).click();
+    ({ box } = await canvasBox(page));
+    await page.mouse.click(box.x + 250, box.y + 250);
+    await page.mouse.click(box.x + 330, box.y + 300);
+    await page.mouse.click(box.x + 410, box.y + 250);
+    await page.getByRole("button", { name: "Terminar trazo" }).click();
+
+    const trazo = page.locator('[data-canvas-object="path"]').first();
+    await expect(trazo).toBeVisible();
+    await trazo.dblclick();
+
+    await expect(page.getByText(/Editando nodos/)).toBeVisible();
+    await expect(page.getByText("3 nodos", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Listo" }).click();
+
+    // Guardar y publicar exactamente lo que se ve en el editor.
+    await page.getByRole("button", { name: "Guardar borrador" }).click();
+    await expect(page.getByText("Borrador guardado.")).toBeVisible();
+
+    await page.getByRole("button", { name: "Publicar cambios" }).click();
+    await expect(
+      page.getByText(/Publicado: lo que ves en el editor|Guardado y publicado/),
+    ).toBeVisible();
+    await expect(page.getByText("Publicado", { exact: true })).toBeVisible();
+
+    // El render público usa la versión publicada del lienzo.
+    await page.goto("/h/demo-giraldilla");
+    await expect(page.getByText(QA_TEXT, { exact: true })).toBeVisible();
+  });
+});

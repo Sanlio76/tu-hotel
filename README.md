@@ -23,7 +23,8 @@ establecimiento; la arquitectura se diseña desde el inicio para incorporar otro
 
 La Etapa 8 se trabajó **solo en local y con datos ficticios** (D-055, D-061). Incluye el bloque P0
 de la auditoría 8.16: RPCs endurecidas, 2FA obligatoria para administradores y rango máximo de
-366 días en reportes (D-072…D-074). No se publicó, desplegó, contrató ni conectó ningún servicio.
+366 días en reportes (D-072…D-074), y el avance P1: base de pruebas reproducible y cobertura/E2E
+del editor (D-075). No se publicó, desplegó, contrató ni conectó ningún servicio.
 
 La Fundación incluye: esquema multi-hotel con RLS, autenticación, roles y permisos como datos,
 auditoría inmutable, ADMIN global mínimo, restricción de exclusión, pruebas automáticas sobre
@@ -38,10 +39,11 @@ trazabilidad. Ver `docs/05_PLAN_ETAPA_2_RESERVAS.md`.
 
 ```powershell
 npm install
-npm test          # 175 pruebas: unitarias + base de datos (aislamiento, RLS, reglas, pagos…)
+npm test          # 207 pruebas: 83 unitarias + 124 de base de datos (RLS, reglas, pagos…)
+npm run test:coverage  # cobertura de los módulos puros del editor
 npm run dev       # http://localhost:3000
 npm run build
-npm run test:e2e  # Playwright contra la build local (requiere staging)
+npm run test:e2e  # 6 E2E contra la build local (requiere staging y seed demo)
 ```
 
 La aplicación arranca sin base de datos y muestra un aviso de configuración.

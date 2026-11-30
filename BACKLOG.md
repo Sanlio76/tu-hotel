@@ -178,6 +178,7 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.27 | Nombre seguro de exportación | P2 | Fechas ISO validadas en `/api/reports/export`; 400 si son inválidas | **Hecho y verificado** |
 | E.28 | Estudio de confianza del proxy | P2 | Cabecera garantizada por plataforma, validación IP y opciones documentadas | **Hecho (estudio, sin cambio de código)** |
 | E.29 | IP antiabuso de confianza | P2 | `TRUSTED_IP_HEADER` + `net.isIP`; XFF ignorado; fail-open monitorizado | **Hecho y verificado** |
+| E.30 | Cobertura y E2E del editor | P1 | Cobertura medida de módulos puros; E2E de guardar/publicar, undo/redo, bloqueo, nodos y render público | **Hecho y verificado** (P1.1, D-075) |
 
 Correcciones del editor:
 
@@ -195,7 +196,8 @@ El responsable autorizó el avance **solo en modo local** (D-055) y aprobó el *
 local** (D-061). Evidencia en `docs/14_CHECKLIST_ETAPA_8_LOCAL.md` y
 `docs/15_REVISION_SEGURIDAD_LOCAL_8_6.md`: env OK, flags simulados, sin secretos versionados.
 Estado actual: 38 migraciones, `/api/health` 200, sin hallazgos críticos/altos y P0 de la auditoría
-8.16 cerrado. Verificación: `tsc`, lint, 27 archivos / 175 pruebas, build y 5/5 E2E.
+8.16 cerrado; P1.1/P1.2 también cerrados. Verificación: `tsc`, lint, 31 archivos / 207 pruebas,
+build y 6/6 E2E.
 
 **Estado final local (E.24–E.29):** revisión 8.6 ejecutada; M-01 (MIME en upload), M-02 (esquema del
 lienzo), cabeceras HTTP, nombre seguro de exportación e IP antiabuso de confianza aplicados y
@@ -218,6 +220,8 @@ hotel (D-071), sin valor global pendiente. Ninguna decisión autoriza su ejecuci
 **Alineación documental (8.20):** `README.md` y `docs/12_PLAN_ETAPA_8_PILOTO.md` alineados con D-055…D-074; el piloto y la producción siguen bloqueados hasta autorización explícita tarea por tarea.
 
 **Base de pruebas reproducible (8.21 · P1.2):** Vitest separado en unitarias y base; PostgreSQL efímero con puerto libre (`TEST_PG_PORT` opcional); `test:e2e` encadena build, exige entorno/seed y no reutiliza servidor viejo. `tsc`, lint, 27 archivos / 175 pruebas y E2E 5/5 OK.
+
+**Cobertura y E2E del editor (8.22 · P1.1):** lógica pura extraída a `editor-history.ts` y `canvas-geometry.ts`; `test:coverage` con umbrales sobre esos módulos (100% líneas/funciones, 95% ramas); E2E de guardar/publicar, undo/redo, bloqueo, nodos y render público, con restauración automática del sitio demo. `tsc`, lint, 31 archivos / 207 pruebas y E2E 6/6 OK.
 
 Pendiente P-06 (pantalla de configuración de reglas de estadía) **resuelto el 21/11/2026**
 (migración `0033`, pantalla `/dashboard/[hotelId]/settings`). Pendiente P-07 (antiabuso por IP)

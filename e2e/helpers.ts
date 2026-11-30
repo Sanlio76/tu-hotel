@@ -5,6 +5,7 @@ import { type Page } from "@playwright/test";
 export const DEMO = {
   duenia: { email: "duenia.demo@lagiraldilla.local", password: "Demo1234!" },
   recepcion: { email: "recepcion.demo@lagiraldilla.local", password: "Demo1234!" },
+  contenido: { email: "contenido.demo@lagiraldilla.local", password: "Demo1234!" },
 };
 
 function base32Decode(value: string): Buffer {

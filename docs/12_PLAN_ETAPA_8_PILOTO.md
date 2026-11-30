@@ -46,7 +46,8 @@ por escrito, tarea por tarea:
 
 El bloque P0 de la auditoría 8.16 se ejecutó **solo en local**: D-072 endureció las RPCs
 (migración `0037`), D-073 hizo obligatoria la 2FA para administradores y D-074 limitó los reportes
-a 366 días (migración `0038`). Sin publicación ni cobros.
+a 366 días (migración `0038`). El P1.2 dejó la base de pruebas reproducible y el P1.1 agregó
+cobertura y E2E del editor (D-075). Sin publicación ni cobros.
 
 ### 3.1 Decisiones todavía abiertas
 
@@ -59,7 +60,7 @@ a 366 días (migración `0038`). Sin publicación ni cobros.
 
 ## 4. Estado local y tareas futuras
 
-### 4.1 Cerrado en local (8.0–8.19)
+### 4.1 Cerrado en local (8.0–8.22)
 
 - **8.0–8.14:** seguridad local, validación de uploads y del lienzo, cabeceras HTTP, exportación
   segura, antiabuso por IP y trabajo del editor (E.14–E.23).
@@ -69,9 +70,14 @@ a 366 días (migración `0038`). Sin publicación ni cobros.
 - **8.18:** 2FA obligatoria para administradores y reautenticación para desactivar el factor
   (D-073).
 - **8.19:** rango máximo de 366 días en reportes (migración `0038`, D-074).
+- **8.20:** README y plan de Etapa 8 alineados con D-055…D-074.
+- **8.21 / P1.2:** Vitest separado en unitarias y base; PostgreSQL efímero con puerto libre;
+  `test:e2e` encadena build y exige entorno/seed.
+- **8.22 / P1.1:** cobertura medida de los módulos puros del editor y E2E de guardar/publicar,
+  undo/redo, bloqueo, nodos y render público (D-075).
 
-Verificación local: `tsc`, lint, build, **27 archivos / 175 pruebas** y E2E **5/5**. Sin despliegue
-ni verificación en la plataforma de hosting.
+Verificación local: `tsc`, lint, build, **31 archivos / 207 pruebas** (83 unitarias + 124 de base)
+y E2E **6/6**. Sin despliegue ni verificación en la plataforma de hosting.
 
 ### 4.2 Tareas de producción (no ejecutadas)
 
@@ -126,8 +132,9 @@ Ninguna de las dos está diseñada, contratada ni activada.
 
 ## 6. Riesgos a tener en cuenta
 
-- **P0 local cerrado:** S-01…S-07 quedaron corregidos y probados en local; los hallazgos **P1/P2**
-  de `docs/19_AUDITORIA_GENERAL.md` siguen abiertos.
+- **P0 local cerrado:** S-01…S-07 quedaron corregidos y probados en local. **P1.1/P1.2**
+  (cobertura/E2E del editor y base de pruebas reproducible) también están cerrados; el **P1.3**
+  (registro formal bloques → lienzo y corrección de `docs/14`) y los hallazgos **P2** siguen abiertos.
 - **Verificación de hosting pendiente:** `TRUSTED_IP_HEADER` debe comprobarse en Netlify cuando
   exista un despliegue autorizado.
 - **Dinero real:** cualquier fallo en pagos es crítico; exige pruebas exhaustivas antes de activar.
@@ -137,7 +144,8 @@ Ninguna de las dos está diseñada, contratada ni activada.
 
 ## 7. Siguiente paso
 
-1. Revisar y, si el responsable lo autoriza, abordar los hallazgos **P1/P2** de la auditoría.
+1. Revisar y, si el responsable lo autoriza, cerrar el **P1.3** y abordar los hallazgos **P2** de
+   la auditoría.
 2. Si se decide iniciar el piloto, elegir **una** tarea de la sección 4.2 y autorizarla
    explícitamente antes de ejecutarla.
 
