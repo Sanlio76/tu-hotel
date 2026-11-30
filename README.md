@@ -19,6 +19,11 @@ establecimiento; la arquitectura se diseña desde el inicio para incorporar otro
 | 5 · Editor visual fase 2 (Estudio ADMIN) | **Completada y verificada en staging** (21/11/2026) |
 | 6 · Operación diaria | **Completada y verificada en staging** (21/11/2026) |
 | 7 · Reportes, iCal y QR | **Completada y verificada en staging** (21/11/2026) |
+| 8 · Piloto y producción | **Cerrada solo en local** (30/11/2026); piloto/producción **no autorizados** |
+
+La Etapa 8 se trabajó **solo en local y con datos ficticios** (D-055, D-061). Incluye el bloque P0
+de la auditoría 8.16: RPCs endurecidas, 2FA obligatoria para administradores y rango máximo de
+366 días en reportes (D-072…D-074). No se publicó, desplegó, contrató ni conectó ningún servicio.
 
 La Fundación incluye: esquema multi-hotel con RLS, autenticación, roles y permisos como datos,
 auditoría inmutable, ADMIN global mínimo, restricción de exclusión, pruebas automáticas sobre
@@ -33,10 +38,10 @@ trazabilidad. Ver `docs/05_PLAN_ETAPA_2_RESERVAS.md`.
 
 ```powershell
 npm install
-npm test          # 123 pruebas: unitarias + base de datos (aislamiento, RLS, reglas, pagos…)
+npm test          # 175 pruebas: unitarias + base de datos (aislamiento, RLS, reglas, pagos…)
 npm run dev       # http://localhost:3000
 npm run build
-npm run test:e2e  # Playwright contra la build de producción (requiere staging)
+npm run test:e2e  # Playwright contra la build local (requiere staging)
 ```
 
 La aplicación arranca sin base de datos y muestra un aviso de configuración.
@@ -56,6 +61,8 @@ Vitest · PostgreSQL efímero para pruebas (sin Docker) · Playwright (E2E).
 | `docs/02_MODELO_DE_DATOS.md` | Tablas, funciones, políticas RLS y exclusión |
 | `docs/03_MATRIZ_DE_PERMISOS.md` | Matriz propuesta por rol (a validar con el hotel) |
 | `docs/04_ENTORNOS_Y_STAGING.md` | Entornos, comandos y puesta en marcha de staging |
+| `docs/12_PLAN_ETAPA_8_PILOTO.md` | Plan del piloto/producción, con las tareas todavía no autorizadas |
+| `docs/19_AUDITORIA_GENERAL.md` | Auditoría 8.16, hallazgos y plan de remediación |
 | `BACKLOG.md` | Backlog priorizado por etapa |
 | `DECISIONS.md` | Decisiones confirmadas con fecha y origen |
 | `ASSUMPTIONS.md` | Supuestos configurables de demostración |
@@ -80,4 +87,6 @@ políticas aprobadas por el hotel.
 
 ## Próximo paso
 
-Autorizar la creación del proyecto de staging y avanzar a la **Etapa 2 · Núcleo de reservas**.
+El siguiente trabajo local es revisar y, si el responsable lo autoriza, abordar los hallazgos
+**P1/P2** de `docs/19_AUDITORIA_GENERAL.md`. El piloto real y cualquier tarea de producción siguen
+bloqueados hasta que se autoricen explícitamente, una por vez (D-055).

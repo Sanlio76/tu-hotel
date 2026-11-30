@@ -190,11 +190,12 @@ Correcciones del editor:
 ## Etapas posteriores
 
 8 · Piloto y producción · Transversal · Channel Manager y agenda turística (sujetos a autorización y
-presupuesto). **Plan redactado** en `docs/12_PLAN_ETAPA_8_PILOTO.md`. El responsable autorizó el avance
-**solo en modo local** (D-055) y aprobó el **cierre de la Etapa 8 local** (D-061). Evidencia en
-`docs/14_CHECKLIST_ETAPA_8_LOCAL.md` y `docs/15_REVISION_SEGURIDAD_LOCAL_8_6.md`: env OK, flags
-simulados, sin secretos versionados, 36 migraciones, `/api/health` 200 y sin hallazgos críticos/altos.
-Cierre verificado con `tsc`, lint, 25 archivos / 150 pruebas, build y 5/5 E2E.
+presupuesto). **Plan redactado y alineado con D-055…D-074** en `docs/12_PLAN_ETAPA_8_PILOTO.md`.
+El responsable autorizó el avance **solo en modo local** (D-055) y aprobó el **cierre de la Etapa 8
+local** (D-061). Evidencia en `docs/14_CHECKLIST_ETAPA_8_LOCAL.md` y
+`docs/15_REVISION_SEGURIDAD_LOCAL_8_6.md`: env OK, flags simulados, sin secretos versionados.
+Estado actual: 38 migraciones, `/api/health` 200, sin hallazgos críticos/altos y P0 de la auditoría
+8.16 cerrado. Verificación: `tsc`, lint, 27 archivos / 175 pruebas, build y 5/5 E2E.
 
 **Estado final local (E.24–E.29):** revisión 8.6 ejecutada; M-01 (MIME en upload), M-02 (esquema del
 lienzo), cabeceras HTTP, nombre seguro de exportación e IP antiabuso de confianza aplicados y
@@ -212,7 +213,9 @@ hotel (D-071), sin valor global pendiente. Ninguna decisión autoriza su ejecuci
 
 **Auditoría general ejecutada (8.16):** informe en `docs/19_AUDITORIA_GENERAL.md`. Sin críticos; 6 riesgos altos y 5 medios/bajos en seguridad, 3/9/6 hallazgos documentales y 3/7/5 de QA. Bloque P0 autorizado por el responsable (D-072).
 
-**P0 de seguridad (8.17–8.19):** S-01…S-04 resueltos con migración `0037`; S-05/S-06 con 2FA obligatoria para administradores y reautenticación al desactivar; S-07 con rango máximo de 366 días en RPC, API y pantalla (migración `0038`, D-074). `npm test`: 27 archivos / 175 pruebas; `tsc`, lint, build y E2E 5/5 OK. Restan A1/A2 (README y `docs/12`) antes del piloto.
+**P0 de seguridad (8.17–8.19):** S-01…S-04 resueltos con migración `0037`; S-05/S-06 con 2FA obligatoria para administradores y reautenticación al desactivar; S-07 con rango máximo de 366 días en RPC, API y pantalla (migración `0038`, D-074). `npm test`: 27 archivos / 175 pruebas; `tsc`, lint, build y E2E 5/5 OK.
+
+**Alineación documental (8.20):** `README.md` y `docs/12_PLAN_ETAPA_8_PILOTO.md` alineados con D-055…D-074; el piloto y la producción siguen bloqueados hasta autorización explícita tarea por tarea.
 
 Pendiente P-06 (pantalla de configuración de reglas de estadía) **resuelto el 21/11/2026**
 (migración `0033`, pantalla `/dashboard/[hotelId]/settings`). Pendiente P-07 (antiabuso por IP)

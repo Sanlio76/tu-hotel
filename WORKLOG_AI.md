@@ -2681,3 +2681,21 @@ reversible: campo en ajustes, sin cobros), o queda solo como acuerdo comercial e
 **Decisión:** D-074 fija el máximo de 366 días y los tres puntos de validación.
 
 **Pendiente:** A1/A2 (alinear `README.md` y `docs/12_PLAN_ETAPA_8_PILOTO.md` con D-055…D-074).
+
+
+---
+
+## 2026-11-30 · Alineación documental: A1/A2 (8.20)
+
+**Pedido del responsable:** continuar con la alineación de README y del plan de la Etapa 8.
+
+**Hecho comprobado:**
+
+- `README.md`: estado de la Etapa 8 como **cerrada solo en local**, 38 migraciones y 175 pruebas; se quitó el “próximo paso” obsoleto que volvía a la Etapa 2. Se enlazaron `docs/12` y `docs/19`.
+- `docs/12_PLAN_ETAPA_8_PILOTO.md`: el piloto real y la producción quedan explícitamente **no autorizados**; D-065 reutiliza staging con datos ficticios; las tareas 8.1–8.8 pasan a “futuras, requieren autorización”; se registran D-072…D-074 y las decisiones aún abiertas.
+- `BACKLOG.md`: P0 completo, incluido A1/A2; migraciones y pruebas actualizadas.
+- Sin cambios de código, sin publicación, sin cuentas, sin cobros, sin envíos y sin datos reales.
+
+**Verificación:** revisión de contradicciones contra D-055…D-074; `git diff --check`.
+
+**Pendiente:** decidir si se autoriza el bloque P1/P2 de `docs/19_AUDITORIA_GENERAL.md`; el piloto sigue bloqueado.
