@@ -2599,3 +2599,25 @@ reversible: campo en ajustes, sin cobros), o queda solo como acuerdo comercial e
 **Supuesto:** ambos textos son base de trabajo y requieren revisión del responsable o su asesoría antes de uso real.
 
 **Pendiente:** revisión de los borradores y, si se autoriza, despliegue del piloto en Netlify.
+
+
+---
+
+## 2026-11-29 · Auditoría general del proyecto (8.16)
+
+**Pedido del responsable:** análisis y auditoría de todo lo trabajado hasta ahora.
+
+**Hecho comprobado:**
+
+- `docs/19_AUDITORIA_GENERAL.md`: informe interno con alcance, evidencia, fortalezas y hallazgos de seguridad, documentación y QA. No es certificación externa.
+- Tres revisiones paralelas de solo lectura más re-verificación local: `tsc`, lint, `npm test` (25 archivos / 150 pruebas), `npm run build` y `npm run test:e2e` (5/5). Todo pasa; árbol limpio; 110 commits; sin remote; 36 migraciones.
+- Seguridad: sin críticos; 6 riesgos altos (S-01…S-06) y 5 medios/bajos (S-07…S-11). Documentación: 3 altos, 9 medios y 6 bajos. QA: 3 altos, 7 medios y 5 bajos.
+- No se modificó código de aplicación, no se desplegó, no se cobró, no se enviaron emails ni se usaron datos reales.
+
+**Decisión:** la auditoría es informativa; no crea ni modifica decisiones. D-055 sigue vigente.
+
+**Propuesta:** bloque P0 antes del piloto: RPCs y 2FA, límites de reportes y alineación de `README`/`docs/12`.
+
+**Supuesto:** los hallazgos S-01…S-11 son análisis estático y de tests locales; su corrección puede requerir migración `0037` y autorización explícita.
+
+**Pendiente:** respuesta del responsable sobre las cinco preguntas abiertas de `docs/19`.
