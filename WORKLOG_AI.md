@@ -2755,3 +2755,22 @@ reversible: campo en ajustes, sin cobros), o queda solo como acuerdo comercial e
 **Decisión:** D-076. El P1 de la auditoría queda cerrado; solo siguen abiertos los hallazgos P2.
 
 **Pendiente:** corregir el aviso por email del sitio antes de la tarea 8.4 y, si se autoriza, abordar P2.
+
+---
+
+## 2026-11-30 · Aviso por email desde el lienzo (8.24)
+
+**Pedido del responsable:** corregir el aviso por email de la solicitud web para que use el contenido del lienzo actual y no el bloque `contact` legado.
+
+**Hecho comprobado:**
+
+- Nuevo `src/lib/website-contact.ts`: extrae el primer email válido de los objetos de texto del lienzo publicado, en minúsculas y con tolerancia a contenido ausente o malformado. No lee `blocks`.
+- `src/app/h/[slug]/actions.ts` usa ese helper para el aviso al establecimiento. Si no hay email en el lienzo, no envía aviso; la reserva no se ve afectada.
+- 5 unitarias nuevas: email en el lienzo, objetos que no son texto, bloque `contact` legado ignorado, contenido malformado y orden/puntuación.
+- Verificación contra el contenido publicado real del hotel demo: el lienzo tiene 3 objetos de texto y devuelve `hola@lagiraldilla.local`.
+- `npm test`: **32 archivos / 212 pruebas** (88 unitarias + 124 de base). `tsc`, lint, build y E2E **6/6** OK.
+- `EMAIL_ENABLED` nulo y sin `RESEND_API_KEY`: el E2E de reserva web no envió emails reales. Sin despliegue ni datos reales.
+
+**Decisión:** D-077. `docs/12`, `docs/14`, `docs/19`, `BACKLOG.md`, `README.md` y `docs/04` actualizados.
+
+**Pendiente:** antes de la tarea 8.4, verificar remitente y dominio autorizado en Resend. El piloto sigue bloqueado por D-055.

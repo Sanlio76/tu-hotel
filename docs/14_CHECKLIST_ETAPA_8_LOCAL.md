@@ -18,15 +18,16 @@ conectar integraciones externas, usar datos reales de huéspedes ni contratar se
 |---|---|
 | `npm run env:check` | 4/4 variables correctas (URL, anon `publishable`, service `secret`, `DATABASE_URL`). No imprime valores. |
 | Flags reales | `EMAIL_ENABLED` / `PAYMENTS_ENABLED` no activados: modo simulado. Sin envíos ni cobros reales. |
-| Secretos versionados | Revisión 8.0 sin credenciales reales; 8.23 no agrega secretos ni datos personales. |
+| Secretos versionados | Revisión 8.0 sin credenciales reales; 8.24 no agrega secretos ni datos personales. |
 | Migraciones | 38 archivos (`0001`…`0038`). La última es `0038_report_range.sql`. |
-| `GET /api/health` | HTTP 200 · `ok:true` · `env:"staging"` · `supabaseConfigured:true` (verificado en 8.0; no se repitió el servidor en 8.23). |
-| `npm test` | **31 archivos / 207 pruebas**: 83 unitarias + 124 de base de datos. Incluye RLS, reglas, pagos y `publish_website_content`. |
+| `GET /api/health` | HTTP 200 · `ok:true` · `env:"staging"` · `supabaseConfigured:true` (verificado en 8.0; no se repitió el servidor en 8.24). |
+| `npm test` | **32 archivos / 212 pruebas**: 88 unitarias + 124 de base de datos. Incluye RLS, reglas, pagos y `publish_website_content`. |
 | `npm run test:coverage` | Módulos puros del editor: **100%** sentencias, funciones y líneas; **95,12%** ramas. |
 | `npm run test:e2e` | **6/6**: 1 del editor, 2 del panel y 3 del sitio público. Encadena `npm run build`; exige entorno y seed demo. |
+| Aviso por email | La solicitud web envía al primer email visible en el lienzo publicado (`website-contact.ts`). Sin email, no envía; la reserva sigue. Probado con el contenido demo y con el bloque legado ausente. |
 | Puerto E2E | Por defecto `3100`; se puede cambiar con `E2E_PORT`. No reutiliza un servidor viejo. |
 | PostgreSQL de pruebas | Efímero con puerto libre; `TEST_PG_PORT` permite fijarlo. Sin Docker. |
-| `git status` | Limpio al cierre de 8.23, tras el commit local. Sin remoto ni push. |
+| `git status` | Limpio al cierre de 8.24, tras el commit local. Sin remoto ni push. |
 
 ## Cambio de alcance registrado (D-076)
 
@@ -39,9 +40,10 @@ Impacto registrado:
 - Cada objeto de texto es de un idioma; el widget de reserva conserva ES/EN por cookie.
 - La migración `0026_website_blocks.sql` y `website_to_blocks()` quedan como historia; el contenido
   actual se guarda como lienzo.
-- **Pendiente antes de envíos reales:** el aviso por email de una solicitud todavía busca el bloque
-  `contact` legado en `src/app/h/[slug]/actions.ts`. No afecta la reserva ni el render público, pero
-  debe corregirse antes de autorizar la tarea 8.4.
+- **Resuelto (D-077):** el aviso por email de una solicitud ya no busca el bloque `contact` legado.
+  `src/lib/website-contact.ts` extrae el primer email válido de los objetos de texto publicados; si no
+  hay email, no se envía aviso y la reserva sigue. La corrección tiene pruebas unitarias y el E2E de
+  reserva web pasó sin activar Resend.
 
 ## Observaciones (no bloqueantes)
 
@@ -59,15 +61,15 @@ Netlify con subdominio gratuito, staging con datos ficticios, sin migración en 
 más adelante, GitHub Actions en repo privado y borrador local de términos y manual.
 
 El monto de la tarifa mensual **lo define cada hotel**, no la plataforma (D-071); no hay un valor
-global pendiente. D-072…D-074 cerraron el P0 de seguridad; D-075 cerró la cobertura/E2E del editor
-y D-076 el cambio de alcance bloques → lienzo. No se contactó a terceros ni se ejecutó ninguna de
-estas decisiones.
+global pendiente. D-072…D-074 cerraron el P0 de seguridad; D-075 cerró la cobertura/E2E del editor,
+D-076 el cambio de alcance bloques → lienzo y D-077 el aviso por email desde el lienzo. No se contactó
+a terceros ni se ejecutó ninguna de estas decisiones.
 
 ## Próximo paso (solo con autorización)
 
 1. Abordar los hallazgos **P2** de `docs/19_AUDITORIA_GENERAL.md`, si el responsable lo autoriza.
 2. Para el piloto, autorizar **una** tarea de `docs/12_PLAN_ETAPA_8_PILOTO.md` §4.2 por vez. Antes
-   de la tarea 8.4 (emails reales), corregir el aviso que aún lee el bloque `contact` legado.
+   de la tarea 8.4 (emails reales), verificar remitente y dominio autorizado en Resend.
 
 El piloto usaría datos ficticios, `APP_ENV=staging` y sin pagos, emails reales ni dominio propio.
 Verificar `/api/health` con `trustedIpHeaderConfigured:true` y que un `X-Forwarded-For` falso no

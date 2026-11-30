@@ -6,6 +6,7 @@ import { getClientIp } from "@/lib/client-ip";
 import { trustedIpHeaderName } from "@/lib/client-ip-address";
 import { sendEmail } from "@/lib/email";
 import { createAnonClient } from "@/lib/supabase/anon";
+import { contactEmailFromCanvas } from "@/lib/website-contact";
 
 export async function submitWebBooking(formData: FormData) {
   const slug = String(formData.get("slug") ?? "");
@@ -60,11 +61,7 @@ export async function submitWebBooking(formData: FormData) {
       .eq("hotel_id", hotelId)
       .maybeSingle();
 
-    const published = content?.published as
-      | { blocks?: Array<{ type: string; content: { email?: string } }> }
-      | null;
-    const contactEmail = published?.blocks?.find((b) => b.type === "contact")
-      ?.content?.email;
+    const contactEmail = contactEmailFromCanvas(content?.published);
 
     if (contactEmail) {
       await sendEmail({

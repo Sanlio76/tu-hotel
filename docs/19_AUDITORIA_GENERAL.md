@@ -222,5 +222,8 @@ después, actualizar documentos y aplicar la remediación P1; recién entonces p
 - **P1.3 cerrado:** D-076 registra el reemplazo de bloques pre-armados por el lienzo único y su
   impacto; `docs/14` quedó al día (38 migraciones, 31 archivos / 207 pruebas, cobertura y E2E 6/6).
   Ver `WORKLOG_AI.md` 8.23.
-- **Pendiente:** los hallazgos P2 y, antes de activar envíos reales, corregir el aviso por email
-  del sitio que todavía busca el bloque `contact` legado. El piloto sigue bloqueado por D-055.
+- **Aviso por email corregido (8.24, D-077):** el destinatario sale del primer email visible en los
+  objetos de texto del lienzo publicado; ya no se usa el bloque `contact` legado. Sin email no hay
+  aviso y la reserva sigue. Total actual: 32 archivos / 212 pruebas y E2E 6/6.
+- **Pendiente:** los hallazgos P2. Antes de activar envíos reales queda verificar remitente y dominio
+  autorizado en Resend. El piloto sigue bloqueado por D-055.

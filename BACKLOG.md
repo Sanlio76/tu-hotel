@@ -184,6 +184,7 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.29 | IP antiabuso de confianza | P2 | `TRUSTED_IP_HEADER` + `net.isIP`; XFF ignorado; fail-open monitorizado | **Hecho y verificado** |
 | E.30 | Cobertura y E2E del editor | P1 | Cobertura medida de módulos puros; E2E de guardar/publicar, undo/redo, bloqueo, nodos y render público | **Hecho y verificado** (P1.1, D-075) |
 | E.31 | Registro del alcance bloques → lienzo | P1 | Decisión formal e impacto documentado; checklist local sin cifras viejas | **Hecho** (P1.3, D-076) |
+| E.32 | Aviso por email desde el lienzo | P1 | El destinatario sale del email visible en el lienzo; no usa el bloque `contact` legado | **Hecho y verificado** (8.24, D-077) |
 
 Correcciones del editor:
 
@@ -196,13 +197,13 @@ Correcciones del editor:
 ## Etapas posteriores
 
 8 · Piloto y producción · Transversal · Channel Manager y agenda turística (sujetos a autorización y
-presupuesto). **Plan redactado y alineado con D-055…D-076** en `docs/12_PLAN_ETAPA_8_PILOTO.md`.
+presupuesto). **Plan redactado y alineado con D-055…D-077** en `docs/12_PLAN_ETAPA_8_PILOTO.md`.
 El responsable autorizó el avance **solo en modo local** (D-055) y aprobó el **cierre de la Etapa 8
 local** (D-061). Evidencia en `docs/14_CHECKLIST_ETAPA_8_LOCAL.md` y
 `docs/15_REVISION_SEGURIDAD_LOCAL_8_6.md`: env OK, flags simulados, sin secretos versionados.
 Estado actual: 38 migraciones, `/api/health` 200, sin hallazgos críticos/altos y P0 de la auditoría
-8.16 cerrado; P1.1/P1.2/P1.3 también cerrados. Verificación: `tsc`, lint, 31 archivos / 207 pruebas,
-build y 6/6 E2E.
+8.16 cerrado; P1.1/P1.2/P1.3 y el aviso por email desde el lienzo también. Verificación: `tsc`, lint,
+32 archivos / 212 pruebas, build y 6/6 E2E.
 
 **Estado final local (E.24–E.29):** revisión 8.6 ejecutada; M-01 (MIME en upload), M-02 (esquema del
 lienzo), cabeceras HTTP, nombre seguro de exportación e IP antiabuso de confianza aplicados y
@@ -228,7 +229,9 @@ hotel (D-071), sin valor global pendiente. Ninguna decisión autoriza su ejecuci
 
 **Cobertura y E2E del editor (8.22 · P1.1):** lógica pura extraída a `editor-history.ts` y `canvas-geometry.ts`; `test:coverage` con umbrales sobre esos módulos (100% líneas/funciones, 95% ramas); E2E de guardar/publicar, undo/redo, bloqueo, nodos y render público, con restauración automática del sitio demo. `tsc`, lint, 31 archivos / 207 pruebas y E2E 6/6 OK.
 
-**Alcance del editor y checklist (8.23 · P1.3):** D-076 registra formalmente el reemplazo de bloques pre-armados por el lienzo único, con su impacto (texto por idioma, widget bilingüe, migración `0026` histórica) y un pendiente conocido: el aviso por email de la reserva aún busca el bloque `contact` legado. `docs/14` quedó actualizado a 38 migraciones, 31 archivos / 207 pruebas, cobertura del editor y E2E 6/6 con puerto configurable.
+**Alcance del editor y checklist (8.23 · P1.3):** D-076 registra formalmente el reemplazo de bloques pre-armados por el lienzo único, con su impacto (texto por idioma, widget bilingüe, migración `0026` histórica) y detecta que el aviso por email aún busca el bloque `contact` legado. `docs/14` quedó actualizado a 38 migraciones, 31 archivos / 207 pruebas, cobertura del editor y E2E 6/6 con puerto configurable.
+
+**Aviso por email desde el lienzo (8.24 · D-077):** `src/lib/website-contact.ts` extrae el primer email válido de los objetos de texto publicados; no usa el bloque `contact` legado. Sin email no hay aviso y la reserva sigue. 5 unitarias nuevas (caso normal, bloque legado y contenido malformado), `npm test` 32 archivos / 212 pruebas y E2E 6/6 OK; verificado además contra el contenido publicado del hotel demo.
 
 Pendiente P-06 (pantalla de configuración de reglas de estadía) **resuelto el 21/11/2026**
 (migración `0033`, pantalla `/dashboard/[hotelId]/settings`). Pendiente P-07 (antiabuso por IP)

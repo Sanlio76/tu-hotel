@@ -7,9 +7,9 @@ Estado: **MODO LOCAL CERRADO — el piloto real y la producción no están autor
 
 ## 1. Objetivo y alcance actual
 
-La Etapa 8 se ejecutó **solo en local y con datos ficticios**. Se completaron las tareas 8.0–8.23,
+La Etapa 8 se ejecutó **solo en local y con datos ficticios**. Se completaron las tareas 8.0–8.24,
 incluido el bloque P0 de la auditoría 8.16 (D-072…D-074), la base de pruebas reproducible, la
-cobertura/E2E del editor y el registro del cambio de alcance del editor (D-075, D-076). No se publicó
+cobertura/E2E del editor y el registro del cambio de alcance del editor (D-075…D-077). No se publicó
 el sitio, no se desplegó, no se crearon cuentas, dominios ni repositorios remotos, y no se activaron
 cobros, envíos reales ni integraciones externas.
 
@@ -48,8 +48,9 @@ por escrito, tarea por tarea:
 El bloque P0 de la auditoría 8.16 se ejecutó **solo en local**: D-072 endureció las RPCs
 (migración `0037`), D-073 hizo obligatoria la 2FA para administradores y D-074 limitó los reportes
 a 366 días (migración `0038`). El P1.2 dejó la base de pruebas reproducible, el P1.1 agregó
-cobertura y E2E del editor (D-075) y el P1.3 registró el cambio de alcance del editor (D-076).
-Sin publicación ni cobros.
+cobertura y E2E del editor (D-075), el P1.3 registró el cambio de alcance del editor (D-076) y la
+corrección 8.24 conectó el aviso por email con el email del lienzo publicado (D-077). Sin publicación
+ni cobros.
 
 ### 3.1 Alcance del editor (cerrado, D-076)
 
@@ -64,9 +65,10 @@ Impacto registrado:
 - Cada objeto de texto es de un idioma; el widget de reserva conserva ES/EN por cookie.
 - La migración `0026_website_blocks.sql` y `website_to_blocks()` quedan como historia de la base;
   el contenido actual se guarda como lienzo.
-- **Pendiente antes de envíos reales:** el aviso por email de una solicitud todavía busca el bloque
-  `contact` legado en `src/app/h/[slug]/actions.ts`. No afecta la reserva ni el render público, pero
-  debe corregirse antes de autorizar la tarea 8.4.
+- **Resuelto (D-077):** el aviso por email de una solicitud ya no busca el bloque `contact` legado.
+  `src/lib/website-contact.ts` extrae el primer email válido de los objetos de texto del lienzo
+  publicado; si no hay email, no se envía aviso y la reserva sigue funcionando. Hay pruebas unitarias
+  para el caso normal, el bloque legado y contenido malformado.
 
 ### 3.2 Decisiones todavía abiertas
 
@@ -77,7 +79,7 @@ Impacto registrado:
 
 ## 4. Estado local y tareas futuras
 
-### 4.1 Cerrado en local (8.0–8.23)
+### 4.1 Cerrado en local (8.0–8.24)
 
 - **8.0–8.14:** seguridad local, validación de uploads y del lienzo, cabeceras HTTP, exportación
   segura, antiabuso por IP y trabajo del editor (E.14–E.23).
@@ -94,8 +96,10 @@ Impacto registrado:
   undo/redo, bloqueo, nodos y render público (D-075).
 - **8.23 / P1.3:** registro formal del cambio de alcance bloques → lienzo (D-076) y actualización
   de `docs/14_CHECKLIST_ETAPA_8_LOCAL.md` con migraciones, pruebas, cobertura y E2E vigentes.
+- **8.24:** aviso por email de la solicitud web conectado al email visible en el lienzo, sin el
+  bloque `contact` legado (D-077).
 
-Verificación local: `tsc`, lint, build, **31 archivos / 207 pruebas** (83 unitarias + 124 de base)
+Verificación local: `tsc`, lint, build, **32 archivos / 212 pruebas** (88 unitarias + 124 de base)
 y E2E **6/6**. Sin despliegue ni verificación en la plataforma de hosting.
 
 ### 4.2 Tareas de producción (no ejecutadas)
@@ -154,8 +158,9 @@ Ninguna de las dos está diseñada, contratada ni activada.
 - **P0 y P1 cerrados en local:** S-01…S-07 quedaron corregidos y probados; **P1.1/P1.2** (cobertura
   y base de pruebas) y **P1.3** (alcance bloques → lienzo y `docs/14`) también. Solo siguen abiertos
   los hallazgos **P2**.
-- **Aviso por email del sitio:** la reserva web funciona, pero el aviso al establecimiento todavía
-  busca el bloque `contact` legado. Corregirlo antes de activar Resend real (tarea 8.4).
+- **Aviso por email del sitio:** corregido (D-077). El destinatario sale del primer email visible en
+  el lienzo publicado; si no hay email, no se envía aviso. Antes de activar Resend real (tarea 8.4)
+  queda verificar el remitente y el dominio autorizado.
 - **Verificación de hosting pendiente:** `TRUSTED_IP_HEADER` debe comprobarse en Netlify cuando
   exista un despliegue autorizado.
 - **Dinero real:** cualquier fallo en pagos es crítico; exige pruebas exhaustivas antes de activar.
@@ -167,8 +172,8 @@ Ninguna de las dos está diseñada, contratada ni activada.
 
 1. Revisar y, si el responsable lo autoriza, abordar los hallazgos **P2** de la auditoría.
 2. Si se decide iniciar el piloto, elegir **una** tarea de la sección 4.2 y autorizarla
-   explícitamente antes de ejecutarla. Antes de la tarea 8.4 (emails reales), corregir el aviso
-   del sitio que aún lee el bloque `contact` legado.
+   explícitamente antes de ejecutarla. Antes de la tarea 8.4 (emails reales), verificar remitente y
+   dominio autorizado en Resend.
 
 Nada de este plan se considera aprobado por el hotel ni autorizado por el solo hecho de estar
 documentado.
