@@ -2662,3 +2662,22 @@ reversible: campo en ajustes, sin cobros), o queda solo como acuerdo comercial e
 **Decisión:** D-073 fija el alcance de la obligatoriedad (administradores) y la reautenticación para desactivar.
 
 **Pendiente:** S-07 (rangos de reportes) y A1/A2 (README y `docs/12`).
+
+
+---
+
+## 2026-11-30 · Límite de rango en reportes: S-07 (8.19)
+
+**Pedido del responsable:** continuar el bloque P0 con el límite de reportes.
+
+**Hecho comprobado:**
+
+- Migración `0038_report_range.sql`: nueva `assert_report_range(date, date)` y las cuatro RPC de reportes la ejecutan. Rechaza fechas nulas, `from > to` y más de 366 días inclusive.
+- `src/lib/report-range.ts`: misma regla en TypeScript; `fetchReportData` la aplica como defensa adicional.
+- API de exportación: responde HTTP 400 con mensaje antes de consultar; la pantalla avisa y usa los últimos 7 días si el rango pedido no es válido.
+- Pruebas: unitarias del rango (incluye borde de 366 días) y de base (borde válido, 367 días y fechas invertidas). `npm test`: 27 archivos / **175 pruebas**; `tsc`, lint, build y E2E 5/5 OK.
+- Sin despliegue, cobros, envíos reales ni datos reales.
+
+**Decisión:** D-074 fija el máximo de 366 días y los tres puntos de validación.
+
+**Pendiente:** A1/A2 (alinear `README.md` y `docs/12_PLAN_ETAPA_8_PILOTO.md` con D-055…D-074).

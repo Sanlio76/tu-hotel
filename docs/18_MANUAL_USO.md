@@ -105,9 +105,12 @@ Solo para administrador de plataforma:
 ## 6. Reportes (`/reports`)
 
 - Rango por defecto: últimos 7 días; se cambia con `?from=YYYY-MM-DD&to=YYYY-MM-DD`.
+- Rango máximo: **366 días inclusive**. Si se supera o las fechas son inválidas, la pantalla avisa
+  y vuelve a mostrar los últimos 7 días.
 - Indicadores: ingresos de reservas, cobros, tarifa media y ocupación promedio.
 - Tablas: ocupación por día y llegadas/salidas.
-- Exportación CSV/PDF desde `/api/reports/export`; fechas inválidas responden HTTP 400.
+- Exportación CSV/PDF desde `/api/reports/export`; fechas inválidas o rangos demasiado amplios
+  responden HTTP 400.
 - Un error de exportación no modifica datos.
 
 ## 7. Seguridad y avisos

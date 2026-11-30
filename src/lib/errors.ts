@@ -3,7 +3,8 @@ export type AppErrorCode =
   | "UNAUTHENTICATED"
   | "FORBIDDEN"
   | "NOT_FOUND"
-  | "CONFLICT";
+  | "CONFLICT"
+  | "BAD_REQUEST";
 
 const statusByCode: Record<AppErrorCode, number> = {
   CONFIG: 500,
@@ -11,6 +12,7 @@ const statusByCode: Record<AppErrorCode, number> = {
   FORBIDDEN: 403,
   NOT_FOUND: 404,
   CONFLICT: 409,
+  BAD_REQUEST: 400,
 };
 
 export class AppError extends Error {

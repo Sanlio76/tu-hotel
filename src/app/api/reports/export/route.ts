@@ -3,6 +3,7 @@ import PDFDocument from "pdfkit";
 
 import { requirePermission } from "@/lib/auth/session";
 import { isAppError } from "@/lib/errors";
+import { validateReportRange } from "@/lib/report-range";
 import { fetchReportData, pesos } from "@/lib/reports";
 import { safeReportFilename } from "@/lib/report-export";
 
@@ -66,6 +67,11 @@ export async function GET(request: Request) {
 
   if (!hotelId || !from || !to) {
     return NextResponse.json({ error: "Parámetros faltantes." }, { status: 400 });
+  }
+
+  const range = validateReportRange(from, to);
+  if (!range.ok) {
+    return NextResponse.json({ error: range.message }, { status: 400 });
   }
 
   const extension = format === "pdf" ? "pdf" : "csv";

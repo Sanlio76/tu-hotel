@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { requirePermission } from "@/lib/auth/session";
 import { can } from "@/lib/permissions";
+import { validateReportRange } from "@/lib/report-range";
 import { fetchReportData, pesos } from "@/lib/reports";
 
 export const instant = false;
@@ -29,8 +30,14 @@ export default async function ReportsPage({
   const hotel = await requirePermission(hotelId, "reports", "view");
   const canExport = can(hotel.permissions, "reports", "export");
 
-  const fromDate = from ?? daysAgoISO(6);
-  const toDate = to ?? todayISO();
+  const requestedFrom = from ?? daysAgoISO(6);
+  const requestedTo = to ?? todayISO();
+  const range = validateReportRange(requestedFrom, requestedTo);
+  const fromDate = range.ok ? requestedFrom : daysAgoISO(6);
+  const toDate = range.ok ? requestedTo : todayISO();
+  const rangeError = range.ok
+    ? null
+    : `${range.message} Mostrando los últimos 7 días.`;
 
   const report = await fetchReportData(hotelId, fromDate, toDate);
 
@@ -85,6 +92,15 @@ export default async function ReportsPage({
           </div>
         )}
       </div>
+
+      {rangeError && (
+        <p
+          role="alert"
+          className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
+        >
+          {rangeError}
+        </p>
+      )}
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border border-stone-200 bg-white p-5">

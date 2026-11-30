@@ -1,3 +1,5 @@
+import { AppError } from "@/lib/errors";
+import { validateReportRange } from "@/lib/report-range";
 import { createClient } from "@/lib/supabase/server";
 
 export type ReportData = {
@@ -12,6 +14,11 @@ export async function fetchReportData(
   from: string,
   to: string,
 ): Promise<ReportData> {
+  const range = validateReportRange(from, to);
+  if (!range.ok) {
+    throw new AppError("BAD_REQUEST", range.message);
+  }
+
   const supabase = await createClient();
 
   const [occ, rev, arr, adr] = await Promise.all([

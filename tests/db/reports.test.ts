@@ -169,4 +169,40 @@ describe("reportes", () => {
     );
     expect(code).toBe("42501");
   });
+
+  it("acepta un rango de 366 días inclusive", async () => {
+    const row = await asUser(USER_ADMIN, async (c) => {
+      const r = await c.query(
+        `select * from public.revenue_report($1::uuid, '2028-01-01', '2028-12-31')`,
+        [hotelA],
+      );
+      return r.rows[0];
+    });
+
+    expect(row).toBeDefined();
+  });
+
+  it("rechaza un rango mayor a 366 días", async () => {
+    const code = await expectSqlError(() =>
+      asUser(USER_ADMIN, (c) =>
+        c.query(
+          `select * from public.occupancy_report($1::uuid, '2028-01-01', '2029-01-01')`,
+          [hotelA],
+        ),
+      ),
+    );
+    expect(code).toBe("23514");
+  });
+
+  it("rechaza un rango con la fecha desde posterior a la hasta", async () => {
+    const code = await expectSqlError(() =>
+      asUser(USER_ADMIN, (c) =>
+        c.query(
+          `select * from public.revenue_report($1::uuid, '2027-03-02', '2027-03-01')`,
+          [hotelA],
+        ),
+      ),
+    );
+    expect(code).toBe("23514");
+  });
 });
