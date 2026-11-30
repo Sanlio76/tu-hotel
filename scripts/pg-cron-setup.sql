@@ -5,7 +5,9 @@
 -- DESPUÉS de habilitar la extensión `pg_cron` (Dashboard → Database → Extensions).
 --
 -- La función `public.expire_pending_bookings()` ya existe (migración 0016) y
--- también se ejecuta bajo demanda desde el panel. Este cron la automatiza.
+-- quedó reservada a tareas programadas (migración 0037). El panel llama al
+-- wrapper por hotel `expire_pending_bookings_for_hotel(uuid)`. Este cron
+-- automatiza la función global.
 --
 -- Hasta habilitar pg_cron, el vencimiento bajo demanda cubre la demo.
 

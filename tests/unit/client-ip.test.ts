@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { clientIpFromHeaders } from "@/lib/client-ip-address";
+import { clientIpFromHeaders, trustedIpHeaderName } from "@/lib/client-ip-address";
 
 function headersWith(entries: Record<string, string>): Headers {
   const h = new Headers();
@@ -38,5 +38,16 @@ describe("clientIpFromHeaders", () => {
   it("devuelve null si la cabecera configurada falta o no hay configuración", () => {
     expect(clientIpFromHeaders(new Headers(), "x-nf-client-connection-ip")).toBeNull();
     expect(clientIpFromHeaders(headersWith({ "x-nf-client-connection-ip": "203.0.113.7" }), "")).toBeNull();
+  });
+});
+
+describe("trustedIpHeaderName", () => {
+  it("normaliza el nombre configurado", () => {
+    expect(trustedIpHeaderName("  CF-Connecting-IP  ")).toBe("cf-connecting-ip");
+  });
+
+  it("devuelve null si no hay configuración", () => {
+    expect(trustedIpHeaderName("")).toBeNull();
+    expect(trustedIpHeaderName(null)).toBeNull();
   });
 });

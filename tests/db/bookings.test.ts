@@ -345,14 +345,22 @@ describe("reservas manuales (create_booking)", () => {
 
 async function expirePending(): Promise<number> {
   return asUserCommitting(USER_ADMIN_A, async (c) => {
-    const r = await c.query<{ expire_pending_bookings: number }>(
-      "select public.expire_pending_bookings()",
+    const r = await c.query<{ expire_pending_bookings_for_hotel: number }>(
+      "select public.expire_pending_bookings_for_hotel($1::uuid)",
+      [hotelA],
     );
-    return Number(r.rows[0].expire_pending_bookings);
+    return Number(r.rows[0].expire_pending_bookings_for_hotel);
   });
 }
 
 describe("reservas pendientes y vencimiento", () => {
+  it("el vencimiento global no es ejecutable por un usuario autenticado", async () => {
+    const code = await expectSqlError(() =>
+      asUser(USER_ADMIN_A, (c) => c.query("select public.expire_pending_bookings()")),
+    );
+    expect(code).toBe("42501");
+  });
+
   it("una reserva pendiente retiene inventario", async () => {
     await createBooking(USER_ADMIN_A, {
       hotelId: hotelA,

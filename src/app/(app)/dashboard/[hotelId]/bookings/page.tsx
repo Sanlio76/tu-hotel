@@ -78,7 +78,7 @@ export default async function BookingsPage({
 
   // Vence reservas pendientes vencidas antes de mostrar la lista
   // (respaldo bajo demanda; pg_cron lo automatiza cuando esté habilitado).
-  await supabase.rpc("expire_pending_bookings");
+  await supabase.rpc("expire_pending_bookings_for_hotel", { p_hotel_id: hotelId });
 
   const { data } = await supabase
     .from("bookings")

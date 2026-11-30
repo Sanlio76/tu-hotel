@@ -8,5 +8,5 @@ import { clientIpFromHeaders } from "@/lib/client-ip-address";
  * `cf-connecting-ip`. En local no hay variable y no se usa ninguna IP.
  */
 export async function getClientIp(): Promise<string | null> {
-  return clientIpFromHeaders(await headers(), process.env.TRUSTED_IP_HEADER);
+  return clientIpFromHeaders(await headers());
 }

@@ -6,10 +6,13 @@ import { addMember, createHotel } from "./fixtures";
 
 let client: Client;
 let hotelA: string;
+let hotelB: string;
 let room: string;
+let roomB: string;
 
 const USER_HOUSE = "11111111-dddd-4ddd-8ddd-aaaaaaaaaaaa";
 const USER_RECEP = "22222222-eeee-4eee-8eee-aaaaaaaaaaaa";
+const USER_HOUSE_B = "33333333-ffff-4fff-8fff-aaaaaaaaaaaa";
 
 async function createUser(id: string, email: string) {
   await client.query(
@@ -28,10 +31,13 @@ beforeAll(async () => {
 
   await createUser(USER_HOUSE, "house@demo.local");
   await createUser(USER_RECEP, "house-rec@demo.local");
+  await createUser(USER_HOUSE_B, "house-b@demo.local");
 
   hotelA = await createHotel(client, "house-a", "Hotel Limpieza");
+  hotelB = await createHotel(client, "house-b", "Hotel Limpieza B");
   await addMember(client, hotelA, USER_HOUSE, "housekeeping");
   await addMember(client, hotelA, USER_RECEP, "reception");
+  await addMember(client, hotelB, USER_HOUSE_B, "housekeeping");
 
   room = (
     await client.query<{ id: string }>(
@@ -39,20 +45,36 @@ beforeAll(async () => {
       [hotelA],
     )
   ).rows[0].id;
+  roomB = (
+    await client.query<{ id: string }>(
+      `insert into public.rooms (hotel_id, code) values ($1, '201') returning id`,
+      [hotelB],
+    )
+  ).rows[0].id;
 });
 
 afterAll(async () => {
   if (!client) return;
-  await client.query("delete from public.booking_rooms where hotel_id = $1", [hotelA]);
-  await client.query("delete from public.bookings where hotel_id = $1", [hotelA]);
-  await client.query("delete from public.rooms where hotel_id = $1", [hotelA]);
-  await client.query("delete from public.memberships where hotel_id = $1", [hotelA]);
-  await client.query("delete from public.roles where hotel_id = $1", [hotelA]);
+  await client.query("delete from public.booking_rooms where hotel_id = any($1::uuid[])", [
+    [hotelA, hotelB],
+  ]);
+  await client.query("delete from public.bookings where hotel_id = any($1::uuid[])", [
+    [hotelA, hotelB],
+  ]);
+  await client.query("delete from public.rooms where hotel_id = any($1::uuid[])", [
+    [hotelA, hotelB],
+  ]);
+  await client.query("delete from public.memberships where hotel_id = any($1::uuid[])", [
+    [hotelA, hotelB],
+  ]);
+  await client.query("delete from public.roles where hotel_id = any($1::uuid[])", [
+    [hotelA, hotelB],
+  ]);
   await client.query("delete from public.profiles where id = any($1::uuid[])", [
-    [USER_HOUSE, USER_RECEP],
+    [USER_HOUSE, USER_RECEP, USER_HOUSE_B],
   ]);
   await client.query("delete from auth.users where id = any($1::uuid[])", [
-    [USER_HOUSE, USER_RECEP],
+    [USER_HOUSE, USER_RECEP, USER_HOUSE_B],
   ]);
   await client.end();
 });
@@ -99,5 +121,14 @@ describe("limpieza", () => {
       return r.rows[0].room_occupancy;
     });
     expect(occupancy).toBe("occupied");
+  });
+
+  it("room_occupancy rechaza una habitación de otro hotel", async () => {
+    const code = await expectSqlError(() =>
+      asUser(USER_HOUSE, (c) =>
+        c.query("select public.room_occupancy($1::uuid)", [roomB]),
+      ),
+    );
+    expect(code).toBe("42501");
   });
 });

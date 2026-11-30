@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 
 import { getClientIp } from "@/lib/client-ip";
+import { trustedIpHeaderName } from "@/lib/client-ip-address";
 import { sendEmail } from "@/lib/email";
 import { createAnonClient } from "@/lib/supabase/anon";
 
@@ -30,8 +31,12 @@ export async function submitWebBooking(formData: FormData) {
     );
   }
 
-  const supabase = createAnonClient();
+  // La IP se reenvía como cabecera de confianza: la RPC la lee desde
+  // request.headers, nunca desde un parámetro que pueda inventar el llamador.
   const ip = (await getClientIp())?.slice(0, 64) ?? null;
+  const headerName = trustedIpHeaderName();
+  const supabase = createAnonClient(headerName && ip ? { [headerName]: ip } : undefined);
+
   const { error } = await supabase.rpc("create_web_booking", {
     p_hotel_id: hotelId,
     p_check_in: checkIn,
@@ -41,7 +46,6 @@ export async function submitWebBooking(formData: FormData) {
     p_guest_name: guestName,
     p_guest_email: guestEmail,
     p_guest_phone: guestPhone,
-    p_ip: ip,
   });
 
   if (error) {

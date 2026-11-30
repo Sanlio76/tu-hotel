@@ -210,7 +210,9 @@ hotel (D-071), sin valor global pendiente. Ninguna decisión autoriza su ejecuci
 
 **D-08-09 ejecutado en local (8.15):** borradores en `docs/17_TERMINOS_BORRADOR.md` y `docs/18_MANUAL_USO.md`; pendientes de revisión, sin envío ni firma.
 
-**Auditoría general ejecutada (8.16):** informe en `docs/19_AUDITORIA_GENERAL.md`. Sin críticos; 6 riesgos altos y 5 medios/bajos en seguridad, 3/9/6 hallazgos documentales y 3/7/5 de QA. Verificación actual: 150 pruebas, 5/5 E2E, build y lint OK. Bloque P0 propuesto antes del piloto; requiere respuesta del responsable.
+**Auditoría general ejecutada (8.16):** informe en `docs/19_AUDITORIA_GENERAL.md`. Sin críticos; 6 riesgos altos y 5 medios/bajos en seguridad, 3/9/6 hallazgos documentales y 3/7/5 de QA. Bloque P0 autorizado por el responsable (D-072).
+
+**P0 parcial (8.17):** S-01…S-04 resueltos con migración `0037` y 157 pruebas; `tsc`, lint, build y E2E 5/5 OK. Restan S-05/S-06 (2FA), S-07 (rangos de reportes) y A1/A2 (README y `docs/12`) antes del piloto.
 
 Pendiente P-06 (pantalla de configuración de reglas de estadía) **resuelto el 21/11/2026**
 (migración `0033`, pantalla `/dashboard/[hotelId]/settings`). Pendiente P-07 (antiabuso por IP)

@@ -104,6 +104,15 @@ describe("pagos", () => {
     expect(balance).toBe(200000); // 300000 - 100000
   });
 
+  it("booking_balance rechaza una reserva de otro hotel", async () => {
+    const code = await expectSqlError(() =>
+      asUser(USER_ADMIN_A, (c) =>
+        c.query("select public.booking_balance($1::uuid)", [bookingB]),
+      ),
+    );
+    expect(code).toBe("42501");
+  });
+
   it("un usuario no puede editar ni borrar pagos", async () => {
     const updateCode = await expectSqlError(() =>
       asUser(USER_ADMIN_A, async (c) => {

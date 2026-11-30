@@ -2621,3 +2621,24 @@ reversible: campo en ajustes, sin cobros), o queda solo como acuerdo comercial e
 **Supuesto:** los hallazgos S-01…S-11 son análisis estático y de tests locales; su corrección puede requerir migración `0037` y autorización explícita.
 
 **Pendiente:** respuesta del responsable sobre las cinco preguntas abiertas de `docs/19`.
+
+
+---
+
+## 2026-11-29 · Endurecimiento de RPCs: S-01…S-04 (8.17)
+
+**Pedido del responsable:** autorizó el bloque P0 de la auditoría con «SI». Se ejecuta primero el lote de RPCs; 2FA, límites de reportes y documentación quedan para los siguientes pasos.
+
+**Hecho comprobado:**
+
+- Migración `0037_rpc_hardening.sql`: `create_web_booking` ya no acepta `p_ip` y deriva la IP de `request.headers` mediante la nueva función `trusted_ip_from_headers()`; ignora `x-forwarded-for`. La app reenvía la cabecera de confianza desde el servidor.
+- `booking_balance` y `room_occupancy` verifican hotel y permiso; `expire_pending_bookings()` quedó restringido a tareas programadas y se añadió `expire_pending_bookings_for_hotel(uuid)` para el panel.
+- Cambios en `src/lib/client-ip-address.ts`, `src/lib/client-ip.ts`, `src/lib/supabase/anon.ts`, `src/app/h/[slug]/actions.ts`, el listado de reservas y `scripts/pg-cron-setup.sql`.
+- Nuevas pruebas: firma sin `p_ip`, XFF falso ignorado, balances y ocupación entre hoteles denegados, vencimiento global denegado. `npm test`: 25 archivos / **157 pruebas** OK; `tsc`, lint, build y E2E 5/5 OK.
+- Sin despliegue, cobros, envíos reales ni datos reales.
+
+**Decisión:** D-072 registra la autorización y el matiz a D-060. D-055 sigue vigente para producción.
+
+**Supuesto configurable:** la base usa `x-nf-client-connection-ip` por defecto; en otra plataforma debe configurarse `app.trusted_ip_header`. Sin cabecera se mantiene fail-open monitorizado, según D-060.
+
+**Pendiente:** S-05/S-06 (2FA), S-07 (rangos de reportes) y A1/A2 (README y `docs/12`).

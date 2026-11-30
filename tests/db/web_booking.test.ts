@@ -88,9 +88,18 @@ function webBooking(
   }> = {},
 ) {
   return asAnonCommitting(async (c) => {
+    const ip = overrides.ip ?? null;
+    await c.query("select set_config('request.headers', $1, true)", [
+      JSON.stringify(
+        ip
+          ? { "x-nf-client-connection-ip": ip, "x-forwarded-for": "198.51.100.77" }
+          : {},
+      ),
+    ]);
+
     const r = await c.query<{ id: string }>(
       `select public.create_web_booking(
-         $1::uuid, $2::date, $3::date, $4::uuid, $5::integer, $6::text, $7::text, $8::text, null, $9::text
+         $1::uuid, $2::date, $3::date, $4::uuid, $5::integer, $6::text, $7::text, $8::text, null
        ) as id`,
       [
         overrides.hotelId ?? hotelPub,
@@ -101,7 +110,6 @@ function webBooking(
         "Huésped Web",
         overrides.email ?? "web@demo.local",
         "+54 9 11 0000",
-        overrides.ip ?? null,
       ],
     );
     return r.rows[0].id;
@@ -204,5 +212,35 @@ describe("solicitud de reserva web (anónimo)", () => {
       }),
     );
     expect(code).toBe("23514");
+  });
+
+  it("ignora un X-Forwarded-For falso", async () => {
+    const id = await webBooking({
+      ip: "203.0.113.44",
+      email: "xff-falso@demo.local",
+      checkIn: "2027-09-15",
+      checkOut: "2027-09-16",
+    });
+
+    const r = await client.query<{ ip_address: string | null }>(
+      "select ip_address from public.bookings where id = $1",
+      [id],
+    );
+    expect(r.rows[0].ip_address).toBe("203.0.113.44");
+  });
+
+  it("no acepta p_ip como parámetro de la RPC", async () => {
+    const code = await expectSqlError(() =>
+      asAnonCommitting((c) =>
+        c.query(
+          `select public.create_web_booking(
+             $1::uuid, $2::date, $3::date, $4::uuid, 1,
+             'Huésped Web', 'spoof@demo.local', '+54 9 11 0000', null, '203.0.113.200'
+           )`,
+          [hotelPub, "2027-09-17", "2027-09-18", catDoble],
+        ),
+      ),
+    );
+    expect(code).toBe("42883");
   });
 });
