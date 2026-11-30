@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { getSession } from "@/lib/auth/session";
+import { mfaRequirement } from "@/lib/auth/mfa-policy";
+import { getMfaState, getSession } from "@/lib/auth/session";
 import { isSupabaseConfigured } from "@/lib/env";
 import { getUnreadNotificationCount } from "@/lib/notifications";
-import { createClient } from "@/lib/supabase/server";
 
 import { Sidebar } from "./sidebar";
 
@@ -35,12 +35,14 @@ export default async function AppLayout({
     redirect("/login");
   }
 
-  // 2FA: si el usuario tiene un factor verificado pero la sesión aún está en
-  // aal1, lo mandamos a completar el desafío antes de entrar.
-  const supabase = await createClient();
-  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (aal && aal.currentLevel === "aal1" && aal.nextLevel === "aal2") {
+  // 2FA: con factor verificado pero sesión aal1, se completa el desafío. Un
+  // administrador sin factor va a darse de alta antes de usar el panel.
+  const requirement = mfaRequirement(session, await getMfaState());
+  if (requirement === "challenge") {
     redirect("/mfa");
+  }
+  if (requirement === "enroll") {
+    redirect("/account/security?requerido=1");
   }
 
   const unread = await getUnreadNotificationCount();

@@ -21,7 +21,7 @@ inventario, vence sola y libera la habitación.
 | 1.2 | Entorno local reproducible + `.env.example` + manejo de secretos | P0 | Un colaborador nuevo levanta el proyecto siguiendo el README | Hecho |
 | 1.3 | Esquema base: `hotels`, `users`, `memberships`, `roles`, `permissions`, `role_permissions`, `audit_log` | P0 | Migración versionada aplicada y reversible | Hecho |
 | 1.4 | RLS por hotel + pruebas automáticas de aislamiento | P0 | Usuario del hotel A no lee ni escribe datos del hotel B (API y DB) | Hecho y verificado |
-| 1.5 | Autenticación: usuarios individuales, sesiones, baja inmediata, 2FA para administradores | P0 | Desactivar un usuario cierra sus sesiones al instante | Hecho (2FA pendiente de configurar en Supabase) |
+| 1.5 | Autenticación: usuarios individuales, sesiones, baja inmediata, 2FA para administradores | P0 | Desactivar un usuario cierra sus sesiones al instante | Hecho: 2FA obligatoria para administradores (D-073), cubierta por E2E |
 | 1.6 | ADMIN global mínimo | P0 | Crear, suspender y reactivar un hotel ficticio; activar módulos; usuarios globales | Hecho (activación de módulos pendiente) |
 | 1.7 | Auditoría de acciones sensibles | P0 | Toda acción sensible deja registro inmutable con actor, fecha y detalle | Hecho y verificado |
 | 1.8 | Staging con datos ficticios (seed) y servicios externos apagados | P0 | URL protegida, datos 100 % ficticios, sin envíos ni pagos | Hecho y verificado |
@@ -212,7 +212,7 @@ hotel (D-071), sin valor global pendiente. Ninguna decisión autoriza su ejecuci
 
 **Auditoría general ejecutada (8.16):** informe en `docs/19_AUDITORIA_GENERAL.md`. Sin críticos; 6 riesgos altos y 5 medios/bajos en seguridad, 3/9/6 hallazgos documentales y 3/7/5 de QA. Bloque P0 autorizado por el responsable (D-072).
 
-**P0 parcial (8.17):** S-01…S-04 resueltos con migración `0037` y 157 pruebas; `tsc`, lint, build y E2E 5/5 OK. Restan S-05/S-06 (2FA), S-07 (rangos de reportes) y A1/A2 (README y `docs/12`) antes del piloto.
+**P0 parcial (8.17–8.18):** S-01…S-04 resueltos con migración `0037`; S-05/S-06 resueltos con 2FA obligatoria para administradores y reautenticación al desactivar. `npm test`: 26 archivos / 166 pruebas; `tsc`, lint, build y E2E 5/5 OK. Restan S-07 (rangos de reportes) y A1/A2 (README y `docs/12`) antes del piloto.
 
 Pendiente P-06 (pantalla de configuración de reglas de estadía) **resuelto el 21/11/2026**
 (migración `0033`, pantalla `/dashboard/[hotelId]/settings`). Pendiente P-07 (antiabuso por IP)

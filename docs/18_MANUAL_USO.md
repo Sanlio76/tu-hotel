@@ -12,7 +12,8 @@ Fecha: **29/11/2026** · Estado: **BORRADOR PARA REVISIÓN Y CAPACITACIÓN**.
 
 1. Entrar a `/login` con correo y contraseña.
 2. Si el sistema pide el segundo factor, abrir la app de autenticación y completar el código de
-   6 dígitos en `/mfa` (el alta del factor se hace en `/account/security`).
+   6 dígitos en `/mfa`. Los administradores de hotel y de plataforma deben activar un factor en
+   `/account/security` antes de entrar al panel; los demás roles pueden hacerlo de forma opcional.
 3. En `/dashboard`, elegir el hotel en el selector superior si hay más de uno.
 4. La barra lateral muestra solo los módulos permitidos para el rol del usuario en ese hotel.
 
@@ -112,8 +113,10 @@ Solo para administrador de plataforma:
 ## 7. Seguridad y avisos
 
 - **2FA:** `/account/security` permite enrolar, ver el QR/secret, verificar y desactivar TOTP.
+  Para desactivarla se pide un código vigente de la app. Es obligatoria para administradores.
 - **Notificaciones:** `/dashboard/notifications`; marcar leídas o todas como leídas.
 - La sesión se comprueba en servidor; si el segundo factor está pendiente, se redirige a `/mfa`.
+  Si un administrador no tiene factor, se lo redirige a `/account/security` para activarlo.
 
 ## 8. Límites actuales (importante para la capacitación)
 

@@ -4,7 +4,13 @@ import { DEMO, login } from "./helpers";
 
 test.describe("panel", () => {
   test("la dueña recorre los módulos por la barra lateral", async ({ page }) => {
-    await login(page, DEMO.duenia.email, DEMO.duenia.password);
+    const { enrolledMfa } = await login(
+      page,
+      DEMO.duenia.email,
+      DEMO.duenia.password,
+    );
+    // La dueña no tenía factor: el panel la obligó a activarlo antes de entrar.
+    expect(enrolledMfa).toBe(true);
 
     // Con un solo hotel, entramos directo al calendario.
     await expect(page.getByRole("heading", { name: "Calendario" })).toBeVisible();
@@ -22,7 +28,13 @@ test.describe("panel", () => {
   });
 
   test("la recepción no ve la configuración en la barra lateral", async ({ page }) => {
-    await login(page, DEMO.recepcion.email, DEMO.recepcion.password);
+    const { enrolledMfa } = await login(
+      page,
+      DEMO.recepcion.email,
+      DEMO.recepcion.password,
+    );
+    // La recepción no es administradora: no se le exige 2FA.
+    expect(enrolledMfa).toBe(false);
     await expect(page.getByRole("heading", { name: "Calendario" })).toBeVisible();
 
     // La recepción no tiene settings.view: no aparece en la barra lateral.

@@ -1,6 +1,8 @@
 import { cache } from "react";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
+import { mfaRequirement, type MfaState } from "@/lib/auth/mfa-policy";
 import { AppError } from "@/lib/errors";
 import { can, type PermissionGrant } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
@@ -82,11 +84,38 @@ export const getSession = cache(async (): Promise<SessionContext | null> => {
   };
 });
 
+/**
+ * Nivel de garantía de la sesión actual. Cacheado por request para no repetir
+ * la llamada cuando el layout y una acción lo necesitan.
+ */
+export const getMfaState = cache(async (): Promise<MfaState> => {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+
+  return {
+    currentLevel: data?.currentLevel ?? null,
+    nextLevel: data?.nextLevel ?? null,
+  };
+});
+
 export async function requireSession(): Promise<SessionContext> {
   const session = await getSession();
   if (!session) {
     throw new AppError("UNAUTHENTICATED", "Se requiere iniciar sesión.");
   }
+
+  // Defensa en profundidad: no alcanza con el chequeo del layout, porque las
+  // server actions y las rutas API no pasan por él. `redirect` corta el flujo
+  // antes de tocar datos y, a diferencia de una excepción, no rompe el render
+  // del layout que ya está redirigiendo.
+  const requirement = mfaRequirement(session, await getMfaState());
+  if (requirement === "challenge") {
+    redirect("/mfa");
+  }
+  if (requirement === "enroll") {
+    redirect("/account/security?requerido=1");
+  }
+
   return session;
 }
 

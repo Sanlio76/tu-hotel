@@ -2642,3 +2642,23 @@ reversible: campo en ajustes, sin cobros), o queda solo como acuerdo comercial e
 **Supuesto configurable:** la base usa `x-nf-client-connection-ip` por defecto; en otra plataforma debe configurarse `app.trusted_ip_header`. Sin cabecera se mantiene fail-open monitorizado, según D-060.
 
 **Pendiente:** S-05/S-06 (2FA), S-07 (rangos de reportes) y A1/A2 (README y `docs/12`).
+
+
+---
+
+## 2026-11-30 · 2FA obligatoria y reautenticación: S-05/S-06 (8.18)
+
+**Pedido del responsable:** continuar el bloque P0. Se aplica el supuesto de 2FA obligatoria para administradores.
+
+**Hecho comprobado:**
+
+- `src/lib/auth/mfa-policy.ts`: política pura (administrador de plataforma, `hotel_admin`, factor pendiente o ausente) con pruebas unitarias.
+- `requireSession` verifica el nivel AAL además del layout: las server actions y rutas API ya no dependen solo del render. Si falta el desafío redirige a `/mfa`; si falta el factor, a `/account/security?requerido=1`.
+- `/account/security` se movió fuera del layout del panel para que un administrador sin factor pueda enrolarse sin un bucle de redirección. La URL se conserva.
+- Desactivar 2FA ahora pide un código TOTP vigente (`challenge` + `verify`) antes de `unenroll`.
+- E2E: la cuenta dueña se limpia en `globalSetup`, se enrola desde la UI con TOTP y se comprueba que el panel la obligó; la recepción no recibe esa exigencia. `npm test`: 26 archivos / **166 pruebas**; `tsc`, lint, build y E2E 5/5 OK.
+- Sin despliegue, cobros, envíos reales ni datos reales.
+
+**Decisión:** D-073 fija el alcance de la obligatoriedad (administradores) y la reautenticación para desactivar.
+
+**Pendiente:** S-07 (rangos de reportes) y A1/A2 (README y `docs/12`).

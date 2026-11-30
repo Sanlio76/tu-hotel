@@ -23,6 +23,8 @@ export default function SecurityClient() {
   const [secret, setSecret] = useState<string | null>(null);
   const [newFactorId, setNewFactorId] = useState<string | null>(null);
   const [code, setCode] = useState("");
+  const [disableCode, setDisableCode] = useState("");
+  const [disabling, setDisabling] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -112,16 +114,53 @@ export default function SecurityClient() {
     setError(null);
   }
 
-  async function disable() {
-    if (!factor) return;
+  function startDisable() {
+    setError(null);
+    setDisableCode("");
+    setDisabling(true);
+  }
+
+  function cancelDisable() {
+    setError(null);
+    setDisableCode("");
+    setDisabling(false);
+  }
+
+  async function confirmDisable(e: React.FormEvent) {
+    e.preventDefault();
+    if (!factor || disableCode.length !== 6) return;
+
     setError(null);
     setBusy(true);
+
+    // Reautenticación: un código TOTP vigente antes de quitar el factor.
+    const challenge = await supabase.auth.mfa.challenge({ factorId: factor.id });
+    if (challenge.error) {
+      setError(challenge.error.message);
+      setBusy(false);
+      return;
+    }
+
+    const verify = await supabase.auth.mfa.verify({
+      factorId: factor.id,
+      challengeId: challenge.data.id,
+      code: disableCode.trim(),
+    });
+    if (verify.error) {
+      setError(verify.error.message);
+      setBusy(false);
+      return;
+    }
+
     const { error } = await supabase.auth.mfa.unenroll({ factorId: factor.id });
     setBusy(false);
     if (error) {
       setError(error.message);
       return;
     }
+
+    setDisabling(false);
+    setDisableCode("");
     await loadFactors();
     router.refresh();
   }
@@ -158,14 +197,53 @@ export default function SecurityClient() {
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={disable}
-            disabled={busy}
-            className="mt-5 rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 transition-colors hover:bg-red-50 disabled:opacity-50"
-          >
-            Desactivar 2FA
-          </button>
+          {disabling ? (
+            <form onSubmit={confirmDisable} className="mt-5 space-y-3">
+              <p className="text-sm text-stone-700">
+                Para desactivar la verificación, ingresá un código vigente de tu
+                app de autenticación.
+              </p>
+              <input
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                placeholder="000000"
+                value={disableCode}
+                onChange={(e) =>
+                  setDisableCode(e.target.value.replace(/\D/g, ""))
+                }
+                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-center font-mono text-xl tracking-[0.5em] outline-none focus:border-brand-600"
+                autoFocus
+              />
+              <div className="flex gap-2">
+                <button
+                  type="submit"
+                  disabled={busy || disableCode.length !== 6}
+                  className="rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-red-800 disabled:bg-stone-400"
+                >
+                  Desactivar 2FA
+                </button>
+                <button
+                  type="button"
+                  onClick={cancelDisable}
+                  disabled={busy}
+                  className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium transition-colors hover:bg-stone-100 disabled:opacity-50"
+                >
+                  Cancelar
+                </button>
+              </div>
+            </form>
+          ) : (
+            <button
+              type="button"
+              onClick={startDisable}
+              disabled={busy}
+              className="mt-5 rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 transition-colors hover:bg-red-50 disabled:opacity-50"
+            >
+              Desactivar 2FA
+            </button>
+          )}
         </section>
       ) : (
         <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">

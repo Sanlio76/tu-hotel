@@ -18,6 +18,24 @@ export default async function globalSetup() {
 
   const admin = createClient(url, key, { auth: { persistSession: false } });
 
+  // Los administradores deben tener 2FA. La suite la enrola desde la UI; acá
+  // se elimina cualquier factor de corridas anteriores para partir de cero.
+  const { data: users } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+  const owner = users?.users.find(
+    (user) => user.email === "duenia.demo@lagiraldilla.local",
+  );
+  if (owner) {
+    const { data: factors } = await admin.auth.admin.mfa.listFactors({
+      userId: owner.id,
+    });
+    for (const factor of factors?.factors ?? []) {
+      await admin.auth.admin.mfa.deleteFactor({
+        id: factor.id,
+        userId: owner.id,
+      });
+    }
+  }
+
   const { data: guests } = await admin
     .from("guests")
     .select("id")
