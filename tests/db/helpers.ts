@@ -1,8 +1,11 @@
 import { Client } from "pg";
 
-export const connectionString =
-  process.env.TEST_DATABASE_URL ??
-  "postgres://postgres:postgres@127.0.0.1:55432/app_test";
+export const connectionString = process.env.TEST_DATABASE_URL;
+if (!connectionString) {
+  throw new Error(
+    "TEST_DATABASE_URL no está definido. Ejecutá `npm run test:db` para arrancar PostgreSQL.",
+  );
+}
 
 export async function superuserClient(): Promise<Client> {
   const client = new Client({ connectionString });

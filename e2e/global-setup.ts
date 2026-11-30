@@ -2,9 +2,18 @@ import { existsSync } from "node:fs";
 
 import { createClient } from "@supabase/supabase-js";
 
+const DEMO_HOTEL_SLUG = "demo-giraldilla";
+const OWNER_EMAIL = "duenia.demo@lagiraldilla.local";
+const RECEPTION_EMAIL = "recepcion.demo@lagiraldilla.local";
+
+function fail(message: string): never {
+  throw new Error(`E2E: ${message}`);
+}
+
 /**
- * Se ejecuta una vez antes de la suite E2E: limpia las solicitudes "QA E2E"
- * de corridas anteriores para que las fechas fijas no agoten el inventario.
+ * Se ejecuta una vez antes de la suite E2E. Verifica que el entorno y el seed
+ * existan, limpia las solicitudes "QA E2E" de corridas anteriores y elimina el
+ * factor 2FA de la dueña para que la suite pueda enrolarla desde la UI.
  */
 export default async function globalSetup() {
   if (existsSync(".env.local")) process.loadEnvFile(".env.local");
@@ -12,49 +21,117 @@ export default async function globalSetup() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) {
-    console.log("E2E: sin credenciales de servicio; se omite la limpieza.");
-    return;
+    fail(
+      "faltan NEXT_PUBLIC_SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY. Definí .env.local o exportá las variables.",
+    );
   }
 
   const admin = createClient(url, key, { auth: { persistSession: false } });
 
-  // Los administradores deben tener 2FA. La suite la enrola desde la UI; acá
-  // se elimina cualquier factor de corridas anteriores para partir de cero.
-  const { data: users } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-  const owner = users?.users.find(
-    (user) => user.email === "duenia.demo@lagiraldilla.local",
+  const { data: hotel, error: hotelError } = await admin
+    .from("hotels")
+    .select("id")
+    .eq("slug", DEMO_HOTEL_SLUG)
+    .maybeSingle();
+  if (hotelError) {
+    fail(`no se pudo leer el hotel demo: ${hotelError.message}`);
+  }
+  if (!hotel) {
+    fail(
+      `falta el hotel demo "${DEMO_HOTEL_SLUG}". Ejecutá \`npm run seed:demo\` contra el entorno configurado.`,
+    );
+  }
+
+  const { data: users, error: usersError } = await admin.auth.admin.listUsers({
+    page: 1,
+    perPage: 1000,
+  });
+  if (usersError) {
+    fail(`no se pudieron listar las cuentas demo: ${usersError.message}`);
+  }
+
+  const owner = users?.users.find((user) => user.email === OWNER_EMAIL);
+  const reception = users?.users.find(
+    (user) => user.email === RECEPTION_EMAIL,
   );
-  if (owner) {
-    const { data: factors } = await admin.auth.admin.mfa.listFactors({
+  if (!owner || !reception) {
+    fail(
+      `faltan las cuentas demo (${OWNER_EMAIL}, ${RECEPTION_EMAIL}). Ejecutá \`npm run seed:demo\`.`,
+    );
+  }
+
+  const { data: factors, error: factorsError } =
+    await admin.auth.admin.mfa.listFactors({ userId: owner.id });
+  if (factorsError) {
+    fail(
+      `no se pudieron leer los factores 2FA de la dueña: ${factorsError.message}`,
+    );
+  }
+  for (const factor of factors?.factors ?? []) {
+    const { error } = await admin.auth.admin.mfa.deleteFactor({
+      id: factor.id,
       userId: owner.id,
     });
-    for (const factor of factors?.factors ?? []) {
-      await admin.auth.admin.mfa.deleteFactor({
-        id: factor.id,
-        userId: owner.id,
-      });
+    if (error) {
+      fail(
+        `no se pudo limpiar el factor 2FA ${factor.id}: ${error.message}`,
+      );
     }
   }
 
-  const { data: guests } = await admin
+  const { data: guests, error: guestsError } = await admin
     .from("guests")
     .select("id")
     .like("full_name", "QA E2E%");
+  if (guestsError) {
+    fail(`no se pudieron leer las solicitudes QA: ${guestsError.message}`);
+  }
   const guestIds = (guests ?? []).map((g) => g.id as string);
 
   if (guestIds.length > 0) {
-    const { data: bookings } = await admin
+    const { data: bookings, error: bookingsError } = await admin
       .from("bookings")
       .select("id")
       .in("guest_id", guestIds);
+    if (bookingsError) {
+      fail(`no se pudieron leer las reservas QA: ${bookingsError.message}`);
+    }
     const bookingIds = (bookings ?? []).map((b) => b.id as string);
 
     if (bookingIds.length > 0) {
-      await admin.from("booking_rooms").delete().in("booking_id", bookingIds);
-      await admin.from("bookings").delete().in("id", bookingIds);
+      const { error: roomsError } = await admin
+        .from("booking_rooms")
+        .delete()
+        .in("booking_id", bookingIds);
+      if (roomsError) {
+        fail(
+          `no se pudieron borrar las habitaciones de reservas QA: ${roomsError.message}`,
+        );
+      }
+
+      const { error: bookingsDeleteError } = await admin
+        .from("bookings")
+        .delete()
+        .in("id", bookingIds);
+      if (bookingsDeleteError) {
+        fail(
+          `no se pudieron borrar las reservas QA: ${bookingsDeleteError.message}`,
+        );
+      }
     }
-    await admin.from("guests").delete().in("id", guestIds);
+
+    const { error: guestsDeleteError } = await admin
+      .from("guests")
+      .delete()
+      .in("id", guestIds);
+    if (guestsDeleteError) {
+      fail(
+        `no se pudieron borrar las solicitudes QA: ${guestsDeleteError.message}`,
+      );
+    }
   }
 
-  console.log(`E2E: limpiadas ${guestIds.length} solicitud(es) QA E2E previas.`);
+  console.log(
+    `E2E: hotel demo OK; limpiadas ${guestIds.length} solicitud(es) QA E2E previas.`,
+  );
 }

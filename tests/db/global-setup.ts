@@ -6,6 +6,7 @@
  * `auth.users` y `auth.uid()` leyendo el claim del JWT.
  */
 import { mkdtempSync } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -14,11 +15,43 @@ import { Client } from "pg";
 
 import { applyMigrations } from "../../scripts/apply-migrations";
 
-export const PG_PORT = 55432;
-export const PG_DATABASE = "app_test";
+const PG_DATABASE = "app_test";
 
-export function connectionString(database = PG_DATABASE): string {
-  return `postgres://postgres:postgres@127.0.0.1:${PG_PORT}/${database}`;
+function connectionString(port: number, database = PG_DATABASE): string {
+  return `postgres://postgres:postgres@127.0.0.1:${port}/${database}`;
+}
+
+/** Pide al sistema un puerto libre en loopback. */
+function findFreePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.unref();
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      if (!address || typeof address === "string") {
+        server.close();
+        reject(new Error("No se pudo obtener un puerto libre para PostgreSQL."));
+        return;
+      }
+
+      server.close((error) => {
+        if (error) reject(error);
+        else resolve(address.port);
+      });
+    });
+  });
+}
+
+async function resolvePort(): Promise<number> {
+  const requested = process.env.TEST_PG_PORT;
+  if (!requested) return findFreePort();
+
+  const port = Number(requested);
+  if (!Number.isInteger(port) || port <= 0 || port > 65_535) {
+    throw new Error("TEST_PG_PORT debe ser un puerto entre 1 y 65535.");
+  }
+  return port;
 }
 
 const AUTH_BOOTSTRAP = `
@@ -53,11 +86,12 @@ grant select on auth.users to authenticated;
 `;
 
 export default async function setup() {
+  const port = await resolvePort();
   const databaseDir = mkdtempSync(path.join(tmpdir(), "lg-pg-"));
 
   const pg = new EmbeddedPostgres({
     databaseDir,
-    port: PG_PORT,
+    port,
     user: "postgres",
     password: "postgres",
     persistent: false,
@@ -74,7 +108,7 @@ export default async function setup() {
   await pg.start();
   await pg.createDatabase(PG_DATABASE);
 
-  const client = new Client({ connectionString: connectionString() });
+  const client = new Client({ connectionString: connectionString(port) });
   await client.connect();
 
   try {
@@ -85,7 +119,7 @@ export default async function setup() {
     await client.end();
   }
 
-  process.env.TEST_DATABASE_URL = connectionString();
+  process.env.TEST_DATABASE_URL = connectionString(port);
 
   return async () => {
     await pg.stop();

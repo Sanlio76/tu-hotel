@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 
 import { defineConfig } from "vitest/config";
 
+/** Suite unitaria: no arranca PostgreSQL ni toca la base. */
 export default defineConfig({
   resolve: {
     alias: {
@@ -9,13 +10,7 @@ export default defineConfig({
     },
   },
   test: {
-    include: ["tests/**/*.test.ts"],
-    globalSetup: ["./tests/db/global-setup.ts"],
+    include: ["tests/unit/**/*.test.ts"],
     pool: "forks",
-    // Los tests de base comparten un único PostgreSQL efímero: correr en serie
-    // evita carreras (flaky) entre archivos.
-    fileParallelism: false,
-    hookTimeout: 180_000,
-    testTimeout: 60_000,
   },
 });

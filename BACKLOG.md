@@ -217,6 +217,8 @@ hotel (D-071), sin valor global pendiente. Ninguna decisión autoriza su ejecuci
 
 **Alineación documental (8.20):** `README.md` y `docs/12_PLAN_ETAPA_8_PILOTO.md` alineados con D-055…D-074; el piloto y la producción siguen bloqueados hasta autorización explícita tarea por tarea.
 
+**Base de pruebas reproducible (8.21 · P1.2):** Vitest separado en unitarias y base; PostgreSQL efímero con puerto libre (`TEST_PG_PORT` opcional); `test:e2e` encadena build, exige entorno/seed y no reutiliza servidor viejo. `tsc`, lint, 27 archivos / 175 pruebas y E2E 5/5 OK.
+
 Pendiente P-06 (pantalla de configuración de reglas de estadía) **resuelto el 21/11/2026**
 (migración `0033`, pantalla `/dashboard/[hotelId]/settings`). Pendiente P-07 (antiabuso por IP)
 **resuelto el 21/11/2026** (migración `0034`). Pendiente P-04 (baja de membresías, bloqueo

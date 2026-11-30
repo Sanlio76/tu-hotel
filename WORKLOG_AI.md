@@ -2699,3 +2699,20 @@ reversible: campo en ajustes, sin cobros), o queda solo como acuerdo comercial e
 **Verificación:** revisión de contradicciones contra D-055…D-074; `git diff --check`.
 
 **Pendiente:** decidir si se autoriza el bloque P1/P2 de `docs/19_AUDITORIA_GENERAL.md`; el piloto sigue bloqueado.
+
+
+---
+
+## 2026-11-30 · Base de pruebas reproducible: P1.2 (8.21)
+
+**Pedido del responsable:** continuar con el bloque P1 de la auditoría.
+
+**Hecho comprobado:**
+
+- `vitest.config.mts` quedó solo para unitarias (sin PostgreSQL); `vitest.db.config.mts` arranca la base efímera y corre en serie. `npm test` ejecuta ambas suites.
+- El PostgreSQL embebido elige un puerto libre en runtime; `TEST_PG_PORT` permite forzarlo. `tests/db/helpers.ts` ya no cae a un puerto fijo: exige `TEST_DATABASE_URL`.
+- `npm run test:e2e` encadena `npm run build`; el `globalSetup` E2E falla con mensaje claro si faltan `.env.local`/variables, el hotel demo o las cuentas demo, y ya no omite errores de limpieza.
+- El servidor E2E no reutiliza una instancia vieja y admite `E2E_PORT`.
+- Verificación: `tsc`, lint, **27 archivos / 175 pruebas** y E2E **5/5** con build previo. Sin despliegue ni datos reales.
+
+**Pendiente:** P1.1 (cobertura y E2E del editor) y P1.3 (registrar bloques → lienzo y corregir `docs/14`).
