@@ -23,8 +23,9 @@ establecimiento; la arquitectura se diseña desde el inicio para incorporar otro
 
 La Etapa 8 se trabajó **solo en local y con datos ficticios** (D-055, D-061). Incluye el bloque P0
 de la auditoría 8.16: RPCs endurecidas, 2FA obligatoria para administradores y rango máximo de
-366 días en reportes (D-072…D-074), y el avance P1: base de pruebas reproducible y cobertura/E2E
-del editor (D-075). No se publicó, desplegó, contrató ni conectó ningún servicio.
+366 días en reportes (D-072…D-074), y el avance P1: base de pruebas reproducible, cobertura/E2E
+del editor y registro del alcance del lienzo (D-075/D-076). No se publicó, desplegó, contrató ni
+conectó ningún servicio.
 
 La Fundación incluye: esquema multi-hotel con RLS, autenticación, roles y permisos como datos,
 auditoría inmutable, ADMIN global mínimo, restricción de exclusión, pruebas automáticas sobre
@@ -64,6 +65,7 @@ Vitest · PostgreSQL efímero para pruebas (sin Docker) · Playwright (E2E).
 | `docs/03_MATRIZ_DE_PERMISOS.md` | Matriz propuesta por rol (a validar con el hotel) |
 | `docs/04_ENTORNOS_Y_STAGING.md` | Entornos, comandos y puesta en marcha de staging |
 | `docs/12_PLAN_ETAPA_8_PILOTO.md` | Plan del piloto/producción, con las tareas todavía no autorizadas |
+| `docs/14_CHECKLIST_ETAPA_8_LOCAL.md` | Evidencia vigente: migraciones, pruebas, cobertura, E2E y alcance del editor |
 | `docs/19_AUDITORIA_GENERAL.md` | Auditoría 8.16, hallazgos y plan de remediación |
 | `BACKLOG.md` | Backlog priorizado por etapa |
 | `DECISIONS.md` | Decisiones confirmadas con fecha y origen |

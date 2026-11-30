@@ -4,6 +4,11 @@ Fecha de cierre: **21/11/2026**
 
 Estado: **completadas y verificadas en staging**, con datos 100 % ficticios y servicios externos apagados.
 
+> **Actualización 30/11/2026 (D-076):** el editor de bloques de las Etapas 4–5 fue reemplazado por un
+> **lienzo único**. Este documento conserva la evidencia histórica del cierre; el estado vigente del
+> editor y de la Etapa 8 está en `docs/12_PLAN_ETAPA_8_PILOTO.md` y
+> `docs/14_CHECKLIST_ETAPA_8_LOCAL.md`.
+
 ---
 
 ## 1. Estado general

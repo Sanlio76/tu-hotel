@@ -219,5 +219,8 @@ después, actualizar documentos y aplicar la remediación P1; recién entonces p
   `canvas-units`, `canvas-geometry`, `editor-history`) y E2E de guardar/publicar, undo/redo,
   bloqueo, nodos y render público. Resultado: 31 archivos / 207 pruebas y E2E 6/6; cobertura
   100% en líneas/funciones y 95% en ramas de esos módulos. Ver D-075 y `WORKLOG_AI.md` 8.22.
-- **Pendiente:** P1.3 (registro formal bloques → lienzo y corrección de
-  `docs/14_CHECKLIST_ETAPA_8_LOCAL.md`) y los hallazgos P2. El piloto sigue bloqueado por D-055.
+- **P1.3 cerrado:** D-076 registra el reemplazo de bloques pre-armados por el lienzo único y su
+  impacto; `docs/14` quedó al día (38 migraciones, 31 archivos / 207 pruebas, cobertura y E2E 6/6).
+  Ver `WORKLOG_AI.md` 8.23.
+- **Pendiente:** los hallazgos P2 y, antes de activar envíos reales, corregir el aviso por email
+  del sitio que todavía busca el bloque `contact` legado. El piloto sigue bloqueado por D-055.

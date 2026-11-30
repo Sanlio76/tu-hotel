@@ -32,13 +32,17 @@ El endpoint `/api/health` responde sin base de datos.
 | `npm run build` | Build de producción |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | TypeScript estricto |
-| `npm test` | Pruebas unitarias + base de datos real (26 pruebas) |
-| `npm run test:db` | Solo aislamiento, permisos, auditoría y exclusión |
+| `npm test` | 207 pruebas: 83 unitarias + 124 de base de datos real |
+| `npm run test:unit` | Solo unitarias puras (sin base de datos) |
+| `npm run test:db` | Solo base: aislamiento, permisos, auditoría, reglas y exclusión |
+| `npm run test:coverage` | Cobertura de los módulos puros del editor |
+| `npm run test:e2e` | 6 E2E contra la build local; requiere `.env.local` y seed demo |
 | `npm run db:migrate` | Aplica migraciones a `DATABASE_URL` |
 | `npm run seed:demo` | Carga usuarios y hoteles ficticios en staging |
 
 `npm test` levanta un PostgreSQL efímero con `embedded-postgres`, sin Docker. Emula `auth.uid()`
-igual que Supabase y aplica las migraciones reales.
+igual que Supabase y aplica las migraciones reales. El puerto es libre por defecto;
+`TEST_PG_PORT` permite fijarlo. Los E2E usan `3100` por defecto y `E2E_PORT` lo cambia.
 
 ---
 

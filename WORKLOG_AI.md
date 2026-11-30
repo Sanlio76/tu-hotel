@@ -2736,3 +2736,22 @@ reversible: campo en ajustes, sin cobros), o queda solo como acuerdo comercial e
 **Decisión:** D-075 registra el alcance de la cobertura y la restauración automática del sitio demo.
 
 **Pendiente:** P1.3 (registrar formalmente bloques → lienzo y corregir `docs/14_CHECKLIST_ETAPA_8_LOCAL.md`).
+
+
+---
+
+## 2026-11-30 · Alcance del editor y checklist local: P1.3 (8.23)
+
+**Pedido del responsable:** continuar con el bloque P1 de la auditoría ("ok" a la propuesta de P1.3).
+
+**Hecho comprobado:**
+
+- D-076 registra formalmente el reemplazo del editor de bloques pre-armados (Etapa 5) por el **lienzo único** `{ theme, canvas }`, con su impacto: un idioma por objeto de texto, widget de reserva bilingüe por cookie y migración `0026` como historia.
+- Se detectó un pendiente real del cambio de alcance: `src/app/h/[slug]/actions.ts` todavía busca el bloque `contact` legado para el aviso por email al establecimiento. No afecta la reserva ni el render público; queda registrado para corregir antes de activar envíos reales (tarea 8.4).
+- `docs/14_CHECKLIST_ETAPA_8_LOCAL.md` actualizado: 38 migraciones (`0001`…`0038`), **31 archivos / 207 pruebas** (83 unitarias + 124 de base), cobertura del editor 100% líneas/funciones y 95,12% ramas, E2E **6/6**, puertos `TEST_PG_PORT` y `E2E_PORT`, árbol limpio.
+- `docs/04` corregido en comandos y cifras; `docs/07`, `docs/08` y `docs/11` marcados como registro histórico; `docs/12`, `BACKLOG.md`, `README.md` y `docs/19` alineados con D-076.
+- `npm run env:check`: 4/4 variables correctas, sin imprimir valores. Sin despliegue, cobros, envíos reales ni datos reales.
+
+**Decisión:** D-076. El P1 de la auditoría queda cerrado; solo siguen abiertos los hallazgos P2.
+
+**Pendiente:** corregir el aviso por email del sitio antes de la tarea 8.4 y, si se autoriza, abordar P2.

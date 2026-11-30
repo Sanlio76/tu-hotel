@@ -2,6 +2,10 @@
 
 > Estado: **PROPUESTA, a aprobar por el responsable antes de escribir código.**
 > Fecha: 21/11/2026. Sin código ni migraciones aplicadas todavía.
+>
+> **Registro histórico:** este plan de editor por formularios fue la base de la Etapa 4. El editor
+> vigente es el lienzo único, que reemplazó después a los bloques de la Etapa 5 (D-076). Ver
+> `docs/12_PLAN_ETAPA_8_PILOTO.md` §3.1 y `docs/14_CHECKLIST_ETAPA_8_LOCAL.md`.
 
 Leyenda: **[Hecho]** ya construido · **[Propuesta]** diseño listo para implementar ·
 **[Supuesto]** decisión tomada para no frenar (se puede cambiar) · **[Decisión pendiente]** requiere

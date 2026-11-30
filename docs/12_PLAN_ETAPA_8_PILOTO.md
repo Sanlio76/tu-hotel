@@ -7,10 +7,11 @@ Estado: **MODO LOCAL CERRADO — el piloto real y la producción no están autor
 
 ## 1. Objetivo y alcance actual
 
-La Etapa 8 se ejecutó **solo en local y con datos ficticios**. Se completaron las tareas 8.0–8.19,
-incluido el bloque P0 de la auditoría 8.16 (D-072…D-074). No se publicó el sitio, no se desplegó,
-no se crearon cuentas, dominios ni repositorios remotos, y no se activaron cobros, envíos reales ni
-integraciones externas.
+La Etapa 8 se ejecutó **solo en local y con datos ficticios**. Se completaron las tareas 8.0–8.23,
+incluido el bloque P0 de la auditoría 8.16 (D-072…D-074), la base de pruebas reproducible, la
+cobertura/E2E del editor y el registro del cambio de alcance del editor (D-075, D-076). No se publicó
+el sitio, no se desplegó, no se crearon cuentas, dominios ni repositorios remotos, y no se activaron
+cobros, envíos reales ni integraciones externas.
 
 El **piloto real** y la **producción** quedan como trabajo futuro. Cada tarea de la sección 4.2
 requiere autorización explícita del responsable, una por vez (D-055). Este documento no autoriza
@@ -46,21 +47,37 @@ por escrito, tarea por tarea:
 
 El bloque P0 de la auditoría 8.16 se ejecutó **solo en local**: D-072 endureció las RPCs
 (migración `0037`), D-073 hizo obligatoria la 2FA para administradores y D-074 limitó los reportes
-a 366 días (migración `0038`). El P1.2 dejó la base de pruebas reproducible y el P1.1 agregó
-cobertura y E2E del editor (D-075). Sin publicación ni cobros.
+a 366 días (migración `0038`). El P1.2 dejó la base de pruebas reproducible, el P1.1 agregó
+cobertura y E2E del editor (D-075) y el P1.3 registró el cambio de alcance del editor (D-076).
+Sin publicación ni cobros.
 
-### 3.1 Decisiones todavía abiertas
+### 3.1 Alcance del editor (cerrado, D-076)
+
+El editor de **bloques pre-armados** de la Etapa 5 fue reemplazado por un **lienzo único** con
+objetos posicionados (`theme` + `canvas.objects`). La web pública renderiza ese lienzo y ya no
+muestra secciones de bloque. Los planes `docs/07_PLAN_ETAPA_4_EDITOR.md`,
+`docs/08_PLAN_ETAPA_5_ESTUDIO.md` y el cierre `docs/11_CIERRE_ETAPAS_0_7.md` quedan como registro
+histórico de lo entregado en su momento.
+
+Impacto registrado:
+
+- Cada objeto de texto es de un idioma; el widget de reserva conserva ES/EN por cookie.
+- La migración `0026_website_blocks.sql` y `website_to_blocks()` quedan como historia de la base;
+  el contenido actual se guarda como lienzo.
+- **Pendiente antes de envíos reales:** el aviso por email de una solicitud todavía busca el bloque
+  `contact` legado en `src/app/h/[slug]/actions.ts`. No afecta la reserva ni el render público, pero
+  debe corregirse antes de autorizar la tarea 8.4.
+
+### 3.2 Decisiones todavía abiertas
 
 - Extender la 2FA obligatoria a roles que no son administradores: **no decidido**. D-073 solo la
   exige para `hotel_admin` y para el administrador de plataforma.
-- Registrar formalmente el cambio de alcance **bloques → lienzo único**: pendiente de autorización
-  (figura como P1 en `docs/19_AUDITORIA_GENERAL.md`).
 - Implementar un campo de monto mensual por hotel: **no iniciado**. D-071 solo define el modelo
   comercial; el campo requiere una tarea aprobada por separado.
 
 ## 4. Estado local y tareas futuras
 
-### 4.1 Cerrado en local (8.0–8.22)
+### 4.1 Cerrado en local (8.0–8.23)
 
 - **8.0–8.14:** seguridad local, validación de uploads y del lienzo, cabeceras HTTP, exportación
   segura, antiabuso por IP y trabajo del editor (E.14–E.23).
@@ -75,6 +92,8 @@ cobertura y E2E del editor (D-075). Sin publicación ni cobros.
   `test:e2e` encadena build y exige entorno/seed.
 - **8.22 / P1.1:** cobertura medida de los módulos puros del editor y E2E de guardar/publicar,
   undo/redo, bloqueo, nodos y render público (D-075).
+- **8.23 / P1.3:** registro formal del cambio de alcance bloques → lienzo (D-076) y actualización
+  de `docs/14_CHECKLIST_ETAPA_8_LOCAL.md` con migraciones, pruebas, cobertura y E2E vigentes.
 
 Verificación local: `tsc`, lint, build, **31 archivos / 207 pruebas** (83 unitarias + 124 de base)
 y E2E **6/6**. Sin despliegue ni verificación en la plataforma de hosting.
@@ -132,9 +151,11 @@ Ninguna de las dos está diseñada, contratada ni activada.
 
 ## 6. Riesgos a tener en cuenta
 
-- **P0 local cerrado:** S-01…S-07 quedaron corregidos y probados en local. **P1.1/P1.2**
-  (cobertura/E2E del editor y base de pruebas reproducible) también están cerrados; el **P1.3**
-  (registro formal bloques → lienzo y corrección de `docs/14`) y los hallazgos **P2** siguen abiertos.
+- **P0 y P1 cerrados en local:** S-01…S-07 quedaron corregidos y probados; **P1.1/P1.2** (cobertura
+  y base de pruebas) y **P1.3** (alcance bloques → lienzo y `docs/14`) también. Solo siguen abiertos
+  los hallazgos **P2**.
+- **Aviso por email del sitio:** la reserva web funciona, pero el aviso al establecimiento todavía
+  busca el bloque `contact` legado. Corregirlo antes de activar Resend real (tarea 8.4).
 - **Verificación de hosting pendiente:** `TRUSTED_IP_HEADER` debe comprobarse en Netlify cuando
   exista un despliegue autorizado.
 - **Dinero real:** cualquier fallo en pagos es crítico; exige pruebas exhaustivas antes de activar.
@@ -144,10 +165,10 @@ Ninguna de las dos está diseñada, contratada ni activada.
 
 ## 7. Siguiente paso
 
-1. Revisar y, si el responsable lo autoriza, cerrar el **P1.3** y abordar los hallazgos **P2** de
-   la auditoría.
+1. Revisar y, si el responsable lo autoriza, abordar los hallazgos **P2** de la auditoría.
 2. Si se decide iniciar el piloto, elegir **una** tarea de la sección 4.2 y autorizarla
-   explícitamente antes de ejecutarla.
+   explícitamente antes de ejecutarla. Antes de la tarea 8.4 (emails reales), corregir el aviso
+   del sitio que aún lee el bloque `contact` legado.
 
 Nada de este plan se considera aprobado por el hotel ni autorizado por el solo hecho de estar
 documentado.

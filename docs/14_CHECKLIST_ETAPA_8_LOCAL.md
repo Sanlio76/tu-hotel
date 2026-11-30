@@ -1,6 +1,7 @@
 # Checklist local — Etapa 8 (piloto y producción)
 
-Fecha: **29/11/2026** · Estado: **Etapa 8 local cerrada (D-061)**; piloto pendiente de autorización.
+Fecha: **30/11/2026** · Estado: **Etapa 8 local cerrada (D-061)**; P0 y P1 de la auditoría 8.16
+cerrados en local. El piloto y la producción **siguen sin autorización**.
 
 ## Alcance autorizado
 
@@ -11,26 +12,45 @@ reales o integraciones externas necesita autorización explícita **tarea por ta
 **No se hizo:** publicar ni desplegar, activar pagos reales, enviar emails/WhatsApp reales,
 conectar integraciones externas, usar datos reales de huéspedes ni contratar servicios.
 
-## Evidencia de la verificación 8.0
+## Evidencia vigente (30/11/2026)
 
 | Comprobación | Resultado |
 |---|---|
 | `npm run env:check` | 4/4 variables correctas (URL, anon `publishable`, service `secret`, `DATABASE_URL`). No imprime valores. |
-| Flags `EMAIL_ENABLED` / `PAYMENTS_ENABLED` | No definidas en `.env.local`: se mantiene el modo simulado. |
-| `git grep` de secretos en archivos versionados | Solo placeholders en `.env.example`, `DECISIONS.md` y `docs/`. Sin credenciales reales. |
-| Migraciones | 36 archivos (`0001`…`0036`). |
-| `GET /api/health` en local | HTTP 200 · `ok:true` · `env:"staging"` · `supabaseConfigured:true`. |
-| `npm test` | 20 archivos / **123 pruebas** (incluye RLS y `publish_website_content`). |
-| `npm run test:e2e` | **5/5** sobre `next start` (puerto 3100): 2 de panel, 3 de sitio público. |
-| `git status` | Único cambio: `next-env.d.ts` (generado por Next), no commiteado. |
+| Flags reales | `EMAIL_ENABLED` / `PAYMENTS_ENABLED` no activados: modo simulado. Sin envíos ni cobros reales. |
+| Secretos versionados | Revisión 8.0 sin credenciales reales; 8.23 no agrega secretos ni datos personales. |
+| Migraciones | 38 archivos (`0001`…`0038`). La última es `0038_report_range.sql`. |
+| `GET /api/health` | HTTP 200 · `ok:true` · `env:"staging"` · `supabaseConfigured:true` (verificado en 8.0; no se repitió el servidor en 8.23). |
+| `npm test` | **31 archivos / 207 pruebas**: 83 unitarias + 124 de base de datos. Incluye RLS, reglas, pagos y `publish_website_content`. |
+| `npm run test:coverage` | Módulos puros del editor: **100%** sentencias, funciones y líneas; **95,12%** ramas. |
+| `npm run test:e2e` | **6/6**: 1 del editor, 2 del panel y 3 del sitio público. Encadena `npm run build`; exige entorno y seed demo. |
+| Puerto E2E | Por defecto `3100`; se puede cambiar con `E2E_PORT`. No reutiliza un servidor viejo. |
+| PostgreSQL de pruebas | Efímero con puerto libre; `TEST_PG_PORT` permite fijarlo. Sin Docker. |
+| `git status` | Limpio al cierre de 8.23, tras el commit local. Sin remoto ni push. |
+
+## Cambio de alcance registrado (D-076)
+
+El editor de **bloques pre-armados** de la Etapa 5 fue reemplazado por un **lienzo único** con
+objetos posicionados (`{ theme, canvas }`). La web pública renderiza el lienzo. Los planes
+`docs/07`, `docs/08` y el cierre `docs/11` quedan como registro histórico.
+
+Impacto registrado:
+
+- Cada objeto de texto es de un idioma; el widget de reserva conserva ES/EN por cookie.
+- La migración `0026_website_blocks.sql` y `website_to_blocks()` quedan como historia; el contenido
+  actual se guarda como lienzo.
+- **Pendiente antes de envíos reales:** el aviso por email de una solicitud todavía busca el bloque
+  `contact` legado en `src/app/h/[slug]/actions.ts`. No afecta la reserva ni el render público, pero
+  debe corregirse antes de autorizar la tarea 8.4.
 
 ## Observaciones (no bloqueantes)
 
-- Durante E2E, Supabase SSR emite un aviso sobre el uso de `getSession()` en el servidor. No hay
-  llamadas a `getSession`/`getUser` en el código versionado (`git grep` sin resultados); queda
+- Durante E2E, Supabase SSR emite un aviso sobre el uso de `getSession()` en el servidor. Queda
   registrado para la revisión de seguridad previa al piloto.
 - `/api/health` informa `env:"staging"`, coherente con el entorno local. Antes de cualquier piloto
   habría que definir el valor de entorno, **sin publicar**.
+- Las cifras de 8.0 (**123 pruebas / E2E 5/5**) y de 8.12 (**150 pruebas / E2E 5/5**) son
+  históricas; el estado vigente es el de la tabla superior. Detalle en `WORKLOG_AI.md`.
 
 ## Decisiones de producto
 
@@ -39,17 +59,17 @@ Netlify con subdominio gratuito, staging con datos ficticios, sin migración en 
 más adelante, GitHub Actions en repo privado y borrador local de términos y manual.
 
 El monto de la tarifa mensual **lo define cada hotel**, no la plataforma (D-071); no hay un valor
-global pendiente. No se contactó a terceros ni se ejecutó ninguna de estas decisiones.
-
-## Cierre local (29/11/2026)
-
-Tras 8.6 se aplicaron y verificaron M-01 (MIME en upload), M-02 (esquema del lienzo), cabeceras HTTP,
-el nombre seguro de exportación y la IP antiabuso de confianza (`TRUSTED_IP_HEADER`). Estado final:
-`tsc` y lint sin errores, **25 archivos / 150 pruebas**, build correcto y **E2E 5/5**. Detalle en
-`docs/15_REVISION_SEGURIDAD_LOCAL_8_6.md` y `WORKLOG_AI.md` (8.7–8.12).
+global pendiente. D-072…D-074 cerraron el P0 de seguridad; D-075 cerró la cobertura/E2E del editor
+y D-076 el cambio de alcance bloques → lienzo. No se contactó a terceros ni se ejecutó ninguna de
+estas decisiones.
 
 ## Próximo paso (solo con autorización)
 
-Piloto en Netlify con datos ficticios, `APP_ENV=staging` y sin pagos, emails reales ni dominio propio;
-verificar `/api/health` con `trustedIpHeaderConfigured:true` y que un `X-Forwarded-For` falso no altere
-la IP registrada. Cualquier tarea que toque producción requiere autorización explícita y por separado.
+1. Abordar los hallazgos **P2** de `docs/19_AUDITORIA_GENERAL.md`, si el responsable lo autoriza.
+2. Para el piloto, autorizar **una** tarea de `docs/12_PLAN_ETAPA_8_PILOTO.md` §4.2 por vez. Antes
+   de la tarea 8.4 (emails reales), corregir el aviso que aún lee el bloque `contact` legado.
+
+El piloto usaría datos ficticios, `APP_ENV=staging` y sin pagos, emails reales ni dominio propio.
+Verificar `/api/health` con `trustedIpHeaderConfigured:true` y que un `X-Forwarded-For` falso no
+altere la IP registrada. Cualquier tarea que toque producción requiere autorización explícita y
+por separado.
