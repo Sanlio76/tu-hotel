@@ -151,9 +151,12 @@ explícitamente como ficticios. No se encontraron secretos reales ni datos perso
 - **Q-M1…Q-M7 (Media):** `verify:staging` borra todas las notificaciones del hotel demo y puede
   reportar menos de 45 checks como éxito; faltan pruebas de rutas API, server actions, guards de
   sesión, proveedores simulados y contenido de reportes/upload/iCal.
-- **Q-B1…Q-B5 (Baja):** CI nunca ejecutado y sin E2E; `check-env` acepta `eyJ` para ambos tipos de
-  key; contradicción antigua sobre el bucle de navegación; aserción débil de hotel no publicado;
-  contraseña de demo en el script.
+- **Q-B1…Q-B5 (Baja, registro original):** CI nunca ejecutado y sin E2E; `check-env` acepta `eyJ`
+  para ambos tipos de key; contradicción antigua sobre el bucle de navegación; aserción débil de
+  hotel no publicado; contraseña de demo en el script.
+- **Estado QA baja (30/11/2026):** Q-B1 queda solo en su parte remota (CI no ejecutado; hay E2E
+  local 6/6); Q-B2 y Q-B4 cerrados en 8.26; Q-B3 no aparece en los documentos vigentes; Q-B5 queda
+  señalado como credencial ficticia en `docs/04` y en los scripts.
 
 **Matriz resumida:** buen coverage en RLS/reservas; parcial en antiabuso, pagos, reportes y upload;
 débil en editor; sin cobertura automatizada en MFA, email/pagos simulados e iCal/QR.
@@ -235,6 +238,11 @@ estado inicial. El estado vigente está en la sección 13.
   diferenciadas; shadcn/ui marcado como no instalado; redacción de `docs/15` corregida; `pg_cron`
   matizado en `docs/17` y `docs/12`; credenciales demo señaladas como ficticias en `docs/04`.
   8 unitarias nuevas. Verificación: `tsc`, lint, build, **35 archivos / 220 pruebas** y E2E **6/6**.
-- **Pendiente fuera de P2:** verificar `TRUSTED_IP_HEADER` en la plataforma al desplegar, remitente y
-  dominio autorizado en Resend, HMAC/fail-closed/rate-limit en el borde, extender 2FA a otros roles,
-  campo de monto mensual por hotel (D-071) y piloto/producción (D-055).
+- **Cierre QA baja (8.26, D-079):** `check-env` valida el `role` de las claves JWT legacy, de modo que
+  una clave de servicio no sirva como pública ni al revés; el E2E de hotel no publicado exige ahora
+  el encabezado «Página no encontrada»; la contraseña demo está marcada como ficticia en los scripts.
+  Total vigente: **36 archivos / 223 pruebas** y E2E 6/6.
+- **Pendiente fuera de la auditoría local:** verificar `TRUSTED_IP_HEADER` en la plataforma al
+  desplegar, remitente y dominio autorizado en Resend, HMAC/fail-closed/rate-limit en el borde,
+  extender 2FA a otros roles, campo de monto mensual por hotel (D-071), CI remoto y
+  piloto/producción (D-055).

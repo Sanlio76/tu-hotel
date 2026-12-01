@@ -99,7 +99,7 @@ Impacto registrado:
 - **8.24:** aviso por email de la solicitud web conectado al email visible en el lienzo, sin el
   bloque `contact` legado (D-077).
 
-Verificación local: `tsc`, lint, build, **35 archivos / 220 pruebas** (96 unitarias + 124 de base)
+Verificación local: `tsc`, lint, build, **36 archivos / 223 pruebas** (99 unitarias + 124 de base)
 y E2E **6/6**. Sin despliegue ni verificación en la plataforma de hosting.
 
 ### 4.2 Tareas de producción (no ejecutadas)

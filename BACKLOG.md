@@ -203,7 +203,7 @@ local** (D-061). Evidencia en `docs/14_CHECKLIST_ETAPA_8_LOCAL.md` y
 `docs/15_REVISION_SEGURIDAD_LOCAL_8_6.md`: env OK, flags simulados, sin secretos versionados.
 Estado actual: 38 migraciones, `/api/health` 200, sin hallazgos críticos/altos y P0 de la auditoría
 8.16 cerrado; P1.1/P1.2/P1.3, el aviso por email desde el lienzo y el P2 (S-08…S-11 + B1-B6) también.
-Verificación: `tsc`, lint, 35 archivos / 220 pruebas, build y 6/6 E2E.
+Verificación: `tsc`, lint, 36 archivos / 223 pruebas, build y 6/6 E2E.
 
 **Estado final local (E.24–E.29):** revisión 8.6 ejecutada; M-01 (MIME en upload), M-02 (esquema del
 lienzo), cabeceras HTTP, nombre seguro de exportación e IP antiabuso de confianza aplicados y
@@ -234,6 +234,8 @@ hotel (D-071), sin valor global pendiente. Ninguna decisión autoriza su ejecuci
 **Aviso por email desde el lienzo (8.24 · D-077):** `src/lib/website-contact.ts` extrae el primer email válido de los objetos de texto publicados; no usa el bloque `contact` legado. Sin email no hay aviso y la reserva sigue. 5 unitarias nuevas (caso normal, bloque legado y contenido malformado), `npm test` 32 archivos / 212 pruebas y E2E 6/6 OK; verificado además contra el contenido publicado del hotel demo.
 
 **Bloque P2 cerrado (8.25 · D-078):** S-08 valida el `slug` antes de redirigir; S-09 mueve el guard de `/api/upload` antes de validar la imagen; S-10 escapa UID y normaliza CR/LF en iCal; S-11 añade aviso opcional de `TRUSTED_IP_HEADER` en `env:check`. Saneamiento B1-B6 aplicado en `docs/01`, `04`, `05`, `06`, `09`, `10`, `11`, `12`, `15` y `17`. 8 unitarias nuevas; `npm test` 35 archivos / 220 pruebas, `tsc`, lint, build y E2E 6/6 OK. Sin despliegue ni envíos reales.
+
+**QA baja cerrada (8.26 · D-079):** `check-env` comprueba el `role` de los JWT legacy para no confundir clave pública y de servicio; E2E de hotel no publicado exige el encabezado 404; contraseña demo marcada como ficticia en los scripts. 3 unitarias nuevas; `npm test` 36 archivos / 223 pruebas, `tsc`, lint, build y E2E 6/6 OK. Queda CI remoto, que requiere repositorio autorizado.
 
 Pendiente P-06 (pantalla de configuración de reglas de estadía) **resuelto el 21/11/2026**
 (migración `0033`, pantalla `/dashboard/[hotelId]/settings`). Pendiente P-07 (antiabuso por IP)

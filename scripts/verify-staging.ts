@@ -24,7 +24,7 @@ if (!url || !anonKey || !serviceKey) {
   process.exit(1);
 }
 
-const PASSWORD = "Demo1234!";
+const PASSWORD = "Demo1234!"; // Credencial ficticia de staging; nunca usar en producción.
 
 type Result = { name: string; ok: boolean; detail: string };
 const results: Result[] = [];

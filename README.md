@@ -40,7 +40,7 @@ trazabilidad. Ver `docs/05_PLAN_ETAPA_2_RESERVAS.md`.
 
 ```powershell
 npm install
-npm test          # 220 pruebas: 96 unitarias + 124 de base de datos (RLS, reglas, pagos…)
+npm test          # 223 pruebas: 99 unitarias + 124 de base de datos (RLS, reglas, pagos…)
 npm run test:coverage  # cobertura de los módulos puros del editor
 npm run dev       # http://localhost:3000
 npm run build

@@ -37,7 +37,7 @@ const admin = createClient(
   { auth: { persistSession: false, autoRefreshToken: false } },
 );
 
-const PASSWORD = "Demo1234!";
+const PASSWORD = "Demo1234!"; // Credencial ficticia de staging; nunca usar en producción.
 
 const users = [
   { email: "admin.demo@lagiraldilla.local", fullName: "Admin Demo", platformAdmin: true },

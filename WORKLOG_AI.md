@@ -2810,3 +2810,31 @@ obligatoriedad en producción sin una decisión explícita.
 **Pendiente:** verificar la cabecera en la plataforma al desplegar, remitente/dominio de Resend,
 HMAC/fail-closed/rate-limit en el borde, extender 2FA a otros roles, campo de monto mensual por
 hotel (D-071) y elegir una tarea de `docs/12` §4.2 para autorizar el piloto.
+
+---
+
+## 2026-11-30 · Observaciones QA bajas finales (8.26)
+
+**Pedido del responsable:** cerrar también lo pendiente local que no estaba incluido en el bloque P2.
+
+**Hecho comprobado:**
+
+- `src/lib/env-keys.ts` decodifica el payload JWT de las claves legacy y comprueba el `role`:
+  `anon` solo sirve para la clave pública y `service_role` solo para la de servicio. Los prefijos
+  nuevos (`sb_publishable_`, `sb_secret_`) siguen siendo válidos. `scripts/check-env.ts` usa este
+  helper y actualiza las pistas sin mostrar valores.
+- `e2e/public.spec.ts` exige ahora el encabezado «Página no encontrada» para el hotel no publicado,
+  además de comprobar que no aparece su contenido.
+- La contraseña `Demo1234!` quedó marcada como credencial ficticia de staging en `scripts/seed-demo.ts`,
+  `scripts/mfa-smoke.ts` y `scripts/verify-staging.ts`, además de `docs/04`.
+- Q-B3 no aparece ya como contradicción en los documentos vigentes. Q-B1 solo queda en su parte
+  remota: no hay ejecución de CI; el E2E local existe y pasa.
+- 3 unitarias nuevas (`env-keys.test.ts`). `npm test`: **36 archivos / 223 pruebas** (99 unitarias +
+  124 de base). `tsc`, lint, `env:check` (4/4 + aviso opcional), build y E2E **6/6** OK.
+- Sin despliegue, remoto, cuentas, cobros, envíos reales ni datos reales.
+
+**Decisión:** D-079. Las credenciales legacy se validan por `role`; no se crea ni modifica ninguna clave.
+
+**Pendiente:** únicamente tareas que requieren autorización explícita: CI remoto, verificación de
+`TRUSTED_IP_HEADER` en plataforma, Resend real, HMAC/fail-closed/rate-limit en borde, 2FA para otros
+roles, campo de monto mensual y cualquier tarea de piloto/producción del plan 8.

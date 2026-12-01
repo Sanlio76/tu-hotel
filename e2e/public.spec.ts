@@ -13,6 +13,7 @@ test.describe("sitio público", () => {
     // El hotel no publicado no se lee (RLS): no muestra su contenido.
     // En producción `notFound()` devuelve 200 por streaming, así que se
     // verifica el contenido, no el código de estado.
+    await expect(page.getByRole("heading", { name: "Página no encontrada" })).toBeVisible();
     await expect(page.getByText("Hotel Demo Otro")).toHaveCount(0);
   });
 

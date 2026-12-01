@@ -10,7 +10,7 @@ const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 
 const EMAIL = `mfa-smoke-${Date.now()}@demo.local`;
-const PASSWORD = "Demo1234!";
+const PASSWORD = "Demo1234!"; // Credencial ficticia de staging; nunca usar en producción.
 
 function base32Decode(secret: string): Buffer {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";

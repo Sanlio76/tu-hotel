@@ -6,6 +6,7 @@
  */
 import { existsSync } from "node:fs";
 
+import { isValidSupabaseKey } from "../src/lib/env-keys";
 import { checkTrustedIpHeader } from "../src/lib/trusted-ip-env";
 
 if (!existsSync(".env.local")) {
@@ -32,14 +33,14 @@ const checks: Check[] = [
   {
     name: "NEXT_PUBLIC_SUPABASE_ANON_KEY",
     required: true,
-    test: (value) => value.startsWith("sb_publishable_") || value.startsWith("eyJ"),
-    hint: "debe empezar con sb_publishable_ o eyJ",
+    test: (value) => isValidSupabaseKey(value, "anon"),
+    hint: "debe empezar con sb_publishable_ o ser un JWT legacy con role=anon",
   },
   {
     name: "SUPABASE_SERVICE_ROLE_KEY",
     required: true,
-    test: (value) => value.startsWith("sb_secret_") || value.startsWith("eyJ"),
-    hint: "debe empezar con sb_secret_ o eyJ",
+    test: (value) => isValidSupabaseKey(value, "service"),
+    hint: "debe empezar con sb_secret_ o ser un JWT legacy con role=service_role",
   },
   {
     name: "DATABASE_URL",
