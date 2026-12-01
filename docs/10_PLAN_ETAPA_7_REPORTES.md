@@ -2,6 +2,10 @@
 
 > Estado: **PROPUESTA, a aprobar por el responsable antes de escribir código.**
 > Fecha: 21/11/2026. Sin código ni migraciones aplicadas todavía.
+>
+> **Registro histórico:** plan que originó la Etapa 7. Reportes quedaron limitados a 366 días
+> (D-074) y el iCal escapa UID, CR y LF; ver `docs/14_CHECKLIST_ETAPA_8_LOCAL.md` y
+> `docs/19_AUDITORIA_GENERAL.md`.
 
 Leyenda: **[Hecho]** ya construido · **[Propuesta]** diseño listo para implementar ·
 **[Supuesto]** decisión tomada para no frenar (se puede cambiar).

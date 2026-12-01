@@ -14,6 +14,11 @@ export async function POST(request: Request) {
   try {
     const formData = await request.formData();
     const hotelId = String(formData.get("hotelId") ?? "");
+
+    // Autorizar antes de mirar el archivo: un llamador sin permiso no debe
+    // poder hacer que el servidor parsee o valide su contenido.
+    await requirePermission(hotelId, "website", "edit");
+
     const file = formData.get("file");
 
     if (!(file instanceof File)) {
@@ -24,8 +29,6 @@ export async function POST(request: Request) {
     if (!validation.ok) {
       return NextResponse.json({ error: validation.error }, { status: 400 });
     }
-
-    await requirePermission(hotelId, "website", "edit");
 
     const admin = createAdminClient();
     const safeName = safeUploadName(file.name);

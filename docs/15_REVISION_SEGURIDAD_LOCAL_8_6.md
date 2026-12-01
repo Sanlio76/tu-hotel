@@ -77,7 +77,7 @@ Antes de aplicar el cambio, ambos hallazgos eran **propuestas**, no políticas a
   correctamente y la respuesta es HTTP 200.
 - Verificación tras el cambio: `tsc` y lint sin errores, `npm test` 23 archivos / 140 pruebas,
   `npm run build` correcto, E2E 5/5.
-- Sin cambio en ese momento: antiabuso por IP, nombre de export y QR 2FA.
+- Quedaron sin cambio en esa entrega: antiabuso por IP, nombre de export y QR 2FA.
 
 ## Corrección del nombre de exportación (aprobada por el responsable el 2026-11-29)
 
@@ -90,7 +90,7 @@ Antes de aplicar el cambio, ambos hallazgos eran **propuestas**, no políticas a
 - Comprobación en servidor real: `curl` con `from=../../etc/passwd` devuelve 400 y el JSON de error.
 - Verificación tras el cambio: `tsc` y lint sin errores, `npm test` 24 archivos / 145 pruebas,
   `npm run build` correcto, E2E 5/5.
-- Sin cambio en ese momento: antiabuso por IP y QR 2FA (contenido de origen confiable).
+- Quedaron sin cambio en esa corrección: antiabuso por IP y QR 2FA (contenido de origen confiable).
 
 ## Corrección de la IP antiabuso (aprobada por el responsable el 2026-11-29)
 

@@ -10,7 +10,12 @@ function toICalDate(iso: string): string {
 }
 
 function escape(value: string): string {
-  return value.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
+  return value
+    .replace(/\\/g, "\\\\")
+    .replace(/\r\n?/g, "\n")
+    .replace(/\n/g, "\\n")
+    .replace(/;/g, "\\;")
+    .replace(/,/g, "\\,");
 }
 
 function dtStamp(): string {
@@ -27,7 +32,7 @@ export function toICS(events: ICalEvent[]): string {
 
   for (const event of events) {
     lines.push("BEGIN:VEVENT");
-    lines.push(`UID:${event.uid}`);
+    lines.push(`UID:${escape(event.uid)}`);
     lines.push(`DTSTAMP:${dtStamp()}`);
     lines.push(`DTSTART;VALUE=DATE:${toICalDate(event.start)}`);
     lines.push(`DTEND;VALUE=DATE:${toICalDate(event.end)}`);

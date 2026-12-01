@@ -49,7 +49,10 @@ reportes y un sitio web público editable por el establecimiento.
 ## 5. Reservas y pagos
 
 - Una solicitud web crea una reserva `pending` con controles antiabuso (honeypot, límite por email e
-  IP de confianza) y vencimiento automático. El hotel decide si la confirma o cancela.
+  IP de confianza). El hotel decide si la confirma o cancela.
+- El vencimiento automático depende de `pg_cron`, **paso manual pendiente en Supabase**; mientras no
+  se habilite, el vencimiento se ejecuta bajo demanda desde el panel por hotel
+  (`scripts/pg-cron-setup.sql`, `docs/18_MANUAL_USO.md`). No está activo en local.
 - Las transiciones soportadas son `pending → confirmed|cancelled|expired`,
   `confirmed → checked_in|no_show|cancelled` y `checked_in → checked_out`.
 - Los pagos registrados en el sistema son **inmutables**: las correcciones se hacen con movimientos

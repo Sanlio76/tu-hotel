@@ -10,7 +10,7 @@
 | Producción | Fuera de alcance | Etapa 8 |
 
 Proyecto de staging: `seyzewovacqbgiowpdkh.supabase.co` (plan gratuito, región São Paulo).
-Las credenciales viven solo en `.env.local`.
+Es un entorno de desarrollo, **no un dominio público ni de producción**. Las credenciales viven solo en `.env.local`.
 
 ---
 
@@ -32,7 +32,7 @@ El endpoint `/api/health` responde sin base de datos.
 | `npm run build` | Build de producción |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | TypeScript estricto |
-| `npm test` | 212 pruebas: 88 unitarias + 124 de base de datos real |
+| `npm test` | 220 pruebas: 96 unitarias + 124 de base de datos real |
 | `npm run test:unit` | Solo unitarias puras (sin base de datos) |
 | `npm run test:db` | Solo base: aislamiento, permisos, auditoría, reglas y exclusión |
 | `npm run test:coverage` | Cobertura de los módulos puros del editor |
@@ -88,7 +88,7 @@ igual que Supabase y aplica las migraciones reales. El puerto es libre por defec
 | `limpieza.demo@lagiraldilla.local` | Limpieza | Demo Giraldilla |
 | `otrohotel.demo@lagiraldilla.local` | Dueño | Demo Otro Hotel |
 
-Contraseña de todos: `Demo1234!`. **Nunca** usar estas credenciales en producción.
+Contraseña ficticia de demostración de todos: `Demo1234!`. **Nunca** usar estas credenciales en producción.
 
 ---
 

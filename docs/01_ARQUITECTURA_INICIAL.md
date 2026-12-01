@@ -16,6 +16,11 @@ Estado: **propuesta a aprobar** antes de la Etapa 1. Ninguna tecnología es irre
 **Recomendación: A.** El plan ya nombra Next.js, Tailwind, shadcn/ui, PostgreSQL y Supabase como candidatos, y
 los requisitos duros (RLS, restricción de exclusión, storage por hotel) están cubiertos sin desarrollo propio.
 
+> **Estado verificado el 30/11/2026:** la plataforma usa Next.js, TypeScript y Tailwind. **shadcn/ui no
+> quedó instalado** (no hay `components.json` ni dependencias de Radix); la interfaz usa componentes
+> propios sobre Tailwind. P-001 sigue siendo una propuesta: incorporar shadcn/ui requeriría una tarea
+> aprobada separada. `AGENTS.md` lo lista como convención propuesta, no confirmada.
+
 ### Decisiones que mantienen la reversibilidad
 
 1. **PostgreSQL estándar**: sin extensiones propietarias en el modelo de negocio.

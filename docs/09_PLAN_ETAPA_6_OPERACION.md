@@ -2,6 +2,10 @@
 
 > Estado: **PROPUESTA, a aprobar por el responsable antes de escribir código.**
 > Fecha: 21/11/2026. Sin código ni migraciones aplicadas todavía.
+>
+> **Registro histórico:** plan que originó la Etapa 6. La operación quedó implementada y la 2FA es
+> obligatoria para administradores desde la remediación P0 (D-073); ver
+> `docs/14_CHECKLIST_ETAPA_8_LOCAL.md` y `docs/19_AUDITORIA_GENERAL.md`.
 
 Leyenda: **[Hecho]** ya construido · **[Propuesta]** diseño listo para implementar ·
 **[Supuesto]** decisión tomada para no frenar (se puede cambiar) · **[Decisión pendiente]** requiere

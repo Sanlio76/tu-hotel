@@ -6,6 +6,8 @@
  */
 import { existsSync } from "node:fs";
 
+import { checkTrustedIpHeader } from "../src/lib/trusted-ip-env";
+
 if (!existsSync(".env.local")) {
   console.error("No existe .env.local. Copiá .env.example a .env.local.");
   process.exit(1);
@@ -79,6 +81,10 @@ for (const check of checks) {
 
   console.log(`${valid ? "✓" : "✗"} ${check.name}: ${state}`);
 }
+
+// Aviso opcional: no cuenta en el total ni bloquea el entorno local.
+const trustedIp = checkTrustedIpHeader();
+console.log(`${trustedIp.ok ? "✓" : "⚠"} ${trustedIp.message}`);
 
 if (failed > 0) {
   console.error(`\n${failed} valor(es) por corregir. No se muestran los valores.`);

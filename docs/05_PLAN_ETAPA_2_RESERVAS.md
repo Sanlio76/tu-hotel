@@ -2,6 +2,10 @@
 
 > Estado: **PROPUESTA, a aprobar por el responsable antes de escribir código.**
 > Fecha: 21/11/2026. Sin código ni migraciones aplicadas todavía.
+>
+> **Registro histórico:** plan que originó la Etapa 2. Las reservas quedaron implementadas y luego
+> endurecidas en `0037_rpc_hardening.sql`; el estado vigente está en
+> `docs/14_CHECKLIST_ETAPA_8_LOCAL.md` y `docs/19_AUDITORIA_GENERAL.md`.
 
 Leyenda usada en todo el documento:
 

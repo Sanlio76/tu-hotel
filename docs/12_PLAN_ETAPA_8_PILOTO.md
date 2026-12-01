@@ -99,7 +99,7 @@ Impacto registrado:
 - **8.24:** aviso por email de la solicitud web conectado al email visible en el lienzo, sin el
   bloque `contact` legado (D-077).
 
-Verificación local: `tsc`, lint, build, **32 archivos / 212 pruebas** (88 unitarias + 124 de base)
+Verificación local: `tsc`, lint, build, **35 archivos / 220 pruebas** (96 unitarias + 124 de base)
 y E2E **6/6**. Sin despliegue ni verificación en la plataforma de hosting.
 
 ### 4.2 Tareas de producción (no ejecutadas)
@@ -110,6 +110,7 @@ vez**, con autorización previa y evidencia de aceptación.
 #### 8.1 · Entorno productivo
 - Crear un proyecto Supabase de producción separado de staging.
 - Aplicar las migraciones `0001`–`0038` + habilitar `pg_cron` (`scripts/pg-cron-setup.sql`).
+  Es un paso manual pendiente: en local el vencimiento se ejecuta bajo demanda por hotel.
 - Desplegar la app con secretos en el gestor de secretos del proveedor.
 - **Criterio:** producción arranca, `/api/health` responde, RLS y aislamiento activos.
 - **No aplica al piloto local:** D-065 reutiliza staging con datos ficticios.

@@ -51,6 +51,9 @@ Estado: **completadas y verificadas en staging**, con datos 100 % ficticios y se
 
 ### 4.1 Técnicos (reversibles, no bloquean la demo)
 
+> Numeración: `P-01`… identifica pendientes técnicos del cierre de etapas. Las propuestas de
+> decisión usan `P-001`… en `DECISIONS.md`; no son la misma serie.
+
 | # | Pendiente | Origen | Naturaleza |
 |---|---|---|---|
 | P-01 | Monitoreo de errores (proveedor externo, p. ej. Sentry) | 1.10 | Requiere conectar un proveedor |

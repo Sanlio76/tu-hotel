@@ -85,6 +85,7 @@ Estados posibles: `Confirmada` (responsable del proyecto) · `Confirmada (plan)`
 | D-075 | 2026-11-30 | P1.1 de la auditoría: la cobertura medible se acota a los módulos puros del editor (`canvas-objects`, `canvas-units`, `canvas-geometry`, `editor-history`) con umbrales 90% líneas/funciones/sentencias y 80% ramas. El E2E del editor usa la cuenta `content`, guarda y publica en el sitio demo, y restaura el borrador, lo publicado y el flag del hotel al terminar la suite. | Confirmada | Responsable (bloque P1 autorizado) | QA local / editor |
 | D-076 | 2026-11-30 | Cambio de alcance del editor: se reemplaza el editor de bloques pre-armados (Etapa 5) por un **lienzo único** `{ theme, canvas }` con objetos posicionados, formas, trazos y widget de reserva. La web pública renderiza el lienzo; cada objeto de texto es de un idioma y el widget conserva ES/EN por cookie. `docs/07`, `docs/08` y `docs/11` quedan como registro histórico. Impacto conocido: el aviso por email de una solicitud todavía busca el bloque `contact` legado y debe corregirse antes de activar envíos reales. | Confirmada | Responsable ("ok" a ejecutar P1.3) | Editor / documentación |
 | D-077 | 2026-11-30 | El aviso de una solicitud web se envía al **primer email válido encontrado en los objetos de texto del lienzo publicado**; no se usa el bloque `contact` legado. Si el lienzo no contiene un email, no se envía aviso y la reserva sigue funcionando. La extracción tolera contenido ausente o malformado. | Confirmada | Responsable (eligió "Corregir aviso por email") | Sitio público / notificaciones |
+| D-078 | 2026-11-30 | Bloque P2 de la auditoría: validar el `slug` antes de cualquier `redirect`; autorizar `/api/upload` antes de validar la imagen; escapar UID y normalizar CR/LF en iCal; y tratar `TRUSTED_IP_HEADER` como **aviso opcional** en `env:check`, sin bloquear el entorno local ni declarar obligatoriedad en producción sin decisión. Incluye el saneamiento documental B1-B6. La verificación de la cabecera en la plataforma sigue pendiente (D-055). | Confirmada | Responsable ("terminemos todo" sobre lo pendiente local) | Auditoría / higiene local |
 
 > Nota: D-062…D-070 fijan preferencias de producto. **No autorizan** crear cuentas, contratar,
 > desplegar, cobrar, enviar emails reales, usar datos reales ni crear el repositorio remoto. Cada
@@ -92,9 +93,12 @@ Estados posibles: `Confirmada` (responsable del proyecto) · `Confirmada (plan)`
 
 ## Propuestas pendientes de aprobación
 
+> Numeración: `P-001`… son propuestas de decisión de la Etapa 0. No confundir con los pendientes
+> técnicos `P-01`… de `docs/11_CIERRE_ETAPAS_0_7.md`: son series distintas.
+
 | N.º | Propuesta | Estado | Qué se necesita |
 |---|---|---|---|
-| P-001 | Stack: Next.js + TypeScript + Tailwind + shadcn/ui + Supabase (Postgres, Auth, Storage) + Vercel. | Propuesta | Aprobación del responsable antes de la Etapa 1 |
+| P-001 | Stack: Next.js + TypeScript + Tailwind + shadcn/ui + Supabase (Postgres, Auth, Storage) + Vercel. | Propuesta | Aprobación del responsable antes de la Etapa 1. Nota: shadcn/ui no se instaló; ver `docs/01` |
 | P-002 | División MVP-A / MVP-B tal como la propone el plan. | Propuesta | Validación con la propietaria sobre la demo |
 | P-003 | Vencimiento de reserva pendiente de 30 min en la demo. | Propuesta | Aprobación como supuesto de demo |
 | P-004 | Antiabuso por IP: usar `TRUSTED_IP_HEADER` por entorno (Netlify: `x-nf-client-connection-ip`), validar con `net.isIP` y dejar `null` en local. Estudio en `docs/16_ESTUDIO_CONFIANZA_PROXY.md`. | Aprobada e implementada (D-060) | Solo queda la verificación en plataforma al desplegar |

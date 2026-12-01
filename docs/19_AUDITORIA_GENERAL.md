@@ -188,7 +188,7 @@ débil en editor; sin cobertura automatizada en MFA, email/pagos simulados e iCa
 
 ## 11. Conclusión
 
-La plataforma tiene una base local sólida, trazable y verificable: 110 commits, 36 migraciones,
+**Conclusión original de la auditoría (29/11/2026):** la plataforma tiene una base local sólida, trazable y verificable: 110 commits, 36 migraciones,
 RLS y guards en servidor, 150 pruebas y 5/5 E2E reproducidos, sin secretos versionados y con la
 Etapa 8 local formalmente cerrada. **No está lista para producción**: existen riesgos altos de
 seguridad que deben corregirse o aceptarse explícitamente, y documentación operativa que todavía
@@ -199,7 +199,10 @@ después, actualizar documentos y aplicar la remediación P1; recién entonces p
 
 ---
 
-## 12. Preguntas abiertas
+## 12. Preguntas abiertas (registro original)
+
+Estas preguntas quedaron resueltas en local por D-072…D-078; se conservan como trazabilidad del
+estado inicial. El estado vigente está en la sección 13.
 
 1. ¿Autoriza corregir S-01/S-02/S-03/S-04 con una migración `0037`, matizando D-060?
 2. ¿La 2FA debe ser obligatoria para administradores o solo estar disponible?
@@ -225,5 +228,13 @@ después, actualizar documentos y aplicar la remediación P1; recién entonces p
 - **Aviso por email corregido (8.24, D-077):** el destinatario sale del primer email visible en los
   objetos de texto del lienzo publicado; ya no se usa el bloque `contact` legado. Sin email no hay
   aviso y la reserva sigue. Total actual: 32 archivos / 212 pruebas y E2E 6/6.
-- **Pendiente:** los hallazgos P2. Antes de activar envíos reales queda verificar remitente y dominio
-  autorizado en Resend. El piloto sigue bloqueado por D-055.
+- **P2 cerrado en local (8.25, D-078):** S-08 valida el `slug` antes de cualquier `redirect` de la
+  reserva web; S-09 autoriza en `/api/upload` antes de parsear/validar la imagen; S-10 escapa el UID
+  y normaliza CR/LF en iCal; S-11 añade un aviso opcional de `TRUSTED_IP_HEADER` en `env:check`.
+  Saneamiento B1-B6: banners históricos en `docs/05`, `06`, `09` y `10`; series `P-001`/`P-01`
+  diferenciadas; shadcn/ui marcado como no instalado; redacción de `docs/15` corregida; `pg_cron`
+  matizado en `docs/17` y `docs/12`; credenciales demo señaladas como ficticias en `docs/04`.
+  8 unitarias nuevas. Verificación: `tsc`, lint, build, **35 archivos / 220 pruebas** y E2E **6/6**.
+- **Pendiente fuera de P2:** verificar `TRUSTED_IP_HEADER` en la plataforma al desplegar, remitente y
+  dominio autorizado en Resend, HMAC/fail-closed/rate-limit en el borde, extender 2FA a otros roles,
+  campo de monto mensual por hotel (D-071) y piloto/producción (D-055).

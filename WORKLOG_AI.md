@@ -2774,3 +2774,39 @@ reversible: campo en ajustes, sin cobros), o queda solo como acuerdo comercial e
 **Decisión:** D-077. `docs/12`, `docs/14`, `docs/19`, `BACKLOG.md`, `README.md` y `docs/04` actualizados.
 
 **Pendiente:** antes de la tarea 8.4, verificar remitente y dominio autorizado en Resend. El piloto sigue bloqueado por D-055.
+
+---
+
+## 2026-11-30 · Bloque P2 de la auditoría y saneamiento documental (8.25)
+
+**Pedido del responsable:** "terminemos todo así puedo ver con qué seguimos", interpretado como cerrar
+todo lo pendiente que sea local y reversible. No se autorizó piloto, producción, envíos reales ni
+cobros.
+
+**Hecho comprobado:**
+
+- **S-08:** nuevo `src/lib/slug.ts` con el patrón de la BD (2–63 caracteres) y validación en
+  `src/app/h/[slug]/actions.ts` antes del honeypot y de cualquier `redirect`. Un `slug` manipulado
+  ya no puede convertirse en una ruta externa ni en un `?error` fuera del hotel.
+- **S-09:** `src/app/api/upload/route.ts` llama a `requirePermission(hotelId, "website", "edit")`
+  justo después de leer `hotelId`, antes de comprobar el archivo y de `validateImage`.
+- **S-10:** `src/lib/ical.ts` normaliza CR/LF y escapa también el `UID`, además de `;`, `,` y `\`.
+- **S-11:** nuevo `src/lib/trusted-ip-env.ts` y aviso en `scripts/check-env.ts`. No cuenta en el
+  4/4 obligatorio y no bloquea: en producción solo recuerda que debe verificarse la cabecera
+  garantizada por la plataforma; `x-forwarded-for` y `x-real-ip` se marcan como no confiables.
+- **B1-B6:** banners históricos en `docs/05`, `06`, `09` y `10`; series `P-001` (propuestas) y
+  `P-01` (pendientes técnicos) diferenciadas en `DECISIONS.md` y `docs/11`; shadcn/ui marcado como
+  **no instalado** en `docs/01` y P-001; redacción «en ese momento» corregida en `docs/15`;
+  `pg_cron` matizado en `docs/17` y `docs/12`; hostname de staging y contraseña demo señalados
+  como entorno de desarrollo / credencial ficticia en `docs/04`.
+- Nuevas unitarias: `slug.test.ts` (2), `ical.test.ts` (3) y `trusted-ip-env.test.ts` (3): **8
+  pruebas**. `npm test`: **35 archivos / 220 pruebas** (96 unitarias + 124 de base).
+- Verificación completa: `npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run build` y
+  `npm run test:e2e` **6/6**. Sin despliegue, cobros, envíos reales, cuentas nuevas ni datos reales.
+
+**Decisión:** D-078. `env:check` trata `TRUSTED_IP_HEADER` como aviso opcional; no se impone
+obligatoriedad en producción sin una decisión explícita.
+
+**Pendiente:** verificar la cabecera en la plataforma al desplegar, remitente/dominio de Resend,
+HMAC/fail-closed/rate-limit en el borde, extender 2FA a otros roles, campo de monto mensual por
+hotel (D-071) y elegir una tarea de `docs/12` §4.2 para autorizar el piloto.

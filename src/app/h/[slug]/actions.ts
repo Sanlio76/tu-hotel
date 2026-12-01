@@ -6,12 +6,19 @@ import { getClientIp } from "@/lib/client-ip";
 import { trustedIpHeaderName } from "@/lib/client-ip-address";
 import { sendEmail } from "@/lib/email";
 import { createAnonClient } from "@/lib/supabase/anon";
+import { isValidSlug } from "@/lib/slug";
 import { contactEmailFromCanvas } from "@/lib/website-contact";
 
 export async function submitWebBooking(formData: FormData) {
   const slug = String(formData.get("slug") ?? "");
   const hotelId = String(formData.get("hotelId") ?? "");
   const honeypot = String(formData.get("website") ?? "");
+
+  // El slug se valida antes de cualquier redirect: viene del cliente y se
+  // interpola en la URL. Un valor inválido nunca debe convertirse en una ruta.
+  if (!isValidSlug(slug)) {
+    redirect(`/?error=${encodeURIComponent("Solicitud inválida.")}`);
+  }
 
   // Honeypot: los bots lo rellenan. Fingimos éxito sin tocar la base.
   if (honeypot) {
