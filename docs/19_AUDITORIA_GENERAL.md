@@ -249,9 +249,13 @@ estado inicial. El estado vigente está en la sección 13.
 - **Plantillas de página completa (8.28, D-081):** las 4 plantillas del editor ahora traen hero,
   bienvenida/historia, habitaciones o servicios, detalles/experiencias, reserva con contacto y pie.
   Se conserva el lienzo único, los tipos de objeto y las fotos ficticias. Test nuevo verifica ids
-  únicos, altura, imágenes, reserva, contacto y límites. Total vigente: **36 archivos / 226 pruebas**
-  y E2E 6/6.
+  únicos, altura, imágenes, reserva, contacto y límites. Total al cerrar 8.28: **36 archivos / 226
+  pruebas** y E2E 6/6.
+- **Carrusel opcional y GIF (8.29, D-082):** el lienzo admite un objeto de carrusel manual de 1–12
+  fotos, con flechas y puntos, sin autoplay; el esquema valida las fotos y el editor permite editar,
+  subir y quitar imágenes. Los GIF animados se admiten como imágenes. E2E verifica el carrusel en el
+  sitio publicado. Total vigente: **36 archivos / 230 pruebas** y E2E 6/6.
 - **Pendiente fuera de la auditoría local:** verificar `TRUSTED_IP_HEADER` en la plataforma al
   desplegar, remitente y dominio autorizado en Resend, HMAC/fail-closed/rate-limit en el borde,
-  reactivar la 2FA en producción y decidir si se extiende a otros roles, carrusel/GIF opcional en el
-  editor, campo de monto mensual por hotel (D-071), CI remoto y piloto/producción (D-055).
+  reactivar la 2FA en producción y decidir si se extiende a otros roles, adaptación mobile del
+  lienzo, campo de monto mensual por hotel (D-071), CI remoto y piloto/producción (D-055).

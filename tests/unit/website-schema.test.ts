@@ -98,6 +98,55 @@ describe("websiteContentSchema", () => {
     ).toBe(true);
   });
 
+  it("acepta un carrusel con fotos y textos alternativos", () => {
+    expect(
+      websiteContentSchema.safeParse(
+        contenido({
+          ...basico,
+          type: "carousel",
+          images: [
+            { url: "https://picsum.photos/seed/foto-1/1200/800", alt: "Fachada" },
+            { url: "/fotos/foto-2.jpg", alt: "Jardín" },
+          ],
+        }),
+      ).success,
+    ).toBe(true);
+  });
+
+  it("rechaza un carrusel sin fotos", () => {
+    expect(
+      websiteContentSchema.safeParse(
+        contenido({ ...basico, type: "carousel", images: [] }),
+      ).success,
+    ).toBe(false);
+  });
+
+  it("rechaza URL javascript: en una foto del carrusel", () => {
+    expect(
+      websiteContentSchema.safeParse(
+        contenido({
+          ...basico,
+          type: "carousel",
+          images: [{ url: "javascript:alert(1)" }],
+        }),
+      ).success,
+    ).toBe(false);
+  });
+
+  it("rechaza un carrusel con más de 12 fotos", () => {
+    expect(
+      websiteContentSchema.safeParse(
+        contenido({
+          ...basico,
+          type: "carousel",
+          images: Array.from({ length: 13 }, (_, i) => ({
+            url: `https://picsum.photos/seed/foto-${i}/1200/800`,
+          })),
+        }),
+      ).success,
+    ).toBe(false);
+  });
+
   it("rechaza tipo de objeto desconocido", () => {
     expect(websiteContentSchema.safeParse(contenido({ ...basico, type: "script" })).success).toBe(false);
   });

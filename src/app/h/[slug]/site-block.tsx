@@ -7,6 +7,7 @@ import {
 } from "@/lib/website";
 
 import { submitWebBooking } from "./actions";
+import { SiteCarousel } from "./site-carousel";
 
 function todayISO(): string {
   return new Date().toISOString().slice(0, 10);
@@ -83,6 +84,8 @@ export function SiteCanvas(props: SiteCanvasProps) {
                 style={{ width: "100%", height: "100%", objectFit: "cover" }}
               />
             ) : null
+          ) : obj.type === "carousel" ? (
+            <SiteCarousel images={obj.images ?? []} />
           ) : obj.type === "shape" ? (
             obj.shape === "line" ? (
               <svg

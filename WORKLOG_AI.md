@@ -2895,3 +2895,34 @@ paso separado para no mezclar un cambio de esquema/render en esta entrega.
 
 **Pendiente:** si el responsable lo autoriza, agregar carrusel opcional y/o soporte explícito de GIF;
 también revisar la adaptación mobile del lienzo (hoy escala proporcionalmente).
+
+---
+
+## 2026-12-01 — Carrusel opcional y GIF en el editor (8.29)
+
+**Pedido del responsable:** "Ok continua" sobre la alternativa de agregar un carrusel de fotos
+opcional y/o soporte de GIF.
+
+**Hecho comprobado:**
+
+- `CanvasObject` incorpora el tipo `carousel` con `images: { url, alt }[]` (1–12 fotos). El esquema
+  Zod valida URL segura, máximo 12 y al menos una foto; los tests cubren aceptación, carrusel vacío,
+  URL `javascript:` y exceso de fotos.
+- El editor agrega el objeto desde **+ Carrusel**, con 3 fotos ficticias. El panel Propiedades permite
+  editar URL y texto alternativo, subir un archivo y agregar/quitar fotos (mínimo 1, máximo 12).
+- El sitio público monta `SiteCarousel` (cliente): navegación manual con flechas y puntos, sin
+  autoplay, con `alt`, `aria-label`, `aria-current` y aviso `aria-live`. No hay dependencias nuevas.
+- Los GIF animados ya estaban permitidos por `src/lib/image-upload.ts` (MIME, extensión y bytes
+  mágicos) y se renderizan como `<img>`; no se crea un tipo de objeto separado.
+- Se corrigió `TemplatePreview`: ahora dibuja imágenes, carruseles y formas, y ya no rotula las bandas
+  de las plantillas como "Reservas".
+- E2E del editor agrega un carrusel, suma una foto y verifica la región "Galería de fotos" en el sitio
+  publicado; la suite restaura el sitio demo.
+- Verificación: `tsc`, lint, build, `npm test` **36 archivos / 230 pruebas** (106 unitarias + 124 de
+  base) y E2E **6/6**. Sin despliegue ni publicación real.
+
+**Decisión:** D-082. El carrusel es un objeto opcional del lienzo, manual y sin autoplay; GIF se
+mantiene como imagen admitida.
+
+**Pendiente:** revisar la adaptación mobile del lienzo; el resto de tareas externas sigue bloqueado
+por D-055.

@@ -185,6 +185,7 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.30 | Cobertura y E2E del editor | P1 | Cobertura medida de módulos puros; E2E de guardar/publicar, undo/redo, bloqueo, nodos y render público | **Hecho y verificado** (P1.1, D-075) |
 | E.31 | Registro del alcance bloques → lienzo | P1 | Decisión formal e impacto documentado; checklist local sin cifras viejas | **Hecho** (P1.3, D-076) |
 | E.32 | Aviso por email desde el lienzo | P1 | El destinatario sale del email visible en el lienzo; no usa el bloque `contact` legado | **Hecho y verificado** (8.24, D-077) |
+| E.33 | Carrusel opcional y GIF | P2 | Objeto de 1–12 fotos con flechas y puntos; GIF como imagen; validación y E2E | **Hecho y verificado** (8.29, D-082) |
 
 Correcciones del editor:
 
@@ -203,7 +204,7 @@ local** (D-061). Evidencia en `docs/14_CHECKLIST_ETAPA_8_LOCAL.md` y
 `docs/15_REVISION_SEGURIDAD_LOCAL_8_6.md`: env OK, flags simulados, sin secretos versionados.
 Estado actual: 38 migraciones, `/api/health` 200, sin hallazgos críticos/altos y P0 de la auditoría
 8.16 cerrado; P1.1/P1.2/P1.3, el aviso por email desde el lienzo y el P2 (S-08…S-11 + B1-B6) también.
-Verificación: `tsc`, lint, 36 archivos / 226 pruebas, build y 6/6 E2E.
+Verificación: `tsc`, lint, 36 archivos / 230 pruebas, build y 6/6 E2E.
 
 **Estado final local (E.24–E.29):** revisión 8.6 ejecutada; M-01 (MIME en upload), M-02 (esquema del
 lienzo), cabeceras HTTP, nombre seguro de exportación e IP antiabuso de confianza aplicados y
@@ -239,7 +240,9 @@ hotel (D-071), sin valor global pendiente. Ninguna decisión autoriza su ejecuci
 
 **2FA desactivada en local (8.27 · D-080):** ningún rol es redirigido a `/mfa` ni a enrolamiento; `/account/security` sigue ofreciendo TOTP como opción. La lógica de obligatoriedad permanece detrás de `MFA_ENFORCEMENT_ENABLED` para reactivarla en producción. E2E y smoke actualizados; 2 unitarias nuevas, `npm test` 36 archivos / 225 pruebas, `tsc`, lint, build y E2E 6/6 OK.
 
-**Plantillas de página completa (8.28 · D-081):** las 4 plantillas del editor ahora incluyen hero, bienvenida/historia, habitaciones o servicios, detalles/experiencias, reserva con contacto y pie. Se mantiene el lienzo único y las fotos ficticias. Test nuevo verifica ids únicos, altura, imágenes, reserva, contacto y límites del lienzo. `npm test` 36 archivos / 226 pruebas, `tsc`, lint, build y E2E 6/6 OK. Pendiente de autorización: carrusel opcional y soporte explícito de GIF como paso separado.
+**Plantillas de página completa (8.28 · D-081):** las 4 plantillas del editor ahora incluyen hero, bienvenida/historia, habitaciones o servicios, detalles/experiencias, reserva con contacto y pie. Se mantiene el lienzo único y las fotos ficticias. Test nuevo verifica ids únicos, altura, imágenes, reserva, contacto y límites del lienzo. `npm test` 36 archivos / 226 pruebas, `tsc`, lint, build y E2E 6/6 OK.
+
+**Carrusel opcional y GIF (8.29 · D-082):** el editor agrega un objeto de carrusel manual (1–12 fotos, flechas y puntos, sin autoplay) con edición de URL/alt, subida de archivo y alta/baja de fotos. Los GIF animados quedan admitidos como imágenes. El esquema Zod valida las fotos y el E2E verifica el carrusel en el sitio publicado. `npm test` 36 archivos / 230 pruebas, `tsc`, lint, build y E2E 6/6 OK.
 
 Pendiente P-06 (pantalla de configuración de reglas de estadía) **resuelto el 21/11/2026**
 (migración `0033`, pantalla `/dashboard/[hotelId]/settings`). Pendiente P-07 (antiabuso por IP)

@@ -78,6 +78,12 @@ test.describe("editor del sitio", () => {
     await expect(page.getByText("3 nodos", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Listo" }).click();
 
+    // El carrusel se agrega como objeto opcional y permite sumar fotos.
+    await page.getByRole("button", { name: "+ Carrusel" }).click();
+    await expect(page.getByText("Carrusel · 3 fotos", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "+ Agregar foto" }).click();
+    await expect(page.getByText("Carrusel · 4 fotos", { exact: true })).toBeVisible();
+
     // Guardar y publicar exactamente lo que se ve en el editor.
     await page.getByRole("button", { name: "Guardar borrador" }).click();
     await expect(page.getByText("Borrador guardado.")).toBeVisible();
@@ -91,5 +97,6 @@ test.describe("editor del sitio", () => {
     // El render público usa la versión publicada del lienzo.
     await page.goto("/h/demo-giraldilla");
     await expect(page.getByText(QA_TEXT, { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Galería de fotos" })).toBeVisible();
   });
 });

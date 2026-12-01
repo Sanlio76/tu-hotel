@@ -14,6 +14,12 @@ export type Theme = {
 
 export type ShapeKind = "rect" | "ellipse" | "line";
 
+/** Foto de un carrusel: misma validación de URL que una imagen suelta. */
+export type CarouselImage = {
+  url: string;
+  alt?: string;
+};
+
 /** Punto de un trazo libre, en coordenadas locales del objeto. */
 export type PathPoint = {
   x: number;
@@ -26,7 +32,7 @@ export type PathPoint = {
 
 export type CanvasObject = {
   id: string;
-  type: "text" | "image" | "booking" | "shape" | "path";
+  type: "text" | "image" | "booking" | "shape" | "path" | "carousel";
   x: number;
   y: number;
   w: number;
@@ -41,6 +47,8 @@ export type CanvasObject = {
   // imagen
   url?: string;
   alt?: string;
+  // carrusel
+  images?: CarouselImage[];
   // forma
   shape?: ShapeKind;
   fill?: string;

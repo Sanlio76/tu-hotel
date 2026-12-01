@@ -32,7 +32,7 @@ El endpoint `/api/health` responde sin base de datos.
 | `npm run build` | Build de producción |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | TypeScript estricto |
-| `npm test` | 226 pruebas: 102 unitarias + 124 de base de datos real |
+| `npm test` | 230 pruebas: 106 unitarias + 124 de base de datos real |
 | `npm run test:unit` | Solo unitarias puras (sin base de datos) |
 | `npm run test:db` | Solo base: aislamiento, permisos, auditoría, reglas y exclusión |
 | `npm run test:coverage` | Cobertura de los módulos puros del editor |

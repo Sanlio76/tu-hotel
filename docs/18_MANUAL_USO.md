@@ -97,12 +97,17 @@ Solo para administrador de plataforma:
 1. Elegir una plantilla de **página completa** (Clásico laguna, Minimal, Galería o Editorial) o editar
    el lienzo existente. Cada una trae hero, secciones, reserva, contacto y pie; las fotos son
    marcadores ficticios que se reemplazan desde el editor.
-2. Herramientas del lienzo: texto, imagen, formas, pluma/vector y widget de reserva.
+2. Herramientas del lienzo: texto, imagen, formas, pluma/vector, widget de reserva y carrusel
+   opcional.
 3. Ajustar tema (colores y tipografía), capas, alineación, guías, reglas en px/cm y zoom.
 4. Usar **Guardar borrador** para conservar sin publicar.
 5. **Publicar cambios** guarda y publica lo que se ve en pantalla (no un borrador anterior).
 6. **Publicar sitio** / **Despublicar** controla la visibilidad pública.
-7. Las imágenes se suben desde el editor; se validan por MIME, extensión y bytes mágicos.
+7. **Carrusel:** **+ Carrusel** crea un objeto con 3 fotos ficticias. En Propiedades se edita la URL,
+   el texto alternativo, se sube un archivo y se agregan o quitan fotos (1–12). La navegación es
+   manual, con flechas y puntos; no hay autoplay.
+8. Las imágenes se suben desde el editor; se validan por MIME, extensión y bytes mágicos. Se admiten
+   JPG, PNG, WebP y GIF animado (máximo 5 MB por archivo).
 
 ## 6. Reportes (`/reports`)
 

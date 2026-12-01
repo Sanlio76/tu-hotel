@@ -7,7 +7,7 @@ import { SITE_FONTS } from "@/lib/site-fonts";
 import { cloneObjects, newObjectId } from "@/lib/canvas-objects";
 import { formatCm } from "@/lib/canvas-units";
 import { COALESCE_MS, HISTORY_LIMIT, continuousKey } from "@/lib/editor-history";
-import type { CanvasObject, WebsiteContent } from "@/lib/website";
+import type { CanvasObject, CarouselImage, WebsiteContent } from "@/lib/website";
 
 import { saveAndPublish, saveDraft, setSitePublished } from "./actions";
 import { CanvasEditor } from "./canvas-editor";
@@ -79,6 +79,7 @@ function ColorField({
 function layerLabel(o: CanvasObject): string {
   if (o.type === "text") return (o.text ?? "").split("\n")[0].trim() || "Texto";
   if (o.type === "image") return o.alt?.trim() || "Imagen";
+  if (o.type === "carousel") return `Carrusel · ${o.images?.length ?? 0} fotos`;
   if (o.type === "shape") {
     return o.shape === "ellipse" ? "Elipse" : o.shape === "line" ? "Línea" : "Rectángulo";
   }
@@ -89,6 +90,7 @@ function layerLabel(o: CanvasObject): string {
 function layerIcon(o: CanvasObject): string {
   if (o.type === "text") return "T";
   if (o.type === "image") return "▣";
+  if (o.type === "carousel") return "▥";
   if (o.type === "shape") return o.shape === "ellipse" ? "◯" : o.shape === "line" ? "╱" : "▭";
   if (o.type === "path") return "✎";
   return "▤";
@@ -222,8 +224,45 @@ function TemplatePreview({ tpl }: { tpl: SiteTemplate }) {
               {o.text}
             </div>
           ) : o.type === "image" ? (
-            <div style={{ width: "100%", height: "100%", background: "#d6d3d1", borderRadius: 2 }} />
-          ) : (
+            o.url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={o.url}
+                alt={o.alt ?? ""}
+                draggable={false}
+                loading="lazy"
+                style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: 2 }}
+              />
+            ) : (
+              <div style={{ width: "100%", height: "100%", background: "#d6d3d1", borderRadius: 2 }} />
+            )
+          ) : o.type === "carousel" ? (
+            o.images?.[0]?.url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={o.images[0].url}
+                alt={o.images[0].alt ?? ""}
+                draggable={false}
+                loading="lazy"
+                style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: 3 }}
+              />
+            ) : (
+              <div style={{ width: "100%", height: "100%", background: "#d6d3d1", borderRadius: 3 }} />
+            )
+          ) : o.type === "shape" ? (
+            o.shape === "line" ? (
+              <div style={{ height: 1, marginTop: "50%", background: o.stroke ?? "#a8a29e" }} />
+            ) : (
+              <div
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  background: o.fill && o.fill !== "none" ? o.fill : "transparent",
+                  borderRadius: o.shape === "ellipse" ? "50%" : (o.radius ?? 0),
+                }}
+              />
+            )
+          ) : o.type === "path" ? null : (
             <div
               style={{
                 display: "flex",
@@ -438,6 +477,36 @@ export function WebsiteEditor({
 
   function updateObject(id: string, patch: Partial<CanvasObject>) {
     setObjects(draft.canvas.objects.map((o) => (o.id === id ? { ...o, ...patch } : o)));
+  }
+
+  function updateCarouselImage(id: string, index: number, patch: Partial<CarouselImage>) {
+    const obj = draft.canvas.objects.find((o) => o.id === id);
+    const images = [...(obj?.images ?? [])];
+    if (!images[index]) return;
+    images[index] = { ...images[index], ...patch };
+    updateObject(id, { images });
+  }
+
+  function addCarouselImage(id: string) {
+    const obj = draft.canvas.objects.find((o) => o.id === id);
+    const images = [...(obj?.images ?? [])];
+    if (images.length >= 12) {
+      setMessage("Máximo 12 fotos por carrusel.");
+      return;
+    }
+    images.push({
+      url: `https://picsum.photos/seed/carrusel-${newObjectId()}/1200/800`,
+      alt: `Foto ${images.length + 1}`,
+    });
+    updateObject(id, { images });
+  }
+
+  function removeCarouselImage(id: string, index: number) {
+    const obj = draft.canvas.objects.find((o) => o.id === id);
+    const images = [...(obj?.images ?? [])];
+    if (images.length <= 1) return;
+    images.splice(index, 1);
+    updateObject(id, { images });
   }
 
   function removeSelected() {
@@ -1017,11 +1086,13 @@ export function WebsiteEditor({
                     ? "Texto"
                     : selected.type === "image"
                       ? "Imagen"
-                      : selected.type === "shape"
-                        ? "Forma"
-                        : selected.type === "path"
-                          ? "Trazo libre"
-                          : "Reservas"}
+                      : selected.type === "carousel"
+                        ? "Carrusel"
+                        : selected.type === "shape"
+                          ? "Forma"
+                          : selected.type === "path"
+                            ? "Trazo libre"
+                            : "Reservas"}
                 </span>
                 <span className="text-[10px] text-stone-400">#{selected.id}</span>
               </div>
@@ -1233,6 +1304,83 @@ export function WebsiteEditor({
                       className={inputClass}
                     />
                   </label>
+                </section>
+              )}
+
+              {selected.type === "carousel" && (
+                <section>
+                  <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">
+                    Fotos del carrusel
+                  </h3>
+                  <p className="mb-2 text-[11px] leading-snug text-stone-500">
+                    Se muestran de a una, con flechas y puntos. Podés usar JPG, PNG, WebP o GIF
+                    animado; máximo 5 MB por archivo.
+                  </p>
+                  <div className="space-y-2">
+                    {(selected.images ?? []).map((image, index) => (
+                      <div
+                        key={`${selected.id}-foto-${index}`}
+                        className="rounded border border-stone-200 bg-stone-50 p-2"
+                      >
+                        <div className="mb-1 flex items-center justify-between">
+                          <span className="text-[11px] font-semibold text-stone-600">
+                            Foto {index + 1}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => removeCarouselImage(selected.id, index)}
+                            disabled={(selected.images?.length ?? 0) <= 1}
+                            className="text-[10px] text-red-700 underline hover:text-red-800 disabled:opacity-40"
+                          >
+                            Quitar
+                          </button>
+                        </div>
+                        <label className="flex flex-col gap-0.5 text-[10px] font-medium text-stone-500">
+                          Dirección (URL)
+                          <input
+                            value={image.url}
+                            onChange={(e) =>
+                              updateCarouselImage(selected.id, index, { url: e.target.value })
+                            }
+                            className={inputClass}
+                          />
+                        </label>
+                        <label className="mt-1 flex flex-col gap-0.5 text-[10px] font-medium text-stone-500">
+                          Texto alternativo
+                          <input
+                            value={image.alt ?? ""}
+                            onChange={(e) =>
+                              updateCarouselImage(selected.id, index, { alt: e.target.value })
+                            }
+                            className={inputClass}
+                          />
+                        </label>
+                        <label className="mt-1 block cursor-pointer rounded border border-stone-300 bg-white px-2 py-1 text-center text-[10px] font-medium text-stone-600 hover:bg-stone-100">
+                          Subir archivo
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={async (e) => {
+                              const input = e.currentTarget;
+                              const file = input.files?.[0];
+                              if (!file) return;
+                              const url = await uploadFile(file);
+                              if (url) updateCarouselImage(selected.id, index, { url });
+                              input.value = "";
+                            }}
+                          />
+                        </label>
+                      </div>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => addCarouselImage(selected.id)}
+                    className="mt-2 w-full rounded border border-stone-300 px-2 py-1 text-xs hover:bg-stone-100"
+                  >
+                    + Agregar foto
+                  </button>
                 </section>
               )}
 

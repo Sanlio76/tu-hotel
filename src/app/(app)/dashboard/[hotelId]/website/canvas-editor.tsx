@@ -343,6 +343,27 @@ export function CanvasEditor({
     onSelect([obj.id]);
   }
 
+  function addCarousel() {
+    const w = 560;
+    const h = 340;
+    const c = viewportCenter(w, h);
+    const base = newObjectId();
+    const obj: CanvasObject = {
+      id: newObjectId(),
+      type: "carousel",
+      x: c.x,
+      y: c.y,
+      w,
+      h,
+      images: [1, 2, 3].map((n) => ({
+        url: `https://picsum.photos/seed/carrusel-${base}-${n}/1200/800`,
+        alt: `Foto ${n}`,
+      })),
+    };
+    onChange([...objects, obj]);
+    onSelect([obj.id]);
+  }
+
   function cancelTool() {
     setTool("select");
     setCreating(null);
@@ -1110,6 +1131,14 @@ export function CanvasEditor({
         >
           + Reserva
         </button>
+        <button
+          type="button"
+          onClick={addCarousel}
+          className="rounded-lg border border-stone-300 px-2.5 py-1 text-xs font-medium hover:bg-stone-100"
+          title="Carrusel de fotos opcional"
+        >
+          + Carrusel
+        </button>
 
         <button
           type="button"
@@ -1434,6 +1463,43 @@ export function CanvasEditor({
                         {obj.text || " "}
                       </div>
                     )
+                  ) : obj.type === "carousel" ? (
+                    <div
+                      style={{
+                        position: "relative",
+                        width: "100%",
+                        height: "100%",
+                        overflow: "hidden",
+                        borderRadius: 8,
+                        background: "#1c1917",
+                        pointerEvents: "none",
+                      }}
+                    >
+                      {obj.images?.[0]?.url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={obj.images[0].url}
+                          alt={obj.images[0].alt ?? ""}
+                          draggable={false}
+                          style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                        />
+                      ) : null}
+                      <span
+                        style={{
+                          position: "absolute",
+                          left: 8,
+                          bottom: 8,
+                          borderRadius: 9999,
+                          background: "rgba(0,0,0,0.65)",
+                          color: "#ffffff",
+                          padding: "2px 8px",
+                          fontSize: 11,
+                          fontWeight: 600,
+                        }}
+                      >
+                        ▥ Carrusel · {obj.images?.length ?? 0} fotos
+                      </span>
+                    </div>
                   ) : obj.type === "booking" ? (
                     <div
                       style={{

@@ -21,9 +21,9 @@ conectar integraciones externas, usar datos reales de huéspedes ni contratar se
 | Secretos versionados | Revisión 8.0 sin credenciales reales; 8.24 no agrega secretos ni datos personales. |
 | Migraciones | 38 archivos (`0001`…`0038`). La última es `0038_report_range.sql`. |
 | `GET /api/health` | HTTP 200 · `ok:true` · `env:"staging"` · `supabaseConfigured:true` (verificado en 8.0; no se repitió el servidor en 8.24). |
-| `npm test` | **36 archivos / 226 pruebas**: 102 unitarias + 124 de base de datos. Incluye RLS, reglas, pagos, `publish_website_content` y plantillas de página completa. |
+| `npm test` | **36 archivos / 230 pruebas**: 106 unitarias + 124 de base de datos. Incluye RLS, reglas, pagos, `publish_website_content`, plantillas de página completa y carrusel opcional. |
 | `npm run test:coverage` | Módulos puros del editor: **100%** sentencias, funciones y líneas; **95,12%** ramas. |
-| `npm run test:e2e` | **6/6**: 1 del editor, 2 del panel y 3 del sitio público. Encadena `npm run build`; exige entorno y seed demo. |
+| `npm run test:e2e` | **6/6**: 1 del editor (incluye carrusel), 2 del panel y 3 del sitio público. Encadena `npm run build`; exige entorno y seed demo. |
 | Aviso por email | La solicitud web envía al primer email visible en el lienzo publicado (`website-contact.ts`). Sin email, no envía; la reserva sigue. Probado con el contenido demo y con el bloque legado ausente. |
 | Puerto E2E | Por defecto `3100`; se puede cambiar con `E2E_PORT`. No reutiliza un servidor viejo. |
 | PostgreSQL de pruebas | Efímero con puerto libre; `TEST_PG_PORT` permite fijarlo. Sin Docker. |

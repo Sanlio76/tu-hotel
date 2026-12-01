@@ -15,6 +15,18 @@ const cssValue = z
 const coordinate = z.number().finite().min(-100000).max(100000);
 const positiveNumber = z.number().finite().min(0).max(100000);
 
+const imageUrl = z
+  .string()
+  .max(2048)
+  .refine((v) => /^(https?:\/\/|\/|data:image\/)/i.test(v), "URL no permitida");
+
+const carouselImageSchema = z
+  .object({
+    url: imageUrl,
+    alt: z.string().max(500).optional(),
+  })
+  .passthrough();
+
 const pathPointSchema = z
   .object({
     x: coordinate,
@@ -29,7 +41,7 @@ const pathPointSchema = z
 const objectSchema = z
   .object({
     id: z.string().min(1).max(100),
-    type: z.enum(["text", "image", "booking", "shape", "path"]),
+    type: z.enum(["text", "image", "booking", "shape", "path", "carousel"]),
     x: coordinate,
     y: coordinate,
     w: positiveNumber,
@@ -40,12 +52,9 @@ const objectSchema = z
     align: z.enum(["left", "center", "right"]).optional(),
     bold: z.boolean().optional(),
     fontFamily: cssValue.optional(),
-    url: z
-      .string()
-      .max(2048)
-      .refine((v) => /^(https?:\/\/|\/|data:image\/)/i.test(v), "URL no permitida")
-      .optional(),
+    url: imageUrl.optional(),
     alt: z.string().max(500).optional(),
+    images: z.array(carouselImageSchema).min(1).max(12).optional(),
     shape: z.enum(["rect", "ellipse", "line"]).optional(),
     fill: cssValue.optional(),
     stroke: cssValue.optional(),
