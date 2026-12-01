@@ -241,12 +241,17 @@ estado inicial. El estado vigente está en la sección 13.
 - **Cierre QA baja (8.26, D-079):** `check-env` valida el `role` de las claves JWT legacy, de modo que
   una clave de servicio no sirva como pública ni al revés; el E2E de hotel no publicado exige ahora
   el encabezado «Página no encontrada»; la contraseña demo está marcada como ficticia en los scripts.
-  Total vigente: **36 archivos / 223 pruebas** y E2E 6/6.
+  Total al cerrar 8.26: **36 archivos / 223 pruebas** y E2E 6/6.
 - **2FA desactivada en local (8.27, D-080):** el requerimiento de D-073 queda inactivo en
   local/staging; la UI de `/account/security` sigue permitiendo enrolar TOTP de forma opcional. La
   lógica se conserva detrás de `MFA_ENFORCEMENT_ENABLED` para reactivarla en la tarea de producción
-  aprobada. E2E y smoke adaptados. Total vigente: **36 archivos / 225 pruebas** y E2E 6/6.
+  aprobada. E2E y smoke adaptados. Total al cerrar 8.27: **36 archivos / 225 pruebas** y E2E 6/6.
+- **Plantillas de página completa (8.28, D-081):** las 4 plantillas del editor ahora traen hero,
+  bienvenida/historia, habitaciones o servicios, detalles/experiencias, reserva con contacto y pie.
+  Se conserva el lienzo único, los tipos de objeto y las fotos ficticias. Test nuevo verifica ids
+  únicos, altura, imágenes, reserva, contacto y límites. Total vigente: **36 archivos / 226 pruebas**
+  y E2E 6/6.
 - **Pendiente fuera de la auditoría local:** verificar `TRUSTED_IP_HEADER` en la plataforma al
   desplegar, remitente y dominio autorizado en Resend, HMAC/fail-closed/rate-limit en el borde,
-  reactivar la 2FA en producción y decidir si se extiende a otros roles, campo de monto mensual por
-  hotel (D-071), CI remoto y piloto/producción (D-055).
+  reactivar la 2FA en producción y decidir si se extiende a otros roles, carrusel/GIF opcional en el
+  editor, campo de monto mensual por hotel (D-071), CI remoto y piloto/producción (D-055).

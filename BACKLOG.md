@@ -157,7 +157,7 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | # | Tarea | Prio | Criterio de cierre | Estado |
 |---|---|---|---|---|
 | E.1 | Lienzo único con texto, imagen y widget de reserva | P0 | Mover, redimensionar, ordenar y publicar | **Hecho y verificado** |
-| E.2 | Zoom, 4 plantillas y panel de propiedades estilo Figma | P0 | Plantillas aplicables; X/Y/ancho/alto; tipografía | **Hecho y verificado** |
+| E.2 | Zoom, 4 plantillas y panel de propiedades estilo Figma | P0 | Plantillas aplicables; X/Y/ancho/alto; tipografía | **Hecho y verificado**; plantillas ampliadas a página completa (D-081) |
 | E.3 | Alinear al lienzo con íconos estilo Illustrator | P1 | 6 alineaciones aplican al objeto seleccionado | **Hecho y verificado** |
 | E.4 | Tipografía por objeto (fuentes del sistema) | P1 | Cambiar fuente se ve en editor y web pública | **Hecho y verificado** |
 | E.5 | Crear objetos colocándolos con clic/arrastre | P1 | El objeto nace donde se hace clic o se arrastra | **Hecho y verificado** |
@@ -203,7 +203,7 @@ local** (D-061). Evidencia en `docs/14_CHECKLIST_ETAPA_8_LOCAL.md` y
 `docs/15_REVISION_SEGURIDAD_LOCAL_8_6.md`: env OK, flags simulados, sin secretos versionados.
 Estado actual: 38 migraciones, `/api/health` 200, sin hallazgos críticos/altos y P0 de la auditoría
 8.16 cerrado; P1.1/P1.2/P1.3, el aviso por email desde el lienzo y el P2 (S-08…S-11 + B1-B6) también.
-Verificación: `tsc`, lint, 36 archivos / 225 pruebas, build y 6/6 E2E.
+Verificación: `tsc`, lint, 36 archivos / 226 pruebas, build y 6/6 E2E.
 
 **Estado final local (E.24–E.29):** revisión 8.6 ejecutada; M-01 (MIME en upload), M-02 (esquema del
 lienzo), cabeceras HTTP, nombre seguro de exportación e IP antiabuso de confianza aplicados y
@@ -238,6 +238,8 @@ hotel (D-071), sin valor global pendiente. Ninguna decisión autoriza su ejecuci
 **QA baja cerrada (8.26 · D-079):** `check-env` comprueba el `role` de los JWT legacy para no confundir clave pública y de servicio; E2E de hotel no publicado exige el encabezado 404; contraseña demo marcada como ficticia en los scripts. 3 unitarias nuevas; `npm test` 36 archivos / 223 pruebas, `tsc`, lint, build y E2E 6/6 OK. Queda CI remoto, que requiere repositorio autorizado.
 
 **2FA desactivada en local (8.27 · D-080):** ningún rol es redirigido a `/mfa` ni a enrolamiento; `/account/security` sigue ofreciendo TOTP como opción. La lógica de obligatoriedad permanece detrás de `MFA_ENFORCEMENT_ENABLED` para reactivarla en producción. E2E y smoke actualizados; 2 unitarias nuevas, `npm test` 36 archivos / 225 pruebas, `tsc`, lint, build y E2E 6/6 OK.
+
+**Plantillas de página completa (8.28 · D-081):** las 4 plantillas del editor ahora incluyen hero, bienvenida/historia, habitaciones o servicios, detalles/experiencias, reserva con contacto y pie. Se mantiene el lienzo único y las fotos ficticias. Test nuevo verifica ids únicos, altura, imágenes, reserva, contacto y límites del lienzo. `npm test` 36 archivos / 226 pruebas, `tsc`, lint, build y E2E 6/6 OK. Pendiente de autorización: carrusel opcional y soporte explícito de GIF como paso separado.
 
 Pendiente P-06 (pantalla de configuración de reglas de estadía) **resuelto el 21/11/2026**
 (migración `0033`, pantalla `/dashboard/[hotelId]/settings`). Pendiente P-07 (antiabuso por IP)

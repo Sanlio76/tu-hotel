@@ -2865,3 +2865,33 @@ producción aprobada; en local/staging TOTP es opcional.
 
 **Pendiente:** decidir el alcance de 2FA en producción y, si se autoriza, reactivar
 `MFA_ENFORCEMENT_ENABLED` con su evidencia. El resto de tareas externas sigue igual.
+
+---
+
+## 2026-12-01 · Plantillas web de página completa (8.28)
+
+**Pedido del responsable:** "procede a modificar esas plantillas por páginas completas", después de
+pedir referencias de webs de hoteles y evaluar carrusel/GIF como opcionales.
+
+**Hecho comprobado:**
+
+- `src/lib/site-templates.ts` reescribe las 4 plantillas existentes como landing completa:
+  - **Clásico laguna:** hero con overlay, bienvenida, 3 imágenes, habitaciones, experiencias,
+    reserva + contacto y pie.
+  - **Minimal:** hero centrado, esencia, 3 servicios, reserva centrada, contacto y pie.
+  - **Galería:** cabecera oscura, grilla 2×2, detalles, reserva + contacto + imagen lateral y pie.
+  - **Editorial:** retrato lateral, relato con serif, experiencias, reserva + contacto y pie.
+- Se mantiene el esquema `{ theme, canvas }`, los tipos `text/image/booking/shape/path` y el render
+  actual. No se agregan dependencias ni se toca la base de datos.
+- Fotos: marcadores ficticios de `picsum.photos`; no se copiaron fotos, textos ni marcas de las
+  referencias (Vesper, Hotel d'Angleterre, HotelTechReport). Se registra en A-15.
+- Test nuevo en `tests/unit/website-schema.test.ts`: ids únicos, altura mínima de página, al menos 3
+  imágenes, reserva, contacto y todos los objetos dentro del lienzo.
+- Verificación: `tsc`, lint, build, `npm test` **36 archivos / 226 pruebas** (102 unitarias + 124 de
+  base) y E2E **6/6**. Sin despliegue ni publicación.
+
+**Decisión:** D-081 amplía las plantillas a página completa. Carrusel de fotos y GIF quedan como
+paso separado para no mezclar un cambio de esquema/render en esta entrega.
+
+**Pendiente:** si el responsable lo autoriza, agregar carrusel opcional y/o soporte explícito de GIF;
+también revisar la adaptación mobile del lienzo (hoy escala proporcionalmente).

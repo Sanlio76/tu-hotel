@@ -101,8 +101,10 @@ Impacto registrado:
   de `docs/14_CHECKLIST_ETAPA_8_LOCAL.md` con migraciones, pruebas, cobertura y E2E vigentes.
 - **8.24:** aviso por email de la solicitud web conectado al email visible en el lienzo, sin el
   bloque `contact` legado (D-077).
+- **8.28:** las 4 plantillas del editor pasan a **página completa** (hero, secciones, reserva,
+  contacto y pie), sin cambiar el esquema del lienzo (D-081).
 
-Verificación local: `tsc`, lint, build, **36 archivos / 225 pruebas** (101 unitarias + 124 de base)
+Verificación local: `tsc`, lint, build, **36 archivos / 226 pruebas** (102 unitarias + 124 de base)
 y E2E **6/6**. Sin despliegue ni verificación en la plataforma de hosting.
 
 ### 4.2 Tareas de producción (no ejecutadas)

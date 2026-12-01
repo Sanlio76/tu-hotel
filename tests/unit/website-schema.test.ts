@@ -42,6 +42,45 @@ describe("websiteContentSchema", () => {
     }
   });
 
+  it("convierte las plantillas en páginas completas dentro del lienzo", () => {
+    for (const plantilla of SITE_TEMPLATES) {
+      const { objects } = plantilla.canvas;
+      const ids = objects.map((objeto) => objeto.id);
+
+      expect(new Set(ids).size, `ids duplicados en ${plantilla.id}`).toBe(ids.length);
+      expect(plantilla.canvas.height, plantilla.id).toBeGreaterThanOrEqual(2500);
+      expect(
+        objects.filter((objeto) => objeto.type === "image").length,
+        `imágenes en ${plantilla.id}`,
+      ).toBeGreaterThanOrEqual(3);
+      expect(
+        objects.some((objeto) => objeto.type === "booking"),
+        `reserva en ${plantilla.id}`,
+      ).toBe(true);
+      expect(
+        objects.some(
+          (objeto) =>
+            objeto.type === "text" &&
+            /reservas@|contacto|reservas/i.test(objeto.text ?? ""),
+        ),
+        `contacto en ${plantilla.id}`,
+      ).toBe(true);
+
+      for (const objeto of objects) {
+        expect(objeto.x, `${plantilla.id}/${objeto.id} x`).toBeGreaterThanOrEqual(0);
+        expect(objeto.y, `${plantilla.id}/${objeto.id} y`).toBeGreaterThanOrEqual(0);
+        expect(
+          objeto.x + objeto.w,
+          `${plantilla.id}/${objeto.id} ancho`,
+        ).toBeLessThanOrEqual(plantilla.canvas.width);
+        expect(
+          objeto.y + objeto.h,
+          `${plantilla.id}/${objeto.id} alto`,
+        ).toBeLessThanOrEqual(plantilla.canvas.height);
+      }
+    }
+  });
+
   it("acepta campos opcionales de paths y bloqueo", () => {
     expect(
       websiteContentSchema.safeParse(

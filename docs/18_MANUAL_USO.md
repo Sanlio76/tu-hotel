@@ -94,7 +94,9 @@ Solo para administrador de plataforma:
 
 ## 5. Sitio web (`/dashboard/[hotelId]/website`)
 
-1. Elegir una plantilla o editar el lienzo existente.
+1. Elegir una plantilla de **página completa** (Clásico laguna, Minimal, Galería o Editorial) o editar
+   el lienzo existente. Cada una trae hero, secciones, reserva, contacto y pie; las fotos son
+   marcadores ficticios que se reemplazan desde el editor.
 2. Herramientas del lienzo: texto, imagen, formas, pluma/vector y widget de reserva.
 3. Ajustar tema (colores y tipografía), capas, alineación, guías, reglas en px/cm y zoom.
 4. Usar **Guardar borrador** para conservar sin publicar.
