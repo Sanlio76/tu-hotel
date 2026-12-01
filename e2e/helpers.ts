@@ -49,8 +49,9 @@ export function totp(secret: string, at: number = Date.now()): string {
 }
 
 /**
- * Inicia sesión. Si el rol exige 2FA y todavía no hay factor, lo enrola desde
- * la pantalla de seguridad usando el secreto que muestra la propia UI.
+ * Inicia sesión. Si aparece la pantalla de enrolamiento (por ejemplo al
+ * reactivar el requerimiento en producción), usa el secreto que muestra la UI.
+ * En local/staging no debería aparecer: D-080 desactivó la exigencia.
  */
 export async function login(
   page: Page,

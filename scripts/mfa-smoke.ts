@@ -81,20 +81,21 @@ async function main() {
   await page.getByText("2FA activada").waitFor({ timeout: 10000 });
   console.log("✓ 2FA verificada y activada");
 
-  // 4) Salir y volver a entrar → debe pedir código
+  // 4) Salir y volver a entrar → D-080: no se exige código en local/staging
   await page.goto(`${base}/login`);
   await page.fill("#email", EMAIL);
   await page.fill("#password", PASSWORD);
   await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/mfa/);
-  console.log("✓ login redirige a /mfa");
+  await page.waitForURL(/\/dashboard/);
+  console.log("✓ login sin exigencia de 2FA (requerimiento desactivado)");
 
-  // 5) Completar el desafío
+  // 5) El desafío sigue disponible si el usuario lo abre manualmente
+  await page.goto(`${base}/mfa`);
   const code2 = totp(secret);
   await page.fill('input[placeholder="000000"]', code2);
   await page.getByRole("button", { name: "Verificar" }).click();
   await page.waitForURL(/\/dashboard/);
-  console.log("✓ desafío MFA completado, entró al panel");
+  console.log("✓ desafío manual completado, entró al panel");
 
   await browser.close();
 

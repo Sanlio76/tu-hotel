@@ -9,8 +9,8 @@ test.describe("panel", () => {
       DEMO.duenia.email,
       DEMO.duenia.password,
     );
-    // La dueña no tenía factor: el panel la obligó a activarlo antes de entrar.
-    expect(enrolledMfa).toBe(true);
+    // D-080: el requerimiento está desactivado; la dueña entra sin activar 2FA.
+    expect(enrolledMfa).toBe(false);
 
     // Con un solo hotel, entramos directo al calendario.
     await expect(page.getByRole("heading", { name: "Calendario" })).toBeVisible();

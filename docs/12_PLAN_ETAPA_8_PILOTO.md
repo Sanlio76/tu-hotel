@@ -46,8 +46,9 @@ por escrito, tarea por tarea:
 | D-08-09 | Contrato, términos y capacitación | **Cerrada** (D-070) | Borrador local de términos y manual; sin envío ni firma |
 
 El bloque P0 de la auditoría 8.16 se ejecutó **solo en local**: D-072 endureció las RPCs
-(migración `0037`), D-073 hizo obligatoria la 2FA para administradores y D-074 limitó los reportes
-a 366 días (migración `0038`). El P1.2 dejó la base de pruebas reproducible, el P1.1 agregó
+(migración `0037`), D-073 implantó la 2FA obligatoria para administradores —requerimiento
+desactivado en local/staging por D-080— y D-074 limitó los reportes a 366 días (migración `0038`).
+El P1.2 dejó la base de pruebas reproducible, el P1.1 agregó
 cobertura y E2E del editor (D-075), el P1.3 registró el cambio de alcance del editor (D-076) y la
 corrección 8.24 conectó el aviso por email con el email del lienzo publicado (D-077). Sin publicación
 ni cobros.
@@ -72,8 +73,10 @@ Impacto registrado:
 
 ### 3.2 Decisiones todavía abiertas
 
+- Reactivar la 2FA obligatoria para administradores: **tarea de producción** (D-080). Hoy la función
+  es opcional y no hay redirecciones por MFA.
 - Extender la 2FA obligatoria a roles que no son administradores: **no decidido**. D-073 solo la
-  exige para `hotel_admin` y para el administrador de plataforma.
+  exige para `hotel_admin` y para el administrador de plataforma cuando se reactive.
 - Implementar un campo de monto mensual por hotel: **no iniciado**. D-071 solo define el modelo
   comercial; el campo requiere una tarea aprobada por separado.
 
@@ -87,7 +90,7 @@ Impacto registrado:
   (`docs/19_AUDITORIA_GENERAL.md`).
 - **8.17:** corrección de S-01…S-04 con la migración `0037`.
 - **8.18:** 2FA obligatoria para administradores y reautenticación para desactivar el factor
-  (D-073).
+  (D-073). Requerimiento desactivado en local el 01/12/2026 (D-080).
 - **8.19:** rango máximo de 366 días en reportes (migración `0038`, D-074).
 - **8.20:** README y plan de Etapa 8 alineados con D-055…D-074.
 - **8.21 / P1.2:** Vitest separado en unitarias y base; PostgreSQL efímero con puerto libre;
@@ -99,7 +102,7 @@ Impacto registrado:
 - **8.24:** aviso por email de la solicitud web conectado al email visible en el lienzo, sin el
   bloque `contact` legado (D-077).
 
-Verificación local: `tsc`, lint, build, **36 archivos / 223 pruebas** (99 unitarias + 124 de base)
+Verificación local: `tsc`, lint, build, **36 archivos / 225 pruebas** (101 unitarias + 124 de base)
 y E2E **6/6**. Sin despliegue ni verificación en la plataforma de hosting.
 
 ### 4.2 Tareas de producción (no ejecutadas)
@@ -134,8 +137,10 @@ vez**, con autorización previa y evidencia de aceptación.
 - **No aplica al piloto:** D-066 prohíbe migrar datos reales sin autorización y revisión legal.
 
 #### 8.6 · Seguridad en producción
-- 2FA para administradores ya implementada (D-073); revisar políticas de contraseña y recuperación.
-- **Criterio:** un admin sin 2FA no entra; la baja de un usuario revoca el acceso al instante.
+- Reactivar el requerimiento de 2FA para administradores (D-080) y revisar políticas de contraseña
+  y recuperación; la lógica ya existe detrás de `MFA_ENFORCEMENT_ENABLED`.
+- **Criterio (producción):** un admin sin 2FA no entra; la baja de un usuario revoca el acceso al
+  instante.
 - La extensión de la 2FA a todos los roles sigue siendo una decisión abierta.
 
 #### 8.7 · Monitoreo y CI

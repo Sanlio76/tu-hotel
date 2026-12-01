@@ -116,10 +116,12 @@ Solo para administrador de plataforma:
 ## 7. Seguridad y avisos
 
 - **2FA:** `/account/security` permite enrolar, ver el QR/secret, verificar y desactivar TOTP.
-  Para desactivarla se pide un código vigente de la app. Es obligatoria para administradores.
+  Para desactivarla se pide un código vigente de la app. En local/staging es **opcional** (D-080);
+  el requerimiento para administradores se reactivará en producción.
 - **Notificaciones:** `/dashboard/notifications`; marcar leídas o todas como leídas.
-- La sesión se comprueba en servidor; si el segundo factor está pendiente, se redirige a `/mfa`.
-  Si un administrador no tiene factor, se lo redirige a `/account/security` para activarlo.
+- La sesión se comprueba en servidor. Mientras el requerimiento esté desactivado no hay
+  redirecciones a `/mfa` ni a `/account/security`; cuando se reactive, un administrador sin factor
+  será enviado a activarlo.
 
 ## 8. Límites actuales (importante para la capacitación)
 

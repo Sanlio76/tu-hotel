@@ -104,10 +104,9 @@ export async function requireSession(): Promise<SessionContext> {
     throw new AppError("UNAUTHENTICATED", "Se requiere iniciar sesión.");
   }
 
-  // Defensa en profundidad: no alcanza con el chequeo del layout, porque las
-  // server actions y las rutas API no pasan por él. `redirect` corta el flujo
-  // antes de tocar datos y, a diferencia de una excepción, no rompe el render
-  // del layout que ya está redirigiendo.
+  // Defensa en profundidad cuando el requerimiento esté activo: no alcanza con
+  // el chequeo del layout, porque las server actions y las rutas API no pasan
+  // por él. Hoy está desactivado en local/staging (D-080).
   const requirement = mfaRequirement(session, await getMfaState());
   if (requirement === "challenge") {
     redirect("/mfa");

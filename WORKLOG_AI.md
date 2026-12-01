@@ -2838,3 +2838,30 @@ hotel (D-071) y elegir una tarea de `docs/12` §4.2 para autorizar el piloto.
 **Pendiente:** únicamente tareas que requieren autorización explícita: CI remoto, verificación de
 `TRUSTED_IP_HEADER` en plataforma, Resend real, HMAC/fail-closed/rate-limit en borde, 2FA para otros
 roles, campo de monto mensual y cualquier tarea de piloto/producción del plan 8.
+
+---
+
+## 2026-12-01 · 2FA desactivada en local/staging (8.27)
+
+**Pedido del responsable:** "Vamos a desactivarlo por ahora, agreguemos esa opción cuando esté en
+producción", después de no tener el código TOTP disponible para entrar.
+
+**Hecho comprobado:**
+
+- `src/lib/auth/mfa-policy.ts` define `MFA_ENFORCEMENT_ENABLED = false` y `mfaRequirement` devuelve
+  siempre `"ok"` con ese valor. La lógica anterior queda intacta detrás del tercer parámetro para
+  reactivarla en producción sin reescribirla.
+- El layout del panel y `requireSession` ya no redirigen a `/mfa` ni a `/account/security`, pero
+  esas rutas siguen funcionando: `/account/security` permite enrolar/verificar/desactivar TOTP y
+  `/mfa` permite completar un desafío manual si el usuario quiere usarlo.
+- Pruebas: los casos «requerimiento desactivado» y «si se reactiva» están separados. `npm test`:
+  **36 archivos / 225 pruebas** (101 unitarias + 124 de base).
+- E2E adaptado: la dueña entra sin enrolar (`enrolledMfa === false`) y `scripts/mfa-smoke.ts`
+  comprueba login sin exigencia más desafío manual opcional. `tsc`, lint, build y E2E **6/6** OK.
+- Sin producción, despliegue, cuentas, cobros ni envíos reales. El servidor local sigue en `3000`.
+
+**Decisión:** D-080 matiza D-073. La obligatoriedad de 2FA se reactiva solo en una tarea de
+producción aprobada; en local/staging TOTP es opcional.
+
+**Pendiente:** decidir el alcance de 2FA en producción y, si se autoriza, reactivar
+`MFA_ENFORCEMENT_ENABLED` con su evidencia. El resto de tareas externas sigue igual.

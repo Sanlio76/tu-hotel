@@ -21,7 +21,7 @@ inventario, vence sola y libera la habitación.
 | 1.2 | Entorno local reproducible + `.env.example` + manejo de secretos | P0 | Un colaborador nuevo levanta el proyecto siguiendo el README | Hecho |
 | 1.3 | Esquema base: `hotels`, `users`, `memberships`, `roles`, `permissions`, `role_permissions`, `audit_log` | P0 | Migración versionada aplicada y reversible | Hecho |
 | 1.4 | RLS por hotel + pruebas automáticas de aislamiento | P0 | Usuario del hotel A no lee ni escribe datos del hotel B (API y DB) | Hecho y verificado |
-| 1.5 | Autenticación: usuarios individuales, sesiones, baja inmediata, 2FA para administradores | P0 | Desactivar un usuario cierra sus sesiones al instante | Hecho: 2FA obligatoria para administradores (D-073), cubierta por E2E |
+| 1.5 | Autenticación: usuarios individuales, sesiones, baja inmediata, 2FA para administradores | P0 | Desactivar un usuario cierra sus sesiones al instante | Hecho: 2FA opcional; requerimiento desactivado en local (D-080), se reactiva en producción |
 | 1.6 | ADMIN global mínimo | P0 | Crear, suspender y reactivar un hotel ficticio; activar módulos; usuarios globales | Hecho (activación de módulos pendiente) |
 | 1.7 | Auditoría de acciones sensibles | P0 | Toda acción sensible deja registro inmutable con actor, fecha y detalle | Hecho y verificado |
 | 1.8 | Staging con datos ficticios (seed) y servicios externos apagados | P0 | URL protegida, datos 100 % ficticios, sin envíos ni pagos | Hecho y verificado |
@@ -203,7 +203,7 @@ local** (D-061). Evidencia en `docs/14_CHECKLIST_ETAPA_8_LOCAL.md` y
 `docs/15_REVISION_SEGURIDAD_LOCAL_8_6.md`: env OK, flags simulados, sin secretos versionados.
 Estado actual: 38 migraciones, `/api/health` 200, sin hallazgos críticos/altos y P0 de la auditoría
 8.16 cerrado; P1.1/P1.2/P1.3, el aviso por email desde el lienzo y el P2 (S-08…S-11 + B1-B6) también.
-Verificación: `tsc`, lint, 36 archivos / 223 pruebas, build y 6/6 E2E.
+Verificación: `tsc`, lint, 36 archivos / 225 pruebas, build y 6/6 E2E.
 
 **Estado final local (E.24–E.29):** revisión 8.6 ejecutada; M-01 (MIME en upload), M-02 (esquema del
 lienzo), cabeceras HTTP, nombre seguro de exportación e IP antiabuso de confianza aplicados y
@@ -221,7 +221,7 @@ hotel (D-071), sin valor global pendiente. Ninguna decisión autoriza su ejecuci
 
 **Auditoría general ejecutada (8.16):** informe en `docs/19_AUDITORIA_GENERAL.md`. Sin críticos; 6 riesgos altos y 5 medios/bajos en seguridad, 3/9/6 hallazgos documentales y 3/7/5 de QA. Bloque P0 autorizado por el responsable (D-072).
 
-**P0 de seguridad (8.17–8.19):** S-01…S-04 resueltos con migración `0037`; S-05/S-06 con 2FA obligatoria para administradores y reautenticación al desactivar; S-07 con rango máximo de 366 días en RPC, API y pantalla (migración `0038`, D-074). `npm test`: 27 archivos / 175 pruebas; `tsc`, lint, build y E2E 5/5 OK.
+**P0 de seguridad (8.17–8.19):** S-01…S-04 resueltos con migración `0037`; S-05/S-06 con 2FA obligatoria para administradores y reautenticación al desactivar (alcance local luego desactivado por D-080); S-07 con rango máximo de 366 días en RPC, API y pantalla (migración `0038`, D-074). `npm test`: 27 archivos / 175 pruebas; `tsc`, lint, build y E2E 5/5 OK.
 
 **Alineación documental (8.20):** `README.md` y `docs/12_PLAN_ETAPA_8_PILOTO.md` alineados con D-055…D-074; el piloto y la producción siguen bloqueados hasta autorización explícita tarea por tarea.
 
@@ -236,6 +236,8 @@ hotel (D-071), sin valor global pendiente. Ninguna decisión autoriza su ejecuci
 **Bloque P2 cerrado (8.25 · D-078):** S-08 valida el `slug` antes de redirigir; S-09 mueve el guard de `/api/upload` antes de validar la imagen; S-10 escapa UID y normaliza CR/LF en iCal; S-11 añade aviso opcional de `TRUSTED_IP_HEADER` en `env:check`. Saneamiento B1-B6 aplicado en `docs/01`, `04`, `05`, `06`, `09`, `10`, `11`, `12`, `15` y `17`. 8 unitarias nuevas; `npm test` 35 archivos / 220 pruebas, `tsc`, lint, build y E2E 6/6 OK. Sin despliegue ni envíos reales.
 
 **QA baja cerrada (8.26 · D-079):** `check-env` comprueba el `role` de los JWT legacy para no confundir clave pública y de servicio; E2E de hotel no publicado exige el encabezado 404; contraseña demo marcada como ficticia en los scripts. 3 unitarias nuevas; `npm test` 36 archivos / 223 pruebas, `tsc`, lint, build y E2E 6/6 OK. Queda CI remoto, que requiere repositorio autorizado.
+
+**2FA desactivada en local (8.27 · D-080):** ningún rol es redirigido a `/mfa` ni a enrolamiento; `/account/security` sigue ofreciendo TOTP como opción. La lógica de obligatoriedad permanece detrás de `MFA_ENFORCEMENT_ENABLED` para reactivarla en producción. E2E y smoke actualizados; 2 unitarias nuevas, `npm test` 36 archivos / 225 pruebas, `tsc`, lint, build y E2E 6/6 OK.
 
 Pendiente P-06 (pantalla de configuración de reglas de estadía) **resuelto el 21/11/2026**
 (migración `0033`, pantalla `/dashboard/[hotelId]/settings`). Pendiente P-07 (antiabuso por IP)

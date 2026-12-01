@@ -22,7 +22,7 @@ establecimiento; la arquitectura se diseña desde el inicio para incorporar otro
 | 8 · Piloto y producción | **Cerrada solo en local** (30/11/2026); piloto/producción **no autorizados** |
 
 La Etapa 8 se trabajó **solo en local y con datos ficticios** (D-055, D-061). Incluye el bloque P0
-de la auditoría 8.16: RPCs endurecidas, 2FA obligatoria para administradores y rango máximo de
+de la auditoría 8.16: RPCs endurecidas, 2FA disponible como opción (requerimiento desactivado en local, D-080) y rango máximo de
 366 días en reportes (D-072…D-074), y el avance P1: base de pruebas reproducible, cobertura/E2E
 del editor, registro del alcance del lienzo y aviso por email desde el lienzo (D-075…D-077). No se
 publicó, desplegó, contrató ni conectó ningún servicio.
@@ -40,7 +40,7 @@ trazabilidad. Ver `docs/05_PLAN_ETAPA_2_RESERVAS.md`.
 
 ```powershell
 npm install
-npm test          # 223 pruebas: 99 unitarias + 124 de base de datos (RLS, reglas, pagos…)
+npm test          # 225 pruebas: 101 unitarias + 124 de base de datos (RLS, reglas, pagos…)
 npm run test:coverage  # cobertura de los módulos puros del editor
 npm run dev       # http://localhost:3000
 npm run build

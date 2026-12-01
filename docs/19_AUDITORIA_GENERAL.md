@@ -242,7 +242,11 @@ estado inicial. El estado vigente está en la sección 13.
   una clave de servicio no sirva como pública ni al revés; el E2E de hotel no publicado exige ahora
   el encabezado «Página no encontrada»; la contraseña demo está marcada como ficticia en los scripts.
   Total vigente: **36 archivos / 223 pruebas** y E2E 6/6.
+- **2FA desactivada en local (8.27, D-080):** el requerimiento de D-073 queda inactivo en
+  local/staging; la UI de `/account/security` sigue permitiendo enrolar TOTP de forma opcional. La
+  lógica se conserva detrás de `MFA_ENFORCEMENT_ENABLED` para reactivarla en la tarea de producción
+  aprobada. E2E y smoke adaptados. Total vigente: **36 archivos / 225 pruebas** y E2E 6/6.
 - **Pendiente fuera de la auditoría local:** verificar `TRUSTED_IP_HEADER` en la plataforma al
   desplegar, remitente y dominio autorizado en Resend, HMAC/fail-closed/rate-limit en el borde,
-  extender 2FA a otros roles, campo de monto mensual por hotel (D-071), CI remoto y
-  piloto/producción (D-055).
+  reactivar la 2FA en producción y decidir si se extiende a otros roles, campo de monto mensual por
+  hotel (D-071), CI remoto y piloto/producción (D-055).

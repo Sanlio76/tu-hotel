@@ -35,8 +35,8 @@ export default async function AppLayout({
     redirect("/login");
   }
 
-  // 2FA: con factor verificado pero sesión aal1, se completa el desafío. Un
-  // administrador sin factor va a darse de alta antes de usar el panel.
+  // 2FA: el requerimiento está desactivado en local/staging (D-080). La ruta
+  // sigue disponible por si se reactiva en producción.
   const requirement = mfaRequirement(session, await getMfaState());
   if (requirement === "challenge") {
     redirect("/mfa");

@@ -41,13 +41,34 @@ describe("isAdminSession", () => {
   });
 });
 
-describe("mfaRequirement", () => {
-  it("deja pasar una sesión aal2", () => {
+describe("mfaRequirement con el requerimiento desactivado", () => {
+  it("deja pasar a cualquier rol, incluso a un administrador sin factor", () => {
+    expect(
+      mfaRequirement(
+        session({ hotels: [{ roleCode: "hotel_admin" }] }),
+        state("aal1", "aal1"),
+      ),
+    ).toBe("ok");
+    expect(
+      mfaRequirement(
+        session({ user: { isPlatformAdmin: true } }),
+        state("aal1", "aal2"),
+      ),
+    ).toBe("ok");
+  });
+
+  it("deja pasar también una sesión aal2", () => {
     expect(mfaRequirement(session(), state("aal2", "aal2"))).toBe("ok");
+  });
+});
+
+describe("mfaRequirement si se reactiva en producción", () => {
+  it("deja pasar una sesión aal2", () => {
+    expect(mfaRequirement(session(), state("aal2", "aal2"), true)).toBe("ok");
   });
 
   it("pide el desafío si hay factor verificado y la sesión está en aal1", () => {
-    expect(mfaRequirement(session(), state("aal1", "aal2"))).toBe("challenge");
+    expect(mfaRequirement(session(), state("aal1", "aal2"), true)).toBe("challenge");
   });
 
   it("pide enrolar al administrador sin factor", () => {
@@ -55,6 +76,7 @@ describe("mfaRequirement", () => {
       mfaRequirement(
         session({ hotels: [{ roleCode: "hotel_admin" }] }),
         state("aal1", "aal1"),
+        true,
       ),
     ).toBe("enroll");
   });
@@ -64,6 +86,7 @@ describe("mfaRequirement", () => {
       mfaRequirement(
         session({ user: { isPlatformAdmin: true } }),
         state("aal1", "aal2"),
+        true,
       ),
     ).toBe("challenge");
   });
@@ -73,6 +96,7 @@ describe("mfaRequirement", () => {
       mfaRequirement(
         session({ hotels: [{ roleCode: "reception" }] }),
         state("aal1", "aal1"),
+        true,
       ),
     ).toBe("ok");
   });
@@ -82,6 +106,7 @@ describe("mfaRequirement", () => {
       mfaRequirement(
         session({ user: { isPlatformAdmin: true } }),
         state(null, null),
+        true,
       ),
     ).toBe("enroll");
   });

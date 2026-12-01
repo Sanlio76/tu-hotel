@@ -21,7 +21,7 @@ conectar integraciones externas, usar datos reales de huéspedes ni contratar se
 | Secretos versionados | Revisión 8.0 sin credenciales reales; 8.24 no agrega secretos ni datos personales. |
 | Migraciones | 38 archivos (`0001`…`0038`). La última es `0038_report_range.sql`. |
 | `GET /api/health` | HTTP 200 · `ok:true` · `env:"staging"` · `supabaseConfigured:true` (verificado en 8.0; no se repitió el servidor en 8.24). |
-| `npm test` | **36 archivos / 223 pruebas**: 99 unitarias + 124 de base de datos. Incluye RLS, reglas, pagos y `publish_website_content`. |
+| `npm test` | **36 archivos / 225 pruebas**: 101 unitarias + 124 de base de datos. Incluye RLS, reglas, pagos y `publish_website_content`. |
 | `npm run test:coverage` | Módulos puros del editor: **100%** sentencias, funciones y líneas; **95,12%** ramas. |
 | `npm run test:e2e` | **6/6**: 1 del editor, 2 del panel y 3 del sitio público. Encadena `npm run build`; exige entorno y seed demo. |
 | Aviso por email | La solicitud web envía al primer email visible en el lienzo publicado (`website-contact.ts`). Sin email, no envía; la reserva sigue. Probado con el contenido demo y con el bloque legado ausente. |

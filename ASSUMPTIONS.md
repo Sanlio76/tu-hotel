@@ -18,6 +18,7 @@ No son políticas aprobadas. Todos deben poder cambiarse por configuración, sin
 | A-11 | Asignación de habitación | Se permite reservar por categoría y asignar unidad después | Reservas | Cambia el flujo de asignación, no el modelo |
 | A-12 | Datos de la propietaria y del personal | No se usan; todo ficticio | Todo | Nada hasta tener autorización y entorno productivo |
 | A-13 | Cabecera de IP leída por la base de datos | `x-nf-client-connection-ip` (Netlify, D-060) | Antiabuso / RPC web | Configurar `app.trusted_ip_header` en otra plataforma; sin cabecera se mantiene fail-open. `env:check` solo avisa (D-078); la verificación en plataforma sigue pendiente |
+| A-14 | Requerimiento de 2FA | Desactivado en local/staging; TOTP disponible como opción (D-080) | Acceso al panel | Reactivar `MFA_ENFORCEMENT_ENABLED` en la tarea de producción; no cambia la UI de `/account/security` |
 
 ## Preguntas que pueden esperar (se cierran sobre la demo)
 
