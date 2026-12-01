@@ -186,6 +186,7 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.31 | Registro del alcance bloques → lienzo | P1 | Decisión formal e impacto documentado; checklist local sin cifras viejas | **Hecho** (P1.3, D-076) |
 | E.32 | Aviso por email desde el lienzo | P1 | El destinatario sale del email visible en el lienzo; no usa el bloque `contact` legado | **Hecho y verificado** (8.24, D-077) |
 | E.33 | Carrusel opcional y GIF | P2 | Objeto de 1–12 fotos con flechas y puntos; GIF como imagen; validación y E2E | **Hecho y verificado** (8.29, D-082) |
+| E.34 | Vista previa en pestaña y estilos de carrusel | P2 | Abrir el borrador sin guardar; actualización en vivo; Fundido, Deslizamiento y Miniaturas | **Hecho y verificado** (8.30, D-083) |
 
 Correcciones del editor:
 
@@ -204,7 +205,7 @@ local** (D-061). Evidencia en `docs/14_CHECKLIST_ETAPA_8_LOCAL.md` y
 `docs/15_REVISION_SEGURIDAD_LOCAL_8_6.md`: env OK, flags simulados, sin secretos versionados.
 Estado actual: 38 migraciones, `/api/health` 200, sin hallazgos críticos/altos y P0 de la auditoría
 8.16 cerrado; P1.1/P1.2/P1.3, el aviso por email desde el lienzo y el P2 (S-08…S-11 + B1-B6) también.
-Verificación: `tsc`, lint, 36 archivos / 230 pruebas, build y 6/6 E2E.
+Verificación: `tsc`, lint, 36 archivos / 231 pruebas, build y 6/6 E2E.
 
 **Estado final local (E.24–E.29):** revisión 8.6 ejecutada; M-01 (MIME en upload), M-02 (esquema del
 lienzo), cabeceras HTTP, nombre seguro de exportación e IP antiabuso de confianza aplicados y
@@ -243,6 +244,8 @@ hotel (D-071), sin valor global pendiente. Ninguna decisión autoriza su ejecuci
 **Plantillas de página completa (8.28 · D-081):** las 4 plantillas del editor ahora incluyen hero, bienvenida/historia, habitaciones o servicios, detalles/experiencias, reserva con contacto y pie. Se mantiene el lienzo único y las fotos ficticias. Test nuevo verifica ids únicos, altura, imágenes, reserva, contacto y límites del lienzo. `npm test` 36 archivos / 226 pruebas, `tsc`, lint, build y E2E 6/6 OK.
 
 **Carrusel opcional y GIF (8.29 · D-082):** el editor agrega un objeto de carrusel manual (1–12 fotos, flechas y puntos, sin autoplay) con edición de URL/alt, subida de archivo y alta/baja de fotos. Los GIF animados quedan admitidos como imágenes. El esquema Zod valida las fotos y el E2E verifica el carrusel en el sitio publicado. `npm test` 36 archivos / 230 pruebas, `tsc`, lint, build y E2E 6/6 OK.
+
+**Vista previa y estilos de carrusel (8.30 · D-083):** el botón **Vista previa** abre `/preview/[hotelId]` en otra pestaña; la ruta exige `website.edit` y recibe el borrador en vivo por `BroadcastChannel`, sin guardar ni publicar. El preview comparte `SiteVisual` con el sitio público y alterna escritorio/celular. El carrusel suma Fundido, Deslizamiento y Miniaturas; el esquema acepta los tres y el E2E verifica el preview y el estilo deslizamiento en el sitio publicado. `npm test` 36 archivos / 231 pruebas, `tsc`, lint, build y E2E 6/6 OK.
 
 Pendiente P-06 (pantalla de configuración de reglas de estadía) **resuelto el 21/11/2026**
 (migración `0033`, pantalla `/dashboard/[hotelId]/settings`). Pendiente P-07 (antiabuso por IP)

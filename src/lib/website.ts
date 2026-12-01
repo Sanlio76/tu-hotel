@@ -20,6 +20,9 @@ export type CarouselImage = {
   alt?: string;
 };
 
+/** Variantes visuales del carrusel. "fade" es la opción compatible con datos viejos. */
+export type CarouselStyle = "fade" | "slide" | "thumbnails";
+
 /** Punto de un trazo libre, en coordenadas locales del objeto. */
 export type PathPoint = {
   x: number;
@@ -49,6 +52,7 @@ export type CanvasObject = {
   alt?: string;
   // carrusel
   images?: CarouselImage[];
+  carouselStyle?: CarouselStyle;
   // forma
   shape?: ShapeKind;
   fill?: string;

@@ -2926,3 +2926,35 @@ mantiene como imagen admitida.
 
 **Pendiente:** revisar la adaptación mobile del lienzo; el resto de tareas externas sigue bloqueado
 por D-055.
+
+---
+
+## 2026-12-01 — Vista previa en pestaña y estilos de carrusel (8.30)
+
+**Pedido del responsable:** "Necesitaria un preview. Que me abra otra pestaña para poder ir viendo
+como va la pagina web. Tambien, agregar otros estilos de carrusel".
+
+**Hecho comprobado:**
+
+- El editor suma **Vista previa**: abre `/preview/[hotelId]` en otra pestaña. La ruta exige sesión y
+  permiso `website.edit`; no expone el borrador a visitantes ni requiere publicarlo.
+- El preview recibe el borrador por `BroadcastChannel` (`src/lib/site-preview.ts`) y se actualiza en
+  vivo mientras se edita. Si se abre sin el editor, muestra el último borrador guardado. Permite
+  alternar **Escritorio/Celular**. El formulario de reserva se dibuja como maqueta visual y no envía
+  solicitudes.
+- `src/components/site-visual.tsx` concentra el render del lienzo y lo comparten la web pública y el
+  preview; el widget real de reserva se inyecta solo en el sitio público. `SiteCarousel` se movió a
+  `src/components/site-carousel.tsx`.
+- El carrusel suma tres estilos en `carouselStyle`: **Fundido**, **Deslizamiento** y **Miniaturas**.
+  El editor los elige en Propiedades; los datos viejos sin campo caen en Fundido. El esquema Zod
+  rechaza estilos desconocidos.
+- E2E del editor abre el preview, comprueba el texto y el carrusel en vivo, publica y verifica el
+  estilo Deslizamiento en `/h/demo-giraldilla`.
+- Verificación: `tsc`, lint, build, `npm test` **36 archivos / 231 pruebas** (107 unitarias + 124 de
+  base) y E2E **6/6**. Sin despliegue, publicación real ni cambios de infraestructura.
+
+**Decisión:** D-083. La vista previa es de solo lectura y trabaja sobre el borrador; los estilos de
+carrusel son opcionales y compatibles con datos existentes.
+
+**Pendiente:** revisar la adaptación mobile del lienzo (hoy escala proporcionalmente). Las tareas de
+producción, pilotos reales, cobros, envíos y servicios externos siguen bloqueadas por D-055.

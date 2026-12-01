@@ -98,12 +98,13 @@ describe("websiteContentSchema", () => {
     ).toBe(true);
   });
 
-  it("acepta un carrusel con fotos y textos alternativos", () => {
+  it("acepta un carrusel con fotos, textos alternativos y estilo", () => {
     expect(
       websiteContentSchema.safeParse(
         contenido({
           ...basico,
           type: "carousel",
+          carouselStyle: "thumbnails",
           images: [
             { url: "https://picsum.photos/seed/foto-1/1200/800", alt: "Fachada" },
             { url: "/fotos/foto-2.jpg", alt: "Jardín" },
@@ -111,6 +112,19 @@ describe("websiteContentSchema", () => {
         }),
       ).success,
     ).toBe(true);
+  });
+
+  it("rechaza un estilo de carrusel desconocido", () => {
+    expect(
+      websiteContentSchema.safeParse(
+        contenido({
+          ...basico,
+          type: "carousel",
+          carouselStyle: "cube",
+          images: [{ url: "/fotos/foto-1.jpg" }],
+        }),
+      ).success,
+    ).toBe(false);
   });
 
   it("rechaza un carrusel sin fotos", () => {

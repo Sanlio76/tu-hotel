@@ -7,7 +7,9 @@ import { SITE_FONTS } from "@/lib/site-fonts";
 import { cloneObjects, newObjectId } from "@/lib/canvas-objects";
 import { formatCm } from "@/lib/canvas-units";
 import { COALESCE_MS, HISTORY_LIMIT, continuousKey } from "@/lib/editor-history";
-import type { CanvasObject, CarouselImage, WebsiteContent } from "@/lib/website";
+import { CAROUSEL_STYLES } from "@/lib/carousel-styles";
+import type { CanvasObject, CarouselImage, CarouselStyle, WebsiteContent } from "@/lib/website";
+import { previewChannelName, type PreviewMessage } from "@/lib/site-preview";
 
 import { saveAndPublish, saveDraft, setSitePublished } from "./actions";
 import { CanvasEditor } from "./canvas-editor";
@@ -332,6 +334,41 @@ export function WebsiteEditor({
   useEffect(() => {
     draftRef.current = draft;
   }, [draft]);
+
+  /**
+   * Canal con la pestaña de vista previa. El preview no guarda ni publica:
+   * recibe el borrador actual y lo vuelve a pedir cuando se abre o recarga.
+   */
+  const previewChannel = useRef<BroadcastChannel | null>(null);
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+
+    const channel = new BroadcastChannel(previewChannelName(hotelId));
+    previewChannel.current = channel;
+    const onMessage = (event: MessageEvent<PreviewMessage>) => {
+      if (event.data?.type === "ready") {
+        channel.postMessage({
+          type: "content",
+          content: draftRef.current,
+        } satisfies PreviewMessage);
+      }
+    };
+
+    channel.addEventListener("message", onMessage);
+    return () => {
+      channel.removeEventListener("message", onMessage);
+      channel.close();
+      previewChannel.current = null;
+    };
+  }, [hotelId]);
+
+  useEffect(() => {
+    previewChannel.current?.postMessage({
+      type: "content",
+      content: draft,
+    } satisfies PreviewMessage);
+  }, [draft]);
+
   /** Portapapeles interno del editor (no usa el del sistema). */
   const clipboard = useRef<CanvasObject[]>([]);
   const [historyState, setHistoryState] = useState({ canUndo: false, canRedo: false });
@@ -846,6 +883,21 @@ export function WebsiteEditor({
     }
   }
 
+  function openPreview() {
+    const preview = window.open(`/preview/${hotelId}`, `site-preview-${hotelId}`);
+    if (!preview) {
+      setMessage("El navegador bloqueó la pestaña. Permití ventanas emergentes para este sitio.");
+      return;
+    }
+
+    preview.focus();
+    previewChannel.current?.postMessage({
+      type: "content",
+      content: draftRef.current,
+    } satisfies PreviewMessage);
+    setMessage("Vista previa abierta: se actualiza mientras editás.");
+  }
+
   async function uploadFile(file: File): Promise<string | null> {
     setMessage("Subiendo imagen…");
     const fd = new FormData();
@@ -872,6 +924,14 @@ export function WebsiteEditor({
           className="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium hover:bg-stone-100"
         >
           Plantillas
+        </button>
+        <button
+          type="button"
+          onClick={openPreview}
+          title="Abrir una pestaña con la vista previa del borrador"
+          className="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium hover:bg-stone-100"
+        >
+          Vista previa
         </button>
         {hasChanges ? (
           <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
@@ -1313,9 +1373,27 @@ export function WebsiteEditor({
                     Fotos del carrusel
                   </h3>
                   <p className="mb-2 text-[11px] leading-snug text-stone-500">
-                    Se muestran de a una, con flechas y puntos. Podés usar JPG, PNG, WebP o GIF
-                    animado; máximo 5 MB por archivo.
+                    Se muestran de a una. Podés usar JPG, PNG, WebP o GIF animado; máximo 5 MB por
+                    archivo.
                   </p>
+                  <label className="mb-2 flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
+                    Estilo del carrusel
+                    <select
+                      value={selected.carouselStyle ?? "fade"}
+                      onChange={(e) =>
+                        updateObject(selected.id, {
+                          carouselStyle: e.target.value as CarouselStyle,
+                        })
+                      }
+                      className={inputClass}
+                    >
+                      {CAROUSEL_STYLES.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                   <div className="space-y-2">
                     {(selected.images ?? []).map((image, index) => (
                       <div

@@ -12,6 +12,7 @@ import {
   splitSegment,
 } from "@/lib/canvas-geometry";
 import { formatCm, PX_PER_CM } from "@/lib/canvas-units";
+import { carouselStyleLabel } from "@/lib/carousel-styles";
 import type { CanvasObject, PathPoint, ShapeKind } from "@/lib/website";
 
 type Guide = { axis: "x" | "y"; pos: number };
@@ -355,6 +356,7 @@ export function CanvasEditor({
       y: c.y,
       w,
       h,
+      carouselStyle: "fade",
       images: [1, 2, 3].map((n) => ({
         url: `https://picsum.photos/seed/carrusel-${base}-${n}/1200/800`,
         alt: `Foto ${n}`,
@@ -1497,7 +1499,8 @@ export function CanvasEditor({
                           fontWeight: 600,
                         }}
                       >
-                        ▥ Carrusel · {obj.images?.length ?? 0} fotos
+                        ▥ Carrusel · {obj.images?.length ?? 0} fotos ·{" "}
+                        {carouselStyleLabel(obj.carouselStyle)}
                       </span>
                     </div>
                   ) : obj.type === "booking" ? (

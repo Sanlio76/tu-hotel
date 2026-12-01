@@ -254,7 +254,12 @@ estado inicial. El estado vigente está en la sección 13.
 - **Carrusel opcional y GIF (8.29, D-082):** el lienzo admite un objeto de carrusel manual de 1–12
   fotos, con flechas y puntos, sin autoplay; el esquema valida las fotos y el editor permite editar,
   subir y quitar imágenes. Los GIF animados se admiten como imágenes. E2E verifica el carrusel en el
-  sitio publicado. Total vigente: **36 archivos / 230 pruebas** y E2E 6/6.
+  sitio publicado.
+- **Vista previa y estilos de carrusel (8.30, D-083):** el editor abre `/preview/[hotelId]` en otra
+  pestaña, protegida por sesión y permiso `website.edit`, y actualiza el borrador en vivo por
+  `BroadcastChannel` sin guardarlo ni publicarlo. El preview alterna escritorio/celular y comparte
+  el render `SiteVisual` con el sitio público. El carrusel suma Fundido, Deslizamiento y Miniaturas;
+  datos viejos caen en Fundido. Total vigente: **36 archivos / 231 pruebas** y E2E 6/6.
 - **Pendiente fuera de la auditoría local:** verificar `TRUSTED_IP_HEADER` en la plataforma al
   desplegar, remitente y dominio autorizado en Resend, HMAC/fail-closed/rate-limit en el borde,
   reactivar la 2FA en producción y decidir si se extiende a otros roles, adaptación mobile del

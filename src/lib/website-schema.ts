@@ -55,6 +55,7 @@ const objectSchema = z
     url: imageUrl.optional(),
     alt: z.string().max(500).optional(),
     images: z.array(carouselImageSchema).min(1).max(12).optional(),
+    carouselStyle: z.enum(["fade", "slide", "thumbnails"]).optional(),
     shape: z.enum(["rect", "ellipse", "line"]).optional(),
     fill: cssValue.optional(),
     stroke: cssValue.optional(),

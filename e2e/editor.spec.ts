@@ -84,6 +84,24 @@ test.describe("editor del sitio", () => {
     await page.getByRole("button", { name: "+ Agregar foto" }).click();
     await expect(page.getByText("Carrusel · 4 fotos", { exact: true })).toBeVisible();
 
+    // La pestaña de vista previa se abre sin guardar y recibe el borrador en vivo.
+    await page.getByLabel("Estilo del carrusel").selectOption("slide");
+    const previewPromise = page.waitForEvent("popup");
+    await page.getByRole("button", { name: "Vista previa" }).click();
+    const preview = await previewPromise;
+    await expect(preview.getByText("En vivo", { exact: true })).toBeVisible();
+    await expect(preview.getByText(QA_TEXT, { exact: true })).toBeVisible();
+    await expect(preview.locator('[data-carousel-variant="slide"]')).toBeVisible();
+
+    // Los cambios posteriores también viajan al preview sin guardar.
+    await page.getByLabel("Estilo del carrusel").selectOption("fade");
+    await expect(preview.locator('[data-carousel-variant="fade"]')).toBeVisible();
+    await page.getByLabel("Estilo del carrusel").selectOption("thumbnails");
+    await expect(preview.locator('[data-carousel-variant="thumbnails"]')).toBeVisible();
+    await page.getByLabel("Estilo del carrusel").selectOption("slide");
+    await expect(preview.locator('[data-carousel-variant="slide"]')).toBeVisible();
+    await preview.close();
+
     // Guardar y publicar exactamente lo que se ve en el editor.
     await page.getByRole("button", { name: "Guardar borrador" }).click();
     await expect(page.getByText("Borrador guardado.")).toBeVisible();
@@ -97,6 +115,8 @@ test.describe("editor del sitio", () => {
     // El render público usa la versión publicada del lienzo.
     await page.goto("/h/demo-giraldilla");
     await expect(page.getByText(QA_TEXT, { exact: true })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Galería de fotos" })).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: "Galería de fotos" }),
+    ).toHaveAttribute("data-carousel-variant", "slide");
   });
 });

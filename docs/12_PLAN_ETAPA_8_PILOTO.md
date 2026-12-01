@@ -105,8 +105,11 @@ Impacto registrado:
   contacto y pie), sin cambiar el esquema del lienzo (D-081).
 - **8.29:** se agrega un **carrusel opcional** (1–12 fotos, flechas y puntos, sin autoplay) y se
   confirma que los **GIF animados** se admiten como imágenes (D-082).
+- **8.30:** el editor suma **vista previa en pestaña nueva** con actualización en vivo del borrador,
+  sin guardar ni publicar, y el carrusel gana los estilos **Fundido**, **Deslizamiento** y
+  **Miniaturas** (D-083).
 
-Verificación local: `tsc`, lint, build, **36 archivos / 230 pruebas** (106 unitarias + 124 de base)
+Verificación local: `tsc`, lint, build, **36 archivos / 231 pruebas** (107 unitarias + 124 de base)
 y E2E **6/6**. Sin despliegue ni verificación en la plataforma de hosting.
 
 ### 4.2 Tareas de producción (no ejecutadas)
