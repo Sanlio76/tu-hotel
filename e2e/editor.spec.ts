@@ -119,4 +119,42 @@ test.describe("editor del sitio", () => {
       page.getByRole("region", { name: "Galería de fotos" }),
     ).toHaveAttribute("data-carousel-variant", "slide");
   });
+
+  test("el asistente local propone una mejora y se deshace", async ({ page }) => {
+    await login(page, DEMO.contenido.email, DEMO.contenido.password);
+
+    await page.getByRole("link", { name: "Sitio web" }).click();
+    await page.waitForURL(/\/website$/);
+    await expect(page.getByText("Editor del sitio")).toBeVisible();
+
+    const { box } = await canvasBox(page);
+    await page.getByRole("button", { name: "T Texto" }).click();
+    await page.mouse.click(box.x + 40, box.y + 380);
+
+    const inlineEditor = page.getByTestId("canvas-area").locator("textarea");
+    await expect(inlineEditor).toBeVisible();
+    await inlineEditor.fill("  nuestras   habitaciones , con vista  ");
+    await page.keyboard.press("Tab");
+
+    await page.getByRole("button", { name: /Asistente IA/ }).click();
+    await expect(page.getByText("Asistente local · sin conexión")).toBeVisible();
+
+    await page.getByRole("button", { name: "Mejorar redacción" }).click();
+    const propuesta = page.getByRole("region", { name: "Propuesta del asistente" });
+    await expect(propuesta).toBeVisible();
+    await expect(propuesta.getByText("Nuestras habitaciones, con vista.")).toBeVisible();
+
+    await propuesta.getByRole("button", { name: "Aplicar propuesta" }).click();
+    await expect(page.getByText(/Propuesta del asistente aplicada/)).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "T Nuestras habitaciones, con vista.", exact: true }),
+    ).toBeVisible();
+
+    // La propuesta entra al historial como un solo paso.
+    await page.keyboard.press("Control+z");
+    await expect(
+      page.getByRole("button", { name: "T Nuestras habitaciones, con vista.", exact: true }),
+    ).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /T nuestras\s+habitaciones/ })).toBeVisible();
+  });
 });

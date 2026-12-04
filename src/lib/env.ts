@@ -46,3 +46,37 @@ export const appEnv = (process.env.APP_ENV ?? "development") as
   | "development"
   | "staging"
   | "production";
+
+export type AiProvider = "mock" | "none";
+
+/**
+ * Interruptor del asistente del sitio.
+ *
+ * - `AI_ENABLED=true` lo enciende y `false` lo apaga en cualquier entorno.
+ * - Sin definir: activo en desarrollo y en staging, apagado en la build de
+ *   producción. Así un despliegue real no expone el panel sin decisión previa.
+ */
+export function aiEnabled(): boolean {
+  const flag = process.env.AI_ENABLED?.trim().toLowerCase();
+  if (flag === "true") return true;
+  if (flag === "false") return false;
+
+  if (process.env.NODE_ENV !== "production") return true;
+  return (process.env.APP_ENV ?? "development") === "staging";
+}
+
+/**
+ * Proveedor del asistente. Hoy solo existe `mock`: determinista, local y sin
+ * red. Cualquier otro valor queda deshabilitado hasta integrarlo con
+ * autorización, clave del lado servidor, límites y auditoría.
+ */
+export function aiProvider(): AiProvider {
+  const provider = process.env.AI_PROVIDER?.trim().toLowerCase();
+  if (!provider || provider === "mock") return "mock";
+  return "none";
+}
+
+/** El panel se muestra solo si hay interruptor y proveedor disponibles. */
+export function aiAssistantReady(): boolean {
+  return aiEnabled() && aiProvider() !== "none";
+}

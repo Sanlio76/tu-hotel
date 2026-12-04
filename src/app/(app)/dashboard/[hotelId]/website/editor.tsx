@@ -12,6 +12,7 @@ import type { CanvasObject, CarouselImage, CarouselStyle, WebsiteContent } from 
 import { previewChannelName, type PreviewMessage } from "@/lib/site-preview";
 
 import { saveAndPublish, saveDraft, setSitePublished } from "./actions";
+import { AssistantPanel } from "./assistant-panel";
 import { CanvasEditor } from "./canvas-editor";
 
 const inputClass =
@@ -293,11 +294,14 @@ export function WebsiteEditor({
   initialDraft,
   sitePublished: initialSitePublished,
   hasChanges: initialHasChanges,
+  aiEnabled = false,
 }: {
   hotelId: string;
   initialDraft: WebsiteContent;
   sitePublished: boolean;
   hasChanges: boolean;
+  /** Muestra la pestaña del asistente local (AI_ENABLED + AI_PROVIDER=mock). */
+  aiEnabled?: boolean;
 }) {
   const [draft, setDraft] = useState<WebsiteContent>(initialDraft);
   const [sitePublished, setSitePublishedState] = useState(initialSitePublished);
@@ -308,6 +312,7 @@ export function WebsiteEditor({
   /** Referencia elegida a mano para alinear; si no sigue en la selección se usa el último seleccionado. */
   const [referenceId, setReferenceId] = useState<string | null>(null);
   const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
 
   const selected = selectedIds.length === 1 ? draft.canvas.objects.find((o) => o.id === selectedIds[0]) ?? null : null;
   const multiSelected = selectedIds.length > 1;
@@ -1059,13 +1064,53 @@ export function WebsiteEditor({
           />
         </div>
 
-        {/* Propiedades (derecha) */}
+        {/* Propiedades / asistente (derecha) */}
         <aside className="flex w-72 shrink-0 flex-col overflow-y-auto border-l border-stone-200">
-          <p className="sticky top-0 border-b border-stone-200 bg-white px-3 py-2 text-[11px] font-semibold uppercase text-stone-400">
-            Propiedades
-          </p>
+          <div className="sticky top-0 z-10 flex items-center gap-1 border-b border-stone-200 bg-white px-2 py-1.5">
+            <button
+              type="button"
+              onClick={() => setAssistantOpen(false)}
+              aria-pressed={!assistantOpen}
+              className={`flex-1 rounded px-2 py-1 text-[11px] font-semibold uppercase ${
+                assistantOpen
+                  ? "text-stone-400 hover:bg-stone-50"
+                  : "bg-stone-100 text-stone-700"
+              }`}
+            >
+              Propiedades
+            </button>
+            {aiEnabled && (
+              <button
+                type="button"
+                onClick={() => setAssistantOpen(true)}
+                aria-pressed={assistantOpen}
+                title="Asistente local de contenido y diseño"
+                className={`flex-1 rounded px-2 py-1 text-[11px] font-semibold uppercase ${
+                  assistantOpen
+                    ? "bg-brand-800 text-white"
+                    : "text-stone-400 hover:bg-stone-50"
+                }`}
+              >
+                ✨ Asistente IA
+              </button>
+            )}
+          </div>
 
-          {multiSelected ? (
+          {assistantOpen && aiEnabled ? (
+            <AssistantPanel
+              content={draft}
+              selected={selected}
+              onApply={(next) => {
+                applyDraft(next, false);
+                setMessage(
+                  "Propuesta del asistente aplicada. Deshacela con Ctrl+Z si no te convence.",
+                );
+              }}
+            />
+          ) : null}
+
+          {!assistantOpen &&
+            (multiSelected ? (
             <div className="space-y-4 p-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-stone-700">
@@ -1580,7 +1625,7 @@ export function WebsiteEditor({
                 </button>
               </section>
             </div>
-          )}
+          ))}
 
           {message && (
             <p className="mt-auto border-t border-stone-200 px-3 py-2 text-[11px] text-stone-600">{message}</p>

@@ -2958,3 +2958,35 @@ carrusel son opcionales y compatibles con datos existentes.
 
 **Pendiente:** revisar la adaptación mobile del lienzo (hoy escala proporcionalmente). Las tareas de
 producción, pilotos reales, cobros, envíos y servicios externos siguen bloqueadas por D-055.
+
+---
+
+## 2026-12-01 · Asistente de contenido y diseño local (8.31)
+
+**Pedido del responsable:** "Mock local completo" sobre la propuesta de un asistente IA estilo Adobe,
+empezando por contenido y diseño (no por edición generativa de imágenes).
+
+**Hecho comprobado:**
+
+- `src/lib/site-assistant.ts` concentra un motor **determinista** y puro: recibe el borrador y una
+  acción, y devuelve una propuesta con el contenido completo ya modificado, sin tocar el original.
+  Seis acciones de texto (mejorar redacción, acortar, ampliar, tono cercano, título, llamado a la
+  acción) y cuatro de diseño (paleta, jerarquía tipográfica, márgenes parejos, contraste WCAG).
+- La pestaña **✨ Asistente IA** del editor muestra el texto seleccionado, agrupa las acciones y arma
+  una **propuesta revisable** con antes/después. Se aplica como un único paso de historial (Ctrl+Z) y
+  se invalida si el borrador cambió mientras estaba abierta. No guarda ni publica por su cuenta.
+- Sin red, sin API, sin claves y sin costos. `AI_ENABLED` / `AI_PROVIDER=mock` en `src/lib/env.ts`:
+  sin definir queda activo en desarrollo/staging y apagado en la build de producción; cualquier otro
+  proveedor deja el panel oculto hasta integrarlo con autorización.
+- `.env.example`, `README.md`, `DECISIONS.md` (D-084), `ASSUMPTIONS.md` (A-17), `docs/04`, `docs/12`,
+  `docs/14` y `docs/18` quedaron alineados.
+- Pruebas nuevas: `tests/unit/site-assistant.test.ts` (21) y `tests/unit/ai-flags.test.ts` (5).
+  E2E del editor: crea un texto, abre el asistente, mejora la redacción, aplica y deshace.
+- Verificación: `tsc`, lint, build, `npm test` **38 archivos / 257 pruebas** (133 unitarias + 124 de
+  base) y E2E **7/7**. Sin despliegue, publicación real ni cambios de infraestructura.
+
+**Decisión:** D-084. El asistente es una demostración local reversible; un proveedor real sigue
+bloqueado por autorización, presupuesto y credenciales.
+
+**Pendiente:** elegir proveedor y presupuesto para IA si se quiere integrar de verdad (primero en
+staging, con datos ficticios); el resto de tareas externas sigue bloqueado por D-055.

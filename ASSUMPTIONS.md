@@ -20,7 +20,8 @@ No son políticas aprobadas. Todos deben poder cambiarse por configuración, sin
 | A-13 | Cabecera de IP leída por la base de datos | `x-nf-client-connection-ip` (Netlify, D-060) | Antiabuso / RPC web | Configurar `app.trusted_ip_header` en otra plataforma; sin cabecera se mantiene fail-open. `env:check` solo avisa (D-078); la verificación en plataforma sigue pendiente |
 | A-14 | Requerimiento de 2FA | Desactivado en local/staging; TOTP disponible como opción (D-080) | Acceso al panel | Reactivar `MFA_ENFORCEMENT_ENABLED` en la tarea de producción; no cambia la UI de `/account/security` |
 | A-15 | Fotos de las plantillas web | Marcadores ficticios de `picsum.photos` (D-081) | Sitio público / demo | Reemplazar por imágenes propias y autorizadas antes de publicar; no hay fotos reales de hoteles |
-| A-16 | Carrusel del sitio | Manual, sin autoplay; 1–12 fotos; JPG/PNG/WebP/GIF admitidos (D-082) | Sitio público / editor | Cambiar cantidad, agregar autoplay o límites por configuración; no requiere migración |
+| A-16 | Carrusel del sitio | Manual, sin autoplay; 1-12 fotos; JPG/PNG/WebP/GIF admitidos (D-082) | Sitio público / editor | Cambiar cantidad, agregar autoplay o límites por configuración; no requiere migración |
+| A-17 | Asistente del sitio | Mock local determinista, sin proveedor externo ni red (D-084) | Editor de sitio | Integrar un proveedor real exige autorización, presupuesto, clave del lado servidor, límites, auditoría y kill switch; el mock se apaga con `AI_ENABLED=false` |
 
 ## Preguntas que pueden esperar (se cierran sobre la demo)
 

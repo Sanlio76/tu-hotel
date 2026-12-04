@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { requirePermission } from "@/lib/auth/session";
+import { aiAssistantReady } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import { getWebsiteDraft, getWebsitePublished } from "@/lib/website";
 
@@ -51,6 +52,7 @@ export default async function WebsitePage({
         initialDraft={draft}
         sitePublished={sitePublished}
         hasChanges={hasChanges}
+        aiEnabled={aiAssistantReady()}
       />
     </div>
   );

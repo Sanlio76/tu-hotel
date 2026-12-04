@@ -260,6 +260,11 @@ estado inicial. El estado vigente está en la sección 13.
   `BroadcastChannel` sin guardarlo ni publicarlo. El preview alterna escritorio/celular y comparte
   el render `SiteVisual` con el sitio público. El carrusel suma Fundido, Deslizamiento y Miniaturas;
   datos viejos caen en Fundido. Total vigente: **36 archivos / 231 pruebas** y E2E 6/6.
+
+**Asistente de contenido y diseño local (8.31 · D-084):** el editor suma una pestaña con seis
+acciones de texto y cuatro de diseño que generan una propuesta revisable, aplicable como un solo paso
+de deshacer. Es determinista y local (sin red, API ni claves), detrás de `AI_ENABLED` y
+`AI_PROVIDER=mock`. Total vigente: **38 archivos / 257 pruebas** y E2E 7/7.
 - **Pendiente fuera de la auditoría local:** verificar `TRUSTED_IP_HEADER` en la plataforma al
   desplegar, remitente y dominio autorizado en Resend, HMAC/fail-closed/rate-limit en el borde,
   reactivar la 2FA en producción y decidir si se extiende a otros roles, adaptación mobile del

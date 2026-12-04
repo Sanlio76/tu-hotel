@@ -21,9 +21,10 @@ conectar integraciones externas, usar datos reales de huéspedes ni contratar se
 | Secretos versionados | Revisión 8.0 sin credenciales reales; 8.24 no agrega secretos ni datos personales. |
 | Migraciones | 38 archivos (`0001`…`0038`). La última es `0038_report_range.sql`. |
 | `GET /api/health` | HTTP 200 · `ok:true` · `env:"staging"` · `supabaseConfigured:true` (verificado en 8.0; no se repitió el servidor en 8.24). |
-| `npm test` | **36 archivos / 231 pruebas**: 107 unitarias + 124 de base de datos. Incluye RLS, reglas, pagos, `publish_website_content`, plantillas de página completa, carrusel opcional y estilos de carrusel. |
+| `npm test` | **38 archivos / 257 pruebas**: 133 unitarias + 124 de base de datos. Incluye RLS, reglas, pagos, `publish_website_content`, plantillas de página completa, carrusel opcional, estilos de carrusel y el motor local del asistente. |
 | `npm run test:coverage` | Módulos puros del editor: **100%** sentencias, funciones y líneas; **95,12%** ramas. |
-| `npm run test:e2e` | **6/6**: 1 del editor (incluye preview, carrusel y estilo deslizamiento), 2 del panel y 3 del sitio público. Encadena `npm run build`; exige entorno y seed demo. |
+| `npm run test:e2e` | **7/7**: 2 del editor (preview/carrusel y asistente local), 2 del panel y 3 del sitio público. Encadena `npm run build`; exige entorno y seed demo. |
+| Asistente del sitio | Mock local determinista (`AI_ENABLED` + `AI_PROVIDER=mock`): propone y aplica con deshacer, sin red, claves ni costos. E2E verifica propuesta, aplicación y Ctrl+Z. |
 | Aviso por email | La solicitud web envía al primer email visible en el lienzo publicado (`website-contact.ts`). Sin email, no envía; la reserva sigue. Probado con el contenido demo y con el bloque legado ausente. |
 | Puerto E2E | Por defecto `3100`; se puede cambiar con `E2E_PORT`. No reutiliza un servidor viejo. |
 | PostgreSQL de pruebas | Efímero con puerto libre; `TEST_PG_PORT` permite fijarlo. Sin Docker. |

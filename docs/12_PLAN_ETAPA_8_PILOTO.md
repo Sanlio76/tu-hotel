@@ -109,8 +109,8 @@ Impacto registrado:
   sin guardar ni publicar, y el carrusel gana los estilos **Fundido**, **Deslizamiento** y
   **Miniaturas** (D-083).
 
-Verificación local: `tsc`, lint, build, **36 archivos / 231 pruebas** (107 unitarias + 124 de base)
-y E2E **6/6**. Sin despliegue ni verificación en la plataforma de hosting.
+Verificación local: `tsc`, lint, build, **38 archivos / 257 pruebas** (133 unitarias + 124 de base)
+y E2E **7/7**. Sin despliegue ni verificación en la plataforma de hosting.
 
 ### 4.2 Tareas de producción (no ejecutadas)
 

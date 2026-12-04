@@ -25,7 +25,9 @@ La Etapa 8 se trabajó **solo en local y con datos ficticios** (D-055, D-061). I
 de la auditoría 8.16: RPCs endurecidas, 2FA disponible como opción (requerimiento desactivado en local, D-080) y rango máximo de
 366 días en reportes (D-072…D-074), y el avance P1: base de pruebas reproducible, cobertura/E2E
 del editor, registro del alcance del lienzo, aviso por email desde el lienzo, plantillas de página
-completa y carrusel opcional (D-075…D-082). No se publicó, desplegó, contrató ni conectó ningún
+completa, carrusel opcional, vista previa en pestaña y estilos de carrusel (D-075…D-083). El editor
+suma además un **asistente de contenido y diseño local** (D-084): propone cambios revisables y
+reversibles sin usar red, API, claves ni costos. No se publicó, desplegó, contrató ni conectó ningún
 servicio.
 
 La Fundación incluye: esquema multi-hotel con RLS, autenticación, roles y permisos como datos,
@@ -41,11 +43,11 @@ trazabilidad. Ver `docs/05_PLAN_ETAPA_2_RESERVAS.md`.
 
 ```powershell
 npm install
-npm test          # 231 pruebas: 107 unitarias + 124 de base de datos (RLS, reglas, pagos…)
+npm test          # 257 pruebas: 133 unitarias + 124 de base de datos (RLS, reglas, pagos…)
 npm run test:coverage  # cobertura de los módulos puros del editor
 npm run dev       # http://localhost:3000
 npm run build
-npm run test:e2e  # 6 E2E contra la build local (requiere staging y seed demo)
+npm run test:e2e  # 7 E2E contra la build local (requiere staging y seed demo)
 ```
 
 La aplicación arranca sin base de datos y muestra un aviso de configuración.

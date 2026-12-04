@@ -31,5 +31,7 @@ export default defineConfig({
     // No reutilizar un servidor viejo: la corrida debe usar la build recién hecha.
     reuseExistingServer: false,
     timeout: 60_000,
+    // El asistente local debe estar disponible aunque el entorno no lo defina.
+    env: { AI_ENABLED: "true", AI_PROVIDER: "mock" },
   },
 });
