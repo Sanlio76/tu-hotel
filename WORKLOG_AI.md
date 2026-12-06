@@ -2990,3 +2990,37 @@ bloqueado por autorización, presupuesto y credenciales.
 
 **Pendiente:** elegir proveedor y presupuesto para IA si se quiere integrar de verdad (primero en
 staging, con datos ficticios); el resto de tareas externas sigue bloqueado por D-055.
+
+---
+
+## 2026-12-06 · IA real en staging con OpenAI (8.32)
+
+**Pedido del responsable:** retomar la IA real en staging, con proveedor **OpenAI** y **sin clave por
+ahora** (implementar y probar sin llamadas reales ni gasto).
+
+**Hecho comprobado:**
+
+- `src/lib/ai/text-provider.ts`: adaptador server-side para OpenAI (`/chat/completions`) con modelo
+  configurable, timeout, límite de entrada (1.500) y salida (2.000 caracteres), validación Zod de la
+  respuesta y limpieza de comillas/cercas. Traduce fallas a códigos estables (`unconfigured`,
+  `unauthorized`, `rate_limit`, `timeout`, `upstream`, `invalid_response`).
+- `POST /api/assist`: exige sesión y permiso `website.edit`, valida el pedido, aplica un límite en
+  memoria de **20 pedidos cada 5 minutos por usuario/hotel** y llama al proveedor solo si hay clave.
+  No guarda el texto ni el borrador; registra únicamente acción, modelo, caracteres y duración.
+- El panel del editor usa IA real para las **acciones de texto** cuando `AI_PROVIDER=openai` y hay
+  `AI_API_KEY`; el **diseño** sigue calculándose localmente. Ante falta de clave, error o timeout,
+  cae al motor local y lo avisa. La propuesta se sigue aplicando como un solo paso de deshacer.
+- Flags nuevos en `src/lib/env.ts`: `AI_PROVIDER=mock|openai`, `AI_API_KEY` (solo servidor),
+  `AI_MODEL` (por defecto `gpt-4.1-mini`), `AI_TIMEOUT_MS` (1–30 s) y `AI_BASE_URL` opcional para
+  gateways compatibles. `aiAssistantMode()` decide la etiqueta “IA real” o “Asistente local”.
+- Pruebas nuevas: `tests/unit/ai-provider.test.ts` (8, con `fetch` simulado, sin red) y
+  `tests/unit/ai-rate-limit.test.ts` (2); `tests/unit/ai-flags.test.ts` ampliado a 7.
+- Verificación: `tsc`, lint, build, `npm test` **40 archivos / 269 pruebas** (145 unitarias + 124 de
+  base) y E2E **7/7**. Sin clave cargada, sin llamadas reales y sin gasto.
+
+**Decisión:** D-085. La IA real queda detrás de flags, con fallback local; el límite en memoria, el
+presupuesto y la auditoría de costo son requisitos antes de producción.
+
+**Pendiente:** cargar una clave de staging (fuera del repo) y hacer una prueba real mínima con datos
+ficticios cuando el responsable lo autorice. Reemplazar el límite en memoria por un almacén
+compartido antes de producción. El resto de tareas externas sigue bloqueado por D-055.

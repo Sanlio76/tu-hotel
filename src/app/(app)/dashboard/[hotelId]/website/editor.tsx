@@ -295,13 +295,16 @@ export function WebsiteEditor({
   sitePublished: initialSitePublished,
   hasChanges: initialHasChanges,
   aiEnabled = false,
+  aiMode = "mock",
 }: {
   hotelId: string;
   initialDraft: WebsiteContent;
   sitePublished: boolean;
   hasChanges: boolean;
-  /** Muestra la pestaña del asistente local (AI_ENABLED + AI_PROVIDER=mock). */
+  /** Muestra la pestaña del asistente (AI_ENABLED). */
   aiEnabled?: boolean;
+  /** `openai` si hay proveedor real configurado; `mock` usa solo el motor local. */
+  aiMode?: "mock" | "openai";
 }) {
   const [draft, setDraft] = useState<WebsiteContent>(initialDraft);
   const [sitePublished, setSitePublishedState] = useState(initialSitePublished);
@@ -1084,7 +1087,7 @@ export function WebsiteEditor({
                 type="button"
                 onClick={() => setAssistantOpen(true)}
                 aria-pressed={assistantOpen}
-                title="Asistente local de contenido y diseño"
+                title="Asistente de contenido y diseño"
                 className={`flex-1 rounded px-2 py-1 text-[11px] font-semibold uppercase ${
                   assistantOpen
                     ? "bg-brand-800 text-white"
@@ -1098,8 +1101,10 @@ export function WebsiteEditor({
 
           {assistantOpen && aiEnabled ? (
             <AssistantPanel
+              hotelId={hotelId}
               content={draft}
               selected={selected}
+              aiMode={aiMode}
               onApply={(next) => {
                 applyDraft(next, false);
                 setMessage(

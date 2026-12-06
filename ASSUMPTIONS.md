@@ -21,7 +21,8 @@ No son políticas aprobadas. Todos deben poder cambiarse por configuración, sin
 | A-14 | Requerimiento de 2FA | Desactivado en local/staging; TOTP disponible como opción (D-080) | Acceso al panel | Reactivar `MFA_ENFORCEMENT_ENABLED` en la tarea de producción; no cambia la UI de `/account/security` |
 | A-15 | Fotos de las plantillas web | Marcadores ficticios de `picsum.photos` (D-081) | Sitio público / demo | Reemplazar por imágenes propias y autorizadas antes de publicar; no hay fotos reales de hoteles |
 | A-16 | Carrusel del sitio | Manual, sin autoplay; 1-12 fotos; JPG/PNG/WebP/GIF admitidos (D-082) | Sitio público / editor | Cambiar cantidad, agregar autoplay o límites por configuración; no requiere migración |
-| A-17 | Asistente del sitio | Mock local determinista, sin proveedor externo ni red (D-084) | Editor de sitio | Integrar un proveedor real exige autorización, presupuesto, clave del lado servidor, límites, auditoría y kill switch; el mock se apaga con `AI_ENABLED=false` |
+| A-17 | Asistente del sitio | Mock local determinista por defecto; OpenAI opcional con clave en servidor (D-084, D-085) | Editor de sitio | Sin `AI_API_KEY` el editor sigue con el motor local; con clave, el texto viaja al proveedor. Se apaga con `AI_ENABLED=false` |
+| A-18 | Modelo y costo de IA real | `gpt-4.1-mini`, timeout 12 s, 20 pedidos cada 5 min por usuario/hotel; sin presupuesto definido | Editor de sitio | Cambia `AI_MODEL`, `AI_TIMEOUT_MS` y el límite; antes de producción hacen falta presupuesto, auditoría de costo y límite compartido. No hay clave cargada ni llamadas reales |
 
 ## Preguntas que pueden esperar (se cierran sobre la demo)
 

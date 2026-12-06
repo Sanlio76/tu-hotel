@@ -111,11 +111,13 @@ Solo para administrador de plataforma:
    la subida de archivo y el alta/baja de fotos (1–12). La navegación es manual, sin autoplay.
 9. Las imágenes se suben desde el editor; se validan por MIME, extensión y bytes mágicos. Se admiten
    JPG, PNG, WebP y GIF animado (máximo 5 MB por archivo).
-10. **Asistente IA (demostración local):** la pestaña derecha **✨ Asistente IA** ofrece acciones de
+10. **Asistente IA:** la pestaña derecha **✨ Asistente IA** ofrece acciones de
     redacción sobre el texto seleccionado (mejorar, acortar, ampliar, tono cercano, título, llamado a
     la acción) y de diseño (paleta, jerarquía, márgenes, contraste). Genera una **propuesta** que se
-    revisa antes de aplicar; al aplicarla entra al historial como un paso (Ctrl+Z la deshace). No usa
-    internet, claves ni costos, y se puede apagar con `AI_ENABLED=false`.
+    revisa antes de aplicar; al aplicarla entra al historial como un paso (Ctrl+Z la deshace). Si el
+    entorno tiene IA real configurada (`AI_PROVIDER=openai` + `AI_API_KEY`), las acciones de texto se
+    redactan con IA; si no hay clave o el proveedor falla, se usa el motor local y se avisa. Las
+    acciones de diseño se calculan siempre en el navegador. Se puede apagar con `AI_ENABLED=false`.
 
 ## 6. Reportes (`/reports`)
 

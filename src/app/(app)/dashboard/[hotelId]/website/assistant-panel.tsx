@@ -5,46 +5,128 @@ import { useState } from "react";
 import {
   DESIGN_ASSIST_ACTIONS,
   TEXT_ASSIST_ACTIONS,
+  buildTextProposal,
   proposeAssist,
   type AssistantProposal,
   type AssistantRequest,
 } from "@/lib/site-assistant";
+import type { AiMode } from "@/lib/env";
 import type { CanvasObject, WebsiteContent } from "@/lib/website";
 
 /**
- * Panel del asistente del sitio (versión local).
+ * Panel del asistente del sitio.
  *
- * No guarda ni publica por su cuenta: arma una propuesta y se la entrega al
- * editor, que la aplica como un único paso de historial (deshacer con Ctrl+Z).
- * Todo el cálculo ocurre en el navegador y no hay llamadas externas.
+ * Las acciones de texto usan el proveedor real cuando está configurado
+ * (`AI_PROVIDER=openai` + `AI_API_KEY`) y caen al motor local si falla. Las de
+ * diseño se calculan siempre en el navegador. No guarda ni publica por su
+ * cuenta: entrega una propuesta al editor, que la aplica como un único paso de
+ * historial (deshacer con Ctrl+Z).
  */
 export function AssistantPanel({
+  hotelId,
   content,
   selected,
+  aiMode,
   onApply,
 }: {
+  hotelId: string;
   content: WebsiteContent;
   selected: CanvasObject | null;
+  aiMode: AiMode;
   onApply: (next: WebsiteContent) => void;
 }) {
   const [proposal, setProposal] = useState<AssistantProposal | null>(null);
   const [snapshot, setSnapshot] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
 
   const textObject = selected?.type === "text" ? selected : null;
   const stale = proposal !== null && snapshot !== null && snapshot !== JSON.stringify(content);
 
-  function propose(request: AssistantRequest) {
-    const result = proposeAssist(content, request);
+  function proposeLocal(
+    base: WebsiteContent,
+    request: AssistantRequest,
+    note = "",
+  ) {
+    const result = proposeAssist(base, request);
     if (!result.ok) {
       setProposal(null);
       setSnapshot(null);
-      setNotice(result.error);
+      setNotice(note ? `${result.error} ${note}` : result.error);
       return;
     }
     setProposal(result.proposal);
-    setSnapshot(JSON.stringify(content));
-    setNotice("");
+    setSnapshot(JSON.stringify(base));
+    setNotice(note);
+  }
+
+  async function propose(request: AssistantRequest) {
+    if (busy) return;
+    const base = content;
+
+    if (request.kind === "text" && aiMode === "openai") {
+      const target = base.canvas.objects.find((object) => object.id === request.objectId);
+      const canSend =
+        target?.type === "text" && !target.locked && (target.text ?? "").trim().length > 0;
+
+      if (!canSend) {
+        proposeLocal(base, request);
+        return;
+      }
+
+      setBusy(true);
+      setProposal(null);
+      setSnapshot(null);
+      setNotice("");
+
+      try {
+        const response = await fetch("/api/assist", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            hotelId,
+            action: request.action,
+            text: target.text ?? "",
+          }),
+        });
+        const data = (await response.json().catch(() => null)) as {
+          ok?: boolean;
+          text?: string;
+          error?: string;
+        } | null;
+
+        if (response.ok && data?.ok && typeof data.text === "string") {
+          const result = buildTextProposal(base, request.objectId, request.action, data.text, {
+            summary: "Redactado con IA. Revisalo antes de aplicar.",
+          });
+          if (result.ok) {
+            setProposal(result.proposal);
+            setSnapshot(JSON.stringify(base));
+            setNotice("");
+          } else {
+            setNotice(result.error);
+          }
+          return;
+        }
+
+        proposeLocal(
+          base,
+          request,
+          "La IA real no respondió. Se usó el motor local.",
+        );
+      } catch {
+        proposeLocal(
+          base,
+          request,
+          "No se pudo conectar con la IA real. Se usó el motor local.",
+        );
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
+    proposeLocal(base, request);
   }
 
   function apply() {
@@ -65,11 +147,12 @@ export function AssistantPanel({
     <div className="space-y-4 p-3">
       <div className="rounded-lg border border-stone-200 bg-stone-50 p-2.5">
         <p className="text-[11px] font-semibold text-stone-700">
-          Asistente local · sin conexión
+          {aiMode === "openai" ? "IA real · OpenAI" : "Asistente local · sin conexión"}
         </p>
         <p className="mt-1 text-[11px] leading-relaxed text-stone-500">
-          Reglas deterministas sobre el borrador: no usa API, claves ni costos. Siempre
-          podés revisar la propuesta antes de aplicarla y deshacerla después.
+          {aiMode === "openai"
+            ? "Los textos se redactan con IA y el diseño se calcula en el navegador. Revisá la propuesta antes de aplicarla; si la IA falla, se usa el motor local."
+            : "Reglas deterministas sobre el borrador: no usa API, claves ni costos. Siempre podés revisar la propuesta antes de aplicarla y deshacerla después."}
         </p>
       </div>
 
@@ -90,12 +173,11 @@ export function AssistantPanel({
             <button
               key={action.value}
               type="button"
-              disabled={!textObject}
+              disabled={!textObject || busy}
               title={action.hint}
-              onClick={() =>
-                textObject &&
-                propose({ kind: "text", action: action.value, objectId: textObject.id })
-              }
+              onClick={() => {
+                if (textObject) void propose({ kind: "text", action: action.value, objectId: textObject.id });
+              }}
               className="rounded border border-stone-300 px-2 py-1 text-left text-[11px] leading-snug hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {action.label}
@@ -111,15 +193,24 @@ export function AssistantPanel({
             <button
               key={action.value}
               type="button"
+              disabled={busy}
               title={action.hint}
-              onClick={() => propose({ kind: "design", action: action.value })}
-              className="rounded border border-stone-300 px-2 py-1 text-left text-[11px] leading-snug hover:bg-stone-100"
+              onClick={() => {
+                void propose({ kind: "design", action: action.value });
+              }}
+              className="rounded border border-stone-300 px-2 py-1 text-left text-[11px] leading-snug hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {action.label}
             </button>
           ))}
         </div>
       </section>
+
+      {busy && (
+        <p role="status" className="rounded border border-stone-200 bg-white px-2 py-1.5 text-[11px] text-stone-600">
+          Redactando con IA…
+        </p>
+      )}
 
       {proposal && (
         <section

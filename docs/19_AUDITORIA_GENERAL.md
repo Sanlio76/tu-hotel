@@ -264,7 +264,12 @@ estado inicial. El estado vigente está en la sección 13.
 **Asistente de contenido y diseño local (8.31 · D-084):** el editor suma una pestaña con seis
 acciones de texto y cuatro de diseño que generan una propuesta revisable, aplicable como un solo paso
 de deshacer. Es determinista y local (sin red, API ni claves), detrás de `AI_ENABLED` y
-`AI_PROVIDER=mock`. Total vigente: **38 archivos / 257 pruebas** y E2E 7/7.
+`AI_PROVIDER=mock`.
+
+**IA real en staging (8.32 · D-085):** con `AI_PROVIDER=openai` y `AI_API_KEY` en el servidor, las
+acciones de texto pasan por `POST /api/assist` (sesión + `website.edit`, Zod, límite en memoria y sin
+log del texto); sin clave o ante error cae al motor local. El diseño sigue local. No se cargó clave
+ni se hicieron llamadas reales. Total vigente: **40 archivos / 269 pruebas** y E2E 7/7.
 - **Pendiente fuera de la auditoría local:** verificar `TRUSTED_IP_HEADER` en la plataforma al
   desplegar, remitente y dominio autorizado en Resend, HMAC/fail-closed/rate-limit en el borde,
   reactivar la 2FA en producción y decidir si se extiende a otros roles, adaptación mobile del

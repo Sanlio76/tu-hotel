@@ -1,6 +1,6 @@
 # Checklist local — Etapa 8 (piloto y producción)
 
-Fecha: **30/11/2026** · Estado: **Etapa 8 local cerrada (D-061)**; P0 y P1 de la auditoría 8.16
+Fecha: **06/12/2026** · Estado: **Etapa 8 local cerrada (D-061)**; P0 y P1 de la auditoría 8.16
 cerrados en local. El piloto y la producción **siguen sin autorización**.
 
 ## Alcance autorizado
@@ -21,14 +21,15 @@ conectar integraciones externas, usar datos reales de huéspedes ni contratar se
 | Secretos versionados | Revisión 8.0 sin credenciales reales; 8.24 no agrega secretos ni datos personales. |
 | Migraciones | 38 archivos (`0001`…`0038`). La última es `0038_report_range.sql`. |
 | `GET /api/health` | HTTP 200 · `ok:true` · `env:"staging"` · `supabaseConfigured:true` (verificado en 8.0; no se repitió el servidor en 8.24). |
-| `npm test` | **38 archivos / 257 pruebas**: 133 unitarias + 124 de base de datos. Incluye RLS, reglas, pagos, `publish_website_content`, plantillas de página completa, carrusel opcional, estilos de carrusel y el motor local del asistente. |
+| `npm test` | **40 archivos / 269 pruebas**: 145 unitarias + 124 de base de datos. Incluye RLS, reglas, pagos, `publish_website_content`, plantillas de página completa, carrusel, estilos, motor local del asistente y adaptador OpenAI del asistente con `fetch` simulado. |
 | `npm run test:coverage` | Módulos puros del editor: **100%** sentencias, funciones y líneas; **95,12%** ramas. |
 | `npm run test:e2e` | **7/7**: 2 del editor (preview/carrusel y asistente local), 2 del panel y 3 del sitio público. Encadena `npm run build`; exige entorno y seed demo. |
-| Asistente del sitio | Mock local determinista (`AI_ENABLED` + `AI_PROVIDER=mock`): propone y aplica con deshacer, sin red, claves ni costos. E2E verifica propuesta, aplicación y Ctrl+Z. |
+| Asistente del sitio | Motor local determinista (`AI_ENABLED` + `AI_PROVIDER=mock`) y **IA real opcional** con OpenAI (`AI_PROVIDER=openai` + `AI_API_KEY`): propone y aplica con deshacer. Sin clave o ante error cae al motor local. E2E verifica propuesta, aplicación y Ctrl+Z. |
+| IA real en staging | `POST /api/assist` exige `website.edit`, valida con Zod, limita a 20 pedidos cada 5 minutos y no registra el texto. Sin clave cargada, sin llamadas reales ni gasto (8.32, D-085). |
 | Aviso por email | La solicitud web envía al primer email visible en el lienzo publicado (`website-contact.ts`). Sin email, no envía; la reserva sigue. Probado con el contenido demo y con el bloque legado ausente. |
 | Puerto E2E | Por defecto `3100`; se puede cambiar con `E2E_PORT`. No reutiliza un servidor viejo. |
 | PostgreSQL de pruebas | Efímero con puerto libre; `TEST_PG_PORT` permite fijarlo. Sin Docker. |
-| `git status` | Limpio al cierre de 8.24, tras el commit local. Sin remoto ni push. |
+| `git status` | Limpio al cierre de 8.32, tras el commit local. Sin remoto ni push. |
 
 ## Cambio de alcance registrado (D-076)
 

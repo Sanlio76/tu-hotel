@@ -188,6 +188,7 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.33 | Carrusel opcional y GIF | P2 | Objeto de 1–12 fotos con flechas y puntos; GIF como imagen; validación y E2E | **Hecho y verificado** (8.29, D-082) |
 | E.34 | Vista previa en pestaña y estilos de carrusel | P2 | Abrir el borrador sin guardar; actualización en vivo; Fundido, Deslizamiento y Miniaturas | **Hecho y verificado** (8.30, D-083) |
 | E.35 | Asistente de contenido y diseño (mock local) | P2 | Propuesta revisable de texto y diseño; aplicar y deshacer; sin red, claves ni costos | **Hecho y verificado** (8.31, D-084) |
+| E.36 | IA real en staging (OpenAI) | P2 | Adaptador OpenAI server-side, ruta protegida, límite de pedidos y fallback local; sin clave cargada ni llamadas reales | **Hecho y verificado en local** (8.32, D-085); prueba real pendiente de clave y autorización |
 
 Correcciones del editor:
 
@@ -249,6 +250,8 @@ hotel (D-071), sin valor global pendiente. Ninguna decisión autoriza su ejecuci
 **Vista previa y estilos de carrusel (8.30 · D-083):** el botón **Vista previa** abre `/preview/[hotelId]` en otra pestaña; la ruta exige `website.edit` y recibe el borrador en vivo por `BroadcastChannel`, sin guardar ni publicar. El preview comparte `SiteVisual` con el sitio público y alterna escritorio/celular. El carrusel suma Fundido, Deslizamiento y Miniaturas; el esquema acepta los tres y el E2E verifica el preview y el estilo deslizamiento en el sitio publicado. `npm test` 36 archivos / 231 pruebas, `tsc`, lint, build y E2E 6/6 OK.
 
 **Asistente de contenido y diseño local (8.31 · D-084):** la pestaña **✨ Asistente IA** del editor ofrece seis acciones de texto y cuatro de diseño que arman una propuesta revisable y la aplican como un solo paso de deshacer. Todo el cálculo es determinista y local: sin API, claves ni costos; se controla con `AI_ENABLED`/`AI_PROVIDER=mock` y queda apagado en la build de producción si no se define. E2E nuevo propone, aplica y deshace una mejora; `npm test` 38 archivos / 257 pruebas, `tsc`, lint, build y E2E 7/7 OK.
+
+**IA real en staging (8.32 · D-085):** con `AI_PROVIDER=openai` y `AI_API_KEY` en el servidor, las acciones de texto del asistente pasan por `POST /api/assist` (sesión + `website.edit`, Zod, límite de 20 pedidos cada 5 minutos y sin log del texto); las de diseño siguen locales. Sin clave o ante error, el editor cae al motor local y lo avisa. No se cargó clave, no hubo llamadas reales ni gasto. Pruebas nuevas con `fetch` simulado y de límite; verificación al cierre de 8.32.
 
 Pendiente P-06 (pantalla de configuración de reglas de estadía) **resuelto el 21/11/2026**
 (migración `0033`, pantalla `/dashboard/[hotelId]/settings`). Pendiente P-07 (antiabuso por IP)

@@ -47,7 +47,14 @@ export const appEnv = (process.env.APP_ENV ?? "development") as
   | "staging"
   | "production";
 
-export type AiProvider = "mock" | "none";
+export type AiProvider = "mock" | "openai" | "none";
+
+/** Modo efectivo que ve el editor: proveedor real configurado o motor local. */
+export type AiMode = "mock" | "openai";
+
+const AI_DEFAULT_MODEL = "gpt-4.1-mini";
+const AI_DEFAULT_TIMEOUT_MS = 12_000;
+const AI_DEFAULT_BASE_URL = "https://api.openai.com/v1";
 
 /**
  * Interruptor del asistente del sitio.
@@ -66,17 +73,54 @@ export function aiEnabled(): boolean {
 }
 
 /**
- * Proveedor del asistente. Hoy solo existe `mock`: determinista, local y sin
- * red. Cualquier otro valor queda deshabilitado hasta integrarlo con
- * autorización, clave del lado servidor, límites y auditoría.
+ * Proveedor elegido. `mock` es el motor local determinista; `openai` es el
+ * adaptador real, que solo se usa si además hay `AI_API_KEY` del lado servidor.
+ * Cualquier otro valor queda deshabilitado para no adivinar configuraciones.
  */
 export function aiProvider(): AiProvider {
   const provider = process.env.AI_PROVIDER?.trim().toLowerCase();
   if (!provider || provider === "mock") return "mock";
+  if (provider === "openai") return "openai";
   return "none";
 }
 
-/** El panel se muestra solo si hay interruptor y proveedor disponibles. */
+/** Clave del proveedor real. Solo se lee en el servidor; nunca es pública. */
+export function aiApiKey(): string | null {
+  const key = process.env.AI_API_KEY?.trim();
+  return key && key.length > 0 ? key : null;
+}
+
+export function aiModel(): string {
+  return process.env.AI_MODEL?.trim() || AI_DEFAULT_MODEL;
+}
+
+/** Tiempo máximo por pedido al proveedor, acotado entre 1 y 30 segundos. */
+export function aiTimeoutMs(): number {
+  const raw = Number.parseInt(process.env.AI_TIMEOUT_MS ?? "", 10);
+  if (!Number.isFinite(raw)) return AI_DEFAULT_TIMEOUT_MS;
+  return Math.min(30_000, Math.max(1_000, raw));
+}
+
+/** URL base del proveedor; permite gateways compatibles con OpenAI. */
+export function aiBaseUrl(): string {
+  const raw = process.env.AI_BASE_URL?.trim();
+  return (raw || AI_DEFAULT_BASE_URL).replace(/\/+$/, "");
+}
+
+/** Hay proveedor real utilizable solo con clave configurada. */
+export function aiRealReady(): boolean {
+  return aiProvider() === "openai" && aiApiKey() !== null;
+}
+
+/**
+ * Modo que se informa a la interfaz. Sin clave, aunque `AI_PROVIDER=openai`,
+ * el editor sigue funcionando con el motor local y lo muestra con claridad.
+ */
+export function aiAssistantMode(): AiMode {
+  return aiRealReady() ? "openai" : "mock";
+}
+
+/** El panel se muestra si el interruptor está activo y el proveedor es válido. */
 export function aiAssistantReady(): boolean {
   return aiEnabled() && aiProvider() !== "none";
 }

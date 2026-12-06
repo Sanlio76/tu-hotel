@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { requirePermission } from "@/lib/auth/session";
-import { aiAssistantReady } from "@/lib/env";
+import { aiAssistantMode, aiAssistantReady } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import { getWebsiteDraft, getWebsitePublished } from "@/lib/website";
 
@@ -53,6 +53,7 @@ export default async function WebsitePage({
         sitePublished={sitePublished}
         hasChanges={hasChanges}
         aiEnabled={aiAssistantReady()}
+        aiMode={aiAssistantMode()}
       />
     </div>
   );

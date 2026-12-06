@@ -10,13 +10,16 @@ import type { CanvasObject, Theme, WebsiteContent } from "@/lib/website";
  * Este módulo es seguro para componentes cliente: solo importa tipos.
  */
 
-export type TextAssistAction =
-  | "polish"
-  | "shorten"
-  | "expand"
-  | "closer"
-  | "headline"
-  | "cta";
+export const TEXT_ASSIST_ACTION_VALUES = [
+  "polish",
+  "shorten",
+  "expand",
+  "closer",
+  "headline",
+  "cta",
+] as const;
+
+export type TextAssistAction = (typeof TEXT_ASSIST_ACTION_VALUES)[number];
 
 export type DesignAssistAction = "palette" | "hierarchy" | "margins" | "contrast";
 
@@ -594,6 +597,61 @@ function designPlan(
 }
 
 /**
+ * Arma una propuesta de texto a partir de un resultado ya calculado (motor
+ * local o proveedor real), validando el objeto y el contenido recibido.
+ * Función pura: no modifica el borrador original.
+ */
+export function buildTextProposal(
+  content: WebsiteContent,
+  objectId: string,
+  action: TextAssistAction,
+  after: string,
+  meta?: { title?: string; summary?: string },
+): AssistantResult {
+  const index = content.canvas.objects.findIndex((object) => object.id === objectId);
+  if (index === -1) {
+    return { ok: false, error: "El objeto seleccionado ya no existe en el borrador." };
+  }
+  const object = content.canvas.objects[index];
+  if (object.type !== "text") {
+    return { ok: false, error: "Esta acción necesita un objeto de texto seleccionado." };
+  }
+  if (object.locked) {
+    return { ok: false, error: "El texto está bloqueado. Desbloquealo para editarlo." };
+  }
+  const current = object.text ?? "";
+  if (current.trim().length === 0) {
+    return { ok: false, error: "El texto está vacío: escribí algo antes de usar el asistente." };
+  }
+  if (after.trim().length === 0) {
+    return { ok: false, error: "La propuesta quedó vacía. Probá de nuevo." };
+  }
+  if (after === current) {
+    return { ok: false, error: TEXT_COPY[action].noChange };
+  }
+
+  const next = clone(content);
+  next.canvas.objects[index] = { ...next.canvas.objects[index], text: after };
+
+  return {
+    ok: true,
+    proposal: {
+      action,
+      title: meta?.title ?? TEXT_COPY[action].title,
+      summary: meta?.summary ?? TEXT_COPY[action].summary,
+      changes: [
+        {
+          label: `Texto (${current.length} → ${after.length} caracteres)`,
+          before: current,
+          after,
+        },
+      ],
+      next,
+    },
+  };
+}
+
+/**
  * Arma una propuesta a partir del borrador actual. Función pura: no toca el
  * contenido recibido, no lee variables de entorno y no hace ninguna llamada.
  */
@@ -618,32 +676,13 @@ export function proposeAssist(
       return { ok: false, error: "El texto está vacío: escribí algo antes de usar el asistente." };
     }
     const after = transformText(current, request.action);
-    if (after === null || after === current) {
+    if (after === null) {
       return {
         ok: false,
         error: TEXT_COPY[request.action].noChange,
       };
     }
-
-    const next = clone(content);
-    next.canvas.objects[index] = { ...next.canvas.objects[index], text: after };
-
-    return {
-      ok: true,
-      proposal: {
-        action: request.action,
-        title: TEXT_COPY[request.action].title,
-        summary: TEXT_COPY[request.action].summary,
-        changes: [
-          {
-            label: `Texto (${current.length} → ${after.length} caracteres)`,
-            before: current,
-            after,
-          },
-        ],
-        next,
-      },
-    };
+    return buildTextProposal(content, request.objectId, request.action, after);
   }
 
   const plan = designPlan(content, request.action);
