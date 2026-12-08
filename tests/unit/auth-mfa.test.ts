@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   isAdminSession,
@@ -42,6 +42,10 @@ describe("isAdminSession", () => {
 });
 
 describe("mfaRequirement con el requerimiento desactivado", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("deja pasar a cualquier rol, incluso a un administrador sin factor", () => {
     expect(
       mfaRequirement(
@@ -59,6 +63,24 @@ describe("mfaRequirement con el requerimiento desactivado", () => {
 
   it("deja pasar también una sesión aal2", () => {
     expect(mfaRequirement(session(), state("aal2", "aal2"))).toBe("ok");
+  });
+
+  it("se activa por variable de entorno en producción", () => {
+    vi.stubEnv("MFA_ENFORCEMENT_ENABLED", "true");
+    expect(
+      mfaRequirement(
+        session({ hotels: [{ roleCode: "hotel_admin" }] }),
+        state("aal1", "aal1"),
+      ),
+    ).toBe("enroll");
+
+    vi.stubEnv("MFA_ENFORCEMENT_ENABLED", "false");
+    expect(
+      mfaRequirement(
+        session({ hotels: [{ roleCode: "hotel_admin" }] }),
+        state("aal1", "aal1"),
+      ),
+    ).toBe("ok");
   });
 });
 

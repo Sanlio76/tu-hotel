@@ -3,7 +3,7 @@ import Link from "next/link";
 import { requirePermission } from "@/lib/auth/session";
 import { can } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
-import { saveCategoryRules, saveHotelRules } from "./actions";
+import { saveCategoryRules, saveHotelBilling, saveHotelRules } from "./actions";
 
 export const instant = false;
 
@@ -22,6 +22,7 @@ type HotelSettings = {
   max_stay?: number | null;
   checkin_days?: number[] | null;
   checkout_days?: number[] | null;
+  monthly_fee_cents?: number | null;
 };
 
 type CategoryRules = {
@@ -98,6 +99,9 @@ export default async function SettingsPage({
   const hotelMax = settings.max_stay ?? null;
   const hotelCheckin = settings.checkin_days ?? null;
   const hotelCheckout = settings.checkout_days ?? null;
+  const monthlyFeeCents = settings.monthly_fee_cents ?? null;
+  const monthlyFee =
+    monthlyFeeCents === null ? "" : (monthlyFeeCents / 100).toFixed(2);
 
   const { data: categoriesData } = await supabase
     .from("room_categories")
@@ -119,11 +123,11 @@ export default async function SettingsPage({
           <span className="text-stone-700">{hotel.hotelName}</span>
         </p>
         <h1 className="text-2xl font-semibold tracking-tight">
-          Configuración · Reglas de estadía
+          Configuración · Reglas de estadía y facturación
         </h1>
         <p className="text-sm text-stone-600">
-          Definí la estadía mínima/máxima y los días de ingreso y salida. Si una
-          categoría deja un campo vacío, hereda el valor del hotel.
+          Definí la estadía mínima/máxima, los días de ingreso y salida, y la tarifa
+          mensual. Si una categoría deja un campo vacío, hereda el valor del hotel.
         </p>
       </header>
 
@@ -195,6 +199,41 @@ export default async function SettingsPage({
               className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
             >
               Guardar reglas del hotel
+            </button>
+          )}
+        </form>
+      </section>
+
+      <section className="rounded-xl border border-stone-200 bg-white p-5">
+        <h2 className="text-base font-medium">Facturación</h2>
+        <p className="mt-1 text-sm text-stone-600">
+          Tarifa mensual del servicio, en pesos argentinos. La define cada hotel; hoy
+          solo se guarda y no se cobra.
+        </p>
+        <form action={saveHotelBilling} className="mt-4 space-y-4">
+          <input type="hidden" name="hotelId" value={hotelId} />
+          <label className="block text-sm text-stone-700">
+            Tarifa mensual (ARS)
+            <div className="mt-1 flex items-center gap-2">
+              <input
+                type="number"
+                name="monthlyFee"
+                min={0}
+                step="0.01"
+                defaultValue={monthlyFee}
+                disabled={!canManage}
+                placeholder="Sin definir"
+                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
+              />
+              <span className="text-sm text-stone-500">/ mes</span>
+            </div>
+          </label>
+          {canManage && (
+            <button
+              type="submit"
+              className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+            >
+              Guardar tarifa
             </button>
           )}
         </form>

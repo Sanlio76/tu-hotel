@@ -189,6 +189,11 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.34 | Vista previa en pestaña y estilos de carrusel | P2 | Abrir el borrador sin guardar; actualización en vivo; Fundido, Deslizamiento y Miniaturas | **Hecho y verificado** (8.30, D-083) |
 | E.35 | Asistente de contenido y diseño (mock local) | P2 | Propuesta revisable de texto y diseño; aplicar y deshacer; sin red, claves ni costos | **Hecho y verificado** (8.31, D-084) |
 | E.36 | IA real en staging (OpenAI) | P2 | Adaptador OpenAI server-side, ruta protegida, límite de pedidos y fallback local; sin clave cargada ni llamadas reales | **Hecho y verificado en local** (8.32, D-085); prueba real pendiente de clave y autorización |
+| E.37 | Tarifa mensual por hotel | P2 | `set_hotel_billing` (settings.manage + auditoría) y sección Facturación en Configuración; centavos ARS | **Hecho y verificado** (8.33, D-088) |
+| E.38 | 2FA reactivable por configuración | P2 | `MFA_ENFORCEMENT_ENABLED` ahora se lee de entorno; en producción basta `=true` | **Hecho y verificado** (8.33) |
+| E.39 | Auditoría de costo de IA | P2 | Uso registrado en `audit_log` (`ai_assist`) sin el texto; límite compartido pendiente de producción | **Hecho y verificado** (8.33, D-089) |
+| E.40 | IP de confianza con HMAC + fail-closed | P2 | Firma HMAC-SHA256 opcional y `TRUSTED_IP_REQUIRED`; rate-limit en borde externo | **Hecho y verificado** (8.33, D-087) |
+| E.41 | Mobile del lienzo (columna) | P2 | Reacomodo en una columna <640 px, fuente mínima legible, orden por `y` | **Hecho y verificado** (8.33, D-086) |
 
 Correcciones del editor:
 
@@ -252,6 +257,8 @@ hotel (D-071), sin valor global pendiente. Ninguna decisión autoriza su ejecuci
 **Asistente de contenido y diseño local (8.31 · D-084):** la pestaña **✨ Asistente IA** del editor ofrece seis acciones de texto y cuatro de diseño que arman una propuesta revisable y la aplican como un solo paso de deshacer. Todo el cálculo es determinista y local: sin API, claves ni costos; se controla con `AI_ENABLED`/`AI_PROVIDER=mock` y queda apagado en la build de producción si no se define. E2E nuevo propone, aplica y deshace una mejora; `npm test` 38 archivos / 257 pruebas, `tsc`, lint, build y E2E 7/7 OK.
 
 **IA real en staging (8.32 · D-085):** con `AI_PROVIDER=openai` y `AI_API_KEY` en el servidor, las acciones de texto del asistente pasan por `POST /api/assist` (sesión + `website.edit`, Zod, límite de 20 pedidos cada 5 minutos y sin log del texto); las de diseño siguen locales. Sin clave o ante error, el editor cae al motor local y lo avisa. No se cargó clave, no hubo llamadas reales ni gasto. Pruebas nuevas con `fetch` simulado y de límite; verificación al cierre de 8.32.
+
+**Cierre de pendientes locales (8.33 · D-086…D-089):** tarifa mensual por hotel (`0039` + sección Facturación), 2FA reactivable por `MFA_ENFORCEMENT_ENABLED`, auditoría de uso de IA en `audit_log` (`ai_assist`), IP de confianza con HMAC opcional + `TRUSTED_IP_REQUIRED` (fail-closed) y reacomodo mobile del lienzo en una columna (<640 px). `npm test` **41 archivos / 277 pruebas**, `tsc`, lint, build y E2E **7/7** OK. Todo local y reversible; producción sigue bloqueada por D-055.
 
 Pendiente P-06 (pantalla de configuración de reglas de estadía) **resuelto el 21/11/2026**
 (migración `0033`, pantalla `/dashboard/[hotelId]/settings`). Pendiente P-07 (antiabuso por IP)

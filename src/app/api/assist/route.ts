@@ -1,16 +1,17 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
+import { createRateLimiter } from "@/lib/ai/rate-limit";
 import {
   AiProviderError,
   rewriteText,
   type AiProviderFailure,
 } from "@/lib/ai/text-provider";
-import { createRateLimiter } from "@/lib/ai/rate-limit";
 import { requirePermission, requireSession } from "@/lib/auth/session";
-import { aiEnabled, aiProvider, aiRealReady } from "@/lib/env";
+import { aiEnabled, aiModel, aiProvider, aiRealReady } from "@/lib/env";
 import { isAppError } from "@/lib/errors";
-import { TEXT_ASSIST_ACTION_VALUES } from "@/lib/site-assistant";
+import { TEXT_ASSIST_ACTION_VALUES, type TextAssistAction } from "@/lib/site-assistant";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
  * Reescribe un texto del sitio con IA real.
@@ -18,7 +19,8 @@ import { TEXT_ASSIST_ACTION_VALUES } from "@/lib/site-assistant";
  * - Autoriza con `website.edit` antes de llamar al proveedor.
  * - No guarda ni publica nada: devuelve solo el texto propuesto.
  * - Si no hay clave o el proveedor falla, el editor cae al motor local.
- * - El texto del hotel no se registra en logs; solo se anota el uso.
+ * - El texto del hotel no se registra; sí se audita el uso (costo) en
+ *   `audit_log` con `action = 'ai_assist'`, sin el contenido.
  */
 
 const bodySchema = z.object({
@@ -30,6 +32,8 @@ const bodySchema = z.object({
     .max(1_500, "El texto es demasiado largo para el asistente."),
 });
 
+// Límite en memoria: suficiente para una instancia de staging. Antes de
+// producción hay que reemplazarlo por un almacén compartido (p. ej. Redis/Upstash).
 const limiter = createRateLimiter({ limit: 20, windowMs: 5 * 60_000 });
 
 const statusByFailure: Record<AiProviderFailure, number> = {
@@ -42,8 +46,52 @@ const statusByFailure: Record<AiProviderFailure, number> = {
   invalid_response: 502,
 };
 
+type AiUsageDetail = {
+  provider: string;
+  model: string;
+  action: string;
+  input_chars: number;
+  output_chars: number;
+  duration_ms: number;
+  status: "ok" | "error";
+  error_code?: string;
+};
+
+/**
+ * Registra el uso en `audit_log` con la clave de servicio. Es un write
+ * administrativo del servidor; si falla, se loguea y no rompe la respuesta
+ * (la auditoría no debe bloquear la edición).
+ */
+async function recordUsage(
+  hotelId: string,
+  actorId: string,
+  detail: AiUsageDetail,
+): Promise<void> {
+  try {
+    const admin = createAdminClient();
+    const { error } = await admin.from("audit_log").insert({
+      hotel_id: hotelId,
+      actor_user_id: actorId,
+      action: "ai_assist",
+      entity: "website_assist",
+      entity_id: hotelId,
+      detail,
+    });
+    if (error) {
+      console.warn("[ai] no se pudo auditar el uso", { error: error.message });
+    }
+  } catch (error) {
+    console.warn("[ai] no se pudo auditar el uso", {
+      name: error instanceof Error ? error.name : "unknown",
+    });
+  }
+}
+
 export async function POST(request: Request) {
   const started = Date.now();
+  let hotelId = "";
+  let action: TextAssistAction = "polish";
+  let actorId: string | null = null;
 
   try {
     const json: unknown = await request.json().catch(() => null);
@@ -55,9 +103,12 @@ export async function POST(request: Request) {
       );
     }
 
-    const { hotelId, action, text } = parsed.data;
+    hotelId = parsed.data.hotelId;
+    action = parsed.data.action;
+    const { text } = parsed.data;
 
     const session = await requireSession();
+    actorId = session.user.id;
     await requirePermission(hotelId, "website", "edit");
 
     if (!aiEnabled() || aiProvider() === "none") {
@@ -95,13 +146,14 @@ export async function POST(request: Request) {
 
     const result = await rewriteText(action, text);
 
-    console.info("[ai] propuesta de texto", {
+    await recordUsage(hotelId, actorId, {
       provider: result.provider,
       model: result.model,
       action,
-      inputChars: text.length,
-      outputChars: result.text.length,
-      ms: Date.now() - started,
+      input_chars: text.length,
+      output_chars: result.text.length,
+      duration_ms: Date.now() - started,
+      status: "ok",
     });
 
     return NextResponse.json({
@@ -111,10 +163,18 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     if (error instanceof AiProviderError) {
-      console.warn("[ai] fallo del proveedor", {
-        code: error.code,
-        ms: Date.now() - started,
-      });
+      if (hotelId && actorId) {
+        await recordUsage(hotelId, actorId, {
+          provider: aiProvider(),
+          model: aiModel(),
+          action,
+          input_chars: 0,
+          output_chars: 0,
+          duration_ms: Date.now() - started,
+          status: "error",
+          error_code: error.code,
+        });
+      }
       return NextResponse.json(
         { ok: false, error: error.message },
         { status: statusByFailure[error.code] },

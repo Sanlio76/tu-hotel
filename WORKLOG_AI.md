@@ -3024,3 +3024,36 @@ presupuesto y la auditoría de costo son requisitos antes de producción.
 **Pendiente:** cargar una clave de staging (fuera del repo) y hacer una prueba real mínima con datos
 ficticios cuando el responsable lo autorice. Reemplazar el límite en memoria por un almacén
 compartido antes de producción. El resto de tareas externas sigue bloqueado por D-055.
+
+---
+
+## 2026-12-07 · Cierre de pendientes locales (8.33)
+
+**Pedido del responsable:** cerrar todos los pendientes locales antes de la producción.
+
+**Hecho comprobado (cinco pendientes):**
+
+- **Tarifa mensual por hotel (D-071 → D-088):** migración `0039_billing.sql` con `set_hotel_billing`
+  (`settings.manage`, centavos ARS, `monthly_fee_cents` en `hotels.settings`, auditoría); sección
+  **Facturación** en `/settings` para definirlo o dejarlo sin definir. 4 pruebas de base nuevas.
+- **2FA reactivable (D-080):** `mfaEnforcementEnabled()` ahora lee `MFA_ENFORCEMENT_ENABLED` del
+  entorno, así en producción basta poner `=true` sin tocar código. Prueba unitaria nueva.
+- **Auditoría de costo de IA (D-089):** `POST /api/assist` registra el uso en `audit_log`
+  (`action = 'ai_assist'`, detalle sin texto) con la clave de servicio; un fallo de auditoría no
+  rompe la respuesta. El límite compartido queda como requisito de producción.
+- **IP de confianza (D-060 → D-087):** firma HMAC-SHA256 (hex) opcional
+  (`TRUSTED_IP_HMAC_SECRET`/`TRUSTED_IP_HMAC_HEADER`) y toggle fail-closed (`TRUSTED_IP_REQUIRED`);
+  `getClientIp` devuelve IP + firma y `submitWebBooking` rechaza sin IP verificada cuando se exige.
+  3 pruebas unitarias nuevas. El rate-limit en borde queda como tarea externa.
+- **Mobile del lienzo (D-086):** `SiteVisual` reacomoda el lienzo en una sola columna por debajo de
+  640 px (textos legibles con mínimo 13 px, imágenes/carrusel/formas/trazos proporcionales, orden por
+  `y`). El editor y el escritorio no cambian.
+
+**Verificación:** `tsc`, lint, build, `npm test` **41 archivos / 277 pruebas** (149 unitarias + 128 de
+base) y E2E **7/7**. Migración `0039` aplicada en staging. Sin claves nuevas, sin llamadas reales ni
+gastos, sin despliegue.
+
+**Decisiones:** D-086, D-087, D-088, D-089. Supuestos A-19 y A-20.
+
+**Pendiente:** la producción sigue bloqueada por D-055 y requiere, tarea por tarea, autorización +
+credenciales (despliegue, datos reales con revisión legal, pagos, email, dominio, monitoreo, CI).

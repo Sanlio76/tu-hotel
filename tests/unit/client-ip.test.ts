@@ -1,6 +1,14 @@
+import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
-import { clientIpFromHeaders, trustedIpHeaderName } from "@/lib/client-ip-address";
+import {
+  clientIpFromHeaders,
+  trustedIpHeaderName,
+  trustedIpHmacSecret,
+  trustedIpRequired,
+  trustedIpSignatureHeaderName,
+  verifyTrustedIpSignature,
+} from "@/lib/client-ip-address";
 
 function headersWith(entries: Record<string, string>): Headers {
   const h = new Headers();
@@ -49,5 +57,39 @@ describe("trustedIpHeaderName", () => {
   it("devuelve null si no hay configuración", () => {
     expect(trustedIpHeaderName("")).toBeNull();
     expect(trustedIpHeaderName(null)).toBeNull();
+  });
+});
+
+describe("firma HMAC de la IP de confianza", () => {
+  it("acepta una firma válida y rechaza una alterada", () => {
+    const secret = "secreto-de-prueba";
+    const signature = createHmac("sha256", secret)
+      .update("203.0.113.7")
+      .digest("hex");
+
+    expect(verifyTrustedIpSignature("203.0.113.7", signature, secret)).toBe(true);
+    expect(
+      verifyTrustedIpSignature("203.0.113.8", signature, secret),
+    ).toBe(false);
+    expect(
+      verifyTrustedIpSignature("203.0.113.7", signature, "otro-secreto"),
+    ).toBe(false);
+  });
+
+  it("rechaza firmas ausentes, malformadas o sin secreto", () => {
+    expect(verifyTrustedIpSignature("203.0.113.7", null, "secreto")).toBe(false);
+    expect(verifyTrustedIpSignature("203.0.113.7", "xyz", "secreto")).toBe(false);
+    expect(verifyTrustedIpSignature("203.0.113.7", "a".repeat(64), null)).toBe(false);
+    expect(verifyTrustedIpSignature(null, "a".repeat(64), "secreto")).toBe(false);
+  });
+
+  it("expone los valores de configuración y el modo fail-closed", () => {
+    expect(trustedIpSignatureHeaderName()).toBe("x-trusted-ip-signature");
+    expect(trustedIpSignatureHeaderName("  X-Mi-Firma ")).toBe("x-mi-firma");
+    expect(trustedIpHmacSecret("  secreto ")).toBe("secreto");
+    expect(trustedIpHmacSecret("")).toBeNull();
+    expect(trustedIpRequired("true")).toBe(true);
+    expect(trustedIpRequired("FALSE")).toBe(false);
+    expect(trustedIpRequired()).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { CanvasObject } from "@/lib/website";
 
@@ -10,7 +10,14 @@ import { SiteCarousel } from "./site-carousel";
  * Render visual del lienzo. Lo comparten el sitio público y la vista previa
  * del editor; el widget de reserva se inyecta como `booking` para no duplicar
  * su lógica ni permitir envíos desde el preview.
+ *
+ * En pantallas chicas (menos de 640 px) el lienzo deja de escalar proporcional
+ * y se reacomoda en una sola columna legible: los textos a ancho completo con
+ * tamaño mínimo, y las imágenes/carrusel/formas mantienen su proporción. El
+ * orden de lectura sale de la posición vertical (y) de cada objeto.
  */
+const COMPACT_MAX_WIDTH = 640;
+
 export function SiteVisual({
   width: w,
   height: h,
@@ -24,8 +31,167 @@ export function SiteVisual({
   objects: CanvasObject[];
   booking?: ReactNode;
 }) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [boxWidth, setBoxWidth] = useState(0);
+  const [compact, setCompact] = useState(false);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const update = () => {
+      const width = el.clientWidth;
+      setBoxWidth(width);
+      setCompact(width < COMPACT_MAX_WIDTH);
+    };
+    update();
+
+    if (typeof ResizeObserver !== "undefined") {
+      const observer = new ResizeObserver(update);
+      observer.observe(el);
+      return () => observer.disconnect();
+    }
+    return undefined;
+  }, []);
+
+  const scale = boxWidth > 0 ? boxWidth / w : 0;
+
+  function compactFontPx(obj: CanvasObject): number {
+    const raw = (obj.fontSize ?? 24) * scale;
+    return Math.max(13, Math.min(48, raw));
+  }
+
+  function renderObject(obj: CanvasObject) {
+    switch (obj.type) {
+      case "text":
+        return (
+          <div
+            key={obj.id}
+            style={{
+              fontFamily: obj.fontFamily,
+              color: obj.color,
+              fontSize: compactFontPx(obj),
+              fontWeight: obj.bold ? 700 : 400,
+              textAlign: obj.align ?? "left",
+              lineHeight: 1.25,
+              whiteSpace: "pre-wrap",
+              overflowWrap: "anywhere",
+            }}
+          >
+            {obj.text}
+          </div>
+        );
+      case "image":
+        return obj.url ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            key={obj.id}
+            src={obj.url}
+            alt={obj.alt ?? ""}
+            style={{
+              width: "100%",
+              aspectRatio: `${obj.w} / ${obj.h}`,
+              objectFit: "cover",
+              borderRadius: 12,
+            }}
+          />
+        ) : null;
+      case "carousel":
+        return (
+          <div key={obj.id} style={{ width: "100%" }}>
+            <SiteCarousel images={obj.images ?? []} variant={obj.carouselStyle} />
+          </div>
+        );
+      case "shape":
+        if (obj.shape === "line") {
+          return (
+            <div
+              key={obj.id}
+              style={{
+                height: Math.max(1, obj.strokeWidth ?? 1),
+                background:
+                  obj.stroke && obj.stroke !== "none" ? obj.stroke : "#134e48",
+              }}
+            />
+          );
+        }
+        return (
+          <div
+            key={obj.id}
+            style={{
+              width: "100%",
+              aspectRatio: `${obj.w} / ${obj.h}`,
+              background: obj.fill && obj.fill !== "none" ? obj.fill : "transparent",
+              border:
+                obj.stroke && obj.stroke !== "none"
+                  ? `${obj.strokeWidth ?? 1}px solid ${obj.stroke}`
+                  : "none",
+              borderRadius:
+                obj.shape === "ellipse" ? "50%" : Math.max(0, (obj.radius ?? 0) * scale),
+              boxSizing: "border-box",
+            }}
+          />
+        );
+      case "path":
+        return (
+          <svg
+            key={obj.id}
+            width="100%"
+            viewBox={`0 0 ${obj.baseW ?? obj.w} ${obj.baseH ?? obj.h}`}
+            preserveAspectRatio="none"
+            style={{
+              display: "block",
+              aspectRatio: `${obj.baseW ?? obj.w} / ${obj.baseH ?? obj.h}`,
+            }}
+          >
+            <path
+              d={obj.d ?? ""}
+              fill={obj.fill && obj.fill !== "none" ? obj.fill : "none"}
+              stroke={obj.stroke && obj.stroke !== "none" ? obj.stroke : "none"}
+              strokeWidth={obj.strokeWidth ?? 2}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+        );
+      default:
+        return (
+          <div key={obj.id} style={{ width: "100%" }}>
+            {booking ?? null}
+          </div>
+        );
+    }
+  }
+
+  if (compact) {
+    const ordered = objects
+      .map((obj, index) => ({ obj, index }))
+      .sort((a, b) => a.obj.y - b.obj.y || a.obj.x - b.obj.x || a.index - b.index)
+      .map(({ obj }) => obj);
+
+    return (
+      <div
+        ref={containerRef}
+        style={{ width: "100%", backgroundColor: background }}
+      >
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 14,
+            padding: 16,
+          }}
+        >
+          {ordered.map((obj) => renderObject(obj))}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
+      ref={containerRef}
       style={{
         containerType: "inline-size",
         position: "relative",

@@ -57,6 +57,32 @@ export async function saveHotelRules(formData: FormData) {
   ok(hotelId, "Reglas del hotel guardadas");
 }
 
+export async function saveHotelBilling(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "settings", "manage");
+
+  const raw = String(formData.get("monthlyFee") ?? "").trim();
+  let feeCents: number | null;
+  if (!raw) {
+    feeCents = null;
+  } else {
+    const amount = Number(raw);
+    if (!Number.isFinite(amount) || amount < 0) {
+      fail(hotelId, "La tarifa mensual debe ser un número mayor o igual a 0.");
+    }
+    feeCents = Math.round(amount * 100);
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_hotel_billing", {
+    p_hotel_id: hotelId,
+    p_monthly_fee_cents: feeCents,
+  });
+
+  if (error) fail(hotelId, error.message);
+  ok(hotelId, "Tarifa mensual guardada");
+}
+
 export async function saveCategoryRules(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");
   await requirePermission(hotelId, "settings", "manage");

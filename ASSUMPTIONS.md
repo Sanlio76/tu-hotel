@@ -18,11 +18,13 @@ No son políticas aprobadas. Todos deben poder cambiarse por configuración, sin
 | A-11 | Asignación de habitación | Se permite reservar por categoría y asignar unidad después | Reservas | Cambia el flujo de asignación, no el modelo |
 | A-12 | Datos de la propietaria y del personal | No se usan; todo ficticio | Todo | Nada hasta tener autorización y entorno productivo |
 | A-13 | Cabecera de IP leída por la base de datos | `x-nf-client-connection-ip` (Netlify, D-060) | Antiabuso / RPC web | Configurar `app.trusted_ip_header` en otra plataforma; sin cabecera se mantiene fail-open. `env:check` solo avisa (D-078); la verificación en plataforma sigue pendiente |
-| A-14 | Requerimiento de 2FA | Desactivado en local/staging; TOTP disponible como opción (D-080) | Acceso al panel | Reactivar `MFA_ENFORCEMENT_ENABLED` en la tarea de producción; no cambia la UI de `/account/security` |
+| A-14 | Requerimiento de 2FA | Desactivado en local/staging; TOTP disponible como opción (D-080) | Acceso al panel | Reactivar con `MFA_ENFORCEMENT_ENABLED=true` en producción; no cambia la UI de `/account/security` |
 | A-15 | Fotos de las plantillas web | Marcadores ficticios de `picsum.photos` (D-081) | Sitio público / demo | Reemplazar por imágenes propias y autorizadas antes de publicar; no hay fotos reales de hoteles |
 | A-16 | Carrusel del sitio | Manual, sin autoplay; 1-12 fotos; JPG/PNG/WebP/GIF admitidos (D-082) | Sitio público / editor | Cambiar cantidad, agregar autoplay o límites por configuración; no requiere migración |
 | A-17 | Asistente del sitio | Mock local determinista por defecto; OpenAI opcional con clave en servidor (D-084, D-085) | Editor de sitio | Sin `AI_API_KEY` el editor sigue con el motor local; con clave, el texto viaja al proveedor. Se apaga con `AI_ENABLED=false` |
 | A-18 | Modelo y costo de IA real | `gpt-4.1-mini`, timeout 12 s, 20 pedidos cada 5 min por usuario/hotel; sin presupuesto definido | Editor de sitio | Cambia `AI_MODEL`, `AI_TIMEOUT_MS` y el límite; antes de producción hacen falta presupuesto, auditoría de costo y límite compartido. No hay clave cargada ni llamadas reales |
+| A-19 | Lienzo en pantallas chicas | Por debajo de 640 px se reacomoda en una columna, orden por `y`, fuente mínima 13 px, formas proporcionales (D-086) | Sitio público | Ajustar el umbral, el orden (p. ej. orden manual) o el mínimo de fuente por configuración; no cambia el lienzo de escritorio |
+| A-20 | Tarifa mensual del servicio | Entero en centavos, moneda ARS, en `hotels.settings`; el hotel la define (D-069/D-071/D-088) | Configuración | Cambiar la moneda o sumar facturación exige una tarea aprobada; no habilita cobros |
 
 ## Preguntas que pueden esperar (se cierran sobre la demo)
 

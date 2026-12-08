@@ -269,8 +269,12 @@ de deshacer. Es determinista y local (sin red, API ni claves), detrás de `AI_EN
 **IA real en staging (8.32 · D-085):** con `AI_PROVIDER=openai` y `AI_API_KEY` en el servidor, las
 acciones de texto pasan por `POST /api/assist` (sesión + `website.edit`, Zod, límite en memoria y sin
 log del texto); sin clave o ante error cae al motor local. El diseño sigue local. No se cargó clave
-ni se hicieron llamadas reales. Total vigente: **40 archivos / 269 pruebas** y E2E 7/7.
-- **Pendiente fuera de la auditoría local:** verificar `TRUSTED_IP_HEADER` en la plataforma al
-  desplegar, remitente y dominio autorizado en Resend, HMAC/fail-closed/rate-limit en el borde,
-  reactivar la 2FA en producción y decidir si se extiende a otros roles, adaptación mobile del
-  lienzo, campo de monto mensual por hotel (D-071), CI remoto y piloto/producción (D-055).
+ni se hicieron llamadas reales.
+
+**Cierre de pendientes locales (8.33 · D-086…D-089):** tarifa mensual por hotel (`0039`), 2FA
+reactivable por `MFA_ENFORCEMENT_ENABLED`, auditoría de uso de IA en `audit_log` (`ai_assist`), IP de
+confianza con HMAC opcional + `TRUSTED_IP_REQUIRED` (fail-closed) y reacomodo mobile del lienzo en una
+columna (<640 px). Total vigente: **41 archivos / 277 pruebas** y E2E 7/7.
+- **Pendiente fuera de la auditoría local:** verificar `TRUSTED_IP_HEADER`/HMAC en la plataforma al
+  desplegar, remitente y dominio autorizado en Resend, rate-limit en el borde (WAF/CDN), reactivar la
+  2FA en producción, CI remoto y piloto/producción (D-055).

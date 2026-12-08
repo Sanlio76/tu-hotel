@@ -3,7 +3,11 @@
 import { redirect } from "next/navigation";
 
 import { getClientIp } from "@/lib/client-ip";
-import { trustedIpHeaderName } from "@/lib/client-ip-address";
+import {
+  trustedIpHeaderName,
+  trustedIpRequired,
+  trustedIpSignatureHeaderName,
+} from "@/lib/client-ip-address";
 import { sendEmail } from "@/lib/email";
 import { createAnonClient } from "@/lib/supabase/anon";
 import { isValidSlug } from "@/lib/slug";
@@ -41,9 +45,23 @@ export async function submitWebBooking(formData: FormData) {
 
   // La IP se reenvía como cabecera de confianza: la RPC la lee desde
   // request.headers, nunca desde un parámetro que pueda inventar el llamador.
-  const ip = (await getClientIp())?.slice(0, 64) ?? null;
+  // Con HMAC configurado, además se verifica la firma del borde antes de confiar.
+  const trust = await getClientIp();
+  const ip = trust.ip;
+
+  if (trustedIpRequired() && !ip) {
+    redirect(
+      `/h/${slug}?error=${encodeURIComponent("No se pudo verificar tu dirección. Intentalo de nuevo.")}`,
+    );
+  }
+
   const headerName = trustedIpHeaderName();
-  const supabase = createAnonClient(headerName && ip ? { [headerName]: ip } : undefined);
+  const signatureHeaderName = trustedIpSignatureHeaderName();
+  const forward: Record<string, string> = {};
+  if (headerName && ip) forward[headerName] = ip;
+  if (trust.signature) forward[signatureHeaderName] = trust.signature;
+
+  const supabase = createAnonClient(Object.keys(forward).length ? forward : undefined);
 
   const { error } = await supabase.rpc("create_web_booking", {
     p_hotel_id: hotelId,
