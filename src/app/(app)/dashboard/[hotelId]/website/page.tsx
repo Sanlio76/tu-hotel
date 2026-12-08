@@ -7,7 +7,6 @@ import { getWebsiteDraft, getWebsitePublished } from "@/lib/website";
 
 import { WebsiteEditor } from "./editor";
 
-export const instant = false;
 
 export default async function WebsitePage({
   params,

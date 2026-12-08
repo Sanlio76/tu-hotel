@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth/session";
 
 // Panel dinámico: lee sesión y cookies por request.
-export const instant = false;
 
 export default async function DashboardPage() {
   const session = await requireSession();

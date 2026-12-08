@@ -17,26 +17,28 @@ Prerendering que esta app usa, por eso **no** se eligió.
 
 Hecho y verificado (sin desplegar):
 
-- `@opennextjs/cloudflare` instalado como `devDependency` (versión exacta **1.20.20**).
+- `@opennextjs/cloudflare` instalado como `devDependency` (versión exacta **1.20.20**) y `wrangler`
+  (versión exacta).
 - `open-next.config.ts` y `wrangler.jsonc` creados; `.gitignore` cubre `.open-next`, `.wrangler` y
   `.dev.vars`; `eslint.config.mjs` ignora `.open-next` y `.wrangler`.
 - Se quitó `node:net` del validador de IP (`src/lib/client-ip-address.ts`), reemplazado por
   `isValidIpLiteral` (IPv4/IPv6 propios), que funciona igual en Node y Workers.
 - **`npx opennextjs-cloudflare build` pasa** y genera `.open-next/worker.js`.
+- **Smoke de runtime con `wrangler dev` (local, sin publicar) verificado:** `/api/health` 200,
+  `/api/assist` 401, `/` 200, `/login` 200 y `/h/demo-giraldilla` 200 con el lienzo completo
+  (textos, imágenes, widget de reserva y contacto) servido desde el runtime de Workers.
 
-Advertencias del build (no bloquean, a revisar en runtime):
+Advertencias del build (a revisar antes de producción):
 
 - Node middleware (`src/proxy.ts`): soporte **experimental**.
-- Cache Components: **no totalmente soportados en Cloudflare** todavía (PR #1318).
-- Windows: OpenNext recomienda WSL; el build funcionó igual.
+- Windows: OpenNext recomienda WSL; build y runtime local funcionaron igual.
 
 Pendiente de preparación:
 
-- `wrangler` (para `wrangler dev`/`deploy`) — no instalado todavía.
-- Smoke de runtime local con `wrangler dev` (probar proxy, `/api/health`, login, reserva web).
 - Revisar el tamaño del bundle del Worker (límite 3 MiB comprimido en el plan gratuito).
+- `wrangler deploy` (publicación) y `wrangler secret put` — requieren cuenta y autorización (D-055).
 
-## 3. Bloqueantes de compatibilidad (hay que resolver antes de desplegar)
+## 3. Bloqueantes de compatibilidad (estado)
 
 1. **`src/proxy.ts` (Node middleware / Proxy de Next 16).** OpenNext lo soporta **experimental**
    (desde 1.20.3). Si no funciona, el refresco automático de la sesión Supabase no corre en cada
@@ -49,7 +51,13 @@ Pendiente de preparación:
    Worker/function Node aparte (decisión: "CSV primero, PDF después").
 3. **IP de confianza (`node:net`/`isIP` y `node:crypto`).** **Resuelto** el `node:net`: se reemplazó
    `isIP` por `isValidIpLiteral` (IPv4/IPv6 propios), válido en Node y Workers. Queda `node:crypto`
-   (`createHmac`/`timingSafeEqual`) bajo `nodejs_compat_v2`; a verificar en el smoke de runtime.
+   (`createHmac`/`timingSafeEqual`) bajo `nodejs_compat_v2`; el smoke de runtime no lo ejercitó (no
+   había cabecera de IP), así que conviene verificarlo con una cabecera firmada antes de producción.
+4. **Cache Components / Partial Prerendering.** **Resuelto:** Cloudflare Workers no soporta Cache
+   Components todavía (el runtime de `setTimeout()` cuelga las páginas SSR con 500). Se desactivaron
+   `cacheComponents` y `partialPrefetching` en `next.config.ts` y se quitó `export const instant = false`
+   de 18 páginas (requería Cache Components). Son optimizaciones de rendimiento, no funcionales; el
+   smoke de runtime confirmó que las páginas vuelven a responder 200.
 
 ## 4. Criterios de aceptación (cuando se autorice desplegar)
 

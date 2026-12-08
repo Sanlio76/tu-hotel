@@ -6,7 +6,6 @@ import { createClient } from "@/lib/supabase/server";
 
 import { createBlock, deleteBlock } from "./actions";
 
-export const instant = false;
 
 const DAYS = 14;
 const WEEKDAYS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];

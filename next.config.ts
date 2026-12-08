@@ -35,8 +35,12 @@ const nextConfig: NextConfig = {
   headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Cache Components y Partial Prefetching no corren aún en Cloudflare Workers
+  // (OpenNext PR #1318): provocan que las páginas SSR se cuelguen. Se desactivan
+  // para que la app funcione en el borde; son optimizaciones de rendimiento, no
+  // funcionales. Rehabilitarlas al volver a un host Node (Netlify/Vercel).
+  cacheComponents: false,
+  partialPrefetching: false,
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "picsum.photos" },

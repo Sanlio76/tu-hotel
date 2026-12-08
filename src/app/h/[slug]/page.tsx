@@ -9,7 +9,6 @@ import { parseLang, type Lang } from "@/lib/translations";
 
 import { SiteCanvas } from "./site-block";
 
-export const instant = false;
 
 export default async function HotelHomePage({
   params,

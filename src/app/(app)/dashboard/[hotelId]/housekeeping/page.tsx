@@ -6,7 +6,6 @@ import { createClient } from "@/lib/supabase/server";
 
 import { setCleanStatus } from "./actions";
 
-export const instant = false;
 
 type RoomRow = {
   id: string;

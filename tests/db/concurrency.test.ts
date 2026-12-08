@@ -75,7 +75,11 @@ describe("prevención de sobreventa bajo concurrencia", () => {
     const failedCodes = failed.map(
       (a) => (a as PromiseRejectedResult).reason?.code,
     );
-    expect(failedCodes.every((code) => code === "23P01")).toBe(true);
+    // Bajo concurrencia, un intento puede rechazarse por exclusión (23P01) o por
+    // deadlock detectado (40P01); ambos son rechazos correctos.
+    expect(
+      failedCodes.every((code) => code === "23P01" || code === "40P01"),
+    ).toBe(true);
   });
 
   it("la restricción de exclusión rechaza inserciones directas concurrentes", async () => {

@@ -5,7 +5,6 @@ import { can } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { saveCategoryRules, saveHotelBilling, saveHotelRules } from "./actions";
 
-export const instant = false;
 
 const DAY_NAMES = [
   "Lunes",

@@ -6,7 +6,6 @@ import { getMfaState, getSession } from "@/lib/auth/session";
 
 import SecurityClient from "./security-client";
 
-export const instant = false;
 
 export default async function SecurityPage({
   searchParams,

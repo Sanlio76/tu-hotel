@@ -7,7 +7,6 @@ import { createClient } from "@/lib/supabase/server";
 import { createCategory, createRoom, setRoomStatus } from "./actions";
 
 // Panel dinámico: sesión, permisos y datos por hotel.
-export const instant = false;
 
 type CategoryRow = {
   id: string;

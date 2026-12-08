@@ -8,7 +8,6 @@ import { pesos } from "@/lib/website";
 
 import { checkIn, checkOut, registerPayment } from "./actions";
 
-export const instant = false;
 
 const METHODS = [
   { value: "cash", label: "Efectivo" },

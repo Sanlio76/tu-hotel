@@ -12,7 +12,6 @@ import {
   markNoShow,
 } from "./actions";
 
-export const instant = false;
 
 const STATUS_LABEL: Record<string, string> = {
   pending: "Pendiente",

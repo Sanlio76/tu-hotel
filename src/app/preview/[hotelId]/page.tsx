@@ -5,7 +5,6 @@ import { getWebsiteDraft } from "@/lib/website";
 
 import { PreviewClient } from "./preview-client";
 
-export const instant = false;
 
 export const metadata: Metadata = {
   title: "Vista previa del sitio",

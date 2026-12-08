@@ -5,7 +5,6 @@ import { getNotifications } from "@/lib/notifications";
 
 import { markAllRead, markRead } from "./actions";
 
-export const instant = false;
 
 export default async function NotificationsPage() {
   await requireSession();

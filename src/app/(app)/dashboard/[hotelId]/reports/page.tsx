@@ -6,7 +6,6 @@ import { can } from "@/lib/permissions";
 import { validateReportRange } from "@/lib/report-range";
 import { fetchReportData, pesos } from "@/lib/reports";
 
-export const instant = false;
 
 function todayISO(): string {
   return new Date().toISOString().slice(0, 10);

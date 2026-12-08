@@ -5,7 +5,6 @@ import { isSupabaseConfigured } from "@/lib/env";
 import { signIn } from "./actions";
 
 // La página lee searchParams y la configuración del entorno en cada request.
-export const instant = false;
 
 export default async function LoginPage({
   searchParams,

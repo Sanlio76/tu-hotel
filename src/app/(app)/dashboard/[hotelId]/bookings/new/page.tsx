@@ -5,7 +5,6 @@ import { createClient } from "@/lib/supabase/server";
 
 import { createBooking } from "../actions";
 
-export const instant = false;
 
 type RoomRow = { id: string; code: string; room_categories: { name: string } | null };
 

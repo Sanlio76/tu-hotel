@@ -6,7 +6,6 @@ import { createClient } from "@/lib/supabase/server";
 
 import { createGuest, updateGuest } from "./actions";
 
-export const instant = false;
 
 type GuestRow = {
   id: string;

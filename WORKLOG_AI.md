@@ -3086,3 +3086,32 @@ base) y E2E **7/7**. Sin desplegar, sin crear cuenta ni dominio.
 **Pendiente:** smoke de runtime local con `wrangler dev` (proxy, `/api/health`, login, reserva web),
 revisar el tamaño del bundle del Worker (límite 3 MiB) y resolver el PDF en un Worker/function Node
 aparte. El despliegue sigue bloqueado por D-055.
+
+---
+
+## 2026-12-07 · Smoke de runtime en Workers (8.35)
+
+**Pedido del responsable:** "Si continua" — verificar en local que la app corre en el runtime de
+Cloudflare Workers, sin publicar.
+
+**Hecho comprobado:**
+
+- Se instaló `wrangler` (devDependency, versión exacta) y se preparó `.dev.vars` local (gitignored)
+  con las variables de Supabase.
+- **Primer smoke:** `/api/health` 200 y `/api/assist` 401 funcionaron, pero las páginas SSR (`/`,
+  `/login`, `/h/...`) colgaban y daban **500**. El log del worker mostró el motivo: Cache Components
+  usa `setTimeout()` de una forma que el runtime de Workers no soporta (PR #1318).
+- **Causa resuelta:** se desactivaron `cacheComponents` y `partialPrefetching` en `next.config.ts` y
+  se quitó `export const instant = false` de **18 páginas** (esa directiva requiere Cache Components).
+  Son optimizaciones de rendimiento, no funcionales.
+- **Segundo smoke (verificado):** `wrangler dev` local → `/api/health` 200, `/api/assist` 401, `/`
+  200, `/login` 200 y `/h/demo-giraldilla` 200 con el lienzo completo (textos, imágenes, widget de
+  reserva con habitaciones y precios, y contacto) servido desde el runtime de Workers.
+
+**Verificación:** `tsc`, lint, build, `npm test` **41 archivos / 278 pruebas** (150 unitarias + 128 de
+base) y E2E **7/7** (el camino Node `next start` sigue intacto). Se corrigió además un test flaky de
+concurrencia que solo aceptaba `23P01` y no el `40P01` (deadlock) ya documentado.
+
+**Pendiente:** revisar el tamaño del bundle del Worker (límite 3 MiB), verificar la firma HMAC de IP
+en el runtime con una cabecera firmada, y resolver el PDF en un Worker/function Node aparte. El
+despliegue (`wrangler deploy`) sigue bloqueado por D-055 y requiere cuenta y autorización.
