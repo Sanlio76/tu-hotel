@@ -11,6 +11,11 @@ build/
 .turbo/
 *.tsbuildinfo
 
+# Cloudflare Workers (OpenNext / wrangler)
+.open-next/
+.wrangler/
+.dev.vars
+
 # Entorno y secretos
 .env
 .env.*

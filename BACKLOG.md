@@ -194,6 +194,7 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.39 | Auditoría de costo de IA | P2 | Uso registrado en `audit_log` (`ai_assist`) sin el texto; límite compartido pendiente de producción | **Hecho y verificado** (8.33, D-089) |
 | E.40 | IP de confianza con HMAC + fail-closed | P2 | Firma HMAC-SHA256 opcional y `TRUSTED_IP_REQUIRED`; rate-limit en borde externo | **Hecho y verificado** (8.33, D-087) |
 | E.41 | Mobile del lienzo (columna) | P2 | Reacomodo en una columna <640 px, fuente mínima legible, orden por `y` | **Hecho y verificado** (8.33, D-086) |
+| E.42 | Migración a Cloudflare Workers | P2 | Adapter OpenNext instalado, build verificado, IP sin `node:net`, PDF gated (CSV primero) | **En curso** (8.34, D-090); pendiente smoke de runtime y desplegar |
 
 Correcciones del editor:
 
@@ -259,6 +260,8 @@ hotel (D-071), sin valor global pendiente. Ninguna decisión autoriza su ejecuci
 **IA real en staging (8.32 · D-085):** con `AI_PROVIDER=openai` y `AI_API_KEY` en el servidor, las acciones de texto del asistente pasan por `POST /api/assist` (sesión + `website.edit`, Zod, límite de 20 pedidos cada 5 minutos y sin log del texto); las de diseño siguen locales. Sin clave o ante error, el editor cae al motor local y lo avisa. No se cargó clave, no hubo llamadas reales ni gasto. Pruebas nuevas con `fetch` simulado y de límite; verificación al cierre de 8.32.
 
 **Cierre de pendientes locales (8.33 · D-086…D-089):** tarifa mensual por hotel (`0039` + sección Facturación), 2FA reactivable por `MFA_ENFORCEMENT_ENABLED`, auditoría de uso de IA en `audit_log` (`ai_assist`), IP de confianza con HMAC opcional + `TRUSTED_IP_REQUIRED` (fail-closed) y reacomodo mobile del lienzo en una columna (<640 px). `npm test` **41 archivos / 277 pruebas**, `tsc`, lint, build y E2E **7/7** OK. Todo local y reversible; producción sigue bloqueada por D-055.
+
+**Migración a Cloudflare Workers (8.34 · D-090):** hosting elegido Cloudflare vía `@opennextjs/cloudflare` (matiza D-064). Adapter instalado (1.20.20), `open-next.config.ts` + `wrangler.jsonc`, IP sin `node:net` (`isValidIpLiteral`) y PDF gated con `REPORT_PDF_ENABLED` (CSV primero). `opennextjs-cloudflare build` **pasa** (avisos: proxy experimental, Cache Components, WSL). `npm test` **41 archivos / 278 pruebas** y E2E **7/7**. Sin desplegar; pendiente smoke de runtime (`wrangler dev`) y desplegar (D-055).
 
 Pendiente P-06 (pantalla de configuración de reglas de estadía) **resuelto el 21/11/2026**
 (migración `0033`, pantalla `/dashboard/[hotelId]/settings`). Pendiente P-07 (antiabuso por IP)

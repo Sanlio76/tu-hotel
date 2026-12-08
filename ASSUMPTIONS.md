@@ -25,6 +25,7 @@ No son políticas aprobadas. Todos deben poder cambiarse por configuración, sin
 | A-18 | Modelo y costo de IA real | `gpt-4.1-mini`, timeout 12 s, 20 pedidos cada 5 min por usuario/hotel; sin presupuesto definido | Editor de sitio | Cambia `AI_MODEL`, `AI_TIMEOUT_MS` y el límite; antes de producción hacen falta presupuesto, auditoría de costo y límite compartido. No hay clave cargada ni llamadas reales |
 | A-19 | Lienzo en pantallas chicas | Por debajo de 640 px se reacomoda en una columna, orden por `y`, fuente mínima 13 px, formas proporcionales (D-086) | Sitio público | Ajustar el umbral, el orden (p. ej. orden manual) o el mínimo de fuente por configuración; no cambia el lienzo de escritorio |
 | A-20 | Tarifa mensual del servicio | Entero en centavos, moneda ARS, en `hotels.settings`; el hotel la define (D-069/D-071/D-088) | Configuración | Cambiar la moneda o sumar facturación exige una tarea aprobada; no habilita cobros |
+| A-21 | Hosting Cloudflare | Workers vía `@opennextjs/cloudflare`; PDF desactivado (`REPORT_PDF_ENABLED=false`), solo CSV (D-090) | Despliegue | Si se vuelve a un host Node (Netlify/Vercel) el PDF se reactiva sin cambios; el PDF en Workers queda para un servicio aparte |
 
 ## Preguntas que pueden esperar (se cierran sobre la demo)
 

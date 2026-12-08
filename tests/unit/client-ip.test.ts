@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   clientIpFromHeaders,
+  isValidIpLiteral,
   trustedIpHeaderName,
   trustedIpHmacSecret,
   trustedIpRequired,
@@ -57,6 +58,23 @@ describe("trustedIpHeaderName", () => {
   it("devuelve null si no hay configuración", () => {
     expect(trustedIpHeaderName("")).toBeNull();
     expect(trustedIpHeaderName(null)).toBeNull();
+  });
+});
+
+describe("isValidIpLiteral", () => {
+  it("acepta IPv4 e IPv6 válidas y rechaza el resto", () => {
+    expect(isValidIpLiteral("203.0.113.7")).toBe(true);
+    expect(isValidIpLiteral("2001:db8::1")).toBe(true);
+    expect(isValidIpLiteral("2001:DB8::1")).toBe(true);
+    expect(isValidIpLiteral("::1")).toBe(true);
+    expect(isValidIpLiteral("1:2:3:4:5:6:7:8")).toBe(true);
+
+    expect(isValidIpLiteral("203.0.113.7:443")).toBe(false);
+    expect(isValidIpLiteral("203.0.113.7, 10.0.0.1")).toBe(false);
+    expect(isValidIpLiteral("999.1.1.1")).toBe(false);
+    expect(isValidIpLiteral("1:2:3:4:5:6:7:8:9")).toBe(false);
+    expect(isValidIpLiteral("2001:db8::1::2")).toBe(false);
+    expect(isValidIpLiteral("no-es-ip")).toBe(false);
   });
 });
 

@@ -124,3 +124,11 @@ export function aiAssistantMode(): AiMode {
 export function aiAssistantReady(): boolean {
   return aiEnabled() && aiProvider() !== "none";
 }
+
+/**
+ * Export de PDF en reportes. `pdfkit` no corre en Cloudflare Workers, así que
+ * ahí se pone `REPORT_PDF_ENABLED=false` y el reporte queda solo en CSV.
+ */
+export function reportPdfEnabled(): boolean {
+  return process.env.REPORT_PDF_ENABLED?.trim().toLowerCase() !== "false";
+}

@@ -3057,3 +3057,32 @@ gastos, sin despliegue.
 
 **Pendiente:** la producción sigue bloqueada por D-055 y requiere, tarea por tarea, autorización +
 credenciales (despliegue, datos reales con revisión legal, pagos, email, dominio, monitoreo, CI).
+
+---
+
+## 2026-12-07 · Migración a Cloudflare Workers (8.34)
+
+**Pedido del responsable:** usar **Cloudflare** para sacar el sitio por internet; arrancar la
+migración de compatibilidad (sin desplegar).
+
+**Hecho comprobado:**
+
+- **D-090:** hosting elegido Cloudflare Workers vía `@opennextjs/cloudflare` (OpenNext), matiza D-064.
+- Se quitó `node:net` del validador de IP: `src/lib/client-ip-address.ts` ahora usa `isValidIpLiteral`
+  (IPv4/IPv6 propios), que corre igual en Node y en Workers. 1 prueba unitaria nueva.
+- Instalado `@opennextjs/cloudflare` (devDependency, versión exacta **1.20.20**); creados
+  `open-next.config.ts` y `wrangler.jsonc` (`nodejs_compat_v2`); `.gitignore` cubre `.open-next`,
+  `.wrangler`, `.dev.vars`; `eslint.config.mjs` ignora la salida generada.
+- **`npx opennextjs-cloudflare build` pasa** y genera `.open-next/worker.js`. Advertencias (no
+  bloquean): Node middleware (`src/proxy.ts`) experimental, Cache Components no totalmente soportados
+  en Cloudflare (PR #1318) y Windows (OpenNext recomienda WSL).
+- **PDF (decisión "CSV primero, PDF después"):** nueva flag `REPORT_PDF_ENABLED` (por defecto `true`);
+  con `false`, `/api/reports/export?format=pdf` responde 501 con aviso y la pantalla de Reportes oculta
+  el botón PDF (queda solo CSV).
+
+**Verificación:** `tsc`, lint, build, `npm test` **41 archivos / 278 pruebas** (150 unitarias + 128 de
+base) y E2E **7/7**. Sin desplegar, sin crear cuenta ni dominio.
+
+**Pendiente:** smoke de runtime local con `wrangler dev` (proxy, `/api/health`, login, reserva web),
+revisar el tamaño del bundle del Worker (límite 3 MiB) y resolver el PDF en un Worker/function Node
+aparte. El despliegue sigue bloqueado por D-055.

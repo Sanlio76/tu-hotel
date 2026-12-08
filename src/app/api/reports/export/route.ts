@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import PDFDocument from "pdfkit";
 
 import { requirePermission } from "@/lib/auth/session";
+import { reportPdfEnabled } from "@/lib/env";
 import { isAppError } from "@/lib/errors";
 import { validateReportRange } from "@/lib/report-range";
 import { fetchReportData, pesos } from "@/lib/reports";
@@ -93,6 +94,15 @@ export async function GET(request: Request) {
   const title = `Reporte ${from} → ${to}`;
 
   if (format === "pdf") {
+    if (!reportPdfEnabled()) {
+      return NextResponse.json(
+        {
+          error:
+            "El PDF no está disponible en este entorno. Descargá el reporte en CSV.",
+        },
+        { status: 501 },
+      );
+    }
     const pdf = await toPDF(report, title);
     return new NextResponse(new Uint8Array(pdf), {
       headers: {

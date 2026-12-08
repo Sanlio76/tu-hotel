@@ -1,5 +1,39 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { isIP } from "node:net";
+
+/**
+ * Validadores de IP sin `node:net` (que no existe en Cloudflare Workers), para
+ * que el mismo código funcione en Node y en el borde.
+ */
+function isIPv4Literal(value: string): boolean {
+  const parts = value.split(".");
+  if (parts.length !== 4) return false;
+  return parts.every(
+    (part) =>
+      /^\d{1,3}$/.test(part) &&
+      Number(part) <= 255 &&
+      (part === "0" || !part.startsWith("0")),
+  );
+}
+
+function isIPv6Literal(value: string): boolean {
+  const v = value.toLowerCase();
+  if (!v.includes(":")) return false;
+  if (v.includes(":::") || v.split("::").length > 2) return false;
+
+  const [head, tail] = v.split("::");
+  const groupPattern = /^[0-9a-f]{1,4}$/;
+  const headGroups = head ? head.split(":") : [];
+  const tailGroups = tail ? tail.split(":") : [];
+  const validGroups = [...headGroups, ...tailGroups].every((g) => groupPattern.test(g));
+  if (!validGroups) return false;
+
+  if (v.includes("::")) return headGroups.length + tailGroups.length <= 7;
+  return headGroups.length === 8;
+}
+
+export function isValidIpLiteral(value: string): boolean {
+  return isIPv4Literal(value) || isIPv6Literal(value);
+}
 
 /** Nombre normalizado de la cabecera de confianza configurada por entorno. */
 export function trustedIpHeaderName(
@@ -71,5 +105,5 @@ export function clientIpFromHeaders(
   const value = raw.trim().slice(0, 64);
   if (!value || /[\s,;]/.test(value)) return null;
 
-  return isIP(value) ? value.toLowerCase() : null;
+  return isValidIpLiteral(value) ? value.toLowerCase() : null;
 }

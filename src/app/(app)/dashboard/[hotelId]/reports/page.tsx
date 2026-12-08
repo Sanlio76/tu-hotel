@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { requirePermission } from "@/lib/auth/session";
+import { reportPdfEnabled } from "@/lib/env";
 import { can } from "@/lib/permissions";
 import { validateReportRange } from "@/lib/report-range";
 import { fetchReportData, pesos } from "@/lib/reports";
@@ -29,6 +30,7 @@ export default async function ReportsPage({
 
   const hotel = await requirePermission(hotelId, "reports", "view");
   const canExport = can(hotel.permissions, "reports", "export");
+  const pdfEnabled = reportPdfEnabled();
 
   const requestedFrom = from ?? daysAgoISO(6);
   const requestedTo = to ?? todayISO();
@@ -83,12 +85,14 @@ export default async function ReportsPage({
             >
               Descargar CSV
             </a>
-            <a
-              href={`/api/reports/export?format=pdf&hotelId=${hotelId}&from=${fromDate}&to=${toDate}`}
-              className="rounded-lg border border-stone-300 px-3 py-2 text-sm font-medium transition-colors hover:bg-stone-100"
-            >
-              Descargar PDF
-            </a>
+            {pdfEnabled && (
+              <a
+                href={`/api/reports/export?format=pdf&hotelId=${hotelId}&from=${fromDate}&to=${toDate}`}
+                className="rounded-lg border border-stone-300 px-3 py-2 text-sm font-medium transition-colors hover:bg-stone-100"
+              >
+                Descargar PDF
+              </a>
+            )}
           </div>
         )}
       </div>
