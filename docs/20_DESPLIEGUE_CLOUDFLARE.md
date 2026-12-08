@@ -23,7 +23,7 @@ Hecho y verificado (sin desplegar):
   `.dev.vars`; `eslint.config.mjs` ignora `.open-next` y `.wrangler`.
 - Se quitó `node:net` del validador de IP (`src/lib/client-ip-address.ts`), reemplazado por
   `isValidIpLiteral` (IPv4/IPv6 propios), que funciona igual en Node y Workers.
-- **`npx opennextjs-cloudflare build` pasa** y genera `.open-next/worker.js`.
+- **`npm run build:cloudflare` pasa** (OpenNext + saneado del entorno) y genera `.open-next/worker.js`.
 - **Smoke de runtime con `wrangler dev` (local, sin publicar) verificado:** `/api/health` 200,
   `/api/assist` 401, `/` 200, `/login` 200 y `/h/demo-giraldilla` 200 con el lienzo completo
   (textos, imágenes, widget de reserva y contacto) servido desde el runtime de Workers.
@@ -40,13 +40,28 @@ Advertencias del build (a revisar antes de producción):
 - Node middleware (`src/proxy.ts`): soporte **experimental**.
 - Windows: OpenNext recomienda WSL; build y runtime local funcionaron igual.
 
+### Secretos: qué viaja embebido y qué se carga como secret
+
+OpenNext copia a `.open-next/cloudflare/next-env.mjs` **todas** las variables de `.env*` (incluido
+`.env.local`), y ese archivo queda dentro del bundle publicado. Para que ningún secreto de servidor
+viaje al Worker:
+
+- La build se corre con **`npm run build:cloudflare`** (`opennextjs-cloudflare build` +
+  `tsx scripts/worker-env.ts`). El script quita del artefacto las variables sensibles y deja solo las
+  `NEXT_PUBLIC_*` y la configuración no secreta.
+- **`npm run check:cloudflare`** falla si quedó algún secreto embebido y
+  **`npm run deploy:cloudflare`** encadena build saneada + chequeo + `wrangler deploy`, para que no se
+  pueda publicar un artefacto con secretos.
+- `DATABASE_URL` **no se usa en runtime** (solo `scripts/` y `tests/db`), así que no se carga en el
+  Worker. `SUPABASE_SERVICE_ROLE_KEY` sí hace falta (`/api/upload`, auditoría de IA): en local la
+  aporta `.dev.vars` y en producción se carga con `wrangler secret put SUPABASE_SERVICE_ROLE_KEY`.
+  Lo mismo aplica a futuros secretos (`TRUSTED_IP_HMAC_SECRET`, `AI_API_KEY`, etc.).
+- El saneado deja de ser necesario en el momento en que la build se haga sin `.env.local` (solo con
+  variables de entorno del CI); se mantiene como defensa en profundidad.
+- `.open-next/` está gitignored: el artefacto no se publica en el repositorio.
+
 Pendiente de preparación:
 
-- **Secretos del build:** OpenNext hornea en `.open-next/cloudflare/next-env.mjs` todo `.env.local`.
-  La app **no usa `DATABASE_URL` en runtime** (solo `scripts/` y `tests/db`), así que antes de
-  desplegar hay que sacarla del entorno de build y cargar los secretos con `wrangler secret put`;
-  publicar tal cual incrustaría la contraseña de la base en el Worker. `.open-next/` está gitignored,
-  así que no hay filtración en el repositorio.
 - `wrangler deploy` (publicación) y `wrangler secret put` — requieren cuenta y autorización (D-055).
 - Verificar `/api/upload` (Storage de Supabase, sin `fs`) y la firma de IP del borde real
   (Cloudflare no firma la IP por sí solo: la cabecera la pone un proxy/Worker externo).

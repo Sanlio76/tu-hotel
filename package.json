@@ -16,6 +16,9 @@
     "db:migrate": "tsx scripts/migrate-cli.ts",
     "seed:demo": "tsx scripts/seed-demo.ts",
     "env:check": "tsx scripts/check-env.ts",
+    "build:cloudflare": "opennextjs-cloudflare build && tsx scripts/worker-env.ts",
+    "check:cloudflare": "tsx scripts/worker-env.ts --check",
+    "deploy:cloudflare": "npm run build:cloudflare && npm run check:cloudflare && wrangler deploy",
     "verify:staging": "tsx scripts/verify-staging.ts",
     "setup:storage": "tsx scripts/setup-storage.ts"
   },

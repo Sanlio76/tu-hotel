@@ -3159,3 +3159,39 @@ cada smoke: matar `wrangler`/`workerd` y confirmar que el puerto está libre.
 **Pendiente:** desplegar (autorización + cuenta Cloudflare, D-055), mover el PDF a un
 Worker/function Node aparte, verificar `/api/upload` y la firma de IP del borde real, y definir
 dominio y proyecto Supabase del piloto.
+
+---
+
+## 2026-12-07 · Saneado del entorno del Worker (8.37)
+
+**Pedido del responsable:** punto 3 — dejar la build sin `DATABASE_URL` y documentar los secretos a
+cargar antes de publicar.
+
+**Hecho comprobado:**
+
+- Alcance real medido: los valores de `DATABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` solo aparecían en
+  `.open-next/cloudflare/next-env.mjs` (otras coincidencias eran literales de librerías, por ejemplo
+  el prefijo `sb_secret_` de supabase-js). Ese archivo **sí** viaja dentro del bundle publicado.
+- Nuevo **`scripts/worker-env.ts`**: parsea el módulo que genera OpenNext, quita las variables
+  sensibles (`DATABASE_URL`, `*_SERVICE_ROLE_KEY`, `*_SECRET(_KEY)`, `*_PASSWORD`, `*_TOKEN`,
+  `*_API_KEY`, `*_PRIVATE_KEY`) en los tres modos y conserva `NEXT_PUBLIC_*` y la configuración no
+  secreta. Tiene modo `--check` que falla si quedó alguna.
+- Nuevos scripts: **`npm run build:cloudflare`** (build + saneado), **`npm run check:cloudflare`**
+  (verificación previa) y **`npm run deploy:cloudflare`** (build + chequeo + `wrangler deploy`, para
+  que el orden no dependa de la memoria). 5 pruebas unitarias nuevas, incluida la de que el archivo
+  saneado sigue siendo parseable por el adapter.
+- Verificado sobre el artefacto: `--check` detectó `DATABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY`; el
+  saneado quitó **4 entradas** (2 modos) y el chequeo posterior pasó. Un barrido por todo `.open-next`
+  ya no encuentra los valores reales.
+- **Smoke del Worker saneado:** `/api/health` 200 (`supabaseConfigured: true`) y **E2E 7/7**
+  (público 3/3, panel 2/2, editor 2/2). El login y las escrituras del panel usan
+  `SUPABASE_SERVICE_ROLE_KEY`, que ahora llega desde `.dev.vars` y no del bundle.
+- `npm test` **283 pruebas** (22 archivos/155 unitarias + 20/128 de base); `tsc` y lint OK.
+
+**Decisión operativa:** `DATABASE_URL` no se usa en runtime (solo `scripts/` y `tests/db`), así que
+**no** se carga en el Worker. `SUPABASE_SERVICE_ROLE_KEY` sí hace falta: en local la aporta
+`.dev.vars` y en producción se carga con `wrangler secret put`. El saneado se mantiene como defensa
+en profundidad aunque en el futuro la build se haga sin `.env.local`.
+
+**Pendiente:** `wrangler deploy` y `wrangler secret put` (autorización + cuenta, D-055),
+`/api/upload` end-to-end y la firma de IP del borde real.
