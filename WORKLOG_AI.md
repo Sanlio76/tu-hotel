@@ -3115,3 +3115,47 @@ concurrencia que solo aceptaba `23P01` y no el `40P01` (deadlock) ya documentado
 **Pendiente:** revisar el tamaño del bundle del Worker (límite 3 MiB), verificar la firma HMAC de IP
 en el runtime con una cabecera firmada, y resolver el PDF en un Worker/function Node aparte. El
 despliegue (`wrangler deploy`) sigue bloqueado por D-055 y requiere cuenta y autorización.
+
+---
+
+## 2026-12-07 · Smoke completo y cierre de la preparación de Cloudflare (8.36)
+
+**Pedido del responsable:** "continua" — terminar la verificación local antes de publicar.
+
+**Hecho comprobado:**
+
+- **Bundle medido** con `wrangler deploy --dry-run`: 10 679,90 KiB sin comprimir / **2232,58 KiB
+  comprimido (2,18 MiB)**, por debajo del límite de 3 MiB del plan gratuito.
+- **Bloqueante real encontrado y corregido:** `pdfkit` se importaba en el nivel superior de
+  `/api/reports/export`; en Workers intenta leer sus fuentes con `fs`
+  (`readAll ... data.*.trie`) y **rompía también el CSV**. Ahora es un `import()` dinámico dentro de
+  `toPDF()`, así el camino CSV nunca carga `pdfkit`.
+- **Verificado en Worker** (`wrangler dev`, 8787) con `REPORT_PDF_ENABLED=false`: CSV 200
+  `text/csv` y PDF 501 con aviso (la pantalla oculta el botón PDF). En Node el PDF sigue saliendo
+  (`%PDF-1.3`, 200) con el import dinámico.
+- `vars: { REPORT_PDF_ENABLED: "false" }` en `wrangler.jsonc` llega a `process.env` en runtime
+  (verificado con una ruta temporal de diagnóstico, ya eliminada).
+- **E2E 7/7 contra el runtime de Workers** sobre el build previo a eliminar la ruta de diagnóstico:
+  público 3/3, panel 2/2, editor 2/2, incluida la server action de reserva web (POST
+  `/h/demo-giraldilla` 200 con email simulado). El **build final** volvió a responder 200 en
+  `/api/health`, `/`, `/login` y `/h/demo-giraldilla`.
+- **HMAC de IP verificado en Workers** con un probe aislado: `createHmac("sha256")` da el mismo hex
+  que Node (`459dae5e…713d`) y `timingSafeEqual` devuelve `true`. La ruta real con cabecera del borde
+  no se ejercitó (Cloudflare no firma la IP por sí solo).
+- **Verificación Node final:** `tsc`, lint, `npm test` **41 archivos / 278 pruebas** (150 unitarias +
+  128 de base) y E2E **7/7**.
+
+**Hallazgo de seguridad (pendiente antes de desplegar):** OpenNext hornea en
+`.open-next/cloudflare/next-env.mjs` todas las variables de `.env.local`, incluidas
+`SUPABASE_SERVICE_ROLE_KEY` y `DATABASE_URL` con contraseña. La app **no usa `DATABASE_URL` en
+runtime** (solo `scripts/` y `tests/db`), así que antes de desplegar hay que sacarla del entorno de
+build y cargar los secretos con `wrangler secret put`; publicar tal cual incrustaría la contraseña de
+la base en el Worker. `.open-next/` está gitignored: no hay filtración en el repositorio.
+
+**Nota operativa:** `wrangler dev` en Windows deja `workerd` huérfanos; con dos instancias en el
+mismo puerto aparecen bindings fantasma (valores viejos de `.dev.vars`) y crashes en bucle. Antes de
+cada smoke: matar `wrangler`/`workerd` y confirmar que el puerto está libre.
+
+**Pendiente:** desplegar (autorización + cuenta Cloudflare, D-055), mover el PDF a un
+Worker/function Node aparte, verificar `/api/upload` y la firma de IP del borde real, y definir
+dominio y proyecto Supabase del piloto.

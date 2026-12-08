@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import PDFDocument from "pdfkit";
 
 import { requirePermission } from "@/lib/auth/session";
 import { reportPdfEnabled } from "@/lib/env";
@@ -28,7 +27,12 @@ function toCSV(report: Awaited<ReturnType<typeof fetchReportData>>): string {
   return lines.join("\n");
 }
 
-function toPDF(report: Awaited<ReturnType<typeof fetchReportData>>, title: string): Promise<Buffer> {
+async function toPDF(report: Awaited<ReturnType<typeof fetchReportData>>, title: string): Promise<Buffer> {
+  // `pdfkit` intenta leer sus fuentes con `fs` al importarse, y en Cloudflare
+  // Workers no existe ese sistema de archivos. El import dinámico hace que solo
+  // se cargue cuando el PDF está habilitado; el export CSV nunca lo toca.
+  const { default: PDFDocument } = await import("pdfkit");
+
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ margin: 50 });
     const chunks: Buffer[] = [];
