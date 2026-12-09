@@ -69,11 +69,20 @@ proyecto de producción. Al desplegar queda **un solo paso en Supabase Auth**: a
 despliegue (workers.dev o dominio propio) a los *Redirect/Site URLs* para que el login funcione desde
 el Worker (E.43).
 
+### Cuenta de Cloudflare (D-092)
+
+Cuenta **gratuita** creada y CLI **autenticado** con `wrangler login` (OAuth). El token queda fuera del
+repositorio (`%APPDATA%\xdg.config\.wrangler\`); `.wrangler/` y `.open-next/` están gitignored. El
+`account_id` se resuelve solo con `wrangler whoami` (cuenta única), así que `wrangler.jsonc` no necesita
+fijarlo. **Supuesto a revisar:** el token OAuth tiene scopes amplios por defecto (incluye `billing:write`,
+`connectivity:admin`); para CI conviene un *API token* de scopes mínimos, no reutilizar este.
+
 Pendiente de preparación:
 
-- `wrangler deploy` (publicación) y `wrangler secret put` — requieren cuenta y autorización (D-055).
-- Definir la cuenta/dominio de Cloudflare para fijar la URL del despliegue y completar los
-  *Redirect/Site URLs* de Supabase Auth.
+- `wrangler deploy` (publicación) y `wrangler secret put` — requieren autorización (D-055); la cuenta ya
+  está lista.
+- Definir la **URL del despliegue** (subdominio `*.workers.dev` gratis, o dominio propio) para fijar la
+  URL y completar los *Redirect/Site URLs* de Supabase Auth.
 - Verificar `/api/upload` (Storage de Supabase, sin `fs`) y la firma de IP del borde real
   (Cloudflare no firma la IP por sí solo: la cabecera la pone un proxy/Worker externo).
 

@@ -3220,3 +3220,30 @@ No requiere acciones de base ahora; queda **pendiente de configuración en Supab
 
 **Pendiente:** cuenta/dominio de Cloudflare (D-055) para poder fijar la URL del despliegue y completar
 los *Redirect/Site URLs* de Auth; después, `wrangler secret put` + `wrangler deploy`.
+
+---
+
+## 2026-12-09 · Cuenta de Cloudflare + login del CLI (8.39)
+
+**Pedido del responsable:** crear la cuenta de Cloudflare (tercer paso del despliegue, previo a
+publicar).
+
+**Hecho comprobado:**
+
+- Cuenta **gratuita** creada (sin tarjeta ni compra) y **CLI autenticado** con `wrangler login`
+  (OAuth). `wrangler whoami` confirma sesión activa; el token queda en
+  `%APPDATA%\xdg.config\.wrangler\config\default.toml`, **fuera del repositorio**.
+- `.wrangler/` y `.open-next/` siguen gitignored; `git status` limpio (el token no toca el repo).
+- **No se desplegó** ni se compró dominio (D-055). Sigue pendiente fijar la URL del despliegue
+  (workers.dev o dominio propio) y ejecutar `wrangler secret put` + `wrangler deploy`.
+
+**Decisión (D-092):** cuenta creada y CLI autenticado; el email de la cuenta y el `account_id` no se
+registran en el repo (dato personal), se resuelven con `wrangler whoami` (cuenta única).
+
+**Supuesto a revisar (seguridad):** el token OAuth de `wrangler login` tiene **scopes amplios** por
+defecto (incluye `billing:write`, `connectivity:admin`). Para CI/automatización futura conviene un
+*API token* con scopes mínimos (`workers_scripts:write`, `workers_routes:write`, `secrets_store:write`,
+etc.) en lugar de reutilizar este OAuth. No se toca ahora.
+
+**Pendiente:** dominio/workers.dev y `wrangler deploy` (D-055), *Redirect/Site URLs* de Supabase Auth
+(E.43), `wrangler secret put`.
