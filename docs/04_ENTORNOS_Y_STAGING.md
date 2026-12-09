@@ -90,6 +90,8 @@ igual que Supabase y aplica las migraciones reales. El puerto es libre por defec
 - `npm run seed:demo` crea/actualiza estas cuentas si están definidas `SEED_ADMIN_EMAIL` /
   `SEED_ADMIN_PASSWORD` (y opcionalmente `SEED_DEMO_EMAIL` / `SEED_DEMO_PASSWORD`).
 - El alta de usuarios y el cambio de contraseña quedan auditados (`audit_log`).
+- Un **administrador de hotel** gestiona los usuarios de **su** hotel desde `Equipo` (dentro del
+  panel), sin ver otros hoteles ni `/admin` global.
 - **Nunca** usar estas credenciales en producción.
 
 ---

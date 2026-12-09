@@ -1,0 +1,229 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+
+import { requirePermission, requireSession } from "@/lib/auth/session";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
+
+function fail(hotelId: string, message: string): never {
+  redirect(
+    `/dashboard/${hotelId}/team?error=${encodeURIComponent(message)}`,
+  );
+}
+
+function ok(hotelId: string, message: string): never {
+  redirect(`/dashboard/${hotelId}/team?ok=${encodeURIComponent(message)}`);
+}
+
+const passwordSchema = z
+  .string()
+  .min(12, "La contraseña debe tener al menos 12 caracteres.")
+  .max(72, "La contraseña no puede superar 72 caracteres.");
+
+const createMemberSchema = z.object({
+  fullName: z
+    .string()
+    .trim()
+    .min(2, "El nombre debe tener al menos 2 caracteres.")
+    .max(120, "El nombre no puede superar 120 caracteres."),
+  email: z.email("El email no es válido.").transform((value) => value.toLowerCase()),
+  roleCode: z.string().trim().min(1, "Elegí un rol.").max(40),
+  password: passwordSchema,
+});
+
+function friendlyAuthError(message: string): string {
+  if (/already registered|already been registered|duplicate/i.test(message)) {
+    return "Ya existe un usuario con ese email.";
+  }
+  if (/password/i.test(message)) {
+    return "La contraseña no cumple los requisitos mínimos.";
+  }
+  return `No se pudo crear el usuario: ${message}`;
+}
+
+/**
+ * Alta de usuario desde el equipo del hotel. El hotel SIEMPRE es el de la ruta:
+ * el formulario no puede elegir otro. La base re-verifica staff.manage.
+ */
+export async function createTeamMember(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "staff", "manage");
+  const session = await requireSession();
+
+  const parsed = createMemberSchema.safeParse({
+    fullName: formData.get("fullName"),
+    email: formData.get("email"),
+    roleCode: formData.get("roleCode"),
+    password: formData.get("password"),
+  });
+
+  if (!parsed.success) {
+    fail(hotelId, parsed.error.issues[0]?.message ?? "Datos inválidos.");
+  }
+
+  const { fullName, email, roleCode, password } = parsed.data;
+  const confirm = String(formData.get("passwordConfirm") ?? "");
+
+  if (password !== confirm) fail(hotelId, "Las contraseñas no coinciden.");
+
+  const admin = createAdminClient();
+  const supabase = await createClient();
+
+  const { data, error } = await admin.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+  });
+
+  if (error || !data.user) {
+    fail(hotelId, friendlyAuthError(error?.message ?? "error desconocido"));
+  }
+
+  const userId = data.user.id;
+
+  const { error: rpcError } = await supabase.rpc(
+    "hotel_upsert_staff_membership",
+    {
+      p_hotel_id: hotelId,
+      p_user_id: userId,
+      p_role_code: roleCode,
+      p_full_name: fullName,
+    },
+  );
+
+  if (rpcError) {
+    // Compensación: si no se pudo asignar el hotel/rol, no dejamos la identidad suelta.
+    await admin.auth.admin.deleteUser(userId);
+    fail(hotelId, rpcError.message);
+  }
+
+  await admin.from("audit_log").insert({
+    hotel_id: hotelId,
+    actor_user_id: session.user.id,
+    action: "staff.user_created",
+    entity: "user",
+    entity_id: userId,
+    detail: { role_code: roleCode, scope: "hotel" },
+  });
+
+  revalidatePath(`/dashboard/${hotelId}/team`);
+  ok(hotelId, "Usuario creado");
+}
+
+const resetPasswordSchema = z.object({
+  userId: z.uuid("Usuario inválido."),
+  password: passwordSchema,
+});
+
+/** Restablece la contraseña de un miembro del propio hotel. */
+export async function resetMemberPassword(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "staff", "manage");
+  const session = await requireSession();
+
+  const parsed = resetPasswordSchema.safeParse({
+    userId: formData.get("userId"),
+    password: formData.get("password"),
+  });
+
+  if (!parsed.success) {
+    fail(hotelId, parsed.error.issues[0]?.message ?? "Datos inválidos.");
+  }
+
+  const confirm = String(formData.get("passwordConfirm") ?? "");
+  if (parsed.data.password !== confirm) {
+    fail(hotelId, "Las contraseñas no coinciden.");
+  }
+
+  const supabase = await createClient();
+
+  // La base valida que el objetivo sea miembro de este hotel y no sea admin global.
+  const { error: guardError } = await supabase.rpc(
+    "assert_hotel_staff_target",
+    {
+      p_hotel_id: hotelId,
+      p_user_id: parsed.data.userId,
+    },
+  );
+
+  if (guardError) fail(hotelId, guardError.message);
+
+  const admin = createAdminClient();
+  const { data, error } = await admin.auth.admin.updateUserById(
+    parsed.data.userId,
+    { password: parsed.data.password },
+  );
+
+  if (error || !data.user) {
+    fail(
+      hotelId,
+      `No se pudo cambiar la contraseña: ${error?.message ?? "error desconocido"}`,
+    );
+  }
+
+  await admin.from("audit_log").insert({
+    hotel_id: hotelId,
+    actor_user_id: session.user.id,
+    action: "staff.password_reset",
+    entity: "user",
+    entity_id: parsed.data.userId,
+    detail: { scope: "hotel" },
+  });
+
+  revalidatePath(`/dashboard/${hotelId}/team`);
+  ok(hotelId, "Contraseña actualizada");
+}
+
+const membershipSchema = z.object({
+  membershipId: z.uuid("Membresía inválida."),
+  status: z.enum(["active", "disabled"]).nullable(),
+  roleCode: z.string().trim().min(1).max(40).nullable(),
+});
+
+async function updateMembership(
+  hotelId: string,
+  formData: FormData,
+): Promise<{ status: "active" | "disabled" | null; roleCode: string | null }> {
+  await requirePermission(hotelId, "staff", "manage");
+
+  const parsed = membershipSchema.safeParse({
+    membershipId: formData.get("membershipId"),
+    status: formData.get("status") || null,
+    roleCode: formData.get("roleCode") || null,
+  });
+
+  if (!parsed.success) fail(hotelId, "Datos inválidos.");
+
+  const { membershipId, status, roleCode } = parsed.data;
+  if (!status && !roleCode) fail(hotelId, "Datos inválidos.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("hotel_set_staff_membership", {
+    p_hotel_id: hotelId,
+    p_membership_id: membershipId,
+    p_status: status,
+    p_role_code: roleCode,
+  });
+
+  if (error) fail(hotelId, error.message);
+
+  revalidatePath(`/dashboard/${hotelId}/team`);
+  return { status, roleCode };
+}
+
+/** Activa o desactiva el acceso de un miembro del propio hotel. */
+export async function setMemberStatus(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  const { status } = await updateMembership(hotelId, formData);
+  ok(hotelId, status === "active" ? "Acceso reactivado" : "Acceso desactivado");
+}
+
+/** Cambia el rol de un miembro del propio hotel. */
+export async function setMemberRole(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await updateMembership(hotelId, formData);
+  ok(hotelId, "Rol actualizado");
+}

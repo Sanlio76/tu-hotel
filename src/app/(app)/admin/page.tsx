@@ -9,7 +9,7 @@ import {
   setStaffRole,
   setStaffStatus,
 } from "./actions";
-import { PasswordFields } from "./password-fields";
+import { PasswordFields } from "@/components/password-fields";
 
 // Panel dinámico: sesión, permisos y datos por hotel.
 

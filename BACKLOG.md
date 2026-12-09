@@ -198,6 +198,7 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.43 | Configurar Auth del piloto al desplegar | P2 | *Redirect/Site URLs* de Supabase Auth | **No aplica por ahora** (8.40): el login es `signInWithPassword` + redirect interno; solo hará falta si se agregan OAuth, magic link, recuperación o alta con confirmación (D-093) |
 | E.44 | Checklist del piloto con la propietaria | P2 | Preparación de seguridad, recorrido por módulo, límites, decisiones y criterios de aceptación | **Hecho** (8.41, `docs/21`): pendiente que el responsable decida acceso público/restringido y dominio |
 | E.45 | Gestión de usuarios y contraseñas del admin global | P2 | Crear usuario con hotel+rol, restablecer contraseña, cambiar rol y activar/desactivar acceso desde `/admin` | **Hecho** (8.42, D-094): migración `0040`, funciones `SECURITY DEFINER` con auditoría, pantalla `/admin` y E2E/`verify:staging` adaptados. Pendiente: borrado de usuario desde la UI y E2E de `/admin` |
+| E.46 | Equipo por hotel: el admin de un hotel gestiona solo los de su hotel | P2 | Pantalla `Equipo` (`/dashboard/{hotelId}/team`) para crear usuarios, cambiar rol, restablecer contraseña y activar/desactivar acceso, limitada al propio hotel | **Hecho** (8.43, D-095): migración `0041` con verificación en la base (`staff.manage`), pantalla `Equipo`, `verify:hotel-staff` y smoke contra producción OK. Pendiente: borrado definitivo de usuario desde la UI y E2E de `Equipo`/`/admin` |
 
 Correcciones del editor:
 

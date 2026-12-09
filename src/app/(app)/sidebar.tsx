@@ -185,6 +185,20 @@ const GROUPS: Group[] = [
           </>
         ),
       },
+      {
+        key: "team",
+        label: "Equipo",
+        module: "staff",
+        action: "manage",
+        color: "bg-rose-100 text-rose-700",
+        icon: (
+          <>
+            <circle cx="9" cy="8" r="3.2" />
+            <path d="M2.8 20a6.2 6.2 0 0 1 12.4 0" />
+            <path d="M16.4 5.2a3.2 3.2 0 0 1 0 6.4M18 14.4a6.2 6.2 0 0 1 3.2 5.6" />
+          </>
+        ),
+      },
     ],
   },
 ];

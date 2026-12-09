@@ -41,6 +41,11 @@ y el usuario del hotel demo con control total. Antes de mostrarlo:
 > canal seguro. El hotel público es `/h/demo-giraldilla`. El segundo hotel (`demo-otro-hotel`) queda
 > sin usuarios.
 
+**Gestión de usuarios por nivel:**
+- **Admin global** (`/admin`): crea usuarios para cualquier hotel y cualquier rol.
+- **Administrador de hotel** (`Equipo`, dentro del panel): crea usuarios **solo de su hotel**, cambia
+  roles, restablece contraseñas y activa/desactiva acceso. No ve otros hoteles ni accede a `/admin`.
+
 ## 3. Recorrido de demo por módulo
 
 ### Sitio público

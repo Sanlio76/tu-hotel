@@ -3360,3 +3360,38 @@ desde `/admin` (mismo admin) y conviene activar 2FA en `/account/security`.
 
 **Pendiente:** borrado de usuarios desde la UI (hoy solo activar/desactivar), E2E específico de `/admin`
 y decidir si se restringe el acceso público del piloto.
+
+---
+
+## 2026-12-09 · Equipo por hotel (8.43)
+
+**Pedido del responsable:** siendo admin global, poder darle a un admin de hotel el control total de
+**su** hotel, sin que ese admin pueda crear usuarios de otros hoteles ni acceder a `/admin` global.
+
+**Hecho comprobado:**
+
+- **Migración `0041_hotel_staff.sql`** (aplicada a staging): `hotel_list_staff(uuid)`,
+  `hotel_upsert_staff_membership(uuid,uuid,text,text)`, `hotel_set_staff_membership(uuid,uuid,text,text)`
+  y `assert_hotel_staff_target(uuid,uuid)`, todas `SECURITY DEFINER` y re-verificando
+  `has_permission(hotel_id,'staff','manage')` o `is_platform_admin()`. Bloquean: tocar cuentas de
+  admin global, membresías de otro hotel, cambiarse el propio rol y desactivarse a sí mismo.
+- **Pantalla `Equipo`** en `/dashboard/{hotelId}/team`: lista solo los usuarios del hotel, alta de
+  usuario (nombre, email, rol del hotel, contraseña generada en el navegador), cambio de rol,
+  activar/desactivar acceso y restablecer contraseña. **Sin** selector de hotel (se fija al de la ruta)
+  y sin acceso a `/admin` global. Guard `requirePermission(hotelId,'staff','manage')` en cada acción.
+- El componente de contraseña se movió a `src/components/password-fields.tsx` (compartido por `/admin`
+  y `Equipo`). Ítem de menú "Equipo" (módulo `staff`, acción `manage`) agregado al sidebar.
+- **Verificación en la base** (`scripts/verify-hotel-staff.ts`, npm `verify:hotel-staff`): lista
+  limitada al hotel; no toca al admin global; no cambia su propio rol ni se desactiva; crea/cambia
+  rol/desactiva un usuario de prueba; rechaza asignar a otro hotel. Todo OK.
+- **Verificación contra producción** (Playwright): login del admin de hotel → página `Equipo` visible,
+  lista con su propio email, sin selector de hotel. OK. `/api/health` 200 (`env: staging`).
+- `typecheck`, `lint` y 155 unitarias OK. Desplegado en Workers (Version ID `e14dce71-…`).
+
+**Incidente y corrección:** el test de UI de la sesión anterior había **restablecido las contraseñas**
+del Admin y del Demo a valores que solo quedaron en el navegador; el archivo temporal quedó obsoleto.
+Se regeneraron ambas con la clave de servicio y se actualizó el archivo temporal y el `.env.local`
+(`E2E_*`). Login de ambas cuentas verificado OK.
+
+**Pendiente:** borrado definitivo de usuario desde la UI (hoy solo activar/desactivar), E2E específico
+de `Equipo` y de `/admin`, y decidir si se restringe el acceso público del piloto.
