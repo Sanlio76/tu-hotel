@@ -6,7 +6,7 @@ import { headers } from "next/headers";
  * un valor de prueba.
  */
 export function siteRootDomain(): string {
-  const raw = process.env.SITE_ROOT_DOMAIN?.trim() ?? "lagiraldilla.site";
+  const raw = process.env.SITE_ROOT_DOMAIN?.trim() ?? "tuhotel.site";
   return raw.replace(/^\.+/, "").replace(/\/+$/, "").toLowerCase();
 }
 

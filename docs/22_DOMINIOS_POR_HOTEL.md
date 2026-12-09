@@ -176,7 +176,9 @@ En el editor del sitio (o una sección "Dominio" dentro de Configuración/Sitio 
 
 **Pendiente:**
 
-- **Dominio raíz**: el responsable indicó "otro nombre" (a definir). Necesario para la Fase C1.
+- **Dominio raíz**: **decidido `tuhotel.site`** (TLD `.site`). Cloudflare **no regala dominios**: hay que
+  comprarlo (idealmente en Cloudflare Registrar, que ya lo deja como zona de Cloudflare). Costo aprox.:
+  primer año barato (~USD 1–3 de promo), renovación ~USD 20–30/año (a confirmar al comprar).
 - **Autorización**: compra del dominio raíz (D-055); sin compra, la Fase C1 queda como código listo pero
   sin dominios en vivo.
 
