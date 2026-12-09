@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 
+import { publicBasePath } from "@/lib/site-domain";
 import { parseLang, T } from "@/lib/translations";
 import { contentPages, getPublicHotel } from "@/lib/website";
 
@@ -39,17 +40,19 @@ export default async function HotelLayout({
     title: page.title,
   }));
 
+  const basePath = await publicBasePath(slug);
+
   return (
     <div className="flex min-h-dvh flex-col" style={themeStyle}>
       <header className="sticky top-0 z-10 border-b border-stone-200/70 bg-[var(--site-background)]/90 backdrop-blur">
         <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 px-6 py-3.5">
           <Link
-            href={`/h/${slug}`}
+            href={basePath || "/"}
             className="text-lg font-semibold tracking-tight text-[var(--site-primary)]"
           >
             {hotel.name}
           </Link>
-          {pages.length > 1 && <SiteNav slug={slug} pages={pages} />}
+          {pages.length > 1 && <SiteNav basePath={basePath} pages={pages} />}
           <div className="flex items-center gap-3">
             <LanguageSwitcher lang={lang} />
             <a

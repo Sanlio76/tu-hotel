@@ -5,22 +5,23 @@ import { usePathname } from "next/navigation";
 
 /**
  * Menú de navegación del sitio (solo se muestra cuando hay más de una página).
- * La primera página es el inicio (`/h/{slug}`); el resto, `/h/{slug}/{pageSlug}`.
+ * `basePath` es "" (servido por dominio propio) o "/h/{slug}" (app compartida).
  */
 export function SiteNav({
-  slug,
+  basePath,
   pages,
 }: {
-  slug: string;
+  basePath: string;
   pages: Array<{ slug: string; title: string }>;
 }) {
   const pathname = usePathname();
+  const root = basePath || "/";
 
   return (
     <nav className="flex flex-wrap items-center gap-1">
       {pages.map((page, index) => {
-        const href = index === 0 ? `/h/${slug}` : `/h/${slug}/${page.slug}`;
-        const active = index === 0 ? pathname === `/h/${slug}` : pathname === href;
+        const href = index === 0 ? root : `${root}/${page.slug}`;
+        const active = index === 0 ? pathname === root : pathname === href;
         return (
           <Link
             key={page.slug}

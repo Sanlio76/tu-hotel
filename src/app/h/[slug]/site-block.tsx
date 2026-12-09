@@ -32,11 +32,12 @@ type SiteCanvasProps = {
   pages: Array<{ slug: string; title: string }>;
   /** Slug de la página que se está mostrando. */
   activeSlug: string;
+  /** Ruta base del sitio ("" por dominio propio, "/h/{slug}" en la app). */
+  basePath: string;
 };
 
 export function SiteCanvas(props: SiteCanvasProps) {
-  const { width: w, height: h, background, objects, slug, pages } = props;
-  const sitePath = `/h/${slug}`;
+  const { width: w, height: h, background, objects, basePath, pages } = props;
   const homeSlug = pages[0]?.slug;
 
   return (
@@ -45,7 +46,7 @@ export function SiteCanvas(props: SiteCanvasProps) {
       height={h}
       background={background}
       objects={objects}
-      sitePath={sitePath}
+      sitePath={basePath}
       homeSlug={homeSlug}
       booking={<Rooms {...props} />}
     />

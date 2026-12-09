@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 
+import { publicBasePath } from "@/lib/site-domain";
 import { parseLang, type Lang } from "@/lib/translations";
 import {
   contentPages,
@@ -39,6 +40,7 @@ export async function renderSitePage(
   if (!page) notFound();
 
   const pages = allPages.map((p) => ({ slug: p.slug, title: p.title }));
+  const basePath = await publicBasePath(slug);
 
   const hasDates = Boolean(checkin && checkout);
   const availability = hasDates
@@ -68,6 +70,7 @@ export async function renderSitePage(
       objects={canvas.objects}
       pages={pages}
       activeSlug={page.slug}
+      basePath={basePath}
     />
   );
 }

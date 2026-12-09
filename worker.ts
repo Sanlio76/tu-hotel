@@ -1,0 +1,85 @@
+import { default as handler } from "./.open-next/worker.js";
+
+/**
+ * Entrypoint del Worker (Cloudflare).
+ *
+ * OpenNext Cloudflare usa este archivo como `main` para poder interceptar la
+ * request ANTES de que arranque Next.js. Acá se resuelve el ruteo por dominio
+ * (Fase C1): si el Host es un dominio de hotel verificado, se reescribe a
+ * `/h/{slug}` y se marca `x-site-base-path` para que los enlaces salgan
+ * relativos a la raíz del dominio. Todo lo demás se delega al handler de Next.
+ */
+
+const CACHE_TTL_MS = 60_000;
+const cache = new Map<string, { slug: string | null; expires: number }>();
+
+function isAppHost(host: string): boolean {
+  return host === "localhost" || host.endsWith(".workers.dev");
+}
+
+async function resolveSlug(
+  host: string,
+  env: Record<string, string>,
+): Promise<string | null> {
+  const now = Date.now();
+  const hit = cache.get(host);
+  if (hit && hit.expires > now) return hit.slug;
+
+  let slug: string | null = null;
+  const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (supabaseUrl && anonKey) {
+    try {
+      const res = await fetch(
+        `${supabaseUrl}/rest/v1/rpc/resolve_hotel_slug_by_domain`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            apikey: anonKey,
+            Authorization: `Bearer ${anonKey}`,
+          },
+          body: JSON.stringify({ p_domain: host }),
+        },
+      );
+      if (res.ok) slug = (await res.json()) as string | null;
+    } catch {
+      // El lookup no debe tumbar la app; se trata como "sin dominio".
+    }
+  }
+
+  cache.set(host, { slug, expires: now + CACHE_TTL_MS });
+  return slug;
+}
+
+const worker = {
+  async fetch(
+    request: Request,
+    env: Record<string, string>,
+    ctx: ExecutionContext,
+  ): Promise<Response> {
+    const url = new URL(request.url);
+    const host = url.hostname.toLowerCase();
+
+    if (host && !isAppHost(host)) {
+      const slug = await resolveSlug(host, env);
+      if (slug) {
+        const rewritten = new URL(request.url);
+        rewritten.pathname = `/h/${slug}${rewritten.pathname === "/" ? "" : rewritten.pathname}`;
+        const headers = new Headers(request.headers);
+        headers.set("x-site-base-path", "/");
+        const newRequest = new Request(rewritten.toString(), {
+          method: request.method,
+          headers,
+          body: request.method === "GET" || request.method === "HEAD" ? undefined : request.body,
+          redirect: "manual",
+        });
+        return handler.fetch(newRequest, env, ctx);
+      }
+    }
+
+    return handler.fetch(request, env, ctx);
+  },
+};
+
+export default worker;

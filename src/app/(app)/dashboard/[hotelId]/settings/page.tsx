@@ -2,8 +2,15 @@ import Link from "next/link";
 
 import { requirePermission } from "@/lib/auth/session";
 import { can } from "@/lib/permissions";
+import { siteRootDomain } from "@/lib/site-domain";
 import { createClient } from "@/lib/supabase/server";
-import { saveCategoryRules, saveHotelBilling, saveHotelRules } from "./actions";
+import {
+  removeDomain,
+  requestSubdomain,
+  saveCategoryRules,
+  saveHotelBilling,
+  saveHotelRules,
+} from "./actions";
 
 
 const DAY_NAMES = [
@@ -110,6 +117,19 @@ export default async function SettingsPage({
     .order("sort_order");
 
   const categories = (categoriesData ?? []) as unknown as CategoryRules[];
+
+  const { data: domainsData } = await supabase
+    .from("hotel_domains")
+    .select("id, domain, kind, verified")
+    .eq("hotel_id", hotelId)
+    .order("created_at");
+
+  const domains = (domainsData ?? []) as Array<{
+    id: string;
+    domain: string;
+    kind: "subdomain" | "custom";
+    verified: boolean;
+  }>;
 
   return (
     <div className="space-y-8">
@@ -324,6 +344,67 @@ export default async function SettingsPage({
             ))}
           </div>
         )}
+      </section>
+
+      <section className="rounded-xl border border-stone-200 bg-white p-5">
+        <h2 className="text-base font-medium">Dominio</h2>
+        <p className="mt-1 text-sm text-stone-600">
+          Publicá el sitio de este hotel en un subdominio propio (ej.{" "}
+          <span className="font-mono">hotel.{siteRootDomain()}</span>). El dominio
+          raíz se configura en la plataforma.
+        </p>
+
+        {domains.length > 0 && (
+          <ul className="mt-4 space-y-2">
+            {domains.map((domain) => (
+              <li
+                key={domain.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-stone-200 bg-stone-50 px-3 py-2"
+              >
+                <div className="space-y-0.5">
+                  <p className="font-mono text-sm">{domain.domain}</p>
+                  <p className="text-xs text-stone-500">
+                    {domain.kind === "subdomain" ? "Subdominio propio" : "Dominio propio"}
+                    {domain.verified ? "" : " · pendiente de verificación"}
+                  </p>
+                </div>
+                <form action={removeDomain}>
+                  <input type="hidden" name="hotelId" value={hotelId} />
+                  <input type="hidden" name="domainId" value={domain.id} />
+                  <button
+                    type="submit"
+                    className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 transition-colors hover:bg-red-50"
+                  >
+                    Quitar
+                  </button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <form action={requestSubdomain} className="mt-4 flex flex-wrap items-end gap-2">
+          <input type="hidden" name="hotelId" value={hotelId} />
+          <label className="text-sm text-stone-700">
+            Subdominio
+            <div className="mt-1 flex items-center gap-1">
+              <input
+                name="subdomain"
+                placeholder="hotel"
+                required
+                pattern="[a-z0-9][a-z0-9-]{1,62}"
+                className="rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+              />
+              <span className="text-sm text-stone-500">.{siteRootDomain()}</span>
+            </div>
+          </label>
+          <button
+            type="submit"
+            className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+          >
+            Crear subdominio
+          </button>
+        </form>
       </section>
     </div>
   );

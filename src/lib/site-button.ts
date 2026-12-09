@@ -38,11 +38,11 @@ export function buttonHref(
     return /^(https?:\/\/|\/)/i.test(target) ? target : null;
   }
   if (action === "page") {
-    const sitePath = opts?.sitePath?.trim();
-    if (!sitePath) return null;
-    if (!target) return sitePath;
-    if (opts?.homeSlug && target === opts.homeSlug) return sitePath;
-    return `${sitePath}/${target}`;
+    if (opts?.sitePath === undefined) return null;
+    const root = (opts.sitePath.trim() || "/").replace(/\/+$/, "") || "/";
+    if (!target) return root;
+    if (opts?.homeSlug && target === opts.homeSlug) return root;
+    return `${root}/${target}`;
   }
   return null;
 }

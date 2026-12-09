@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requirePermission } from "@/lib/auth/session";
+import { siteRootDomain } from "@/lib/site-domain";
 import { createClient } from "@/lib/supabase/server";
 
 const DAYS = [1, 2, 3, 4, 5, 6, 7] as const;
@@ -110,4 +111,58 @@ export async function saveCategoryRules(formData: FormData) {
 
   if (error) fail(hotelId, error.message);
   ok(hotelId, "Reglas de la categoría guardadas");
+}
+
+const SUBDOMAIN_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
+
+/** Crea un subdominio (`hotelx.{raíz}`) para el hotel. */
+export async function requestSubdomain(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "staff", "manage");
+
+  const label = String(formData.get("subdomain") ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, "")
+    .replace(/^-+|-+$/g, "");
+
+  if (!SUBDOMAIN_RE.test(label)) {
+    fail(hotelId, "El subdominio solo puede tener letras, números y guiones (sin espacios).");
+  }
+
+  const domain = `${label}.${siteRootDomain()}`;
+  const supabase = await createClient();
+  const { error } = await supabase.from("hotel_domains").insert({
+    hotel_id: hotelId,
+    domain,
+    kind: "subdomain",
+    verified: true,
+    is_primary: false,
+  });
+
+  if (error) {
+    if (/duplicate|unique|already/i.test(error.message)) {
+      fail(hotelId, "Ese subdominio ya está en uso.");
+    }
+    fail(hotelId, error.message);
+  }
+
+  ok(hotelId, `Subdominio ${domain} creado`);
+}
+
+/** Quita un dominio del hotel (baja física de la fila de dominio). */
+export async function removeDomain(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "staff", "manage");
+
+  const domainId = String(formData.get("domainId") ?? "");
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("hotel_domains")
+    .delete()
+    .eq("id", domainId)
+    .eq("hotel_id", hotelId);
+
+  if (error) fail(hotelId, error.message);
+  ok(hotelId, "Dominio quitado");
 }

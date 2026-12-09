@@ -3490,3 +3490,58 @@ páginas con menú de navegación.
 
 **Pendiente:** Fase C (dominios por hotel: subdominio nuestro o dominio propio), bloqueada por compra de
 dominio + plan de Cloudflare (D-055).
+
+---
+
+## 2026-12-09 · Diseño técnico de dominios por hotel (8.47, Fase C)
+
+**Pedido del responsable:** armar el detalle técnico de la Fase C, con la premisa de que **el hotel
+decide** si el dominio lo ponemos nosotros (subdominio) o trae uno propio.
+
+**Hecho comprobado (diseño, sin implementar ni comprar):**
+
+- **Documento `docs/22_DOMINIOS_POR_HOTEL.md`** con el diseño completo: modelo de datos (`hotel_domains`),
+  resolución `Host`→hotel en el borde (`proxy.ts` + caché), enlaces `basePath` host-aware, los dos
+  escenarios (subdominio nuestro vs dominio propio), flujo de verificación, seguridad y costos.
+- **Dato de Cloudflare verificado** (docs oficiales 2026): los *custom domains* de Workers existen en
+  todos los planes, pero el dominio debe tener **nameservers en Cloudflare** (zona activa). Un dominio
+  propio alojado en otro DNS **no** se apunta directo a un Worker por CNAME con TLS.
+- **Conclusión técnica**: el **subdominio nuestro** (escenario A) es gratis y simple (zona Cloudflare +
+  ruta comodín `*.dominio.com/*`). El **dominio propio** (escenario B) requiere Cloudflare for SaaS
+  (custom hostnames, plan pago a confirmar) o que el hotel delegue su DNS a Cloudflare.
+
+**Pendiente (decisiones del responsable):** nombre del dominio raíz, alcance (subdominios primero vs
+dominio propio), modalidad de dominio propio (B1/B2/B3), y autorización de compra/plan (D-055).
+
+---
+
+## 2026-12-09 · Dominios por hotel — código de la Fase C1 (8.48)
+
+**Pedido del responsable:** arrancar el código de la Fase C1 (subdominios), con dominio raíz en `.site`
+(a confirmar el nombre) y dominio propio vía delegación de DNS (D-099).
+
+**Hecho comprobado:**
+
+- **Migración `0043_hotel_domains.sql`** (aplicada a staging): tabla `hotel_domains` (`domain` único,
+  `kind` subdomain/custom, `verified`), RLS (anon lee verificados; el hotel ve/edita los suyos; los
+  admins de hotel solo pueden crear `subdomain`), `normalize_domain()` y `resolve_hotel_slug_by_domain()`.
+- **Ruteo por Host en el borde (`worker.ts`)**: OpenNext Cloudflare usa `main: worker.ts` para
+  interceptar antes de Next. Si el Host no es de la app, resuelve `Host → slug` (con caché de 60 s) y
+  reescribe a `/h/{slug}` marcando `x-site-base-path`. El resto delega al handler de Next. Se reemplaza
+  el `proxy.ts` de Next 16 (que OpenNext no enruta bien: `middleware-manifest.json` vacío).
+- **Enlaces host-aware**: `publicBasePath()` devuelve `""` por dominio o `/h/{slug}` por la app; el menú
+  (`SiteNav`) y los botones ("ir a otra página") usan esa base.
+- **UI**: sección "Dominio" en Configuración del hotel (listar, crear subdominio `hotel.{raíz}`, quitar)
+  con `requirePermission(hotelId,'staff','manage')`. `SITE_ROOT_DOMAIN` configura la raíz (por ahora
+  `lagiraldilla.site`).
+- **Verificado**: `resolve_hotel_slug_by_domain` devuelve el slug del dominio verificado y `null` para
+  desconocidos/no-verificados; el `worker.ts` despliega y deja pasar la app normal (health, login y
+  `/h/demo-giraldilla` siguen en 200). `typecheck`, `lint` y 172 pruebas OK. Desplegado (Version ID
+  `307515d5-…`).
+
+**No verificado end-to-end:** el ruteo real por dominio propio no se puede probar contra `workers.dev`
+porque Cloudflare rechaza (403) un `Host` que no coincide con el dominio de la conexión; requiere el
+dominio real configurado por DNS (compra + zona Cloudflare).
+
+**Pendiente:** comprar/decidir el dominio raíz `.site`, configurar la zona Cloudflare + ruta comodín, y
+verificar un subdominio en vivo (D-055).
