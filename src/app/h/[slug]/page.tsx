@@ -1,14 +1,4 @@
-import { cookies } from "next/headers";
-
-import {
-  getAvailability,
-  getPublicCategories,
-  getPublicHotel,
-} from "@/lib/website";
-import { parseLang, type Lang } from "@/lib/translations";
-
-import { SiteCanvas } from "./site-block";
-
+import { renderSitePage } from "./site-page";
 
 export default async function HotelHomePage({
   params,
@@ -23,40 +13,5 @@ export default async function HotelHomePage({
   }>;
 }) {
   const { slug } = await params;
-  const { checkin, checkout, error, ok } = await searchParams;
-
-  const cookieStore = await cookies();
-  const lang: Lang = parseLang(cookieStore.get("lang")?.value);
-
-  const hotel = await getPublicHotel(slug);
-  const categories = await getPublicCategories(hotel.id);
-
-  const hasDates = Boolean(checkin && checkout);
-  const availability = hasDates
-    ? await getAvailability(hotel.id, checkin!, checkout!)
-    : [];
-  const availabilityByCategory = new Map(
-    availability.map((row) => [row.category_id, row]),
-  );
-
-  const canvas = hotel.content.canvas;
-
-  return (
-    <SiteCanvas
-      hotelName={hotel.name}
-      hotelId={hotel.id}
-      slug={slug}
-      lang={lang}
-      categories={categories}
-      availabilityByCategory={availabilityByCategory}
-      checkin={checkin}
-      checkout={checkout}
-      error={error}
-      ok={ok}
-      width={canvas.width}
-      height={canvas.height}
-      background={canvas.background}
-      objects={canvas.objects}
-    />
-  );
+  return renderSitePage(slug, undefined, searchParams);
 }

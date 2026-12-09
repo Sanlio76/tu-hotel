@@ -1,4 +1,4 @@
-import type { CanvasObject } from "@/lib/website";
+import type { CanvasObject } from "@/lib/website-model";
 
 /**
  * Lógica pura de los botones del sitio. Vive en un módulo sin dependencias de
@@ -15,10 +15,14 @@ export function buttonLabel(obj: CanvasObject): string {
  *  - reserve  → ancla al widget de reserva (`#site-booking`);
  *  - whatsapp → `https://wa.me/<dígitos>`;
  *  - phone    → `tel:<número>`;
- *  - url      → solo `http(s)://` o rutas internas `/` (nunca `javascript:`).
+ *  - url      → solo `http(s)://` o rutas internas `/` (nunca `javascript:`);
+ *  - page     → otra página del sitio (`sitePath` / `sitePath/{destino}`).
  * Devuelve `null` si el destino no es válido (el botón se muestra inerte).
  */
-export function buttonHref(obj: CanvasObject): string | null {
+export function buttonHref(
+  obj: CanvasObject,
+  opts?: { sitePath?: string; homeSlug?: string },
+): string | null {
   const action = obj.action ?? "reserve";
   const target = (obj.target ?? "").trim();
   if (action === "reserve") return "#site-booking";
@@ -32,6 +36,13 @@ export function buttonHref(obj: CanvasObject): string | null {
   }
   if (action === "url") {
     return /^(https?:\/\/|\/)/i.test(target) ? target : null;
+  }
+  if (action === "page") {
+    const sitePath = opts?.sitePath?.trim();
+    if (!sitePath) return null;
+    if (!target) return sitePath;
+    if (opts?.homeSlug && target === opts.homeSlug) return sitePath;
+    return `${sitePath}/${target}`;
   }
   return null;
 }

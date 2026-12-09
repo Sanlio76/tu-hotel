@@ -28,10 +28,16 @@ type SiteCanvasProps = {
   height: number;
   background: string;
   objects: CanvasObject[];
+  /** Páginas del sitio (para el menú); la primera es el inicio. */
+  pages: Array<{ slug: string; title: string }>;
+  /** Slug de la página que se está mostrando. */
+  activeSlug: string;
 };
 
 export function SiteCanvas(props: SiteCanvasProps) {
-  const { width: w, height: h, background, objects } = props;
+  const { width: w, height: h, background, objects, slug, pages } = props;
+  const sitePath = `/h/${slug}`;
+  const homeSlug = pages[0]?.slug;
 
   return (
     <SiteVisual
@@ -39,6 +45,8 @@ export function SiteCanvas(props: SiteCanvasProps) {
       height={h}
       background={background}
       objects={objects}
+      sitePath={sitePath}
+      homeSlug={homeSlug}
       booking={<Rooms {...props} />}
     />
   );

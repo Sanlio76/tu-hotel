@@ -8,7 +8,18 @@ import { cloneObjects, newObjectId } from "@/lib/canvas-objects";
 import { formatCm } from "@/lib/canvas-units";
 import { COALESCE_MS, HISTORY_LIMIT, continuousKey } from "@/lib/editor-history";
 import { CAROUSEL_STYLES } from "@/lib/carousel-styles";
-import type { ButtonAction, CanvasObject, CarouselImage, CarouselStyle, WebsiteContent } from "@/lib/website";
+import {
+  DEFAULT_CANVAS,
+  contentPages,
+  type ButtonAction,
+  type Canvas,
+  type CanvasObject,
+  type CarouselImage,
+  type CarouselStyle,
+  type SiteType,
+  type WebsiteContent,
+  type WebsitePage,
+} from "@/lib/website-model";
 import { previewChannelName, type PreviewMessage } from "@/lib/site-preview";
 
 import { saveAndPublish, saveDraft, setSitePublished } from "./actions";
@@ -102,6 +113,26 @@ function layerIcon(o: CanvasObject): string {
 }
 
 type AlignKind = "left" | "hcenter" | "right" | "top" | "vcenter" | "bottom";
+
+function slugify(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+/** Genera un slug único para una página nueva a partir de su título. */
+function uniquePageSlug(d: WebsiteContent, title: string, index: number): string {
+  const base = slugify(title) || `pagina-${index + 1}`;
+  const existing = new Set((d.pages ?? []).map((p) => p.slug));
+  let slug = base;
+  let n = 2;
+  while (existing.has(slug)) slug = `${base}-${n++}`;
+  return slug;
+}
 
 function AlignIcon({ kind }: { kind: AlignKind }) {
   const bar = "#1c1917";
@@ -318,8 +349,13 @@ export function WebsiteEditor({
   const [referenceId, setReferenceId] = useState<string | null>(null);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const [activePage, setActivePage] = useState(0);
 
-  const selected = selectedIds.length === 1 ? draft.canvas.objects.find((o) => o.id === selectedIds[0]) ?? null : null;
+  const isMulti = draft.siteType === "multi";
+  const pages = contentPages(draft);
+  const activeCanvas = pages[Math.min(activePage, pages.length - 1)].canvas;
+
+  const selected = selectedIds.length === 1 ? activeCanvas.objects.find((o) => o.id === selectedIds[0]) ?? null : null;
   const multiSelected = selectedIds.length > 1;
 
   /**
@@ -514,8 +550,19 @@ export function WebsiteEditor({
     applyDraft({ ...draftRef.current, theme: { ...draftRef.current.theme, ...patch } });
   }
 
-  function setCanvas(patch: Partial<WebsiteContent["canvas"]>) {
-    applyDraft({ ...draftRef.current, canvas: { ...draftRef.current.canvas, ...patch } });
+  /** Escribe sobre la página activa y mantiene `canvas` y `pages` sincronizados. */
+  function commitActive(patch: Partial<Canvas>): WebsiteContent {
+    const d = draftRef.current;
+    if (d.siteType !== "multi" || !d.pages?.length) {
+      return { ...d, canvas: { ...d.canvas, ...patch } };
+    }
+    const canvas = { ...(d.pages[activePage]?.canvas ?? d.canvas), ...patch };
+    const pages = d.pages.map((p, i) => (i === activePage ? { ...p, canvas } : p));
+    return { ...d, canvas, pages };
+  }
+
+  function setCanvas(patch: Partial<Canvas>) {
+    applyDraft(commitActive(patch));
   }
 
   function setObjects(objects: CanvasObject[]) {
@@ -523,11 +570,11 @@ export function WebsiteEditor({
   }
 
   function updateObject(id: string, patch: Partial<CanvasObject>) {
-    setObjects(draft.canvas.objects.map((o) => (o.id === id ? { ...o, ...patch } : o)));
+    setObjects(activeCanvas.objects.map((o) => (o.id === id ? { ...o, ...patch } : o)));
   }
 
   function updateCarouselImage(id: string, index: number, patch: Partial<CarouselImage>) {
-    const obj = draft.canvas.objects.find((o) => o.id === id);
+    const obj = activeCanvas.objects.find((o) => o.id === id);
     const images = [...(obj?.images ?? [])];
     if (!images[index]) return;
     images[index] = { ...images[index], ...patch };
@@ -535,7 +582,7 @@ export function WebsiteEditor({
   }
 
   function addCarouselImage(id: string) {
-    const obj = draft.canvas.objects.find((o) => o.id === id);
+    const obj = activeCanvas.objects.find((o) => o.id === id);
     const images = [...(obj?.images ?? [])];
     if (images.length >= 12) {
       setMessage("Máximo 12 fotos por carrusel.");
@@ -549,7 +596,7 @@ export function WebsiteEditor({
   }
 
   function removeCarouselImage(id: string, index: number) {
-    const obj = draft.canvas.objects.find((o) => o.id === id);
+    const obj = activeCanvas.objects.find((o) => o.id === id);
     const images = [...(obj?.images ?? [])];
     if (images.length <= 1) return;
     images.splice(index, 1);
@@ -558,9 +605,9 @@ export function WebsiteEditor({
 
   function removeSelected() {
     if (selectedIds.length === 0) return;
-    const borrables = draft.canvas.objects.filter((o) => selectedIds.includes(o.id) && !o.locked);
+    const borrables = activeCanvas.objects.filter((o) => selectedIds.includes(o.id) && !o.locked);
     if (borrables.length === 0) return;
-    setObjects(draft.canvas.objects.filter((o) => !borrables.some((b) => b.id === o.id)));
+    setObjects(activeCanvas.objects.filter((o) => !borrables.some((b) => b.id === o.id)));
     setSelectedIds((ids) => ids.filter((id) => !borrables.some((b) => b.id === id)));
   }
 
@@ -619,19 +666,19 @@ export function WebsiteEditor({
 
   function moveLayer(delta: number) {
     if (selectedIds.length !== 1) return;
-    const i = draft.canvas.objects.findIndex((o) => o.id === selectedIds[0]);
+    const i = activeCanvas.objects.findIndex((o) => o.id === selectedIds[0]);
     const j = i + delta;
-    if (i < 0 || j < 0 || j >= draft.canvas.objects.length) return;
-    const next = [...draft.canvas.objects];
+    if (i < 0 || j < 0 || j >= activeCanvas.objects.length) return;
+    const next = [...activeCanvas.objects];
     [next[i], next[j]] = [next[j], next[i]];
     setObjects(next);
   }
 
   function alignTo(kind: AlignKind) {
-    const objs = draft.canvas.objects.filter((o) => selectedIds.includes(o.id) && !o.locked);
+    const objs = activeCanvas.objects.filter((o) => selectedIds.includes(o.id) && !o.locked);
     if (objs.length === 0) return;
-    const cw = draft.canvas.width;
-    const ch = draft.canvas.height;
+    const cw = activeCanvas.width;
+    const ch = activeCanvas.height;
     // con varios objetos se alinea la caja que los contiene
     const left = Math.min(...objs.map((o) => o.x));
     const right = Math.max(...objs.map((o) => o.x + o.w));
@@ -647,14 +694,14 @@ export function WebsiteEditor({
     if (kind === "bottom") dy = ch - (bottom - top) - top;
     if (dx === 0 && dy === 0) return;
     setObjects(
-      draft.canvas.objects.map((o) =>
+      activeCanvas.objects.map((o) =>
         selectedIds.includes(o.id) && !o.locked ? { ...o, x: o.x + dx, y: o.y + dy } : o,
       ),
     );
   }
 
   function selectedMovables(): CanvasObject[] {
-    return draft.canvas.objects.filter((o) => selectedIds.includes(o.id) && !o.locked);
+    return activeCanvas.objects.filter((o) => selectedIds.includes(o.id) && !o.locked);
   }
 
   /** Objeto de referencia: el elegido a mano, o el último seleccionado. */
@@ -673,12 +720,12 @@ export function WebsiteEditor({
   function alignBetween(kind: AlignKind) {
     const key = keyObject();
     if (!key) return;
-    const movibles = draft.canvas.objects.filter(
+    const movibles = activeCanvas.objects.filter(
       (o) => selectedIds.includes(o.id) && !o.locked && o.id !== key.id,
     );
     if (movibles.length === 0) return;
     setObjects(
-      draft.canvas.objects.map((o) => {
+      activeCanvas.objects.map((o) => {
         if (!movibles.some((m) => m.id === o.id)) return o;
         let x = o.x;
         let y = o.y;
@@ -695,7 +742,7 @@ export function WebsiteEditor({
 
   /** Reparte los objetos dejando los extremos quietos y los centros equidistantes. */
   function distribute(axis: "x" | "y") {
-    const objs = draft.canvas.objects.filter((o) => selectedIds.includes(o.id) && !o.locked);
+    const objs = activeCanvas.objects.filter((o) => selectedIds.includes(o.id) && !o.locked);
     if (objs.length < 3) return;
     const centro = (o: CanvasObject) => (axis === "x" ? o.x + o.w / 2 : o.y + o.h / 2);
     const orden = [...objs].sort((a, b) => centro(a) - centro(b));
@@ -709,7 +756,7 @@ export function WebsiteEditor({
     });
     if (desplazamientos.size === 0) return;
     setObjects(
-      draft.canvas.objects.map((o) => {
+      activeCanvas.objects.map((o) => {
         const d = desplazamientos.get(o.id);
         if (!d) return o;
         return axis === "x" ? { ...o, x: o.x + d } : { ...o, y: o.y + d };
@@ -838,21 +885,108 @@ export function WebsiteEditor({
   }
 
   function applyTemplate(tpl: SiteTemplate) {
+    const d = draftRef.current;
+    const canvas: Canvas = {
+      width: tpl.canvas.width,
+      height: tpl.canvas.height,
+      background: tpl.canvas.background,
+      objects: tpl.canvas.objects.map((o) => ({ ...o })),
+    };
+    const multi = d.siteType === "multi" && d.pages?.length;
     applyDraft(
-      {
-        theme: { ...tpl.theme },
-        canvas: {
-          width: tpl.canvas.width,
-          height: tpl.canvas.height,
-          background: tpl.canvas.background,
-          objects: tpl.canvas.objects.map((o) => ({ ...o })),
-        },
-      },
+      multi
+        ? {
+            ...d,
+            theme: { ...tpl.theme },
+            canvas,
+            pages: d.pages!.map((p, i) => (i === activePage ? { ...p, canvas } : p)),
+          }
+        : {
+            theme: { ...tpl.theme },
+            canvas,
+          },
       false,
     );
     setSelectedIds([]);
     setTemplatesOpen(false);
     setMessage(`Plantilla "${tpl.name}" aplicada. Guardá el borrador para conservarla.`);
+  }
+
+  /** Cambia el tipo de sitio: una página o varias páginas. */
+  function setSiteType(type: SiteType) {
+    const d = draftRef.current;
+    if (type === "multi") {
+      if (d.siteType === "multi" && d.pages?.length) return;
+      const page: WebsitePage = { slug: "inicio", title: "Inicio", canvas: d.canvas };
+      applyDraft({ ...d, siteType: "multi", pages: [page] }, false);
+    } else {
+      // colapsar a una sola página conservando la activa
+      applyDraft({ ...d, siteType: "single", canvas: activeCanvas, pages: undefined }, false);
+    }
+    setActivePage(0);
+    setSelectedIds([]);
+  }
+
+  function addPage() {
+    const d = draftRef.current;
+    const list = d.pages ?? [];
+    if (list.length >= 20) {
+      setMessage("Máximo 20 páginas.");
+      return;
+    }
+    const title = `Página ${list.length + 1}`;
+    const slug = uniquePageSlug(d, title, list.length);
+    const page: WebsitePage = {
+      slug,
+      title,
+      canvas: { ...DEFAULT_CANVAS, background: d.canvas.background },
+    };
+    const pages = [...list, page];
+    applyDraft({ ...d, siteType: "multi", canvas: page.canvas, pages }, false);
+    setActivePage(pages.length - 1);
+    setSelectedIds([]);
+  }
+
+  function removePage(index: number) {
+    const d = draftRef.current;
+    const list = d.pages ?? [];
+    if (list.length <= 1) return;
+    const pages = list.filter((_, i) => i !== index);
+    const nextActive = Math.min(index, pages.length - 1);
+    applyDraft({ ...d, canvas: pages[nextActive].canvas, pages }, false);
+    setActivePage(nextActive);
+    setSelectedIds([]);
+  }
+
+  function renamePage(index: number, title: string) {
+    const d = draftRef.current;
+    if (!d.pages) return;
+    const pages = d.pages.map((p, i) => (i === index ? { ...p, title } : p));
+    applyDraft({ ...d, pages }, false);
+  }
+
+  function reorderPage(index: number, dir: -1 | 1) {
+    const d = draftRef.current;
+    if (!d.pages) return;
+    const j = index + dir;
+    if (j < 0 || j >= d.pages.length) return;
+    const pages = [...d.pages];
+    [pages[index], pages[j]] = [pages[j], pages[index]];
+    applyDraft({ ...d, pages }, false);
+  }
+
+  function switchPage(index: number) {
+    if (index === activePage) return;
+    // Actualiza `canvas` (espejo de la página activa) sin tocar el historial:
+    // la navegación entre páginas no es una edición de contenido.
+    const d = draftRef.current;
+    const target = d.pages?.[index]?.canvas;
+    if (target) {
+      draftRef.current = { ...d, canvas: target };
+      setDraft(draftRef.current);
+    }
+    setActivePage(index);
+    setSelectedIds([]);
   }
 
   async function handleSave() {
@@ -862,7 +996,6 @@ export function WebsiteEditor({
     setSaving(false);
     setMessage(result.ok ? "Borrador guardado." : result.error ?? "Error.");
   }
-
   async function handlePublish() {
     setSaving(true);
     setMessage("");
@@ -984,6 +1117,92 @@ export function WebsiteEditor({
         </div>
       </div>
 
+      {/* Tipo de sitio y páginas */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-stone-200 bg-white px-3 py-2">
+        <span className="text-[11px] font-semibold uppercase text-stone-400">Tipo de sitio</span>
+        <select
+          value={isMulti ? "multi" : "single"}
+          onChange={(e) => setSiteType(e.target.value as SiteType)}
+          className="rounded-lg border border-stone-300 bg-white px-2 py-1 text-xs outline-none focus:border-brand-800"
+        >
+          <option value="single">Una página (scroll)</option>
+          <option value="multi">Varias páginas (con menú)</option>
+        </select>
+
+        {isMulti && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {pages.map((page, index) => (
+              <div
+                key={page.slug}
+                className={`flex items-center gap-1 rounded-lg border px-1.5 py-1 ${
+                  index === activePage
+                    ? "border-brand-800 bg-brand-800 text-white"
+                    : "border-stone-300 text-stone-700"
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => switchPage(index)}
+                  className="max-w-40 truncate px-1 text-xs font-medium"
+                  title={page.slug}
+                >
+                  {page.title}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const value = window.prompt("Nombre de la página", page.title);
+                    if (value && value.trim()) renamePage(index, value.trim());
+                  }}
+                  title="Renombrar"
+                  className="text-[11px] leading-none opacity-70 hover:opacity-100"
+                >
+                  ✎
+                </button>
+                <button
+                  type="button"
+                  onClick={() => reorderPage(index, -1)}
+                  disabled={index === 0}
+                  title="Mover antes"
+                  className="text-[11px] leading-none opacity-70 hover:opacity-100 disabled:opacity-25"
+                >
+                  ◀
+                </button>
+                <button
+                  type="button"
+                  onClick={() => reorderPage(index, 1)}
+                  disabled={index === pages.length - 1}
+                  title="Mover después"
+                  className="text-[11px] leading-none opacity-70 hover:opacity-100 disabled:opacity-25"
+                >
+                  ▶
+                </button>
+                <button
+                  type="button"
+                  onClick={() => removePage(index)}
+                  disabled={pages.length <= 1}
+                  title="Eliminar página"
+                  className="text-[11px] leading-none text-red-600 opacity-70 hover:opacity-100 disabled:opacity-25"
+                >
+                  ✕
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              onClick={addPage}
+              disabled={pages.length >= 20}
+              className="rounded-lg border border-dashed border-stone-300 px-2 py-1 text-xs font-medium text-stone-600 hover:bg-stone-50 disabled:opacity-40"
+            >
+              + Página
+            </button>
+            <span className="text-[10px] text-stone-400">
+              La primera página es el inicio.
+            </span>
+          </div>
+        )}
+      </div>
+
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* Capas (izquierda) */}
         <aside className="flex w-44 shrink-0 flex-col border-r border-stone-200 bg-stone-50/60">
@@ -1001,14 +1220,14 @@ export function WebsiteEditor({
               <span className="text-[10px]">▢</span>
               <span className="truncate">Lienzo / fondo</span>
             </button>
-            {[...draft.canvas.objects].reverse().map((o) => (
+            {[...activeCanvas.objects].reverse().map((o) => (
               <div key={o.id} className="mb-1 flex items-center gap-1">
                 <button
                   type="button"
                   onClick={(e) =>
                     setSelectedIds((ids) => {
                       const grupo = o.groupId
-                        ? draft.canvas.objects.filter((x) => x.groupId === o.groupId).map((x) => x.id)
+                        ? activeCanvas.objects.filter((x) => x.groupId === o.groupId).map((x) => x.id)
                         : [o.id];
                       if (!e.shiftKey) return grupo;
                       const yaEstaba = grupo.every((id) => ids.includes(id));
@@ -1043,7 +1262,7 @@ export function WebsiteEditor({
                 </button>
               </div>
             ))}
-            {draft.canvas.objects.length === 0 && (
+            {activeCanvas.objects.length === 0 && (
               <p className="px-2 py-3 text-[11px] text-stone-400">
                 Todavía no hay objetos. Usá las herramientas del lienzo.
               </p>
@@ -1054,10 +1273,10 @@ export function WebsiteEditor({
         {/* Lienzo (centro) */}
         <div className="flex min-w-0 flex-1 flex-col bg-stone-200/60 p-4">
           <CanvasEditor
-            width={draft.canvas.width}
-            height={draft.canvas.height}
-            background={draft.canvas.background}
-            objects={draft.canvas.objects}
+            width={activeCanvas.width}
+            height={activeCanvas.height}
+            background={activeCanvas.background}
+            objects={activeCanvas.objects}
             selectedIds={selectedIds}
             onSelect={setSelectedIds}
             onChange={setObjects}
@@ -1150,12 +1369,12 @@ export function WebsiteEditor({
                   onClick={() =>
                     toggleLock(
                       selectedIds,
-                      !draft.canvas.objects.filter((o) => selectedIds.includes(o.id)).every((o) => o.locked),
+                      !activeCanvas.objects.filter((o) => selectedIds.includes(o.id)).every((o) => o.locked),
                     )
                   }
                   className="mt-2 w-full rounded border border-stone-300 px-2 py-1 text-xs hover:bg-stone-100"
                 >
-                  {draft.canvas.objects.filter((o) => selectedIds.includes(o.id)).every((o) => o.locked)
+                  {activeCanvas.objects.filter((o) => selectedIds.includes(o.id)).every((o) => o.locked)
                     ? "Desbloquear seleccionados"
                     : "Bloquear seleccionados"}
                 </button>
@@ -1167,7 +1386,7 @@ export function WebsiteEditor({
                 >
                   Agrupar
                 </button>
-                {draft.canvas.objects.some((o) => selectedIds.includes(o.id) && o.groupId) && (
+                {activeCanvas.objects.some((o) => selectedIds.includes(o.id) && o.groupId) && (
                   <button
                     type="button"
                     onClick={ungroupSelected}
@@ -1546,9 +1765,25 @@ export function WebsiteEditor({
                       <option value="whatsapp">WhatsApp</option>
                       <option value="phone">Llamar (teléfono)</option>
                       <option value="url">Enlace (URL)</option>
+                      {isMulti && <option value="page">Ir a otra página</option>}
                     </select>
                   </label>
-                  {selected.action && selected.action !== "reserve" && (
+                  {selected.action === "page" ? (
+                    <label className="mt-2 flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
+                      Página destino
+                      <select
+                        value={selected.target ?? pages[0]?.slug ?? ""}
+                        onChange={(e) => updateObject(selected.id, { target: e.target.value })}
+                        className={`${inputClass} bg-white`}
+                      >
+                        {pages.map((page) => (
+                          <option key={page.slug} value={page.slug}>
+                            {page.title}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : selected.action && selected.action !== "reserve" ? (
                     <label className="mt-2 flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
                       {selected.action === "whatsapp"
                         ? "Número de WhatsApp"
@@ -1571,7 +1806,7 @@ export function WebsiteEditor({
                         </span>
                       )}
                     </label>
-                  )}
+                  ) : null}
                   <div className="mt-2 grid grid-cols-2 gap-2">
                     <ColorField
                       label="Fondo"
@@ -1669,23 +1904,23 @@ export function WebsiteEditor({
                 <div className="grid grid-cols-2 gap-2">
                   <NumField
                     label="Ancho"
-                    value={draft.canvas.width}
+                    value={activeCanvas.width}
                     min={400}
-                    hint={formatCm(draft.canvas.width)}
+                    hint={formatCm(activeCanvas.width)}
                     onChange={(v) => setCanvas({ width: v || 1000 })}
                   />
                   <NumField
                     label="Alto"
-                    value={draft.canvas.height}
+                    value={activeCanvas.height}
                     min={400}
-                    hint={formatCm(draft.canvas.height)}
+                    hint={formatCm(activeCanvas.height)}
                     onChange={(v) => setCanvas({ height: v || 1600 })}
                   />
                 </div>
                 <div className="mt-2">
                   <ColorField
                     label="Fondo del lienzo"
-                    value={draft.canvas.background}
+                    value={activeCanvas.background}
                     onChange={(v) => setCanvas({ background: v })}
                   />
                 </div>

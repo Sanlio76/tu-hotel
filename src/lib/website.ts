@@ -4,104 +4,12 @@ import { createAnonClient } from "@/lib/supabase/anon";
 import { createClient } from "@/lib/supabase/server";
 import { websiteContentSchema } from "@/lib/website-schema";
 
-export type Theme = {
-  primary: string;
-  accent: string;
-  background: string;
-  text: string;
-  font: string;
-};
+import { DEFAULT_CANVAS, DEFAULT_THEME } from "./website-model";
 
-export type ShapeKind = "rect" | "ellipse" | "line";
+// Tipos, constantes y helpers puros (sin dependencias de servidor).
+export * from "./website-model";
 
-/** Foto de un carrusel: misma validación de URL que una imagen suelta. */
-export type CarouselImage = {
-  url: string;
-  alt?: string;
-};
-
-/** Variantes visuales del carrusel. "fade" es la opción compatible con datos viejos. */
-export type CarouselStyle = "fade" | "slide" | "thumbnails";
-
-/** Acción de un botón del sitio. */
-export type ButtonAction = "reserve" | "whatsapp" | "phone" | "url";
-
-/** Punto de un trazo libre, en coordenadas locales del objeto. */
-export type PathPoint = {
-  x: number;
-  y: number;
-  c1x?: number;
-  c1y?: number;
-  c2x?: number;
-  c2y?: number;
-};
-
-export type CanvasObject = {
-  id: string;
-  type: "text" | "image" | "booking" | "shape" | "path" | "carousel" | "button";
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  // texto
-  text?: string;
-  fontSize?: number;
-  color?: string;
-  align?: "left" | "center" | "right";
-  bold?: boolean;
-  fontFamily?: string;
-  // imagen
-  url?: string;
-  alt?: string;
-  // carrusel
-  images?: CarouselImage[];
-  carouselStyle?: CarouselStyle;
-  // forma
-  shape?: ShapeKind;
-  fill?: string;
-  stroke?: string;
-  strokeWidth?: number;
-  radius?: number;
-  // trazo libre (pluma)
-  d?: string;
-  baseW?: number;
-  baseH?: number;
-  closed?: boolean;
-  pts?: PathPoint[];
-  // botón
-  label?: string;
-  action?: ButtonAction;
-  target?: string;
-  /** Bloqueado: no se puede arrastrar, redimensionar, alinear ni borrar desde el lienzo. */
-  locked?: boolean;
-  /** Grupo: los objetos con el mismo valor se seleccionan y mueven juntos. */
-  groupId?: string;
-};
-
-export type WebsiteContent = {
-  theme: Theme;
-  canvas: {
-    width: number;
-    height: number;
-    background: string;
-    objects: CanvasObject[];
-  };
-};
-
-export const DEFAULT_THEME: Theme = {
-  primary: "#134e48",
-  accent: "#b98a2e",
-  background: "#f8f4eb",
-  text: "#22302c",
-  font: "sans",
-};
-
-export const DEFAULT_CANVAS: WebsiteContent["canvas"] = {
-  width: 1000,
-  height: 1600,
-  background: "#f8f4eb",
-  objects: [],
-};
+import type { WebsiteContent } from "./website-model";
 
 function asContent(raw: Partial<WebsiteContent> | null | undefined): WebsiteContent {
   // Si el contenido publicado está malformado, se cae a los defaults en vez de

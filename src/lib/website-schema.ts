@@ -63,7 +63,7 @@ const objectSchema = z
     radius: z.number().finite().min(0).max(10000).optional(),
     // Botón
     label: z.string().max(200).optional(),
-    action: z.enum(["reserve", "whatsapp", "phone", "url"]).optional(),
+    action: z.enum(["reserve", "whatsapp", "phone", "url", "page"]).optional(),
     // El destino se valida según la acción al renderizar; acá solo se acota
     // tamaño y caracteres de control para no romper HTML ni inyectar URL raras.
     target: z
@@ -86,6 +86,29 @@ const objectSchema = z
   })
   .passthrough();
 
+const canvasSchema = z
+  .object({
+    width: z.number().finite().int().min(400).max(10000),
+    height: z.number().finite().int().min(400).max(20000),
+    background: cssValue,
+    objects: z.array(objectSchema).max(500),
+  })
+  .passthrough();
+
+const pageSlug = z
+  .string()
+  .min(1)
+  .max(80)
+  .regex(/^[a-z0-9][a-z0-9-]*$/, "Slug no válido");
+
+const pageSchema = z
+  .object({
+    slug: pageSlug,
+    title: z.string().min(1).max(120),
+    canvas: canvasSchema,
+  })
+  .passthrough();
+
 export const websiteContentSchema = z
   .object({
     theme: z
@@ -97,14 +120,9 @@ export const websiteContentSchema = z
         font: cssValue,
       })
       .passthrough(),
-    canvas: z
-      .object({
-        width: z.number().finite().int().min(400).max(10000),
-        height: z.number().finite().int().min(400).max(20000),
-        background: cssValue,
-        objects: z.array(objectSchema).max(500),
-      })
-      .passthrough(),
+    siteType: z.enum(["single", "multi"]).optional(),
+    canvas: canvasSchema,
+    pages: z.array(pageSchema).min(1).max(20).optional(),
   })
   .passthrough();
 

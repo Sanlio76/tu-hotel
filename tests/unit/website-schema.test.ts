@@ -204,6 +204,56 @@ describe("websiteContentSchema", () => {
     expect(websiteContentSchema.safeParse(contenido({ ...basico, type: "script" })).success).toBe(false);
   });
 
+  it("acepta un sitio multi-página con páginas válidas", () => {
+    const pagina = (slug: string) => ({
+      slug,
+      title: slug[0].toUpperCase() + slug.slice(1),
+      canvas: {
+        width: 1000,
+        height: 1600,
+        background: "#f8f4eb",
+        objects: [basico],
+      },
+    });
+    expect(
+      websiteContentSchema.safeParse({
+        theme: {
+          primary: "#134e48",
+          accent: "#b98a2e",
+          background: "#f8f4eb",
+          text: "#22302c",
+          font: "sans",
+        },
+        siteType: "multi",
+        canvas: pagina("inicio").canvas,
+        pages: [pagina("inicio"), pagina("habitaciones"), pagina("contacto")],
+      }).success,
+    ).toBe(true);
+  });
+
+  it("rechaza un slug de página inválido", () => {
+    const base = {
+      theme: { primary: "#134e48", accent: "#b98a2e", background: "#f8f4eb", text: "#22302c", font: "sans" },
+      siteType: "multi",
+      canvas: { width: 1000, height: 1600, background: "#f8f4eb", objects: [] },
+      pages: [
+        { slug: "inicio", title: "Inicio", canvas: { width: 1000, height: 1600, background: "#f8f4eb", objects: [] } },
+        { slug: "Habitaciones!", title: "Habitaciones", canvas: { width: 1000, height: 1600, background: "#f8f4eb", objects: [] } },
+      ],
+    };
+    expect(websiteContentSchema.safeParse(base).success).toBe(false);
+  });
+
+  it("rechaza un sitio multi sin páginas", () => {
+    const base = {
+      theme: { primary: "#134e48", accent: "#b98a2e", background: "#f8f4eb", text: "#22302c", font: "sans" },
+      siteType: "multi",
+      canvas: { width: 1000, height: 1600, background: "#f8f4eb", objects: [] },
+      pages: [],
+    };
+    expect(websiteContentSchema.safeParse(base).success).toBe(false);
+  });
+
   it("rechaza coordenadas no numéricas", () => {
     expect(websiteContentSchema.safeParse(contenido({ ...basico, x: "80" })).success).toBe(false);
   });

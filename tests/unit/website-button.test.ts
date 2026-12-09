@@ -49,6 +49,24 @@ describe("buttonHref", () => {
     expect(buttonHref(button({ action: "url", target: "javascript:alert(1)" }))).toBeNull();
     expect(buttonHref(button({ action: "url", target: "data:text/html,x" }))).toBeNull();
   });
+
+  it("page arma la ruta a otra página del sitio", () => {
+    const opts = { sitePath: "/h/demo-giraldilla", homeSlug: "inicio" };
+    expect(buttonHref(button({ action: "page", target: "habitaciones" }), opts)).toBe(
+      "/h/demo-giraldilla/habitaciones",
+    );
+  });
+
+  it("page hacia el inicio apunta a la raíz del sitio", () => {
+    const opts = { sitePath: "/h/demo-giraldilla", homeSlug: "inicio" };
+    expect(buttonHref(button({ action: "page", target: "inicio" }), opts)).toBe(
+      "/h/demo-giraldilla",
+    );
+  });
+
+  it("page sin contexto devuelve null", () => {
+    expect(buttonHref(button({ action: "page", target: "habitaciones" }))).toBeNull();
+  });
 });
 
 describe("buttonLabel", () => {

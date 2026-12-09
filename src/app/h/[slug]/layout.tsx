@@ -2,9 +2,10 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 
 import { parseLang, T } from "@/lib/translations";
-import { getPublicHotel } from "@/lib/website";
+import { contentPages, getPublicHotel } from "@/lib/website";
 
 import { LanguageSwitcher } from "./language-switcher";
+import { SiteNav } from "./site-nav";
 
 export default async function HotelLayout({
   params,
@@ -33,16 +34,22 @@ export default async function HotelLayout({
         : undefined,
   } as React.CSSProperties;
 
+  const pages = contentPages(hotel.content).map((page) => ({
+    slug: page.slug,
+    title: page.title,
+  }));
+
   return (
     <div className="flex min-h-dvh flex-col" style={themeStyle}>
       <header className="sticky top-0 z-10 border-b border-stone-200/70 bg-[var(--site-background)]/90 backdrop-blur">
-        <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-6 py-3.5">
+        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 px-6 py-3.5">
           <Link
             href={`/h/${slug}`}
             className="text-lg font-semibold tracking-tight text-[var(--site-primary)]"
           >
             {hotel.name}
           </Link>
+          {pages.length > 1 && <SiteNav slug={slug} pages={pages} />}
           <div className="flex items-center gap-3">
             <LanguageSwitcher lang={lang} />
             <a

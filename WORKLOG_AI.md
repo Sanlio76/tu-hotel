@@ -3459,3 +3459,34 @@ el bloque **Botón** y después la multi-página (D-097).
 
 **Pendiente:** Fase B (multi-página, para "ir a otra página") y Fase C (dominios por hotel). Se registró
 como cambio de alcance (E.47–E.49, D-097/D-098).
+
+---
+
+## 2026-12-09 · Multi-página seleccionable en el editor (8.46, Fase B)
+
+**Pedido del responsable:** que el hotel pueda **decidir** si su sitio es una página (scroll) o varias
+páginas con menú de navegación.
+
+**Hecho comprobado:**
+
+- **"Tipo de sitio" seleccionable por hotel** en el editor: *una página (scroll)* o *varias páginas (con
+  menú)*. Se cambia en cualquier momento; pasar a multi conserva el lienzo actual como "Inicio".
+- **Modelo de datos aditivo** (sin migración de base): `WebsiteContent` suma `siteType` y `pages`
+  (`{slug, title, canvas}`). Los contenidos existentes siguen siendo "una página" y funcionan igual.
+- **Nuevo módulo puro `website-model.ts`**: tipos + constantes + `contentPages`/`pageBySlug` sin
+  dependencias de servidor; `website.ts` lo re-exporta y conserva las funciones de Supabase. Evita el
+  error de build al importar valores en componentes cliente.
+- **Editor**: barra de páginas (cambiar de página, renombrar, reordenar ◀▶, eliminar ✕, agregar), con
+  `activePage` como estado de vista (la navegación no ensucia el historial de deshacer). Los cambios se
+  escriben en la página activa; el botón suma la acción **"Ir a otra página"** (selector de página).
+- **Sitio público**: menú de navegación autogenerado (primera página = `/h/{slug}`, resto
+  `/h/{slug}/{pagina}`) y botones que enlazan entre páginas. Ruta nueva `[page]/page.tsx` compartiendo
+  `renderSitePage`.
+- **Pruebas**: +6 unitarias (multi-página en el schema, acción "page" en `buttonHref`). Total **23
+  archivos / 172 pruebas**. `typecheck`, `lint` OK.
+- **Verificado contra producción**: sitio de 2 páginas con botón "ir a otra página" renderiza menú,
+  página 2 y el enlace (script autorestaurado); el editor alterna de tipo y agrega páginas (Playwright).
+  Desplegado en Workers (Version ID `8d626018-…`).
+
+**Pendiente:** Fase C (dominios por hotel: subdominio nuestro o dominio propio), bloqueada por compra de
+dominio + plan de Cloudflare (D-055).

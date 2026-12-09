@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { buttonHref, buttonLabel } from "@/lib/site-button";
-import type { CanvasObject } from "@/lib/website";
+import type { CanvasObject } from "@/lib/website-model";
 
 import { SiteCarousel } from "./site-carousel";
 
@@ -25,12 +25,18 @@ export function SiteVisual({
   background,
   objects,
   booking,
+  sitePath,
+  homeSlug,
 }: {
   width: number;
   height: number;
   background: string;
   objects: CanvasObject[];
   booking?: ReactNode;
+  /** Base de la URL del sitio (ej. `/h/demo-giraldilla`), para botones "ir a otra página". */
+  sitePath?: string;
+  /** Slug de la página de inicio (los botones a esa página apuntan a `sitePath`). */
+  homeSlug?: string;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [boxWidth, setBoxWidth] = useState(0);
@@ -157,7 +163,7 @@ export function SiteVisual({
           </svg>
         );
       case "button": {
-        const href = buttonHref(obj);
+        const href = buttonHref(obj, { sitePath, homeSlug });
         const style: React.CSSProperties = {
           display: "inline-flex",
           alignItems: "center",
@@ -332,7 +338,7 @@ export function SiteVisual({
             </svg>
           ) : obj.type === "button" ? (
             (() => {
-              const href = buttonHref(obj);
+              const href = buttonHref(obj, { sitePath, homeSlug });
               const style: React.CSSProperties = {
                 display: "flex",
                 alignItems: "center",

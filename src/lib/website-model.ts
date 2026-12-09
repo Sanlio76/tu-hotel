@@ -1,0 +1,134 @@
+/**
+ * Modelo puro del contenido del sitio: tipos, constantes y helpers sin
+ * dependencias de servidor. Lo importan tanto el render público (cliente) como
+ * el editor y el acceso a datos (servidor). `website.ts` re-exporta todo esto
+ * y agrega las funciones que hablan con Supabase.
+ */
+
+export type Theme = {
+  primary: string;
+  accent: string;
+  background: string;
+  text: string;
+  font: string;
+};
+
+export type ShapeKind = "rect" | "ellipse" | "line";
+
+/** Foto de un carrusel: misma validación de URL que una imagen suelta. */
+export type CarouselImage = {
+  url: string;
+  alt?: string;
+};
+
+/** Variantes visuales del carrusel. "fade" es la opción compatible con datos viejos. */
+export type CarouselStyle = "fade" | "slide" | "thumbnails";
+
+/** Acción de un botón del sitio. */
+export type ButtonAction = "reserve" | "whatsapp" | "phone" | "url" | "page";
+
+/** Punto de un trazo libre, en coordenadas locales del objeto. */
+export type PathPoint = {
+  x: number;
+  y: number;
+  c1x?: number;
+  c1y?: number;
+  c2x?: number;
+  c2y?: number;
+};
+
+export type CanvasObject = {
+  id: string;
+  type: "text" | "image" | "booking" | "shape" | "path" | "carousel" | "button";
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  // texto
+  text?: string;
+  fontSize?: number;
+  color?: string;
+  align?: "left" | "center" | "right";
+  bold?: boolean;
+  fontFamily?: string;
+  // imagen
+  url?: string;
+  alt?: string;
+  // carrusel
+  images?: CarouselImage[];
+  carouselStyle?: CarouselStyle;
+  // forma
+  shape?: ShapeKind;
+  fill?: string;
+  stroke?: string;
+  strokeWidth?: number;
+  radius?: number;
+  // trazo libre (pluma)
+  d?: string;
+  baseW?: number;
+  baseH?: number;
+  closed?: boolean;
+  pts?: PathPoint[];
+  // botón
+  label?: string;
+  action?: ButtonAction;
+  target?: string;
+  /** Bloqueado: no se puede arrastrar, redimensionar, alinear ni borrar desde el lienzo. */
+  locked?: boolean;
+  /** Grupo: los objetos con el mismo valor se seleccionan y mueven juntos. */
+  groupId?: string;
+};
+
+export type Canvas = {
+  width: number;
+  height: number;
+  background: string;
+  objects: CanvasObject[];
+};
+
+/** Tipo de sitio: una sola página que se recorre, o varias páginas con menú. */
+export type SiteType = "single" | "multi";
+
+/** Una página del sitio (solo en modo "multi"). */
+export type WebsitePage = {
+  slug: string;
+  title: string;
+  canvas: Canvas;
+};
+
+export type WebsiteContent = {
+  theme: Theme;
+  siteType?: SiteType;
+  canvas: Canvas;
+  pages?: WebsitePage[];
+};
+
+export const DEFAULT_THEME: Theme = {
+  primary: "#134e48",
+  accent: "#b98a2e",
+  background: "#f8f4eb",
+  text: "#22302c",
+  font: "sans",
+};
+
+export const DEFAULT_CANVAS: Canvas = {
+  width: 1000,
+  height: 1600,
+  background: "#f8f4eb",
+  objects: [],
+};
+
+export const HOME_PAGE_SLUG = "inicio";
+
+/** Páginas efectivas del contenido: en "multi" usa `pages`; si no, una sola página. */
+export function contentPages(content: WebsiteContent): WebsitePage[] {
+  if (content.siteType === "multi" && content.pages && content.pages.length > 0) {
+    return content.pages;
+  }
+  return [{ slug: HOME_PAGE_SLUG, title: "Inicio", canvas: content.canvas }];
+}
+
+/** Busca una página por slug; `undefined` si no existe. */
+export function pageBySlug(content: WebsiteContent, slug: string): WebsitePage | undefined {
+  return contentPages(content).find((page) => page.slug === slug);
+}
