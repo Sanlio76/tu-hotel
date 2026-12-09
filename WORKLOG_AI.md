@@ -3195,3 +3195,28 @@ en profundidad aunque en el futuro la build se haga sin `.env.local`.
 
 **Pendiente:** `wrangler deploy` y `wrangler secret put` (autorización + cuenta, D-055),
 `/api/upload` end-to-end y la firma de IP del borde real.
+
+---
+
+## 2026-12-09 · Proyecto Supabase del piloto (8.38)
+
+**Pedido del responsable:** definir el proyecto Supabase del piloto (segundo paso tras cerrar el
+saneado de secretos).
+
+**Hecho comprobado (verificación read-only del 09/12, sin escribir datos):**
+
+- El piloto **reutiliza el proyecto Supabase de staging** (D-065): `seyzewovacqbgiowpdkh.supabase.co`,
+  plan gratuito, región São Paulo. No se crea proyecto de producción.
+- `npm run env:check` pasa (URL, anon/publishable, service role/secret y `DATABASE_URL` correctos;
+  `TRUSTED_IP_HEADER` sigue opcional).
+- Conexión a la base: **Postgres 17.12**, **39/39 migraciones aplicadas** (sin faltantes), **RLS activo
+  en las 18 tablas públicas** (0 tablas sin RLS).
+- Datos ficticios presentes: 2 hoteles (`demo-giraldilla`), 7 usuarios de auth, 6 habitaciones,
+  3 reservas, 4 huéspedes.
+
+**Decisión (D-091):** el proyecto del piloto es el de staging tal cual está, con `APP_ENV=staging`.
+No requiere acciones de base ahora; queda **pendiente de configuración en Supabase Auth al desplegar**
+(añadir la URL del despliegue a *Redirect/Site URLs*) y **cargar secrets** con `wrangler secret put`.
+
+**Pendiente:** cuenta/dominio de Cloudflare (D-055) para poder fijar la URL del despliegue y completar
+los *Redirect/Site URLs* de Auth; después, `wrangler secret put` + `wrangler deploy`.

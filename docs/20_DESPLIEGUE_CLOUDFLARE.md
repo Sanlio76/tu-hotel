@@ -60,9 +60,20 @@ viaje al Worker:
   variables de entorno del CI); se mantiene como defensa en profundidad.
 - `.open-next/` está gitignored: el artefacto no se publica en el repositorio.
 
+### Proyecto Supabase del piloto (D-091)
+
+El piloto **reutiliza el proyecto de staging** (D-065): `seyzewovacqbgiowpdkh.supabase.co`, plan
+gratuito, región São Paulo. Verificado el 09/12: 39/39 migraciones aplicadas (Postgres 17.12), RLS
+activo en las 18 tablas públicas y datos ficticios (hotel `demo-giraldilla`, 7 usuarios). No se crea
+proyecto de producción. Al desplegar queda **un solo paso en Supabase Auth**: añadir la URL del
+despliegue (workers.dev o dominio propio) a los *Redirect/Site URLs* para que el login funcione desde
+el Worker (E.43).
+
 Pendiente de preparación:
 
 - `wrangler deploy` (publicación) y `wrangler secret put` — requieren cuenta y autorización (D-055).
+- Definir la cuenta/dominio de Cloudflare para fijar la URL del despliegue y completar los
+  *Redirect/Site URLs* de Supabase Auth.
 - Verificar `/api/upload` (Storage de Supabase, sin `fs`) y la firma de IP del borde real
   (Cloudflare no firma la IP por sí solo: la cabecera la pone un proxy/Worker externo).
 

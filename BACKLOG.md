@@ -195,6 +195,7 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.40 | IP de confianza con HMAC + fail-closed | P2 | Firma HMAC-SHA256 opcional y `TRUSTED_IP_REQUIRED`; rate-limit en borde externo | **Hecho y verificado** (8.33, D-087) |
 | E.41 | Mobile del lienzo (columna) | P2 | Reacomodo en una columna <640 px, fuente mínima legible, orden por `y` | **Hecho y verificado** (8.33, D-086) |
 | E.42 | Migración a Cloudflare Workers | P2 | Adapter OpenNext, IP sin `node:net`, PDF gated (import dinámico), Cache Components off; build con saneado de secretos (`build:cloudflare`/`check:cloudflare`), runtime, E2E 7/7 y bundle 2,18 MiB verificados en local | **Hecho en local** (8.34–8.37, D-090); desplegar requiere autorización, cuenta y secrets (D-055) |
+| E.43 | Configurar Auth del piloto al desplegar | P2 | Añadir la URL del despliegue a *Redirect/Site URLs* de Supabase Auth del proyecto de staging (`seyzewovacqbgiowpdkh`), una vez exista cuenta/dominio de Cloudflare | **Pendiente** (8.38, D-091): requiere dominio/URL del despliegue (D-055) |
 
 Correcciones del editor:
 
