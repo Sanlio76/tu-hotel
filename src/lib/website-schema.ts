@@ -41,7 +41,7 @@ const pathPointSchema = z
 const objectSchema = z
   .object({
     id: z.string().min(1).max(100),
-    type: z.enum(["text", "image", "booking", "shape", "path", "carousel"]),
+    type: z.enum(["text", "image", "booking", "shape", "path", "carousel", "button"]),
     x: coordinate,
     y: coordinate,
     w: positiveNumber,
@@ -61,6 +61,16 @@ const objectSchema = z
     stroke: cssValue.optional(),
     strokeWidth: z.number().finite().min(0).max(200).optional(),
     radius: z.number().finite().min(0).max(10000).optional(),
+    // Botón
+    label: z.string().max(200).optional(),
+    action: z.enum(["reserve", "whatsapp", "phone", "url"]).optional(),
+    // El destino se valida según la acción al renderizar; acá solo se acota
+    // tamaño y caracteres de control para no romper HTML ni inyectar URL raras.
+    target: z
+      .string()
+      .max(2048)
+      .refine((v) => !/[\r\n<>]/.test(v), "Carácter no permitido")
+      .optional(),
     // Datos de path SVG: solo comandos, números y separadores.
     d: z
       .string()

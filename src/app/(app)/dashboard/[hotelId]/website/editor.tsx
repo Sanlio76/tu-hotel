@@ -8,7 +8,7 @@ import { cloneObjects, newObjectId } from "@/lib/canvas-objects";
 import { formatCm } from "@/lib/canvas-units";
 import { COALESCE_MS, HISTORY_LIMIT, continuousKey } from "@/lib/editor-history";
 import { CAROUSEL_STYLES } from "@/lib/carousel-styles";
-import type { CanvasObject, CarouselImage, CarouselStyle, WebsiteContent } from "@/lib/website";
+import type { ButtonAction, CanvasObject, CarouselImage, CarouselStyle, WebsiteContent } from "@/lib/website";
 import { previewChannelName, type PreviewMessage } from "@/lib/site-preview";
 
 import { saveAndPublish, saveDraft, setSitePublished } from "./actions";
@@ -83,6 +83,7 @@ function layerLabel(o: CanvasObject): string {
   if (o.type === "text") return (o.text ?? "").split("\n")[0].trim() || "Texto";
   if (o.type === "image") return o.alt?.trim() || "Imagen";
   if (o.type === "carousel") return `Carrusel · ${o.images?.length ?? 0} fotos`;
+  if (o.type === "button") return `Botón · ${o.label?.trim() || "Reservar"}`;
   if (o.type === "shape") {
     return o.shape === "ellipse" ? "Elipse" : o.shape === "line" ? "Línea" : "Rectángulo";
   }
@@ -94,6 +95,7 @@ function layerIcon(o: CanvasObject): string {
   if (o.type === "text") return "T";
   if (o.type === "image") return "▣";
   if (o.type === "carousel") return "▥";
+  if (o.type === "button") return "▸";
   if (o.type === "shape") return o.shape === "ellipse" ? "◯" : o.shape === "line" ? "╱" : "▭";
   if (o.type === "path") return "✎";
   return "▤";
@@ -1198,11 +1200,13 @@ export function WebsiteEditor({
                       ? "Imagen"
                       : selected.type === "carousel"
                         ? "Carrusel"
-                        : selected.type === "shape"
-                          ? "Forma"
-                          : selected.type === "path"
-                            ? "Trazo libre"
-                            : "Reservas"}
+                        : selected.type === "button"
+                          ? "Botón"
+                          : selected.type === "shape"
+                            ? "Forma"
+                            : selected.type === "path"
+                              ? "Trazo libre"
+                              : "Reservas"}
                 </span>
                 <span className="text-[10px] text-stone-400">#{selected.id}</span>
               </div>
@@ -1517,6 +1521,93 @@ export function WebsiteEditor({
                   Este bloque muestra el buscador de disponibilidad y el formulario de reserva real del hotel.
                   No se edita acá: cambiá el tamaño o la posición para ubicarlo en la página.
                 </p>
+              )}
+
+              {selected.type === "button" && (
+                <section>
+                  <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">Botón</h3>
+                  <label className="flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
+                    Texto
+                    <input
+                      value={selected.label ?? ""}
+                      onChange={(e) => updateObject(selected.id, { label: e.target.value })}
+                      className={inputClass}
+                      placeholder="Reservar"
+                    />
+                  </label>
+                  <label className="mt-2 flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
+                    Acción
+                    <select
+                      value={selected.action ?? "reserve"}
+                      onChange={(e) => updateObject(selected.id, { action: e.target.value as ButtonAction })}
+                      className={`${inputClass} bg-white`}
+                    >
+                      <option value="reserve">Bajar al formulario de reserva</option>
+                      <option value="whatsapp">WhatsApp</option>
+                      <option value="phone">Llamar (teléfono)</option>
+                      <option value="url">Enlace (URL)</option>
+                    </select>
+                  </label>
+                  {selected.action && selected.action !== "reserve" && (
+                    <label className="mt-2 flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
+                      {selected.action === "whatsapp"
+                        ? "Número de WhatsApp"
+                        : selected.action === "phone"
+                          ? "Número de teléfono"
+                          : "Dirección (URL)"}
+                      <input
+                        value={selected.target ?? ""}
+                        onChange={(e) => updateObject(selected.id, { target: e.target.value })}
+                        className={inputClass}
+                        placeholder={
+                          selected.action === "whatsapp" || selected.action === "phone"
+                            ? "5491134567890"
+                            : "https://…"
+                        }
+                      />
+                      {selected.action === "whatsapp" && (
+                        <span className="text-[10px] font-normal text-stone-400">
+                          Con código de país, sin espacios ni signos.
+                        </span>
+                      )}
+                    </label>
+                  )}
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <ColorField
+                      label="Fondo"
+                      value={selected.fill ?? "#134e48"}
+                      onChange={(v) => updateObject(selected.id, { fill: v })}
+                    />
+                    <ColorField
+                      label="Texto"
+                      value={selected.color ?? "#ffffff"}
+                      onChange={(v) => updateObject(selected.id, { color: v })}
+                    />
+                  </div>
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <NumField
+                      label="Tamaño"
+                      value={selected.fontSize ?? 18}
+                      min={8}
+                      onChange={(v) => updateObject(selected.id, { fontSize: v })}
+                    />
+                    <NumField
+                      label="Radio"
+                      value={selected.radius ?? 10}
+                      min={0}
+                      onChange={(v) => updateObject(selected.id, { radius: v })}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => updateObject(selected.id, { bold: !selected.bold })}
+                    className={`mt-2 rounded border px-2 py-1 text-xs font-bold ${
+                      selected.bold ? "border-brand-800 bg-brand-800 text-white" : "border-stone-300"
+                    }`}
+                  >
+                    Negrita
+                  </button>
+                </section>
               )}
 
               <section className="border-t border-stone-200 pt-3">

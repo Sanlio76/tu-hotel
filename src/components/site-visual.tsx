@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { buttonHref, buttonLabel } from "@/lib/site-button";
 import type { CanvasObject } from "@/lib/website";
 
 import { SiteCarousel } from "./site-carousel";
@@ -155,9 +156,43 @@ export function SiteVisual({
             />
           </svg>
         );
+      case "button": {
+        const href = buttonHref(obj);
+        const style: React.CSSProperties = {
+          display: "inline-flex",
+          alignItems: "center",
+          justifyContent: "center",
+          width: "100%",
+          padding: "12px 20px",
+          background: obj.fill && obj.fill !== "none" ? obj.fill : "var(--site-primary)",
+          color: obj.color || "#ffffff",
+          fontWeight: obj.bold ? 700 : 500,
+          fontSize: Math.max(13, Math.min(20, compactFontPx(obj))),
+          borderRadius: (obj.radius ?? 0) * scale,
+          textAlign: "center",
+          textDecoration: "none",
+          whiteSpace: "nowrap",
+          boxSizing: "border-box",
+        };
+        return href ? (
+          <a
+            key={obj.id}
+            href={href}
+            style={style}
+            target={obj.action === "url" ? "_blank" : undefined}
+            rel={obj.action === "url" ? "noopener noreferrer" : undefined}
+          >
+            {buttonLabel(obj)}
+          </a>
+        ) : (
+          <span key={obj.id} style={style}>
+            {buttonLabel(obj)}
+          </span>
+        );
+      }
       default:
         return (
-          <div key={obj.id} style={{ width: "100%" }}>
+          <div key={obj.id} id={obj.type === "booking" ? "site-booking" : undefined} style={{ width: "100%" }}>
             {booking ?? null}
           </div>
         );
@@ -204,6 +239,7 @@ export function SiteVisual({
       {objects.map((obj) => (
         <div
           key={obj.id}
+          id={obj.type === "booking" ? "site-booking" : undefined}
           style={{
             position: "absolute",
             left: `${(obj.x / w) * 100}%`,
@@ -294,6 +330,40 @@ export function SiteVisual({
                 vectorEffect="non-scaling-stroke"
               />
             </svg>
+          ) : obj.type === "button" ? (
+            (() => {
+              const href = buttonHref(obj);
+              const style: React.CSSProperties = {
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: "100%",
+                height: "100%",
+                background: obj.fill && obj.fill !== "none" ? obj.fill : "var(--site-primary)",
+                color: obj.color || "#ffffff",
+                fontWeight: obj.bold ? 700 : 500,
+                fontSize: `${((obj.fontSize ?? 18) / w) * 100}cqw`,
+                borderRadius: obj.radius ?? 0,
+                textAlign: "center",
+                textDecoration: "none",
+                whiteSpace: "nowrap",
+                boxSizing: "border-box",
+                padding: "0 6%",
+                overflow: "hidden",
+              };
+              return href ? (
+                <a
+                  href={href}
+                  style={style}
+                  target={obj.action === "url" ? "_blank" : undefined}
+                  rel={obj.action === "url" ? "noopener noreferrer" : undefined}
+                >
+                  {buttonLabel(obj)}
+                </a>
+              ) : (
+                <span style={style}>{buttonLabel(obj)}</span>
+              );
+            })()
           ) : (
             booking ?? null
           )}

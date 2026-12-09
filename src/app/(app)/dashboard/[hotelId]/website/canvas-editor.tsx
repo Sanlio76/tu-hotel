@@ -344,6 +344,28 @@ export function CanvasEditor({
     onSelect([obj.id]);
   }
 
+  function addButton() {
+    const w = 240;
+    const h = 56;
+    const c = viewportCenter(w, h);
+    const obj: CanvasObject = {
+      id: newObjectId(),
+      type: "button",
+      x: c.x,
+      y: c.y,
+      w,
+      h,
+      label: "Reservar",
+      action: "reserve",
+      fill: "#134e48",
+      color: "#ffffff",
+      radius: 10,
+      fontSize: 18,
+    };
+    onChange([...objects, obj]);
+    onSelect([obj.id]);
+  }
+
   function addCarousel() {
     const w = 560;
     const h = 340;
@@ -1135,6 +1157,14 @@ export function CanvasEditor({
         </button>
         <button
           type="button"
+          onClick={addButton}
+          className="rounded-lg border border-stone-300 px-2.5 py-1 text-xs font-medium hover:bg-stone-100"
+          title="Botón clicable: reservar, WhatsApp, llamar o enlace"
+        >
+          + Botón
+        </button>
+        <button
+          type="button"
           onClick={addCarousel}
           className="rounded-lg border border-stone-300 px-2.5 py-1 text-xs font-medium hover:bg-stone-100"
           title="Carrusel de fotos opcional"
@@ -1395,6 +1425,8 @@ export function CanvasEditor({
                   onDoubleClick={() => {
                     if (obj.type === "text") {
                       setEditingId(obj.id);
+                    } else if (obj.type === "button") {
+                      setEditingId(obj.id);
                     } else if (obj.type === "path") {
                       setNodeEditId(obj.id);
                       setSelectedNode(null);
@@ -1574,6 +1606,54 @@ export function CanvasEditor({
                         vectorEffect="non-scaling-stroke"
                       />
                     </svg>
+                  ) : obj.type === "button" ? (
+                    editingId === obj.id ? (
+                      <textarea
+                        autoFocus
+                        value={obj.label ?? ""}
+                        onChange={(e) => update(obj.id, { label: e.target.value })}
+                        onBlur={() => setEditingId(null)}
+                        style={{
+                          width: "100%",
+                          height: "100%",
+                          background: obj.fill && obj.fill !== "none" ? obj.fill : "#134e48",
+                          color: obj.color ?? "#ffffff",
+                          fontSize: obj.fontSize ?? 18,
+                          fontWeight: obj.bold ? 700 : 500,
+                          textAlign: "center",
+                          border: "none",
+                          outline: "1px dashed #b98a2e",
+                          resize: "none",
+                          borderRadius: obj.radius ?? 10,
+                          lineHeight: 1.2,
+                          padding: "8px 12px",
+                          boxSizing: "border-box",
+                          touchAction: "none",
+                        }}
+                      />
+                    ) : (
+                      <div
+                        style={{
+                          width: "100%",
+                          height: "100%",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          background: obj.fill && obj.fill !== "none" ? obj.fill : "#134e48",
+                          color: obj.color ?? "#ffffff",
+                          fontSize: obj.fontSize ?? 18,
+                          fontWeight: obj.bold ? 700 : 500,
+                          borderRadius: obj.radius ?? 10,
+                          whiteSpace: "nowrap",
+                          overflow: "hidden",
+                          padding: "0 12px",
+                          boxSizing: "border-box",
+                          pointerEvents: "none",
+                        }}
+                      >
+                        {obj.label?.trim() || "Reservar"}
+                      </div>
+                    )
                   ) : obj.url ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img

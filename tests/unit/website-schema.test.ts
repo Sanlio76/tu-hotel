@@ -161,6 +161,45 @@ describe("websiteContentSchema", () => {
     ).toBe(false);
   });
 
+  it("acepta un botón con acción y destino", () => {
+    for (const action of ["reserve", "whatsapp", "phone", "url"]) {
+      expect(
+        websiteContentSchema.safeParse(
+          contenido({
+            ...basico,
+            type: "button",
+            label: "Reservar",
+            action,
+            target: action === "whatsapp" ? "5491134567890" : action === "url" ? "https://example.com" : "11 3456 7890",
+            fill: "#134e48",
+            color: "#ffffff",
+            radius: 10,
+          }),
+        ).success,
+        action,
+      ).toBe(true);
+    }
+  });
+
+  it("rechaza una acción de botón desconocida", () => {
+    expect(
+      websiteContentSchema.safeParse(contenido({ ...basico, type: "button", action: "mailto" })).success,
+    ).toBe(false);
+  });
+
+  it("rechaza un destino de botón con caracteres de control", () => {
+    expect(
+      websiteContentSchema.safeParse(
+        contenido({ ...basico, type: "button", action: "url", target: "https://x.com/<script>" }),
+      ).success,
+    ).toBe(false);
+    expect(
+      websiteContentSchema.safeParse(
+        contenido({ ...basico, type: "button", action: "url", target: "https://x.com\nalert" }),
+      ).success,
+    ).toBe(false);
+  });
+
   it("rechaza tipo de objeto desconocido", () => {
     expect(websiteContentSchema.safeParse(contenido({ ...basico, type: "script" })).success).toBe(false);
   });

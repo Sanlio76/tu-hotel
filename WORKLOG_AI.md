@@ -3428,3 +3428,34 @@ admin de hotel solo lo quita del suyo.
 
 **Pendiente:** E2E dedicado de `Equipo` y de `/admin` en el repo (hoy solo smoke puntual), y decidir si se
 restringe el acceso público del piloto.
+
+---
+
+## 2026-12-09 · Botón en el editor del sitio (8.45, Fase A)
+
+**Pedido del responsable:** el editor "no toma los botones, ni distingue botones, ni lugares para
+escribir (ej. el botón 'Reservar')"; la web será la página oficial de cada hotel. Se decide arrancar por
+el bloque **Botón** y después la multi-página (D-097).
+
+**Hecho comprobado:**
+
+- **Nuevo bloque `button`** en el lienzo (sin migración de base: el contenido es JSON y el esquema es
+  aditivo). Campos: `label` (texto), `action` (`reserve` | `whatsapp` | `phone` | `url`), `target`
+  (destino) y reutiliza `fill`/`color`/`radius`/`fontSize`/`bold`.
+- **Editor**: herramienta "+ Botón", doble clic para editar el texto en el lienzo, y panel de
+  propiedades con Texto, Acción, Destino, colores, tamaño, radio y negrita. Capas lo muestra como
+  "Botón · …".
+- **Render público**: el botón se publica como `<a>` real según la acción: `reserve` → ancla
+  `#site-booking` (el widget de reserva lleva ese id), `whatsapp` → `https://wa.me/<dígitos>`,
+  `phone` → `tel:`, `url` → solo `http(s)://` o rutas internas. Sin destino válido, el botón se muestra
+  inerte (defensa contra `javascript:` y esquemas raros).
+- **Sanitización en `src/lib/site-button.ts`** (módulo puro, sin dependencias de servidor): `buttonHref`
+  y `buttonLabel`. El esquema (`website-schema.ts`) acepta `button` y valida acción/destino.
+- **Pruebas**: +11 unitarias (`website-button.test.ts`, casos de `website-schema`). Total **23 archivos /
+  166 pruebas**. `typecheck`, `lint` OK.
+- **Verificado contra producción**: el render público muestra el botón con su etiqueta y enlace a
+  reserva (script autorestaurado), y el editor agrega/edita el botón (Playwright). Desplegado en Workers
+  (Version ID `cc91a13f-…`).
+
+**Pendiente:** Fase B (multi-página, para "ir a otra página") y Fase C (dominios por hotel). Se registró
+como cambio de alcance (E.47–E.49, D-097/D-098).

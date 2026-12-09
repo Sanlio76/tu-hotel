@@ -23,6 +23,9 @@ export type CarouselImage = {
 /** Variantes visuales del carrusel. "fade" es la opción compatible con datos viejos. */
 export type CarouselStyle = "fade" | "slide" | "thumbnails";
 
+/** Acción de un botón del sitio. */
+export type ButtonAction = "reserve" | "whatsapp" | "phone" | "url";
+
 /** Punto de un trazo libre, en coordenadas locales del objeto. */
 export type PathPoint = {
   x: number;
@@ -35,7 +38,7 @@ export type PathPoint = {
 
 export type CanvasObject = {
   id: string;
-  type: "text" | "image" | "booking" | "shape" | "path" | "carousel";
+  type: "text" | "image" | "booking" | "shape" | "path" | "carousel" | "button";
   x: number;
   y: number;
   w: number;
@@ -65,6 +68,10 @@ export type CanvasObject = {
   baseH?: number;
   closed?: boolean;
   pts?: PathPoint[];
+  // botón
+  label?: string;
+  action?: ButtonAction;
+  target?: string;
   /** Bloqueado: no se puede arrastrar, redimensionar, alinear ni borrar desde el lienzo. */
   locked?: boolean;
   /** Grupo: los objetos con el mismo valor se seleccionan y mueven juntos. */
