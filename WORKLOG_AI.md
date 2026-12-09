@@ -3293,3 +3293,26 @@ se agregan esos flujos.
 
 **Pendiente:** dominio propio (si se quiere), `/api/upload` end-to-end, y revisar preview URLs y
 credenciales demo antes de cualquier piloto con personas reales.
+
+---
+
+## 2026-12-09 · Checklist del piloto con la propietaria (8.41)
+
+**Pedido del responsable:** dejar una lista de comprobación para el piloto con la propietaria.
+
+**Hecho comprobado:**
+
+- Nuevo **`docs/21_CHECKLIST_PILOTO_PROPIETARIA.md`**: preparación previa (bloqueantes de seguridad),
+  accesos/roles ficticios (sin contraseñas), recorrido de demo por módulo (público y panel),
+  **límites del piloto** (pagos sandbox, emails simulados, PDF 501, datos reales prohibidos, sin
+  dominio propio), **decisiones pendientes** de la propietaria, **criterios de aceptación** y
+  preguntas abiertas, más un registro de la sesión para completar.
+- El documento **no incluye contraseñas** ni datos personales; remite a rotar credenciales y
+  entregarlas por canal seguro.
+
+**Separación registrada en el documento:** hecho comprobado (sección 1) · límites (sección 4) ·
+decisiones pendientes (sección 5) · criterios de aceptación (sección 6) · preguntas abiertas y
+supuestos (sección 7).
+
+**Pendiente:** que el responsable decida Q1 (acceso público vs restringido), Q2 (dominio) y el resto
+de decisiones de negocio antes de la demo.

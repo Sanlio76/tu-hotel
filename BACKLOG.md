@@ -196,6 +196,7 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.41 | Mobile del lienzo (columna) | P2 | Reacomodo en una columna <640 px, fuente mínima legible, orden por `y` | **Hecho y verificado** (8.33, D-086) |
 | E.42 | Migración a Cloudflare Workers | P2 | Adapter OpenNext, IP sin `node:net`, PDF gated (import dinámico), Cache Components off; build con saneado de secretos (`build:cloudflare`/`check:cloudflare`), runtime y bundle 2,18 MiB | **Hecho en local y desplegado** (8.34–8.40, D-090/D-093): `https://la-giraldilla-plataforma.lagiraldilla.workers.dev`, E2E 7/7 contra producción |
 | E.43 | Configurar Auth del piloto al desplegar | P2 | *Redirect/Site URLs* de Supabase Auth | **No aplica por ahora** (8.40): el login es `signInWithPassword` + redirect interno; solo hará falta si se agregan OAuth, magic link, recuperación o alta con confirmación (D-093) |
+| E.44 | Checklist del piloto con la propietaria | P2 | Preparación de seguridad, recorrido por módulo, límites, decisiones y criterios de aceptación | **Hecho** (8.41, `docs/21`): pendiente que el responsable decida acceso público/restringido y dominio |
 
 Correcciones del editor:
 
