@@ -1,11 +1,42 @@
+import { existsSync } from "node:fs";
 import { createHmac } from "node:crypto";
 
 import { type Page } from "@playwright/test";
 
+// Las credenciales viven en .env.local (fuera del repo), nunca en el código.
+if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+
+export type DemoCredential = { email: string; password: string };
+
+function requiredCredential(
+  emailKey: string,
+  passwordKey: string,
+): DemoCredential {
+  const email = process.env[emailKey];
+  const password = process.env[passwordKey];
+  if (!email || !password) {
+    throw new Error(
+      `E2E: faltan ${emailKey} y ${passwordKey}. Definilas en .env.local o en el entorno.`,
+    );
+  }
+  return { email, password };
+}
+
+function optionalCredential(
+  emailKey: string,
+  passwordKey: string,
+): DemoCredential | null {
+  const email = process.env[emailKey];
+  const password = process.env[passwordKey];
+  return email && password ? { email, password } : null;
+}
+
 export const DEMO = {
-  duenia: { email: "duenia.demo@lagiraldilla.local", password: "Demo1234!" },
-  recepcion: { email: "recepcion.demo@lagiraldilla.local", password: "Demo1234!" },
-  contenido: { email: "contenido.demo@lagiraldilla.local", password: "Demo1234!" },
+  /** Cuenta con control total del hotel demo (hotel_admin). */
+  owner: requiredCredential("E2E_HOTEL_ADMIN_EMAIL", "E2E_HOTEL_ADMIN_PASSWORD"),
+  /** Opcionales: habilitan las pruebas de permisos por rol. */
+  reception: optionalCredential("E2E_RECEPTION_EMAIL", "E2E_RECEPTION_PASSWORD"),
+  content: optionalCredential("E2E_CONTENT_EMAIL", "E2E_CONTENT_PASSWORD"),
 };
 
 function base32Decode(value: string): Buffer {

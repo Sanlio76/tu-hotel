@@ -8,6 +8,7 @@
  * con prefijo "qa-" / "QA " al inicio y al final.
  */
 import { existsSync } from "node:fs";
+import { randomBytes } from "node:crypto";
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
@@ -24,7 +25,16 @@ if (!url || !anonKey || !serviceKey) {
   process.exit(1);
 }
 
-const PASSWORD = "Demo1234!"; // Credencial ficticia de staging; nunca usar en producción.
+// Credenciales del hotel admin del demo, fuera del repo (.env.local).
+const OWNER_EMAIL = process.env.E2E_HOTEL_ADMIN_EMAIL;
+const OWNER_PASSWORD = process.env.E2E_HOTEL_ADMIN_PASSWORD;
+
+if (!OWNER_EMAIL || !OWNER_PASSWORD) {
+  console.error(
+    "Faltan E2E_HOTEL_ADMIN_EMAIL y E2E_HOTEL_ADMIN_PASSWORD en .env.local.",
+  );
+  process.exit(1);
+}
 
 type Result = { name: string; ok: boolean; detail: string };
 const results: Result[] = [];
@@ -34,16 +44,60 @@ function record(name: string, ok: boolean, detail: string) {
   console.log(`${ok ? "✓" : "✗"} ${name} — ${detail}`);
 }
 
-async function signIn(email: string): Promise<SupabaseClient> {
+async function signIn(email: string, password: string): Promise<SupabaseClient> {
   const client = createClient(url!, anonKey!, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const { error } = await client.auth.signInWithPassword({
     email,
-    password: PASSWORD,
+    password,
   });
   if (error) throw new Error(`No se pudo entrar como ${email}: ${error.message}`);
   return client;
+}
+
+/** Crea un usuario temporal (con perfil y membresía) para probar permisos. */
+async function createTempUser(
+  admin: SupabaseClient,
+  email: string,
+  hotelId: string,
+  roleCode: string,
+  fullName: string,
+): Promise<{ id: string; email: string; password: string }> {
+  const password = randomBytes(18).toString("base64url");
+  const { data, error } = await admin.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+  });
+  if (error || !data.user) {
+    throw new Error(`No se pudo crear ${email}: ${error?.message ?? "sin datos"}`);
+  }
+
+  const { data: role, error: roleError } = await admin
+    .from("roles")
+    .select("id")
+    .eq("hotel_id", hotelId)
+    .eq("code", roleCode)
+    .single();
+  if (roleError || !role) {
+    throw new Error(`Falta el rol ${roleCode}: ${roleError?.message ?? "-"}`);
+  }
+
+  const { error: profileError } = await admin
+    .from("profiles")
+    .insert({ id: data.user.id, full_name: fullName, is_platform_admin: false });
+  if (profileError) throw profileError;
+
+  const { error: membershipError } = await admin.from("memberships").insert({
+    hotel_id: hotelId,
+    user_id: data.user.id,
+    role_id: role.id,
+    status: "active",
+  });
+  if (membershipError) throw membershipError;
+
+  return { id: data.user.id, email, password };
 }
 
 /** Borra los datos QA de una corrida anterior, sin tocar datos manuales del demo. */
@@ -104,11 +158,27 @@ async function main() {
 
   await cleanupQa(admin, giraldilla.id);
 
+  const stamp = Date.now();
+  const tempReception = await createTempUser(
+    admin,
+    `qa.recepcion.${stamp}@example.com`,
+    giraldilla.id,
+    "reception",
+    "QA Recepción",
+  );
+  const tempOtroHotel = await createTempUser(
+    admin,
+    `qa.otrohotel.${stamp}@example.com`,
+    otro.id,
+    "hotel_admin",
+    "QA Otro Hotel",
+  );
+
   try {
     // ---- Etapa 1 ----
-    const duenia = await signIn("duenia.demo@lagiraldilla.local");
-    const otroDuenio = await signIn("otrohotel.demo@lagiraldilla.local");
-    const recepcion = await signIn("recepcion.demo@lagiraldilla.local");
+    const duenia = await signIn(OWNER_EMAIL!, OWNER_PASSWORD!);
+    const otroDuenio = await signIn(tempOtroHotel.email, tempOtroHotel.password);
+    const recepcion = await signIn(tempReception.email, tempReception.password);
 
     const { data: suyos } = await duenia.from("hotels").select("slug");
     const slugs = (suyos ?? []).map((row) => row.slug as string);
@@ -338,7 +408,10 @@ async function main() {
       pendingRetains.error ? "rechazado" : "¡no retuvo!",
     );
 
-    await duenia.rpc("expire_pending_bookings");
+    // Desde 0037 el vencimiento global no es ejecutable por usuarios: se usa el wrapper por hotel.
+    await duenia.rpc("expire_pending_bookings_for_hotel", {
+      p_hotel_id: giraldilla.id,
+    });
     const { data: pendingRow } = await duenia
       .from("bookings")
       .select("status")
@@ -433,7 +506,14 @@ async function main() {
       anonWrite.error ? "rechazado" : "¡anon pudo escribir!",
     );
 
-    const webBooking = await anon.rpc("create_web_booking", {
+    // La IP ya no es un parámetro: la base la lee de una cabecera confiable
+    // (por defecto x-nf-client-connection-ip cuando la GUC no está fijada).
+    const anonWithIp = createClient(url!, anonKey!, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { "x-nf-client-connection-ip": "203.0.113.7" } },
+    });
+
+    const webBooking = await anonWithIp.rpc("create_web_booking", {
       p_hotel_id: giraldilla.id,
       p_check_in: "2027-12-10",
       p_check_out: "2027-12-12",
@@ -442,7 +522,7 @@ async function main() {
       p_guest_name: "QA Web",
       p_guest_email: `qa-web-${Date.now()}@demo.local`,
       p_guest_phone: "000",
-      p_ip: "203.0.113.7",
+      p_notes: "QA Web",
     });
     record(
       "Etapa 3 · solicitud web crea pendiente",
@@ -840,9 +920,13 @@ async function main() {
     console.log(
       `\n${results.length - failed.length}/${results.length} comprobaciones correctas.`,
     );
-    if (failed.length > 0) process.exit(1);
+    // No se usa process.exit(): así corre el `finally` y se borran los usuarios temporales.
+    if (failed.length > 0) process.exitCode = 1;
   } finally {
     await cleanupQa(admin, giraldilla.id);
+    for (const temp of [tempReception, tempOtroHotel]) {
+      await admin.auth.admin.deleteUser(temp.id);
+    }
   }
 }
 

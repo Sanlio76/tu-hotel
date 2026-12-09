@@ -6,8 +6,8 @@ test.describe("panel", () => {
   test("la dueña recorre los módulos por la barra lateral", async ({ page }) => {
     const { enrolledMfa } = await login(
       page,
-      DEMO.duenia.email,
-      DEMO.duenia.password,
+      DEMO.owner.email,
+      DEMO.owner.password,
     );
     // D-080: el requerimiento está desactivado; la dueña entra sin activar 2FA.
     expect(enrolledMfa).toBe(false);
@@ -28,10 +28,16 @@ test.describe("panel", () => {
   });
 
   test("la recepción no ve la configuración en la barra lateral", async ({ page }) => {
+    test.skip(
+      !DEMO.reception,
+      "Definí E2E_RECEPTION_EMAIL/E2E_RECEPTION_PASSWORD para probar el rol de recepción.",
+    );
+    const reception = DEMO.reception!;
+
     const { enrolledMfa } = await login(
       page,
-      DEMO.recepcion.email,
-      DEMO.recepcion.password,
+      reception.email,
+      reception.password,
     );
     // La recepción no es administradora: no se le exige 2FA.
     expect(enrolledMfa).toBe(false);

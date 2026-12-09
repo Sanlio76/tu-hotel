@@ -3316,3 +3316,47 @@ supuestos (sección 7).
 
 **Pendiente:** que el responsable decida Q1 (acceso público vs restringido), Q2 (dominio) y el resto
 de decisiones de negocio antes de la demo.
+
+---
+
+## 2026-12-09 · Usuarios del piloto y gestión de cuentas (8.42)
+
+**Pedido del responsable:** borrar todos los usuarios, dejar solo un **Admin** (su cuenta, con acceso
+total) y un **usuario demo** con control total del único hotel (`demo-giraldilla`), y poder crear
+usuarios y contraseñas desde el admin.
+
+**Hecho comprobado:**
+
+- **Respaldo** de `auth.users` + `profiles` + `memberships` en JSON fuera del repo antes de borrar.
+- **Borrados los 7 usuarios** ficticios (cascade limpia perfil y membresía; las reservas/auditoría
+  quedan con `created_by`/`actor_user_id` en null). Datos demo intactos: 2 hoteles, 6 habitaciones,
+  3 reservas, 4 huéspedes, auditoría conservada.
+- **Altas nuevas**:
+  - `leonellp76@gmail.com` → `is_platform_admin` + `hotel_admin` del hotel demo.
+  - `usuario@lagiraldilla.local` → `hotel_admin` del hotel demo (39 permisos, incluye `website`).
+- Contraseñas **aleatorias** (24 caracteres) generadas en el servidor, guardadas **solo** en un archivo
+  local fuera del repo (`%TEMP%\opencode\lagiraldilla-credenciales-piloto.txt`); no se imprimen.
+- **Migración `0040_staff_admin.sql`** (aplicada a staging): `admin_list_staff()`,
+  `admin_upsert_staff_membership(...)` y `admin_set_staff_membership(...)`, `SECURITY DEFINER`, que
+  **re-verifican `is_platform_admin()`**, validan rol del hotel y estado, y escriben en `audit_log`.
+- **Pantalla `/admin` ampliada**: alta de usuario (nombre, email, hotel + rol, contraseña generada en el
+  navegador), listado con membresías, cambio de rol, activar/desactivar acceso y restablecer contraseña.
+  El alta usa la Admin API (clave de servicio, solo servidor) y **compensa** borrando la identidad si
+  falla la asignación de hotel/rol.
+- **Verificación end-to-end contra producción** (`https://…workers.dev`): login del admin, listado (2
+  usuarios), alta, login del usuario nuevo (200), reset de contraseña + login con la nueva (200),
+  desactivar y reactivar acceso. Usuario de prueba borrado.
+- **Pruebas de autorización en la base**: un `hotel_admin` no puede listar ni alterar usuarios
+  (rechazado); rol inexistente y estado inválido rechazados; auditoría con `staff.membership_*`.
+- **E2E adaptado** a credenciales por entorno (`E2E_HOTEL_ADMIN_EMAIL/PASSWORD` en `.env.local`):
+  **6/6 contra producción**, 1 omitida (recepción, sin cuenta de ese rol).
+- **`verify:staging` adaptado**: crea usuarios temporales de recepción y otro hotel, y los borra al
+  final; se corrigieron dos comprobaciones desactualizadas respecto de la migración 0037 (vencimiento
+  por hotel y firma de `create_web_booking`). Resultado: **45/45**.
+- `seed-demo.ts` ya no crea las cuentas viejas ni imprime contraseñas: usa `SEED_*`.
+
+**Riesgo/uso:** el Admin es la cuenta personal del responsable; su contraseña se puede restablecer
+desde `/admin` (mismo admin) y conviene activar 2FA en `/account/security`.
+
+**Pendiente:** borrado de usuarios desde la UI (hoy solo activar/desactivar), E2E específico de `/admin`
+y decidir si se restringe el acceso público del piloto.

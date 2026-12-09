@@ -10,35 +10,36 @@ Nunca incluye contraseñas ni datos personales.
 
 ## 0. Antes de mostrar (bloqueantes de seguridad)
 
-El piloto está **público** en `workers.dev` con **credenciales demo conocidas**. Antes de mostrarlo a
-la propietaria:
+El piloto está **público** en `workers.dev`. Hoy hay **dos cuentas**: el admin global (el responsable)
+y el usuario del hotel demo con control total. Antes de mostrarlo:
 
-- [ ] **Rotar credenciales** de las cuentas demo y entregar las nuevas **por canal seguro** (no en el
-      repo). Hoy las contraseñas son las de las cuentas ficticias del repo de pruebas.
+- [ ] **Definir la contraseña** de cada cuenta (se genera/restablece en **Administración global →
+      Usuarios**) y entregarla **por canal seguro** (no en el repo ni en el chat).
 - [ ] Decidir acceso: dejarlo público con datos ficticios **o** restringirlo (Cloudflare Access /
       allowlist de IP). Ver *pregunta abierta* Q1.
 - [ ] Revisar **Preview URLs** (`preview_urls` en `wrangler.jsonc`): desactivarlas si no se usan.
 - [ ] Confirmar en `/api/health` que `env` es `staging` y los datos siguen siendo ficticios.
-- [ ] (Recomendado) activar **2FA** en la cuenta de la dueña desde `/account/security`.
+- [ ] (Recomendado) activar **2FA** en la cuenta del admin desde `/account/security`.
 
 ## 1. Qué está desplegado (hecho comprobado)
 
 - **URL:** https://la-giraldilla-plataforma.lagiraldilla.workers.dev
 - **Backend:** Supabase de staging (`seyzewovacqbgiowpdkh`, São Paulo), `APP_ENV=staging`.
-- **Datos:** hotel ficticio `demo-giraldilla` (2 hoteles, 7 usuarios, 6 habitaciones, reservas demo).
-- **Verificado:** `/api/health`, `/`, `/login`, `/h/demo-giraldilla` → 200; **E2E 7/7** contra producción
-  (público, panel, editor, reserva web); bundle 2,18 MiB (< 3 MiB).
+- **Datos:** hotel ficticio `demo-giraldilla` (2 hoteles, 2 usuarios, 6 habitaciones, reservas demo).
+- **Verificado:** `/api/health`, `/`, `/login`, `/h/demo-giraldilla` → 200; **E2E 6/6** contra producción
+  (público, panel, editor, reserva web; el caso de recepción se omite sin esa cuenta) y
+  **45/45** comprobaciones de `verify:staging`; bundle 2,18 MiB (< 3 MiB).
 
-## 2. Accesos y roles (ficticios)
+## 2. Accesos y roles
 
-| Rol | Cuenta demo | Uso en la demo |
+| Rol | Cuenta | Uso en la demo |
 |---|---|---|
-| Dueña / administración | `duenia.demo@lagiraldilla.local` | Panel completo, ajustes, reportes, publicación |
-| Recepción | `recepcion.demo@lagiraldilla.local` | Calendario, reservas, check-in/out |
-| Contenido | `contenido.demo@lagiraldilla.local` | Editor del sitio web |
+| Admin global + administrador del hotel | El email del responsable | Todo el hotel, alta de usuarios y contraseñas, ajustes, reportes, publicación |
+| Administrador del hotel demo | `usuario@lagiraldilla.local` | Todo lo del hotel, incluido el editor web |
 
-> Las contraseñas se rotan y se entregan fuera del repo (ver paso 0). El hotel público es
-> `/h/demo-giraldilla`.
+> Las contraseñas no están en el repo: se generan y restablecen desde `/admin` y se entregan por un
+> canal seguro. El hotel público es `/h/demo-giraldilla`. El segundo hotel (`demo-otro-hotel`) queda
+> sin usuarios.
 
 ## 3. Recorrido de demo por módulo
 

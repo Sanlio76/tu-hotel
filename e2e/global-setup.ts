@@ -2,9 +2,12 @@ import { existsSync } from "node:fs";
 
 import { createClient } from "@supabase/supabase-js";
 
+// Se carga antes de leer las constantes de entorno.
+if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+
 const DEMO_HOTEL_SLUG = "demo-giraldilla";
-const OWNER_EMAIL = "duenia.demo@lagiraldilla.local";
-const RECEPTION_EMAIL = "recepcion.demo@lagiraldilla.local";
+// La cuenta con control total del hotel demo llega por entorno (.env.local).
+const OWNER_EMAIL = process.env.E2E_HOTEL_ADMIN_EMAIL ?? "";
 
 function fail(message: string): never {
   throw new Error(`E2E: ${message}`);
@@ -16,8 +19,6 @@ function fail(message: string): never {
  * factor 2FA de la dueña para que la suite pueda enrolarla desde la UI.
  */
 export default async function globalSetup() {
-  if (existsSync(".env.local")) process.loadEnvFile(".env.local");
-
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) {
@@ -71,13 +72,16 @@ export default async function globalSetup() {
     fail(`no se pudieron listar las cuentas demo: ${usersError.message}`);
   }
 
-  const owner = users?.users.find((user) => user.email === OWNER_EMAIL);
-  const reception = users?.users.find(
-    (user) => user.email === RECEPTION_EMAIL,
-  );
-  if (!owner || !reception) {
+  if (!OWNER_EMAIL) {
     fail(
-      `faltan las cuentas demo (${OWNER_EMAIL}, ${RECEPTION_EMAIL}). Ejecutá \`npm run seed:demo\`.`,
+      "definí E2E_HOTEL_ADMIN_EMAIL (cuenta hotel_admin del hotel demo) en .env.local o en el entorno.",
+    );
+  }
+
+  const owner = users?.users.find((user) => user.email === OWNER_EMAIL);
+  if (!owner) {
+    fail(
+      `falta la cuenta del hotel (${OWNER_EMAIL}). Ejecutá \`npm run seed:demo\` o creala desde /admin.`,
     );
   }
 

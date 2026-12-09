@@ -4,6 +4,8 @@
  * Requiere .env.local con:
  *   NEXT_PUBLIC_SUPABASE_URL
  *   SUPABASE_SERVICE_ROLE_KEY
+ *   SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD  (opcional: crea el admin global)
+ *   SEED_DEMO_EMAIL / SEED_DEMO_PASSWORD    (opcional: usuario del hotel demo)
  *
  * Uso: npm run seed:demo
  *
@@ -37,15 +39,35 @@ const admin = createClient(
   { auth: { persistSession: false, autoRefreshToken: false } },
 );
 
-const PASSWORD = "Demo1234!"; // Credencial ficticia de staging; nunca usar en producción.
+const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? null;
+const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? null;
+const DEMO_EMAIL = process.env.SEED_DEMO_EMAIL ?? "usuario@lagiraldilla.local";
+const DEMO_PASSWORD = process.env.SEED_DEMO_PASSWORD ?? "Demo1234!";
 
+if (!ADMIN_EMAIL || !ADMIN_PASSWORD) {
+  console.warn(
+    "Aviso: sin SEED_ADMIN_EMAIL y SEED_ADMIN_PASSWORD no se crea el admin global.",
+  );
+}
+
+// Dos cuentas: el admin global (por env) y el usuario del hotel demo.
 const users = [
-  { email: "admin.demo@lagiraldilla.local", fullName: "Admin Demo", platformAdmin: true },
-  { email: "duenia.demo@lagiraldilla.local", fullName: "Dueña Demo", platformAdmin: false },
-  { email: "recepcion.demo@lagiraldilla.local", fullName: "Recepción Demo", platformAdmin: false },
-  { email: "contenido.demo@lagiraldilla.local", fullName: "Contenido Demo", platformAdmin: false },
-  { email: "limpieza.demo@lagiraldilla.local", fullName: "Limpieza Demo", platformAdmin: false },
-  { email: "otrohotel.demo@lagiraldilla.local", fullName: "Admin Otro Hotel", platformAdmin: false },
+  ...(ADMIN_EMAIL && ADMIN_PASSWORD
+    ? [
+        {
+          email: ADMIN_EMAIL,
+          fullName: "Admin",
+          password: ADMIN_PASSWORD,
+          platformAdmin: true,
+        },
+      ]
+    : []),
+  {
+    email: DEMO_EMAIL,
+    fullName: "Usuario",
+    password: DEMO_PASSWORD,
+    platformAdmin: false,
+  },
 ];
 
 const websiteDemo = {
@@ -157,13 +179,11 @@ const hotels = [
   },
 ];
 
-const memberships = [
-  { email: "duenia.demo@lagiraldilla.local", slug: "demo-giraldilla", role: "hotel_admin" },
-  { email: "recepcion.demo@lagiraldilla.local", slug: "demo-giraldilla", role: "reception" },
-  { email: "contenido.demo@lagiraldilla.local", slug: "demo-giraldilla", role: "content" },
-  { email: "limpieza.demo@lagiraldilla.local", slug: "demo-giraldilla", role: "housekeeping" },
-  { email: "otrohotel.demo@lagiraldilla.local", slug: "demo-otro-hotel", role: "hotel_admin" },
-];
+const memberships = users.map((user) => ({
+  email: user.email,
+  slug: "demo-giraldilla",
+  role: "hotel_admin",
+}));
 
 const demoCategories = [
   { code: "doble", name: "Habitación Doble", basePriceCents: 50000, maxOccupancy: 2, description: "Ideal para parejas. Cama matrimonial y vista al jardín." },
@@ -177,10 +197,15 @@ const demoRooms = [
   { categoryCode: "suite", codes: ["301"] },
 ];
 
-async function ensureUser(email: string, fullName: string, platformAdmin: boolean) {
+async function ensureUser(
+  email: string,
+  fullName: string,
+  password: string,
+  platformAdmin: boolean,
+) {
   const { data: created, error } = await admin.auth.admin.createUser({
     email,
-    password: PASSWORD,
+    password,
     email_confirm: true,
     user_metadata: { full_name: fullName },
   });
@@ -370,7 +395,10 @@ async function main() {
 
   const userIds = new Map<string, string>();
   for (const user of users) {
-    userIds.set(user.email, await ensureUser(user.email, user.fullName, user.platformAdmin));
+    userIds.set(
+      user.email,
+      await ensureUser(user.email, user.fullName, user.password, user.platformAdmin),
+    );
   }
 
   const hotelIds = new Map<string, string>();
@@ -423,8 +451,9 @@ async function main() {
     await ensureWebsiteContent(hotelId, hotel.website);
   }
 
-  console.log("Listo. Usuarios ficticios (contraseña: %s):", PASSWORD);
+  console.log("Listo. Usuarios ficticios:");
   for (const user of users) console.log(" -", user.email);
+  console.log("Las contraseñas provienen de SEED_* y no se imprimen.");
 }
 
 main().catch((error) => {

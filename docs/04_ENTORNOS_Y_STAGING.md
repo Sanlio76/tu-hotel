@@ -75,20 +75,22 @@ igual que Supabase y aplica las migraciones reales. El puerto es libre por defec
    npm run seed:demo
    ```
 
-8. Entrar con `duenia.demo@lagiraldilla.local` / `Demo1234!`.
+8. Entrar con la cuenta del hotel demo (ver *Usuarios ficticios*). Las contraseñas se definen por
+   entorno (`SEED_*`) o desde **Administración global → Usuarios**; no van en el repositorio.
 
-### Usuarios ficticios
+### Usuarios
 
 | Correo | Rol | Hotel |
 |---|---|---|
-| `admin.demo@lagiraldilla.local` | ADMIN global | — |
-| `duenia.demo@lagiraldilla.local` | Dueña / administradora | Demo Giraldilla |
-| `recepcion.demo@lagiraldilla.local` | Recepción | Demo Giraldilla |
-| `contenido.demo@lagiraldilla.local` | Contenido | Demo Giraldilla |
-| `limpieza.demo@lagiraldilla.local` | Limpieza | Demo Giraldilla |
-| `otrohotel.demo@lagiraldilla.local` | Dueño | Demo Otro Hotel |
+| El email del responsable (variable `SEED_ADMIN_EMAIL`) | ADMIN global + administrador del hotel | Demo Giraldilla |
+| `usuario@lagiraldilla.local` | Administrador del hotel (control total, incluye editor web) | Demo Giraldilla |
 
-Contraseña ficticia de demostración de todos: `Demo1234!`. **Nunca** usar estas credenciales en producción.
+- Las contraseñas **no** se guardan en el repo: se generan desde **Administración global → Usuarios**
+  y se entregan por un canal seguro; se pueden restablecer desde la misma pantalla.
+- `npm run seed:demo` crea/actualiza estas cuentas si están definidas `SEED_ADMIN_EMAIL` /
+  `SEED_ADMIN_PASSWORD` (y opcionalmente `SEED_DEMO_EMAIL` / `SEED_DEMO_PASSWORD`).
+- El alta de usuarios y el cambio de contraseña quedan auditados (`audit_log`).
+- **Nunca** usar estas credenciales en producción.
 
 ---
 

@@ -1,4 +1,9 @@
+import { existsSync } from "node:fs";
+
 import { defineConfig, devices } from "@playwright/test";
+
+// Credenciales de las cuentas demo (fuera del repo).
+if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
 /**
  * Las pruebas E2E corren contra la build local (`next start`). `npm run test:e2e`

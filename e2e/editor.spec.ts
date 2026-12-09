@@ -17,8 +17,8 @@ test.describe("editor del sitio", () => {
   test("guarda, publica, deshace, bloquea y renderiza el lienzo editado", async ({ page }) => {
     const { enrolledMfa } = await login(
       page,
-      DEMO.contenido.email,
-      DEMO.contenido.password,
+      DEMO.owner.email,
+      DEMO.owner.password,
     );
     // Contenido no es administrador: no se le exige 2FA.
     expect(enrolledMfa).toBe(false);
@@ -121,7 +121,7 @@ test.describe("editor del sitio", () => {
   });
 
   test("el asistente local propone una mejora y se deshace", async ({ page }) => {
-    await login(page, DEMO.contenido.email, DEMO.contenido.password);
+    await login(page, DEMO.owner.email, DEMO.owner.password);
 
     await page.getByRole("link", { name: "Sitio web" }).click();
     await page.waitForURL(/\/website$/);
