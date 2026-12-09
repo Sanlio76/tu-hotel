@@ -3247,3 +3247,49 @@ etc.) en lugar de reutilizar este OAuth. No se toca ahora.
 
 **Pendiente:** dominio/workers.dev y `wrangler deploy` (D-055), *Redirect/Site URLs* de Supabase Auth
 (E.43), `wrangler secret put`.
+
+---
+
+## 2026-12-09 · Despliegue del piloto en Cloudflare Workers (8.40)
+
+**Pedido del responsable:** "Hagamos todo ahora" (autoriza desplegar el piloto).
+
+**Hecho comprobado:**
+
+- `wrangler.jsonc`: se agregaron **vars** `APP_ENV=staging` y `TRUSTED_IP_HEADER=cf-connecting-ip`
+  (Cloudflare fija esa cabecera y no la puede falsear el cliente; sin HMAC porque Cloudflare no firma).
+  `REPORT_PDF_ENABLED=false` se mantiene.
+- Build saneada (`npm run build:cloudflare`): quitó 4 entradas sensibles; `check:cloudflare` OK.
+- Secret `SUPABASE_SERVICE_ROLE_KEY` cargado con `wrangler secret put` y **recargado byte-exacto** vía
+  Node (para evitar la codificación de la consola de PowerShell). `wrangler secret list` lo confirma.
+- Dry-run: 10 679,50 KiB sin comprimir / **2 232,46 KiB gzip (2,18 MiB)**.
+- El primer `wrangler deploy` falló porque la cuenta **no tenía subdominio `workers.dev`**; se registró
+  `lagiraldilla` por API y el deploy pasó.
+- TLS del subdominio recién creado tardó ~1 min en emitir el certificado (handshake fallaba); luego
+  200.
+- **Verificación en producción:**
+  - `/api/health` → `{"ok":true,"env":"staging","supabaseConfigured":true,"trustedIpHeaderConfigured":true}`.
+  - `/`, `/login`, `/h/demo-giraldilla` → 200.
+  - **E2E 7/7 contra el Worker desplegado** (público 3/3, panel 2/2, editor 2/2, reserva web). El
+    global-setup limpió/restauró los datos demo.
+- URL: **https://la-giraldilla-plataforma.lagiraldilla.workers.dev**.
+- Sin secretos en el bundle (el service role llega por secret); `.env.local`/`.dev.vars`/`.wrangler`
+  fuera del repo; árbol limpio salvo `wrangler.jsonc`.
+
+**Corrección de alcance (E.43):** el login es `signInWithPassword` + redirect interno (`/dashboard`);
+la app **no** usa OAuth, magic link, recuperación por email ni alta con confirmación. Por eso el
+*Site URL*/*Redirect URLs* de Supabase **no hace falta** para esta funcionalidad; solo se necesitará si
+se agregan esos flujos.
+
+**Riesgos/deuda registrados:**
+
+- El piloto es **público** en `workers.dev` y las credenciales demo son conocidas
+  (`*.demo@lagiraldilla.local` / `Demo1234!`): cualquiera puede entrar al panel **del hotel ficticio**.
+  Aceptable para un piloto técnico con datos ficticios; para un piloto con la propietaria hay que
+  cambiar credenciales o restringir acceso.
+- Preview URLs quedaron activas por defecto (`preview_urls`); se pueden desactivar en `wrangler.jsonc`.
+- Token OAuth de wrangler con scopes amplios (ver 8.39); para CI, API token mínimo.
+- PDF sigue en 501 en Workers (`REPORT_PDF_ENABLED=false`, solo CSV).
+
+**Pendiente:** dominio propio (si se quiere), `/api/upload` end-to-end, y revisar preview URLs y
+credenciales demo antes de cualquier piloto con personas reales.

@@ -9,6 +9,8 @@
     "binding": "ASSETS"
   },
   "vars": {
-    "REPORT_PDF_ENABLED": "false"
+    "APP_ENV": "staging",
+    "REPORT_PDF_ENABLED": "false",
+    "TRUSTED_IP_HEADER": "cf-connecting-ip"
   }
 }

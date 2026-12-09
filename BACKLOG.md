@@ -194,8 +194,8 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.39 | Auditoría de costo de IA | P2 | Uso registrado en `audit_log` (`ai_assist`) sin el texto; límite compartido pendiente de producción | **Hecho y verificado** (8.33, D-089) |
 | E.40 | IP de confianza con HMAC + fail-closed | P2 | Firma HMAC-SHA256 opcional y `TRUSTED_IP_REQUIRED`; rate-limit en borde externo | **Hecho y verificado** (8.33, D-087) |
 | E.41 | Mobile del lienzo (columna) | P2 | Reacomodo en una columna <640 px, fuente mínima legible, orden por `y` | **Hecho y verificado** (8.33, D-086) |
-| E.42 | Migración a Cloudflare Workers | P2 | Adapter OpenNext, IP sin `node:net`, PDF gated (import dinámico), Cache Components off; build con saneado de secretos (`build:cloudflare`/`check:cloudflare`), runtime, E2E 7/7 y bundle 2,18 MiB verificados en local | **Hecho en local** (8.34–8.37, D-090); cuenta creada y CLI autenticado (8.39, D-092); falta dominio/workers.dev y `wrangler deploy` (D-055) |
-| E.43 | Configurar Auth del piloto al desplegar | P2 | Añadir la URL del despliegue a *Redirect/Site URLs* de Supabase Auth del proyecto de staging (`seyzewovacqbgiowpdkh`) | **Pendiente** (8.38, D-091): requiere dominio/URL del despliegue (D-055); cuenta de Cloudflare ya lista (D-092) |
+| E.42 | Migración a Cloudflare Workers | P2 | Adapter OpenNext, IP sin `node:net`, PDF gated (import dinámico), Cache Components off; build con saneado de secretos (`build:cloudflare`/`check:cloudflare`), runtime y bundle 2,18 MiB | **Hecho en local y desplegado** (8.34–8.40, D-090/D-093): `https://la-giraldilla-plataforma.lagiraldilla.workers.dev`, E2E 7/7 contra producción |
+| E.43 | Configurar Auth del piloto al desplegar | P2 | *Redirect/Site URLs* de Supabase Auth | **No aplica por ahora** (8.40): el login es `signInWithPassword` + redirect interno; solo hará falta si se agregan OAuth, magic link, recuperación o alta con confirmación (D-093) |
 
 Correcciones del editor:
 

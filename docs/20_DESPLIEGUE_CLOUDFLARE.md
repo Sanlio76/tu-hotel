@@ -1,7 +1,7 @@
 # Despliegue · Cloudflare Workers (OpenNext)
 
-Fecha: **07/12/2026** · Estado: **adaptación verificada en local (runtime, E2E y bundle), sin
-desplegar** (D-090). Desplegar requiere autorización explícita (D-055).
+Fecha: **09/12/2026** · Estado: **piloto desplegado en `workers.dev`** con el Supabase de staging y
+datos ficticios (D-093). No es producción ni usa datos reales.
 
 ---
 
@@ -11,7 +11,25 @@ El responsable eligió **Cloudflare** como hosting (matiza D-064, que elegía Ne
 para Next.js 16 en Cloudflare Workers es el adapter **`@opennextjs/cloudflare`** (OpenNext), que
 adapta la salida de `next build` al runtime de Workers. La alternativa `vinext` (recomendada por
 Cloudflare para proyectos nuevos) está en **beta**, por eso **no** se eligió. La adaptación quedó
-completa y verificada en local (build, smoke, E2E y bundle medido), sin desplegar.
+completa y verificada en local (build, smoke, E2E y bundle medido) y **desplegada como piloto** (D-093).
+
+## 1.1 Piloto desplegado (09/12/2026)
+
+- **URL:** https://la-giraldilla-plataforma.lagiraldilla.workers.dev (subdominio `workers.dev`
+  `lagiraldilla`).
+- **Backend:** Supabase de staging `seyzewovacqbgiowpdkh.supabase.co`, `APP_ENV=staging`, datos
+  ficticios (D-065/D-091).
+- **Configuración en producción:** `vars` `APP_ENV=staging`, `REPORT_PDF_ENABLED=false` y
+  `TRUSTED_IP_HEADER=cf-connecting-ip`; `SUPABASE_SERVICE_ROLE_KEY` como **secret**. `DATABASE_URL` no
+  se carga (solo migraciones/seed/pruebas).
+- **Verificación:** `/api/health` 200 (`env: staging`, `supabaseConfigured: true`,
+  `trustedIpHeaderConfigured: true`), `/`, `/login` y `/h/demo-giraldilla` 200, y **E2E 7/7 contra
+  producción** (público, panel, editor y reserva web). Bundle **2,18 MiB** gzip.
+- **Login:** usa `signInWithPassword` + redirect interno; **no** necesita *Site/Redirect URL* de
+  Supabase Auth (E.43 no aplica hasta agregar OAuth/magic link/recuperación).
+- **Riesgo del piloto:** es **público** y las credenciales demo son conocidas; cualquiera puede entrar
+  al panel del **hotel ficticio**. Aceptable con datos ficticios; antes de un piloto con personas reales
+  hay que cambiar credenciales y/o restringir acceso (y revisar *Preview URLs*).
 
 ## 2. Preparación (completa en local)
 
@@ -77,14 +95,13 @@ repositorio (`%APPDATA%\xdg.config\.wrangler\`); `.wrangler/` y `.open-next/` es
 fijarlo. **Supuesto a revisar:** el token OAuth tiene scopes amplios por defecto (incluye `billing:write`,
 `connectivity:admin`); para CI conviene un *API token* de scopes mínimos, no reutilizar este.
 
-Pendiente de preparación:
+Pendiente (piloto desplegado):
 
-- `wrangler deploy` (publicación) y `wrangler secret put` — requieren autorización (D-055); la cuenta ya
-  está lista.
-- Definir la **URL del despliegue** (subdominio `*.workers.dev` gratis, o dominio propio) para fijar la
-  URL y completar los *Redirect/Site URLs* de Supabase Auth.
-- Verificar `/api/upload` (Storage de Supabase, sin `fs`) y la firma de IP del borde real
-  (Cloudflare no firma la IP por sí solo: la cabecera la pone un proxy/Worker externo).
+- `wrangler deploy` y `wrangler secret put` ya ejecutados (D-093). Siguiente: dominio propio si se
+  quiere, y pasar a producción solo con autorización (D-055).
+- Revisar *Preview URLs* (`preview_urls`) y las credenciales demo antes de un piloto con personas reales.
+- Verificar `/api/upload` (Storage de Supabase, sin `fs`) end-to-end; la IP de confianza usa
+  `cf-connecting-ip` (Cloudflare la fija), sin HMAC.
 
 ## 3. Bloqueantes de compatibilidad (estado)
 
