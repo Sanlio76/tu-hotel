@@ -227,3 +227,52 @@ export async function setMemberRole(formData: FormData) {
   await updateMembership(hotelId, formData);
   ok(hotelId, "Rol actualizado");
 }
+
+/**
+ * Elimina a un miembro del propio hotel. Si el usuario queda sin membresías,
+ * borra también la identidad (Admin API). La base re-verifica el permiso y
+ * bloquea la auto-eliminación y las cuentas de admin global.
+ */
+export async function deleteTeamMember(hotelId: string, userId: string) {
+  await requirePermission(hotelId, "staff", "manage");
+  const session = await requireSession();
+
+  const supabase = await createClient();
+  const { data: isLast, error } = await supabase.rpc(
+    "hotel_remove_staff_membership",
+    {
+      p_hotel_id: hotelId,
+      p_user_id: userId,
+    },
+  );
+
+  if (error) fail(hotelId, error.message);
+
+  if (isLast === true) {
+    const admin = createAdminClient();
+    const { error: deleteError } = await admin.auth.admin.deleteUser(userId);
+    if (deleteError) {
+      // La membresía ya se quitó: la cuenta queda sin acceso. Lo registramos.
+      await admin.from("audit_log").insert({
+        hotel_id: hotelId,
+        actor_user_id: session.user.id,
+        action: "staff.user_deleted_error",
+        entity: "user",
+        entity_id: userId,
+        detail: { message: deleteError.message },
+      });
+      fail(hotelId, "Se quitó del hotel, pero no se pudo borrar la cuenta: " + deleteError.message);
+    }
+    await admin.from("audit_log").insert({
+      hotel_id: hotelId,
+      actor_user_id: session.user.id,
+      action: "staff.user_deleted",
+      entity: "user",
+      entity_id: userId,
+      detail: {},
+    });
+  }
+
+  revalidatePath(`/dashboard/${hotelId}/team`);
+  ok(hotelId, "Usuario eliminado");
+}

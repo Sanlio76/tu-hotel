@@ -1,10 +1,10 @@
 /**
- * Verificación de las funciones de equipo por hotel (migración 0041).
+ * Verificación de las funciones de equipo por hotel (migraciones 0041 y 0042).
  * Entra como el admin del hotel demo y comprueba:
  *  - hotel_list_staff devuelve solo su hotel;
  *  - no puede tocar la cuenta del admin global;
- *  - no puede cambiar su propio rol ni desactivarse;
- *  - puede crear un usuario de prueba y cambiarle rol/estado.
+ *  - no puede cambiar su propio rol, desactivarse ni eliminarse;
+ *  - puede crear un usuario de prueba, cambiarle rol/estado y eliminarlo.
  */
 import { createClient } from "@supabase/supabase-js";
 
@@ -131,7 +131,32 @@ async function main() {
     console.log("cross-hotel:", cross.error ? "OK " + cross.error.message : "FAIL se pudo");
   }
 
-  // cleanup
+  // 6. Baja definitiva (migración 0042)
+  const selfRemove = await user.rpc("hotel_remove_staff_membership", {
+    p_hotel_id: giraldilla.id,
+    p_user_id: myId,
+  });
+  console.log("self remove:", selfRemove.error ? "OK " + selfRemove.error.message : "FAIL se pudo");
+
+  const globalRemove = await user.rpc("hotel_remove_staff_membership", {
+    p_hotel_id: giraldilla.id,
+    p_user_id: adminMemberRows.find((m) => m.user_id !== myId)!.user_id,
+  });
+  console.log(
+    "remove global admin:",
+    globalRemove.error ? "OK " + globalRemove.error.message : "FAIL se pudo",
+  );
+
+  const remove = await user.rpc("hotel_remove_staff_membership", {
+    p_hotel_id: giraldilla.id,
+    p_user_id: created.user.id,
+  });
+  console.log(
+    "remove member (última membresía):",
+    remove.error ? "ERR " + remove.error.message : `OK isLast=${remove.data}`,
+  );
+
+  // cleanup (la membresía ya se quitó; borramos la identidad)
   await admin.auth.admin.deleteUser(created.user.id);
   console.log("cleanup OK");
 }

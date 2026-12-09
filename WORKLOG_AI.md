@@ -3395,3 +3395,36 @@ Se regeneraron ambas con la clave de servicio y se actualizó el archivo tempora
 
 **Pendiente:** borrado definitivo de usuario desde la UI (hoy solo activar/desactivar), E2E específico
 de `Equipo` y de `/admin`, y decidir si se restringe el acceso público del piloto.
+
+---
+
+## 2026-12-09 · Baja definitiva de usuarios (8.44)
+
+**Pedido del responsable:** agregar el **borrado definitivo** de usuarios, con confirmación, tanto en
+`/admin` (global) como en `Equipo` (por hotel).
+
+**Hecho comprobado:**
+
+- **Migración `0042_delete_staff.sql`** (aplicada a staging): `hotel_remove_staff_membership(uuid,uuid)`
+  `SECURITY DEFINER` que re-verifica `staff.manage`/`is_platform_admin()`, borra la membresía del hotel,
+  audita (`staff.membership_removed`) y devuelve `true` si el usuario queda sin membresías. Bloquea la
+  auto-eliminación y las cuentas de admin global.
+- **Acciones de servidor**: `deleteStaffUser` (global, `requirePlatformAdmin`, no permite eliminar la
+  propia cuenta ni otra cuenta global) y `deleteTeamMember` (hotel, `requirePermission`; si queda sin
+  membresías borra también la identidad con la Admin API). Ambas compensan/auditan y usan `redirect` con
+  mensaje.
+- **UI con confirmación**: componentes cliente `DeleteUserButton` (`/admin`) y `DeleteMemberButton`
+  (`Equipo`) con `window.confirm`; ocultos para la propia cuenta y para cuentas de admin global. El
+  permiso se re-verifica en servidor y base, así que saltarse el diálogo no da más poder.
+- **Verificación en la base** (`verify:hotel-staff` ampliado): auto-eliminación y eliminación del admin
+  global rechazadas; eliminación de un usuario de prueba devuelve `isLast=true`. OK.
+- **Verificación contra producción** (Playwright): alta de un usuario de prueba, eliminación por el admin
+  de hotel vía UI con diálogo de confirmación; desaparece de la lista y se borra la cuenta. OK.
+- `typecheck`, `lint` y 155 unitarias OK. Desplegado en Workers (Version ID `8f2a55ab-…`), `/api/health` 200.
+
+**Semántica:** la baja es **física de la cuenta** (identidad + membresía), pero **conserva** reservas,
+huéspedes y auditoría (`created_by`/`actor_user_id` a null). Si el usuario pertenece a otros hoteles, el
+admin de hotel solo lo quita del suyo.
+
+**Pendiente:** E2E dedicado de `Equipo` y de `/admin` en el repo (hoy solo smoke puntual), y decidir si se
+restringe el acceso público del piloto.

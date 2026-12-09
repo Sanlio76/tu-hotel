@@ -8,6 +8,7 @@ import {
   setMemberRole,
   setMemberStatus,
 } from "./actions";
+import { DeleteMemberButton } from "./delete-member-button";
 
 // Equipo del hotel: solo los usuarios de ESTE hotel.
 
@@ -177,17 +178,27 @@ export default async function TeamPage({
                       <p className="text-sm text-stone-600">{member.email}</p>
                     </div>
 
-                    <span
-                      className={
-                        member.status === "active"
-                          ? "rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800"
-                          : "rounded-full bg-stone-200 px-2.5 py-0.5 text-xs font-medium text-stone-700"
-                      }
-                    >
-                      {member.status === "active"
-                        ? "Acceso activo"
-                        : "Acceso desactivado"}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={
+                          member.status === "active"
+                            ? "rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800"
+                            : "rounded-full bg-stone-200 px-2.5 py-0.5 text-xs font-medium text-stone-700"
+                        }
+                      >
+                        {member.status === "active"
+                          ? "Acceso activo"
+                          : "Acceso desactivado"}
+                      </span>
+
+                      {!member.is_platform_admin && !isMe && (
+                        <DeleteMemberButton
+                          hotelId={hotelId}
+                          userId={member.user_id}
+                          name={member.full_name || member.email}
+                        />
+                      )}
+                    </div>
                   </div>
 
                   {member.is_platform_admin ? (

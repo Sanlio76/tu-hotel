@@ -9,6 +9,7 @@ import {
   setStaffRole,
   setStaffStatus,
 } from "./actions";
+import { DeleteUserButton } from "./delete-user-button";
 import { PasswordFields } from "@/components/password-fields";
 
 // Panel dinámico: sesión, permisos y datos por hotel.
@@ -54,6 +55,9 @@ export default async function AdminPage({
 
   const { error, ok } = await searchParams;
   const supabase = await createClient();
+
+  const { data: me } = await supabase.auth.getUser();
+  const myUserId = me.user?.id ?? null;
 
   const [hotelsResult, staffResult, rolesResult] = await Promise.all([
     supabase
@@ -227,6 +231,13 @@ export default async function AdminPage({
                     </p>
                     <p className="text-sm text-stone-600">{user.email}</p>
                   </div>
+
+                  {!user.is_platform_admin && user.user_id !== myUserId && (
+                    <DeleteUserButton
+                      userId={user.user_id}
+                      name={user.full_name || user.email}
+                    />
+                  )}
                 </div>
 
                 {user.memberships.length === 0 ? (

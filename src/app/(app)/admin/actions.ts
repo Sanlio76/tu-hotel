@@ -255,3 +255,39 @@ export async function setStaffRole(formData: FormData) {
   revalidatePath("/admin");
   ok("Rol actualizado");
 }
+
+/** Baja definitiva de una cuenta por el admin global (no la suya, no la de otro admin global). */
+export async function deleteStaffUser(userId: string) {
+  const session = await requirePlatformAdmin();
+
+  if (userId === session.user.id) {
+    fail("No podés eliminar tu propia cuenta.");
+  }
+
+  const admin = createAdminClient();
+
+  const { data: profile } = await admin
+    .from("profiles")
+    .select("is_platform_admin")
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (profile?.is_platform_admin) {
+    fail("No se puede eliminar una cuenta de administrador global.");
+  }
+
+  const { error } = await admin.auth.admin.deleteUser(userId);
+  if (error) fail(error.message);
+
+  await admin.from("audit_log").insert({
+    hotel_id: null,
+    actor_user_id: session.user.id,
+    action: "staff.user_deleted",
+    entity: "user",
+    entity_id: userId,
+    detail: {},
+  });
+
+  revalidatePath("/admin");
+  ok("Usuario eliminado");
+}
