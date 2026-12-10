@@ -22,11 +22,12 @@ export default async function WebsitePage({
   const supabase = await createClient();
   const { data: hotelRow } = await supabase
     .from("hotels")
-    .select("published")
+    .select("published, slug")
     .eq("id", hotelId)
     .single();
 
   const sitePublished = hotelRow?.published ?? false;
+  const siteSlug = hotelRow?.slug ?? "";
   const hasChanges = JSON.stringify(draft) !== JSON.stringify(published);
 
   return (
@@ -48,6 +49,7 @@ export default async function WebsitePage({
 
       <WebsiteEditor
         hotelId={hotelId}
+        siteSlug={siteSlug}
         initialDraft={draft}
         sitePublished={sitePublished}
         hasChanges={hasChanges}

@@ -209,6 +209,7 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.54 | **pg_cron + Preview URLs** | P2 | Vencimiento automático de pendientes y desactivar preview URLs de Cloudflare | **Hecho (D-106)**: `pg_cron` cada minuto (migración `0044`) y `preview_urls:false` desplegado |
 | E.55 | **Plantillas mejorables (UX/UI)** | P2 | Plantillas más profesionales; diseño UX/UI posterior | **Posterior (D-107)**. Se aborda en una fase de diseño |
 | E.56 | **Foto y precio extra por categoría en el panel** | P1 | Cada hotel carga la foto de su habitación/categoría y define el precio por persona extra | **Hecho (8.50, D-109)**: migración `0052` (`photo_url`); formulario de alta/edición en Habitaciones con URL o subida (`/api/upload`), miniatura y precio extra (0 = igual a la noche); la reserva usa la foto del hotel o el placeholder. Verificado en producción |
+| E.57 | **Botón "Ir a la web" en el editor del sitio** | P2 | Abrir la página publicada (no el borrador) desde la barra del editor | **Hecho (8.51, D-110)**: junto a "Vista previa", abre `/h/{slug}` en pestaña nueva; deshabilitado con aviso si el sitio está despublicado. Verificado en producción |
 
 Correcciones del editor:
 

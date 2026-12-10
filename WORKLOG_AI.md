@@ -3608,4 +3608,23 @@ puede pegar la URL de la foto.
 
 **Pendiente:** prueba E2E del pago sandbox y verificación de firma del webhook.
 
+---
+
+## 2026-12-09 — Botón "Ir a la web" en el editor del sitio (8.51)
+
+**Pedido del responsable:** además de la vista previa del borrador y de publicar, tener un botón
+**"Ir a la web"** para abrir la página original/publicada.
+
+**Hecho comprobado:**
+
+- La barra del editor del sitio suma el botón **"Ir a la web"**, junto a **"Vista previa"**. Abre en
+  una pestaña nueva el sitio **publicado** (`/h/{slug}`), no el borrador.
+- Si el sitio está **despublicado**, el botón aparece deshabilitado con el aviso "El sitio está
+  despublicado: publicalo para verlo en la web".
+- La página del editor pasa el `slug` del hotel (antes solo tenía el `hotelId`).
+- **Verificado contra producción** (Playwright): el botón es visible, apunta a `/h/demo-giraldilla`,
+  abre con `target="_blank"`; el sitio responde **200** y "Vista previa" sigue disponible.
+  `typecheck`, `lint` y 182 pruebas unitarias OK. Desplegado (Version ID `2196a24a-…`).
+
+
 

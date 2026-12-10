@@ -324,6 +324,7 @@ function TemplatePreview({ tpl }: { tpl: SiteTemplate }) {
 
 export function WebsiteEditor({
   hotelId,
+  siteSlug,
   initialDraft,
   sitePublished: initialSitePublished,
   hasChanges: initialHasChanges,
@@ -331,6 +332,8 @@ export function WebsiteEditor({
   aiMode = "mock",
 }: {
   hotelId: string;
+  /** Slug público del hotel para abrir el sitio real (`/h/{slug}`). */
+  siteSlug: string;
   initialDraft: WebsiteContent;
   sitePublished: boolean;
   hasChanges: boolean;
@@ -1076,6 +1079,24 @@ export function WebsiteEditor({
         >
           Vista previa
         </button>
+        {sitePublished && siteSlug ? (
+          <a
+            href={`/h/${siteSlug}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Abrir el sitio publicado en una pestaña nueva (no el borrador)"
+            className="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium hover:bg-stone-100"
+          >
+            Ir a la web
+          </a>
+        ) : (
+          <span
+            title="El sitio está despublicado: publicalo para verlo en la web"
+            className="cursor-not-allowed rounded-lg border border-stone-200 bg-stone-100 px-2.5 py-1 text-xs font-medium text-stone-400"
+          >
+            Ir a la web
+          </span>
+        )}
         {hasChanges ? (
           <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
             Sin publicar
