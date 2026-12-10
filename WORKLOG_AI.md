@@ -3626,5 +3626,28 @@ puede pegar la URL de la foto.
   abre con `target="_blank"`; el sitio responde **200** y "Vista previa" sigue disponible.
   `typecheck`, `lint` y 182 pruebas unitarias OK. Desplegado (Version ID `2196a24a-…`).
 
+---
+
+## 2026-12-09 — Pago online: redirección arreglada (8.52)
+
+**Reporte del responsable:** al tocar "Pagar online" aparecía *"No se pudo iniciar el pago. Intentalo
+de nuevo."*
+
+**Causa comprobada:** el `redirect()` de Next se implementa lanzando una excepción interna
+(`NEXT_REDIRECT`). Estaba dentro del `try/catch` que envuelve la creación de la preferencia, así que el
+`catch` atrapaba la redirección exitosa y mostraba el error. La preferencia sí se creaba.
+
+**Hecho comprobado:**
+
+- Se movió el `redirect(initPoint)` **fuera** del `try/catch`; el `catch` ahora solo cubre la llamada a
+  Mercado Pago. Se agrega un `console.error` con el detalle (sin token) para diagnosticar fallas reales.
+- Guarda adicional: si la reserva no tiene importe (`total_cents <= 0`) se avisa "La reserva no tiene un
+  importe para cobrar" en vez de intentar una preferencia inválida.
+- **Verificado end-to-end contra producción**: se creó la reserva de prueba `RG-000225`, se abrió su
+  confirmación, se tocó **"Pagar online"** y el navegador redirigió a **`sandbox.mercadopago.com.ar`**
+  (cuenta demo en sandbox). Reserva y huésped de prueba eliminados. `typecheck`, `lint` y 182 pruebas OK.
+  Desplegado (Version ID `2222894d-…`).
+
+
 
 

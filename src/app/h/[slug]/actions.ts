@@ -148,6 +148,11 @@ export async function initiateWebPayment(formData: FormData) {
   if (booking.status !== "pending") {
     redirect(`/h/${slug}/reservar?error=${encodeURIComponent("Esa reserva ya no está pendiente de pago.")}`);
   }
+  if (!booking.total_cents || booking.total_cents <= 0) {
+    redirect(
+      `/h/${slug}/reservar?error=${encodeURIComponent("La reserva no tiene un importe para cobrar. Contactá al hotel.")}`,
+    );
+  }
 
   const { data: account } = await admin
     .from("hotel_payment_accounts")
@@ -167,6 +172,8 @@ export async function initiateWebPayment(formData: FormData) {
   const origin = host ? `https://${host}` : "";
   const back = (params: string) => `${origin}/h/${slug}/reservar?${params}`;
 
+  let initPoint: string;
+
   try {
     const result = await createPaymentPreference(
       {
@@ -181,10 +188,18 @@ export async function initiateWebPayment(formData: FormData) {
       account.access_token,
       Boolean(account.sandbox),
     );
-    redirect(result.initPoint);
-  } catch {
+    initPoint = result.initPoint;
+  } catch (error) {
+    console.error(
+      "No se pudo crear la preferencia de pago:",
+      error instanceof Error ? error.message : error,
+    );
     redirect(
       `/h/${slug}/reservar?error=${encodeURIComponent("No se pudo iniciar el pago. Intentalo de nuevo.")}`,
     );
   }
+
+  // Fuera del try/catch: `redirect()` de Next se implementa lanzando una
+  // excepción; si se llama dentro del try, el catch la confunde con un fallo.
+  redirect(initPoint);
 }
