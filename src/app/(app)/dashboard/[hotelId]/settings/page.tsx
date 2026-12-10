@@ -114,7 +114,7 @@ export default async function SettingsPage({
 
   const { data: paymentAccount } = await supabase
     .from("hotel_payment_accounts")
-    .select("sandbox, enabled")
+    .select("sandbox, enabled, webhook_secret")
     .eq("hotel_id", hotelId)
     .maybeSingle();
 
@@ -399,6 +399,7 @@ export default async function SettingsPage({
             <span className="text-xs text-stone-500">
               {paymentAccount.sandbox ? "Modo sandbox (prueba)" : "Modo producción"}
               {paymentAccount.enabled ? "" : " · deshabilitado"}
+              {paymentAccount.webhook_secret ? " · firma verificada" : " · sin clave de webhook"}
             </span>
           )}
         </div>
@@ -418,6 +419,26 @@ export default async function SettingsPage({
             <span className="mt-1 block text-xs text-stone-500">
               El token se guarda cifrado en tránsito y nunca se muestra de nuevo. Dejalo vacío para
               conservar el actual.
+            </span>
+          </label>
+
+          <label className="block text-sm text-stone-700">
+            Clave secreta del webhook (opcional)
+            <input
+              type="password"
+              name="mpWebhookSecret"
+              autoComplete="off"
+              disabled={!canManage}
+              placeholder={
+                paymentAccount?.webhook_secret
+                  ? "•••••• (configurada; vacío = conservar)"
+                  : "La clave del panel de Mercado Pago"
+              }
+              className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
+            />
+            <span className="mt-1 block text-xs text-stone-500">
+              Con clave, el webhook exige la firma de Mercado Pago. Sin clave igual se consulta el
+              pago a la API, pero conviene cargarla antes de cobrar de verdad.
             </span>
           </label>
 

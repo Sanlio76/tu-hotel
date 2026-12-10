@@ -3684,6 +3684,36 @@ cantidad de personas no se edita desde el check-in: viene de la reserva.
 **Pendiente:** verificación de firma del webhook y prueba de pago sandbox completa hasta el retorno
 (hace falta un usuario de prueba de Mercado Pago); envío del pase por email cuando Resend esté activo.
 
+---
+
+## 2026-12-10 — Firma del webhook de Mercado Pago (8.54)
+
+**Pendiente que se cierra:** verificar la firma del webhook antes de cobrar de verdad.
+
+**Hecho comprobado:**
+
+- **Migración `0054_payment_webhook_signature.sql`** (aplicada a staging): columna
+  `hotel_payment_accounts.webhook_secret` y `confirm_web_payment` exige que el importe **cubra el
+  total** de la reserva (un pago parcial no confirma; defensa en profundidad).
+- **Endpoint `/api/payments/webhook`**: si la cuenta tiene clave, exige `x-signature` (`ts`, `v1`) con
+  el manifiesto `id:{data.id};request-id:{x-request-id};ts:{ts};` (HMAC-SHA256, comparación en tiempo
+  constante); si no coincide responde **401**. Sin clave, deja un aviso en el log y sigue validando el
+  pago contra la API y su `external_reference`. Ignora eventos que no sean `payment` y el importe
+  insuficiente no confirma.
+- **Ajustes → Cobros**: campo **"Clave secreta del webhook"** (vacío = conservar la actual) y badge
+  **"firma verificada"** cuando está cargada.
+- **Verificado contra producción**: sin firma → 401; firma incorrecta → 401; firma válida → pasa a
+  consultar la API; pago parcial rechazado en la base y pago completo confirmado; el panel guarda la
+  clave y muestra el badge. `typecheck`, `lint` y **195 pruebas unitarias** OK. Desplegado (Version ID
+  `c5e72c72-…`).
+
+**Supuesto:** sin clave configurada el webhook sigue aceptando notificaciones, pero valida el pago
+contra la API. Cargar la clave es requisito para producción.
+
+**Pendiente:** prueba de pago sandbox completa hasta el retorno (usuario de prueba de Mercado Pago) y
+envío del pase por email (Resend).
+
+
 
 
 

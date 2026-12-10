@@ -1,6 +1,12 @@
+import { createHmac } from "node:crypto";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createPaymentPreference } from "@/lib/payments";
+import {
+  createPaymentPreference,
+  verifyWebhookSignature,
+  webhookSignatureManifest,
+} from "@/lib/payments";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -90,5 +96,94 @@ describe("createPaymentPreference", () => {
     await expect(createPaymentPreference(input, "token", false)).rejects.toThrow(
       /Mercado Pago falló \(401\)/,
     );
+  });
+});
+
+describe("verifyWebhookSignature", () => {
+  const secret = "clave-secreta";
+  const dataId = "123456789";
+  const requestId = "req-abc";
+  const ts = "1700000000";
+
+  function sign(timestamp = ts, id = dataId, req = requestId): string {
+    const manifest = webhookSignatureManifest({
+      dataId: id,
+      requestId: req,
+      ts: timestamp,
+    });
+    const v1 = createHmac("sha256", secret).update(manifest).digest("hex");
+    return `ts=${timestamp},v1=${v1}`;
+  }
+
+  it("arma el manifiesto con el formato de Mercado Pago", () => {
+    expect(
+      webhookSignatureManifest({ dataId, requestId, ts }),
+    ).toBe(`id:${dataId};request-id:${requestId};ts:${ts};`);
+  });
+
+  it("acepta una firma válida", async () => {
+    await expect(
+      verifyWebhookSignature({
+        secret,
+        xSignature: sign(),
+        xRequestId: requestId,
+        dataId,
+      }),
+    ).resolves.toBe(true);
+  });
+
+  it("rechaza una firma válida para otro pago", async () => {
+    await expect(
+      verifyWebhookSignature({
+        secret,
+        xSignature: sign(ts, "999"),
+        xRequestId: requestId,
+        dataId,
+      }),
+    ).resolves.toBe(false);
+  });
+
+  it("rechaza una firma con otra clave", async () => {
+    const other = createHmac("sha256", "otra-clave")
+      .update(webhookSignatureManifest({ dataId, requestId, ts }))
+      .digest("hex");
+
+    await expect(
+      verifyWebhookSignature({
+        secret,
+        xSignature: `ts=${ts},v1=${other}`,
+        xRequestId: requestId,
+        dataId,
+      }),
+    ).resolves.toBe(false);
+  });
+
+  it("rechaza headers incompletos o sin clave", async () => {
+    await expect(
+      verifyWebhookSignature({
+        secret,
+        xSignature: null,
+        xRequestId: requestId,
+        dataId,
+      }),
+    ).resolves.toBe(false);
+
+    await expect(
+      verifyWebhookSignature({
+        secret: "",
+        xSignature: sign(),
+        xRequestId: requestId,
+        dataId,
+      }),
+    ).resolves.toBe(false);
+
+    await expect(
+      verifyWebhookSignature({
+        secret,
+        xSignature: "v1=abc",
+        xRequestId: requestId,
+        dataId,
+      }),
+    ).resolves.toBe(false);
   });
 });

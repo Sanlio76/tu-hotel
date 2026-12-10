@@ -213,35 +213,45 @@ export async function savePaymentAccount(formData: FormData) {
   await requirePermission(hotelId, "settings", "manage");
 
   const token = String(formData.get("mpAccessToken") ?? "").trim();
+  const webhookSecret = String(formData.get("mpWebhookSecret") ?? "").trim();
   const sandbox = formData.get("mpSandbox") === "on";
   const enabled = formData.get("mpEnabled") === "on";
 
   const supabase = await createClient();
 
+  const { data: existing } = await supabase
+    .from("hotel_payment_accounts")
+    .select("hotel_id, webhook_secret")
+    .eq("hotel_id", hotelId)
+    .maybeSingle();
+
   if (token) {
-    const { error } = await supabase.from("hotel_payment_accounts").upsert({
+    const payload: Record<string, unknown> = {
       hotel_id: hotelId,
       provider: "mercadopago",
       access_token: token,
       sandbox,
       enabled,
-    });
+    };
+    // Vacío = conservar la clave actual (nunca se muestra de nuevo).
+    if (webhookSecret) payload.webhook_secret = webhookSecret;
+
+    const { error } = await supabase
+      .from("hotel_payment_accounts")
+      .upsert(payload);
     if (error) fail(hotelId, error.message);
     ok(hotelId, "Cuenta de cobro guardada");
     return;
   }
 
   // Sin token: si ya hay cuenta, solo se actualizan las flags (se conserva el token).
-  const { data: existing } = await supabase
-    .from("hotel_payment_accounts")
-    .select("hotel_id")
-    .eq("hotel_id", hotelId)
-    .maybeSingle();
-
   if (existing) {
+    const patch: Record<string, unknown> = { sandbox, enabled };
+    if (webhookSecret) patch.webhook_secret = webhookSecret;
+
     const { error } = await supabase
       .from("hotel_payment_accounts")
-      .update({ sandbox, enabled })
+      .update(patch)
       .eq("hotel_id", hotelId);
     if (error) fail(hotelId, error.message);
     ok(hotelId, "Cobros actualizados");

@@ -10,6 +10,73 @@ type CreatePreferenceInput = {
   failureUrl?: string;
 };
 
+/** Manifiesto que firma Mercado Pago para cada notificación. */
+export function webhookSignatureManifest(input: {
+  dataId: string;
+  requestId: string | null;
+  ts: string;
+}): string {
+  return `id:${input.dataId};request-id:${input.requestId ?? ""};ts:${input.ts};`;
+}
+
+function safeEqualHex(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+/**
+ * Verifica la firma `x-signature` del webhook de Mercado Pago.
+ * Formato del header: `ts=<timestamp>,v1=<hmac-sha256 hex>`.
+ * Devuelve `false` si falta la clave, la firma o algún dato del manifiesto.
+ */
+export async function verifyWebhookSignature(input: {
+  secret: string;
+  xSignature: string | null;
+  xRequestId: string | null;
+  dataId: string;
+}): Promise<boolean> {
+  if (!input.secret || !input.xSignature || !input.dataId) return false;
+
+  const parts = new Map<string, string>();
+  for (const chunk of input.xSignature.split(",")) {
+    const index = chunk.indexOf("=");
+    if (index <= 0) continue;
+    parts.set(chunk.slice(0, index).trim(), chunk.slice(index + 1).trim());
+  }
+
+  const ts = parts.get("ts");
+  const v1 = parts.get("v1");
+  if (!ts || !v1) return false;
+
+  const manifest = webhookSignatureManifest({
+    dataId: input.dataId,
+    requestId: input.xRequestId,
+    ts,
+  });
+
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(input.secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(manifest),
+  );
+  const hex = Array.from(new Uint8Array(signature))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+
+  return safeEqualHex(hex, v1.toLowerCase());
+}
+
 /**
  * Crea una preferencia de pago en Mercado Pago (Checkout Pro) con el token de
  * acceso del hotel. El entorno (sandbox/producción) lo determina el propio
