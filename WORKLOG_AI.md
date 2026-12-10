@@ -3797,6 +3797,43 @@ tarea de estética.
 E.62 la API key de Resend; E.63 sin bloqueos (DSN ya activo); E.64 requiere runtime/servicio aparte.
 La compra de `tuhotel.app` sigue diferida (D-115) y la URL interina se mantiene.
 
+---
+
+## 2026-12-10 — Paquete de diseño 1: identidad visual y portada (8.59)
+
+**Pedido del responsable:** paquete de diseño acotado a estilos, textos y metadatos (sin lógica de
+negocio, permisos, auth ni base de datos), con verificación `typecheck`/`lint`/`test:unit`.
+
+**Hecho comprobado:**
+
+- **Portada**: estado real desde la constante compartida `PLATFORM_STATUS` (`src/lib/platform-status.ts`,
+  usada también por el dashboard: fuente única); eliminada la tarjeta pública "Estado del entorno"
+  (movida al panel **Administración global**, solo `isPlatformAdmin`); footer nuevo
+  `La Giraldilla · Plataforma hotelera · v{version}` leyendo `package.json`.
+- **Acento unificado**: `amber-*` como marca → `accent-*` en la etiqueta de portada, links de login,
+  layout de la app, seguridad, calendario, alta de reserva y el botón primario "Publicar cambios" del
+  editor. Los `amber` **semánticos** (avisos `amber-50/300`, badges de estado, saldo pendiente en
+  recepción, check-in pago pendiente) quedaron intactos a propósito.
+- **Sidebar**: todos los ítems con chip `bg-brand-50 text-brand-700`; el activo `bg-brand-700 text-white`;
+  eliminado el campo `color` del tipo `Item` y de los 11 ítems. Extra: `focus:border-accent-400`
+  (clase inexistente en el tema) → `accent-600`.
+- **Web pública**: Fraunces vía `next/font/google` (`--font-serif`, latin); si `theme.font === "serif"`
+  se usa `var(--font-serif), Georgia, "Times New Roman", serif`. El panel sigue con Geist.
+- **Metadatos**: raíz con `robots: noindex/nofollow` salvo `NEXT_PUBLIC_ALLOW_INDEXING="true"`; lugar
+  del favicon preparado con TODO en el layout raíz. Sitio del hotel con `generateMetadata`: título =
+  nombre del hotel, descripción = primer texto del inicio (limpio, ≤160 caracteres) y Open Graph con la
+  primera imagen/carrusel válido como portada.
+- **Verificado**: `typecheck`, `lint` y **195 pruebas unitarias** OK; desplegado (Version ID
+  `ef3be52e-…`) y comprobado con navegador real contra producción: textos nuevos de portada, sin tarjeta
+  de entorno ni footer viejo, versión visible, `robots noindex`, OG del hotel presentes, link de login
+  en `accent` y chips del sidebar solo en `brand-50/700` (activo `brand-700`).
+
+**Supuesto:** el botón "Publicar cambios" (CTA ámbar) se trató como uso de marca → `accent-600/500`;
+los badges de estado se mantuvieron ámbar por su función semántica.
+
+**Pendiente:** favicon/logo propio (diseño aparte); compra de `tuhotel.app` diferida (D-115).
+
+
 
 
 

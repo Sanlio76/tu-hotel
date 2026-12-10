@@ -217,6 +217,7 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.62 | **Pase de check-in por email (Resend)** | P1 | Al completar los datos, el huésped recibe el pase/QR por email | **Programado (diferido 2026-12-10)**. Bloqueado por: API key de Resend; puede arrancar con el remitente de prueba `onboarding@resend.dev` (solo envía al email de la cuenta) y pasar al dominio propio al comprar `tuhotel.app` |
 | E.63 | **Prueba de error controlado en Sentry** | P2 | Confirmar que un error real del Worker nuevo llega al panel de Sentry | **Programado (diferido 2026-12-10)**. Sin bloqueos: el `SENTRY_DSN` ya está cargado y desplegado en `plataforma-tuhotel`; falta disparar y verificar el evento |
 | E.64 | **PDF de reportes en Cloudflare Workers** | P2 | Exportar reportes en PDF además de CSV en el hosting actual | **Programado (diferido)**. Hoy: `REPORT_PDF_ENABLED=false` y PDF responde 501 en Workers (A-21); requiere servicio/runtime aparte o volver a un host Node |
+| E.65 | **Paquete de diseño 1 — identidad visual y portada** | P2 | Portada con estado real, acento unificado, sidebar uniforme, Fraunces en web pública y metadatos seguros | **Hecho (8.59, D-116/A-27)**: `PLATFORM_STATUS` compartido portada+dashboard; entorno movido al admin global; footer con versión; `amber` solo semántico y marca en `accent`; sidebar `brand` sin campo `color`; Fraunces solo con tema `serif`; `robots noindex` salvo env; OG por hotel. Verificado en producción. Pendiente: favicon/logo propio |
 
 Correcciones del editor:
 

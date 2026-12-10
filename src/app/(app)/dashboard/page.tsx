@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { requireSession } from "@/lib/auth/session";
+import { PLATFORM_STATUS } from "@/lib/platform-status";
 
 // Panel dinámico: lee sesión y cookies por request.
 
@@ -62,10 +63,9 @@ export default async function DashboardPage() {
       <section className="rounded-2xl border border-stone-200 bg-white p-5 text-sm text-stone-600">
         <h2 className="font-medium text-brand-900">Estado de la plataforma</h2>
         <ul className="mt-2 list-inside list-disc space-y-1">
-          <li>Etapas 0–7 completas y verificadas en staging.</li>
-          <li>Multi-hotel con aislamiento (RLS), permisos y auditoría.</li>
-          <li>Reservas, web pública, editor, operación diaria y reportes.</li>
-          <li>Datos 100 % ficticios · sin pagos ni envíos reales.</li>
+          {PLATFORM_STATUS.items.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
         </ul>
       </section>
     </div>

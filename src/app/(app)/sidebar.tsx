@@ -41,7 +41,6 @@ type Item = {
   label: string;
   module: string;
   action: string;
-  color: string;
   icon: React.ReactNode;
 };
 
@@ -56,7 +55,6 @@ const GROUPS: Group[] = [
         label: "Calendario",
         module: "bookings",
         action: "view",
-        color: "bg-emerald-100 text-emerald-700",
         icon: (
           <>
             <rect x="3" y="4" width="18" height="17" rx="2" />
@@ -69,7 +67,6 @@ const GROUPS: Group[] = [
         label: "Reservas",
         module: "bookings",
         action: "view",
-        color: "bg-teal-100 text-teal-700",
         icon: (
           <>
             <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
@@ -83,7 +80,6 @@ const GROUPS: Group[] = [
         label: "Recepción",
         module: "reception",
         action: "view",
-        color: "bg-amber-100 text-amber-700",
         icon: (
           <>
             <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
@@ -96,7 +92,6 @@ const GROUPS: Group[] = [
         label: "Huéspedes",
         module: "guests",
         action: "view",
-        color: "bg-violet-100 text-violet-700",
         icon: (
           <>
             <circle cx="9" cy="8" r="3.5" />
@@ -115,7 +110,6 @@ const GROUPS: Group[] = [
         label: "Limpieza",
         module: "housekeeping",
         action: "view",
-        color: "bg-cyan-100 text-cyan-700",
         icon: <path d="M12 3l1.7 4.6 4.8 1.4-4.8 1.7L12 15.5l-1.7-4.8-4.8-1.7 4.8-1.4z" />,
       },
       {
@@ -123,7 +117,6 @@ const GROUPS: Group[] = [
         label: "Mantenimiento",
         module: "maintenance",
         action: "view",
-        color: "bg-orange-100 text-orange-700",
         icon: (
           <path d="M14.7 6.3a4.2 4.2 0 0 0-5.8 5L4 16.4V20h3.6l4.9-4.9a4.2 4.2 0 0 0 5.8-5L15.7 12l-2.5-.7-.7-2.5z" />
         ),
@@ -133,7 +126,6 @@ const GROUPS: Group[] = [
         label: "Habitaciones",
         module: "rooms",
         action: "view",
-        color: "bg-brand-100 text-brand-700",
         icon: (
           <>
             <path d="M2 10v10M22 10v10M2 10h20M4 10V5h16v5" />
@@ -151,7 +143,6 @@ const GROUPS: Group[] = [
         label: "Reportes",
         module: "reports",
         action: "view",
-        color: "bg-indigo-100 text-indigo-700",
         icon: (
           <>
             <path d="M3 3v18h18" />
@@ -164,7 +155,6 @@ const GROUPS: Group[] = [
         label: "Sitio web",
         module: "website",
         action: "view",
-        color: "bg-sky-100 text-sky-700",
         icon: (
           <>
             <circle cx="12" cy="12" r="9" />
@@ -177,7 +167,6 @@ const GROUPS: Group[] = [
         label: "Configuración",
         module: "settings",
         action: "view",
-        color: "bg-stone-200 text-stone-700",
         icon: (
           <>
             <circle cx="12" cy="12" r="3" />
@@ -190,7 +179,6 @@ const GROUPS: Group[] = [
         label: "Equipo",
         module: "staff",
         action: "manage",
-        color: "bg-rose-100 text-rose-700",
         icon: (
           <>
             <circle cx="9" cy="8" r="3.2" />
@@ -254,7 +242,9 @@ export function Sidebar({
       }`}
     >
       <span
-        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${item.color}`}
+        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+          active ? "bg-brand-700 text-white" : "bg-brand-50 text-brand-700"
+        }`}
       >
         <SvgIcon className="h-5 w-5">{item.icon}</SvgIcon>
       </span>
@@ -277,7 +267,7 @@ export function Sidebar({
                 <select
                   value={hotelId ?? ""}
                   onChange={(e) => changeHotel(e.target.value)}
-                  className="w-full max-w-[220px] truncate rounded-lg border border-white/20 bg-brand-800 px-2 py-1 text-sm text-white outline-none focus:border-accent-400"
+                  className="w-full max-w-[220px] truncate rounded-lg border border-white/20 bg-brand-800 px-2 py-1 text-sm text-white outline-none focus:border-accent-600"
                 >
                   {hotels.map((h) => (
                     <option key={h.hotelId} value={h.hotelId}>

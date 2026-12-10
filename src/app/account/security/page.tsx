@@ -28,7 +28,7 @@ export default async function SecurityPage({
     <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-6 px-4 py-10 sm:px-6">
       <Link
         href="/dashboard"
-        className="text-sm text-amber-700 hover:underline"
+        className="text-sm text-accent-700 hover:underline"
       >
         ← Volver al panel
       </Link>

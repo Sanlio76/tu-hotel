@@ -1123,7 +1123,7 @@ export function WebsiteEditor({
             type="button"
             onClick={handlePublish}
             disabled={saving || !hasChanges}
-            className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-500 disabled:opacity-50"
+            className="rounded-lg bg-accent-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-accent-500 disabled:opacity-50"
           >
             Publicar cambios
           </button>

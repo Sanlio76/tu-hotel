@@ -217,7 +217,7 @@ export default async function CalendarPage({
             No hay habitaciones activas. Creá una desde{" "}
             <Link
               href={`/dashboard/${hotelId}/rooms`}
-              className="text-amber-700 hover:underline"
+              className="text-accent-700 hover:underline"
             >
               Habitaciones
             </Link>

@@ -13,10 +13,18 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const allowIndexing = process.env.NEXT_PUBLIC_ALLOW_INDEXING === "true";
+
 export const metadata: Metadata = {
   title: "La Giraldilla · Plataforma hotelera",
   description:
     "Plataforma de gestión hotelera multi-hotel. Entorno de demostración con datos ficticios.",
+  // Staging no debe aparecer en Google, salvo opt-in explícito por entorno.
+  robots: allowIndexing
+    ? { index: true, follow: true }
+    : { index: false, follow: false },
+  // TODO(favicon): logo propio en diseño aparte. Cuando exista, usar:
+  // icons: { icon: "/favicon.ico" },
 };
 
 export default function RootLayout({

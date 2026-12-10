@@ -1,4 +1,5 @@
 import { requirePlatformAdmin } from "@/lib/auth/session";
+import { isSupabaseConfigured } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 
 import {
@@ -52,6 +53,10 @@ export default async function AdminPage({
   searchParams: Promise<{ error?: string; ok?: string }>;
 }) {
   await requirePlatformAdmin();
+
+  // Solo visible para el admin global (esta página ya lo exige): el estado de
+  // las credenciales de Supabase no debe ser público.
+  const supabaseConfigured = isSupabaseConfigured();
 
   const { error, ok } = await searchParams;
   const supabase = await createClient();
@@ -111,6 +116,20 @@ export default async function AdminPage({
           {ok}
         </p>
       )}
+
+      <section className="rounded-xl border border-stone-200 bg-white p-5">
+        <h2 className="text-sm font-semibold text-stone-500 uppercase">
+          Estado del entorno
+        </h2>
+        <p className="mt-2 text-lg font-medium">
+          {supabaseConfigured ? "Configurado" : "Sin configurar"}
+        </p>
+        <p className="mt-1 text-sm text-stone-600">
+          {supabaseConfigured
+            ? "Las credenciales de Supabase están presentes."
+            : "Copiá .env.example a .env.local y completá las credenciales."}
+        </p>
+      </section>
 
       <section className="rounded-xl border border-stone-200 bg-white p-5">
         <h2 className="text-sm font-semibold text-stone-500 uppercase">

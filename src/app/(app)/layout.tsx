@@ -22,7 +22,7 @@ export default async function AppLayout({
           <code className="font-mono">.env.local</code> y completá las
           credenciales del proyecto de staging con datos ficticios.
         </p>
-        <Link href="/" className="text-sm text-amber-700 hover:underline">
+        <Link href="/" className="text-sm text-accent-700 hover:underline">
           ← Volver al inicio
         </Link>
       </main>
