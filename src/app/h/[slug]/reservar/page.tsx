@@ -2,12 +2,12 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 
 import { parseLang, T } from "@/lib/translations";
+import { categoryPhotoUrl } from "@/lib/room-category";
 import {
   getAvailability,
   getPublicCategories,
   getPublicHotel,
   pesos,
-  type PublicCategory,
 } from "@/lib/website";
 
 import { initiateWebPayment } from "../actions";
@@ -21,11 +21,6 @@ function nightsBetween(checkin: string, checkout: string): number {
   const a = new Date(checkin).getTime();
   const b = new Date(checkout).getTime();
   return Math.round((b - a) / 86_400_000);
-}
-
-/** Foto ficticia por categoría; más adelante cada hotel carga la suya. */
-function categoryPhoto(category: PublicCategory): string {
-  return `https://picsum.photos/seed/habitacion-${category.code}/800/500`;
 }
 
 export default async function ReservarPage({
@@ -171,7 +166,7 @@ export default async function ReservarPage({
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={categoryPhoto(cat)}
+                    src={categoryPhotoUrl(cat)}
                     alt={cat.name}
                     className="h-40 w-full object-cover"
                   />

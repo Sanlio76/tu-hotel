@@ -4,7 +4,8 @@ import { requirePermission } from "@/lib/auth/session";
 import { can } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
 
-import { createCategory, createRoom, setRoomStatus } from "./actions";
+import { createCategory, createRoom, setRoomStatus, updateCategory } from "./actions";
+import { RoomPhotoInput } from "./photo-input";
 
 // Panel dinámico: sesión, permisos y datos por hotel.
 
@@ -13,8 +14,10 @@ type CategoryRow = {
   name: string;
   code: string;
   base_price_cents: number;
+  extra_guest_cents: number;
   default_occupancy: number;
   max_occupancy: number;
+  photo_url: string | null;
   status: string;
 };
 
@@ -123,7 +126,7 @@ export default async function RoomsPage({
                 pattern="[a-z0-9][a-z0-9-]{1,62}"
                 className="rounded-lg border border-stone-300 px-3 py-2 font-mono text-sm outline-none focus:border-stone-900"
               />
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 <label className="text-xs text-stone-600">
                   Precio/noche ($)
                   <input
@@ -135,6 +138,22 @@ export default async function RoomsPage({
                     className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
                   />
                 </label>
+                <label className="text-xs text-stone-600">
+                  Persona extra ($)
+                  <input
+                    name="extraGuestPesos"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    defaultValue="0"
+                    className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+                  />
+                  <span className="mt-1 block text-[11px] leading-tight text-stone-500">
+                    0 = cada persona extra paga lo mismo que la noche.
+                  </span>
+                </label>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
                 <label className="text-xs text-stone-600">
                   Ocupación
                   <input
@@ -156,6 +175,7 @@ export default async function RoomsPage({
                   />
                 </label>
               </div>
+              <RoomPhotoInput hotelId={hotelId} />
               <button
                 type="submit"
                 className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
@@ -219,20 +239,121 @@ export default async function RoomsPage({
         ) : (
           <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
             {categoryList.map((category) => (
-              <li
-                key={category.id}
-                className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"
-              >
-                <div>
-                  <p className="font-medium">{category.name}</p>
-                  <p className="font-mono text-xs text-stone-500">
-                    {category.code}
-                  </p>
+              <li key={category.id} className="px-5 py-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    {category.photo_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={category.photo_url}
+                        alt={`Foto de ${category.name}`}
+                        className="h-12 w-20 rounded-lg border border-stone-200 object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-12 w-20 items-center justify-center rounded-lg border border-dashed border-stone-300 bg-stone-50 text-[10px] text-stone-500">
+                        Sin foto
+                      </div>
+                    )}
+                    <div>
+                      <p className="font-medium">{category.name}</p>
+                      <p className="font-mono text-xs text-stone-500">
+                        {category.code}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-sm text-stone-600">
+                    {pesos(category.base_price_cents)} · {category.default_occupancy}–
+                    {category.max_occupancy} pax
+                    <p className="text-xs text-stone-500">
+                      {category.extra_guest_cents > 0
+                        ? `Persona extra: ${pesos(category.extra_guest_cents)}`
+                        : "Persona extra: igual a la noche"}
+                    </p>
+                  </div>
                 </div>
-                <div className="text-sm text-stone-600">
-                  {pesos(category.base_price_cents)} · {category.default_occupancy}–
-                  {category.max_occupancy} pax
-                </div>
+
+                {canEdit && (
+                  <details className="mt-3">
+                    <summary className="cursor-pointer text-xs font-medium text-brand-800">
+                      Editar categoría
+                    </summary>
+                    <form action={updateCategory} className="mt-3 grid gap-3">
+                      <input type="hidden" name="hotelId" value={hotelId} />
+                      <input type="hidden" name="categoryId" value={category.id} />
+                      <label className="text-xs text-stone-600">
+                        Nombre
+                        <input
+                          name="name"
+                          required
+                          defaultValue={category.name}
+                          className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+                        />
+                      </label>
+                      <div className="grid grid-cols-2 gap-3">
+                        <label className="text-xs text-stone-600">
+                          Precio/noche ($)
+                          <input
+                            name="basePricePesos"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            required
+                            defaultValue={category.base_price_cents / 100}
+                            className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+                          />
+                        </label>
+                        <label className="text-xs text-stone-600">
+                          Persona extra ($)
+                          <input
+                            name="extraGuestPesos"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            defaultValue={category.extra_guest_cents / 100}
+                            className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+                          />
+                          <span className="mt-1 block text-[11px] leading-tight text-stone-500">
+                            0 = igual que la noche.
+                          </span>
+                        </label>
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <label className="text-xs text-stone-600">
+                          Ocupación
+                          <input
+                            name="defaultOccupancy"
+                            type="number"
+                            min="1"
+                            required
+                            defaultValue={category.default_occupancy}
+                            className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+                          />
+                        </label>
+                        <label className="text-xs text-stone-600">
+                          Máximo
+                          <input
+                            name="maxOccupancy"
+                            type="number"
+                            min="1"
+                            required
+                            defaultValue={category.max_occupancy}
+                            className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+                          />
+                        </label>
+                      </div>
+                      <RoomPhotoInput
+                        hotelId={hotelId}
+                        defaultValue={category.photo_url}
+                      />
+                      <button
+                        type="submit"
+                        className="justify-self-start rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+                      >
+                        Guardar cambios
+                      </button>
+                    </form>
+                  </details>
+                )}
               </li>
             ))}
           </ul>

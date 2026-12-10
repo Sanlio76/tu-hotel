@@ -3580,3 +3580,32 @@ vacío se usa 20.
 **Pendiente:** UI en el panel para editar `extra_guest_cents` y la foto por habitación; prueba E2E del
 pago con Mercado Pago sandbox; verificación de firma del webhook antes de producción.
 
+---
+
+## 2026-12-09 — Foto y precio extra por categoría en el panel (8.50)
+
+**Pedido del responsable:** que cada hotel cargue la **foto por habitación/categoría** y el **precio
+por persona extra** desde el panel (continuación de D-107/D-108).
+
+**Hecho comprobado:**
+
+- **Migración `0052_room_category_photo.sql`** (aplicada a staging): columna `room_categories.photo_url`
+  (http/https, hasta 500 caracteres, `NULL` = placeholder).
+- **Panel → Habitaciones**: al crear o editar una categoría se cargan **precio base**, **persona extra**
+  (0 = igual a la noche), ocupación, máximo y **foto**. La foto se puede **pegar como URL** o **subir**
+  con el endpoint existente `/api/upload` (bucket `website`), con vista previa.
+- **Listado de categorías**: miniatura de la foto (o "Sin foto"), precio y texto de persona extra, y un
+  desplegable **"Editar categoría"** con el formulario completo.
+- **Página de reserva**: usa `categoryPhotoUrl()`; si la categoría tiene foto válida muestra la del
+  hotel y, si no, el placeholder de `picsum` (mismo seed por código).
+- **Verificado contra producción** (Playwright + base): el panel muestra "Editar categoría", guarda
+  $15.000 de persona extra y una foto de prueba; la base queda con `extra_guest_cents = 1500000` y la
+  URL; la página pública muestra la foto, el extra y "¿Cuántas personas?". Se restauraron los valores
+  originales. `typecheck`, `lint` y **182 pruebas unitarias** OK. Desplegado (Version ID `341448a7-…`).
+
+**Supuesto:** subir archivo requiere `website.edit` (endpoint existente); un rol con solo `rooms.edit`
+puede pegar la URL de la foto.
+
+**Pendiente:** prueba E2E del pago sandbox y verificación de firma del webhook.
+
+

@@ -42,6 +42,7 @@ export type PublicCategory = {
   base_price_cents: number;
   max_occupancy: number;
   extra_guest_cents: number;
+  photo_url: string | null;
 };
 
 /**
@@ -79,7 +80,7 @@ export async function getPublicCategories(
   const supabase = createAnonClient();
   const { data } = await supabase
     .from("room_categories")
-    .select("id, name, code, description, base_price_cents, max_occupancy, extra_guest_cents")
+    .select("id, name, code, description, base_price_cents, max_occupancy, extra_guest_cents, photo_url")
     .eq("hotel_id", hotelId)
     .eq("status", "active")
     .order("sort_order", { ascending: true });

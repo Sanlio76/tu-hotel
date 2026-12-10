@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requirePermission } from "@/lib/auth/session";
+import { isValidPhotoUrl } from "@/lib/room-category";
 import { createClient } from "@/lib/supabase/server";
 
 function fail(hotelId: string, message: string): never {
@@ -15,31 +16,99 @@ function ok(hotelId: string, message: string): never {
   redirect(`/dashboard/${hotelId}/rooms?ok=${encodeURIComponent(message)}`);
 }
 
+function parseCents(raw: FormDataEntryValue | null): number | null {
+  const value = Number(String(raw ?? "0"));
+  if (!Number.isFinite(value) || value < 0) return null;
+  return Math.round(value * 100);
+}
+
+function parseOccupancy(raw: FormDataEntryValue | null): number | null {
+  const value = Number(String(raw ?? ""));
+  if (!Number.isInteger(value) || value < 1) return null;
+  return value;
+}
+
+/** URL de foto: vacía = null; inválida = error. */
+function parsePhotoUrl(raw: FormDataEntryValue | null): { ok: true; value: string | null } | { ok: false } {
+  const value = String(raw ?? "").trim();
+  if (!value) return { ok: true, value: null };
+  if (!isValidPhotoUrl(value)) return { ok: false };
+  return { ok: true, value };
+}
+
 export async function createCategory(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");
   await requirePermission(hotelId, "rooms", "create");
 
   const name = String(formData.get("name") ?? "").trim();
   const code = String(formData.get("code") ?? "").trim().toLowerCase();
-  const pesos = Number(formData.get("basePricePesos") ?? "0");
-  const defaultOccupancy = Number(formData.get("defaultOccupancy") ?? "1");
-  const maxOccupancy = Number(formData.get("maxOccupancy") ?? "2");
+  const baseCents = parseCents(formData.get("basePricePesos"));
+  const extraCents = parseCents(formData.get("extraGuestPesos"));
+  const defaultOccupancy = parseOccupancy(formData.get("defaultOccupancy"));
+  const maxOccupancy = parseOccupancy(formData.get("maxOccupancy"));
+  const photo = parsePhotoUrl(formData.get("photoUrl"));
 
   if (!name || !code) fail(hotelId, "Completá el nombre y el código de la categoría.");
-  if (!Number.isFinite(pesos) || pesos < 0) fail(hotelId, "El precio base no es válido.");
+  if (baseCents === null) fail(hotelId, "El precio base no es válido.");
+  if (extraCents === null) fail(hotelId, "El precio por persona extra no es válido.");
+  if (defaultOccupancy === null || maxOccupancy === null || maxOccupancy < defaultOccupancy) {
+    fail(hotelId, "Revisá la ocupación: el máximo debe ser mayor o igual al valor por defecto.");
+  }
+  if (!photo.ok) fail(hotelId, "La URL de la foto no es válida (http/https, hasta 500 caracteres).");
 
   const supabase = await createClient();
   const { error } = await supabase.from("room_categories").insert({
     hotel_id: hotelId,
     name,
     code,
-    base_price_cents: Math.round(pesos * 100),
+    base_price_cents: baseCents,
+    extra_guest_cents: extraCents,
     default_occupancy: defaultOccupancy,
     max_occupancy: maxOccupancy,
+    photo_url: photo.value,
   });
 
   if (error) fail(hotelId, error.message);
   ok(hotelId, "Categoría creada");
+}
+
+export async function updateCategory(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  const categoryId = String(formData.get("categoryId") ?? "").trim();
+  await requirePermission(hotelId, "rooms", "edit");
+
+  const name = String(formData.get("name") ?? "").trim();
+  const baseCents = parseCents(formData.get("basePricePesos"));
+  const extraCents = parseCents(formData.get("extraGuestPesos"));
+  const defaultOccupancy = parseOccupancy(formData.get("defaultOccupancy"));
+  const maxOccupancy = parseOccupancy(formData.get("maxOccupancy"));
+  const photo = parsePhotoUrl(formData.get("photoUrl"));
+
+  if (!categoryId) fail(hotelId, "Categoría inválida.");
+  if (!name) fail(hotelId, "Completá el nombre de la categoría.");
+  if (baseCents === null) fail(hotelId, "El precio base no es válido.");
+  if (extraCents === null) fail(hotelId, "El precio por persona extra no es válido.");
+  if (defaultOccupancy === null || maxOccupancy === null || maxOccupancy < defaultOccupancy) {
+    fail(hotelId, "Revisá la ocupación: el máximo debe ser mayor o igual al valor por defecto.");
+  }
+  if (!photo.ok) fail(hotelId, "La URL de la foto no es válida (http/https, hasta 500 caracteres).");
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("room_categories")
+    .update({
+      name,
+      base_price_cents: baseCents,
+      extra_guest_cents: extraCents,
+      default_occupancy: defaultOccupancy,
+      max_occupancy: maxOccupancy,
+      photo_url: photo.value,
+    })
+    .eq("id", categoryId)
+    .eq("hotel_id", hotelId);
+
+  if (error) fail(hotelId, error.message);
+  ok(hotelId, "Categoría actualizada");
 }
 
 export async function createRoom(formData: FormData) {
