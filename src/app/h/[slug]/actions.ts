@@ -63,7 +63,7 @@ export async function submitWebBooking(formData: FormData) {
 
   const supabase = createAnonClient(Object.keys(forward).length ? forward : undefined);
 
-  const { error } = await supabase.rpc("create_web_booking", {
+  const { data: bookingId, error } = await supabase.rpc("create_web_booking", {
     p_hotel_id: hotelId,
     p_check_in: checkIn,
     p_check_out: checkOut,
@@ -76,6 +76,15 @@ export async function submitWebBooking(formData: FormData) {
 
   if (error) {
     redirect(`/h/${slug}?error=${encodeURIComponent(error.message)}`);
+  }
+
+  // Número de reserva para confirmárselo al huésped.
+  let code: string | null = null;
+  if (bookingId) {
+    const { data: webCode } = await supabase.rpc("web_booking_code", {
+      p_booking_id: bookingId,
+    });
+    code = typeof webCode === "string" ? webCode : null;
   }
 
   // Aviso por email al establecimiento (simulado si no hay Resend configurado).
@@ -100,6 +109,10 @@ export async function submitWebBooking(formData: FormData) {
   }
 
   redirect(
-    `/h/${slug}?ok=${encodeURIComponent("Solicitud recibida. Te contactaremos para confirmar.")}`,
+    `/h/${slug}?ok=${encodeURIComponent(
+      code
+        ? `Solicitud recibida. Tu número de reserva es ${code}. Te contactaremos para confirmar.`
+        : "Solicitud recibida. Te contactaremos para confirmar.",
+    )}`,
   );
 }
