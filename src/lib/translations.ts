@@ -34,7 +34,11 @@ const es = {
   noche: "noche",
   noches: "noches",
   seleccionar: "Seleccionar",
-  tusDatos: "Tus datos",
+  tusDatos: "¿Quién reserva?",
+  cuantasPersonas: "¿Cuántas personas?",
+  total: "Total",
+  porPersonaExtra: "Persona extra:",
+  reservarConSena: "¿Preferís reservar con una seña? Contactanos por WhatsApp o email.",
 } as const;
 
 const en: Record<keyof typeof es, string> = {
@@ -71,7 +75,11 @@ const en: Record<keyof typeof es, string> = {
   noche: "night",
   noches: "nights",
   seleccionar: "Select",
-  tusDatos: "Your details",
+  tusDatos: "Who's booking?",
+  cuantasPersonas: "How many people?",
+  total: "Total",
+  porPersonaExtra: "Extra guest:",
+  reservarConSena: "Prefer to book with a deposit? Contact us via WhatsApp or email.",
 } as const;
 
 export const T = { es, en } as const;

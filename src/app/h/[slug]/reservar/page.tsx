@@ -10,7 +10,8 @@ import {
   type PublicCategory,
 } from "@/lib/website";
 
-import { initiateWebPayment, submitWebBooking } from "../actions";
+import { initiateWebPayment } from "../actions";
+import { ReservationForm } from "./reservation-form";
 
 function todayISO(): string {
   return new Date().toISOString().slice(0, 10);
@@ -59,7 +60,6 @@ export default async function ReservarPage({
   const byCategory = new Map(availability.map((row) => [row.category_id, row]));
 
   const selectedCategory = categories.find((c) => c.id === category) ?? null;
-  const selectedTotal = selectedCategory && nights > 0 ? nights * selectedCategory.base_price_cents : 0;
 
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-10">
@@ -92,6 +92,29 @@ export default async function ReservarPage({
               {t.pagarOnline}
             </button>
           </form>
+          {hotel.contact && (hotel.contact.whatsapp || hotel.contact.email) && (
+            <p className="mt-3 border-t border-emerald-200 pt-3 text-xs text-stone-600">
+              {t.reservarConSena}{" "}
+              {hotel.contact.whatsapp && (
+                <a
+                  href={`https://wa.me/${hotel.contact.whatsapp.replace(/\D/g, "")}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-emerald-700 underline"
+                >
+                  {t.porWhatsApp}
+                </a>
+              )}{" "}
+              {hotel.contact.email && (
+                <a
+                  href={`mailto:${hotel.contact.email}`}
+                  className="font-medium text-emerald-700 underline"
+                >
+                  {t.porEmail}
+                </a>
+              )}
+            </p>
+          )}
         </div>
       )}
 
@@ -196,48 +219,23 @@ export default async function ReservarPage({
       {selectedCategory && (
         <div className="mt-8 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">3 · {t.tusDatos}</h2>
-          <div className="mt-2 flex items-baseline justify-between">
-            <p className="font-medium">{selectedCategory.name}</p>
-            {selectedTotal > 0 && <p className="font-semibold">{pesos(selectedTotal)}</p>}
-          </div>
+          <p className="mt-2 text-sm font-medium">{selectedCategory.name}</p>
 
-          <form action={submitWebBooking} className="mt-4 space-y-3">
-            <input type="hidden" name="slug" value={slug} />
-            <input type="hidden" name="hotelId" value={hotel.id} />
-            <input type="hidden" name="categoryId" value={selectedCategory.id} />
-            <input type="hidden" name="checkIn" value={checkin ?? ""} />
-            <input type="hidden" name="checkOut" value={checkout ?? ""} />
-            <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <input
-                name="guestName"
-                required
-                placeholder={t.nombreCompleto}
-                className="rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
-              />
-              <input
-                name="guestEmail"
-                type="email"
-                required
-                placeholder={t.email}
-                className="rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
-              />
-            </div>
-            <input
-              name="guestPhone"
-              placeholder={t.telefono}
-              className="w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
-            />
-            <input type="hidden" name="rooms" value="1" />
-
-            <button
-              type="submit"
-              className="w-full rounded-lg bg-[var(--site-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--site-text)] transition-transform hover:-translate-y-0.5"
-            >
-              {t.enviarSolicitud}
-            </button>
-          </form>
+          <ReservationForm
+            slug={slug}
+            hotelId={hotel.id}
+            checkin={checkin ?? ""}
+            checkout={checkout ?? ""}
+            nights={nights}
+            category={{
+              id: selectedCategory.id,
+              name: selectedCategory.name,
+              base_price_cents: selectedCategory.base_price_cents,
+              extra_guest_cents: selectedCategory.extra_guest_cents,
+              max_occupancy: selectedCategory.max_occupancy,
+            }}
+            t={t as unknown as Record<string, string>}
+          />
         </div>
       )}
     </div>

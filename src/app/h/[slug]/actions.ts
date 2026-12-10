@@ -36,6 +36,7 @@ export async function submitWebBooking(formData: FormData) {
   const checkOut = String(formData.get("checkOut") ?? "").trim();
   const categoryId = String(formData.get("categoryId") ?? "");
   const rooms = Number(formData.get("rooms") ?? "1");
+  const adults = Number(formData.get("adults") ?? "1");
   const guestName = String(formData.get("guestName") ?? "").trim();
   const guestEmail = String(formData.get("guestEmail") ?? "").trim();
   const guestPhone = String(formData.get("guestPhone") ?? "").trim();
@@ -75,6 +76,7 @@ export async function submitWebBooking(formData: FormData) {
     p_guest_name: guestName,
     p_guest_email: guestEmail,
     p_guest_phone: guestPhone,
+    p_adults: Number.isInteger(adults) && adults >= 1 ? adults : 1,
   });
 
   if (error) {

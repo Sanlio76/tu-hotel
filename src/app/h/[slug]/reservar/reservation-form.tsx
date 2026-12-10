@@ -1,0 +1,103 @@
+"use client";
+
+import { useState } from "react";
+
+import { submitWebBooking } from "../actions";
+
+function formatPesos(cents: number): string {
+  return (cents / 100).toLocaleString("es-AR", {
+    style: "currency",
+    currency: "ARS",
+  });
+}
+
+export function ReservationForm({
+  slug,
+  hotelId,
+  checkin,
+  checkout,
+  nights,
+  category,
+  t,
+}: {
+  slug: string;
+  hotelId: string;
+  checkin: string;
+  checkout: string;
+  nights: number;
+  category: {
+    id: string;
+    name: string;
+    base_price_cents: number;
+    extra_guest_cents: number;
+    max_occupancy: number;
+  };
+  t: Record<string, string>;
+}) {
+  const [adults, setAdults] = useState(1);
+  const perNight = category.base_price_cents + category.extra_guest_cents * Math.max(0, adults - 1);
+  const total = perNight * nights;
+
+  return (
+    <form action={submitWebBooking} className="mt-4 space-y-3">
+      <input type="hidden" name="slug" value={slug} />
+      <input type="hidden" name="hotelId" value={hotelId} />
+      <input type="hidden" name="categoryId" value={category.id} />
+      <input type="hidden" name="checkIn" value={checkin} />
+      <input type="hidden" name="checkOut" value={checkout} />
+      <input type="hidden" name="rooms" value="1" />
+      <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <input
+          name="guestName"
+          required
+          placeholder={t.nombreCompleto}
+          className="rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
+        />
+        <input
+          name="guestEmail"
+          type="email"
+          required
+          placeholder={t.email}
+          className="rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
+        />
+      </div>
+      <input
+        name="guestPhone"
+        placeholder={t.telefono}
+        className="w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
+      />
+
+      <label className="flex items-center justify-between gap-3 rounded-lg border border-stone-300 px-3 py-2.5">
+        <span className="text-sm text-stone-700">{t.cuantasPersonas}</span>
+        <input
+          type="number"
+          name="adults"
+          min={1}
+          max={category.max_occupancy || 20}
+          value={adults}
+          onChange={(e) => setAdults(Math.max(1, Number(e.target.value) || 1))}
+          className="w-16 rounded-lg border border-stone-300 px-2 py-1 text-center text-sm outline-none focus:border-stone-900"
+        />
+      </label>
+
+      <div className="flex items-center justify-between border-t border-stone-100 pt-3">
+        <span className="text-sm text-stone-600">{t.total}</span>
+        <span className="text-lg font-semibold">{formatPesos(total)}</span>
+      </div>
+      {category.extra_guest_cents > 0 && (
+        <p className="text-xs text-stone-500">
+          {t.porPersonaExtra} {formatPesos(category.extra_guest_cents)} / {t.noche}
+        </p>
+      )}
+
+      <button
+        type="submit"
+        className="w-full rounded-lg bg-[var(--site-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--site-text)] transition-transform hover:-translate-y-0.5"
+      >
+        {t.enviarSolicitud}
+      </button>
+    </form>
+  );
+}
