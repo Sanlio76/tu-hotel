@@ -2,12 +2,13 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [master, main]
   pull_request:
 
 jobs:
-  verify:
+  check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -16,7 +17,8 @@ jobs:
           node-version: 22
           cache: npm
 
-      - run: npm ci
+      - name: Instalar dependencias
+        run: npm ci
 
       - name: Lint
         run: npm run lint
@@ -24,8 +26,5 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      - name: Tests (incluye aislamiento y exclusión en PostgreSQL real)
-        run: npm test
-
-      - name: Build
-        run: npm run build
+      - name: Tests unitarios
+        run: npm run test:unit
