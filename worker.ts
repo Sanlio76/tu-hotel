@@ -1,3 +1,5 @@
+import { withSentry } from "@sentry/cloudflare";
+
 import { default as handler } from "./.open-next/worker.js";
 
 /**
@@ -82,4 +84,13 @@ const worker = {
   },
 };
 
-export default worker;
+export default withSentry(
+  (env: Record<string, string>) =>
+    env.SENTRY_DSN
+      ? {
+          dsn: env.SENTRY_DSN,
+          tracesSampleRate: 1.0,
+        }
+      : undefined,
+  worker,
+);
