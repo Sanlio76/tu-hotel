@@ -14,6 +14,7 @@
     "REPORT_PDF_ENABLED": "false",
     "TRUSTED_IP_HEADER": "cf-connecting-ip",
     "SITE_ROOT_DOMAIN": "tuhotel.site",
+    "AI_PROVIDER": "openai",
     "NEXT_PUBLIC_SUPABASE_URL": "https://seyzewovacqbgiowpdkh.supabase.co",
     "NEXT_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_-sLkPq4CNuopI3y-fU6dRA_LBrZoArP"
   }
