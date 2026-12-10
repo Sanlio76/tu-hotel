@@ -29,7 +29,7 @@ export async function submitWebBooking(formData: FormData) {
 
   // Honeypot: los bots lo rellenan. Fingimos éxito sin tocar la base.
   if (honeypot) {
-    redirect(`/h/${slug}?ok=${encodeURIComponent("Solicitud recibida.")}`);
+    redirect(`/h/${slug}/reservar?ok=${encodeURIComponent("Solicitud recibida.")}`);
   }
 
   const checkIn = String(formData.get("checkIn") ?? "").trim();
@@ -42,7 +42,7 @@ export async function submitWebBooking(formData: FormData) {
 
   if (!checkIn || !checkOut || !categoryId || !guestName || !guestEmail) {
     redirect(
-      `/h/${slug}?error=${encodeURIComponent("Completá los campos obligatorios.")}`,
+      `/h/${slug}/reservar?error=${encodeURIComponent("Completá los campos obligatorios.")}`,
     );
   }
 
@@ -54,7 +54,7 @@ export async function submitWebBooking(formData: FormData) {
 
   if (trustedIpRequired() && !ip) {
     redirect(
-      `/h/${slug}?error=${encodeURIComponent("No se pudo verificar tu dirección. Intentalo de nuevo.")}`,
+      `/h/${slug}/reservar?error=${encodeURIComponent("No se pudo verificar tu dirección. Intentalo de nuevo.")}`,
     );
   }
 
@@ -78,7 +78,7 @@ export async function submitWebBooking(formData: FormData) {
   });
 
   if (error) {
-    redirect(`/h/${slug}?error=${encodeURIComponent(error.message)}`);
+    redirect(`/h/${slug}/reservar?error=${encodeURIComponent(error.message)}`);
   }
 
   // Número de reserva para confirmárselo al huésped.
@@ -113,7 +113,7 @@ export async function submitWebBooking(formData: FormData) {
 
   const query = new URLSearchParams({ ok: "Solicitud recibida." });
   if (code) query.set("code", code);
-  redirect(`/h/${slug}?${query.toString()}`);
+  redirect(`/h/${slug}/reservar?${query.toString()}`);
 }
 
 /** Inicia el pago online de una reserva pendiente (Mercado Pago del hotel). */
@@ -128,7 +128,7 @@ export async function initiateWebPayment(formData: FormData) {
   // Kill switch global: sin esto, los cobros no se activan ni con token.
   if (process.env.PAYMENTS_ENABLED !== "true") {
     redirect(
-      `/h/${slug}?error=${encodeURIComponent("Los pagos online no están disponibles todavía.")}`,
+      `/h/${slug}/reservar?error=${encodeURIComponent("Los pagos online no están disponibles todavía.")}`,
     );
   }
 
@@ -141,10 +141,10 @@ export async function initiateWebPayment(formData: FormData) {
     .maybeSingle();
 
   if (!booking) {
-    redirect(`/h/${slug}?error=${encodeURIComponent("No encontramos esa reserva.")}`);
+    redirect(`/h/${slug}/reservar?error=${encodeURIComponent("No encontramos esa reserva.")}`);
   }
   if (booking.status !== "pending") {
-    redirect(`/h/${slug}?error=${encodeURIComponent("Esa reserva ya no está pendiente de pago.")}`);
+    redirect(`/h/${slug}/reservar?error=${encodeURIComponent("Esa reserva ya no está pendiente de pago.")}`);
   }
 
   const { data: account } = await admin
@@ -156,14 +156,14 @@ export async function initiateWebPayment(formData: FormData) {
 
   if (!account?.access_token) {
     redirect(
-      `/h/${slug}?error=${encodeURIComponent("Este hotel no tiene cobros online habilitados.")}`,
+      `/h/${slug}/reservar?error=${encodeURIComponent("Este hotel no tiene cobros online habilitados.")}`,
     );
   }
 
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
   const origin = host ? `https://${host}` : "";
-  const back = (params: string) => `${origin}/h/${slug}?${params}`;
+  const back = (params: string) => `${origin}/h/${slug}/reservar?${params}`;
 
   try {
     const result = await createPaymentPreference(
@@ -181,7 +181,7 @@ export async function initiateWebPayment(formData: FormData) {
     redirect(result.initPoint);
   } catch {
     redirect(
-      `/h/${slug}?error=${encodeURIComponent("No se pudo iniciar el pago. Intentalo de nuevo.")}`,
+      `/h/${slug}/reservar?error=${encodeURIComponent("No se pudo iniciar el pago. Intentalo de nuevo.")}`,
     );
   }
 }

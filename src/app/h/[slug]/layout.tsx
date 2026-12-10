@@ -55,12 +55,12 @@ export default async function HotelLayout({
           {pages.length > 1 && <SiteNav basePath={basePath} pages={pages} />}
           <div className="flex items-center gap-3">
             <LanguageSwitcher lang={lang} />
-            <a
-              href="#rooms"
+            <Link
+              href={`/h/${slug}/reservar`}
               className="rounded-lg bg-[var(--site-primary)] px-4 py-1.5 text-sm font-medium text-white transition-colors hover:opacity-90"
             >
               {t.reservar}
-            </a>
+            </Link>
           </div>
         </div>
       </header>
