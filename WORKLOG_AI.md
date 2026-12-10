@@ -3762,9 +3762,28 @@ D-114.
   futura: `tuhotel.app` figura **libre** en RDAP (no comprado). No crear subdominios de hoteles hasta
   comprar el dominio.
 
-**Pendiente:** comprar
-`tuhotel.app` en Cloudflare Registrar cuando se autorice (la zona se activa sola) y recién ahí
-publicar `plataforma.tuhotel.app` + `{slug}.tuhotel.app`.
+**Pendiente:** comprar `tuhotel.app` en Cloudflare Registrar cuando se autorice (differido por
+D-115 hasta terminar los demás detalles) y recién ahí publicar `plataforma.tuhotel.app` +
+`{slug}.tuhotel.app`.
+
+---
+
+## 2026-12-10 — Subida real de fotos por el panel, verificada (8.57)
+
+**Pendiente que se cierra:** `/api/upload` y el selector de archivo de la foto por categoría nunca
+se habían ejercitado end-to-end (solo se probó pegar una URL).
+
+**Hecho comprobado (contra producción, navegador real):**
+
+- Con la sesión del admin demo en **Habitaciones → Editar categoría**, se eligió un archivo PNG real
+  en el campo de foto: la UI lo subió a `/api/upload` (**200**), el campo `photoUrl` quedó con la URL
+  pública del bucket `website` y se mostró la vista previa.
+- Al guardar, la base quedó con esa URL en `room_categories.photo_url`; la URL pública responde
+  **200 image/png** y la página `/h/demo-giraldilla/reservar` muestra la foto subida.
+- Archivo de prueba eliminado del storage y foto original de la categoría restaurada.
+
+**Pendiente:** enviar el pase de check-in por email (Resend) y la prueba de pago sandbox completa.
+
 
 
 
