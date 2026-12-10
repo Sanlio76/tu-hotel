@@ -187,3 +187,36 @@ export async function saveHotelContact(formData: FormData) {
   if (error) fail(hotelId, error.message);
   ok(hotelId, "Contacto guardado");
 }
+
+/** Guarda o quita la cuenta de Mercado Pago del hotel. */
+export async function savePaymentAccount(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "settings", "manage");
+
+  const token = String(formData.get("mpAccessToken") ?? "").trim();
+  const sandbox = formData.get("mpSandbox") === "on";
+  const enabled = formData.get("mpEnabled") === "on";
+
+  const supabase = await createClient();
+
+  if (!token) {
+    const { error } = await supabase
+      .from("hotel_payment_accounts")
+      .delete()
+      .eq("hotel_id", hotelId);
+    if (error) fail(hotelId, error.message);
+    ok(hotelId, "Cuenta de cobro quitada");
+    return;
+  }
+
+  const { error } = await supabase.from("hotel_payment_accounts").upsert({
+    hotel_id: hotelId,
+    provider: "mercadopago",
+    access_token: token,
+    sandbox,
+    enabled,
+  });
+
+  if (error) fail(hotelId, error.message);
+  ok(hotelId, "Cuenta de cobro guardada");
+}

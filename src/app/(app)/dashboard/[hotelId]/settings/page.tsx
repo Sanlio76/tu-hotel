@@ -11,6 +11,7 @@ import {
   saveHotelBilling,
   saveHotelContact,
   saveHotelRules,
+  savePaymentAccount,
 } from "./actions";
 
 
@@ -106,6 +107,12 @@ export default async function SettingsPage({
     phone?: string | null;
     whatsapp?: string | null;
   };
+
+  const { data: paymentAccount } = await supabase
+    .from("hotel_payment_accounts")
+    .select("sandbox, enabled")
+    .eq("hotel_id", hotelId)
+    .maybeSingle();
 
   const settings = (hotelRow?.settings ?? {}) as HotelSettings;
   const hotelMin = settings.min_stay ?? null;
@@ -315,6 +322,71 @@ export default async function SettingsPage({
               className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
             >
               Guardar contacto
+            </button>
+          )}
+        </form>
+      </section>
+
+      <section className="rounded-xl border border-stone-200 bg-white p-5">
+        <h2 className="text-base font-medium">Cobros (Mercado Pago)</h2>
+        <p className="mt-1 text-sm text-stone-600">
+          Conectá la cuenta de Mercado Pago de este hotel para cobrar reservas online. La plata va
+          directo a la cuenta del hotel.
+        </p>
+
+        <div className="mt-3 flex items-center gap-2">
+          <span
+            className={
+              paymentAccount
+                ? "rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800"
+                : "rounded-full bg-stone-200 px-2.5 py-0.5 text-xs font-medium text-stone-700"
+            }
+          >
+            {paymentAccount ? "Cuenta conectada" : "Sin cuenta conectada"}
+          </span>
+          {paymentAccount && (
+            <span className="text-xs text-stone-500">
+              {paymentAccount.sandbox ? "Modo sandbox (prueba)" : "Modo producción"}
+              {paymentAccount.enabled ? "" : " · deshabilitado"}
+            </span>
+          )}
+        </div>
+
+        <form action={savePaymentAccount} className="mt-4 space-y-4">
+          <input type="hidden" name="hotelId" value={hotelId} />
+          <label className="block text-sm text-stone-700">
+            Token de acceso de Mercado Pago
+            <input
+              type="password"
+              name="mpAccessToken"
+              autoComplete="off"
+              disabled={!canManage}
+              placeholder={paymentAccount ? "•••••• (dejá vacío para quitarlo)" : "APP_USR-…"}
+              className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
+            />
+            <span className="mt-1 block text-xs text-stone-500">
+              El token se guarda cifrado en tránsito y nunca se muestra de nuevo. Dejalo vacío para
+              quitar la cuenta.
+            </span>
+          </label>
+
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="flex items-center gap-2 text-sm text-stone-700">
+              <input type="checkbox" name="mpSandbox" defaultChecked={paymentAccount?.sandbox ?? true} disabled={!canManage} />
+              Modo sandbox (prueba)
+            </label>
+            <label className="flex items-center gap-2 text-sm text-stone-700">
+              <input type="checkbox" name="mpEnabled" defaultChecked={paymentAccount?.enabled ?? false} disabled={!canManage} />
+              Cobros habilitados
+            </label>
+          </div>
+
+          {canManage && (
+            <button
+              type="submit"
+              className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+            >
+              Guardar cobros
             </button>
           )}
         </form>
