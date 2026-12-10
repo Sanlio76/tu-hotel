@@ -31,6 +31,10 @@ const es = {
   porWhatsApp: "WhatsApp",
   porEmail: "Email",
   numeroReserva: "Número de reserva",
+  noche: "noche",
+  noches: "noches",
+  seleccionar: "Seleccionar",
+  tusDatos: "Tus datos",
 } as const;
 
 const en: Record<keyof typeof es, string> = {
@@ -64,6 +68,10 @@ const en: Record<keyof typeof es, string> = {
   porWhatsApp: "WhatsApp",
   porEmail: "Email",
   numeroReserva: "Reservation number",
+  noche: "night",
+  noches: "nights",
+  seleccionar: "Select",
+  tusDatos: "Your details",
 } as const;
 
 export const T = { es, en } as const;

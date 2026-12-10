@@ -7,12 +7,24 @@ import {
   getPublicCategories,
   getPublicHotel,
   pesos,
+  type PublicCategory,
 } from "@/lib/website";
 
 import { initiateWebPayment, submitWebBooking } from "../actions";
 
 function todayISO(): string {
   return new Date().toISOString().slice(0, 10);
+}
+
+function nightsBetween(checkin: string, checkout: string): number {
+  const a = new Date(checkin).getTime();
+  const b = new Date(checkout).getTime();
+  return Math.round((b - a) / 86_400_000);
+}
+
+/** Foto ficticia por categoría; más adelante cada hotel carga la suya. */
+function categoryPhoto(category: PublicCategory): string {
+  return `https://picsum.photos/seed/habitacion-${category.code}/800/500`;
 }
 
 export default async function ReservarPage({
@@ -23,13 +35,14 @@ export default async function ReservarPage({
   searchParams: Promise<{
     checkin?: string;
     checkout?: string;
+    category?: string;
     error?: string;
     ok?: string;
     code?: string;
   }>;
 }) {
   const { slug } = await params;
-  const { checkin, checkout, error, ok, code } = await searchParams;
+  const { checkin, checkout, category, error, ok, code } = await searchParams;
 
   const cookieStore = await cookies();
   const lang = parseLang(cookieStore.get("lang")?.value);
@@ -39,32 +52,29 @@ export default async function ReservarPage({
   const categories = await getPublicCategories(hotel.id);
 
   const hasDates = Boolean(checkin && checkout);
+  const nights = hasDates ? nightsBetween(checkin!, checkout!) : 0;
   const availability = hasDates
     ? await getAvailability(hotel.id, checkin!, checkout!)
     : [];
-  const availableByCategory = new Map(
-    availability.map((row) => [row.category_id, row]),
-  );
+  const byCategory = new Map(availability.map((row) => [row.category_id, row]));
+
+  const selectedCategory = categories.find((c) => c.id === category) ?? null;
+  const selectedTotal = selectedCategory && nights > 0 ? nights * selectedCategory.base_price_cents : 0;
 
   return (
-    <div className="mx-auto w-full max-w-xl px-6 py-10">
+    <div className="mx-auto w-full max-w-3xl px-6 py-10">
       <p className="text-sm text-stone-500">
         <Link href={`/h/${slug}`} className="hover:text-stone-900">
           {hotel.name}
         </Link>
       </p>
-      <h1 className="mt-1 text-2xl font-semibold tracking-tight">{t.reservar}</h1>
+      <h1 className="mt-1 text-3xl font-semibold tracking-tight">{t.reservar}</h1>
 
       {error ? (
-        <p className="mt-4 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">
-          {error}
-        </p>
+        <p className="mt-4 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">{error}</p>
       ) : null}
-
       {ok ? (
-        <p className="mt-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800">
-          {ok}
-        </p>
+        <p className="mt-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800">{ok}</p>
       ) : null}
 
       {code && (
@@ -85,15 +95,18 @@ export default async function ReservarPage({
         </div>
       )}
 
-      <div className="mt-6 rounded-xl border border-stone-200 bg-white p-5">
-        <form method="get" action={`/h/${slug}/reservar`} className="grid gap-3 sm:grid-cols-2">
+      {/* Fechas */}
+      <div className="mt-8 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">1 · {t.elegirFechas}</h2>
+        <form method="get" action={`/h/${slug}/reservar`} className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+          {category && <input type="hidden" name="category" value={category} />}
           <label className="text-sm text-stone-700">
             {t.ingreso}
             <input
               type="date"
               name="checkin"
               defaultValue={checkin ?? todayISO()}
-              className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+              className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
             />
           </label>
           <label className="text-sm text-stone-700">
@@ -102,125 +115,131 @@ export default async function ReservarPage({
               type="date"
               name="checkout"
               defaultValue={checkout ?? todayISO()}
-              className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+              className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
             />
           </label>
           <button
             type="submit"
-            className="sm:col-span-2 rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-stone-700"
+            className="self-end rounded-lg bg-stone-900 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-stone-700"
           >
             {t.consultar}
           </button>
         </form>
+        {hasDates && nights > 0 && (
+          <p className="mt-2 text-sm text-stone-600">
+            {nights} {nights === 1 ? t.noche : t.noches}
+          </p>
+        )}
       </div>
 
-      {hasDates && categories.length > 0 && (
-        <ul className="mt-4 space-y-2">
-          {categories.map((category) => {
-            const av = availableByCategory.get(category.id);
-            return (
-              <li
-                key={category.id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3"
-              >
-                <div>
-                  <p className="text-sm font-medium">{category.name}</p>
-                  <p className="text-xs text-stone-500">
-                    {av && av.available_rooms > 0
-                      ? `${av.available_rooms} ${t.de} ${av.total_rooms} ${t.libres}`
-                      : t.sinDisponibilidad}
-                  </p>
+      {/* Habitaciones */}
+      {hasDates && (
+        <div className="mt-6">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">2 · {t.habitaciones}</h2>
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            {categories.map((cat) => {
+              const av = byCategory.get(cat.id);
+              const free = av?.available_rooms ?? 0;
+              const total = nights * cat.base_price_cents;
+              return (
+                <div
+                  key={cat.id}
+                  className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={categoryPhoto(cat)}
+                    alt={cat.name}
+                    className="h-40 w-full object-cover"
+                  />
+                  <div className="p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="font-semibold">{cat.name}</h3>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                          free > 0 ? "bg-emerald-100 text-emerald-800" : "bg-stone-200 text-stone-600"
+                        }`}
+                      >
+                        {free > 0 ? `${free} ${t.libres}` : t.sinDisponibilidad}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm text-stone-500">
+                      {pesos(cat.base_price_cents)} {t.porNoche}
+                    </p>
+                    {nights > 0 && (
+                      <p className="mt-2 border-t border-stone-100 pt-2 text-sm">
+                        {nights} {nights === 1 ? t.noche : t.noches} ·{" "}
+                        <span className="font-semibold">{pesos(total)}</span>
+                      </p>
+                    )}
+                    {free > 0 ? (
+                      <Link
+                        href={`/h/${slug}/reservar?checkin=${checkin}&checkout=${checkout}&category=${cat.id}`}
+                        className="mt-3 block rounded-lg bg-brand-800 px-4 py-2 text-center text-sm font-medium text-white transition-colors hover:bg-brand-700"
+                      >
+                        {t.seleccionar}
+                      </Link>
+                    ) : (
+                      <span className="mt-3 block rounded-lg bg-stone-100 px-4 py-2 text-center text-sm text-stone-400">
+                        {t.sinDisponibilidad}
+                      </span>
+                    )}
+                  </div>
                 </div>
-                <span className="text-sm font-semibold">{pesos(category.base_price_cents)}</span>
-              </li>
-            );
-          })}
-        </ul>
+              );
+            })}
+          </div>
+        </div>
       )}
 
-      <div className="mt-6 rounded-xl border border-stone-200 bg-white p-5">
-        <h2 className="text-base font-semibold">{t.pagarOnline}</h2>
-        <p className="text-xs text-stone-500">{t.completarFormulario}</p>
-
-        <form action={submitWebBooking} className="mt-4 space-y-3">
-          <input type="hidden" name="slug" value={slug} />
-          <input type="hidden" name="hotelId" value={hotel.id} />
-          <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <input
-              name="guestName"
-              required
-              placeholder={t.nombreCompleto}
-              className="rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
-            />
-            <input
-              name="guestEmail"
-              type="email"
-              required
-              placeholder={t.email}
-              className="rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
-            />
+      {/* Formulario de reserva */}
+      {selectedCategory && (
+        <div className="mt-8 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">3 · {t.tusDatos}</h2>
+          <div className="mt-2 flex items-baseline justify-between">
+            <p className="font-medium">{selectedCategory.name}</p>
+            {selectedTotal > 0 && <p className="font-semibold">{pesos(selectedTotal)}</p>}
           </div>
 
-          <input
-            name="guestPhone"
-            placeholder={t.telefono}
-            className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
-          />
+          <form action={submitWebBooking} className="mt-4 space-y-3">
+            <input type="hidden" name="slug" value={slug} />
+            <input type="hidden" name="hotelId" value={hotel.id} />
+            <input type="hidden" name="categoryId" value={selectedCategory.id} />
+            <input type="hidden" name="checkIn" value={checkin ?? ""} />
+            <input type="hidden" name="checkOut" value={checkout ?? ""} />
+            <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <select
-              name="categoryId"
-              required
-              defaultValue=""
-              className="rounded-lg border border-stone-300 bg-white px-2 py-2 text-sm outline-none focus:border-stone-900"
+            <div className="grid gap-3 sm:grid-cols-2">
+              <input
+                name="guestName"
+                required
+                placeholder={t.nombreCompleto}
+                className="rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
+              />
+              <input
+                name="guestEmail"
+                type="email"
+                required
+                placeholder={t.email}
+                className="rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
+              />
+            </div>
+            <input
+              name="guestPhone"
+              placeholder={t.telefono}
+              className="w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
+            />
+            <input type="hidden" name="rooms" value="1" />
+
+            <button
+              type="submit"
+              className="w-full rounded-lg bg-[var(--site-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--site-text)] transition-transform hover:-translate-y-0.5"
             >
-              <option value="" disabled>
-                {t.elegirHabitacion}
-              </option>
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </select>
-            <select
-              name="rooms"
-              defaultValue="1"
-              className="rounded-lg border border-stone-300 bg-white px-2 py-2 text-sm outline-none focus:border-stone-900"
-            >
-              <option value="1">1</option>
-              <option value="2">2</option>
-              <option value="3">3</option>
-            </select>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <input
-              name="checkIn"
-              type="date"
-              required
-              defaultValue={checkin ?? todayISO()}
-              className="rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
-            />
-            <input
-              name="checkOut"
-              type="date"
-              required
-              defaultValue={checkout ?? todayISO()}
-              className="rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
-            />
-          </div>
-
-          <button
-            type="submit"
-            className="w-full rounded-lg bg-[var(--site-accent)] px-4 py-2 text-sm font-semibold text-[var(--site-text)] transition-transform hover:-translate-y-0.5"
-          >
-            {t.enviarSolicitud}
-          </button>
-        </form>
-      </div>
+              {t.enviarSolicitud}
+            </button>
+          </form>
+        </div>
+      )}
     </div>
   );
 }
