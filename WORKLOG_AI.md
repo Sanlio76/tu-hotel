@@ -3833,6 +3833,62 @@ los badges de estado se mantuvieron ámbar por su función semántica.
 
 **Pendiente:** favicon/logo propio (diseño aparte); compra de `tuhotel.app` diferida (D-115).
 
+---
+
+## 2026-12-10 — Paquete 2: seguridad y robustez antes de producción (8.60)
+
+**Pedido del responsable:** endurecer secretos de cobro, firma del webhook, errores/carga,
+chequeos de despliegue y limpieza para producción, sin cambiar reglas de negocio ni permisos;
+migraciones aditivas/reversibles con prueba en `tests/db`; verificación completa
+(`typecheck`, `lint`, `test`, E2E).
+
+**Hecho comprobado:**
+
+- **Secretos en Vault (mig. `0055` + fix `0056`, aplicadas a staging)**: staging tiene
+  `supabase_vault`; los valores existentes se migraron a `vault.secrets` y las columnas viejas quedaron
+  en blanco (`access_token=''`, `webhook_secret=NULL`, refs `*_secret_id` presentes). Revocados SELECT
+  de columnas sensibles y toda escritura directa de `authenticated`. RPCs: `payment_account_status`
+  (solo booleanos, exige `settings.manage`/platform admin), `set_payment_account` /
+  `delete_payment_account` (auditados, sin valores; producción activa sin clave → rechazado) y
+  `payment_account_secrets` (descifra; solo rol JWT `service_role` o `postgres`, fix 0056 porque vía
+  PostgREST `session_user` es `authenticator`). En Postgres efímero de tests (sin la extensión) la
+  migración crea un shim `vault.*` acotado con la misma API.
+  **Prueba DB nueva `tests/db/payment_secrets.test.ts` (9 tests)**: admin con `settings.manage` recibe
+  **42501** al leer `access_token`/`webhook_secret` y al ejecutar el RPC de secretos; estado por RPC;
+  conservación con valores vacíos; rechazo producción sin clave; borrado total.
+- **Firma obligatoria fuera de sandbox**: Ajustes → Cobros frena la activación con el motivo visible
+  (y el RPC también); el webhook responde **401** si la cuenta es producción sin clave, y en sandbox
+  mantiene el comportamiento previo (valida contra la API). Verificado contra producción con reserva
+  real: prod→401, sandbox→500 (consulta a MP sin pago válido), e inicio de pago con token de Vault
+  creó la preferencia y redirigió a `sandbox.mercadopago.com.ar`.
+- **Pie público por entorno**: texto ficticio solo si `APP_ENV≠production`; en producción
+  `{hotel} · © {año}`.
+- **Errores/carga**: `global-error.tsx`, `(app)/error.tsx`, `h/[slug]/error.tsx` (genéricos en
+  castellano, Reintentar + volver, colores `--site-*` en el sitio público, sin detalle técnico) con
+  reporte a Sentry vía `/api/client-error`; `loading.tsx` con esqueletos `animate-pulse` en dashboard
+  por hotel y sitio público.
+- **Chequeos de despliegue**: `scripts/worker-env.ts` (`productionEnvProblems` + prueba unitaria) y
+  `scripts/check-env.ts` fallan en producción sin `MFA_ENFORCEMENT_ENABLED=true` o sin `SENTRY_DSN`.
+  Botón **"Enviar error de prueba a Sentry"** en `/admin` (solo platform admin): verificado, evento
+  `1072ebcb0dbc439e9258f9ab85e4faed` enviado.
+- **Limpieza**: `picsum.photos` solo si `APP_ENV≠production`; CSP **sin `unsafe-eval`** (build local +
+  E2E y producción en verde, sin errores de hidratación); `package.json` → `tuhotel-plataforma`;
+  `netlify.toml` intacto.
+- **E2E nuevos**: `e2e/admin.spec.ts` (platform-admin creado por el global-setup: crear usuario,
+  cambiar rol, desactivar) y `e2e/team.spec.ts` (aislamiento entre hoteles). Fixes de harness:
+  login acepta `/dashboard` exacto; cluster efímero forzado UTF-8 (`initdb --encoding=UTF8 --locale=C`,
+  rol `service_role` en el bootstrap, skip de `0044` solo si falta `pg_cron`) y dos tests viejos de
+  `web_booking` alineados a D-108/código de error por versión de PG.
+- **Verificación total**: `typecheck`, `lint`, **199 unitarias**, **137 DB** y E2E **8 passed / 1 skipped**.
+  Desplegado (Version ID `038c3e5e-…`).
+
+**Manual (responsable):** confirmar en el panel de Sentry la llegada del evento de prueba
+(`1072ebcb…`); al pasar a producción, cargar `MFA_ENFORCEMENT_ENABLED=true` + `SENTRY_DSN` como
+secrets (los chequeos cortan el deploy si faltan). Sin acción urgente en staging.
+
+**Pendiente:** pago sandbox completo con usuario de prueba (E.61), pase por email (E.62), favicon (E.65).
+
+
 
 
 

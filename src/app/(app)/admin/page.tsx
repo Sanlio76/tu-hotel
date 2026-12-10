@@ -6,6 +6,7 @@ import {
   createHotel,
   createStaffUser,
   resetStaffPassword,
+  sendTestSentryError,
   setHotelStatus,
   setStaffRole,
   setStaffStatus,
@@ -129,6 +130,14 @@ export default async function AdminPage({
             ? "Las credenciales de Supabase están presentes."
             : "Copiá .env.example a .env.local y completá las credenciales."}
         </p>
+        <form action={sendTestSentryError} className="mt-3">
+          <button
+            type="submit"
+            className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-stone-100"
+          >
+            Enviar error de prueba a Sentry
+          </button>
+        </form>
       </section>
 
       <section className="rounded-xl border border-stone-200 bg-white p-5">

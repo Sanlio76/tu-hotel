@@ -1,5 +1,6 @@
 "use server";
 
+import { captureException } from "@sentry/cloudflare";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -15,6 +16,18 @@ function fail(message: string): never {
 
 function ok(message: string): never {
   redirect(`/admin?ok=${encodeURIComponent(message)}`);
+}
+
+/** Envía un error controlado a Sentry para verificar que llegan las alertas. */
+export async function sendTestSentryError() {
+  await requirePlatformAdmin();
+
+  const eventId = captureException(
+    new Error("Error de prueba de Sentry desde el panel de administración"),
+  );
+  ok(
+    `Error de prueba enviado a Sentry${eventId ? ` (evento ${eventId})` : ""}. Revisá el panel de Sentry en unos segundos.`,
+  );
 }
 
 export async function createHotel(formData: FormData) {

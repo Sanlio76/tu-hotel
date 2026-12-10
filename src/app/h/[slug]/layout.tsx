@@ -134,7 +134,9 @@ export default async function HotelLayout({
       <main className="flex-1">{children}</main>
 
       <footer className="border-t border-stone-200/70 bg-[var(--site-background)] px-6 py-6 text-center text-xs text-stone-500">
-        {hotel.name} · datos ficticios de demostración
+        {process.env.APP_ENV === "production"
+          ? `${hotel.name} · © ${new Date().getFullYear()}`
+          : `${hotel.name} · datos ficticios de demostración`}
       </footer>
     </div>
   );

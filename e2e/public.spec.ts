@@ -4,7 +4,8 @@ test.describe("sitio público", () => {
   test("renderiza el hotel por slug", async ({ page }) => {
     await page.goto("/h/demo-giraldilla");
 
-    await expect(page.getByText("Descanso junto a la laguna de Chascomús")).toBeVisible();
+    // Texto vigente del sitio demo publicado (rediseño en el editor).
+    await expect(page.getByText("Conocé nuestros espacios")).toBeVisible();
     await expect(page.getByText("Habitaciones")).toBeVisible();
   });
 

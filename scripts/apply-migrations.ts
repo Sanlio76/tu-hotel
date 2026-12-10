@@ -11,6 +11,7 @@ import type { Client } from "pg";
 export async function applyMigrations(
   client: Client,
   dir = path.join(process.cwd(), "supabase", "migrations"),
+  options: { skipFiles?: string[] } = {},
 ): Promise<string[]> {
   await client.query(`
     create table if not exists public.schema_migrations (
@@ -26,6 +27,7 @@ export async function applyMigrations(
 
   const files = (await readdir(dir))
     .filter((file) => file.endsWith(".sql"))
+    .filter((file) => !(options.skipFiles ?? []).includes(file))
     .sort();
 
   const { rows } = await client.query<{ filename: string }>(

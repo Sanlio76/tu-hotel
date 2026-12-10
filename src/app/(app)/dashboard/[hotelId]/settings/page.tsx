@@ -114,9 +114,21 @@ export default async function SettingsPage({
 
   const { data: paymentAccount } = await supabase
     .from("hotel_payment_accounts")
-    .select("sandbox, enabled, webhook_secret")
+    .select("sandbox, enabled")
     .eq("hotel_id", hotelId)
     .maybeSingle();
+
+  // El token y la clave ya no se leen de la tabla: solo booleanos por RPC.
+  const { data: paymentStatusData } = await supabase.rpc(
+    "payment_account_status",
+    { p_hotel_id: hotelId },
+  );
+  const paymentStatus = (Array.isArray(paymentStatusData)
+    ? paymentStatusData[0]
+    : paymentStatusData) as
+    | { has_webhook_secret?: boolean }
+    | undefined;
+  const hasWebhookSecret = paymentStatus?.has_webhook_secret === true;
 
   const settings = (hotelRow?.settings ?? {}) as HotelSettings;
   const hotelMin = settings.min_stay ?? null;
@@ -399,7 +411,7 @@ export default async function SettingsPage({
             <span className="text-xs text-stone-500">
               {paymentAccount.sandbox ? "Modo sandbox (prueba)" : "Modo producción"}
               {paymentAccount.enabled ? "" : " · deshabilitado"}
-              {paymentAccount.webhook_secret ? " · firma verificada" : " · sin clave de webhook"}
+              {hasWebhookSecret ? " · firma verificada" : " · sin clave de webhook"}
             </span>
           )}
         </div>
@@ -430,15 +442,16 @@ export default async function SettingsPage({
               autoComplete="off"
               disabled={!canManage}
               placeholder={
-                paymentAccount?.webhook_secret
+                hasWebhookSecret
                   ? "•••••• (configurada; vacío = conservar)"
                   : "La clave del panel de Mercado Pago"
               }
               className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
             />
             <span className="mt-1 block text-xs text-stone-500">
-              Con clave, el webhook exige la firma de Mercado Pago. Sin clave igual se consulta el
-              pago a la API, pero conviene cargarla antes de cobrar de verdad.
+              Con clave, el webhook exige la firma de Mercado Pago. En modo
+              producción los cobros solo se activan con la clave cargada; en
+              sandbox podés probar sin clave. Nunca se muestra de nuevo.
             </span>
           </label>
 

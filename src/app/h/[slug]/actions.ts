@@ -225,12 +225,24 @@ export async function initiateWebPayment(formData: FormData) {
 
   const { data: account } = await admin
     .from("hotel_payment_accounts")
-    .select("access_token, sandbox")
+    .select("sandbox")
     .eq("hotel_id", booking.hotel_id)
     .eq("enabled", true)
     .maybeSingle();
 
-  if (!account?.access_token) {
+  // El token vive cifrado en Vault: se lee solo con service_role vía RPC.
+  const { data: secretsData, error: secretsError } = await admin.rpc(
+    "payment_account_secrets",
+    { p_hotel_id: booking.hotel_id },
+  );
+  if (secretsError) {
+    console.error("No se pudieron leer los secretos de cobro:", secretsError.message);
+  }
+  const accessToken = (
+    Array.isArray(secretsData) ? secretsData[0] : secretsData
+  )?.access_token as string | undefined;
+
+  if (!account || !accessToken) {
     redirect(
       `/h/${slug}/reservar?error=${encodeURIComponent("Este hotel no tiene cobros online habilitados.")}`,
     );
@@ -260,7 +272,7 @@ export async function initiateWebPayment(formData: FormData) {
         failureUrl: back(`error=${encodeURIComponent("Pago rechazado")}`),
         notificationUrl: `${origin}/api/payments/webhook?code=${encodeURIComponent(code)}`,
       },
-      account.access_token,
+      accessToken,
       Boolean(account.sandbox),
     );
     initPoint = result.initPoint;

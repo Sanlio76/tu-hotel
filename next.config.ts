@@ -10,7 +10,7 @@ const securityHeaders = [
     key: "Content-Security-Policy",
     value: [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+      "script-src 'self' 'unsafe-inline'",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' https: data: blob:",
       "font-src 'self' data:",
@@ -42,8 +42,11 @@ const nextConfig: NextConfig = {
   cacheComponents: false,
   partialPrefetching: false,
   images: {
+    // picsum.photos es contenido ficticio de demo: nunca en producción.
     remotePatterns: [
-      { protocol: "https", hostname: "picsum.photos" },
+      ...(process.env.APP_ENV === "production"
+        ? []
+        : [{ protocol: "https" as const, hostname: "picsum.photos" }]),
       { protocol: "https", hostname: "*.supabase.co" },
     ],
   },

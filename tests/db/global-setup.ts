@@ -78,6 +78,9 @@ begin
   if not exists (select 1 from pg_roles where rolname = 'anon') then
     execute 'create role anon nologin';
   end if;
+  if not exists (select 1 from pg_roles where rolname = 'service_role') then
+    execute 'create role service_role nologin bypassrls';
+  end if;
 end;
 $$;
 
@@ -95,6 +98,9 @@ export default async function setup() {
     user: "postgres",
     password: "postgres",
     persistent: false,
+    // En Windows el locale del sistema puede crear el cluster en WIN1252 y las
+    // migraciones con UTF-8 (p. ej. 0043) fallan; se fuerza UTF-8/C.
+    initdbFlags: ["--encoding=UTF8", "--locale=C"],
     onLog: () => {},
     onError: (message) => {
       const text = String(message);
@@ -113,7 +119,13 @@ export default async function setup() {
 
   try {
     await client.query(AUTH_BOOTSTRAP);
-    const applied = await applyMigrations(client);
+    // El Postgres embebido de Windows no trae pg_cron: su migración solo
+    // programa el job (0044), no define lógica; se saltea solo si falta.
+    const { rows: cronRows } = await client.query<{ name: string }>(
+      "select name from pg_available_extensions where name = 'pg_cron'",
+    );
+    const skipFiles = cronRows.length === 0 ? ["0044_pg_cron.sql"] : [];
+    const applied = await applyMigrations(client, undefined, { skipFiles });
     console.log(`[db] migraciones aplicadas: ${applied.join(", ")}`);
   } finally {
     await client.end();

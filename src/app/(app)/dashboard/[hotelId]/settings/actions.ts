@@ -207,7 +207,7 @@ export async function saveHotelCheckinConfig(formData: FormData) {
   ok(hotelId, "Configuración de check-in guardada");
 }
 
-/** Guarda o quita la cuenta de Mercado Pago del hotel. */
+/** Guarda la cuenta de Mercado Pago del hotel (secretos cifrados en Vault vía RPC). */
 export async function savePaymentAccount(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");
   await requirePermission(hotelId, "settings", "manage");
@@ -219,58 +219,45 @@ export async function savePaymentAccount(formData: FormData) {
 
   const supabase = await createClient();
 
-  const { data: existing } = await supabase
-    .from("hotel_payment_accounts")
-    .select("hotel_id, webhook_secret")
-    .eq("hotel_id", hotelId)
-    .maybeSingle();
+  // Producción activa exige clave de webhook (también lo valida el RPC).
+  const { data: statusData } = await supabase.rpc("payment_account_status", {
+    p_hotel_id: hotelId,
+  });
+  const status = (Array.isArray(statusData) ? statusData[0] : statusData) as
+    | { has_webhook_secret?: boolean }
+    | undefined;
+  const hasWebhook =
+    webhookSecret !== "" || status?.has_webhook_secret === true;
 
-  if (token) {
-    const payload: Record<string, unknown> = {
-      hotel_id: hotelId,
-      provider: "mercadopago",
-      access_token: token,
-      sandbox,
-      enabled,
-    };
-    // Vacío = conservar la clave actual (nunca se muestra de nuevo).
-    if (webhookSecret) payload.webhook_secret = webhookSecret;
-
-    const { error } = await supabase
-      .from("hotel_payment_accounts")
-      .upsert(payload);
-    if (error) fail(hotelId, error.message);
-    ok(hotelId, "Cuenta de cobro guardada");
-    return;
+  if (enabled && !sandbox && !hasWebhook) {
+    fail(
+      hotelId,
+      "Para activar cobros en producción cargá primero la clave secreta del webhook.",
+    );
   }
 
-  // Sin token: si ya hay cuenta, solo se actualizan las flags (se conserva el token).
-  if (existing) {
-    const patch: Record<string, unknown> = { sandbox, enabled };
-    if (webhookSecret) patch.webhook_secret = webhookSecret;
+  // Vacío = conservar el valor actual (el RPC no registra los valores).
+  const { error } = await supabase.rpc("set_payment_account", {
+    p_hotel_id: hotelId,
+    p_access_token: token || null,
+    p_webhook_secret: webhookSecret || null,
+    p_sandbox: sandbox,
+    p_enabled: enabled,
+  });
 
-    const { error } = await supabase
-      .from("hotel_payment_accounts")
-      .update(patch)
-      .eq("hotel_id", hotelId);
-    if (error) fail(hotelId, error.message);
-    ok(hotelId, "Cobros actualizados");
-    return;
-  }
-
-  fail(hotelId, "Ingresá el token de acceso de Mercado Pago.");
+  if (error) fail(hotelId, error.message);
+  ok(hotelId, "Cuenta de cobro guardada");
 }
 
-/** Quita la cuenta de Mercado Pago del hotel. */
+/** Quita la cuenta de Mercado Pago del hotel (también borra los secretos de Vault). */
 export async function removePaymentAccount(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");
   await requirePermission(hotelId, "settings", "manage");
 
   const supabase = await createClient();
-  const { error } = await supabase
-    .from("hotel_payment_accounts")
-    .delete()
-    .eq("hotel_id", hotelId);
+  const { error } = await supabase.rpc("delete_payment_account", {
+    p_hotel_id: hotelId,
+  });
 
   if (error) fail(hotelId, error.message);
   ok(hotelId, "Cuenta de cobro quitada");

@@ -114,6 +114,22 @@ export function findLeakedWorkerVars(source: string): string[] {
   return [...leaked].sort();
 }
 
+/** Problemas de hardening cuando APP_ENV=production (vacío fuera de producción). */
+export function productionEnvProblems(
+  env: Record<string, string | undefined>,
+): string[] {
+  if ((env.APP_ENV ?? "").trim() !== "production") return [];
+
+  const problems: string[] = [];
+  if ((env.MFA_ENFORCEMENT_ENABLED ?? "").trim() !== "true") {
+    problems.push('MFA_ENFORCEMENT_ENABLED debe ser "true" en producción');
+  }
+  if (!(env.SENTRY_DSN ?? "").trim()) {
+    problems.push("SENTRY_DSN falta en producción");
+  }
+  return problems;
+}
+
 function main(): void {
   const checkOnly = process.argv.includes("--check");
   const target = WORKER_ENV_PATH;
@@ -127,10 +143,23 @@ function main(): void {
   const source = readFileSync(target, "utf8");
 
   if (checkOnly) {
+    if (existsSync(".env.local")) {
+      try {
+        process.loadEnvFile(".env.local");
+      } catch {
+        // Sin .env.local se usan solo las variables del entorno del proceso.
+      }
+    }
     const leaked = findLeakedWorkerVars(source);
+    const prodProblems = productionEnvProblems(process.env);
     if (leaked.length > 0) {
       console.error(`Secretos embebidos en el Worker: ${leaked.join(", ")}`);
       console.error("Ejecutá `tsx scripts/worker-env.ts` antes de desplegar.");
+    }
+    for (const problem of prodProblems) {
+      console.error(`Producción: ${problem}.`);
+    }
+    if (leaked.length > 0 || prodProblems.length > 0) {
       process.exitCode = 1;
       return;
     }

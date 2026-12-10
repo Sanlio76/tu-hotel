@@ -87,6 +87,24 @@ for (const check of checks) {
 const trustedIp = checkTrustedIpHeader();
 console.log(`${trustedIp.ok ? "✓" : "⚠"} ${trustedIp.message}`);
 
+// Hardening obligatorio solo en producción (no bloquea staging/local).
+if ((process.env.APP_ENV ?? "").trim() === "production") {
+  const mfaOk = (process.env.MFA_ENFORCEMENT_ENABLED ?? "").trim() === "true";
+  console.log(
+    `${mfaOk ? "✓" : "✗"} MFA_ENFORCEMENT_ENABLED: ${mfaOk ? "OK" : 'debe ser "true" en producción'}`,
+  );
+  if (!mfaOk) failed += 1;
+
+  const dsn = (process.env.SENTRY_DSN ?? "").trim();
+  const sentryOk = dsn.startsWith("https://") && dsn.includes("@");
+  console.log(
+    `${sentryOk ? "✓" : "✗"} SENTRY_DSN: ${sentryOk ? "OK" : "falta o tiene formato inválido en producción"}`,
+  );
+  if (!sentryOk) failed += 1;
+} else {
+  console.log("✓ Chequeos de producción: omitidos (APP_ENV no es production)");
+}
+
 if (failed > 0) {
   console.error(`\n${failed} valor(es) por corregir. No se muestran los valores.`);
   process.exit(1);

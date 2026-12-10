@@ -161,13 +161,15 @@ describe("solicitud de reserva web (anónimo)", () => {
     expect(code).toBe("23P01");
   });
 
-  it("limita la frecuencia por email", async () => {
+  it("permite repetir el email (el antiabuso es por IP, D-108)", async () => {
     await webBooking({ email: "frecuencia@demo.local", checkIn: "2027-08-20", checkOut: "2027-08-22" });
 
-    const code = await expectSqlError(() =>
-      webBooking({ email: "frecuencia@demo.local", checkIn: "2027-08-20", checkOut: "2027-08-22" }),
-    );
-    expect(code).toBe("23514");
+    const id = await webBooking({
+      email: "frecuencia@demo.local",
+      checkIn: "2027-08-24",
+      checkOut: "2027-08-26",
+    });
+    expect(id).toBeTruthy();
   });
 
   it("guarda la IP de la solicitud", async () => {
@@ -241,6 +243,8 @@ describe("solicitud de reserva web (anónimo)", () => {
         ),
       ),
     );
-    expect(code).toBe("42883");
+    // Sin firma con p_ip: la llamada no resuelve (42883) o el valor no castea
+    // al entero esperado (22P02 según versión de Postgres). Nunca acepta la IP.
+    expect(["42883", "22P02"]).toContain(code);
   });
 });

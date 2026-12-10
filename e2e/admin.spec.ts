@@ -1,0 +1,89 @@
+import { existsSync } from "node:fs";
+
+import { expect, test } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
+
+import { PLATFORM_ADMIN, login } from "./helpers";
+
+if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+
+function serviceClient() {
+  return createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    { auth: { persistSession: false } },
+  );
+}
+
+test.describe("/admin (admin global)", () => {
+  test("crea un usuario, le cambia el rol y le desactiva el acceso", async ({
+    page,
+  }) => {
+    test.skip(
+      !PLATFORM_ADMIN.password,
+      "Definí E2E_PLATFORM_ADMIN_PASSWORD o E2E_HOTEL_ADMIN_PASSWORD para probar /admin.",
+    );
+
+    const admin = serviceClient();
+    const { data: hotel } = await admin
+      .from("hotels")
+      .select("id")
+      .eq("slug", "demo-giraldilla")
+      .single();
+    expect(hotel).toBeTruthy();
+
+    const email = `e2e-admin-${Date.now()}@lagiraldilla.local`;
+    let createdUserId: string | null = null;
+
+    try {
+      const { enrolledMfa } = await login(
+        page,
+        PLATFORM_ADMIN.email,
+        PLATFORM_ADMIN.password,
+      );
+      expect(enrolledMfa).toBe(false);
+
+      await page.goto("/admin");
+      await expect(
+        page.getByRole("heading", { name: "Administración global" }),
+      ).toBeVisible();
+
+      // Alta de usuario con rol recepción en el hotel demo.
+      await page.getByPlaceholder("Nombre y apellido").fill("E2E Admin User");
+      await page.getByPlaceholder("usuario@hotel.com").fill(email);
+      await page
+        .locator('select[name="hotelRole"]')
+        .selectOption(`${hotel!.id}:reception`);
+      const createForm = page.locator('form:has(select[name="hotelRole"])');
+      await createForm.locator('input[name="password"]').fill("E2eTestPass123!");
+      await createForm.locator('input[name="passwordConfirm"]').fill("E2eTestPass123!");
+      await page.getByRole("button", { name: "Crear usuario" }).click();
+
+      await expect(page.getByText(email).first()).toBeVisible();
+
+      const card = page.locator("li", { hasText: email }).first();
+      await expect(card.getByText("Acceso activo")).toBeVisible();
+
+      // Cambio de rol: recepción -> housekeeping.
+      await card.locator('select[name="roleCode"]').selectOption("housekeeping");
+      await card.getByRole("button", { name: "Guardar rol" }).click();
+      await expect(page.getByText("Rol actualizado")).toBeVisible();
+
+      // Desactivación del acceso.
+      await card.getByRole("button", { name: "Desactivar acceso" }).click();
+      await expect(page.getByText("Acceso desactivado").first()).toBeVisible();
+      await expect(card.getByText("Acceso desactivado")).toBeVisible();
+    } finally {
+      const { data: users } = await admin.auth.admin.listUsers({
+        page: 1,
+        perPage: 1000,
+      });
+      const created = users.users.find((u) => u.email === email);
+      createdUserId = created?.id ?? null;
+      if (createdUserId) {
+        await admin.from("memberships").delete().eq("user_id", createdUserId);
+        await admin.auth.admin.deleteUser(createdUserId);
+      }
+    }
+  });
+});

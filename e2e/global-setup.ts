@@ -104,6 +104,48 @@ export default async function globalSetup() {
     }
   }
 
+  // Cuenta platform admin exclusiva de la suite E2E (staging): se crea o se
+  // asegura con la password del entorno para poder probar /admin.
+  const platformEmail =
+    process.env.E2E_PLATFORM_ADMIN_EMAIL ?? "e2e-platform@lagiraldilla.local";
+  const platformPassword =
+    process.env.E2E_PLATFORM_ADMIN_PASSWORD ??
+    process.env.E2E_HOTEL_ADMIN_PASSWORD ??
+    "";
+  let platformUser = users?.users.find((user) => user.email === platformEmail);
+  if (!platformUser) {
+    if (!platformPassword) {
+      fail("definí E2E_PLATFORM_ADMIN_PASSWORD o E2E_HOTEL_ADMIN_PASSWORD para la cuenta E2E de /admin.");
+    }
+    const { data: created, error: createError } =
+      await admin.auth.admin.createUser({
+        email: platformEmail,
+        password: platformPassword,
+        email_confirm: true,
+        user_metadata: { full_name: "E2E Platform Admin" },
+      });
+    if (createError || !created.user) {
+      fail(`no se pudo crear la cuenta E2E de plataforma: ${createError?.message}`);
+    }
+    platformUser = created.user;
+  } else if (platformPassword) {
+    const { error: pwError } = await admin.auth.admin.updateUserById(
+      platformUser.id,
+      { password: platformPassword },
+    );
+    if (pwError) {
+      fail(`no se pudo ajustar la password de la cuenta E2E de plataforma: ${pwError.message}`);
+    }
+  }
+  const { error: profileError } = await admin.from("profiles").upsert({
+    id: platformUser.id,
+    full_name: "E2E Platform Admin",
+    is_platform_admin: true,
+  });
+  if (profileError) {
+    fail(`no se pudo marcar platform admin la cuenta E2E: ${profileError.message}`);
+  }
+
   const { data: guests, error: guestsError } = await admin
     .from("guests")
     .select("id")

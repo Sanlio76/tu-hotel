@@ -39,6 +39,19 @@ export const DEMO = {
   content: optionalCredential("E2E_CONTENT_EMAIL", "E2E_CONTENT_PASSWORD"),
 };
 
+/**
+ * Cuenta platform admin de la suite E2E: la crea/asegura el global-setup
+ * (staging). Password por entorno o, por defecto, la de la dueña demo.
+ */
+export const PLATFORM_ADMIN: DemoCredential = {
+  email:
+    process.env.E2E_PLATFORM_ADMIN_EMAIL ?? "e2e-platform@lagiraldilla.local",
+  password:
+    process.env.E2E_PLATFORM_ADMIN_PASSWORD ??
+    process.env.E2E_HOTEL_ADMIN_PASSWORD ??
+    "",
+};
+
 function base32Decode(value: string): Buffer {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
   const clean = value.replace(/=+$/, "").toUpperCase();
@@ -95,6 +108,7 @@ export async function login(
   await page.getByRole("button", { name: "Entrar" }).click();
   await page.waitForURL(
     (url) =>
+      url.pathname === "/dashboard" ||
       url.pathname.startsWith("/dashboard/") ||
       url.pathname.startsWith("/account/security") ||
       url.pathname === "/mfa",

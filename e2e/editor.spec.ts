@@ -129,7 +129,7 @@ test.describe("editor del sitio", () => {
 
     const { box } = await canvasBox(page);
     await page.getByRole("button", { name: "T Texto" }).click();
-    await page.mouse.click(box.x + 40, box.y + 380);
+    await page.mouse.click(box.x + 40, box.y + 300);
 
     const inlineEditor = page.getByTestId("canvas-area").locator("textarea");
     await expect(inlineEditor).toBeVisible();

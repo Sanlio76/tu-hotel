@@ -55,17 +55,43 @@ export async function POST(request: NextRequest) {
 
   const { data: account } = await admin
     .from("hotel_payment_accounts")
-    .select("access_token, webhook_secret")
+    .select("sandbox")
     .eq("hotel_id", booking.hotel_id)
     .maybeSingle();
 
-  if (!account?.access_token) {
+  // Token y clave viven cifrados en Vault: solo service_role los descifra.
+  const { data: secretsData, error: secretsError } = await admin.rpc(
+    "payment_account_secrets",
+    { p_hotel_id: booking.hotel_id },
+  );
+  if (secretsError) {
+    console.error("No se pudieron leer los secretos de cobro:", secretsError.message);
+  }
+  const secrets = (Array.isArray(secretsData)
+    ? secretsData[0]
+    : secretsData) as
+    | { access_token?: string | null; webhook_secret?: string | null }
+    | undefined;
+  const accessToken = secrets?.access_token ?? null;
+  const webhookSecret = secrets?.webhook_secret ?? null;
+
+  if (!account || !accessToken) {
     return NextResponse.json({ ok: false, error: "sin cuenta de cobro" }, { status: 500 });
   }
 
-  if (account.webhook_secret) {
+  const isSandbox = Boolean(account.sandbox);
+
+  // Fuera de sandbox la firma es obligatoria: sin clave no se confirma nada.
+  if (!isSandbox && !webhookSecret) {
+    console.error(
+      "Webhook de Mercado Pago en producción sin clave secreta configurada; se rechaza.",
+    );
+    return NextResponse.json({ ok: false, error: "firma no configurada" }, { status: 401 });
+  }
+
+  if (webhookSecret) {
     const valid = await verifyWebhookSignature({
-      secret: account.webhook_secret,
+      secret: webhookSecret,
       xSignature: request.headers.get("x-signature"),
       xRequestId: request.headers.get("x-request-id"),
       dataId: paymentId,
@@ -74,10 +100,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: false, error: "firma inválida" }, { status: 401 });
     }
   } else {
-    // Sin clave configurada no se puede verificar la firma; igual se valida el
-    // pago contra la API. Se avisa para que el hotel cargue la clave.
+    // Sandbox sin clave: se valida igual el pago contra la API (aviso en log).
     console.warn(
-      "Webhook de Mercado Pago sin clave secreta configurada; se valida solo contra la API.",
+      "Webhook de Mercado Pago sandbox sin clave secreta; se valida solo contra la API.",
     );
   }
 
@@ -88,7 +113,7 @@ export async function POST(request: NextRequest) {
   };
   try {
     const res = await fetch(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
-      headers: { Authorization: `Bearer ${account.access_token}` },
+      headers: { Authorization: `Bearer ${accessToken}` },
     });
     if (!res.ok) throw new Error(`Mercado Pago ${res.status}`);
     payment = (await res.json()) as typeof payment;
