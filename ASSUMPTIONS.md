@@ -26,6 +26,7 @@ No son políticas aprobadas. Todos deben poder cambiarse por configuración, sin
 | A-19 | Lienzo en pantallas chicas | Por debajo de 640 px se reacomoda en una columna, orden por `y`, fuente mínima 13 px, formas proporcionales (D-086) | Sitio público | Ajustar el umbral, el orden (p. ej. orden manual) o el mínimo de fuente por configuración; no cambia el lienzo de escritorio |
 | A-20 | Tarifa mensual del servicio | Entero en centavos, moneda ARS, en `hotels.settings`; el hotel la define (D-069/D-071/D-088) | Configuración | Cambiar la moneda o sumar facturación exige una tarea aprobada; no habilita cobros |
 | A-21 | Hosting Cloudflare | Workers vía `@opennextjs/cloudflare`; PDF desactivado (`REPORT_PDF_ENABLED=false`), solo CSV (D-090) | Despliegue | Si se vuelve a un host Node (Netlify/Vercel) el PDF se reactiva sin cambios; el PDF en Workers queda para un servicio aparte |
+| A-22 | Precio por persona y ocupación | Base cubre 1 persona; persona extra = precio de la noche si `extra_guest_cents = 0`, o el valor que cargue el hotel (D-108). Cantidad limitada por `max_occupancy`; vacío = 20 | Reserva web / Tarifas | Cambia la regla de precio o el tope de personas; falta la UI del panel para editar `extra_guest_cents` y la foto por habitación |
 
 ## Preguntas que pueden esperar (se cierran sobre la demo)
 

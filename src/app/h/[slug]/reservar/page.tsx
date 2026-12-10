@@ -192,7 +192,9 @@ export default async function ReservarPage({
                     {nights > 0 && (
                       <p className="mt-2 border-t border-stone-100 pt-2 text-sm">
                         {nights} {nights === 1 ? t.noche : t.noches} ·{" "}
-                        <span className="font-semibold">{pesos(total)}</span>
+                        <span className="font-semibold">
+                          {t.desde} {pesos(total)}
+                        </span>
                       </p>
                     )}
                     {free > 0 ? (

@@ -37,6 +37,7 @@ const es = {
   tusDatos: "¿Quién reserva?",
   cuantasPersonas: "¿Cuántas personas?",
   total: "Total",
+  desde: "Desde",
   porPersonaExtra: "Persona extra:",
   reservarConSena: "¿Preferís reservar con una seña? Contactanos por WhatsApp o email.",
 } as const;
@@ -78,6 +79,7 @@ const en: Record<keyof typeof es, string> = {
   tusDatos: "Who's booking?",
   cuantasPersonas: "How many people?",
   total: "Total",
+  desde: "From",
   porPersonaExtra: "Extra guest:",
   reservarConSena: "Prefer to book with a deposit? Contact us via WhatsApp or email.",
 } as const;

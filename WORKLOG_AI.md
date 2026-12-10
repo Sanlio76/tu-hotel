@@ -3545,3 +3545,35 @@ dominio real configurado por DNS (compra + zona Cloudflare).
 
 **Pendiente:** comprar/decidir el dominio raíz `.site`, configurar la zona Cloudflare + ruta comodín, y
 verificar un subdominio en vivo (D-055).
+
+---
+
+## 2026-12-09 — Reserva web: página dedicada con ocupación y precio por persona (8.49)
+
+**Pedido del responsable:** la reserva debe ser una **página aparte**, simple e intuitiva, con fotos,
+disponibilidad, cantidad de noches y total; que el formulario pregunte **cuántas personas** (el precio
+cambia); que "Enviar solicitud" no quede bloqueado por el antiabuso; y opciones de pago (online o señar
+por WhatsApp/email).
+
+**Hecho comprobado:**
+
+- **Página `/h/{slug}/reservar`** con tres pasos: fechas (y noches), tarjetas de habitación (foto
+  ficticia `picsum`, unidades libres, precio por noche y total "desde") y formulario **"¿Quién reserva?"**
+  con cantidad de personas y **total en vivo** (componente cliente `reservation-form.tsx`).
+- **Migración `0050_web_booking_occupancy.sql`**: quita el límite de una solicitud por email (queda el
+  límite por IP de 5/hora), agrega `room_categories.extra_guest_cents` y el parámetro `p_adults` a
+  `create_web_booking`.
+- **Migración `0051_web_booking_price_rule.sql` (D-108)**: si `extra_guest_cents = 0`, cada persona
+  extra paga **lo mismo que la noche**; si tiene valor, se usa ese valor (política del hotel, ej. niños).
+- **Confirmación** con número de reserva, botón **"Pagar online"** y **"¿Preferís reservar con una
+  seña?"** con WhatsApp/email del hotel.
+- **Verificado en staging**: 3 personas, 2 noches, base $90.000 → total **$540.000** (regla 0 = igual a
+  la noche); con extra $5.000 → **$200.000**; el mismo email ya no bloquea. `typecheck`, `lint` OK y
+  **172 pruebas unitarias** OK. Desplegado en Workers (Version ID `c73b4f26-…`).
+
+**Supuesto:** `max_occupancy` de la categoría limita la cantidad de personas del formulario; si viene
+vacío se usa 20.
+
+**Pendiente:** UI en el panel para editar `extra_guest_cents` y la foto por habitación; prueba E2E del
+pago con Mercado Pago sandbox; verificación de firma del webhook antes de producción.
+

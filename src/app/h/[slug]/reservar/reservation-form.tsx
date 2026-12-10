@@ -35,8 +35,12 @@ export function ReservationForm({
   t: Record<string, string>;
 }) {
   const [adults, setAdults] = useState(1);
-  const perNight = category.base_price_cents + category.extra_guest_cents * Math.max(0, adults - 1);
+  // 0 = la persona extra paga lo mismo que la noche; si hay valor, se usa ese.
+  const extraPrice =
+    category.extra_guest_cents > 0 ? category.extra_guest_cents : category.base_price_cents;
+  const perNight = category.base_price_cents + extraPrice * Math.max(0, adults - 1);
   const total = perNight * nights;
+  const maxPeople = Math.max(1, category.max_occupancy || 20);
 
   return (
     <form action={submitWebBooking} className="mt-4 space-y-3">
@@ -75,9 +79,11 @@ export function ReservationForm({
           type="number"
           name="adults"
           min={1}
-          max={category.max_occupancy || 20}
+          max={maxPeople}
           value={adults}
-          onChange={(e) => setAdults(Math.max(1, Number(e.target.value) || 1))}
+          onChange={(e) =>
+            setAdults(Math.min(maxPeople, Math.max(1, Number(e.target.value) || 1)))
+          }
           className="w-16 rounded-lg border border-stone-300 px-2 py-1 text-center text-sm outline-none focus:border-stone-900"
         />
       </label>
@@ -86,9 +92,9 @@ export function ReservationForm({
         <span className="text-sm text-stone-600">{t.total}</span>
         <span className="text-lg font-semibold">{formatPesos(total)}</span>
       </div>
-      {category.extra_guest_cents > 0 && (
+      {maxPeople > 1 && (
         <p className="text-xs text-stone-500">
-          {t.porPersonaExtra} {formatPesos(category.extra_guest_cents)} / {t.noche}
+          {t.porPersonaExtra} {formatPesos(extraPrice)} / {t.noche}
         </p>
       )}
 
