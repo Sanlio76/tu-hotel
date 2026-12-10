@@ -6,6 +6,7 @@ import { siteRootDomain } from "@/lib/site-domain";
 import { createClient } from "@/lib/supabase/server";
 import {
   removeDomain,
+  removePaymentAccount,
   requestSubdomain,
   saveCategoryRules,
   saveHotelBilling,
@@ -361,12 +362,12 @@ export default async function SettingsPage({
               name="mpAccessToken"
               autoComplete="off"
               disabled={!canManage}
-              placeholder={paymentAccount ? "•••••• (dejá vacío para quitarlo)" : "APP_USR-…"}
+              placeholder={paymentAccount ? "•••••• (dejá vacío para conservarlo)" : "APP_USR-… o TEST-…"}
               className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
             />
             <span className="mt-1 block text-xs text-stone-500">
               El token se guarda cifrado en tránsito y nunca se muestra de nuevo. Dejalo vacío para
-              quitar la cuenta.
+              conservar el actual.
             </span>
           </label>
 
@@ -382,12 +383,23 @@ export default async function SettingsPage({
           </div>
 
           {canManage && (
-            <button
-              type="submit"
-              className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
-            >
-              Guardar cobros
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="submit"
+                className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+              >
+                Guardar cobros
+              </button>
+              {paymentAccount && (
+                <button
+                  type="submit"
+                  formAction={removePaymentAccount}
+                  className="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 transition-colors hover:bg-red-50"
+                >
+                  Quitar cuenta
+                </button>
+              )}
+            </div>
           )}
         </form>
       </section>

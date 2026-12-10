@@ -199,24 +199,50 @@ export async function savePaymentAccount(formData: FormData) {
 
   const supabase = await createClient();
 
-  if (!token) {
-    const { error } = await supabase
-      .from("hotel_payment_accounts")
-      .delete()
-      .eq("hotel_id", hotelId);
+  if (token) {
+    const { error } = await supabase.from("hotel_payment_accounts").upsert({
+      hotel_id: hotelId,
+      provider: "mercadopago",
+      access_token: token,
+      sandbox,
+      enabled,
+    });
     if (error) fail(hotelId, error.message);
-    ok(hotelId, "Cuenta de cobro quitada");
+    ok(hotelId, "Cuenta de cobro guardada");
     return;
   }
 
-  const { error } = await supabase.from("hotel_payment_accounts").upsert({
-    hotel_id: hotelId,
-    provider: "mercadopago",
-    access_token: token,
-    sandbox,
-    enabled,
-  });
+  // Sin token: si ya hay cuenta, solo se actualizan las flags (se conserva el token).
+  const { data: existing } = await supabase
+    .from("hotel_payment_accounts")
+    .select("hotel_id")
+    .eq("hotel_id", hotelId)
+    .maybeSingle();
+
+  if (existing) {
+    const { error } = await supabase
+      .from("hotel_payment_accounts")
+      .update({ sandbox, enabled })
+      .eq("hotel_id", hotelId);
+    if (error) fail(hotelId, error.message);
+    ok(hotelId, "Cobros actualizados");
+    return;
+  }
+
+  fail(hotelId, "Ingresá el token de acceso de Mercado Pago.");
+}
+
+/** Quita la cuenta de Mercado Pago del hotel. */
+export async function removePaymentAccount(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "settings", "manage");
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("hotel_payment_accounts")
+    .delete()
+    .eq("hotel_id", hotelId);
 
   if (error) fail(hotelId, error.message);
-  ok(hotelId, "Cuenta de cobro guardada");
+  ok(hotelId, "Cuenta de cobro quitada");
 }
