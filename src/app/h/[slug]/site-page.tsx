@@ -25,9 +25,10 @@ export async function renderSitePage(
     checkout?: string;
     error?: string;
     ok?: string;
+    code?: string;
   }>,
 ) {
-  const { checkin, checkout, error, ok } = await searchParams;
+  const { checkin, checkout, error, ok, code } = await searchParams;
 
   const cookieStore = await cookies();
   const lang: Lang = parseLang(cookieStore.get("lang")?.value);
@@ -72,6 +73,7 @@ export async function renderSitePage(
       activeSlug={page.slug}
       basePath={basePath}
       contact={hotel.contact}
+      code={code}
     />
   );
 }

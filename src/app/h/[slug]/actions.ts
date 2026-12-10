@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { getClientIp } from "@/lib/client-ip";
@@ -9,8 +10,10 @@ import {
   trustedIpSignatureHeaderName,
 } from "@/lib/client-ip-address";
 import { sendEmail } from "@/lib/email";
-import { createAnonClient } from "@/lib/supabase/anon";
+import { createPaymentPreference } from "@/lib/payments";
 import { isValidSlug } from "@/lib/slug";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createAnonClient } from "@/lib/supabase/anon";
 import { contactEmailFromCanvas } from "@/lib/website-contact";
 
 export async function submitWebBooking(formData: FormData) {
@@ -108,11 +111,76 @@ export async function submitWebBooking(formData: FormData) {
     // Un fallo del email no debe romper la creación de la reserva.
   }
 
-  redirect(
-    `/h/${slug}?ok=${encodeURIComponent(
-      code
-        ? `Solicitud recibida. Tu número de reserva es ${code}. Te contactaremos para confirmar.`
-        : "Solicitud recibida. Te contactaremos para confirmar.",
-    )}`,
-  );
+  const query = new URLSearchParams({ ok: "Solicitud recibida." });
+  if (code) query.set("code", code);
+  redirect(`/h/${slug}?${query.toString()}`);
+}
+
+/** Inicia el pago online de una reserva pendiente (Mercado Pago del hotel). */
+export async function initiateWebPayment(formData: FormData) {
+  const slug = String(formData.get("slug") ?? "");
+  const code = String(formData.get("code") ?? "").trim();
+
+  if (!isValidSlug(slug) || !code) {
+    redirect(`/?error=${encodeURIComponent("Solicitud inválida.")}`);
+  }
+
+  // Kill switch global: sin esto, los cobros no se activan ni con token.
+  if (process.env.PAYMENTS_ENABLED !== "true") {
+    redirect(
+      `/h/${slug}?error=${encodeURIComponent("Los pagos online no están disponibles todavía.")}`,
+    );
+  }
+
+  const admin = createAdminClient();
+
+  const { data: booking } = await admin
+    .from("bookings")
+    .select("id, hotel_id, total_cents, status")
+    .eq("code", code)
+    .maybeSingle();
+
+  if (!booking) {
+    redirect(`/h/${slug}?error=${encodeURIComponent("No encontramos esa reserva.")}`);
+  }
+  if (booking.status !== "pending") {
+    redirect(`/h/${slug}?error=${encodeURIComponent("Esa reserva ya no está pendiente de pago.")}`);
+  }
+
+  const { data: account } = await admin
+    .from("hotel_payment_accounts")
+    .select("access_token")
+    .eq("hotel_id", booking.hotel_id)
+    .eq("enabled", true)
+    .maybeSingle();
+
+  if (!account?.access_token) {
+    redirect(
+      `/h/${slug}?error=${encodeURIComponent("Este hotel no tiene cobros online habilitados.")}`,
+    );
+  }
+
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
+  const origin = host ? `https://${host}` : "";
+  const back = (params: string) => `${origin}/h/${slug}?${params}`;
+
+  try {
+    const result = await createPaymentPreference(
+      {
+        amountCents: booking.total_cents,
+        description: `Reserva ${code}`,
+        externalReference: code,
+        successUrl: back(`ok=${encodeURIComponent("Pago recibido")}`),
+        pendingUrl: back(`ok=${encodeURIComponent("Pago pendiente")}`),
+        failureUrl: back(`error=${encodeURIComponent("Pago rechazado")}`),
+      },
+      account.access_token,
+    );
+    redirect(result.initPoint);
+  } catch {
+    redirect(
+      `/h/${slug}?error=${encodeURIComponent("No se pudo iniciar el pago. Intentalo de nuevo.")}`,
+    );
+  }
 }

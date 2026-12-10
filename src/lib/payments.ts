@@ -10,38 +10,23 @@ type CreatePreferenceInput = {
   failureUrl?: string;
 };
 
-type CreatePreferenceResult =
-  | { simulated: true }
-  | { simulated: false; id: string; initPoint: string };
-
 /**
- * Crea una preferencia de pago en Mercado Pago (Checkout Pro).
- *
- * Mientras no haya `MERCADO_PAGO_ACCESS_TOKEN` y `PAYMENTS_ENABLED=true`, **simula**
- * (no contacta a Mercado Pago). La integración real requiere autorización y
- * credenciales (sandbox primero).
+ * Crea una preferencia de pago en Mercado Pago (Checkout Pro) con el token de
+ * acceso del hotel. El entorno (sandbox/producción) lo determina el propio
+ * token, no un parámetro.
  */
 export async function createPaymentPreference(
   input: CreatePreferenceInput,
-): Promise<CreatePreferenceResult> {
-  const token = process.env.MERCADO_PAGO_ACCESS_TOKEN;
-  const enabled = process.env.PAYMENTS_ENABLED === "true";
-
+  accessToken: string,
+): Promise<{ id: string; initPoint: string }> {
   const unitPrice = Number((input.amountCents / 100).toFixed(2));
-
-  if (!token || !enabled) {
-    console.log(
-      `[pago simulado] ${input.description} · ${unitPrice} ARS · ref ${input.externalReference}`,
-    );
-    return { simulated: true };
-  }
 
   const response = await fetch(
     "https://api.mercadopago.com/checkout/preferences",
     {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${token}`,
+        Authorization: `Bearer ${accessToken}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
@@ -71,5 +56,5 @@ export async function createPaymentPreference(
   }
 
   const data = (await response.json()) as { id: string; init_point: string };
-  return { simulated: false, id: data.id, initPoint: data.init_point };
+  return { id: data.id, initPoint: data.init_point };
 }

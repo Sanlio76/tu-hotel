@@ -30,6 +30,7 @@ const es = {
   contactanos: "¿Preferís contactarnos?",
   porWhatsApp: "WhatsApp",
   porEmail: "Email",
+  numeroReserva: "Número de reserva",
 } as const;
 
 const en: Record<keyof typeof es, string> = {
@@ -62,6 +63,7 @@ const en: Record<keyof typeof es, string> = {
   contactanos: "Prefer to contact us?",
   porWhatsApp: "WhatsApp",
   porEmail: "Email",
+  numeroReserva: "Reservation number",
 } as const;
 
 export const T = { es, en } as const;

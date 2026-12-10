@@ -10,6 +10,7 @@ export default async function HotelHomePage({
     checkout?: string;
     error?: string;
     ok?: string;
+    code?: string;
   }>;
 }) {
   const { slug } = await params;

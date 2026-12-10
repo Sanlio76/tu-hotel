@@ -7,7 +7,7 @@ import {
   type PublicCategory,
 } from "@/lib/website";
 
-import { submitWebBooking } from "./actions";
+import { initiateWebPayment, submitWebBooking } from "./actions";
 
 function todayISO(): string {
   return new Date().toISOString().slice(0, 10);
@@ -40,6 +40,8 @@ type SiteCanvasProps = {
     phone?: string | null;
     whatsapp?: string | null;
   };
+  /** Código de la reserva recién creada (para ofrecer "pagar online"). */
+  code?: string;
 };
 
 export function SiteCanvas(props: SiteCanvasProps) {
@@ -60,7 +62,7 @@ export function SiteCanvas(props: SiteCanvasProps) {
 }
 
 function Rooms(props: SiteCanvasProps) {
-  const { categories, availabilityByCategory, checkin, checkout, error, ok, hotelId, slug, lang, contact } =
+  const { categories, availabilityByCategory, checkin, checkout, error, ok, hotelId, slug, lang, contact, code } =
     props;
   const t = T[lang];
 
@@ -78,6 +80,24 @@ function Rooms(props: SiteCanvasProps) {
           {ok}
         </p>
       ) : null}
+
+      {code && (
+        <div className="mt-3 rounded-lg border border-emerald-300 bg-emerald-50 p-3">
+          <p className="text-sm font-semibold">
+            {t.numeroReserva}: <span className="font-mono">{code}</span>
+          </p>
+          <form action={initiateWebPayment} className="mt-2">
+            <input type="hidden" name="slug" value={slug} />
+            <input type="hidden" name="code" value={code} />
+            <button
+              type="submit"
+              className="rounded-lg bg-[var(--site-accent)] px-3 py-1.5 text-xs font-semibold text-[var(--site-text)] transition-transform hover:-translate-y-0.5"
+            >
+              {t.pagarOnline}
+            </button>
+          </form>
+        </div>
+      )}
 
       <form method="get" action={`/h/${slug}`} className="mt-3 flex flex-wrap items-end gap-2">
         <label className="text-xs text-stone-600">
