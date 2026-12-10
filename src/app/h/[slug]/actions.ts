@@ -9,12 +9,16 @@ import {
   trustedIpRequired,
   trustedIpSignatureHeaderName,
 } from "@/lib/client-ip-address";
+import { expectedGuests, parseGuestFields } from "@/lib/checkin";
 import { sendEmail } from "@/lib/email";
 import { createPaymentPreference } from "@/lib/payments";
 import { isValidSlug } from "@/lib/slug";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createAnonClient } from "@/lib/supabase/anon";
 import { contactEmailFromCanvas } from "@/lib/website-contact";
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function submitWebBooking(formData: FormData) {
   const slug = String(formData.get("slug") ?? "");
@@ -115,7 +119,72 @@ export async function submitWebBooking(formData: FormData) {
 
   const query = new URLSearchParams({ ok: "Solicitud recibida." });
   if (code) query.set("code", code);
+
+  // Token del pase de check-in (no es el código secuencial de la reserva).
+  if (bookingId) {
+    const { data: created } = await createAdminClient()
+      .from("bookings")
+      .select("checkin_token")
+      .eq("id", bookingId)
+      .maybeSingle();
+    if (typeof created?.checkin_token === "string") {
+      query.set("t", created.checkin_token);
+    }
+  }
+
   redirect(`/h/${slug}/reservar?${query.toString()}`);
+}
+
+/** Guarda los datos de los huéspedes desde el pase público de check-in. */
+export async function submitWebCheckin(formData: FormData) {
+  const slug = String(formData.get("slug") ?? "");
+  const token = String(formData.get("token") ?? "").trim();
+
+  if (!isValidSlug(slug) || !UUID_RE.test(token)) {
+    redirect(`/?error=${encodeURIComponent("Solicitud inválida.")}`);
+  }
+
+  const back = (params: string) => `/h/${slug}/checkin/${token}?${params}`;
+
+  const admin = createAdminClient();
+  const { data: booking } = await admin
+    .from("bookings")
+    .select("adults, children, status, hotel_id")
+    .eq("checkin_token", token)
+    .maybeSingle();
+
+  if (!booking) {
+    redirect(`/h/${slug}/reservar?error=${encodeURIComponent("No encontramos esa reserva.")}`);
+  }
+
+  if (!["pending", "confirmed", "checked_in"].includes(booking.status)) {
+    redirect(
+      back(`error=${encodeURIComponent("Esa reserva ya no admite cambios. Contactá al hotel.")}`),
+    );
+  }
+
+  const count = expectedGuests(booking.adults, booking.children);
+  const guests = parseGuestFields((name) => String(formData.get(name) ?? ""), count);
+
+  if (guests.some((guest) => guest.fullName.length < 2)) {
+    redirect(back(`error=${encodeURIComponent("Completá el nombre de todas las personas.")}`));
+  }
+
+  const supabase = createAnonClient();
+  const { error } = await supabase.rpc("submit_web_checkin", {
+    p_token: token,
+    p_guests: guests.map((guest) => ({
+      full_name: guest.fullName,
+      document_type: guest.documentType,
+      document_number: guest.documentNumber,
+    })),
+  });
+
+  if (error) {
+    redirect(back(`error=${encodeURIComponent(error.message)}`));
+  }
+
+  redirect(back("ok=1"));
 }
 
 /** Inicia el pago online de una reserva pendiente (Mercado Pago del hotel). */
@@ -138,7 +207,7 @@ export async function initiateWebPayment(formData: FormData) {
 
   const { data: booking } = await admin
     .from("bookings")
-    .select("id, hotel_id, total_cents, status")
+    .select("id, hotel_id, total_cents, status, checkin_token")
     .eq("code", code)
     .maybeSingle();
 
@@ -171,6 +240,12 @@ export async function initiateWebPayment(formData: FormData) {
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
   const origin = host ? `https://${host}` : "";
   const back = (params: string) => `${origin}/h/${slug}/reservar?${params}`;
+  // Después de pagar, el huésped cae directo en el formulario de check-in.
+  const checkinUrl = booking.checkin_token
+    ? `${origin}/h/${slug}/checkin/${booking.checkin_token}`
+    : null;
+  const afterPayment = (pago: string) =>
+    checkinUrl ? `${checkinUrl}?pago=${pago}` : back(`ok=${encodeURIComponent("Pago recibido")}`);
 
   let initPoint: string;
 
@@ -180,8 +255,8 @@ export async function initiateWebPayment(formData: FormData) {
         amountCents: booking.total_cents,
         description: `Reserva ${code}`,
         externalReference: code,
-        successUrl: back(`ok=${encodeURIComponent("Pago recibido")}`),
-        pendingUrl: back(`ok=${encodeURIComponent("Pago pendiente")}`),
+        successUrl: afterPayment("ok"),
+        pendingUrl: afterPayment("pendiente"),
         failureUrl: back(`error=${encodeURIComponent("Pago rechazado")}`),
         notificationUrl: `${origin}/api/payments/webhook?code=${encodeURIComponent(code)}`,
       },

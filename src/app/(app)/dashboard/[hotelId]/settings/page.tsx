@@ -10,6 +10,7 @@ import {
   requestSubdomain,
   saveCategoryRules,
   saveHotelBilling,
+  saveHotelCheckinConfig,
   saveHotelContact,
   saveHotelRules,
   savePaymentAccount,
@@ -32,6 +33,8 @@ type HotelSettings = {
   checkin_days?: number[] | null;
   checkout_days?: number[] | null;
   monthly_fee_cents?: number | null;
+  checkin_document_required?: boolean | null;
+  checkin_document_label?: string | null;
 };
 
 type CategoryRules = {
@@ -123,6 +126,8 @@ export default async function SettingsPage({
   const monthlyFeeCents = settings.monthly_fee_cents ?? null;
   const monthlyFee =
     monthlyFeeCents === null ? "" : (monthlyFeeCents / 100).toFixed(2);
+  const checkinDocRequired = settings.checkin_document_required ?? false;
+  const checkinDocLabel = settings.checkin_document_label ?? "DNI";
 
   const { data: categoriesData } = await supabase
     .from("room_categories")
@@ -268,6 +273,51 @@ export default async function SettingsPage({
               className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
             >
               Guardar tarifa
+            </button>
+          )}
+        </form>
+      </section>
+
+      <section className="rounded-xl border border-stone-200 bg-white p-5">
+        <h2 className="text-base font-medium">Check-in del huésped</h2>
+        <p className="mt-1 text-sm text-stone-600">
+          Después del pago, el huésped completa el nombre de cada persona y ve su
+          QR de check-in. Elegí si además le pedís el documento.
+        </p>
+        <form action={saveHotelCheckinConfig} className="mt-4 space-y-4">
+          <input type="hidden" name="hotelId" value={hotelId} />
+          <label className="flex items-start gap-2 text-sm text-stone-700">
+            <input
+              type="checkbox"
+              name="checkinDocumentRequired"
+              defaultChecked={checkinDocRequired}
+              disabled={!canManage}
+              className="mt-0.5 accent-stone-900"
+            />
+            <span>
+              Pedir documento a cada huésped
+              <span className="mt-0.5 block text-xs text-stone-500">
+                Si está desmarcado, el documento es opcional.
+              </span>
+            </span>
+          </label>
+          <label className="block max-w-xs text-sm text-stone-700">
+            Nombre del documento
+            <input
+              name="checkinDocumentLabel"
+              defaultValue={checkinDocLabel}
+              maxLength={40}
+              disabled={!canManage}
+              placeholder="DNI"
+              className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
+            />
+          </label>
+          {canManage && (
+            <button
+              type="submit"
+              className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+            >
+              Guardar check-in
             </button>
           )}
         </form>

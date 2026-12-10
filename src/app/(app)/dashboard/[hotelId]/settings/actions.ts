@@ -188,6 +188,25 @@ export async function saveHotelContact(formData: FormData) {
   ok(hotelId, "Contacto guardado");
 }
 
+/** Guarda si el check-in pide documento y con qué etiqueta. */
+export async function saveHotelCheckinConfig(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "settings", "manage");
+
+  const required = formData.get("checkinDocumentRequired") === "on";
+  const label = String(formData.get("checkinDocumentLabel") ?? "").trim();
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_hotel_checkin_config", {
+    p_hotel_id: hotelId,
+    p_document_required: required,
+    p_document_label: label,
+  });
+
+  if (error) fail(hotelId, error.message);
+  ok(hotelId, "Configuración de check-in guardada");
+}
+
 /** Guarda o quita la cuenta de Mercado Pago del hotel. */
 export async function savePaymentAccount(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");

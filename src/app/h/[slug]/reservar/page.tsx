@@ -35,10 +35,11 @@ export default async function ReservarPage({
     error?: string;
     ok?: string;
     code?: string;
+    t?: string;
   }>;
 }) {
   const { slug } = await params;
-  const { checkin, checkout, category, error, ok, code } = await searchParams;
+  const { checkin, checkout, category, error, ok, code, t: token } = await searchParams;
 
   const cookieStore = await cookies();
   const lang = parseLang(cookieStore.get("lang")?.value);
@@ -87,6 +88,14 @@ export default async function ReservarPage({
               {t.pagarOnline}
             </button>
           </form>
+          {token && (
+            <Link
+              href={`/h/${slug}/checkin/${token}`}
+              className="mt-3 inline-block rounded-lg border border-emerald-400 bg-white px-4 py-2 text-sm font-semibold text-emerald-800 transition-colors hover:bg-emerald-50"
+            >
+              Completar datos de los huéspedes
+            </Link>
+          )}
           {hotel.contact && (hotel.contact.whatsapp || hotel.contact.email) && (
             <p className="mt-3 border-t border-emerald-200 pt-3 text-xs text-stone-600">
               {t.reservarConSena}{" "}

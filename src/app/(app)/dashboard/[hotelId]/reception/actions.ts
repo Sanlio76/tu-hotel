@@ -17,6 +17,33 @@ function ok(hotelId: string, message: string): never {
   redirect(`/dashboard/${hotelId}/reception?ok=${encodeURIComponent(message)}`);
 }
 
+/** Marca la llegada individual de un huésped declarado. */
+export async function markGuestArrival(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "reception", "operate");
+
+  const guestId = String(formData.get("guestId") ?? "");
+  const arrived = String(formData.get("arrived") ?? "") === "1";
+  const bookingCode = String(formData.get("bookingCode") ?? "").trim();
+
+  if (!guestId) fail(hotelId, "Huésped inválido.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_booking_guest_arrival", {
+    p_guest_id: guestId,
+    p_arrived: arrived,
+  });
+
+  if (error) fail(hotelId, error.message);
+
+  revalidatePath(`/dashboard/${hotelId}/reception`);
+  const query = new URLSearchParams({
+    ok: arrived ? "Llegada registrada." : "Llegada desmarcada.",
+  });
+  if (bookingCode) query.set("code", bookingCode);
+  redirect(`/dashboard/${hotelId}/reception?${query.toString()}`);
+}
+
 export async function checkIn(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");
   await requirePermission(hotelId, "reception", "operate");

@@ -3648,6 +3648,43 @@ de nuevo."*
   (cuenta demo en sandbox). Reserva y huésped de prueba eliminados. `typecheck`, `lint` y 182 pruebas OK.
   Desplegado (Version ID `2222894d-…`).
 
+---
+
+## 2026-12-09 — Check-in web con huéspedes y QR (8.53)
+
+**Pedido del responsable:** después de pagar, que el huésped complete los datos de las personas de
+la reserva (nombre y, si el hotel lo pide, DNI), que se genere un QR de check-in, y que en recepción
+se pueda escanear o buscar por número de reserva para registrar quién llegó y quién falta.
+
+**Hecho comprobado:**
+
+- **Migración `0053_web_checkin_guests.sql`** (aplicada a staging): `bookings.checkin_token` (uuid no
+  adivinable) y `checkin_completed_at`; tabla `booking_guests` (posición, nombre, tipo y número de
+  documento, `arrived_at`) con RLS de lectura para el personal del hotel.
+- **Página pública `/h/{slug}/checkin/{token}`**: muestra la reserva, pide exactamente la cantidad de
+  personas (adultos + niños, máximo 20), guarda nombre y documento y muestra el **QR de check-in** con
+  el número de reserva. Se puede corregir mientras la reserva no esté finalizada.
+- **Pago → formulario**: la URL de retorno de Mercado Pago ahora lleva directo al formulario de
+  check-in (también la de pago pendiente); la confirmación de la reserva suma el botón **"Completar
+  datos de los huéspedes"**.
+- **Recepción**: buscador por número de reserva; cada reserva muestra **"X de Y llegaron"** y un botón
+  **"Llegó"/"Desmarcar"** por persona; la primera llegada pasa la reserva a `checked_in`. El QR abre
+  la reserva en el panel (`/dashboard/{hotelId}/reception?code=…`).
+- **Configuración → Check-in del huésped**: el hotel elige si pide documento y cómo se llama
+  (`DNI`, `Pasaporte`, etc.).
+- **Verificado**: RPC contra la base (3 personas guardadas, cantidad incorrecta rechazada, token
+  inválido sin datos, llegada anónima denegada) y E2E con Playwright contra producción: formulario
+  público + QR, enlace desde la reserva, búsqueda por código, llegada parcial ("1 de 2", reserva
+  `checked_in`) y total, y documento obligatorio tras activar la opción. `typecheck`, `lint` y **190
+  pruebas unitarias** OK. Desplegado (Version ID `0c4558ca-…`).
+
+**Supuesto:** el token del pase es un secreto portador; el documento es opcional por defecto. La
+cantidad de personas no se edita desde el check-in: viene de la reserva.
+
+**Pendiente:** verificación de firma del webhook y prueba de pago sandbox completa hasta el retorno
+(hace falta un usuario de prueba de Mercado Pago); envío del pase por email cuando Resend esté activo.
+
+
 
 
 
