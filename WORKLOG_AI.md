@@ -3753,16 +3753,16 @@ D-114.
 - **Worker renombrado** `la-giraldilla-plataforma → plataforma-tuhotel` y desplegado (Version ID
   `6635f8a5-…`): la URL pública ahora es **`https://plataforma-tuhotel.lagiraldilla.workers.dev`**.
 - Los secretos **no se heredan** entre Workers (son de solo escritura): se recargó
-  `SUPABASE_SERVICE_ROLE_KEY` desde `.env.local`. `AI_API_KEY` y `SENTRY_DSN` quedan pendientes de
-  recargar en el panel para el Worker nuevo (mientras tanto: asistente local simulado y Sentry
-  desactivado).
+  `SUPABASE_SERVICE_ROLE_KEY` desde `.env.local`. `SENTRY_DSN` también se recargó y desplegó
+  (versión `68da13d0-…`); `AI_API_KEY` sigue pendiente de recargar (aún no está en `.env.local`;
+  mientras tanto el asistente usa el motor local simulado).
 - **Worker viejo eliminado**; la URL anterior responde **404** (error 1042). Verificado en la nueva:
   home, login, panel y `/h/demo-giraldilla/reservar` en **200**, con login real por navegador.
 - `worker.ts` quedó genérico (`APP_HOST` por entorno) y `SITE_ROOT_DOMAIN=tuhotel.app` como raíz
   futura: `tuhotel.app` figura **libre** en RDAP (no comprado). No crear subdominios de hoteles hasta
   comprar el dominio.
 
-**Pendiente:** recargar `AI_API_KEY` y `SENTRY_DSN` en el Worker `plataforma-tuhotel`; comprar
+**Pendiente:** recargar `AI_API_KEY` en el Worker `plataforma-tuhotel`; comprar
 `tuhotel.app` en Cloudflare Registrar cuando se autorice (la zona se activa sola) y recién ahí
 publicar `plataforma.tuhotel.app` + `{slug}.tuhotel.app`.
 
