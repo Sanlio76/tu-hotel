@@ -15,10 +15,14 @@ import { default as handler } from "./.open-next/worker.js";
 const CACHE_TTL_MS = 60_000;
 const cache = new Map<string, { slug: string | null; expires: number }>();
 
-const APP_HOSTS = new Set(["localhost", "plataforma.tuhotel.site"]);
+const APP_HOSTS = new Set(["localhost"]);
 
-function isAppHost(host: string): boolean {
-  return APP_HOSTS.has(host) || host.endsWith(".workers.dev");
+function isAppHost(host: string, appHost?: string): boolean {
+  return (
+    APP_HOSTS.has(host) ||
+    host.endsWith(".workers.dev") ||
+    (Boolean(appHost) && host === appHost)
+  );
 }
 
 async function resolveSlug(
@@ -73,7 +77,7 @@ const worker = {
       return Response.redirect(target.toString(), 301);
     }
 
-    if (host && !isAppHost(host)) {
+    if (host && !isAppHost(host, env.APP_HOST?.toLowerCase())) {
       const slug = await resolveSlug(host, env);
       if (slug) {
         const rewritten = new URL(request.url);
