@@ -3567,9 +3567,12 @@ por WhatsApp/email).
   extra paga **lo mismo que la noche**; si tiene valor, se usa ese valor (política del hotel, ej. niños).
 - **Confirmación** con número de reserva, botón **"Pagar online"** y **"¿Preferís reservar con una
   seña?"** con WhatsApp/email del hotel.
+- **Cobro sandbox**: `createPaymentPreference` usa `sandbox_init_point` cuando la cuenta del hotel está
+  marcada como sandbox (antes redirigía siempre al checkout de producción). Probado contra la API real
+  con el token demo: preferencia creada (HTTP 201). 5 pruebas unitarias nuevas.
 - **Verificado en staging**: 3 personas, 2 noches, base $90.000 → total **$540.000** (regla 0 = igual a
   la noche); con extra $5.000 → **$200.000**; el mismo email ya no bloquea. `typecheck`, `lint` OK y
-  **172 pruebas unitarias** OK. Desplegado en Workers (Version ID `c73b4f26-…`).
+  **177 pruebas unitarias** OK. Desplegado en Workers (Version ID `46879d7f-…`).
 
 **Supuesto:** `max_occupancy` de la categoría limita la cantidad de personas del formulario; si viene
 vacío se usa 20.

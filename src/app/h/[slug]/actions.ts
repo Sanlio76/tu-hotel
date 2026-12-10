@@ -151,7 +151,7 @@ export async function initiateWebPayment(formData: FormData) {
 
   const { data: account } = await admin
     .from("hotel_payment_accounts")
-    .select("access_token")
+    .select("access_token, sandbox")
     .eq("hotel_id", booking.hotel_id)
     .eq("enabled", true)
     .maybeSingle();
@@ -179,6 +179,7 @@ export async function initiateWebPayment(formData: FormData) {
         notificationUrl: `${origin}/api/payments/webhook?code=${encodeURIComponent(code)}`,
       },
       account.access_token,
+      Boolean(account.sandbox),
     );
     redirect(result.initPoint);
   } catch {

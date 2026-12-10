@@ -18,6 +18,7 @@ type CreatePreferenceInput = {
 export async function createPaymentPreference(
   input: CreatePreferenceInput,
   accessToken: string,
+  sandbox = false,
 ): Promise<{ id: string; initPoint: string }> {
   const unitPrice = Number((input.amountCents / 100).toFixed(2));
 
@@ -55,6 +56,11 @@ export async function createPaymentPreference(
     throw new Error(`Mercado Pago falló (${response.status}): ${detail}`);
   }
 
-  const data = (await response.json()) as { id: string; init_point: string };
-  return { id: data.id, initPoint: data.init_point };
+  const data = (await response.json()) as {
+    id: string;
+    init_point: string;
+    sandbox_init_point?: string;
+  };
+  const initPoint = sandbox && data.sandbox_init_point ? data.sandbox_init_point : data.init_point;
+  return { id: data.id, initPoint };
 }
