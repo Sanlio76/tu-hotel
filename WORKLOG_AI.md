@@ -3784,6 +3784,20 @@ se habían ejercitado end-to-end (solo se probó pegar una URL).
 
 **Pendiente:** enviar el pase de check-in por email (Resend) y la prueba de pago sandbox completa.
 
+---
+
+## 2026-12-10 — Pendientes programados a pedido del responsable (8.58)
+
+**Decisión del responsable:** dejar programados como pendientes la prueba de pago sandbox completa,
+el pase de check-in por email, la prueba de error en Sentry y el PDF en Workers, y pasar a otra
+tarea de estética.
+
+**Hecho comprobado:** quedan registradas como tareas **E.61–E.64** en `BACKLOG.md` (todas
+**Programado/diferido**), con su bloqueo explícito: E.61 espera el usuario de prueba de Mercado Pago;
+E.62 la API key de Resend; E.63 sin bloqueos (DSN ya activo); E.64 requiere runtime/servicio aparte.
+La compra de `tuhotel.app` sigue diferida (D-115) y la URL interina se mantiene.
+
+
 
 
 
