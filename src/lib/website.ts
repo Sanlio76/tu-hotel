@@ -27,6 +27,11 @@ export type PublicHotel = {
   slug: string;
   name: string;
   content: WebsiteContent;
+  contact?: {
+    email?: string | null;
+    phone?: string | null;
+    whatsapp?: string | null;
+  };
 };
 
 export type PublicCategory = {
@@ -46,7 +51,7 @@ export async function getPublicHotel(slug: string): Promise<PublicHotel> {
   const supabase = createAnonClient();
   const { data } = await supabase
     .from("hotels")
-    .select("id, slug, name")
+    .select("id, slug, name, contact")
     .eq("slug", slug)
     .maybeSingle();
 
@@ -63,6 +68,7 @@ export async function getPublicHotel(slug: string): Promise<PublicHotel> {
     slug: data.slug,
     name: data.name,
     content: asContent(content?.published as Partial<WebsiteContent> | null),
+    contact: (data.contact ?? undefined) as PublicHotel["contact"],
   };
 }
 

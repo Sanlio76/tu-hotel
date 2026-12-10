@@ -166,3 +166,24 @@ export async function removeDomain(formData: FormData) {
   if (error) fail(hotelId, error.message);
   ok(hotelId, "Dominio quitado");
 }
+
+/** Guarda el contacto del hotel (email, teléfono, WhatsApp). */
+export async function saveHotelContact(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "settings", "manage");
+
+  const email = String(formData.get("contactEmail") ?? "").trim();
+  const phone = String(formData.get("contactPhone") ?? "").trim();
+  const whatsapp = String(formData.get("contactWhatsapp") ?? "").trim();
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_hotel_contact", {
+    p_hotel_id: hotelId,
+    p_email: email,
+    p_phone: phone,
+    p_whatsapp: whatsapp,
+  });
+
+  if (error) fail(hotelId, error.message);
+  ok(hotelId, "Contacto guardado");
+}

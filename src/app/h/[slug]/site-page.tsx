@@ -71,6 +71,7 @@ export async function renderSitePage(
       pages={pages}
       activeSlug={page.slug}
       basePath={basePath}
+      contact={hotel.contact}
     />
   );
 }

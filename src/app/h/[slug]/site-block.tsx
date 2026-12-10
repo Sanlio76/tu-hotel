@@ -34,6 +34,12 @@ type SiteCanvasProps = {
   activeSlug: string;
   /** Ruta base del sitio ("" por dominio propio, "/h/{slug}" en la app). */
   basePath: string;
+  /** Contacto del hotel (para "contactar por WhatsApp/email"). */
+  contact?: {
+    email?: string | null;
+    phone?: string | null;
+    whatsapp?: string | null;
+  };
 };
 
 export function SiteCanvas(props: SiteCanvasProps) {
@@ -54,7 +60,7 @@ export function SiteCanvas(props: SiteCanvasProps) {
 }
 
 function Rooms(props: SiteCanvasProps) {
-  const { categories, availabilityByCategory, checkin, checkout, error, ok, hotelId, slug, lang } =
+  const { categories, availabilityByCategory, checkin, checkout, error, ok, hotelId, slug, lang, contact } =
     props;
   const t = T[lang];
 
@@ -132,7 +138,8 @@ function Rooms(props: SiteCanvasProps) {
       )}
 
       <form action={submitWebBooking} className="mt-3 space-y-2">
-        <h3 className="text-sm font-semibold">{t.solicitarReserva}</h3>
+        <h3 className="text-sm font-semibold">{t.pagarOnline}</h3>
+        <p className="text-xs text-stone-500">{t.completarFormulario}</p>
         <input type="hidden" name="slug" value={slug} />
         <input type="hidden" name="hotelId" value={hotelId} />
         <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
@@ -178,6 +185,32 @@ function Rooms(props: SiteCanvasProps) {
           {t.enviarSolicitud}
         </button>
       </form>
+
+      {contact && (contact.whatsapp || contact.email) && (
+        <div className="mt-4 rounded-lg border border-stone-200 bg-stone-50 p-3">
+          <p className="text-sm font-semibold">{t.contactanos}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {contact.whatsapp && (
+              <a
+                href={`https://wa.me/${contact.whatsapp.replace(/\D/g, "")}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-emerald-500"
+              >
+                {t.porWhatsApp}
+              </a>
+            )}
+            {contact.email && (
+              <a
+                href={`mailto:${contact.email}`}
+                className="rounded-lg bg-stone-800 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-stone-700"
+              >
+                {t.porEmail}
+              </a>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

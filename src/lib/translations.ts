@@ -26,6 +26,10 @@ const es = {
   huespedes: "huéspedes",
   de: "de",
   libres: "libres",
+  pagarOnline: "Pagar online",
+  contactanos: "¿Preferís contactarnos?",
+  porWhatsApp: "WhatsApp",
+  porEmail: "Email",
 } as const;
 
 const en: Record<keyof typeof es, string> = {
@@ -54,6 +58,10 @@ const en: Record<keyof typeof es, string> = {
   huespedes: "guests",
   de: "of",
   libres: "available",
+  pagarOnline: "Pay online",
+  contactanos: "Prefer to contact us?",
+  porWhatsApp: "WhatsApp",
+  porEmail: "Email",
 } as const;
 
 export const T = { es, en } as const;

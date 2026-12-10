@@ -9,6 +9,7 @@ import {
   requestSubdomain,
   saveCategoryRules,
   saveHotelBilling,
+  saveHotelContact,
   saveHotelRules,
 } from "./actions";
 
@@ -96,9 +97,15 @@ export default async function SettingsPage({
 
   const { data: hotelRow } = await supabase
     .from("hotels")
-    .select("settings")
+    .select("settings, contact")
     .eq("id", hotelId)
     .single();
+
+  const contact = (hotelRow?.contact ?? {}) as {
+    email?: string | null;
+    phone?: string | null;
+    whatsapp?: string | null;
+  };
 
   const settings = (hotelRow?.settings ?? {}) as HotelSettings;
   const hotelMin = settings.min_stay ?? null;
@@ -253,6 +260,61 @@ export default async function SettingsPage({
               className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
             >
               Guardar tarifa
+            </button>
+          )}
+        </form>
+      </section>
+
+      <section className="rounded-xl border border-stone-200 bg-white p-5">
+        <h2 className="text-base font-medium">Contacto</h2>
+        <p className="mt-1 text-sm text-stone-600">
+          Email, teléfono y WhatsApp del hotel. Se usan en el sitio público para que el huésped pueda
+          contactarte al reservar.
+        </p>
+        <form action={saveHotelContact} className="mt-4 space-y-4">
+          <input type="hidden" name="hotelId" value={hotelId} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="text-sm text-stone-700">
+              Email
+              <input
+                type="email"
+                name="contactEmail"
+                defaultValue={contact.email ?? ""}
+                disabled={!canManage}
+                placeholder="reservas@hotel.com"
+                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
+              />
+            </label>
+            <label className="text-sm text-stone-700">
+              Teléfono
+              <input
+                name="contactPhone"
+                defaultValue={contact.phone ?? ""}
+                disabled={!canManage}
+                placeholder="+54 11 5555 0000"
+                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
+              />
+            </label>
+            <label className="text-sm text-stone-700">
+              WhatsApp
+              <input
+                name="contactWhatsapp"
+                defaultValue={contact.whatsapp ?? ""}
+                disabled={!canManage}
+                placeholder="5491155550000"
+                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
+              />
+              <span className="mt-1 block text-xs text-stone-500">
+                Con código de país, sin espacios ni signos (ej. 5491155550000).
+              </span>
+            </label>
+          </div>
+          {canManage && (
+            <button
+              type="submit"
+              className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+            >
+              Guardar contacto
             </button>
           )}
         </form>
