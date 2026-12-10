@@ -3713,6 +3713,30 @@ contra la API. Cargar la clave es requisito para producción.
 **Pendiente:** prueba de pago sandbox completa hasta el retorno (usuario de prueba de Mercado Pago) y
 envío del pase por email (Resend).
 
+---
+
+## 2026-12-10 — URL pública de la plataforma: `plataforma.tuhotel.site` (8.55, en curso)
+
+**Pedido del responsable:** dejar de usar `la-giraldilla-plataforma.lagiraldilla.workers.dev` como URL
+de la app (La Giraldilla es un hotel, no la aplicación) y pasar a algo como `plataforma.tuhotel.site`.
+
+**Hecho comprobado:**
+
+- La cuenta de Cloudflare (`leonellp76@gmail.com`) tiene **un solo Worker** y **cero zonas**; el token
+  de Wrangler no puede crear zonas (403 `zone.create`). Por eso el alta del dominio va por el panel.
+- `tuhotel.site` **ya está registrado** (DonDominio, NS `ns1/ns2.dondominio.com`); no hay que comprar
+  nada. Cloudflare plan Free alcanza.
+- **Preparado en código y desplegado** (Version ID `83fa9242-…`): `worker.ts` reconoce
+  `plataforma.tuhotel.site` como host de la app y redirige la raíz `tuhotel.site` ahí (301); en
+  `wrangler.jsonc` quedaron comentadas las rutas `custom_domain` para activar al estar la zona activa.
+  La URL `workers.dev` actual sigue respondiendo **200**. `typecheck`, `lint` y 195 pruebas OK.
+
+**Pendiente del responsable (una sola vez):** agregar `tuhotel.site` en Cloudflare (plan Free) y
+cambiar los 2 nameservers en DonDominio por los que indique Cloudflare. Cuando la zona figure
+**activa**, se activan las rutas, se crea el subdominio de prueba del hotel demo y se verifica
+`https://plataforma.tuhotel.site` y el sitio del hotel por subdominio.
+
+
 
 
 

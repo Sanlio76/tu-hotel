@@ -3,6 +3,13 @@
   "name": "la-giraldilla-plataforma",
   "main": "worker.ts",
   "preview_urls": false,
+  // Dominios públicos (se activan cuando la zona tuhotel.site esté activa en
+  // Cloudflare; ver DECISIONS D-113):
+  // "routes": [
+  //   { "pattern": "plataforma.tuhotel.site", "custom_domain": true },
+  //   { "pattern": "*.tuhotel.site", "custom_domain": true },
+  //   { "pattern": "tuhotel.site", "custom_domain": true }
+  // ],
   "compatibility_date": "2026-12-07",
   "compatibility_flags": ["nodejs_compat_v2"],
   "assets": {

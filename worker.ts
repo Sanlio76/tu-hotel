@@ -15,8 +15,10 @@ import { default as handler } from "./.open-next/worker.js";
 const CACHE_TTL_MS = 60_000;
 const cache = new Map<string, { slug: string | null; expires: number }>();
 
+const APP_HOSTS = new Set(["localhost", "plataforma.tuhotel.site"]);
+
 function isAppHost(host: string): boolean {
-  return host === "localhost" || host.endsWith(".workers.dev");
+  return APP_HOSTS.has(host) || host.endsWith(".workers.dev");
 }
 
 async function resolveSlug(
@@ -62,6 +64,14 @@ const worker = {
   ): Promise<Response> {
     const url = new URL(request.url);
     const host = url.hostname.toLowerCase();
+
+    // La raíz del dominio no es una app ni un hotel: va a la plataforma.
+    const rootDomain = (env.SITE_ROOT_DOMAIN ?? "tuhotel.site").toLowerCase();
+    if (host === rootDomain) {
+      const target = new URL(request.url);
+      target.hostname = `plataforma.${rootDomain}`;
+      return Response.redirect(target.toString(), 301);
+    }
 
     if (host && !isAppHost(host)) {
       const slug = await resolveSlug(host, env);
