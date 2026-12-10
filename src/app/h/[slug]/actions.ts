@@ -174,6 +174,7 @@ export async function initiateWebPayment(formData: FormData) {
         successUrl: back(`ok=${encodeURIComponent("Pago recibido")}`),
         pendingUrl: back(`ok=${encodeURIComponent("Pago pendiente")}`),
         failureUrl: back(`error=${encodeURIComponent("Pago rechazado")}`),
+        notificationUrl: `${origin}/api/payments/webhook?code=${encodeURIComponent(code)}`,
       },
       account.access_token,
     );
