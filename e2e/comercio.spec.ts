@@ -266,16 +266,19 @@ test.describe("comercio (POS)", () => {
         page.getByText(new RegExp(`Hab\\. ${room!.code}`)),
       ).toBeVisible();
 
-      // Cierre del día: columna con selección de medios y total en vivo.
+      // Cierre del día: filtros por medio; lo no elegido desaparece y el total suma lo visible.
       await page.goto(`/dashboard/${hotelId}/comercio`);
       await expect(
         page.getByRole("heading", { name: "Cierre del día" }),
       ).toBeVisible({ timeout: 20000 });
       const chargedRow = page.locator("li", { hasText: "Cargado a habitaciones" });
       await expect(chargedRow).toBeVisible();
-      await page.getByLabel("Cargado a habitaciones").uncheck();
-      await expect(page.getByText("Total seleccionado")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Efectivo" })).toBeVisible();
+      await page.getByRole("button", { name: "Cargado a habitaciones" }).click();
+      await expect(chargedRow).toBeHidden();
+      await expect(page.getByText("Total visible")).toBeVisible();
       await page.getByRole("button", { name: "Todos" }).click();
+      await expect(chargedRow).toBeVisible();
       await expect(page.getByText("$ 1.400").first()).toBeVisible();
 
       // Al imprimir, solo se ve el cierre (formulario limpio).

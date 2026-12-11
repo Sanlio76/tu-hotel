@@ -13,12 +13,10 @@ function pesos(cents: number): string {
 
 export type CierreRow = { key: string; label: string; cents: number };
 
-const CARD_KEYS = ["debit", "credit"];
-
 /**
- * Cierre del día: lista en columna por medio de pago con selección para
- * sumar solo los elegidos (ej. tarjeta + QR + cargado a habitación), total
- * en vivo e impresión limpia que contiene solo este resumen.
+ * Cierre del día: filtros por medio de pago (chips multi-selección). Solo se
+ * muestran los medios elegidos —los demás desaparecen de la lista y de la
+ * impresión— y el total suma únicamente los visibles.
  */
 export function CierreDia({
   hotelName,
@@ -34,24 +32,27 @@ export function CierreDia({
   voidedTotalCents: number;
 }) {
   const allKeys = useMemo(() => rows.map((r) => r.key), [rows]);
-  const [selected, setSelected] = useState<string[]>(allKeys);
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(allKeys));
 
-  const selectedRows = rows.filter((r) => selected.includes(r.key));
-  const total = selectedRows.reduce((acc, r) => acc + r.cents, 0);
-  const allSelected = selected.length === rows.length;
+  const visibleRows = rows.filter((r) => selected.has(r.key));
+  const total = visibleRows.reduce((acc, r) => acc + r.cents, 0);
+  const allSelected = selected.size === rows.length && rows.length > 0;
 
-  function toggle(key: string, checked: boolean) {
-    setSelected((prev) =>
-      checked ? [...prev, key] : prev.filter((k) => k !== key),
-    );
+  function toggle(key: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
   }
 
-  function preset(name: "todos" | "tarjetas" | "cargados") {
-    if (name === "todos") setSelected(allKeys);
-    else if (name === "tarjetas")
-      setSelected(allKeys.filter((k) => CARD_KEYS.includes(k)));
-    else setSelected(allKeys.filter((k) => k === "charged"));
-  }
+  const chipClass = (active: boolean) =>
+    `rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+      active
+        ? "border-stone-900 bg-stone-900 text-white"
+        : "border-stone-300 bg-white text-stone-500 hover:border-stone-400 hover:text-stone-800"
+    }`;
 
   return (
     <section
@@ -84,77 +85,68 @@ export function CierreDia({
       <div className="space-y-1 print:hidden">
         <h2 className="text-base font-semibold text-stone-900">Cierre del día</h2>
         <p className="text-sm text-stone-600">
-          Totales de hoy ({dateLabel}) por medio de pago. Tildá los medios que
-          querés sumar y el total se recalcula en el momento.
+          Totales de hoy ({dateLabel}) por medio de pago. Tocá los medios que
+          querés ver: los demás desaparecen y el total suma solo los visibles.
         </p>
       </div>
 
-      <div className="flex flex-wrap gap-2 print:hidden">
+      <div
+        className="flex flex-wrap gap-2 print:hidden"
+        role="group"
+        aria-label="Filtrar por medio de pago"
+      >
         <button
           type="button"
-          onClick={() => preset("todos")}
-          className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium hover:bg-stone-100"
+          onClick={() => setSelected(new Set(allKeys))}
+          aria-pressed={allSelected}
+          className={chipClass(allSelected)}
         >
           Todos
         </button>
-        <button
-          type="button"
-          onClick={() => preset("tarjetas")}
-          className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium hover:bg-stone-100"
-        >
-          Solo tarjetas
-        </button>
-        <button
-          type="button"
-          onClick={() => preset("cargados")}
-          className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium hover:bg-stone-100"
-        >
-          Solo cargados a habitación
-        </button>
+        {rows.map((row) => (
+          <button
+            key={row.key}
+            type="button"
+            onClick={() => toggle(row.key)}
+            aria-pressed={selected.has(row.key)}
+            className={chipClass(selected.has(row.key))}
+          >
+            {row.label}
+          </button>
+        ))}
       </div>
 
-      <fieldset>
-        <legend className="text-sm font-medium text-stone-700 print:hidden">
-          Incluir en el total
-        </legend>
-        <ul className="mt-2 divide-y divide-stone-100">
-          {rows.map((row) => {
-            const checked = selected.includes(row.key);
-            return (
-              <li
-                key={row.key}
-                className={`flex items-center justify-between gap-3 py-2.5 text-sm ${
-                  checked ? "text-stone-900" : "text-stone-400"
-                }`}
-              >
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={(e) => toggle(row.key, e.target.checked)}
-                    className="h-4 w-4 accent-stone-900 print:hidden"
-                  />
-                  <span>{row.label}</span>
-                </label>
-                <span className="font-medium">{pesos(row.cents)}</span>
-              </li>
-            );
-          })}
+      {visibleRows.length === 0 ? (
+        <p className="py-3 text-sm text-stone-500 print:hidden" role="alert">
+          Sin medios seleccionados: el total es $ 0. Tocá al menos un medio de
+          pago arriba.
+        </p>
+      ) : (
+        <ul className="divide-y divide-stone-100">
+          {visibleRows.map((row) => (
+            <li
+              key={row.key}
+              className="flex items-center justify-between gap-3 py-2.5 text-sm text-stone-900"
+            >
+              <span>{row.label}</span>
+              <span className="font-medium">{pesos(row.cents)}</span>
+            </li>
+          ))}
         </ul>
-      </fieldset>
+      )}
 
       <div className="flex items-center justify-between border-t-2 border-stone-200 pt-3">
         <span className="text-base font-semibold">
-          Total{allSelected ? "" : " seleccionado"}
+          Total{allSelected ? "" : " visible"}
         </span>
         <span className="text-lg font-bold">{pesos(total)}</span>
       </div>
       <p className="text-xs text-stone-500 print:hidden">
-        {selectedRows.length === 0
-          ? "Sin medios seleccionados: el total es $ 0. Tildá al menos uno."
+        {visibleRows.length === 0
+          ? "Sin medios seleccionados: el total es $ 0."
           : allSelected
             ? "Suma de todos los medios de hoy."
-            : `Suma: ${selectedRows.map((r) => r.label).join(" + ")}`}
+            : `Suma visible: ${visibleRows.map((r) => r.label).join(" + ")}`}
       </p>
 
       <p className="flex items-center justify-between text-sm text-stone-500">

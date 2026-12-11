@@ -264,9 +264,10 @@ export default async function ComercioPage({
     if (s.status === "charged") chargedTotal += s.total_cents;
   }
 
+  // Todos los medios disponibles aparecen como filtro, aunque hoy estén en $ 0.
   const KNOWN_METHODS = ["cash", "debit", "credit", "transfer", "qr"];
   const cierreRows = [
-    ...KNOWN_METHODS.filter((m) => byMethod.has(m)).map((m) => ({
+    ...KNOWN_METHODS.map((m) => ({
       key: m,
       label: METHOD_LABEL[m] ?? m,
       cents: byMethod.get(m) ?? 0,

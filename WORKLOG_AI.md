@@ -5136,6 +5136,13 @@ su punto, contexto, vuelta a todos, admin siempre, sin staff.manage no asigna) +
 (unitarias y DB en verde), E2E `pos-points` (cafetería restringida ve solo su punto; la dueña
 cambia la asignación desde Equipo y al volver solo ve el nuevo), despliegue `a1cd723f-…`. D-161.
 
+**Cierre del día con filtros que ocultan (pedido del responsable)**: los checkboxes de medios de
+pago pasan a chips multi-selección («Todos» restablece): lo no elegido **desaparece** de la lista
+y de la impresión, y el total suma solo lo visible («Total visible»). El cierre siempre incluye
+los seis métodos disponibles (Efectivo/Débito/Crédito/Transferencia/QR/Cargado), aunque estén en
+$ 0. E2E de Comercio actualizado y en verde; verificado en producción (Version `b08de362-…`:
+filtrando solo Efectivo, el resto se oculta y «Todos» restaura). Ajusta D-139 (D-162).
+
 **Ajuste mapa con hotel + foto expandible (pedido del responsable)**: mig. 0087 suma
 `hotels.latitude/longitude` (backfill demo en Chascomús) y `getPublicHotel` los expone. El modal
 de mapa interno ahora marca **evento + hotel + tu ubicación** (geolocalización del dispositivo,
