@@ -4414,6 +4414,23 @@ avisar (pop-up para recepción) por si la persona cambió su email, ya que se de
   se verifica con `wrangler tail` que no aparezca `Exceeded CPU Limit`. El límite es por request,
   así que el tráfico de producción no lo dispara por sí solo (escala el costo, no el error).
 
+---
+
+## 2026-12-11 — Workers Paid activado: Error 1102 subsanado (8.79)
+
+**Hecho comprobado:**
+
+- El responsable contrató **Workers Paid** en el dashboard de Cloudflare. Se redesplegó con
+  `limits.cpu_ms = 60000` ya configurado (Version ID `3d78d46e-878f-482d-8c04-475ec9328ea1`); la
+  API aceptó el límite (en Free lo había rechazado con código 100328).
+- **Verificación**: `/login` (×4), `/h/demo-giraldilla` (×3) y portada en **200 sostenido**;
+  `wrangler tail` durante pedidos a login/sitio/reserva/dashboard sin ningún
+  `Exceeded CPU Limit` (rutas en `Ok`; único error logueado, el esperado de sesión requerida sin
+  cookie); login real con navegador + panel de Habitaciones OK en producción (antes el login por
+  navegador ni siquiera cargaba por el 1102).
+- El límite de CPU es por request: el crecimiento de tráfico no lo dispara por sí solo; escala el
+  costo variable del plan cuando se supera lo incluido.
+
 
 
 
