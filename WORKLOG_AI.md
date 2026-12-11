@@ -4236,6 +4236,27 @@ categorías predefinidas para filtrar por ellas al vender.
   (Version ID `805363f9-…`) y comprobado en producción (filtro y alta de categoría presentes; demo
   restaurado a sin-configurar).
 
+---
+
+## 2026-12-10 — Comercio separado en pestañas Vender / Productos (8.71)
+
+**Pedido del responsable:** separar la venta de los productos y puntos de venta; la carga de
+productos va en otra pestaña del mismo módulo y la parte de ventas solo se ocupa de vender.
+
+**Hecho comprobado:**
+
+- **Pestañas por URL** (`?tab=vender|productos`, `Tabs` del paquete 4) en `/comercio`:
+  **Vender** (default) concentra la operación — panel de venta con filtro de categoría, ventas del
+  día y cierre — y **Productos** concentra la gestión: alta de producto (categoría desde la lista
+  predefinida), alta de punto de venta, alta/gestión de categorías y tabla de productos con
+  precio/orden y activar/desactivar. Sin `pos.manage`, la pestaña Productos muestra un aviso informativo.
+- El texto de ayuda de "Orden" y el cierre del día quedan cada uno en su pestaña; las acciones RPC y
+  los permisos no cambian.
+- **Verificado**: typecheck + lint + build + E2E de Comercio (navegación Vender→Productos→Vender
+  dentro del flujo de venta completo) en verde; desplegado (Version ID `7cfe57e4-…`) y comprobado en
+  producción (Vender por defecto sin la sección de productos en el DOM; Productos abre al hacer clic;
+  demo restaurado a sin-configurar).
+
 
 
 

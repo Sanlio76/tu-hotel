@@ -14,6 +14,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Field, inputClass } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
 import { PrintButton } from "@/components/ui/print-button";
+import { Tabs } from "@/components/ui/tabs";
 
 import {
   createCategory,
@@ -67,10 +68,10 @@ export default async function ComercioPage({
   searchParams,
 }: {
   params: Promise<{ hotelId: string }>;
-  searchParams: Promise<{ error?: string; ok?: string }>;
+  searchParams: Promise<{ error?: string; ok?: string; tab?: string }>;
 }) {
   const { hotelId } = await params;
-  const { error, ok } = await searchParams;
+  const { error, ok, tab } = await searchParams;
 
   const hotel = await requirePermission(hotelId, "pos", "view", {
     screen: "comercio",
@@ -78,6 +79,7 @@ export default async function ComercioPage({
   const canSell = can(hotel.permissions, "pos", "sell");
   const canManage = can(hotel.permissions, "pos", "manage");
   const canVoid = can(hotel.permissions, "pos", "void");
+  const activeTab = tab === "productos" ? "productos" : "vender";
 
   const supabase = await createClient();
 
@@ -189,13 +191,29 @@ export default async function ComercioPage({
       {error && <Alert tone="error">{error}</Alert>}
       {ok && <Alert tone="ok">{ok}</Alert>}
 
-      {canSell && (
+      <Tabs
+        activeId={activeTab}
+        tabs={[
+          {
+            id: "vender",
+            label: "Vender",
+            href: `/dashboard/${hotelId}/comercio?tab=vender`,
+          },
+          {
+            id: "productos",
+            label: "Productos",
+            href: `/dashboard/${hotelId}/comercio?tab=productos`,
+          },
+        ]}
+      />
+
+      {activeTab === "vender" && canSell && (
         <section className="space-y-3">
           <h2 className="text-base font-semibold text-stone-900">Vender</h2>
           {points.filter((p) => p.active).length === 0 ? (
             <EmptyState
               title="Sin puntos de venta activos"
-              description="Creá el primero acá abajo (administración de productos y puntos)."
+              description="Creá el primero en la pestaña Productos."
             />
           ) : (
             <SellPanel
@@ -209,7 +227,7 @@ export default async function ComercioPage({
         </section>
       )}
 
-      {canManage && (
+      {activeTab === "productos" && canManage && (
         <section className="space-y-3">
           <h2 className="text-base font-semibold text-stone-900">
             Productos y puntos de venta
@@ -416,6 +434,15 @@ export default async function ComercioPage({
         </section>
       )}
 
+      {activeTab === "productos" && !canManage && (
+        <Alert tone="info">
+          No tenés permiso para administrar productos. Pedilo a un
+          administrador del hotel.
+        </Alert>
+      )}
+
+      {activeTab === "vender" && (
+        <>
       <section className="space-y-3">
         <h2 className="text-base font-semibold text-stone-900">
           Ventas del día ({todaysSales.length})
@@ -503,6 +530,8 @@ export default async function ComercioPage({
           </div>
         </dl>
       </Card>
+        </>
+      )}
     </div>
   );
 }

@@ -154,6 +154,15 @@ test.describe("comercio (POS)", () => {
       await expect(
         page.getByRole("heading", { name: "Comercio" }),
       ).toBeVisible();
+
+      // Pestañas: Productos es otra vista; Vender vuelve a la operación.
+      await page.getByRole("link", { name: "Productos", exact: true }).click();
+      await expect(
+        page.getByRole("heading", { name: "Productos y puntos de venta" }),
+      ).toBeVisible();
+      await page.getByRole("link", { name: "Vender", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "Vender" })).toBeVisible();
+
       await page.locator("#pos-point-select").selectOption(pointId!);
 
       // Filtro por categoría: solo quedan los productos de esa categoría.
