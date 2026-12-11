@@ -4376,6 +4376,23 @@ avisar (pop-up para recepción) por si la persona cambió su email, ya que se de
   (Version ID `60d0a813-…`) y comprobado en producción cargando "Leonel Lopez" con un email distinto
   en Nueva reserva: aparece el pop-up con su ficha registrada, sin crear ninguna reserva.
 
+---
+
+## 2026-12-10 — Botón «Elegir foto» distinguible en Habitaciones (8.77)
+
+**Pedido del responsable:** el botón de elegir archivo de las fotos de habitaciones no se distingue.
+
+**Hecho comprobado:**
+
+- Era el único input de archivo con el botón nativo del navegador (sin estilo propio): en el editor
+  web los inputs ya iban ocultos detrás de botones con estilo. Se reemplazó por un botón visible
+  **«Elegir foto…»** en `RoomPhotoInput` (label con borde/fondo, anillo de foco por teclado,
+  deshabilitado mientras sube) junto al texto «PNG, JPG, WebP o GIF» / «Subiendo…». La subida sigue
+  al elegir el archivo, igual que antes.
+- **Verificado**: typecheck + lint + build; desplegado (Version ID `ea5ecb39-…`) y comprobado con
+  navegador: el botón se muestra al abrir el formulario de categoría y al hacerle clic se abre el
+  selector de archivos del sistema.
+
 
 
 

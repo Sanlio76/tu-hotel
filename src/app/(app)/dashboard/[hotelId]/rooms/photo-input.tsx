@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { isValidPhotoUrl } from "@/lib/room-category";
 
@@ -20,6 +20,7 @@ export function RoomPhotoInput({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
+  const fileInputId = useId().replace(/:/g, "");
 
   const valid = !url.trim() || isValidPhotoUrl(url);
 
@@ -57,6 +58,7 @@ export function RoomPhotoInput({
 
       <div className="flex flex-wrap items-center gap-2">
         <input
+          id={fileInputId}
           ref={fileRef}
           type="file"
           accept="image/png,image/jpeg,image/webp,image/gif"
@@ -65,9 +67,19 @@ export function RoomPhotoInput({
             const file = e.target.files?.[0];
             if (file) void upload(file);
           }}
-          className="text-xs text-stone-600"
+          className="peer sr-only"
         />
-        {busy && <span className="text-xs text-stone-500">Subiendo…</span>}
+        <label
+          htmlFor={fileInputId}
+          className={`cursor-pointer rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-100 peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-brand-700 ${
+            busy ? "pointer-events-none opacity-50" : ""
+          }`}
+        >
+          Elegir foto…
+        </label>
+        <span className="text-xs text-stone-500">
+          {busy ? "Subiendo…" : "PNG, JPG, WebP o GIF"}
+        </span>
       </div>
 
       {!valid && (
