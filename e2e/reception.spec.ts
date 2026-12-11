@@ -148,6 +148,25 @@ test.describe("recepción: llegadas", () => {
       await expect(
         page.getByText("Código para cargos a la habitación"),
       ).toBeVisible({ timeout: 30000 });
+
+      // Recepción móvil: el mismo check-in rápido desde el celular, con escáner integrado.
+      const code4 = `QA-RECMOV-${stamp}`;
+      await makeBooking(code4, "QA Móvil Gómez");
+      await page.goto(`/dashboard/${hotelId}/reception/movil?code=${code4}`);
+      await expect(
+        page.getByRole("heading", { name: "Recepción móvil" }),
+      ).toBeVisible({ timeout: 30000 });
+      await expect(
+        page.getByRole("button", { name: /Escanear pase del huésped/ }),
+      ).toBeVisible();
+      await expect(page.getByText("0 de 3 llegaron")).toBeVisible();
+      await page.getByRole("button", { name: /Llegaron todos/ }).click();
+      await expect(page.getByText("3 de 3 llegaron")).toBeVisible({
+        timeout: 30000,
+      });
+      await expect(
+        page.getByText("Código para cargos a la habitación"),
+      ).toBeVisible();
     } finally {
       for (const id of bookingIds) {
         await admin.from("booking_guests").delete().eq("booking_id", id);

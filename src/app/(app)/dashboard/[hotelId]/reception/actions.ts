@@ -15,6 +15,13 @@ function fail(hotelId: string, message: string): never {
 
 const RECEPTION_TABS = ["llegadas", "salidas", "en-casa"] as const;
 
+/** Base de redirección: la pantalla móvil si el formulario vino de ahí; si no, Recepción de escritorio. */
+function receptionBase(hotelId: string, formData: FormData): string {
+  return String(formData.get("returnTo") ?? "") === "movil"
+    ? `/dashboard/${hotelId}/reception/movil`
+    : `/dashboard/${hotelId}/reception`;
+}
+
 /** Pestaña activa que envía el formulario (para volver a la misma vista tras la acción). */
 function tabParam(formData: FormData): string | null {
   const tab = String(formData.get("tab") ?? "");
@@ -49,7 +56,7 @@ export async function markGuestArrival(formData: FormData) {
   if (tab) query.set("tab", tab);
   // La primera llegada emite el PIN de cargo: vuelve una sola vez para la tarjeta.
   if (typeof issuedPin === "string" && issuedPin) query.set("pin", issuedPin);
-  redirect(`/dashboard/${hotelId}/reception?${query.toString()}`);
+  redirect(`${receptionBase(hotelId, formData)}?${query.toString()}`);
 }
 
 /** Marca la llegada de todas las personas declaradas de una reserva, de una sola vez. */
@@ -92,7 +99,7 @@ export async function markAllGuestsArrived(formData: FormData) {
   const tab = tabParam(formData);
   if (tab) query.set("tab", tab);
   if (issuedPin) query.set("pin", issuedPin);
-  redirect(`/dashboard/${hotelId}/reception?${query.toString()}`);
+  redirect(`${receptionBase(hotelId, formData)}?${query.toString()}`);
 }
 
 export async function checkIn(formData: FormData) {
@@ -126,14 +133,14 @@ export async function checkIn(formData: FormData) {
   }
 
   revalidatePath(`/dashboard/${hotelId}/reception`);
-  const query = new URLSearchParams({
-    ok: "Check-in registrado",
-    tab: tabParam(formData) ?? "en-casa",
-  });
+  const query = new URLSearchParams({ ok: "Check-in registrado" });
+  if (String(formData.get("returnTo") ?? "") !== "movil") {
+    query.set("tab", tabParam(formData) ?? "en-casa");
+  }
   if (bookingCode) query.set("code", bookingCode);
   // El PIN de cargo se emite con el check-in y vuelve una sola vez para la tarjeta.
   if (typeof issuedPin === "string" && issuedPin) query.set("pin", issuedPin);
-  redirect(`/dashboard/${hotelId}/reception?${query.toString()}`);
+  redirect(`${receptionBase(hotelId, formData)}?${query.toString()}`);
 }
 
 /** Reemite el código de cargo de una estadía (tarjeta perdida): el PIN anterior deja de servir. */
@@ -152,13 +159,13 @@ export async function issueChargePin(formData: FormData) {
   if (error) fail(hotelId, error.message);
 
   revalidatePath(`/dashboard/${hotelId}/reception`);
-  const query = new URLSearchParams({
-    ok: "Código de cargo emitido",
-    tab: tabParam(formData) ?? "en-casa",
-  });
+  const query = new URLSearchParams({ ok: "Código de cargo emitido" });
+  if (String(formData.get("returnTo") ?? "") !== "movil") {
+    query.set("tab", tabParam(formData) ?? "en-casa");
+  }
   if (bookingCode) query.set("code", bookingCode);
   if (typeof pin === "string" && pin) query.set("pin", pin);
-  redirect(`/dashboard/${hotelId}/reception?${query.toString()}`);
+  redirect(`${receptionBase(hotelId, formData)}?${query.toString()}`);
 }
 
 export async function checkOut(formData: FormData) {

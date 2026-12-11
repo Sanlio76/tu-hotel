@@ -10,6 +10,51 @@ export type CreateScanSessionResult =
 
 export type SubmitScanResult = { code: string } | { error: string };
 
+type ScanSupabase = Awaited<ReturnType<typeof createClient>>;
+
+async function resolveCodeFromRaw(
+  supabase: ScanSupabase,
+  hotelId: string,
+  rawText: string,
+): Promise<SubmitScanResult> {
+  const parsed = parseScannedText(rawText);
+  if (parsed.kind === "invalid") {
+    return { error: "Ese QR no es un pase de check-in ni un código de reserva." };
+  }
+
+  if (parsed.kind === "token") {
+    const { data, error } = await supabase.rpc("reception_booking_code_by_token", {
+      p_token: parsed.token,
+    });
+    if (error) return { error: error.message };
+    const code = (data as string | null) ?? null;
+    return code
+      ? { code }
+      : { error: "No encontramos una reserva con ese pase en este hotel." };
+  }
+
+  const { data: booking } = await supabase
+    .from("bookings")
+    .select("code")
+    .eq("hotel_id", hotelId)
+    .eq("code", parsed.code)
+    .maybeSingle();
+  const code = (booking?.code as string | undefined) ?? null;
+  return code
+    ? { code }
+    : { error: "No encontramos una reserva con ese código en este hotel." };
+}
+
+/** Resuelve lo escaneado en el celular a un código de reserva de este hotel (recepción móvil). */
+export async function resolveScannedBookingCode(
+  hotelId: string,
+  rawText: string,
+): Promise<SubmitScanResult> {
+  await requirePermission(hotelId, "reception", "operate");
+  const supabase = await createClient();
+  return resolveCodeFromRaw(supabase, hotelId, rawText);
+}
+
 /** Crea la sesión de escaneo PC↔celular (recepción operativa). Vence a los 5 minutos. */
 export async function createScanSession(
   hotelId: string,
@@ -64,30 +109,9 @@ export async function submitScan(
   const hotelId = session.hotel_id as string;
   await requirePermission(hotelId, "reception", "operate");
 
-  const parsed = parseScannedText(rawText);
-  if (parsed.kind === "invalid") {
-    return { error: "Ese QR no es un pase de check-in ni un código de reserva." };
-  }
-
-  let code: string | null = null;
-  if (parsed.kind === "token") {
-    const { data, error } = await supabase.rpc("reception_booking_code_by_token", {
-      p_token: parsed.token,
-    });
-    if (error) return { error: error.message };
-    code = (data as string | null) ?? null;
-  } else {
-    const { data: booking } = await supabase
-      .from("bookings")
-      .select("code")
-      .eq("hotel_id", hotelId)
-      .eq("code", parsed.code)
-      .maybeSingle();
-    code = (booking?.code as string | undefined) ?? null;
-  }
-  if (!code) {
-    return { error: "No encontramos una reserva con ese pase o código en este hotel." };
-  }
+  const resolved = await resolveCodeFromRaw(supabase, hotelId, rawText);
+  if ("error" in resolved) return resolved;
+  const code = resolved.code;
 
   const { error } = await supabase
     .from("reception_scan_sessions")

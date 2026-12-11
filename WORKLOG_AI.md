@@ -4744,6 +4744,32 @@ mostrador, manteniendo la validación humana del check-in.)
   (PC crea la sesión → el «celular» abre solo la cámara, sin menú → guarda el código → la PC
   abre la reserva sola); datos de prueba eliminados.
 
+---
+
+## 2026-12-11 — Recepción móvil: escanear y validar el check-in desde el celular (8.93)
+
+**Pedido del responsable:** si recepción tiene PC, el QR solo ahorra tipear (se deja el puente
+anterior); para hoteles que usan celulares, un módulo de recepción adaptado al teléfono para
+escanear directo y hacer un check-in rápido.
+
+**Hecho comprobado:**
+
+- Nueva **pantalla liviana** `/dashboard/{hotelId}/reception/movil` (grupo `(pos)`, sin menú
+  lateral ni panel de escritorio), enlazada desde Recepción («Recepción móvil», pestaña nueva).
+  Arriba, el **escáner directo** con la cámara del propio teléfono (`jsQR`): lee el pase del
+  huésped (token o código) y abre su reserva en la misma pantalla, con búsqueda manual por
+  código como respaldo. La resolución pase→reserva reutiliza la RPC de recepción.
+- La tarjeta móvil muestra código, habitación, titular, fechas y la **lista de personas
+  declaradas** con conteo, marca individual y el botón grande **«Llegaron todos»**; sin
+  declarados, botón de check-in directo. Al validar se muestra la **tarjeta del PIN** en la
+  misma pantalla (y reemisión si el hotel exige PIN). Las acciones de Recepción reutilizadas
+  aceptan `returnTo=movil` para volver a la vista móvil con código/PIN, sin pisar el escritorio.
+  Debajo, las llegadas de hoy como lista tocable. Permisos y módulo: los mismos de Recepción.
+- **Verificado**: typecheck + lint + build; E2E de Recepción ampliado (flujo móvil completo:
+  búsqueda por código → 0 de 3 → «Llegaron todos» → tarjeta del PIN en el celular); desplegado
+  (Version ID `328f10a8-…`) y comprobado en producción con viewport de teléfono (390×844, sin
+  menú lateral, escáner visible, misma validación con PIN); datos de prueba eliminados.
+
 
 
 

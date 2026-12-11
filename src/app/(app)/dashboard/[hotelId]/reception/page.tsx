@@ -664,6 +664,15 @@ export default async function ReceptionPage({
         actions={
           <div className="flex items-start gap-2">
           {canOperate && <ScanSessionLauncher hotelId={hotelId} />}
+          <Link
+            href={`/dashboard/${hotelId}/reception/movil`}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Pantalla liviana para el celular: escanear el pase y validar llegadas"
+            className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium transition-colors hover:bg-stone-100"
+          >
+            Recepción móvil
+          </Link>
           <form
             method="get"
             action={`/dashboard/${hotelId}/reception`}
