@@ -24,6 +24,7 @@ export function NewEventForm({
 }) {
   const [title, setTitle] = useState("");
   const [venueName, setVenueName] = useState("");
+  const [address, setAddress] = useState("");
   const [isFree, setIsFree] = useState(false);
   const [priceText, setPriceText] = useState("");
   const [occurrences, setOccurrences] = useState<OccurrenceRow[]>([
@@ -89,32 +90,30 @@ export function NewEventForm({
           </Field>
         </div>
 
-        <Field label="Dirección">
-          <input
-            name="address"
-            className={inputClass}
-            placeholder="Calle y número"
-          />
+        <Field
+          label="Dirección"
+          help="El botón abre Google Maps con este lugar; desde ahí el huésped puede ver cómo llegar desde su ubicación."
+        >
+          <div className="flex flex-wrap gap-2">
+            <input
+              name="address"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              className={`${inputClass} min-w-0 flex-1`}
+              placeholder="Calle y número, ciudad"
+            />
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                [venueName, address].filter(Boolean).join(", "),
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-100"
+            >
+              Abrir en Google Maps
+            </a>
+          </div>
         </Field>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Latitud (opcional)">
-            <input
-              name="latitude"
-              inputMode="decimal"
-              className={inputClass}
-              placeholder="-35.5745"
-            />
-          </Field>
-          <Field label="Longitud (opcional)">
-            <input
-              name="longitude"
-              inputMode="decimal"
-              className={inputClass}
-              placeholder="-58.4302"
-            />
-          </Field>
-        </div>
 
         <div className="space-y-3 rounded-xl border border-stone-200 bg-white p-4">
           <label className="flex items-center gap-2 text-sm font-medium text-stone-900">

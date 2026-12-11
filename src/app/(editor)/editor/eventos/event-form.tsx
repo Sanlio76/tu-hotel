@@ -125,7 +125,7 @@ export function EventForm({
 
         <Field
           label="Dirección"
-          help="Se muestra tal cual; el botón abre Google Maps para copiar las coordenadas."
+          help="Se muestra tal cual; con el botón abrís Google Maps para verificar el lugar. Al huésped le aparece «Cómo llegar desde tu ubicación»."
         >
           <div className="flex flex-wrap gap-2">
             <input
@@ -141,31 +141,14 @@ export function EventForm({
               rel="noopener noreferrer"
               className="inline-flex items-center rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-100"
             >
-              Buscar en mapa
+              Abrir en Google Maps
             </a>
           </div>
         </Field>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Latitud (opcional)">
-            <input
-              name="latitude"
-              inputMode="decimal"
-              defaultValue={initial.latitude}
-              className={inputClass}
-              placeholder="-35.123456"
-            />
-          </Field>
-          <Field label="Longitud (opcional)">
-            <input
-              name="longitude"
-              inputMode="decimal"
-              defaultValue={initial.longitude}
-              className={inputClass}
-              placeholder="-58.123456"
-            />
-          </Field>
-        </div>
+        {/* Las coordenadas guardadas viajan ocultas; la ubicación se trabaja desde el botón de mapa de arriba. */}
+        <input type="hidden" name="latitude" value={initial.latitude} />
+        <input type="hidden" name="longitude" value={initial.longitude} />
 
         <div className="space-y-3 rounded-xl border border-stone-200 bg-white p-4">
           <label className="flex items-center gap-2 text-sm font-medium text-stone-900">

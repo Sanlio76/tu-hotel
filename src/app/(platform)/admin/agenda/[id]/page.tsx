@@ -255,11 +255,22 @@ export default async function AdminAgendaEventDetailPage({
           <Field label="Dirección">
             <input name="address" defaultValue={event.address ?? ""} className={inputClass} />
           </Field>
-          <Field label="Latitud">
-            <input name="latitude" inputMode="decimal" defaultValue={event.latitude?.toString() ?? ""} className={inputClass} />
-          </Field>
-          <Field label="Longitud">
-            <input name="longitude" inputMode="decimal" defaultValue={event.longitude?.toString() ?? ""} className={inputClass} />
+          <input type="hidden" name="latitude" value={event.latitude?.toString() ?? ""} />
+          <input type="hidden" name="longitude" value={event.longitude?.toString() ?? ""} />
+          <Field
+            label="Ubicación en el mapa"
+            help="Abre Google Maps con el lugar guardado (se actualiza al guardar cambios). El huésped ve «Cómo llegar desde tu ubicación»."
+          >
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                [event.venue_name, event.address].filter(Boolean).join(", "),
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-100"
+            >
+              Abrir en Google Maps
+            </a>
           </Field>
           <label className="flex items-end gap-2 pb-2 text-sm font-medium text-stone-900">
             <input type="checkbox" name="isFree" defaultChecked={event.is_free} className="h-4 w-4 accent-brand-800" />

@@ -5092,6 +5092,17 @@ acepta varias ocurrencias. Verificado: typecheck/lint/build, despliegue `4d5d68e
 en producción del tab completo (preview en vivo → crear → publicar → visible en la agenda
 pública; evento de prueba eliminado).
 
+**Ajuste ubicación (pedido del responsable)**: fuera los campos visibles de latitud/longitud en
+los tres formularios de carga (tab «Nuevo evento» del admin, edición del detalle y portal del
+editor). En su lugar, junto a la dirección, el botón **«Abrir en Google Maps»** abre
+`maps/search` con lugar+dirección para verificar el punto (las coordenadas ya guardadas viajan
+como campos ocultos y se preservan al guardar). En el detalle público el botón ahora dice
+**«Cómo llegar desde tu ubicación»** con una línea aclaratoria: abre Google Maps Directions con
+destino en las coordenadas del evento y **sin origen fijo**, así Maps usa la ubicación actual del
+huésped y muestra recorrido, distancia y tiempo. Verificado en producción (Version `aa17e240-…`):
+detalle del tango con href `maps/dir?destination=-35.5762,-58.4331` y tab nuevo sin campos de
+latitud visibles.
+
 
 
 

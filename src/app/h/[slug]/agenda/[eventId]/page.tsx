@@ -191,7 +191,13 @@ export default async function PublicAgendaEventPage({
             className="mt-2 inline-flex rounded-full bg-[var(--site-primary)] px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
           >
             {t.agendaComoLlegar}
+            {lang === "en" ? " from your location" : " desde tu ubicación"}
           </a>
+          <p className="mt-1 text-xs opacity-60">
+            {lang === "en"
+              ? "Opens Google Maps with your current location as the starting point, so you can see the route, distance and time."
+              : "Se abre Google Maps con tu ubicación actual como punto de partida: ves el recorrido, la distancia y el tiempo."}
+          </p>
         </section>
 
         <section className="whitespace-pre-wrap leading-relaxed">{description}</section>
