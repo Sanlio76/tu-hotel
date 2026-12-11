@@ -4458,6 +4458,27 @@ apellido; agregar que en ese caso se exija un adulto, decidible por cada hotel (
   producción activando la política solo para la prueba (checkbox visible en Comercio) y
   restaurándola a apagado.
 
+---
+
+## 2026-12-11 — Buscador de huésped en casa en Comercio (8.81)
+
+**Pedido del responsable:** en el punto de venta, poder filtrar/escribir el número de habitación en
+«Huésped en casa» (con muchas habitaciones el desplegable es difícil de recorrer), conservando la lista.
+
+**Hecho comprobado:**
+
+- El `<select>` de huéspedes en casa pasó a un **buscador con lista desplegable** (`SellPanel`):
+  filtra por n.º de habitación, nombre del huésped y código de reserva (normalizado, sin
+  acentos/mayúsculas), ordena primero las coincidencias por habitación y muestra hasta 8 opciones
+  con aviso de cuántas más hay. Escribir en el campo invalida la selección previa hasta elegir una
+  fila, para no cargar a una habitación equivocada por texto suelto. La página de Comercio ahora
+  pasa habitación, huésped y código por separado (además del texto de la fila).
+- **Verificado**: typecheck + lint + build; E2E de Comercio actualizado al nuevo control
+  (escribe el código de la habitación de prueba, elige la fila y completa el cargo); desplegado
+  (Version ID `307addf6-…`) y comprobado en producción con el módulo Comercio activado solo para
+  la prueba (buscador visible con «Escribí el n.º de habitación…»); demo restaurado a
+  sin-configurar.
+
 
 
 

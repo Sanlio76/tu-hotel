@@ -152,12 +152,17 @@ export default async function ComercioPage({
     guests: { full_name: string } | null;
     booking_rooms: { rooms: { code: string } | null }[];
   };
-  const inHouse = ((inHouseData ?? []) as unknown as InHouseRow[]).map((b) => ({
-    id: b.id,
-    label: `${b.booking_rooms.map((l) => l.rooms?.code ?? "?").join(", ")} · ${
-      b.guests?.full_name ?? "—"
-    } (${b.code})`,
-  }));
+  const inHouse = ((inHouseData ?? []) as unknown as InHouseRow[]).map((b) => {
+    const roomCode = b.booking_rooms.map((l) => l.rooms?.code ?? "?").join(", ") || "?";
+    const guestName = b.guests?.full_name ?? "—";
+    return {
+      id: b.id,
+      roomCode,
+      guestName,
+      code: b.code,
+      label: `${roomCode} · ${guestName} (${b.code})`,
+    };
+  });
 
   const pointName = new Map(points.map((p) => [p.id, p.name]));
 

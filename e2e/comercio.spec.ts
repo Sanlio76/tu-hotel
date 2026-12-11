@@ -40,7 +40,7 @@ test.describe("comercio (POS)", () => {
 
     const { data: room } = await admin
       .from("rooms")
-      .select("id")
+      .select("id, code")
       .eq("hotel_id", hotelId)
       .eq("status", "active")
       .order("sort_order")
@@ -179,7 +179,14 @@ test.describe("comercio (POS)", () => {
       await expect(page.getByText("$ 1.400")).toBeVisible();
 
       await page.getByRole("button", { name: "Cargar a habitación" }).click();
-      await page.getByLabel("Huésped en casa").selectOption(bookingId!);
+      // Buscador de huésped en casa: se escribe el n.º de habitación y se elige de la lista.
+      await page.getByLabel("Huésped en casa").fill(room!.code);
+      await page
+        .getByRole("button", { name: new RegExp(code) })
+        .click();
+      await expect(page.getByLabel("Huésped en casa")).toHaveValue(
+        new RegExp(room!.code),
+      );
       await page.getByLabel("Apellido del titular").fill("gomez");
       await page
         .getByRole("button", { name: "Confirmar cargo a habitación" })

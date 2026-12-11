@@ -12,7 +12,20 @@ type Product = {
   name: string;
   price_cents: number;
 };
-type InHouse = { id: string; label: string };
+type InHouse = {
+  id: string;
+  label: string;
+  roomCode: string;
+  guestName: string;
+  code: string;
+};
+
+function normalizeSearch(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase();
+}
 
 const METHODS = [
   { value: "cash", label: "Efectivo" },
@@ -52,6 +65,35 @@ export function SellPanel({
   const [bookingId, setBookingId] = useState("");
   const [surname, setSurname] = useState("");
   const [adultConfirmed, setAdultConfirmed] = useState(false);
+  const [guestQuery, setGuestQuery] = useState("");
+  const [guestOpen, setGuestOpen] = useState(false);
+
+  // Buscador de huésped en casa: filtra por habitación, nombre o código de
+  // reserva. La coincidencia exacta por habitación va primero.
+  const guestMatches = useMemo(() => {
+    const q = normalizeSearch(guestQuery).trim();
+    if (!q) return inHouse;
+    const scored = inHouse
+      .map((b) => {
+        const room = normalizeSearch(b.roomCode);
+        const name = normalizeSearch(b.guestName);
+        const code = normalizeSearch(b.code);
+        const haystack = `${room} ${name} ${code}`;
+        if (!haystack.includes(q)) return null;
+        const rank = room.startsWith(q) ? 0 : room.includes(q) ? 1 : name.startsWith(q) ? 2 : 3;
+        return { b, rank };
+      })
+      .filter((x): x is { b: InHouse; rank: number } => x !== null)
+      .sort((a, b) => a.rank - b.rank || a.b.roomCode.localeCompare(b.b.roomCode, "es"));
+    return scored.map((x) => x.b);
+  }, [guestQuery, inHouse]);
+  const visibleGuestMatches = guestMatches.slice(0, 8);
+
+  function chooseGuest(option: InHouse) {
+    setBookingId(option.id);
+    setGuestQuery(option.label);
+    setGuestOpen(false);
+  }
 
   const visibleProducts = useMemo(
     () =>
@@ -275,21 +317,69 @@ export function SellPanel({
           </label>
         ) : (
           <div className="mt-3 space-y-3">
-            <label className="flex flex-col gap-1 text-sm font-medium text-stone-700">
-              Huésped en casa
-              <select
-                value={bookingId}
-                onChange={(e) => setBookingId(e.target.value)}
-                className="rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-base outline-none focus:border-stone-900"
-              >
-                <option value="">Elegí una habitación…</option>
-                {inHouse.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="relative flex flex-col gap-1 text-sm font-medium text-stone-700">
+              <label htmlFor="pos-guest-room-input">Huésped en casa</label>
+              <input
+                id="pos-guest-room-input"
+                value={guestQuery}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setGuestQuery(value);
+                  setGuestOpen(true);
+                  // Escribir invalida la selección hasta elegir una fila de la lista.
+                  const selected = inHouse.find((b) => b.id === bookingId);
+                  if (!selected || value !== selected.label) setBookingId("");
+                }}
+                onFocus={() => setGuestOpen(true)}
+                onBlur={() => setGuestOpen(false)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setGuestOpen(false);
+                }}
+                placeholder={
+                  inHouse.length > 0
+                    ? "Escribí el n.º de habitación…"
+                    : "Sin huéspedes en casa"
+                }
+                disabled={inHouse.length === 0}
+                autoComplete="off"
+                className="rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-base outline-none focus:border-stone-900 disabled:bg-stone-100"
+              />
+              {guestOpen && inHouse.length > 0 && (
+                <ul className="absolute left-0 right-0 top-full z-20 mt-1 max-h-56 overflow-y-auto rounded-xl border border-stone-200 bg-white py-1 shadow-lg">
+                  {visibleGuestMatches.length === 0 ? (
+                    <li className="px-3 py-2.5 text-sm font-normal text-stone-500">
+                      Sin coincidencias para «{guestQuery}»
+                    </li>
+                  ) : (
+                    <>
+                      {visibleGuestMatches.map((b) => (
+                        <li key={b.id}>
+                          <button
+                            type="button"
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              chooseGuest(b);
+                            }}
+                            className="block w-full px-3 py-2.5 text-left text-sm font-normal hover:bg-stone-100"
+                          >
+                            <span className="font-semibold">{b.roomCode}</span>
+                            {" · "}
+                            {b.guestName}{" "}
+                            <span className="text-stone-500">({b.code})</span>
+                          </button>
+                        </li>
+                      ))}
+                      {guestMatches.length > visibleGuestMatches.length && (
+                        <li className="px-3 py-2 text-xs font-normal text-stone-500">
+                          Mostrando {visibleGuestMatches.length} de {guestMatches.length}.
+                          Seguí escribiendo para filtrar.
+                        </li>
+                      )}
+                    </>
+                  )}
+                </ul>
+              )}
+            </div>
             <label className="flex flex-col gap-1 text-sm font-medium text-stone-700">
               Apellido del titular
               <input
