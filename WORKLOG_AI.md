@@ -4632,6 +4632,38 @@ lados, pegados a los bordes; darle más margen.
   (Version ID `4ffd14b8-…`) y medido en producción a 1920×1080: el título «Vender» quedó a
   **216 px del borde izquierdo** y **40 px del superior** (antes: 184/16 px); demo restaurado.
 
+---
+
+## 2026-12-11 — PIN de cargo por estadía: cargar a la habitación deja de depender solo del apellido (8.89)
+
+**Pedido del responsable:** cargar por teléfono/celular puede ser un problema, porque un «vivo»
+puede cargar en nombre de otra habitación sabiendo el apellido. Se propuso una tarjeta con el
+número de habitación para room service, a mostrar al llevar/retirar lo pedido. Tras comparar
+alternativas (constancia de llave, QR único, PIN), el responsable eligió el **PIN por estadía**.
+
+**Hecho comprobado:**
+
+- **Migración `0070_pos_charge_pin.sql`** (aplicada a staging): `bookings.charge_pin_hash`
+  (sha256(reserva:pin), nunca el código en claro); `issue_charge_pin` emite/reemite el PIN de 6
+  dígitos (recepción operativa, audita sin el código y devuelve el PIN una sola vez);
+  `check_in_booking` y `set_booking_guest_arrival` (primera llegada) lo emiten automáticamente
+  y lo devuelven; `set_hotel_pos_config` suma `pos_charge_requires_pin`;
+  `create_pos_sale`/`add_booking_charge` exigen el PIN cuando la política está activa (errores
+  claros: falta el código, todavía no emitido, o no coincide) y lo registran verificado en
+  auditoría sin guardar el código. El cobro inmediato no se afecta.
+- **Interfaz**: Ajustes → Cobros suma el interruptor del PIN; Comercio y la pantalla solo-venta
+  piden el código al cargar a habitación (solo 6 dígitos, botón deshabilitado hasta completarlo
+  si la política está activa); Recepción lo pide en el cargo manual y muestra la **tarjeta
+  imprimible** del código tras el check-in/llegada («Código para cargos a la habitación» con
+  habitación/apellido/reserva e instrucción de guardarlo), con reemisión en la cuenta si se
+  pierde (el anterior deja de servir). Default apagado: el comportamiento actual no cambia.
+- **Verificado**: DB `pos_charges` + `bookings` 31/31 (hash de 64 caracteres distinto del PIN,
+  rechazos sin PIN y con PIN erróneo en POS y manual, aceptación con el emitido, cobro inmediato
+  intacto); typecheck/lint/build; E2E Comercio y panel en verde (la tarjeta aparece tras
+  check-in); desplegado (Version ID `0d47d3fc-…`) y probado punta a punta en producción
+  (emisión, campo visible en la venta, rechazo sin PIN, cargo con PIN y anulación; política y
+  demo restaurados, datos de prueba eliminados).
+
 
 
 

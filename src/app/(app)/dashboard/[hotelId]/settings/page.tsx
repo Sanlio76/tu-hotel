@@ -43,6 +43,7 @@ type HotelSettings = {
   checkin_document_required?: boolean | null;
   checkin_document_label?: string | null;
   pos_charge_requires_adult?: boolean | null;
+  pos_charge_requires_pin?: boolean | null;
   ticket_width_mm?: number | null;
   legal_name?: string | null;
   legal_cuit?: string | null;
@@ -169,6 +170,7 @@ export default async function SettingsPage({
   const checkinDocLabel = settings.checkin_document_label ?? "DNI";
   const ticketWidthMm = settings.ticket_width_mm === 58 ? 58 : 80;
   const posChargeRequiresAdult = settings.pos_charge_requires_adult ?? false;
+  const posChargeRequiresPin = settings.pos_charge_requires_pin ?? false;
   const legalName = settings.legal_name ?? "";
   const legalCuit = settings.legal_cuit ?? "";
   const legalAddress = settings.legal_address ?? "";
@@ -567,6 +569,26 @@ export default async function SettingsPage({
                 la cuenta. Así un menor no puede pedir solo a nombre de la habitación. Si
                 está desmarcado, alcanza con el apellido del titular, como hasta ahora. El
                 cobro en el momento no cambia.
+              </span>
+            </span>
+          </label>
+          <label className="flex items-start gap-2 text-sm text-stone-700">
+            <input
+              type="checkbox"
+              name="posChargeRequiresPin"
+              defaultChecked={posChargeRequiresPin}
+              disabled={!canManage}
+              className="mt-0.5 accent-stone-900"
+            />
+            <span>
+              Exigir el código de cargo de la habitación (PIN por estadía)
+              <span className="mt-0.5 block text-xs text-stone-500">
+                Al hacer el check-in se genera un código secreto de 6 dígitos por
+                estadía, que recepción entrega al titular en una tarjeta. Para
+                cargar un consumo (también por teléfono) hay que ingresarlo, y la
+                base lo verifica. Así el apellido —que puede conocer cualquiera—
+                ya no alcanza solo. Si está desmarcado, sigue alcanzando el
+                apellido. El cobro en el momento no cambia.
               </span>
             </span>
           </label>

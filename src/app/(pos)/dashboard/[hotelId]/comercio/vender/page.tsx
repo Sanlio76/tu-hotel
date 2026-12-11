@@ -39,6 +39,9 @@ export default async function PosSellPage({
   const chargeRequiresAdult =
     ((hotelSettingsRow?.settings ?? {}) as { pos_charge_requires_adult?: boolean | null })
       .pos_charge_requires_adult ?? false;
+  const chargeRequiresPin =
+    ((hotelSettingsRow?.settings ?? {}) as { pos_charge_requires_pin?: boolean | null })
+      .pos_charge_requires_pin ?? false;
 
   const { data: pointsData } = await supabase
     .from("pos_points")
@@ -141,6 +144,7 @@ export default async function PosSellPage({
           categories={allCategoryNames}
           inHouse={inHouse}
           chargeRequiresAdult={chargeRequiresAdult}
+          chargeRequiresPin={chargeRequiresPin}
         />
       )}
     </div>

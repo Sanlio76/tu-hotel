@@ -213,11 +213,13 @@ export async function saveHotelPosConfig(formData: FormData) {
   await requirePermission(hotelId, "settings", "manage");
 
   const chargeRequiresAdult = formData.get("posChargeRequiresAdult") === "on";
+  const chargeRequiresPin = formData.get("posChargeRequiresPin") === "on";
 
   const supabase = await createClient();
   const { error } = await supabase.rpc("set_hotel_pos_config", {
     p_hotel_id: hotelId,
     p_charge_requires_adult: chargeRequiresAdult,
+    p_charge_requires_pin: chargeRequiresPin,
   });
 
   if (error) fail(hotelId, error.message);

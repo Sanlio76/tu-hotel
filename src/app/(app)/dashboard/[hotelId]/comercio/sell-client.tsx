@@ -49,6 +49,7 @@ export function SellPanel({
   categories,
   inHouse,
   chargeRequiresAdult = false,
+  chargeRequiresPin = false,
 }: {
   hotelId: string;
   points: Point[];
@@ -56,6 +57,7 @@ export function SellPanel({
   categories: string[];
   inHouse: InHouse[];
   chargeRequiresAdult?: boolean;
+  chargeRequiresPin?: boolean;
 }) {
   const [pointId, setPointId] = useState(points[0]?.id ?? "");
   const [categoryFilter, setCategoryFilter] = useState("Todas");
@@ -67,6 +69,7 @@ export function SellPanel({
   const [bookingId, setBookingId] = useState("");
   const [surname, setSurname] = useState("");
   const [adultConfirmed, setAdultConfirmed] = useState(false);
+  const [chargePin, setChargePin] = useState("");
   const [guestQuery, setGuestQuery] = useState("");
   const [guestOpen, setGuestOpen] = useState(false);
   const [productQuery, setProductQuery] = useState("");
@@ -182,7 +185,8 @@ export function SellPanel({
     (mode === "paid" ||
       (bookingId !== "" &&
         surname.trim().length >= 2 &&
-        (!chargeRequiresAdult || adultConfirmed)));
+        (!chargeRequiresAdult || adultConfirmed) &&
+        (!chargeRequiresPin || /^\d{6}$/.test(chargePin.trim()))));
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
@@ -332,6 +336,11 @@ export function SellPanel({
           type="hidden"
           name="adultConfirmed"
           value={mode === "charge" && adultConfirmed ? "1" : "0"}
+        />
+        <input
+          type="hidden"
+          name="chargePin"
+          value={mode === "charge" ? chargePin : ""}
         />
 
         <h3 className="text-base font-semibold text-stone-900">Pedido</h3>
@@ -516,6 +525,25 @@ export function SellPanel({
                 className="rounded-lg border border-stone-300 px-3 py-2.5 text-base outline-none focus:border-stone-900"
               />
             </label>
+            {chargeRequiresPin && (
+              <label className="flex flex-col gap-1 text-sm font-medium text-stone-700">
+                Código de cargo de la habitación
+                <input
+                  value={chargePin}
+                  onChange={(e) =>
+                    setChargePin(e.target.value.replace(/\D+/g, "").slice(0, 6))
+                  }
+                  placeholder="6 dígitos (tarjeta del huésped)"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  className="rounded-lg border border-stone-300 px-3 py-2.5 text-base tracking-widest outline-none focus:border-stone-900"
+                />
+                <span className="text-xs font-normal text-stone-500">
+                  Pedilo a quien carga el consumo: es el código secreto de esta
+                  estadía, entregado al titular en el check-in.
+                </span>
+              </label>
+            )}
             {chargeRequiresAdult && (
               <label className="flex items-start gap-2 text-sm text-stone-700">
                 <input

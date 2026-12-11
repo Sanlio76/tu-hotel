@@ -17,10 +17,13 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
 
+import { PrintButton } from "@/components/ui/print-button";
+
 import {
   addBookingCharge,
   checkIn,
   checkOut,
+  issueChargePin,
   markGuestArrival,
   registerPayment,
   voidBookingCharge,
@@ -206,6 +209,7 @@ function CheckInForm({
     <form action={checkIn} className="mt-3 flex flex-wrap items-end gap-2">
       <input type="hidden" name="hotelId" value={hotelId} />
       <input type="hidden" name="bookingId" value={booking.id} />
+      <input type="hidden" name="bookingCode" value={booking.code} />
       {canPay && (
         <>
           <label className="text-xs text-stone-600">
@@ -244,10 +248,10 @@ export default async function ReceptionPage({
   searchParams,
 }: {
   params: Promise<{ hotelId: string }>;
-  searchParams: Promise<{ error?: string; ok?: string; code?: string }>;
+  searchParams: Promise<{ error?: string; ok?: string; code?: string; pin?: string }>;
 }) {
   const { hotelId } = await params;
-  const { error, ok, code } = await searchParams;
+  const { error, ok, code, pin } = await searchParams;
 
   const hotel = await requirePermission(hotelId, "reception", "view");
   const canOperate = can(hotel.permissions, "reception", "operate");
@@ -267,6 +271,9 @@ export default async function ReceptionPage({
   const chargeRequiresAdult =
     ((hotelSettingsRow?.settings ?? {}) as { pos_charge_requires_adult?: boolean | null })
       .pos_charge_requires_adult ?? false;
+  const chargeRequiresPin =
+    ((hotelSettingsRow?.settings ?? {}) as { pos_charge_requires_pin?: boolean | null })
+      .pos_charge_requires_pin ?? false;
 
   const select =
     "id, code, check_in, check_out, status, total_cents, invoice_number, adults, children, checkin_token, guests(full_name), booking_rooms(room_id, rooms(code)), payments(amount_cents), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at), booking_guests(id, position, full_name, document_type, document_number, arrived_at)";
@@ -490,8 +497,32 @@ export default async function ReceptionPage({
                   <span>Un adulto responsable autorizó este consumo</span>
                 </label>
               )}
+              {chargeRequiresPin && (
+                <label className="text-xs text-stone-600">
+                  Código de cargo
+                  <input
+                    name="chargePin"
+                    required
+                    inputMode="numeric"
+                    autoComplete="off"
+                    maxLength={6}
+                    placeholder="6 dígitos"
+                    className="mt-1 w-28 rounded-lg border border-stone-300 px-2 py-1.5 text-sm tracking-widest outline-none focus:border-stone-900"
+                  />
+                </label>
+              )}
               <Button type="submit" variant="secondary" size="sm">
                 Cargar consumo
+              </Button>
+            </form>
+          )}
+          {chargeRequiresPin && canOperate && booking.status === "checked_in" && (
+            <form action={issueChargePin} className="pt-1">
+              <input type="hidden" name="hotelId" value={hotelId} />
+              <input type="hidden" name="bookingId" value={booking.id} />
+              <input type="hidden" name="bookingCode" value={booking.code} />
+              <Button type="submit" variant="ghost" size="sm">
+                Reemitir código de cargo (tarjeta perdida)
               </Button>
             </form>
           )}
@@ -623,6 +654,60 @@ export default async function ReceptionPage({
 
       {error && <Alert tone="error">{error}</Alert>}
       {ok && <Alert tone="ok">{ok}</Alert>}
+
+      {pin && canOperate && (
+        <section
+          id="charge-pin-card"
+          className="mx-auto w-full max-w-sm rounded-2xl border border-brand-200 bg-brand-50 p-5 text-center shadow-sm"
+        >
+          <style>{`
+            @media print {
+              body * { visibility: hidden; }
+              #charge-pin-card, #charge-pin-card * { visibility: visible; }
+              #charge-pin-card {
+                position: absolute; left: 0; top: 0; width: 85mm;
+                border: none; box-shadow: none; background: white;
+              }
+              @page { size: 85mm auto; margin: 3mm; }
+            }
+          `}</style>
+          <p className="text-sm font-bold">{hotel.hotelName}</p>
+          <p className="mt-1 text-xs font-medium uppercase tracking-wide text-stone-500">
+            Código para cargos a la habitación
+          </p>
+          <p className="mt-3 font-mono text-4xl font-bold tracking-[0.3em]">{pin}</p>
+          {(() => {
+            const match = [...bookings, ...found].find((b) => b.code === searchCode);
+            if (!match) return null;
+            const rooms = match.booking_rooms
+              .map((l) => l.rooms?.code ?? "?")
+              .join(", ");
+            const surname = match.guests?.full_name
+              ? (match.guests.full_name.trim().split(/\s+/).pop() ?? "")
+              : "";
+            return (
+              <p className="mt-2 text-sm text-stone-600">
+                Habitación {rooms}
+                {surname ? ` · ${surname}` : ""} · {match.code}
+              </p>
+            );
+          })()}
+          <p className="mt-3 text-xs leading-relaxed text-stone-600">
+            Guardá este código: te lo van a pedir para cargar consumos a tu
+            habitación (cafetería o room service, también por teléfono). Sin
+            el código no se puede cargar a la cuenta.
+          </p>
+          <div className="mt-4 flex items-center justify-center gap-3 print:hidden">
+            <PrintButton label="Imprimir tarjeta" />
+            <Link
+              href={`/dashboard/${hotelId}/reception${searchCode ? `?code=${encodeURIComponent(searchCode)}` : ""}`}
+              className="text-xs text-stone-500 underline hover:text-stone-900"
+            >
+              Cerrar tarjeta
+            </Link>
+          </div>
+        </section>
+      )}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="Llegadas hoy" value={String(arrivals.length)} />

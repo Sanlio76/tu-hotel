@@ -55,11 +55,12 @@ function sale(
     bookingId?: string | null;
     surname?: string | null;
     adultConfirmed?: boolean;
+    chargePin?: string | null;
   },
 ) {
   return asUserCommitting(userId, async (c) => {
     const r = await c.query<{ create_pos_sale: string }>(
-      "select public.create_pos_sale($1::uuid, $2::uuid, $3::jsonb, $4, $5, $6::uuid, $7, $8) as create_pos_sale",
+      "select public.create_pos_sale($1::uuid, $2::uuid, $3::jsonb, $4, $5, $6::uuid, $7, $8, $9) as create_pos_sale",
       [
         args.hotelId ?? hotelA,
         args.pointId ?? pointId,
@@ -69,6 +70,7 @@ function sale(
         args.bookingId ?? null,
         args.surname ?? null,
         args.adultConfirmed ?? false,
+        args.chargePin ?? null,
       ],
     );
     return r.rows[0].create_pos_sale;
@@ -410,6 +412,97 @@ describe("cuenta del huésped + POS (0060)", () => {
     } finally {
       await asUserCommitting(ADMIN_A, (c) =>
         c.query("select public.set_hotel_pos_config($1::uuid, false)", [hotelA]),
+      );
+    }
+  });
+
+  it("hotel que exige PIN: sin código o erróneo no carga; con el emitido al check-in sí (0070)", async () => {
+    // Recepción emite el PIN de la estadía (devuelto una sola vez).
+    const pin = await asUserCommitting(RECEP_A, async (c) => {
+      const r = await c.query<{ issue_charge_pin: string }>(
+        "select public.issue_charge_pin($1::uuid) as issue_charge_pin",
+        [checkedBookingId],
+      );
+      return r.rows[0].issue_charge_pin;
+    });
+    expect(pin).toMatch(/^\d{6}$/);
+
+    // En la base queda solo el hash, nunca el PIN en claro.
+    const hashCheck = await client.query<{ charge_pin_hash: string | null }>(
+      "select charge_pin_hash from public.bookings where id = $1",
+      [checkedBookingId],
+    );
+    expect(hashCheck.rows[0].charge_pin_hash).toHaveLength(64);
+    expect(hashCheck.rows[0].charge_pin_hash).not.toBe(pin);
+
+    await asUserCommitting(ADMIN_A, (c) =>
+      c.query("select public.set_hotel_pos_config($1::uuid, false, true)", [hotelA]),
+    );
+
+    try {
+      // POS sin PIN y con PIN erróneo: rechazados aunque el apellido sea correcto.
+      const noPin = await expectSqlError(() =>
+        sale(RECEP_A, {
+          items: [{ product_id: cafeId, quantity: 1 }],
+          mode: "charge",
+          bookingId: checkedBookingId,
+          surname: "Gómez",
+        }),
+      );
+      expect(noPin).toBe("23514");
+
+      const wrongPin = pin === "123456" ? "654321" : "123456";
+      const badPin = await expectSqlError(() =>
+        sale(RECEP_A, {
+          items: [{ product_id: cafeId, quantity: 1 }],
+          mode: "charge",
+          bookingId: checkedBookingId,
+          surname: "Gómez",
+          chargePin: wrongPin,
+        }),
+      );
+      expect(badPin).toBe("23514");
+
+      // Manual sin PIN: rechazado.
+      const manualNoPin = await expectSqlError(() =>
+        asUserCommitting(RECEP_A, (c) =>
+          c.query("select public.add_booking_charge($1::uuid, 'Lavandería', 1000)", [
+            checkedBookingId,
+          ]),
+        ),
+      );
+      expect(manualNoPin).toBe("23514");
+
+      // Con el PIN correcto: el POS carga (y se anula en el acto).
+      const chargedSale = await sale(RECEP_A, {
+        items: [{ product_id: cafeId, quantity: 1 }],
+        mode: "charge",
+        bookingId: checkedBookingId,
+        surname: "Gómez",
+        chargePin: pin,
+      });
+      expect(await balanceAs(ADMIN_A, checkedBookingId)).toBe(250000);
+      await asUserCommitting(ADMIN_A, (c) =>
+        c.query("select public.void_pos_sale($1::uuid, 'Prueba de PIN')", [chargedSale]),
+      );
+      expect(await balanceAs(ADMIN_A, checkedBookingId)).toBe(200000);
+
+      // Manual con PIN: pasa (y se anula en el acto).
+      const manualId = await asUserCommitting(RECEP_A, async (c) => {
+        const r = await c.query<{ add_booking_charge: string }>(
+          "select public.add_booking_charge($1::uuid, 'Lavandería', 10000, false, $2) as add_booking_charge",
+          [checkedBookingId, pin],
+        );
+        return r.rows[0].add_booking_charge;
+      });
+      expect(await balanceAs(ADMIN_A, checkedBookingId)).toBe(210000);
+      await asUserCommitting(ADMIN_A, (c) =>
+        c.query("select public.void_booking_charge($1::uuid, 'Prueba de PIN')", [manualId]),
+      );
+      expect(await balanceAs(ADMIN_A, checkedBookingId)).toBe(200000);
+    } finally {
+      await asUserCommitting(ADMIN_A, (c) =>
+        c.query("select public.set_hotel_pos_config($1::uuid, false, false)", [hotelA]),
       );
     }
   });

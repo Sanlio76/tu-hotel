@@ -30,7 +30,7 @@ export async function markGuestArrival(formData: FormData) {
   if (!guestId) fail(hotelId, "Huésped inválido.");
 
   const supabase = await createClient();
-  const { error } = await supabase.rpc("set_booking_guest_arrival", {
+  const { data: issuedPin, error } = await supabase.rpc("set_booking_guest_arrival", {
     p_guest_id: guestId,
     p_arrived: arrived,
   });
@@ -42,6 +42,8 @@ export async function markGuestArrival(formData: FormData) {
     ok: arrived ? "Llegada registrada." : "Llegada desmarcada.",
   });
   if (bookingCode) query.set("code", bookingCode);
+  // La primera llegada emite el PIN de cargo: vuelve una sola vez para la tarjeta.
+  if (typeof issuedPin === "string" && issuedPin) query.set("pin", issuedPin);
   redirect(`/dashboard/${hotelId}/reception?${query.toString()}`);
 }
 
@@ -55,8 +57,10 @@ export async function checkIn(formData: FormData) {
 
   if (!bookingId) fail(hotelId, "Reserva inválida.");
 
+  const bookingCode = String(formData.get("bookingCode") ?? "").trim();
+
   const supabase = await createClient();
-  const { error: ciError } = await supabase.rpc("check_in_booking", {
+  const { data: issuedPin, error: ciError } = await supabase.rpc("check_in_booking", {
     p_booking_id: bookingId,
   });
   if (ciError) fail(hotelId, ciError.message);
@@ -73,7 +77,34 @@ export async function checkIn(formData: FormData) {
     if (payError) fail(hotelId, payError.message);
   }
 
-  ok(hotelId, "Check-in registrado");
+  revalidatePath(`/dashboard/${hotelId}/reception`);
+  const query = new URLSearchParams({ ok: "Check-in registrado" });
+  if (bookingCode) query.set("code", bookingCode);
+  // El PIN de cargo se emite con el check-in y vuelve una sola vez para la tarjeta.
+  if (typeof issuedPin === "string" && issuedPin) query.set("pin", issuedPin);
+  redirect(`/dashboard/${hotelId}/reception?${query.toString()}`);
+}
+
+/** Reemite el código de cargo de una estadía (tarjeta perdida): el PIN anterior deja de servir. */
+export async function issueChargePin(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "reception", "operate");
+
+  const bookingId = String(formData.get("bookingId") ?? "");
+  const bookingCode = String(formData.get("bookingCode") ?? "").trim();
+  if (!bookingId) fail(hotelId, "Reserva inválida.");
+
+  const supabase = await createClient();
+  const { data: pin, error } = await supabase.rpc("issue_charge_pin", {
+    p_booking_id: bookingId,
+  });
+  if (error) fail(hotelId, error.message);
+
+  revalidatePath(`/dashboard/${hotelId}/reception`);
+  const query = new URLSearchParams({ ok: "Código de cargo emitido" });
+  if (bookingCode) query.set("code", bookingCode);
+  if (typeof pin === "string" && pin) query.set("pin", pin);
+  redirect(`/dashboard/${hotelId}/reception?${query.toString()}`);
 }
 
 export async function checkOut(formData: FormData) {
@@ -168,6 +199,7 @@ export async function addBookingCharge(formData: FormData) {
     p_description: description,
     p_amount_cents: amountCents,
     p_adult_confirmed: String(formData.get("adultConfirmed") ?? "") === "1",
+    p_charge_pin: String(formData.get("chargePin") ?? "").trim() || null,
   });
   if (error) fail(hotelId, error.message);
 
