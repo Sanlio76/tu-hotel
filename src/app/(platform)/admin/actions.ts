@@ -11,11 +11,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 function fail(message: string): never {
-  redirect(`/admin?error=${encodeURIComponent(message)}`);
+  redirect(`/admin/usuarios?error=${encodeURIComponent(message)}`);
 }
 
 function ok(message: string): never {
-  redirect(`/admin?ok=${encodeURIComponent(message)}`);
+  redirect(`/admin/usuarios?ok=${encodeURIComponent(message)}`);
 }
 
 /** Envía un error controlado a Sentry para verificar que llegan las alertas. */
@@ -303,4 +303,134 @@ export async function deleteStaffUser(userId: string) {
 
   revalidatePath("/admin");
   ok("Usuario eliminado");
+}
+
+function failHotel(hotelId: string, message: string): never {
+  redirect(
+    `/admin/hoteles/${hotelId}?tab=general&error=${encodeURIComponent(message)}`,
+  );
+}
+
+/** Suspender/reactivar un hotel desde su detalle (admin global). */
+export async function setHotelStatusFromPlatform(formData: FormData) {
+  await requirePlatformAdmin();
+
+  const hotelId = String(formData.get("hotelId") ?? "");
+  const status = String(formData.get("status") ?? "");
+  if (!hotelId || !["active", "suspended"].includes(status)) {
+    failHotel(hotelId, "Datos inválidos.");
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_hotel_status", {
+    p_hotel_id: hotelId,
+    p_status: status,
+  });
+  if (error) failHotel(hotelId, error.message);
+
+  revalidatePath(`/admin/hoteles/${hotelId}`);
+  revalidatePath("/admin/hoteles");
+  redirect(
+    `/admin/hoteles/${hotelId}?tab=general&ok=${encodeURIComponent("Estado actualizado")}`,
+  );
+}
+
+/** Activa/desactiva los módulos del panel de un hotel (admin global). */
+export async function setHotelModules(formData: FormData) {
+  await requirePlatformAdmin();
+
+  const hotelId = String(formData.get("hotelId") ?? "");
+  const modules = formData.getAll("modules").map(String);
+  if (!hotelId) fail("Hotel inválido.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_hotel_modules", {
+    p_hotel_id: hotelId,
+    p_modules: modules,
+  });
+  if (error) failHotel(hotelId, error.message);
+
+  revalidatePath(`/admin/hoteles/${hotelId}`);
+  redirect(
+    `/admin/hoteles/${hotelId}?tab=modulos&ok=${encodeURIComponent("Módulos actualizados")}`,
+  );
+}
+
+const createHotelAdminSchema = z.object({
+  name: z.string().trim().min(2, "El nombre debe tener al menos 2 caracteres.").max(120),
+  slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9][a-z0-9-]{1,62}$/, "El slug solo puede tener letras, números y guiones."),
+  adminFullName: z.string().trim().min(2, "Indicá el nombre del administrador.").max(120),
+  adminEmail: z.email("El email del administrador no es válido.").transform((v) => v.toLowerCase()),
+  adminPassword: passwordSchema,
+});
+
+/** Alta de hotel con su primer administrador (admin global). */
+export async function createHotelWithAdmin(formData: FormData) {
+  const session = await requirePlatformAdmin();
+
+  const parsed = createHotelAdminSchema.safeParse({
+    name: formData.get("name"),
+    slug: formData.get("slug"),
+    adminFullName: formData.get("adminFullName"),
+    adminEmail: formData.get("adminEmail"),
+    adminPassword: formData.get("password"),
+  });
+  if (!parsed.success) {
+    fail(parsed.error.issues[0]?.message ?? "Datos inválidos.");
+  }
+  const { name, slug, adminFullName, adminEmail, adminPassword } = parsed.data;
+  if (adminPassword !== String(formData.get("passwordConfirm") ?? "")) {
+    fail("Las contraseñas no coinciden.");
+  }
+
+  const admin = createAdminClient();
+  const supabase = await createClient();
+
+  const { data: created, error: createError } = await supabase.rpc("create_hotel", {
+    p_slug: slug,
+    p_name: name,
+  });
+  if (createError || !created) {
+    fail(createError?.message ?? "No se pudo crear el hotel.");
+  }
+  const hotelId = created as string;
+
+  const { data: userData, error: userError } = await admin.auth.admin.createUser({
+    email: adminEmail,
+    password: adminPassword,
+    email_confirm: true,
+  });
+  if (userError || !userData.user) {
+    fail(
+      `El hotel se creó, pero no se pudo crear el administrador: ${friendlyAuthError(userError?.message ?? "error desconocido")}`,
+    );
+  }
+
+  const { error: rpcError } = await supabase.rpc("admin_upsert_staff_membership", {
+    p_user_id: userData.user.id,
+    p_hotel_id: hotelId,
+    p_role_code: "hotel_admin",
+    p_full_name: adminFullName,
+  });
+  if (rpcError) {
+    await admin.auth.admin.deleteUser(userData.user.id);
+    fail(`El hotel se creó, pero falló la asignación del administrador: ${rpcError.message}`);
+  }
+
+  await admin.from("audit_log").insert({
+    hotel_id: hotelId,
+    actor_user_id: session.user.id,
+    action: "staff.user_created",
+    entity: "user",
+    entity_id: userData.user.id,
+    detail: { role_code: "hotel_admin", via: "new_hotel" },
+  });
+
+  revalidatePath("/admin/hoteles");
+  revalidatePath("/admin");
+  redirect(`/admin/hoteles/${hotelId}?tab=general&ok=${encodeURIComponent("Hotel creado")}`);
 }

@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 
-import { PLATFORM_ADMIN, login } from "./helpers";
+import { DEMO, PLATFORM_ADMIN, login } from "./helpers";
 
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
@@ -43,12 +43,13 @@ test.describe("/admin (admin global)", () => {
       );
       expect(enrolledMfa).toBe(false);
 
-      await page.goto("/admin");
+      await page.goto("/admin/usuarios");
       await expect(
-        page.getByRole("heading", { name: "Administración global" }),
+        page.getByRole("heading", { name: "Usuarios", exact: true }),
       ).toBeVisible();
 
-      // Alta de usuario con rol recepción en el hotel demo.
+      // Alta de usuario con rol recepción en el hotel demo (formulario desplegable).
+      await page.getByText("Nuevo usuario", { exact: true }).click();
       await page.getByPlaceholder("Nombre y apellido").fill("E2E Admin User");
       await page.getByPlaceholder("usuario@hotel.com").fill(email);
       await page
@@ -85,5 +86,25 @@ test.describe("/admin (admin global)", () => {
         await admin.auth.admin.deleteUser(createdUserId);
       }
     }
+  });
+
+  test("un usuario de hotel no puede entrar al panel global (404)", async ({
+    page,
+  }) => {
+    const { enrolledMfa } = await login(
+      page,
+      DEMO.owner.email,
+      DEMO.owner.password,
+    );
+    expect(enrolledMfa).toBe(false);
+
+    await page.goto("/admin");
+    await expect(page.getByText(/404/).first()).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Resumen" }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("heading", { name: "Administración global" }),
+    ).toHaveCount(0);
   });
 });

@@ -1,9 +1,10 @@
 import { cache } from "react";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import { mfaRequirement, type MfaState } from "@/lib/auth/mfa-policy";
 import { AppError } from "@/lib/errors";
+import { isModuleEnabled, moduleKeyForPermission } from "@/lib/hotel-modules";
 import { can, type PermissionGrant } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
 
@@ -21,6 +22,8 @@ export type HotelAccess = {
   roleCode: string;
   roleName: string;
   permissions: PermissionGrant[];
+  enabledModules: string[];
+  modulesConfigured: boolean;
 };
 
 export type SessionContext = {
@@ -37,6 +40,8 @@ type SessionContextRow = {
     hotel_slug: string;
     role_code: string;
     role_name: string;
+    enabled_modules?: string[] | null;
+    modules_configured?: boolean | null;
     permissions: PermissionGrant[];
   }>;
 };
@@ -70,6 +75,8 @@ export const getSession = cache(async (): Promise<SessionContext | null> => {
     hotelSlug: h.hotel_slug ?? "",
     roleCode: h.role_code ?? "",
     roleName: h.role_name ?? "",
+    enabledModules: h.enabled_modules ?? [],
+    modulesConfigured: h.modules_configured ?? false,
     permissions: h.permissions ?? [],
   }));
 
@@ -150,8 +157,15 @@ export async function requirePermission(
   hotelId: string,
   module: string,
   action: string,
+  options?: { screen?: string },
 ): Promise<HotelAccess> {
   const hotel = await requireHotelAccess(hotelId);
+
+  // Módulo desactivado por el admin global: la pantalla no existe (404).
+  const screenKey = options?.screen ?? moduleKeyForPermission(module);
+  if (!isModuleEnabled(hotel, screenKey)) {
+    notFound();
+  }
 
   if (!can(hotel.permissions, module, action)) {
     throw new AppError(

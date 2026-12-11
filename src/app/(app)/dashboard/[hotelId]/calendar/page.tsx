@@ -123,7 +123,9 @@ export default async function CalendarPage({
   const { error, ok, start, days, category, view, room, month } =
     await searchParams;
 
-  const hotel = await requirePermission(hotelId, "rooms", "view");
+  const hotel = await requirePermission(hotelId, "rooms", "view", {
+    screen: "calendar",
+  });
   const canEdit = can(hotel.permissions, "rooms", "edit");
   const canViewBookings = can(hotel.permissions, "bookings", "view");
 

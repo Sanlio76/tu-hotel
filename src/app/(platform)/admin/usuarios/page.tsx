@@ -1,0 +1,299 @@
+import { PasswordFields } from "@/components/password-fields";
+import { createClient } from "@/lib/supabase/server";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+
+import {
+  createStaffUser,
+  resetStaffPassword,
+  setStaffRole,
+  setStaffStatus,
+} from "../actions";
+import { DeleteUserButton } from "../delete-user-button";
+
+type StaffMembership = {
+  id: string;
+  hotel_id: string;
+  hotel_name: string;
+  hotel_slug: string;
+  role_code: string;
+  role_name: string;
+  status: "active" | "disabled";
+};
+
+type StaffUser = {
+  user_id: string;
+  email: string;
+  full_name: string;
+  is_platform_admin: boolean;
+  memberships: StaffMembership[];
+};
+
+type RoleRow = { hotel_id: string; code: string; name: string };
+type HotelRow = { id: string; name: string; slug: string };
+
+export default async function AdminUsersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; ok?: string }>;
+}) {
+  const { error, ok } = await searchParams;
+
+  const supabase = await createClient();
+  const { data: me } = await supabase.auth.getUser();
+  const myUserId = me.user?.id ?? null;
+
+  const [hotelsResult, staffResult, rolesResult] = await Promise.all([
+    supabase
+      .from("hotels")
+      .select("id, name, slug")
+      .order("name", { ascending: true }),
+    supabase.rpc("admin_list_staff"),
+    supabase
+      .from("roles")
+      .select("hotel_id, code, name")
+      .not("hotel_id", "is", null)
+      .order("name", { ascending: true }),
+  ]);
+
+  const hotels = (hotelsResult.data ?? []) as HotelRow[];
+  const staff = (staffResult.data ?? []) as StaffUser[];
+  const roles = (rolesResult.data ?? []) as RoleRow[];
+  const rolesByHotel = new Map<string, RoleRow[]>();
+  for (const role of roles) {
+    const list = rolesByHotel.get(role.hotel_id) ?? [];
+    list.push(role);
+    rolesByHotel.set(role.hotel_id, list);
+  }
+
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        title="Usuarios"
+        description="Todas las cuentas de la plataforma con sus hoteles y roles. Las contraseñas se generan acá y se entregan por un canal seguro."
+      />
+
+      {error && <Alert tone="error">{error}</Alert>}
+      {ok && <Alert tone="ok">{ok}</Alert>}
+
+      <details className="rounded-2xl border border-stone-200 bg-white p-6">
+        <summary className="cursor-pointer text-base font-semibold text-stone-900">
+          Nuevo usuario
+        </summary>
+
+        {hotels.length === 0 ? (
+          <p className="mt-4 text-sm text-stone-600">
+            Primero creá un hotel para poder asignar usuarios.
+          </p>
+        ) : (
+          <form action={createStaffUser} className="mt-4 space-y-3">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <input
+                name="fullName"
+                placeholder="Nombre y apellido"
+                required
+                minLength={2}
+                maxLength={120}
+                className="rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+              />
+              <input
+                name="email"
+                type="email"
+                placeholder="usuario@hotel.com"
+                required
+                autoComplete="off"
+                className="rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+              />
+              <select
+                name="hotelRole"
+                required
+                defaultValue=""
+                className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-900"
+              >
+                <option value="" disabled>
+                  Hotel y rol…
+                </option>
+                {hotels.map((hotel) => (
+                  <optgroup key={hotel.id} label={hotel.name}>
+                    {(rolesByHotel.get(hotel.id) ?? []).map((role) => (
+                      <option key={role.code} value={`${hotel.id}:${role.code}`}>
+                        {role.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+            </div>
+
+            <PasswordFields />
+
+            <button
+              type="submit"
+              className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+            >
+              Crear usuario
+            </button>
+          </form>
+        )}
+      </details>
+
+      <section className="space-y-3">
+        <h2 className="text-base font-semibold text-stone-900">
+          Usuarios ({staff.length})
+        </h2>
+
+        {staff.length === 0 ? (
+          <EmptyState
+            title="Todavía no hay usuarios"
+            description="Creá el primero con el formulario de arriba."
+          />
+        ) : (
+          <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white">
+            {staff.map((user) => (
+              <li key={user.user_id} className="space-y-4 px-5 py-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <p className="flex flex-wrap items-center gap-2 font-medium">
+                      {user.full_name || "(sin nombre)"}
+                      {user.is_platform_admin && (
+                        <Badge tone="neutral">Admin global</Badge>
+                      )}
+                    </p>
+                    <p className="text-sm text-stone-600">{user.email}</p>
+                  </div>
+
+                  {!user.is_platform_admin && user.user_id !== myUserId && (
+                    <DeleteUserButton
+                      userId={user.user_id}
+                      name={user.full_name || user.email}
+                    />
+                  )}
+                </div>
+
+                {user.memberships.length === 0 ? (
+                  <p className="text-xs text-stone-500">
+                    Sin acceso a hoteles asignado.
+                  </p>
+                ) : (
+                  <ul className="space-y-3">
+                    {user.memberships.map((membership) => (
+                      <li
+                        key={membership.id}
+                        className="flex flex-wrap items-end gap-3 rounded-lg border border-stone-200 bg-stone-50 p-3"
+                      >
+                        <div className="min-w-40 space-y-1">
+                          <p className="text-sm font-medium">
+                            {membership.hotel_name}
+                          </p>
+                          <p className="font-mono text-xs text-stone-500">
+                            {membership.hotel_slug}
+                          </p>
+                          <Badge
+                            tone={
+                              membership.status === "active"
+                                ? "success"
+                                : "neutral"
+                            }
+                          >
+                            {membership.status === "active"
+                              ? "Acceso activo"
+                              : "Acceso desactivado"}
+                          </Badge>
+                        </div>
+
+                        {!user.is_platform_admin && user.user_id !== myUserId && (
+                          <>
+                            <form
+                              action={setStaffRole}
+                              className="flex items-end gap-2"
+                            >
+                              <input
+                                type="hidden"
+                                name="membershipId"
+                                value={membership.id}
+                              />
+                              <label className="space-y-1">
+                                <span className="block text-xs font-medium text-stone-600">
+                                  Rol
+                                </span>
+                                <select
+                                  name="roleCode"
+                                  defaultValue={membership.role_code}
+                                  className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm outline-none focus:border-stone-900"
+                                >
+                                  {(rolesByHotel.get(membership.hotel_id) ?? []).map(
+                                    (role) => (
+                                      <option key={role.code} value={role.code}>
+                                        {role.name}
+                                      </option>
+                                    ),
+                                  )}
+                                </select>
+                              </label>
+                              <button
+                                type="submit"
+                                className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-stone-100"
+                              >
+                                Guardar rol
+                              </button>
+                            </form>
+
+                            <form action={setStaffStatus}>
+                              <input
+                                type="hidden"
+                                name="membershipId"
+                                value={membership.id}
+                              />
+                              <input
+                                type="hidden"
+                                name="status"
+                                value={
+                                  membership.status === "active"
+                                    ? "disabled"
+                                    : "active"
+                                }
+                              />
+                              <button
+                                type="submit"
+                                className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-stone-100"
+                              >
+                                {membership.status === "active"
+                                  ? "Desactivar acceso"
+                                  : "Reactivar acceso"}
+                              </button>
+                            </form>
+                          </>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <details className="rounded-lg border border-stone-200 p-3">
+                  <summary className="cursor-pointer text-xs font-medium text-stone-700">
+                    Restablecer contraseña
+                  </summary>
+                  <form
+                    action={resetStaffPassword}
+                    className="mt-3 space-y-3"
+                  >
+                    <input type="hidden" name="userId" value={user.user_id} />
+                    <PasswordFields />
+                    <button
+                      type="submit"
+                      className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-stone-100"
+                    >
+                      Restablecer contraseña
+                    </button>
+                  </form>
+                </details>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}

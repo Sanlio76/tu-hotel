@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 
 import { can, type PermissionGrant } from "@/lib/permissions";
+import { isModuleEnabled } from "@/lib/hotel-modules";
 
 import { signOut } from "./actions";
 
@@ -12,6 +13,8 @@ export type SidebarHotel = {
   hotelId: string;
   hotelName: string;
   permissions: PermissionGrant[];
+  enabledModules: string[];
+  modulesConfigured: boolean;
 };
 
 function SvgIcon({
@@ -375,8 +378,10 @@ export function Sidebar({
         <nav className="flex-1 px-2 py-4">
           {hotel ? (
             GROUPS.map((group) => {
-              const items = group.items.filter((item) =>
-                can(hotel.permissions, item.module, item.action),
+              const items = group.items.filter(
+                (item) =>
+                  can(hotel.permissions, item.module, item.action) &&
+                  isModuleEnabled(hotel, item.key),
               );
               if (items.length === 0) return null;
               return (
@@ -433,7 +438,11 @@ export function Sidebar({
         {hotel && (
           <nav className="flex gap-1 overflow-x-auto px-3 py-2">
             {GROUPS.flatMap((g) => g.items)
-              .filter((item) => can(hotel.permissions, item.module, item.action))
+              .filter(
+                (item) =>
+                  can(hotel.permissions, item.module, item.action) &&
+                  isModuleEnabled(hotel, item.key),
+              )
               .map((item) => {
                 const active = moduleKey === item.key;
                 return (

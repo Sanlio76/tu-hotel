@@ -4022,6 +4022,44 @@ sidebar expandible e íconos distintos, y renombre de la plataforma a **tuhotel*
   desplegado (Version ID `b8c16eab-…`) y comprobado contra producción (marca tuhotel, tab Cobros de
   Ajustes visible con el resto oculto, stats y orden Llegadas·Salidas·En casa en Recepción).
 
+---
+
+## 2026-12-10 — Paquete 5: panel del administrador global (8.65)
+
+**Pedido del responsable:** panel global separado del de hoteles, con secciones Resumen, Hoteles
+(+ detalle con tabs, incluida la activación de módulos de la tarea 1.6), Usuarios, Auditoría y
+Sistema, usando los componentes del paquete 4 y sin exponer datos de huéspedes ni secretos.
+
+**Hecho comprobado:**
+
+- **Layout propio** en `src/app/(platform)/`: encabezado oscuro "**Administración tuhotel**"
+  (chip GLOBAL), navegación propia y selector **"Entrar al panel de un hotel"**. Verificación en
+  servidor con `getSession()` + `isPlatformAdmin`; cualquier otro usuario recibe **404** (probado en
+  E2E y en producción). Desde el panel de hoteles el acceso sigue en el encabezado (escudo).
+- **Módulos por hotel** (mig. **`0058`**, aplicada): `get_session_context` suma
+  `enabled_modules`/`modules_configured`; `set_hotel_modules` (solo platform admin, catálogo cerrado,
+  audita). Sin configurar = todos habilitados (compatible). El gate vive en `requirePermission`
+  (404 si está apagado, con pantalla `calendar` distinguida de `rooms`) y en el sidebar (desktop y
+  celular). Probado en DB (`hotel_modules.test.ts`, 5 tests) y en producción apagando Reportes para
+  el demo (404 + sin ítem), con restauración.
+- **Secciones**: Resumen (hoteles activos/suspendidos, usuarios, reservas del mes por hotel solo
+  números, hoteles sin cobros, sin clave de webhook y sin sitio publicado); Hoteles (DataTable con
+  nombre/slug/estado/módulos/publicado/dominio/cobros/alta, buscador `q` y filtro por estado, alta
+  con primer administrador vía RPC `create_hotel` + auth + membresía, con compensación); detalle
+  `/admin/hoteles/[id]` con tabs General (suspender/reactivar), Módulos (checkboxes del catálogo),
+  Usuarios, Web y dominio, Cobros (solo estado desde referencias a Vault) y Auditoría (saneada, sin
+  claves de huésped); Usuarios (acciones existentes mudadas, mismos campos/botones); Auditoría global
+  filtrable por hotel/actor/acción/fecha; Sistema (`/api/health`, `APP_ENV`, versión, estado del
+  entorno y botón de Sentry del paquete 2).
+- **Migración de rutas**: acciones y `DeleteUserButton` movidos con `git mv` a
+  `(platform)/admin/` (ninguna acción borrada; redirects de usuario ahora a `/admin/usuarios`) y la
+  página vieja eliminada; `/admin` es el Resumen.
+- **Verificado**: typecheck, lint, **212 unitarias**, DB módulos 5/5, E2E admin/equipo/panel y
+  completo previo del paquete 4 (13 passed), desplegado (Version ID `24674968-…`) y comprobado
+  contra producción con la cuenta platform-admin de la suite (resumen, hoteles, módulos, sistema,
+  404 para usuario de hotel y gate de módulo apagado).
+
+
 
 
 

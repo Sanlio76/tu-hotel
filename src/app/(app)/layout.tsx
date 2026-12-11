@@ -54,6 +54,8 @@ export default async function AppLayout({
           hotelId: h.hotelId,
           hotelName: h.hotelName,
           permissions: h.permissions,
+          enabledModules: h.enabledModules,
+          modulesConfigured: h.modulesConfigured,
         }))}
         isPlatformAdmin={session.user.isPlatformAdmin}
         unread={unread}
