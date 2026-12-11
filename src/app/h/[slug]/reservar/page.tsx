@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 
 import { hotelToday } from "@/lib/hotel-today";
+import { legalDataComplete } from "@/lib/legal-privacy-template";
 import { parseLang, T } from "@/lib/translations";
 import { categoryPhotoUrl } from "@/lib/room-category";
 import {
@@ -243,6 +244,27 @@ export default async function ReservarPage({
             }}
             t={t as unknown as Record<string, string>}
           />
+          {legalDataComplete(hotel.legal) && (
+            <p className="mt-3 text-xs text-stone-500">
+              {lang === "en" ? (
+                <>
+                  By submitting you accept our{" "}
+                  <Link href={`/h/${slug}/privacidad`} className="underline">
+                    privacy policy
+                  </Link>
+                  .
+                </>
+              ) : (
+                <>
+                  Al enviar aceptás la{" "}
+                  <Link href={`/h/${slug}/privacidad`} className="underline">
+                    política de privacidad
+                  </Link>
+                  .
+                </>
+              )}
+            </p>
+          )}
         </div>
       )}
     </div>

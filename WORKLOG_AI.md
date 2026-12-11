@@ -4158,6 +4158,59 @@ ARCA/facturadores ni CSV para facturar; el N° de comprobante del sistema propio
   Recepción, cobro del saldo, check-out con comprobante y detalle de cuenta) + producción (módulo
   apagado por defecto). Desplegado (Version ID `3bcdb23d-…`).
 
+---
+
+## 2026-12-10 — Paquete 9: términos, privacidad y política publicada por hotel (8.69)
+
+**Pedido del responsable:** actualizar los borradores legales (términos y privacidad) sin inventar
+datos (todo lo no definido en **[pendiente]**), crear el acuerdo de encargo y la plantilla de política
+por hotel, y publicar esa política desde el sistema solo cuando el hotel cargue sus datos legales.
+Incluye el complemento fiscal (tuhotel no factura; aviso en check-out/detalle/Ajustes) y el de
+titularidad/minimización (software de Leonel López; documento en check-in opcional/desactivable).
+
+**Hecho comprobado:**
+
+- **docs/17 reescrito**: fuera piloto/datos ficticios/pagos simulados/`*.netlify.app`/Sentry sin
+  conectar y referencias técnicas en el texto entregable (quedan en un anexo interno). Objeto con
+  **todos los módulos actuales** (incl. check-in web, cobros MP, asistente IA y Comercio) activables
+  por hotel, dominio `tuhotel.app` **[pendiente de compra]**, cuentas/roles (incl. **Cafetería**),
+  responsabilidad del hotel (**+ emitir sus facturas con su propio sistema**), rol responsable/
+  encargado con AAIP a cargo del hotel, cobros sin intermediación de fondos, relación con el huésped
+  (con **[pendiente]** de botón de arrepentimiento), sección fiscal completa del complemento,
+  asistente IA (sugerencias, proveedor externo, no cargar datos de huéspedes), propiedad intelectual
+  con la redacción de titularidad de **Leonel López** y licencia no exclusiva, uso aceptable,
+  suspensión, fin del servicio con exportación, incidentes, backups **[pendiente plan Supabase]**,
+  cambios con aviso **[pendiente: N días]**, tarifa mensual cuyo comprobante emite el prestador
+  **[pendiente condición fiscal]** y responsabilidad/ley/jurisdicción **[pendiente revisión legal]**.
+  Anexo A completo, con la fila de facturación del servicio aclarada y **"Facturación del hotel a sus
+  huéspedes | Cada hotel | Fuera del alcance de tuhotel"**.
+- **docs/23 reconvertida** en política de tuhotel: responsable solo de los datos de **cuentas del
+  panel** (nombre, correo, rol, accesos/auditoría, 2FA); los de huéspedes quedan a cargo de cada hotel
+  como responsable (remite al encargo y a su política); proveedores como encargados/subencargados
+  (Supabase, Cloudflare, Mercado Pago, Resend, Sentry, OpenAI solo con el texto de indicaciones),
+  transferencias internacionales **[pendiente]**; cookies de sesión y preferencias, sin publicidad ni
+  seguimiento; derechos Ley 25.326, seguridad, cambios y contacto **[pendiente]**.
+- **docs/25 nuevo** (acuerdo de encargo art. 25: objeto/duración, tipos de datos incl. documento y
+  consumos, solo instrucciones del hotel, confidencialidad, seguridad, subencargados y aviso de
+  cambios, asistencia a titulares, incidentes, devolución/eliminación, prohibición de fines propios;
+  minimización explícita) y **docs/26 nuevo** (plantilla por hotel con `{razón social/CUIT/domicilio/
+  email}`, minimización, encargado tuhotel, proveedores de pago, conservación **[pendiente]**,
+  derechos y AAIP).
+- **Sistema**: migración **`0064`** (`set_hotel_legal_data`, auditada sin valores; prueba DB
+  `hotel_legal.test.ts`). Ajustes → Web y dominio: sección **Datos legales del hotel** con Alert
+  warning "Completá los datos legales para publicar tu política de privacidad" si faltan. Ruta pública
+  **`/h/{slug}/privacidad`** que renderiza la plantilla (espejo en `src/lib/legal-privacy-template.ts`,
+  ES/EN) con los datos del hotel; sin datos completos → **404**. `PublicHotel.legal` nuevo. Links en el
+  pie y junto a los formularios de reserva y check-in web ("Al enviar aceptás la política de
+  privacidad"), solo cuando está publicada. Aviso fiscal chico bajo el total en check-out y detalle de
+  cuenta + Alert info en Ajustes (ancho de ticket). Verificado que el documento en check-in ya era
+  desactivable (configuración existente del hotel, sin cambios).
+- **Verificación**: typecheck + lint + **215 unitarias** + `npm test` (DB **159 passed**) + E2E
+  completo **18 passed / 1 skipped** (nuevos: privacidad con datos existe y link aparece; sin datos,
+  404 y sin link); desplegado (Version ID `40dce67b-…`) y comprobado en producción (sin datos → 404
+  visible y sin link en el pie).
+
+
 
 
 

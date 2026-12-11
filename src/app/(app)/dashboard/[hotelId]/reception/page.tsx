@@ -516,6 +516,10 @@ export default async function ReceptionPage({
         <form action={checkOut} className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="hotelId" value={hotelId} />
           <input type="hidden" name="bookingId" value={booking.id} />
+          <p className="w-full text-xs text-stone-500">
+            Este detalle no es una factura. Emití la factura correspondiente
+            con el sistema de facturación del hotel.
+          </p>
           {balance > 0 && (
             <>
               <p className="w-full text-xs font-medium text-amber-800">

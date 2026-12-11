@@ -3,8 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { receptionBookingPath } from "@/lib/checkin";
+import { legalDataComplete } from "@/lib/legal-privacy-template";
 import { qrDataURL } from "@/lib/qr";
 import { createAnonClient } from "@/lib/supabase/anon";
+import { getPublicHotel } from "@/lib/website";
 
 import { submitWebCheckin } from "../../actions";
 
@@ -86,6 +88,14 @@ export default async function CheckinPage({
   const byPosition = new Map(guests.map((guest) => [guest.position, guest]));
   const expected = Math.min(20, Math.max(1, booking.adults + booking.children));
   const editable = ["pending", "confirmed", "checked_in"].includes(booking.status);
+
+  let legalAvailable = false;
+  try {
+    const publicHotel = await getPublicHotel(slug);
+    legalAvailable = legalDataComplete(publicHotel.legal);
+  } catch {
+    legalAvailable = false;
+  }
 
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
@@ -249,6 +259,15 @@ export default async function CheckinPage({
               );
             })}
 
+            {legalAvailable && (
+              <p className="text-xs text-stone-500">
+                Al enviar aceptás la{" "}
+                <Link href={`/h/${slug}/privacidad`} className="underline">
+                  política de privacidad
+                </Link>
+                .
+              </p>
+            )}
             <button
               type="submit"
               className="w-full rounded-lg bg-stone-900 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-stone-700"

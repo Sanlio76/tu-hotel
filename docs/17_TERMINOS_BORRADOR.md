@@ -1,97 +1,202 @@
-# 17 — Borrador de términos y condiciones (para revisión)
+# Términos y condiciones del servicio tuhotel — BORRADOR
 
-Fecha: **29/11/2026** · Estado: **BORRADOR INTERNO, NO APROBADO**.
+Fecha de actualización: **10 de diciembre de 2026** · Estado: **BORRADOR INTERNO, NO APROBADO**.
 
-> **Advertencia:** este texto es una base de trabajo preparada en local (D-070). **No es
-> asesoramiento legal**, no ha sido enviado ni firmado, no se aplica a ningún hotel ni huésped y no
-> autoriza cobros, envíos ni publicación. Los campos entre corchetes […] quedan pendientes de que
-> el responsable o su asesoría los definan.
+> **Advertencia:** este documento es un borrador de trabajo para revisión de un abogado.
+> **No es asesoramiento legal**, no está publicado ni en vigor, y no se aplica a ningún hotel ni
+> huésped hasta su aprobación. Los datos entre corchetes **[pendiente: …]** deben completarse antes
+> de su uso; no deben inventarse.
 
 ---
 
 ## 1. Objeto
 
-La plataforma ofrece software de gestión hotelera para: inventario de habitaciones y categorías,
-calendario y bloqueos, reservas, recepción y check-in/out, huéspedes, limpieza, mantenimiento,
-reportes y un sitio web público editable por el establecimiento.
+`tuhotel` es una herramienta de gestión hotelera que se ofrece como servicio a establecimientos
+alojativos. Los módulos del servicio son:
 
-- Prestador: **[razón social a definir]**.
-- Establecimiento usuario: **[nombre del hotel a definir]**.
-- Sitio público: **`*.netlify.app` / [dominio a definir]** (D-064).
+- Habitaciones y calendario de disponibilidad.
+- Reservas (recepción de solicitudes web y carga desde el panel).
+- Recepción y registro de ingreso y salida (check-in/check-out).
+- Check-in web: página para que el huésped complete los datos de las personas que se alojan.
+- Huéspedes: fichas y datos de contacto.
+- Limpieza y mantenimiento de habitaciones e incidencias.
+- Reportes de ocupación, ingresos, llegadas y salidas.
+- Sitio web editable de cada establecimiento, con su página pública y su página de reservas.
+- Cobros online con Mercado Pago (cuenta propia de cada establecimiento).
+- Asistente de inteligencia artificial para sugerir mejoras de redacción del sitio.
+- Comercio (punto de venta) y cuenta del huésped: venta de productos y consumos cargados a la reserva.
 
-## 2. Alcance y entornos
+Los módulos se **activan por establecimiento**: tuhotel puede habilitar en cada hotel solo las
+funciones contratadas, y las funciones no activadas no aparecen en su panel.
 
-- El **piloto** se ejecuta con **datos ficticios**, reutilizando el entorno de staging y
-  `APP_ENV=staging` (D-065, D-066).
-- No se activan pagos reales, envíos de email/WhatsApp reales, dominios propios ni integraciones
-  externas sin autorización explícita tarea por tarea (D-055).
-- El paso a producción requiere aceptación por escrito y configuración separada.
+- **Prestador:** Leonel López **[pendiente: DNI/CUIT y domicilio]**. En estos textos, "tuhotel" se usa
+  como **nombre comercial del titular**.
+- **Establecimiento usuario:** cada hotel o alojamiento que contrata el servicio.
+- **Dominio del servicio:** `tuhotel.app` **[pendiente de compra]**; hasta entonces, la dirección
+  provisoria que se informe al establecimiento.
 
-## 3. Cuentas, roles y accesos
+## 2. Cuentas, roles y accesos
 
-- El acceso se hace con correo y contraseña. La verificación en dos pasos (TOTP) está disponible y
-  prevista para cuentas administrativas; su obligatoriedad efectiva queda **[por definir]**.
-- Roles plantilla del sistema: `hotel_admin`, `reception`, `content`, `reports_viewer`,
-  `housekeeping` y `maintenance`. Los permisos se comprueban en el servidor antes de cada operación.
-- Cada establecimiento queda aislado por `hotel_id` con RLS y verificaciones adicionales en servidor.
-- El establecimiento es responsable de crear, mantener y dar de baja las cuentas de su personal.
-  **[Pendiente: procedimiento de baja inmediata y notificación al responsable.]**
+- El acceso al panel se realiza con correo electrónico y contraseña. La verificación en dos pasos
+  está disponible para cuentas administrativas; su obligatoriedad por rol queda
+  **[pendiente: definir qué roles deben activarla]**.
+- Roles iniciales del sistema: administrador del hotel, recepción, contenidos, reportes,
+  limpieza, mantenimiento y **Cafetería** (venta en el punto de venta). Cada persona accede solo a
+  los establecimientos y funciones de su rol.
+- Los datos de cada hotel están **aislados**: ninguna cuenta puede ver información de otro hotel.
+- El establecimiento es responsable de crear, mantener y dar de baja las cuentas de su personal, y
+  de custodiar sus credenciales. **[Pendiente: procedimiento y plazos de baja inmediata.]**
 
-## 4. Responsabilidades del establecimiento
+## 3. Responsabilidades del establecimiento
 
-- Cargar correctamente categorías, habitaciones, precio base por noche y disponibilidad.
-- Revisar y confirmar las solicitudes de reserva web que llegan como `pending`; la confirmación
-  **nunca** es automática.
-- Usar los datos personales de huéspedes conforme a la normativa aplicable.
-- Revisar el contenido publicado en su sitio web y solo cargar imágenes con derecho de uso.
-- Mantener actualizadas las reglas de estadía (noches mínimas/máximas y días de ingreso/salida).
+- Cargar correctamente categorías, habitaciones, precios y disponibilidad.
+- Revisar las solicitudes de reserva (web y del panel) y confirmarlas o cancelarlas según corresponda.
+- Usar los datos personales de sus huéspedes conforme a la normativa aplicable y publicar su propia
+  política de privacidad.
+- Revisar el contenido de su sitio web antes de publicarlo y cargar solo imágenes y textos sobre los
+  que tenga derechos.
+- Mantener actualizadas sus reglas de estadía (noches mínimas/máximas y días de ingreso y salida).
+- **Emitir las facturas y comprobantes fiscales que correspondan a sus huéspedes con su propio
+  sistema, y cumplir sus obligaciones impositivas.**
+- Responder ante sus huéspedes por precios, políticas de cancelación, devoluciones y reclamos
+  (ver sección 6).
+
+## 4. Rol de las partes sobre los datos personales
+
+- El establecimiento es **responsable** de los datos personales de sus huéspedes: decide qué datos
+  pide, con qué finalidad y por cuánto tiempo los conserva.
+- tuhotel actúa como **encargado del tratamiento** de esos datos, por cuenta y siguiendo las
+  instrucciones del establecimiento, conforme al **Acuerdo de encargo de tratamiento** que acompaña a
+  estos términos (juego de documentos del servicio).
+- Inscribir sus bases de datos de huéspedes ante la autoridad de aplicación (AAIP) y cumplir el
+  registro que le corresponda es **obligación del establecimiento**.
+- Los datos de las cuentas del panel (personal de los hoteles) los trata tuhotel como responsable,
+  según su Política de privacidad.
 
 ## 5. Reservas y pagos
 
-- Una solicitud web crea una reserva `pending` con controles antiabuso (honeypot, límite por email e
-  IP de confianza). El hotel decide si la confirma o cancela.
-- El vencimiento automático depende de `pg_cron`, **paso manual pendiente en Supabase**; mientras no
-  se habilite, el vencimiento se ejecuta bajo demanda desde el panel por hotel
-  (`scripts/pg-cron-setup.sql`, `docs/18_MANUAL_USO.md`). No está activo en local.
-- Las transiciones soportadas son `pending → confirmed|cancelled|expired`,
-  `confirmed → checked_in|no_show|cancelled` y `checked_in → checked_out`.
-- Los pagos registrados en el sistema son **inmutables**: las correcciones se hacen con movimientos
-  compensatorios, nunca editando ni borrando el original.
-- Hoy los pagos están en modo simulado. La integración futura prevista es **Mercado Pago en sandbox**
-  (D-062) y requerirá credenciales propias y autorización antes de cobrar.
-- El modelo comercial acordado es **tarifa mensual fija por hotel**; el importe lo define cada
-  hotel (D-069, D-071). Forma de facturación, moneda y vigencia: **[por definir]**.
-- No hay módulo de tarifas dinámicas, promociones ni devoluciones con reintegro automático.
+- Una solicitud enviada desde el sitio web queda **pendiente** hasta que el establecimiento la
+  confirma, o hasta que se acredita el pago online cuando el huésped elige esa opción. La
+  confirmación nunca es automática por el solo envío del formulario.
+- Las reservas pendientes vencen si no se confirman ni se pagan dentro del plazo que fije el
+  establecimiento **[pendiente: plazo de vencimiento]**.
+- Los movimientos económicos registrados en la plataforma **no se editan ni se borran**: las
+  correcciones se registran con movimientos compensatorios, para mantener la integridad del registro.
+- No hay tarifas dinámicas, promociones ni devoluciones automáticas por parte de tuhotel.
 
-## 6. Sitio web del hotel
+## 6. Cobros online
 
-- El editor mantiene un **borrador** separado del contenido **publicado**. "Publicar cambios" guarda
-  y publica exactamente lo que se ve en el lienzo; "Publicar sitio"/"Despublicar" controla la
-  visibilidad.
-- El sitio solo responde si el hotel está `active` y el sitio `published`.
-- Los textos del lienzo los carga el hotel. La interfaz pública ofrece selector ES/EN para los textos
-  del sistema; la traducción de contenido del lienzo **[no está implementada]**.
-- El establecimiento es responsable de las imágenes, textos y enlaces que publique.
+- Cada establecimiento cobra con **su propia cuenta de Mercado Pago**. Los fondos se acreditan
+  **directamente** en esa cuenta.
+- tuhotel **no recibe, no retiene ni intermedia fondos**, y no responde por contracargos,
+  devoluciones, comisiones, diferencias de acreditación ni disputas de pago entre el establecimiento,
+  el huésped y Mercado Pago.
+- Las credenciales de Mercado Pago de cada hotel se guardan **cifradas** y solo se usan para crear
+  la preferencia de cobro y verificar el pago. El personal del hotel no puede verlas una vez cargadas.
 
-## 7. Datos personales y seguridad
+## 7. Relación con el huésped
 
-- Los datos se alojan en el proyecto Supabase asignado al entorno, con aislamiento por hotel.
-- Durante el piloto no se usan datos reales de huéspedes.
-- La IP utilizada para antiabuso se obtiene únicamente de la cabecera fijada por la plataforma
-  (D-060); no se toma `x-forwarded-for` aportado por el cliente.
-- **[Pendiente de definir por la asesoría]:** política de retención, delegación de tratamiento,
-  ubicación de servidores, HMAC o conservación de la IP y obligaciones de notificación.
+- El contrato de hospedaje es **entre el establecimiento y el huésped**. tuhotel no es parte de ese
+  contrato ni interviene en la prestación del servicio de alojamiento.
+- Precios, políticas de cancelación y devoluciones, reclamos y obligaciones ante consumidores son
+  **responsabilidad exclusiva del establecimiento**, que debe exhibirlos en su sitio web.
+- **[Pendiente: revisión legal sobre el botón de arrepentimiento en el sitio del hotel.]**
 
-## 8. Soporte y disponibilidad
+## 8. Comprobantes y obligaciones fiscales
 
-- El monitoreo de errores previsto es Sentry en plan gratuito (D-067), **sin conectar todavía**.
-- Horarios, canales de soporte, tiempos de respuesta y SLA: **[por definir]**.
-- El responsable del proyecto no contactará a proveedores, huéspedes ni terceros sin autorización.
+- tuhotel es una herramienta de gestión. **No emite facturas ni otros comprobantes fiscales, no se
+  integra con ARCA ni con sistemas de facturación, y no liquida, retiene ni informa impuestos.**
+- Los tickets de Comercio y el detalle de cuenta son **comprobantes no fiscales**, de uso interno e
+  informativo para el huésped, y llevan la leyenda **"Comprobante no válido como factura"**.
+- La emisión de la factura de cada estadía y de cada consumo es **responsabilidad exclusiva del
+  establecimiento**, con su propio sistema de facturación y conforme a la normativa que le aplique.
+- El campo "N° de factura emitida" es **solo una referencia** que carga el establecimiento; tuhotel
+  no verifica su validez ni su existencia.
+- tuhotel no es responsable por la falta de emisión de facturas, por errores en ellas ni por las
+  consecuencias fiscales de la actividad del establecimiento.
 
-## 9. Responsabilidad, vigencia y ley aplicable
+## 9. Sitio web del establecimiento
 
-- Límites de responsabilidad, exclusiones, ley aplicable, jurisdicción, duración, renovación y baja:
-  **[todos pendientes de revisión legal]**.
+- El editor mantiene un **borrador** separado del contenido **publicado**. Publicar guarda y publica
+  exactamente lo que se ve en el editor; mostrar u ocultar el sitio es una acción separada.
+- El sitio solo es visible si el establecimiento está activo y su sitio está publicado.
+- La interfaz pública ofrece selector de idioma (español/inglés) para los textos del sistema; el
+  contenido cargado por el hotel (textos e imágenes del lienzo) es responsabilidad del establecimiento.
+- Cada hotel puede publicar su **política de privacidad** generada desde el panel, completando sus
+  datos legales (razón social, CUIT, domicilio y correo de contacto).
+
+## 10. Asistente con inteligencia artificial
+
+- Los textos que sugiere el asistente son **sugerencias**: el establecimiento debe revisarlos antes
+  de publicarlos y es responsable de lo que publique.
+- Para generar las sugerencias, el texto de las indicaciones se procesa con un **proveedor externo**
+  de inteligencia artificial.
+- **No deben cargarse datos personales de huéspedes** en las indicaciones al asistente.
+
+## 11. Propiedad intelectual
+
+- tuhotel es una marca y un software cuyo **titular es Leonel López [pendiente: DNI/CUIT y
+  domicilio]**. Todos los derechos sobre el software, su código, diseño y documentación pertenecen
+  a su titular.
+- El establecimiento obtiene una **licencia de uso no exclusiva e intransferible** mientras dure el
+  servicio. El uso del sistema **no transfiere ningún derecho** sobre el software.
+- Los datos y contenidos cargados por el establecimiento (fotos, textos, logos) son de su
+  propiedad. El establecimiento otorga a tuhotel una **licencia limitada** para alojarlos y
+  mostrarlos mientras dure el servicio, y garantiza tener derechos sobre ellos.
+
+## 12. Uso aceptable
+
+Está prohibido:
+
+- Usar la plataforma para fines ilícitos o contrarios a la normativa aplicable.
+- Cargar contenidos de terceros sin tener derechos sobre ellos.
+- Intentar acceder a datos de otros establecimientos o de otras cuentas.
+- Compartir cuentas de acceso con personas no autorizadas por el establecimiento.
+- Vulnerar o intentar vulnerar la seguridad del servicio.
+
+## 13. Suspensión del servicio
+
+tuhotel puede suspender o limitar el acceso de un establecimiento ante falta de pago, uso indebido
+o riesgo de seguridad, **con aviso previo salvo urgencia** (en cuyo caso se avisa a la brevedad).
+**[Pendiente: plazos de aviso y regularización.]**
+
+## 14. Fin del servicio
+
+El establecimiento puede solicitar la **exportación de sus datos** dentro de **[pendiente: plazo]**
+desde la baja. Vencido ese plazo, los datos se eliminan, salvo lo que deba conservarse por obligación
+legal. La finalización no afecta los registros que deban mantenerse por normas contables o fiscales.
+
+## 15. Incidentes de seguridad
+
+Ante un acceso indebido o una filtración que afecte los datos de un establecimiento, tuhotel
+**notificará al establecimiento sin demora injustificada**, con la información disponible en ese
+momento y las medidas tomadas, y colaborará según el acuerdo de encargo.
+
+## 16. Copias de seguridad y disponibilidad
+
+- Los datos se respaldan en la infraestructura contratada **[pendiente: frecuencia y retención según
+  el plan de Supabase]**.
+- El servicio se presta con los medios razonables a su alcance, sin garantía de disponibilidad
+  absoluta. tuhotel no responde por pérdida de datos cuando el daño no le sea imputable, ni por
+  interrupciones de proveedores, redes o servicios de terceros.
+- **[Pendiente: canales y tiempos de soporte.]**
+
+## 17. Cambios en los términos
+
+tuhotel puede actualizar estos términos. Los cambios importantes se avisarán por **correo electrónico
+y en el panel con [pendiente: N] días de anticipación**. El uso continuado del servicio después de
+la entrada en vigencia implica la aceptación de la nueva versión.
+
+## 18. Tarifa del servicio
+
+- La tarifa es **mensual y fija por hotel**; el importe vigente se acuerda con cada establecimiento.
+- La factura de tuhotel al hotel por la tarifa del servicio la emite el prestador
+  **[pendiente: condición fiscal del prestador]**.
+
+## 19. Responsabilidad, ley aplicable y jurisdicción
+
+Límites de responsabilidad, exclusiones, ley aplicable, jurisdicción, duración y renovación:
+**[pendiente: revisión legal]**.
 
 ---
 
@@ -99,13 +204,28 @@ reportes y un sitio web público editable por el establecimiento.
 
 | Punto | Quién lo define | Estado |
 |---|---|---|
-| Razón social y datos del prestador | Responsable | Pendiente |
-| Identificación del establecimiento | Responsable / hotel | Pendiente |
-| Facturación, moneda e importes | Cada hotel | Definido el modelo, no el proceso (D-071) |
-| Obligatoriedad de 2FA por rol | Responsable | Pendiente |
-| Retención de datos e IP | Asesoría legal | Pendiente |
-| SLA, soporte y vigencia | Responsable | Pendiente |
+| DNI/CUIT y domicilio del titular (Leonel López) | Responsable | Pendiente |
+| Condición fiscal del prestador (factura a hoteles por la tarifa) | Responsable / contador | Pendiente |
+| Facturación del hotel a sus huéspedes | Cada hotel | **Fuera del alcance de tuhotel**: la emite el hotel con su propio sistema |
+| Obligatoriedad de doble factor por rol | Responsable | Pendiente |
+| Plazo de vencimiento de reservas pendientes | Responsable | Pendiente |
+| Procedimiento de baja inmediata de cuentas | Responsable | Pendiente |
+| Plazos de suspensión y aviso previo | Responsable | Pendiente |
+| Plazo para exportar datos tras la baja | Responsable / asesoría | Pendiente |
+| Plazo de conservación y eliminación de datos | Asesoría legal | Pendiente |
+| Frecuencia y retención de copias de seguridad (plan de Supabase) | Responsable | Pendiente |
+| Días de anticipación para cambios de términos | Responsable | Pendiente |
+| Botón de arrepentimiento en el sitio del hotel | Asesoría legal | Pendiente |
+| Transferencias internacionales de datos | Asesoría legal | Pendiente |
+| Incumplimiento y notificación de incidentes (detalles) | Asesoría legal | Pendiente |
+| Soporte, disponibilidad y tiempos de respuesta | Responsable | Pendiente |
 | Ley aplicable y jurisdicción | Asesoría legal | Pendiente |
 
-> Este borrador debe revisarse antes de cualquier uso contractual. No sustituye la revisión de un
-> profesional habilitado ni representa una política aprobada por el hotel.
+## Anexo técnico interno (no forma parte del texto entregable)
+
+- Representación del prestador y del encargado: ver el Acuerdo de encargo (doc. 25).
+- Copias de seguridad: depende del plan contratado de la base de datos administrada.
+- El dominio definitivo (`tuhotel.app`) se encuentra en compra al momento de esta versión.
+
+> Este borrador debe revisarse antes de cualquier uso contractual. No sustituye el dictamen de un
+> profesional habilitado ni representa una política aprobada.

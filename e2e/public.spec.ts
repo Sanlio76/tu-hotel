@@ -1,4 +1,39 @@
+import { existsSync } from "node:fs";
+
 import { expect, test } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
+
+if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+
+function serviceClient() {
+  return createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    { auth: { persistSession: false } },
+  );
+}
+
+async function setLegalData(
+  admin: ReturnType<typeof serviceClient>,
+  hotelId: string,
+  legal: Record<string, string> | null,
+) {
+  const { data: hotel } = await admin
+    .from("hotels")
+    .select("settings")
+    .eq("id", hotelId)
+    .single();
+  const settings = { ...((hotel?.settings ?? {}) as Record<string, unknown>) };
+  if (legal) Object.assign(settings, legal);
+  else {
+    delete settings.legal_name;
+    delete settings.legal_cuit;
+    delete settings.legal_address;
+    delete settings.legal_email;
+  }
+  await admin.from("hotels").update({ settings }).eq("id", hotelId);
+  return (hotel?.settings ?? {}) as Record<string, unknown>;
+}
 
 test.describe("sitio público", () => {
   test("renderiza el hotel por slug", async ({ page }) => {
@@ -64,5 +99,71 @@ test.describe("sitio público en celular", () => {
   test("entrar con #site-booking scrollea al widget (celular)", async ({ page }) => {
     await page.goto("/h/demo-giraldilla#site-booking");
     await expect(page.locator("#site-booking-mobile")).toBeInViewport();
+  });
+});
+
+test.describe("política de privacidad del hotel", () => {
+  test("sin datos legales la ruta da 404 y no hay link en el pie", async ({ page }) => {
+    const admin = serviceClient();
+    const { data: hotel } = await admin
+      .from("hotels")
+      .select("id")
+      .eq("slug", "demo-giraldilla")
+      .single();
+    const original = await setLegalData(admin, hotel!.id, null);
+    try {
+      await page.goto("/h/demo-giraldilla");
+      await expect(
+        page.getByRole("link", { name: "Política de privacidad" }),
+      ).toHaveCount(0);
+      await page.goto("/h/demo-giraldilla/privacidad");
+      await expect(
+        page.getByRole("heading", { name: "Página no encontrada" }),
+      ).toBeVisible();
+    } finally {
+      await admin
+        .from("hotels")
+        .update({ settings: original })
+        .eq("id", hotel!.id);
+    }
+  });
+
+  test("con datos legales la página existe y el link aparece", async ({ page }) => {
+    const admin = serviceClient();
+    const { data: hotel } = await admin
+      .from("hotels")
+      .select("id")
+      .eq("slug", "demo-giraldilla")
+      .single();
+    const { data: before } = await admin
+      .from("hotels")
+      .select("settings")
+      .eq("id", hotel!.id)
+      .single();
+    const original = (before?.settings ?? {}) as Record<string, unknown>;
+    try {
+      await setLegalData(admin, hotel!.id, {
+        legal_name: "Hotel Demo SRL",
+        legal_cuit: "30-12345678-9",
+        legal_address: "Calle Falsa 123, Chascomús",
+        legal_email: "privacidad@demo.local",
+      });
+
+      await page.goto("/h/demo-giraldilla/privacidad");
+      await expect(
+        page.getByRole("heading", { name: "Política de privacidad" }),
+      ).toBeVisible();
+      await expect(page.getByText("Hotel Demo SRL").first()).toBeVisible();
+
+      await page.goto("/h/demo-giraldilla");
+      await expect(
+        page.getByRole("link", { name: "Política de privacidad" }).first(),
+      ).toBeVisible();
+    } finally {
+      await admin
+        .from("hotels")
+        .update({ settings: original })
+        .eq("id", hotel!.id);
+    }
   });
 });

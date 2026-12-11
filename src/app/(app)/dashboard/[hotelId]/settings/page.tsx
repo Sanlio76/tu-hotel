@@ -5,6 +5,7 @@ import { can } from "@/lib/permissions";
 import { siteRootDomain } from "@/lib/site-domain";
 import { createClient } from "@/lib/supabase/server";
 import { Alert } from "@/components/ui/alert";
+import { Field, inputClass } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
 import {
@@ -15,6 +16,7 @@ import {
   saveHotelBilling,
   saveHotelCheckinConfig,
   saveHotelContact,
+  saveHotelLegalData,
   saveHotelRules,
   savePaymentAccount,
   saveTicketWidth,
@@ -40,6 +42,10 @@ type HotelSettings = {
   checkin_document_required?: boolean | null;
   checkin_document_label?: string | null;
   ticket_width_mm?: number | null;
+  legal_name?: string | null;
+  legal_cuit?: string | null;
+  legal_address?: string | null;
+  legal_email?: string | null;
 };
 
 type CategoryRules = {
@@ -160,6 +166,13 @@ export default async function SettingsPage({
   const checkinDocRequired = settings.checkin_document_required ?? false;
   const checkinDocLabel = settings.checkin_document_label ?? "DNI";
   const ticketWidthMm = settings.ticket_width_mm === 58 ? 58 : 80;
+  const legalName = settings.legal_name ?? "";
+  const legalCuit = settings.legal_cuit ?? "";
+  const legalAddress = settings.legal_address ?? "";
+  const legalEmail = settings.legal_email ?? "";
+  const legalComplete = Boolean(
+    legalName.trim() && legalCuit.trim() && legalAddress.trim() && legalEmail.trim(),
+  );
 
   const { data: categoriesData } = await supabase
     .from("room_categories")
@@ -506,6 +519,10 @@ export default async function SettingsPage({
 
         <form action={saveTicketWidth} className="mt-6 flex flex-wrap items-end gap-2 border-t border-stone-100 pt-4">
           <input type="hidden" name="hotelId" value={hotelId} />
+          <Alert tone="info">
+            Este detalle no es una factura. Emití la factura correspondiente
+            con el sistema de facturación del hotel.
+          </Alert>
           <label className="text-sm text-stone-700">
             Ancho del ticket térmico
             <select
@@ -675,6 +692,77 @@ export default async function SettingsPage({
           >
             Crear subdominio
           </button>
+        </form>
+      </section>
+
+      <section className={sectionClass("web")}>
+        <h2 className="text-base font-medium">Datos legales del hotel</h2>
+        <p className="mt-1 text-sm text-stone-600">
+          Con estos datos se publica tu política de privacidad en{" "}
+          <span className="font-mono">/privacidad</span> de tu sitio.
+        </p>
+
+        {!legalComplete && (
+          <div className="mt-3">
+            <Alert tone="warning">
+              Completá los datos legales para publicar tu política de privacidad.
+            </Alert>
+          </div>
+        )}
+
+        <form action={saveHotelLegalData} className="mt-4 grid max-w-2xl gap-3">
+          <input type="hidden" name="hotelId" value={hotelId} />
+          <Field label="Razón social">
+            <input
+              name="legalName"
+              defaultValue={legalName}
+              maxLength={160}
+              disabled={!canManage}
+              placeholder="Hotel Ejemplo SRL"
+              className={inputClass}
+            />
+          </Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="CUIT">
+              <input
+                name="legalCuit"
+                defaultValue={legalCuit}
+                maxLength={20}
+                disabled={!canManage}
+                placeholder="30-12345678-9"
+                className={inputClass}
+              />
+            </Field>
+            <Field label="Email de privacidad">
+              <input
+                name="legalEmail"
+                type="email"
+                defaultValue={legalEmail}
+                maxLength={254}
+                disabled={!canManage}
+                placeholder="privacidad@hotel.com"
+                className={inputClass}
+              />
+            </Field>
+          </div>
+          <Field label="Domicilio">
+            <input
+              name="legalAddress"
+              defaultValue={legalAddress}
+              maxLength={300}
+              disabled={!canManage}
+              placeholder="Calle 123, Ciudad, Provincia"
+              className={inputClass}
+            />
+          </Field>
+          {canManage && (
+            <button
+              type="submit"
+              className="justify-self-start rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+            >
+              Guardar datos legales
+            </button>
+          )}
         </form>
       </section>
     </div>

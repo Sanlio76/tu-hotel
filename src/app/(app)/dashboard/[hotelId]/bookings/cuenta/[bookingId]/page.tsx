@@ -135,6 +135,10 @@ export default async function BookingAccountPage({
           <span>Saldo</span>
           <span>{pesos(summary.balanceCents)}</span>
         </p>
+        <p className="mt-1 text-xs text-stone-500">
+          Este detalle no es una factura. Emití la factura correspondiente con
+          el sistema de facturación del hotel.
+        </p>
         {row.invoice_number && (
           <p className="mt-2 text-sm text-stone-600">
             N° de comprobante: {row.invoice_number}

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import type { LegalData } from "@/lib/legal-privacy-template";
 import { createAnonClient } from "@/lib/supabase/anon";
 import { createClient } from "@/lib/supabase/server";
 import { websiteContentSchema } from "@/lib/website-schema";
@@ -27,6 +28,7 @@ export type PublicHotel = {
   slug: string;
   name: string;
   timezone: string;
+  legal: LegalData | null;
   content: WebsiteContent;
   contact?: {
     email?: string | null;
@@ -54,7 +56,7 @@ export async function getPublicHotel(slug: string): Promise<PublicHotel> {
   const supabase = createAnonClient();
   const { data } = await supabase
     .from("hotels")
-    .select("id, slug, name, timezone, contact")
+    .select("id, slug, name, timezone, settings, contact")
     .eq("slug", slug)
     .maybeSingle();
 
@@ -71,6 +73,19 @@ export async function getPublicHotel(slug: string): Promise<PublicHotel> {
     slug: data.slug,
     name: data.name,
     timezone: data.timezone ?? "America/Argentina/Buenos_Aires",
+    legal: (() => {
+      const s = (data.settings ?? {}) as Record<string, unknown>;
+      const str = (k: string) => (typeof s[k] === "string" ? (s[k] as string) : "");
+      const legal = {
+        name: str("legal_name"),
+        cuit: str("legal_cuit"),
+        address: str("legal_address"),
+        email: str("legal_email"),
+      };
+      return legal.name && legal.cuit && legal.address && legal.email
+        ? legal
+        : null;
+    })(),
     content: asContent(content?.published as Partial<WebsiteContent> | null),
     contact: (data.contact ?? undefined) as PublicHotel["contact"],
   };

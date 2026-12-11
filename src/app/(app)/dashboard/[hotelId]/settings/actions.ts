@@ -227,6 +227,24 @@ export async function saveTicketWidth(formData: FormData) {
   ok(hotelId, "Ancho de ticket guardado");
 }
 
+/** Guarda los datos legales del hotel para su política de privacidad publicada. */
+export async function saveHotelLegalData(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "settings", "manage");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_hotel_legal_data", {
+    p_hotel_id: hotelId,
+    p_name: String(formData.get("legalName") ?? "").trim(),
+    p_cuit: String(formData.get("legalCuit") ?? "").trim(),
+    p_address: String(formData.get("legalAddress") ?? "").trim(),
+    p_email: String(formData.get("legalEmail") ?? "").trim(),
+  });
+
+  if (error) fail(hotelId, error.message);
+  ok(hotelId, "Datos legales guardados");
+}
+
 /** Guarda la cuenta de Mercado Pago del hotel (secretos cifrados en Vault vía RPC). */
 export async function savePaymentAccount(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");

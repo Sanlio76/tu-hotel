@@ -3,6 +3,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 
 import { isValidPhotoUrl } from "@/lib/room-category";
+import { legalDataComplete } from "@/lib/legal-privacy-template";
 import { SITE_FONT_VARIABLES } from "@/lib/site-font-google";
 import { publicBasePath } from "@/lib/site-domain";
 import { parseLang, T } from "@/lib/translations";
@@ -130,9 +131,21 @@ export default async function HotelLayout({
       <main className="flex-1">{children}</main>
 
       <footer className="border-t border-stone-200/70 bg-[var(--site-background)] px-6 py-6 text-center text-xs text-stone-500">
-        {process.env.APP_ENV === "production"
-          ? `${hotel.name} · © ${new Date().getFullYear()}`
-          : `${hotel.name} · datos ficticios de demostración`}
+        <p>
+          {process.env.APP_ENV === "production"
+            ? `${hotel.name} · © ${new Date().getFullYear()}`
+            : `${hotel.name} · datos ficticios de demostración`}
+        </p>
+        {legalDataComplete(hotel.legal) && (
+          <p className="mt-1">
+            <Link
+              href={`${basePath}/privacidad`}
+              className="underline hover:text-stone-800"
+            >
+              {lang === "en" ? "Privacy policy" : "Política de privacidad"}
+            </Link>
+          </p>
+        )}
       </footer>
     </div>
   );
