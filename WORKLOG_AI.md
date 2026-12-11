@@ -5064,6 +5064,14 @@ desconocido»: el catálogo de `set_hotel_modules` (0061) no incluía `agenda`. 
 (D-156), aplicada a staging/producción (misma base; sin redeploy de app) y cubierta por una
 prueba nueva en `hotel_modules`.
 
+**Agenda simulada (pedido del responsable)**: script `scripts/seed-agenda-demo.ts` (idempotente)
+que crea dos organizadores simulados (Municipalidad de Chascomús y Productora del Lago) con 7
+eventos publicados —hoy, mañana, fin de semana y próximos; gratis y pagos, con foto, lugar,
+coordenadas reales de Chascomús y redes—, activa el módulo en el hotel demo, deja el tango como
+destacado pago vigente y como destacado propio del hotel. Verificado en producción: listado con
+7 fotos, detalle con «Cómo llegar» a Google Maps y acciones de calendario, y panel con «Tu
+destacado». Para quitarla: borrar los eventos de esos dos organizadores (o pedírmelo).
+
 
 
 
