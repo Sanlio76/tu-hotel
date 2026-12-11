@@ -28,6 +28,9 @@ export type HotelAccess = {
   permissions: PermissionGrant[];
   enabledModules: string[];
   modulesConfigured: boolean;
+  /** Restricción de puntos de venta para vender (sin restricción = todos). */
+  posRestricted: boolean;
+  posPointIds: string[] | null;
 };
 
 export type SessionContext = {
@@ -48,6 +51,8 @@ type SessionContextRow = {
     role_name: string;
     enabled_modules?: string[] | null;
     modules_configured?: boolean | null;
+    pos_restricted?: boolean | null;
+    pos_point_ids?: string[] | null;
     roles?: Array<{ code: string; name: string }> | null;
     permissions: PermissionGrant[];
   }>;
@@ -89,6 +94,8 @@ export const getSession = cache(async (): Promise<SessionContext | null> => {
         : [{ code: h.role_code ?? "", name: h.role_name ?? "" }],
     enabledModules: h.enabled_modules ?? [],
     modulesConfigured: h.modules_configured ?? false,
+    posRestricted: h.pos_restricted ?? false,
+    posPointIds: h.pos_point_ids ?? null,
     permissions: h.permissions ?? [],
   }));
 

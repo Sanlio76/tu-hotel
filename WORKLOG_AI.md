@@ -5124,6 +5124,18 @@ evento ficticio **completo** en el seed (`Festival de la Laguna…`: todos los c
 redes, entradas, precio, 3 fotos, 2 fechas, destacado pago). Verificado en producción (Version
 `2a548e3b-…`): detalle completo con modal interno, kiosco con botón y modal funcionando.
 
+**Puntos de venta por usuario (pedido del responsable)**: mig. 0089 (`pos_points_restricted` +
+`membership_pos_points`, helper `user_can_sell_at_point`, RPC auditada
+`set_membership_pos_points` y trigger guarda en `pos_sales`, más `pos_restricted/pos_point_ids`
+en el contexto de sesión). UI: en **Equipo**, cada usuario con permiso de venta muestra
+«Puntos de venta para vender» (Todos / Solo los elegidos; debe elegir al menos uno); Comercio y
+«Abrir venta» solo ofrecen los puntos asignados (sin ninguno, aviso claro). Decisiones del
+responsable: alcance solo-venta, sin configuración = todos, Administrador del hotel siempre
+todos. Verificado: DB (nueva `pos_point_restrictions`: sin restricción vende, restringido solo en
+su punto, contexto, vuelta a todos, admin siempre, sin staff.manage no asigna) + suites completas
+(unitarias y DB en verde), E2E `pos-points` (cafetería restringida ve solo su punto; la dueña
+cambia la asignación desde Equipo y al volver solo ve el nuevo), despliegue `a1cd723f-…`. D-161.
+
 **Ajuste mapa con hotel + foto expandible (pedido del responsable)**: mig. 0087 suma
 `hotels.latitude/longitude` (backfill demo en Chascomús) y `getPublicHotel` los expone. El modal
 de mapa interno ahora marca **evento + hotel + tu ubicación** (geolocalización del dispositivo,

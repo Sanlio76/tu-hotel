@@ -39,6 +39,24 @@ export function can(
   );
 }
 
+/**
+ * ¿Puede vender en este punto de venta? Sin restricción = todos; restringido
+ * = solo los asignados. El rol Administrador del hotel siempre puede en todos.
+ * La fuente de verdad sigue siendo la base (`user_can_sell_at_point`).
+ */
+export function canSellAtPoint(
+  hotel: {
+    roles: readonly { code: string }[];
+    posRestricted: boolean;
+    posPointIds: readonly string[] | null;
+  },
+  pointId: string,
+): boolean {
+  if (hotel.roles.some((r) => r.code === "hotel_admin")) return true;
+  if (!hotel.posRestricted || hotel.posPointIds === null) return true;
+  return hotel.posPointIds.includes(pointId);
+}
+
 export function canAny(
   grants: readonly PermissionGrant[],
   checks: readonly { module: string; action: string }[],

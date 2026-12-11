@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { requirePermission } from "@/lib/auth/session";
-import { can } from "@/lib/permissions";
+import { can, canSellAtPoint } from "@/lib/permissions";
 import { hotelToday } from "@/lib/hotel-today";
 import { createClient } from "@/lib/supabase/server";
 import { pesos } from "@/lib/reports";
@@ -124,6 +124,10 @@ export default async function ComercioPage({
     .eq("hotel_id", hotelId)
     .order("name", { ascending: true });
   const points = (pointsData ?? []) as Point[];
+  // Puntos donde este usuario puede vender (restricción por membresía).
+  const sellablePoints = points.filter(
+    (p) => p.active && canSellAtPoint(hotel, p.id),
+  );
 
   const safeProductQ = sanitizeIlike(q ?? "");
   const applyProductFilter = <T extends object>(query: T): T => {
@@ -327,15 +331,22 @@ export default async function ComercioPage({
               Abrir venta
             </Link>
           </div>
-          {points.filter((p) => p.active).length === 0 ? (
-            <EmptyState
-              title="Sin puntos de venta activos"
-              description="Lo crea un administrador desde la pestaña Productos."
-            />
+          {sellablePoints.length === 0 ? (
+            points.filter((p) => p.active).length > 0 ? (
+              <Alert tone="warning">
+                No tenés puntos de venta asignados para vender. Pedile a un
+                administrador del hotel que te asigne al menos uno en Equipo.
+              </Alert>
+            ) : (
+              <EmptyState
+                title="Sin puntos de venta activos"
+                description="Lo crea un administrador desde la pestaña Productos."
+              />
+            )
           ) : (
             <SellPanel
               hotelId={hotelId}
-              points={points.filter((p) => p.active)}
+              points={sellablePoints}
               products={products.filter((p) => p.active)}
               categories={allCategoryNames}
               inHouse={inHouse}

@@ -303,6 +303,34 @@ export async function setMemberRoles(formData: FormData) {
   ok(hotelId, "Roles actualizados");
 }
 
+/** Restringe (o libera) los puntos de venta donde puede vender un miembro. */
+export async function setMemberPosPoints(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "staff", "manage");
+
+  const membershipId = String(formData.get("membershipId") ?? "");
+  const mode = String(formData.get("mode") ?? "");
+  const pointIds = formData.getAll("pointIds").map(String);
+  if (!membershipId || (mode !== "all" && mode !== "restricted")) {
+    fail(hotelId, "Datos inválidos.");
+  }
+  const restricted = mode === "restricted";
+  if (restricted && pointIds.length === 0) {
+    fail(hotelId, "Elegí al menos un punto de venta (o volvé a «Todos»).");
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_membership_pos_points", {
+    p_membership_id: membershipId,
+    p_restricted: restricted,
+    p_point_ids: pointIds,
+  });
+  if (error) fail(hotelId, error.message);
+
+  revalidatePath(`/dashboard/${hotelId}/team`);
+  ok(hotelId, "Puntos de venta actualizados");
+}
+
 /**
  * Elimina a un miembro del propio hotel. Si el usuario queda sin membresías,
  * borra también la identidad (Admin API). La base re-verifica el permiso y

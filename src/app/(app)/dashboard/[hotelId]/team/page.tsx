@@ -10,10 +10,12 @@ import { PageHeader } from "@/components/ui/page-header";
 import {
   createTeamMember,
   resetMemberPassword,
+  setMemberPosPoints,
   setMemberRoles,
   setMemberStatus,
 } from "./actions";
 import { DeleteMemberButton } from "./delete-member-button";
+import { PosPointsForm } from "./pos-points-form";
 
 // Equipo del hotel: solo los usuarios de ESTE hotel.
 
@@ -43,19 +45,80 @@ export default async function TeamPage({
   const hotel = await requirePermission(hotelId, "staff", "manage");
 
   const supabase = await createClient();
-  const [staffResult, rolesResult, assignmentResult, me] = await Promise.all([
-    supabase.rpc("hotel_list_staff", { p_hotel_id: hotelId }),
-    supabase
-      .from("roles")
-      .select("id, code, name")
-      .eq("hotel_id", hotelId)
-      .order("name", { ascending: true }),
-    supabase
-      .from("membership_roles")
-      .select("membership_id, role_id")
-      .eq("hotel_id", hotelId),
-    supabase.auth.getUser(),
-  ]);
+  const [staffResult, rolesResult, assignmentResult, me, pointsResult, posAssignResult, membershipsResult] =
+    await Promise.all([
+      supabase.rpc("hotel_list_staff", { p_hotel_id: hotelId }),
+      supabase
+        .from("roles")
+        .select("id, code, name")
+        .eq("hotel_id", hotelId)
+        .order("name", { ascending: true }),
+      supabase
+        .from("membership_roles")
+        .select("membership_id, role_id")
+        .eq("hotel_id", hotelId),
+      supabase.auth.getUser(),
+      supabase
+        .from("pos_points")
+        .select("id, name, active")
+        .eq("hotel_id", hotelId)
+        .order("name", { ascending: true }),
+      supabase
+        .from("membership_pos_points")
+        .select("membership_id, point_id")
+        .eq("hotel_id", hotelId),
+      supabase
+        .from("memberships")
+        .select("id, pos_points_restricted")
+        .eq("hotel_id", hotelId),
+    ]);
+
+  // Roles que otorgan pos.sell/manage (para mostrar la asignación de puntos).
+  const posPoints = ((pointsResult.data ?? []) as Array<{
+    id: string;
+    name: string;
+    active: boolean;
+  }>).filter((p) => p.active);
+  const restrictedByMembership = new Map<string, boolean>();
+  for (const row of (membershipsResult.data ?? []) as Array<{
+    id: string;
+    pos_points_restricted: boolean;
+  }>) {
+    restrictedByMembership.set(row.id, row.pos_points_restricted);
+  }
+  const posPointsByMembership = new Map<string, string[]>();
+  for (const row of (posAssignResult.data ?? []) as Array<{
+    membership_id: string;
+    point_id: string;
+  }>) {
+    const list = posPointsByMembership.get(row.membership_id) ?? [];
+    list.push(row.point_id);
+    posPointsByMembership.set(row.membership_id, list);
+  }
+  const sellRoleCodes = new Set<string>();
+  {
+    const roleRowsPre = (rolesResult.data ?? []) as RoleRow[];
+    if (roleRowsPre.length > 0) {
+      const { data: rpData } = await supabase
+        .from("role_permissions")
+        .select("role_id, permission:permissions(module, action)")
+        .in(
+          "role_id",
+          roleRowsPre.map((r) => r.id),
+        );
+      const codeByIdPre = new Map(roleRowsPre.map((r) => [r.id, r.code]));
+      for (const row of (rpData ?? []) as unknown as Array<{
+        role_id: string;
+        permission: { module: string; action: string } | { module: string; action: string }[] | null;
+      }>) {
+        const perm = Array.isArray(row.permission) ? row.permission[0] : row.permission;
+        if (perm?.module === "pos" && (perm.action === "sell" || perm.action === "manage")) {
+          const code = codeByIdPre.get(row.role_id);
+          if (code) sellRoleCodes.add(code);
+        }
+      }
+    }
+  }
 
   const members = (staffResult.data ?? []) as TeamMember[];
   const roles = (rolesResult.data ?? []) as RoleRow[];
@@ -258,6 +321,41 @@ export default async function TeamPage({
                       </form>
                     </div>
                   )}
+
+                  {!member.is_platform_admin &&
+                    !isMe &&
+                    (() => {
+                      const codes =
+                        assignedCodes.get(member.membership_id) ?? [member.role_code];
+                      const isHotelAdmin = codes.includes("hotel_admin");
+                      const canSell =
+                        isHotelAdmin ||
+                        codes.some((c) => sellRoleCodes.has(c));
+                      if (!canSell) return null;
+                      if (isHotelAdmin) {
+                        return (
+                          <p className="text-xs text-stone-500">
+                            Administrador del hotel: puede vender en todos los
+                            puntos de venta.
+                          </p>
+                        );
+                      }
+                      if (posPoints.length === 0) return null;
+                      return (
+                        <PosPointsForm
+                          hotelId={hotelId}
+                          membershipId={member.membership_id}
+                          points={posPoints}
+                          initialRestricted={
+                            restrictedByMembership.get(member.membership_id) ?? false
+                          }
+                          initialSelected={
+                            posPointsByMembership.get(member.membership_id) ?? []
+                          }
+                          action={setMemberPosPoints}
+                        />
+                      );
+                    })()}
 
                   {!member.is_platform_admin && (
                     <details className="rounded-lg border border-stone-200 p-3">
