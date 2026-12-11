@@ -68,6 +68,8 @@ test.describe("comercio (POS)", () => {
           settings: {
             ...(origSettings as Record<string, unknown>),
             modules_configured: true,
+            pos_charge_requires_pin: false,
+            pos_charge_requires_adult: false,
           },
         })
         .eq("id", hotelId);
@@ -227,9 +229,10 @@ test.describe("comercio (POS)", () => {
       await page.getByRole("button", { name: "Cargar a habitación" }).click();
       // Buscador de huésped en casa: se escribe el n.º de habitación y se elige de la lista.
       await page.getByLabel("Huésped en casa").fill(room!.code);
-      await page
-        .getByRole("button", { name: new RegExp(code) })
-        .click();
+      const guestOption = page.getByRole("button", { name: new RegExp(code) });
+      await expect(guestOption).toBeVisible({ timeout: 20000 });
+      // El desplegable flota sobre el panel fijo: clic forzado (el handler es mousedown).
+      await guestOption.click({ force: true });
       await expect(page.getByLabel("Huésped en casa")).toHaveValue(
         new RegExp(room!.code),
       );
@@ -278,7 +281,7 @@ test.describe("comercio (POS)", () => {
       await page.emulateMedia({ media: "screen" });
 
       // Recepción: la cuenta muestra el consumo y el saldo ($3.000 + $1.400).
-      await page.goto(`/dashboard/${hotelId}/reception?code=${code}`);
+      await page.goto(`/dashboard/${hotelId}/reception?tab=en-casa&code=${code}`);
       await expect(page.getByText(/Pendiente/).first()).toBeVisible({
         timeout: 20000,
       });
@@ -309,6 +312,15 @@ test.describe("comercio (POS)", () => {
       ).toBeVisible();
     } finally {
       if (bookingId) {
+        // Primero las ventas (FK a la reserva), después la reserva.
+        const { data: bookingSales } = await admin
+          .from("pos_sales")
+          .select("id")
+          .eq("booking_id", bookingId);
+        for (const s of bookingSales ?? []) {
+          await admin.from("pos_sale_items").delete().eq("sale_id", s.id);
+        }
+        await admin.from("pos_sales").delete().eq("booking_id", bookingId);
         await admin.from("booking_charges").delete().eq("booking_id", bookingId);
         await admin.from("booking_rooms").delete().eq("booking_id", bookingId);
         await admin.from("payments").delete().eq("booking_id", bookingId);

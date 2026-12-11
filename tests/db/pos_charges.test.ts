@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Client } from "pg";
 
-import { asUserCommitting, expectSqlError, superuserClient } from "./helpers";
+import { asUser, asUserCommitting, expectSqlError, superuserClient } from "./helpers";
 import { addMember, createHotel } from "./fixtures";
 
 let client: Client;
@@ -435,6 +435,16 @@ describe("cuenta del huésped + POS (0060)", () => {
     expect(hashCheck.rows[0].charge_pin_hash).toHaveLength(64);
     expect(hashCheck.rows[0].charge_pin_hash).not.toBe(pin);
 
+    // Con bookings.view tampoco se puede leer el hash (0072: SELECT por columnas sin esa columna).
+    const hashDenied = await expectSqlError(() =>
+      asUser(RECEP_A, (c) =>
+        c.query("select charge_pin_hash from public.bookings where id = $1", [
+          checkedBookingId,
+        ]),
+      ),
+    );
+    expect(hashDenied).toBe("42501");
+
     await asUserCommitting(ADMIN_A, (c) =>
       c.query("select public.set_hotel_pos_config($1::uuid, false, true)", [hotelA]),
     );
@@ -452,16 +462,15 @@ describe("cuenta del huésped + POS (0060)", () => {
       expect(noPin).toBe("23514");
 
       const wrongPin = pin === "123456" ? "654321" : "123456";
-      const badPin = await expectSqlError(() =>
-        sale(RECEP_A, {
-          items: [{ product_id: cafeId, quantity: 1 }],
-          mode: "charge",
-          bookingId: checkedBookingId,
-          surname: "Gómez",
-          chargePin: wrongPin,
-        }),
-      );
-      expect(badPin).toBe("23514");
+      // PIN incorrecto: devuelve el centinela ...0001 (el intento queda registrado) sin crear venta.
+      const badPinResult = await sale(RECEP_A, {
+        items: [{ product_id: cafeId, quantity: 1 }],
+        mode: "charge",
+        bookingId: checkedBookingId,
+        surname: "Gómez",
+        chargePin: wrongPin,
+      });
+      expect(badPinResult).toBe("00000000-0000-4000-8000-000000000001");
 
       // Manual sin PIN: rechazado.
       const manualNoPin = await expectSqlError(() =>
@@ -498,6 +507,122 @@ describe("cuenta del huésped + POS (0060)", () => {
       expect(await balanceAs(ADMIN_A, checkedBookingId)).toBe(210000);
       await asUserCommitting(ADMIN_A, (c) =>
         c.query("select public.void_booking_charge($1::uuid, 'Prueba de PIN')", [manualId]),
+      );
+      expect(await balanceAs(ADMIN_A, checkedBookingId)).toBe(200000);
+    } finally {
+      await asUserCommitting(ADMIN_A, (c) =>
+        c.query("select public.set_hotel_pos_config($1::uuid, false, false)", [hotelA]),
+      );
+    }
+  });
+
+  it("PIN: 5 fallos bloquean (audita sin el PIN), reemitir desbloquea y el acierto reinicia (0072)", async () => {
+    const WRONG = "00000000-0000-4000-8000-000000000001";
+    const LOCKED = "00000000-0000-4000-8000-000000000002";
+
+    async function pinState() {
+      const { rows } = await client.query<{
+        attempts: number;
+        locked_at: string | null;
+      }>(
+        "select charge_pin_failed_attempts as attempts, charge_pin_locked_at as locked_at from public.bookings where id = $1",
+        [checkedBookingId],
+      );
+      return rows[0];
+    }
+    async function issuePin(): Promise<string> {
+      return asUserCommitting(RECEP_A, async (c) => {
+        const r = await c.query<{ issue_charge_pin: string }>(
+          "select public.issue_charge_pin($1::uuid) as issue_charge_pin",
+          [checkedBookingId],
+        );
+        return r.rows[0].issue_charge_pin;
+      });
+    }
+    async function wrongAttempt() {
+      const bad = (await pinState(), null);
+      void bad;
+      return sale(RECEP_A, {
+        items: [{ product_id: cafeId, quantity: 1 }],
+        mode: "charge",
+        bookingId: checkedBookingId,
+        surname: "Gómez",
+        chargePin: "999999",
+      });
+    }
+
+    let pinNow = await issuePin();
+    if (pinNow === "999999") pinNow = await issuePin();
+
+    await asUserCommitting(ADMIN_A, (c) =>
+      c.query("select public.set_hotel_pos_config($1::uuid, false, true)", [hotelA]),
+    );
+
+    try {
+      // Dos fallos seguidos suman intentos.
+      expect(await wrongAttempt()).toBe(WRONG);
+      expect(await wrongAttempt()).toBe(WRONG);
+      expect((await pinState()).attempts).toBe(2);
+
+      // Un acierto reinicia el contador (venta anulada en el acto para no mover el saldo).
+      const okSale = await sale(RECEP_A, {
+        items: [{ product_id: cafeId, quantity: 1 }],
+        mode: "charge",
+        bookingId: checkedBookingId,
+        surname: "Gómez",
+        chargePin: pinNow,
+      });
+      expect((await pinState()).attempts).toBe(0);
+      await asUserCommitting(ADMIN_A, (c) =>
+        c.query("select public.void_pos_sale($1::uuid, 'Prueba de bloqueo')", [okSale]),
+      );
+
+      // Cinco fallos seguidos bloquean el PIN.
+      for (let i = 1; i <= 5; i++) {
+        expect(await wrongAttempt()).toBe(WRONG);
+        expect((await pinState()).attempts).toBe(i);
+      }
+      expect((await pinState()).locked_at).not.toBeNull();
+
+      // Quedan registrados en auditoría, sin el PIN.
+      const audit = await client.query<{ count: string }>(
+        "select count(*)::text as count from public.audit_log where entity = 'booking' and entity_id = $1 and action = 'charge_pin_failed'",
+        [checkedBookingId],
+      );
+      expect(Number(audit.rows[0].count)).toBeGreaterThanOrEqual(7);
+
+      // Bloqueado: ni el PIN correcto carga.
+      const lockedResult = await sale(RECEP_A, {
+        items: [{ product_id: cafeId, quantity: 1 }],
+        mode: "charge",
+        bookingId: checkedBookingId,
+        surname: "Gómez",
+        chargePin: pinNow,
+      });
+      expect(lockedResult).toBe(LOCKED);
+
+      // Reemitir desbloquea e invalida el anterior.
+      const newPin = await issuePin();
+      expect((await pinState()).attempts).toBe(0);
+      expect((await pinState()).locked_at).toBeNull();
+      const oldPinResult = await sale(RECEP_A, {
+        items: [{ product_id: cafeId, quantity: 1 }],
+        mode: "charge",
+        bookingId: checkedBookingId,
+        surname: "Gómez",
+        chargePin: pinNow,
+      });
+      expect(oldPinResult).toBe(WRONG);
+
+      const finalSale = await sale(RECEP_A, {
+        items: [{ product_id: cafeId, quantity: 1 }],
+        mode: "charge",
+        bookingId: checkedBookingId,
+        surname: "Gómez",
+        chargePin: newPin,
+      });
+      await asUserCommitting(ADMIN_A, (c) =>
+        c.query("select public.void_pos_sale($1::uuid, 'Prueba de bloqueo')", [finalSale]),
       );
       expect(await balanceAs(ADMIN_A, checkedBookingId)).toBe(200000);
     } finally {
@@ -548,6 +673,35 @@ describe("cuenta del huésped + POS (0060)", () => {
       );
       await client.query("delete from public.rooms where id = $1", [roomRows[0].id]);
     }
+  });
+
+  it("check-out con saldo: la base exige motivo y audita una sola vez (0072)", async () => {
+    expect(await balanceAs(ADMIN_A, checkedBookingId)).toBeGreaterThan(0);
+
+    const rejected = await expectSqlError(() =>
+      asUserCommitting(RECEP_A, (c) =>
+        c.query("select public.check_out_booking($1::uuid)", [checkedBookingId]),
+      ),
+    );
+    expect(rejected).toBe("23514");
+
+    await asUserCommitting(RECEP_A, (c) =>
+      c.query("select public.check_out_booking($1::uuid, 'Saldo de prueba')", [
+        checkedBookingId,
+      ]),
+    );
+
+    const { rows } = await client.query<{ status: string }>(
+      "select status from public.bookings where id = $1",
+      [checkedBookingId],
+    );
+    expect(rows[0].status).toBe("checked_out");
+
+    const audit = await client.query<{ count: string }>(
+      "select count(*)::text as count from public.audit_log where entity = 'booking' and entity_id = $1 and action = 'check_out_with_balance'",
+      [checkedBookingId],
+    );
+    expect(Number(audit.rows[0].count)).toBe(1);
   });
 
   it("aislamiento: el otro hotel no ve productos ni ventas de este", async () => {

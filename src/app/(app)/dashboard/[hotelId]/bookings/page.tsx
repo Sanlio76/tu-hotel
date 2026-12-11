@@ -102,7 +102,10 @@ export default async function BookingsPage({
 
   const { data } = await supabase
     .from("bookings")
-    .select("*, guests(full_name), booking_rooms(room_id, rooms(code)), payments(amount_cents), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at)")
+    // Sin `*`: charge_pin_hash no es legible para authenticated (0072).
+    .select(
+      "id, code, check_in, check_out, origin, status, total_cents, invoice_number, guests(full_name), booking_rooms(room_id, rooms(code)), payments(amount_cents), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at)",
+    )
     .eq("hotel_id", hotelId)
     .order("created_at", { ascending: false });
 

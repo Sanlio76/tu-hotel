@@ -49,7 +49,7 @@ function friendlyAuthError(message: string): string {
  */
 export async function createTeamMember(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");
-  await requirePermission(hotelId, "staff", "manage");
+  const hotelAccess = await requirePermission(hotelId, "staff", "manage");
   const session = await requireSession();
 
   const roleCodes = formData
@@ -58,6 +58,18 @@ export async function createTeamMember(formData: FormData) {
     .map((c) => c.trim())
     .filter((c) => c.length >= 1 && c.length <= 40);
   const uniqueRoleCodes = [...new Set(roleCodes)];
+
+  // El rol Administrador del hotel solo lo asigna un Administrador del hotel.
+  if (
+    uniqueRoleCodes.includes("hotel_admin") &&
+    !session.user.isPlatformAdmin &&
+    !hotelAccess.roles.some((r) => r.code === "hotel_admin")
+  ) {
+    fail(
+      hotelId,
+      "Solo un administrador del hotel puede asignar el rol Administrador del hotel.",
+    );
+  }
 
   const parsed = createMemberSchema.safeParse({
     fullName: formData.get("fullName"),
@@ -215,7 +227,7 @@ async function updateMembership(
   hotelId: string,
   formData: FormData,
 ): Promise<{ status: "active" | "disabled" | null; roleCode: string | null }> {
-  await requirePermission(hotelId, "staff", "manage");
+  const hotelAccess = await requirePermission(hotelId, "staff", "manage");
 
   const parsed = membershipSchema.safeParse({
     membershipId: formData.get("membershipId"),
@@ -227,6 +239,19 @@ async function updateMembership(
 
   const { membershipId, status, roleCode } = parsed.data;
   if (!status && !roleCode) fail(hotelId, "Datos inválidos.");
+
+  if (roleCode === "hotel_admin") {
+    const session = await requireSession();
+    if (
+      !session.user.isPlatformAdmin &&
+      !hotelAccess.roles.some((r) => r.code === "hotel_admin")
+    ) {
+      fail(
+        hotelId,
+        "Solo un administrador del hotel puede asignar el rol Administrador del hotel.",
+      );
+    }
+  }
 
   const supabase = await createClient();
   const { error } = await supabase.rpc("hotel_set_staff_membership", {

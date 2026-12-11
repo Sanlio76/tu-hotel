@@ -63,6 +63,7 @@ type BookingRow = {
   adults: number;
   children: number;
   checkin_token: string | null;
+  charge_pin_locked_at: string | null;
   guests: { full_name: string } | null;
   booking_rooms: { room_id: string; rooms: { code: string } | null }[];
   payments: { amount_cents: number }[];
@@ -306,7 +307,7 @@ export default async function ReceptionPage({
       .pos_charge_requires_pin ?? false;
 
   const select =
-    "id, code, check_in, check_out, status, total_cents, invoice_number, adults, children, checkin_token, guests(full_name), booking_rooms(room_id, rooms(code)), payments(amount_cents), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at), booking_guests(id, position, full_name, document_type, document_number, arrived_at)";
+    "id, code, check_in, check_out, status, total_cents, invoice_number, adults, children, checkin_token, charge_pin_locked_at, guests(full_name), booking_rooms(room_id, rooms(code)), payments(amount_cents), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at), booking_guests(id, position, full_name, document_type, document_number, arrived_at)";
 
   const { data } = await supabase
     .from("bookings")
@@ -402,8 +403,11 @@ export default async function ReceptionPage({
           <div className="flex items-start gap-3">
             <div className="text-right">
               <p className="text-sm font-medium">{pesos(booking.total_cents)}</p>
-              <div className="mt-1">
+              <div className="mt-1 flex flex-wrap justify-end gap-1">
                 <PaymentBadge balance={balance} />
+                {booking.charge_pin_locked_at && (
+                  <Badge tone="danger">Código bloqueado</Badge>
+                )}
               </div>
               <p className="mt-1 text-xs text-stone-500">
                 {STATUS_LABELS[booking.status] ?? booking.status}

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { chargePinFailureMessage } from "@/lib/charge-pin";
 import { requirePermission } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -180,56 +181,31 @@ export async function checkOut(formData: FormData) {
 
   const supabase = await createClient();
 
-  const { data: balanceData, error: balanceError } = await supabase.rpc(
-    "booking_balance",
-    { p_booking_id: bookingId },
-  );
-  if (balanceError) fail(hotelId, balanceError.message);
-  const balanceCents = typeof balanceData === "number" ? balanceData : 0;
-
-  if (balanceCents > 0 && balanceReason.length < 2) {
-    fail(
-      hotelId,
-      "Queda un saldo pendiente. Escribí el motivo para continuar igual con el check-out.",
-    );
-  }
-
+  // El saldo y su motivo los controla la base (0072): con saldo > 0 sin motivo, rechaza.
   const { error } = await supabase.rpc("check_out_booking", {
     p_booking_id: bookingId,
+    p_balance_reason: balanceReason || null,
   });
   if (error) fail(hotelId, error.message);
 
-  if (invoiceNumber || balanceCents > 0) {
+  if (invoiceNumber) {
     const admin = createAdminClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
 
-    if (invoiceNumber) {
-      await admin
-        .from("bookings")
-        .update({ invoice_number: invoiceNumber })
-        .eq("id", bookingId);
-      await admin.from("audit_log").insert({
-        hotel_id: hotelId,
-        actor_user_id: user?.id ?? null,
-        action: "booking.invoice_number",
-        entity: "booking",
-        entity_id: bookingId,
-        detail: { invoice_number: invoiceNumber },
-      });
-    }
-
-    if (balanceCents > 0) {
-      await admin.from("audit_log").insert({
-        hotel_id: hotelId,
-        actor_user_id: user?.id ?? null,
-        action: "check_out_with_balance",
-        entity: "booking",
-        entity_id: bookingId,
-        detail: { reason: balanceReason, balance_cents: balanceCents },
-      });
-    }
+    await admin
+      .from("bookings")
+      .update({ invoice_number: invoiceNumber })
+      .eq("id", bookingId);
+    await admin.from("audit_log").insert({
+      hotel_id: hotelId,
+      actor_user_id: user?.id ?? null,
+      action: "booking.invoice_number",
+      entity: "booking",
+      entity_id: bookingId,
+      detail: { invoice_number: invoiceNumber },
+    });
   }
 
   receptionRedirect(
@@ -267,7 +243,7 @@ export async function addBookingCharge(formData: FormData) {
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.rpc("add_booking_charge", {
+  const { data: chargeId, error } = await supabase.rpc("add_booking_charge", {
     p_booking_id: bookingId,
     p_description: description,
     p_amount_cents: amountCents,
@@ -275,6 +251,9 @@ export async function addBookingCharge(formData: FormData) {
     p_charge_pin: String(formData.get("chargePin") ?? "").trim() || null,
   });
   if (error) fail(hotelId, error.message);
+
+  const pinFailure = chargePinFailureMessage(chargeId);
+  if (pinFailure) fail(hotelId, pinFailure);
 
   receptionRedirect(hotelId, bookingCode, "Cargo registrado", tabParam(formData));
 }

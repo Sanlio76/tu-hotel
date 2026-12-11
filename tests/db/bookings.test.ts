@@ -449,7 +449,12 @@ async function runTransition(
   bookingId: string,
 ): Promise<void> {
   await asUserCommitting(userId, async (c) => {
-    await c.query(`select public.${fn}($1::uuid)`, [bookingId]);
+    // El check-out con saldo exige motivo en la base (0072).
+    if (fn === "check_out_booking") {
+      await c.query(`select public.${fn}($1::uuid, 'Saldo de la prueba')`, [bookingId]);
+    } else {
+      await c.query(`select public.${fn}($1::uuid)`, [bookingId]);
+    }
   });
 }
 

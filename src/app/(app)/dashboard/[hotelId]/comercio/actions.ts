@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { chargePinFailureMessage } from "@/lib/charge-pin";
 import { requirePermission } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 
@@ -59,6 +60,9 @@ export async function createSale(formData: FormData) {
     p_charge_pin: chargePin,
   });
   if (error) fail(hotelId, error.message);
+
+  const pinFailure = chargePinFailureMessage(saleId);
+  if (pinFailure) fail(hotelId, pinFailure);
 
   revalidatePath(`/dashboard/${hotelId}/comercio`);
   okTicket(hotelId, String(saleId));

@@ -15,10 +15,13 @@ export function RoleCheckboxes({
   roles,
   initialSelected,
   name = "roleCodes",
+  canAssignAdmin = true,
 }: {
   roles: RoleOption[];
   initialSelected: string[];
   name?: string;
+  /** Solo un Administrador del hotel (o de plataforma) puede asignar el rol Administrador. */
+  canAssignAdmin?: boolean;
 }) {
   const allCodes = roles.map((r) => r.code);
   const startsAsAdmin = initialSelected.includes("hotel_admin");
@@ -49,7 +52,7 @@ export function RoleCheckboxes({
               name={name}
               value={role.code}
               checked={isAdmin ? adminOn : selected.includes(role.code)}
-              disabled={!isAdmin && adminOn}
+              disabled={(!isAdmin && adminOn) || (isAdmin && !canAssignAdmin)}
               onChange={(e) =>
                 isAdmin ? toggleAdmin(e.target.checked) : toggleRole(role.code, e.target.checked)
               }
@@ -57,7 +60,9 @@ export function RoleCheckboxes({
             />
             {role.name}
             {isAdmin ? (
-              <span className="text-stone-400">(incluye todos)</span>
+              <span className="text-stone-400">
+                {canAssignAdmin ? "(incluye todos)" : "(solo administradores)"}
+              </span>
             ) : null}
           </label>
         );

@@ -10,6 +10,7 @@ let multiMembershipId: string;
 
 const ADMIN = "23232323-2323-4232-8232-232323232323";
 const MULTI = "45454545-4545-4454-8545-454545454545";
+const MANAGER = "56565656-5656-4565-8565-565656565656";
 
 async function createUser(id: string, email: string) {
   await client.query(
@@ -46,9 +47,23 @@ beforeAll(async () => {
   client = await superuserClient();
   await createUser(ADMIN, "multi-admin@demo.local");
   await createUser(MULTI, "multi-user@demo.local");
+  await createUser(MANAGER, "multi-manager@demo.local");
   hotelId = await createHotel(client, "multi-hotel", "Hotel Multi Rol");
   await addMember(client, hotelId, ADMIN, "hotel_admin");
   await addMember(client, hotelId, MULTI, "housekeeping");
+
+  // Rol custom con staff.manage pero SIN ser Administrador del hotel.
+  const { rows: roleRows } = await client.query<{ id: string }>(
+    `insert into public.roles (hotel_id, code, name, is_system)
+     values ($1, 'manager', 'Gerente', false) returning id`,
+    [hotelId],
+  );
+  await client.query(
+    `insert into public.role_permissions (role_id, permission_id)
+     select $1, id from public.permissions where module = 'staff' and action = 'manage'`,
+    [roleRows[0].id],
+  );
+  await addMember(client, hotelId, MANAGER, "manager");
 
   const { rows } = await client.query<{ id: string }>(
     "select id from public.memberships where hotel_id = $1 and user_id = $2",
@@ -62,10 +77,10 @@ afterAll(async () => {
   await client.query("delete from public.memberships where hotel_id = $1", [hotelId]);
   await client.query("delete from public.roles where hotel_id = $1", [hotelId]);
   await client.query("delete from public.profiles where id = any($1::uuid[])", [
-    [ADMIN, MULTI],
+    [ADMIN, MULTI, MANAGER],
   ]);
   await client.query("delete from auth.users where id = any($1::uuid[])", [
-    [ADMIN, MULTI],
+    [ADMIN, MULTI, MANAGER],
   ]);
   await client.end();
 });
@@ -121,6 +136,32 @@ describe("membresías multi-rol (0066)", () => {
       setRoles(ADMIN, multiMembershipId, ["no-existe"]),
     );
     expect(unknown).toBe("23514");
+  });
+
+  it("staff.manage sin ser Administrador no puede asignar ni quitar el rol Administrador (0072)", async () => {
+    // El gerente sí tiene staff.manage (puede asignar roles comunes).
+    expect(await hasPerm(MANAGER, "staff", "manage")).toBe(true);
+
+    const assignAdmin = await expectSqlError(() =>
+      setRoles(MANAGER, multiMembershipId, ["housekeeping", "hotel_admin"]),
+    );
+    expect(assignAdmin).toBe("42501");
+
+    await setRoles(MANAGER, multiMembershipId, ["housekeeping"]);
+    expect(await hasPerm(MULTI, "housekeeping", "view")).toBe(true);
+
+    // Un Administrador del hotel sí puede asignarlo.
+    await setRoles(ADMIN, multiMembershipId, ["hotel_admin"]);
+    expect(await hasPerm(MULTI, "staff", "manage")).toBe(true);
+
+    // Pero el gerente no puede quitárselo.
+    const removeAdmin = await expectSqlError(() =>
+      setRoles(MANAGER, multiMembershipId, ["housekeeping"]),
+    );
+    expect(removeAdmin).toBe("42501");
+
+    // Restaurar como estaba para las demás pruebas.
+    await setRoles(ADMIN, multiMembershipId, ["housekeeping"]);
   });
 
   it("uno no puede cambiar sus propios roles", async () => {

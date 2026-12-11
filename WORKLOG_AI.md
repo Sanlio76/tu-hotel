@@ -4770,6 +4770,47 @@ escanear directo y hacer un check-in rápido.
   (Version ID `328f10a8-…`) y comprobado en producción con viewport de teléfono (390×844, sin
   menú lateral, escáner visible, misma validación con PIN); datos de prueba eliminados.
 
+---
+
+## 2026-12-11 — Corrección 10: PIN endurecido, check-out con saldo en la base y rol Administrador protegido (8.94)
+
+**Pedido del responsable (Corrección 10):** tres endurecimientos con migración nueva y pruebas DB.
+
+**Hecho comprobado:**
+
+- **Migraciones `0072_correction10_hardening.sql` + `0073_charge_pin_search_path.sql`**
+  (aplicadas a staging): el PIN se genera con `gen_random_bytes` (pgcrypto; en Supabase vive en
+  el schema `extensions`, por eso 0073 suma ese schema al `search_path` de `issue_charge_pin` —
+  el primer despliegue fallaba en staging con «gen_random_bytes does not exist» y quedó en evidencia
+  en el E2E—). `bookings` pasa a **SELECT por columnas para `authenticated` sin
+  `charge_pin_hash`** (revocado el de tabla; la única consulta `select *` del front, la lista de
+  Reservas, pasó a columnas explícitas). Contadores `charge_pin_failed_attempts`/
+  `charge_pin_locked_at`: PIN incorrecto suma intento y audita `charge_pin_failed` (sin el PIN);
+  a los 5 bloquea y ambas RPC rechazan con el mensaje de bloqueo —devolviendo centinelas UUID
+  (...0001 incorrecto, ...0002 bloqueado) porque un RAISE haría rollback del registro del
+  intento—; el acierto reinicia y `issue_charge_pin` reinicia contador y bloqueo. Recepción
+  muestra el badge «Código bloqueado» (la columna de bloqueo sí es legible) junto al botón de
+  reemisión existente.
+- **Check-out con saldo en la base**: `check_out_booking(p_booking_id, p_balance_reason)` exige
+  motivo (≥2 caracteres) si `booking_balance > 0` y audita `check_out_with_balance` ahí mismo;
+  la acción de Recepción pasa el motivo a la RPC y dejó de auditar el saldo por su cuenta (sigue
+  registrando solo el N° de comprobante externo). Llamadas sin el segundo argumento (Reservas/
+  Calendario) conservan la firma por default y la base las rechaza si hay saldo.
+- **Rol Administrador protegido**: `set_membership_roles` solo permite asignar o quitar
+  `hotel_admin` a un admin de plataforma o a un Administrador del hotel de ese hotel
+  (`staff.manage` alcanza para el resto). En Equipo, la casilla de Administrador se deshabilita
+  para quien no puede asignarla («solo administradores»), y el alta de usuario y el cambio de
+  rol puntual aplican la misma guarda en la acción.
+- **Verificado**: suites completas **226 unitarias + 182 DB** (nuevas: hash ilegible con
+  `bookings.view` 42501, contador/bloqueo/desbloqueo por reemisión/reinicio por acierto,
+  auditoría sin PIN, check-out directo sin motivo rechazado, gerente con staff.manage que no
+  puede asignar/quitar Administrador pero sí el resto), typecheck/lint/build, E2E de Comercio,
+  Recepción, Equipo y Admin en verde (se corrigió además la limpieza del E2E de Comercio, que
+  dejaba reservas QA en casa y luego se sumaban al buscador), desplegado (Version IDs
+  `ef567c02-…` tras 0073) y comprobado en producción punta a punta: hash ilegible para el dueño
+  autenticado, 5 fallos→bloqueo→badge visible→reemisión→cargo OK, check-out con saldo rechazado
+  sin motivo y aceptado con motivo; demo restaurado y datos de prueba eliminados.
+
 
 
 

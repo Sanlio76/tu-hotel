@@ -117,7 +117,11 @@ export default async function TeamPage({
                 <legend className="text-xs font-medium text-stone-600">
                   Roles (tildá al menos uno)
                 </legend>
-                <RoleCheckboxes roles={roles} initialSelected={[]} />
+                <RoleCheckboxes
+                  roles={roles}
+                  initialSelected={[]}
+                  canAssignAdmin={hotel.roles.some((r) => r.code === "hotel_admin")}
+                />
               </fieldset>
             </div>
 
@@ -216,6 +220,9 @@ export default async function TeamPage({
                                 member.role_code,
                               ]
                             }
+                            canAssignAdmin={hotel.roles.some(
+                              (r) => r.code === "hotel_admin",
+                            )}
                           />
                         </fieldset>
                         <button
