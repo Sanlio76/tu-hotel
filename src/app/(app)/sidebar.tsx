@@ -234,6 +234,10 @@ export function Sidebar({
     },
     () => {
       try {
+        const cookie = document.cookie.match(
+          /(?:^|;\s*)sidebar-expanded=(1|0)(?:;|$)/,
+        );
+        if (cookie) return cookie[1] === "1";
         return window.localStorage.getItem("sidebar-expanded") === "1";
       } catch {
         return false;
@@ -247,6 +251,15 @@ export function Sidebar({
   function toggleExpanded() {
     const next = !expanded;
     setExpandedOverride(next);
+    // El layout resuelve el padding por CSS desde este atributo del contenedor.
+    document
+      .querySelector("[data-sidebar]")
+      ?.setAttribute("data-sidebar", next ? "expanded" : "collapsed");
+    try {
+      document.cookie = `sidebar-expanded=${next ? "1" : "0"}; path=/; max-age=31536000; SameSite=Lax`;
+    } catch {
+      // Sin cookies disponibles: alcanza el atributo en esta sesión.
+    }
     try {
       window.localStorage.setItem("sidebar-expanded", next ? "1" : "0");
     } catch {
@@ -370,11 +383,7 @@ export function Sidebar({
       </header>
 
       {/* Menú lateral (auto-ocultable: se expande al pasar el mouse) */}
-      <aside
-        className={`group fixed bottom-0 left-0 top-14 z-30 hidden flex-col overflow-y-auto overflow-x-hidden border-r border-stone-200 bg-white transition-all duration-150 hover:w-64 lg:flex ${
-          expanded ? "w-64" : "w-16"
-        }`}
-      >
+      <aside className="group fixed bottom-0 left-0 top-14 z-30 hidden w-16 flex-col overflow-y-auto overflow-x-hidden border-r border-stone-200 bg-white transition-all duration-150 hover:w-64 hover:shadow-lg lg:flex">
         <nav className="flex-1 px-2 py-4">
           {hotel ? (
             GROUPS.map((group) => {

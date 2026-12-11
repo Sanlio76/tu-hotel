@@ -32,3 +32,24 @@
 body {
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
 }
+
+/*
+ * Menú lateral fijado expandido (Corrección 7): el layout del servidor lee la
+ * cookie `sidebar-expanded` y marca data-sidebar en .app-shell; acá se
+ * resuelve el corrimiento del contenido solo en lg+. La expansión temporal
+ * por hover (aside:hover) NO corre el contenido y lleva sombra.
+ */
+@media (min-width: 1024px) {
+  .app-shell[data-sidebar="expanded"] > main {
+    padding-left: 16rem;
+  }
+  .app-shell[data-sidebar="expanded"] aside {
+    width: 16rem;
+    box-shadow: none;
+  }
+  .app-shell[data-sidebar="collapsed"] aside:hover {
+    box-shadow:
+      0 10px 25px -5px rgb(0 0 0 / 0.25),
+      0 8px 10px -6px rgb(0 0 0 / 0.25);
+  }
+}

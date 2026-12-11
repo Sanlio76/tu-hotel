@@ -4089,6 +4089,27 @@ Sistema, usando los componentes del paquete 4 y sin exponer datos de huéspedes 
   de hotel) y suite completa previa en verde; desplegado (Version ID `6e067cfa-…`) y comprobado en
   producción: las cuatro rutas responden 404 sin datos para el usuario de hotel demo.
 
+---
+
+## 2026-12-10 — Corrección: el menú lateral expandido corre el contenido (8.67)
+
+**Reporte del responsable:** al fijar el menú expandido, el `<main>` conservaba `lg:pl-16` y el
+aside (`w-64`) quedaba encima del contenido.
+
+**Hecho comprobado:**
+
+- **Cookie + atributo**: el toggle guarda `sidebar-expanded` en cookie (y `localStorage`); el layout
+  del servidor lee la cookie y renderiza `data-sidebar="expanded|collapsed"` en `.app-shell`, así el
+  primer render ya trae el padding correcto (sin salto al recargar). El `Sidebar` además actualiza el
+  atributo al instante al alternar.
+- **CSS, no props**: reglas en `globals.css` solo en `lg+` — expandido: `main` a `pl-16rem` (con
+  `transition-[padding] duration-150` en el `<main>`) y aside a `16rem` sin sombra; contraído + hover:
+  el aside se expande superpuesto **con sombra** y el contenido no se mueve. En celular/tablet no
+  cambia nada. (Se evitó `group` en el contenedor: rompería el hover propio del aside.)
+- **E2E nuevo** `e2e/sidebar.spec.ts` a 1440 px: expandir corre el título (x≈296 con el contenedor
+  centrado), recargar mantiene la posición (cookie), contraer lo devuelve (x≈200). Verificado también
+  contra producción con la misma secuencia. Desplegado (Version ID `482f5335-…`).
+
 
 
 
