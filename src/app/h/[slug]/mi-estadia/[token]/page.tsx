@@ -1,0 +1,240 @@
+import { cookies } from "next/headers";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+
+import { parseLang, T } from "@/lib/translations";
+import { createAnonClient } from "@/lib/supabase/anon";
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+type PortalInfo = {
+  ok: boolean;
+  hotel?: {
+    id: string;
+    name: string;
+    slug: string;
+    address: string | null;
+    whatsapp: string | null;
+    email: string | null;
+    arrival_instructions: string | null;
+    wifi_ssid: string | null;
+    wifi_password: string | null;
+  };
+  booking?: {
+    code: string;
+    check_in: string;
+    check_out: string;
+    adults: number;
+    children: number;
+    status: string;
+    total_cents: number;
+    deposit_cents: number | null;
+    paid_cents: number;
+    balance_cents: number;
+    room_codes: string[];
+  };
+  charges?: Array<{
+    description: string;
+    amount_cents: number;
+    source: string;
+    created_at: string;
+  }>;
+};
+
+function pesos(cents: number, lang: string): string {
+  return (cents / 100).toLocaleString(lang === "en" ? "en-US" : "es-AR", {
+    style: "currency",
+    currency: "ARS",
+  });
+}
+
+function formatDate(iso: string, lang: string): string {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString(
+    lang === "en" ? "en-US" : "es-AR",
+    { timeZone: "UTC", day: "2-digit", month: "long", year: "numeric" },
+  );
+}
+
+function nightsBetween(checkin: string, checkout: string): number {
+  const a = new Date(`${checkin}T00:00:00Z`).getTime();
+  const b = new Date(`${checkout}T00:00:00Z`).getTime();
+  return Math.max(0, Math.round((b - a) / 86_400_000));
+}
+
+/** Portal del huésped: misma ruta con token que el check-in web, bilingüe. */
+export default async function GuestPortalPage({
+  params,
+}: {
+  params: Promise<{ slug: string; token: string }>;
+}) {
+  const { slug, token } = await params;
+  if (!UUID_RE.test(token)) notFound();
+
+  const cookieStore = await cookies();
+  const lang = parseLang(cookieStore.get("lang")?.value);
+  const t = T[lang];
+
+  const supabase = createAnonClient();
+  const { data } = await supabase.rpc("guest_portal_info", { p_token: token });
+  const info = (data ?? { ok: false }) as PortalInfo;
+
+  if (!info.ok || !info.hotel || !info.booking || info.hotel.slug !== slug) {
+    notFound();
+  }
+
+  const { hotel, booking } = info;
+  const charges = info.charges ?? [];
+  const nights = nightsBetween(booking.check_in, booking.check_out);
+  const people = booking.adults + booking.children;
+  const mapQuery = encodeURIComponent(hotel.address ?? hotel.name);
+  const whatsappDigits = hotel.whatsapp?.replace(/\D/g, "") ?? "";
+  const whatsappText = encodeURIComponent(
+    lang === "en"
+      ? `Hello, I have a question about my booking ${booking.code}.`
+      : `Hola, tengo una consulta sobre mi reserva ${booking.code}.`,
+  );
+  const statusLabel =
+    booking.status === "checked_in"
+      ? lang === "en" ? "Checked in" : "En casa"
+      : booking.status === "checked_out"
+        ? lang === "en" ? "Stay completed" : "Estadía finalizada"
+        : booking.status === "confirmed"
+          ? t.categoria && lang === "en" ? "Confirmed" : "Confirmada"
+          : booking.status;
+
+  return (
+    <div className="mx-auto w-full max-w-2xl space-y-4 px-6 py-10">
+      <p className="text-sm text-stone-500">
+        <Link href={`/h/${slug}`} className="hover:text-stone-900">
+          {hotel.name}
+        </Link>
+      </p>
+      <h1 className="text-3xl font-semibold tracking-tight text-[var(--site-primary)]">
+        {t.miEstadia}
+      </h1>
+
+      <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-xs uppercase tracking-wide text-stone-500">
+              {t.numeroReserva}
+            </p>
+            <p className="font-mono text-lg font-semibold">{booking.code}</p>
+          </div>
+          <span className="rounded-full bg-stone-100 px-3 py-1 text-xs font-medium text-stone-700">
+            {statusLabel}
+          </span>
+        </div>
+        <p className="mt-3 text-sm text-stone-700">
+          Hab. {(booking.room_codes ?? []).join(", ") || "—"} · {people}{" "}
+          {people === 1 ? (lang === "en" ? "guest" : "persona") : t.huespedes}
+        </p>
+        <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-stone-500">
+              {t.ingreso}
+            </dt>
+            <dd className="font-medium">{formatDate(booking.check_in, lang)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-stone-500">
+              {t.salida}
+            </dt>
+            <dd className="font-medium">{formatDate(booking.check_out, lang)}</dd>
+          </div>
+        </dl>
+        <p className="mt-2 text-xs text-stone-500">
+          {nights} {nights === 1 ? t.noche : t.noches}
+        </p>
+      </section>
+
+      {(hotel.address || hotel.arrival_instructions) && (
+        <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+          <h2 className="font-semibold text-[var(--site-primary)]">{t.comoLlegar}</h2>
+          {hotel.address && <p className="mt-2 text-sm text-stone-700">{hotel.address}</p>}
+          {hotel.arrival_instructions && (
+            <p className="mt-2 whitespace-pre-wrap text-sm text-stone-700">
+              {hotel.arrival_instructions}
+            </p>
+          )}
+          <a
+            href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-3 inline-block rounded-lg bg-[var(--site-primary)] px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+          >
+            {t.verMapa}
+          </a>
+        </section>
+      )}
+
+      <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+        <h2 className="font-semibold text-[var(--site-primary)]">{t.wifi}</h2>
+        {hotel.wifi_ssid ? (
+          <dl className="mt-3 space-y-1 text-sm">
+            <p>
+              <span className="text-stone-500">{t.redWifi}: </span>
+              <span className="font-medium">{hotel.wifi_ssid}</span>
+            </p>
+            {hotel.wifi_password && (
+              <p>
+                <span className="text-stone-500">{t.claveWifi}: </span>
+                <span className="font-mono font-medium">{hotel.wifi_password}</span>
+              </p>
+            )}
+          </dl>
+        ) : (
+          <p className="mt-2 text-sm text-stone-500">{t.wifiSoloEstadia}</p>
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+        <h2 className="font-semibold text-[var(--site-primary)]">{t.consumos}</h2>
+        {charges.length === 0 ? (
+          <p className="mt-2 text-sm text-stone-500">{t.sinConsumos}</p>
+        ) : (
+          <ul className="mt-3 divide-y divide-stone-100 text-sm">
+            {charges.map((c, i) => (
+              <li key={i} className="flex items-center justify-between gap-3 py-2">
+                <span>{c.description}</span>
+                <span className="font-medium">{pesos(c.amount_cents, lang)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <dl className="mt-4 space-y-1 border-t border-stone-200 pt-3 text-sm">
+          <p className="flex justify-between">
+            <span className="text-stone-500">{t.total}</span>
+            <span>{pesos(booking.total_cents, lang)}</span>
+          </p>
+          <p className="flex justify-between">
+            <span className="text-stone-500">{t.pagado}</span>
+            <span>{pesos(booking.paid_cents, lang)}</span>
+          </p>
+          <p className="flex justify-between text-base font-semibold">
+            <span>{t.saldo}</span>
+            <span>{pesos(booking.balance_cents, lang)}</span>
+          </p>
+          {booking.deposit_cents != null && booking.deposit_cents < booking.total_cents && (
+            <p className="text-xs text-stone-500">
+              {t.pagasAhora}: {pesos(booking.deposit_cents, lang)} · {t.restoEnHotel}:{" "}
+              {pesos(booking.total_cents - booking.deposit_cents, lang)}
+            </p>
+          )}
+        </dl>
+      </section>
+
+      {whatsappDigits && (
+        <a
+          href={`https://wa.me/${whatsappDigits}?text=${whatsappText}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="block rounded-xl bg-[var(--site-accent)] px-4 py-3 text-center text-sm font-semibold text-[var(--site-text)] transition-transform hover:-translate-y-0.5"
+        >
+          {t.escribirHotel}
+        </a>
+      )}
+    </div>
+  );
+}

@@ -4856,6 +4856,48 @@ instalable, con componentes `ui/`, `hotelToday()`, permisos existentes y pruebas
   comprobado en producción punta a punta (manifest/SW/CSP, clic en calendario, sugerencia,
   Ctrl+K y novedad con alerta y resolución; datos de prueba eliminados).
 
+---
+
+## 2026-12-11 — Paquete 11: portal del huésped, reseña, indicadores del dueño y seña online (8.96)
+
+**Pedido del responsable (Paquete 11):** portal público por token con wifi solo en estadía,
+reseña tras el check-out, indicadores del dueño en Reportes (SQL) y seña online configurable;
+lo de emails queda preparado pero apagado hasta Resend (E.62).
+
+**Hecho comprobado:**
+
+- **Migraciones `0075` + `0076`**: `guests.do_not_contact`; `bookings.deposit_cents`,
+  `review_requested_at`, `review_email_sent_at`; RPCs `set_hotel_guest_portal_config` (wifi,
+  indicaciones, enlace de reseña; audita sin secretos) y `set_hotel_deposit_config`
+  (porcentaje/mínimo); `guest_portal_info` por token (reserva, horarios, dirección legal +
+  indicaciones + mapa, wifi solo entre entrada y salida, consumos no anulados y saldo calculado
+  en la RPC sin documentos ni otros huéspedes; vence a los 7 días del check-out);
+  `pending_review_email_bookings` (preparación del email a 1 día, solo admin de plataforma);
+  `owner_metrics_period`/`owner_metrics` (ocupación, ADR, RevPAR, noches, cancelaciones,
+  estadía, origen y serie diaria prorrateando ingresos, con comparación al año anterior y
+  chequeo `reports.view`); `create_web_booking` con la foto de la seña y
+  `confirm_web_payment` validando contra ella (tipo `deposit`/`full`). La 0076 otorga SELECT por
+  columna de las columnas nuevas (la lista de Reservas había quedado vacía sin eso).
+- **Portal** (`/h/{slug}/mi-estadia/{token}`, bilingüe ES/EN con `T`, colores del sitio del
+  hotel): tarjeta de reserva con horarios, cómo llegar con botón a Google Maps, wifi visible
+  solo en estadía, consumos y saldo (con desglose de seña si aplica) y botón al WhatsApp del
+  hotel.
+- **Reseña**: Ajustes → Cobros suma portal y seña; en Reservas, la reserva finalizada muestra
+  **«Pedir reseña»** (abre WhatsApp al teléfono del huésped con el mensaje y el enlace, registra
+  la fecha una sola vez) o el badge «Reseña pedida», y no se muestra si el huésped está marcado
+  «No contactar» (casilla nueva en la ficha) o si no hay enlace configurado. El email automático
+  quedó solo preparado en la base, apagado hasta Resend.
+- **Seña web**: el formulario muestra «Pagás ahora (seña)» y «Resto a pagar en el hotel» antes
+  de pagar; Mercado Pago cobra la seña esperada y el webhook valida ese monto (el resto queda
+  como saldo en Recepción y en el portal).
+- **Verificado**: suites completas **227 unitarias + 190 DB** (portal vencido/puesto en fecha,
+  pago menor que la seña rechazado, seña→saldo→pago en el hotel→saldo 0, métricas con prorrateo
+  origen/diario/añ anterior y rechazo sin permiso), typecheck/lint/build, E2E público/panel/
+  huéspedes en verde, desplegado (Version IDs `fabcf3ce-…` y `5b2eb3e5-…` tras 0076) y
+  comprobado en producción: seña 30% = 30.000 de 100.000, portal con wifi y consumo durante la
+  estadía, vencido con página no encontrada, indicadores visibles y reseña registrada al abrir
+  WhatsApp; demo restaurado y datos de prueba eliminados.
+
 
 
 

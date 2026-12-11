@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
 
   const { data: booking } = await admin
     .from("bookings")
-    .select("id, hotel_id, status, total_cents")
+    .select("id, hotel_id, status, total_cents, deposit_cents")
     .eq("code", code)
     .maybeSingle();
 
@@ -128,9 +128,10 @@ export async function POST(request: NextRequest) {
 
   const amountCents = Math.round(Number(payment.transaction_amount ?? 0) * 100);
 
-  if (amountCents < booking.total_cents) {
+  const expectedCents = booking.deposit_cents ?? booking.total_cents;
+  if (amountCents < expectedCents) {
     console.warn(
-      `Pago ${paymentId} por ${amountCents} no cubre el total ${booking.total_cents} de ${code}.`,
+      `Pago ${paymentId} por ${amountCents} no cubre la seña esperada ${expectedCents} de ${code}.`,
     );
     return NextResponse.json({ ok: true, ignored: "importe insuficiente" });
   }

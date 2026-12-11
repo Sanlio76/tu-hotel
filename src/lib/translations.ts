@@ -40,6 +40,21 @@ const es = {
   desde: "Desde",
   porPersonaExtra: "Persona extra:",
   reservarConSena: "¿Preferís reservar con una seña? Contactanos por WhatsApp o email.",
+  miEstadia: "Mi estadía",
+  horarios: "Horarios",
+  comoLlegar: "Cómo llegar",
+  verMapa: "Ver mapa",
+  wifi: "Wifi",
+  redWifi: "Red",
+  claveWifi: "Clave",
+  wifiSoloEstadia: "La clave se muestra desde el día de entrada hasta el de salida.",
+  consumos: "Consumos",
+  saldo: "Saldo",
+  pagado: "Pagado",
+  restoEnHotel: "Resto a pagar en el hotel",
+  escribirHotel: "Escribirle al hotel",
+  sinConsumos: "Todavía no hay consumos cargados.",
+  pagasAhora: "Pagás ahora (seña)",
 } as const;
 
 const en: Record<keyof typeof es, string> = {
@@ -82,6 +97,21 @@ const en: Record<keyof typeof es, string> = {
   desde: "From",
   porPersonaExtra: "Extra guest:",
   reservarConSena: "Prefer to book with a deposit? Contact us via WhatsApp or email.",
+  miEstadia: "My stay",
+  horarios: "Times",
+  comoLlegar: "How to get there",
+  verMapa: "View map",
+  wifi: "Wifi",
+  redWifi: "Network",
+  claveWifi: "Password",
+  wifiSoloEstadia: "The password is shown from check-in day through check-out.",
+  consumos: "Charges",
+  saldo: "Balance",
+  pagado: "Paid",
+  restoEnHotel: "Remainder to pay at the hotel",
+  escribirHotel: "Message the hotel",
+  sinConsumos: "No charges yet.",
+  pagasAhora: "You pay now (deposit)",
 } as const;
 
 export const T = { es, en } as const;

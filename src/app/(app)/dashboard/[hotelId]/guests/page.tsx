@@ -25,6 +25,7 @@ type GuestRow = {
   document: string | null;
   notes: string | null;
   preferences: string | null;
+  do_not_contact: boolean | null;
 };
 
 type BookingHistoryRow = {
@@ -145,7 +146,7 @@ export default async function GuestsPage({
 
   const { data } = await supabase
     .from("guests")
-    .select("id, full_name, email, phone, document, notes, preferences")
+    .select("id, full_name, email, phone, document, notes, preferences, do_not_contact")
     .eq("hotel_id", hotelId)
     .order("full_name", { ascending: true });
 
@@ -271,6 +272,21 @@ export default async function GuestsPage({
                 <Field label="Preferencias">
                   <input name="preferences" defaultValue={selected.preferences ?? ""} className={inputClass} />
                 </Field>
+                <label className="flex items-start gap-2 text-sm text-stone-700">
+                  <input
+                    type="checkbox"
+                    name="doNotContact"
+                    value="1"
+                    defaultChecked={selected.do_not_contact ?? false}
+                    className="mt-0.5 accent-stone-900"
+                  />
+                  <span>
+                    No contactar
+                    <span className="mt-0.5 block text-xs text-stone-500">
+                      No se le pedirá reseña ni se lo contactará por mensajes.
+                    </span>
+                  </span>
+                </label>
                 <button
                   type="submit"
                   className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
@@ -286,6 +302,7 @@ export default async function GuestsPage({
                 <p><span className="text-stone-500">Documento:</span> {selected.document ?? "—"}</p>
                 <p><span className="text-stone-500">Notas:</span> {selected.notes ?? "—"}</p>
                 <p><span className="text-stone-500">Preferencias:</span> {selected.preferences ?? "—"}</p>
+                <p><span className="text-stone-500">No contactar:</span> {selected.do_not_contact ? "Sí" : "No"}</p>
               </div>
             )}
 
@@ -514,6 +531,21 @@ export default async function GuestsPage({
             <Field label="Preferencias">
               <input name="preferences" placeholder="Preferencias" defaultValue={editing?.preferences ?? dupPreferences ?? ""} className={inputClass} />
             </Field>
+            <label className="flex items-start gap-2 text-sm text-stone-700">
+              <input
+                type="checkbox"
+                name="doNotContact"
+                value="1"
+                defaultChecked={editing?.do_not_contact ?? false}
+                className="mt-0.5 accent-stone-900"
+              />
+              <span>
+                No contactar
+                <span className="mt-0.5 block text-xs text-stone-500">
+                  No se le pedirá reseña ni se lo contactará por mensajes.
+                </span>
+              </span>
+            </label>
             <button type="submit" className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700">
               {editing ? "Guardar cambios" : "Crear huésped"}
             </button>

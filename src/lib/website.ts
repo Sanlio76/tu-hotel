@@ -29,6 +29,7 @@ export type PublicHotel = {
   name: string;
   timezone: string;
   legal: LegalData | null;
+  settings: Record<string, unknown>;
   content: WebsiteContent;
   contact?: {
     email?: string | null;
@@ -86,6 +87,7 @@ export async function getPublicHotel(slug: string): Promise<PublicHotel> {
         ? legal
         : null;
     })(),
+    settings: (data.settings ?? {}) as Record<string, unknown>,
     content: asContent(content?.published as Partial<WebsiteContent> | null),
     contact: (data.contact ?? undefined) as PublicHotel["contact"],
   };

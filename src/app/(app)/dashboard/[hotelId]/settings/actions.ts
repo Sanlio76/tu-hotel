@@ -226,6 +226,54 @@ export async function saveHotelPosConfig(formData: FormData) {
   ok(hotelId, "Configuración de Comercio guardada");
 }
 
+/** Guarda wifi, indicaciones de llegada y enlace de reseña del portal del huésped. */
+export async function saveHotelGuestPortalConfig(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "settings", "manage");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_hotel_guest_portal_config", {
+    p_hotel_id: hotelId,
+    p_wifi_ssid: String(formData.get("wifiSsid") ?? "").trim() || null,
+    p_wifi_password: String(formData.get("wifiPassword") ?? "").trim() || null,
+    p_arrival_instructions:
+      String(formData.get("arrivalInstructions") ?? "").trim() || null,
+    p_review_url: String(formData.get("reviewUrl") ?? "").trim() || null,
+  });
+
+  if (error) fail(hotelId, error.message);
+  ok(hotelId, "Portal del huésped guardado");
+}
+
+/** Guarda la seña online: porcentaje (o total) y mínimo en pesos. */
+export async function saveHotelDepositConfig(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "settings", "manage");
+
+  const mode = String(formData.get("depositMode") ?? "total");
+  const percentRaw = Number(formData.get("depositPercent") ?? "");
+  const minPesos = Number(formData.get("depositMinPesos") ?? "");
+  const percent =
+    mode === "percent" && Number.isFinite(percentRaw)
+      ? Math.trunc(percentRaw)
+      : null;
+  if (mode === "percent" && (percent === null || percent < 1 || percent > 99)) {
+    fail(hotelId, "El porcentaje de seña debe estar entre 1 y 99.");
+  }
+  const minCents =
+    Number.isFinite(minPesos) && minPesos > 0 ? Math.round(minPesos * 100) : null;
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_hotel_deposit_config", {
+    p_hotel_id: hotelId,
+    p_percent: percent,
+    p_min_cents: minCents,
+  });
+
+  if (error) fail(hotelId, error.message);
+  ok(hotelId, "Seña al reservar guardada");
+}
+
 /** Guarda el ancho del ticket térmico (58 u 80 mm) en la configuración del hotel. */
 export async function saveTicketWidth(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");

@@ -19,6 +19,8 @@ export function ReservationForm({
   nights,
   category,
   t,
+  depositPercent = null,
+  depositMinCents = null,
 }: {
   slug: string;
   hotelId: string;
@@ -33,6 +35,8 @@ export function ReservationForm({
     max_occupancy: number;
   };
   t: Record<string, string>;
+  depositPercent?: number | null;
+  depositMinCents?: number | null;
 }) {
   const [adults, setAdults] = useState(1);
   // 0 = la persona extra paga lo mismo que la noche; si hay valor, se usa ese.
@@ -41,6 +45,16 @@ export function ReservationForm({
   const perNight = category.base_price_cents + extraPrice * Math.max(0, adults - 1);
   const total = perNight * nights;
   const maxPeople = Math.max(1, category.max_occupancy || 20);
+  const depositDue =
+    depositPercent && depositPercent >= 1 && depositPercent <= 99
+      ? Math.min(
+          total,
+          Math.max(
+            Math.round((total * depositPercent) / 100),
+            depositMinCents ?? 0,
+          ),
+        )
+      : total;
 
   return (
     <form action={submitWebBooking} className="mt-4 space-y-3">
@@ -92,6 +106,18 @@ export function ReservationForm({
         <span className="text-sm text-stone-600">{t.total}</span>
         <span className="text-lg font-semibold">{formatPesos(total)}</span>
       </div>
+      {depositDue < total && (
+        <div className="space-y-1 text-sm">
+          <p className="flex items-center justify-between">
+            <span className="text-stone-600">{t.pagasAhora}</span>
+            <span className="font-semibold">{formatPesos(depositDue)}</span>
+          </p>
+          <p className="flex items-center justify-between">
+            <span className="text-stone-600">{t.restoEnHotel}</span>
+            <span>{formatPesos(total - depositDue)}</span>
+          </p>
+        </div>
+      )}
       {maxPeople > 1 && (
         <p className="text-xs text-stone-500">
           {t.porPersonaExtra} {formatPesos(extraPrice)} / {t.noche}

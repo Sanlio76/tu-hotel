@@ -74,6 +74,7 @@ export async function createGuest(formData: FormData) {
 
   const phone = String(formData.get("phone") ?? "").trim() || null;
   const document = String(formData.get("document") ?? "").trim() || null;
+  const doNotContact = String(formData.get("doNotContact") ?? "") === "1";
   const notes = String(formData.get("notes") ?? "").trim() || null;
   const preferences = String(formData.get("preferences") ?? "").trim() || null;
   const forceNew = String(formData.get("forceNewGuest") ?? "") === "1";
@@ -109,6 +110,7 @@ export async function createGuest(formData: FormData) {
     document,
     notes,
     preferences,
+    do_not_contact: doNotContact,
   });
   if (error) fail(hotelId, friendlyGuestError(error));
 
@@ -136,6 +138,7 @@ export async function updateGuest(formData: FormData) {
       document: String(formData.get("document") ?? "").trim() || null,
       notes: String(formData.get("notes") ?? "").trim() || null,
       preferences: String(formData.get("preferences") ?? "").trim() || null,
+      do_not_contact: String(formData.get("doNotContact") ?? "") === "1",
     })
     .eq("id", guestId)
     .eq("hotel_id", hotelId);

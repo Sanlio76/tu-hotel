@@ -207,7 +207,7 @@ export async function initiateWebPayment(formData: FormData) {
 
   const { data: booking } = await admin
     .from("bookings")
-    .select("id, hotel_id, total_cents, status, checkin_token")
+    .select("id, hotel_id, total_cents, deposit_cents, status, checkin_token")
     .eq("code", code)
     .maybeSingle();
 
@@ -218,6 +218,13 @@ export async function initiateWebPayment(formData: FormData) {
     redirect(`/h/${slug}/reservar?error=${encodeURIComponent("Esa reserva ya no está pendiente de pago.")}`);
   }
   if (!booking.total_cents || booking.total_cents <= 0) {
+    redirect(
+      `/h/${slug}/reservar?error=${encodeURIComponent("La reserva no tiene un importe para cobrar. Contactá al hotel.")}`,
+    );
+  }
+  // Se cobra la seña esperada (foto al crear); el resto queda como saldo.
+  const amountDueCents = booking.deposit_cents ?? booking.total_cents;
+  if (!amountDueCents || amountDueCents <= 0) {
     redirect(
       `/h/${slug}/reservar?error=${encodeURIComponent("La reserva no tiene un importe para cobrar. Contactá al hotel.")}`,
     );
@@ -264,7 +271,7 @@ export async function initiateWebPayment(formData: FormData) {
   try {
     const result = await createPaymentPreference(
       {
-        amountCents: booking.total_cents,
+        amountCents: amountDueCents,
         description: `Reserva ${code}`,
         externalReference: code,
         successUrl: afterPayment("ok"),

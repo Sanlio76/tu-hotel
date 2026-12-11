@@ -16,6 +16,8 @@ import {
   saveHotelBilling,
   saveHotelCheckinConfig,
   saveHotelContact,
+  saveHotelDepositConfig,
+  saveHotelGuestPortalConfig,
   saveHotelLegalData,
   saveHotelPosConfig,
   saveHotelRules,
@@ -44,6 +46,12 @@ type HotelSettings = {
   checkin_document_label?: string | null;
   pos_charge_requires_adult?: boolean | null;
   pos_charge_requires_pin?: boolean | null;
+  wifi_ssid?: string | null;
+  wifi_password?: string | null;
+  arrival_instructions?: string | null;
+  review_url?: string | null;
+  deposit_percent?: number | null;
+  deposit_min_cents?: number | null;
   ticket_width_mm?: number | null;
   legal_name?: string | null;
   legal_cuit?: string | null;
@@ -171,6 +179,11 @@ export default async function SettingsPage({
   const ticketWidthMm = settings.ticket_width_mm === 58 ? 58 : 80;
   const posChargeRequiresAdult = settings.pos_charge_requires_adult ?? false;
   const posChargeRequiresPin = settings.pos_charge_requires_pin ?? false;
+  const depositPercent = settings.deposit_percent ?? null;
+  const depositMinPesos =
+    settings.deposit_min_cents != null
+      ? (settings.deposit_min_cents / 100).toFixed(2)
+      : "";
   const legalName = settings.legal_name ?? "";
   const legalCuit = settings.legal_cuit ?? "";
   const legalAddress = settings.legal_address ?? "";
@@ -598,6 +611,123 @@ export default async function SettingsPage({
               className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
             >
               Guardar consumos a la habitación
+            </button>
+          )}
+        </form>
+
+        <form action={saveHotelDepositConfig} className="mt-6 space-y-4 border-t border-stone-100 pt-4">
+          <h3 className="text-sm font-medium text-stone-900">Seña al reservar (web)</h3>
+          <input type="hidden" name="hotelId" value={hotelId} />
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Field label="Al pagar online">
+              <select
+                name="depositMode"
+                defaultValue={depositPercent ? "percent" : "total"}
+                disabled={!canManage}
+                className={inputClass}
+              >
+                <option value="total">Total de la reserva (como hasta ahora)</option>
+                <option value="percent">Porcentaje (seña) y resto en el hotel</option>
+              </select>
+            </Field>
+            <Field label="Porcentaje de seña (%)">
+              <input
+                name="depositPercent"
+                type="number"
+                min={1}
+                max={99}
+                defaultValue={depositPercent ?? ""}
+                disabled={!canManage}
+                placeholder="30"
+                className={inputClass}
+              />
+            </Field>
+            <Field label="Mínimo de seña ($, opcional)">
+              <input
+                name="depositMinPesos"
+                type="number"
+                min={0}
+                step="0.01"
+                defaultValue={depositMinPesos}
+                disabled={!canManage}
+                placeholder="Sin mínimo"
+                className={inputClass}
+              />
+            </Field>
+          </div>
+          <p className="text-xs text-stone-500">
+            Con porcentaje, Mercado Pago cobra solo la seña (con el mínimo si el
+            porcentaje da menos) y el resto queda como saldo en Recepción y en el
+            portal del huésped. El monto esperado queda guardado en la reserva.
+          </p>
+          {canManage && (
+            <button
+              type="submit"
+              className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+            >
+              Guardar seña al reservar
+            </button>
+          )}
+        </form>
+
+        <form action={saveHotelGuestPortalConfig} className="mt-6 space-y-4 border-t border-stone-100 pt-4">
+          <h3 className="text-sm font-medium text-stone-900">
+            Portal del huésped (/mi-estadia) y reseñas
+          </h3>
+          <input type="hidden" name="hotelId" value={hotelId} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Red wifi (SSID)">
+              <input
+                name="wifiSsid"
+                defaultValue={settings.wifi_ssid ?? ""}
+                maxLength={80}
+                disabled={!canManage}
+                placeholder="HotelWifi"
+                className={inputClass}
+              />
+            </Field>
+            <Field label="Clave wifi">
+              <input
+                name="wifiPassword"
+                defaultValue={settings.wifi_password ?? ""}
+                maxLength={120}
+                disabled={!canManage}
+                placeholder="Se muestra solo durante la estadía"
+                className={inputClass}
+              />
+            </Field>
+          </div>
+          <Field label="Indicaciones de llegada">
+            <textarea
+              name="arrivalInstructions"
+              rows={3}
+              defaultValue={settings.arrival_instructions ?? ""}
+              maxLength={2000}
+              disabled={!canManage}
+              placeholder="Portón gris al fondo, timbre a la derecha…"
+              className={inputClass}
+            />
+          </Field>
+          <Field
+            label="Enlace para dejar reseña (Google u otro)"
+            help="Si queda vacío, el pedido de reseña queda desactivado. El WhatsApp de contacto se edita en la pestaña Contacto."
+          >
+            <input
+              name="reviewUrl"
+              type="url"
+              defaultValue={settings.review_url ?? ""}
+              maxLength={500}
+              disabled={!canManage}
+              placeholder="https://g.page/…"
+              className={inputClass}
+            />
+          </Field>
+          {canManage && (
+            <button
+              type="submit"
+              className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+            >
+              Guardar portal y reseñas
             </button>
           )}
         </form>

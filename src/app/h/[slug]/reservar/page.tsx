@@ -12,6 +12,8 @@ import {
   pesos,
 } from "@/lib/website";
 
+import { createAdminClient } from "@/lib/supabase/admin";
+
 import { initiateWebPayment } from "../actions";
 import { ReservationForm } from "./reservation-form";
 
@@ -59,6 +61,18 @@ export default async function ReservarPage({
 
   const selectedCategory = categories.find((c) => c.id === category) ?? null;
 
+  // Montos de la reserva recién creada (seña vs. total) para el paso de pago.
+  let createdBooking: { total_cents: number; deposit_cents: number | null } | null = null;
+  if (code) {
+    const { data } = await createAdminClient()
+      .from("bookings")
+      .select("total_cents, deposit_cents")
+      .eq("code", code)
+      .eq("hotel_id", hotel.id)
+      .maybeSingle();
+    createdBooking = data ?? null;
+  }
+
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-10">
       <p className="text-sm text-stone-500">
@@ -80,6 +94,31 @@ export default async function ReservarPage({
           <p className="text-sm font-semibold">
             {t.numeroReserva}: <span className="font-mono">{code}</span>
           </p>
+          {createdBooking && (
+            <div className="mt-2 space-y-1 text-sm">
+              <p className="flex justify-between">
+                <span className="text-stone-600">{t.total}</span>
+                <span className="font-semibold">{pesos(createdBooking.total_cents)}</span>
+              </p>
+              {createdBooking.deposit_cents != null &&
+                createdBooking.deposit_cents < createdBooking.total_cents && (
+                  <>
+                    <p className="flex justify-between">
+                      <span className="text-stone-600">{t.pagasAhora}</span>
+                      <span className="font-semibold">
+                        {pesos(createdBooking.deposit_cents)}
+                      </span>
+                    </p>
+                    <p className="flex justify-between">
+                      <span className="text-stone-600">{t.restoEnHotel}</span>
+                      <span>
+                        {pesos(createdBooking.total_cents - createdBooking.deposit_cents)}
+                      </span>
+                    </p>
+                  </>
+                )}
+            </div>
+          )}
           <form action={initiateWebPayment} className="mt-3">
             <input type="hidden" name="slug" value={slug} />
             <input type="hidden" name="code" value={code} />
@@ -243,6 +282,16 @@ export default async function ReservarPage({
               max_occupancy: selectedCategory.max_occupancy,
             }}
             t={t as unknown as Record<string, string>}
+            depositPercent={
+              typeof hotel.settings.deposit_percent === "number"
+                ? hotel.settings.deposit_percent
+                : null
+            }
+            depositMinCents={
+              typeof hotel.settings.deposit_min_cents === "number"
+                ? hotel.settings.deposit_min_cents
+                : null
+            }
           />
           {legalDataComplete(hotel.legal) && (
             <p className="mt-3 text-xs text-stone-500">

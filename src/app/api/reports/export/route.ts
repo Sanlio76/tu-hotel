@@ -24,6 +24,26 @@ function toCSV(report: Awaited<ReturnType<typeof fetchReportData>>): string {
   for (const row of report.arrivals) {
     lines.push(`${row.day},${row.arrivals},${row.departures}`);
   }
+  lines.push("");
+  lines.push("Indicadores del dueño,Valor");
+  lines.push(`Ocupación %,${report.owner.occupancy_pct}`);
+  lines.push(`Tarifa promedio por noche ocupada,${report.owner.adr_cents}`);
+  lines.push(`Ingreso por habitación disponible,${report.owner.revpar_cents}`);
+  lines.push(`Noches vendidas,${report.owner.nights_sold}`);
+  lines.push(`Cancelaciones,${report.owner.cancellations}`);
+  lines.push(`Estadía promedio (noches),${report.owner.avg_stay_nights}`);
+  lines.push(`Reservas vendidas,${report.owner.bookings_count}`);
+  lines.push(`Ingreso por reservas prorrateado,${report.owner.revenue_cents}`);
+  lines.push("");
+  lines.push("Origen,Reservas,Noches,Ingreso");
+  for (const row of report.owner.by_origin) {
+    lines.push(`${row.origin},${row.bookings},${row.nights},${row.revenue_cents}`);
+  }
+  lines.push("");
+  lines.push("Día,Ocupación %");
+  for (const row of report.owner.daily) {
+    lines.push(`${row.day},${row.occupancy_pct}`);
+  }
   return lines.join("\n");
 }
 

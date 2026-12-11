@@ -17,6 +17,7 @@ import {
   checkOutBooking,
   confirmBooking,
   markNoShow,
+  requestReview,
 } from "./actions";
 
 
@@ -59,7 +60,12 @@ type BookingRow = {
   status: string;
   total_cents: number;
   invoice_number: string | null;
-  guests: { full_name: string } | null;
+  review_requested_at: string | null;
+  guests: {
+    full_name: string;
+    phone: string | null;
+    do_not_contact: boolean | null;
+  } | null;
   booking_rooms: { room_id: string; rooms: { code: string } | null }[];
   payments: { amount_cents: number }[];
   booking_charges: {
@@ -105,7 +111,7 @@ export default async function BookingsPage({
     .from("bookings")
     // Sin `*`: charge_pin_hash no es legible para authenticated (0072).
     .select(
-      "id, guest_id, code, check_in, check_out, origin, status, total_cents, invoice_number, guests(full_name), booking_rooms(room_id, rooms(code)), payments(amount_cents), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at)",
+      "id, guest_id, code, check_in, check_out, origin, status, total_cents, invoice_number, review_requested_at, guests(full_name, phone, do_not_contact), booking_rooms(room_id, rooms(code)), payments(amount_cents), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at)",
     )
     .eq("hotel_id", hotelId)
     .order("created_at", { ascending: false });
@@ -128,6 +134,15 @@ export default async function BookingsPage({
   const isRecurrent = (b: BookingRow) =>
     !!b.guest_id &&
     (pastByGuest.get(b.guest_id) ?? []).some((pastId) => pastId !== b.id);
+
+  const { data: hotelSettingsRow } = await supabase
+    .from("hotels")
+    .select("settings")
+    .eq("id", hotelId)
+    .single();
+  const reviewUrl =
+    ((hotelSettingsRow?.settings ?? {}) as { review_url?: string | null }).review_url ??
+    null;
 
   return (
     <div className="space-y-8">
@@ -306,6 +321,27 @@ export default async function BookingsPage({
                     </form>
                   </>
                 )}
+                {canOperate &&
+                  booking.status === "checked_out" &&
+                  reviewUrl &&
+                  !booking.guests?.do_not_contact &&
+                  (booking.review_requested_at ? (
+                    <Badge tone="success">
+                      Reseña pedida{" "}
+                      {new Date(booking.review_requested_at).toLocaleDateString("es-AR")}
+                    </Badge>
+                  ) : (
+                    <form action={requestReview}>
+                      <input type="hidden" name="hotelId" value={hotelId} />
+                      <input type="hidden" name="bookingId" value={booking.id} />
+                      <button
+                        type="submit"
+                        className="rounded-lg border border-stone-300 px-3 py-1 text-xs font-medium transition-colors hover:bg-stone-100"
+                      >
+                        Pedir reseña
+                      </button>
+                    </form>
+                  ))}
                 {canOperate && booking.status === "checked_in" && (
                   <form action={checkOutBooking}>
                     <input type="hidden" name="hotelId" value={hotelId} />

@@ -206,6 +206,111 @@ export default async function ReportsPage({
         />
       </section>
 
+      <section className="space-y-4">
+        <h2 className="text-base font-semibold text-stone-900">Indicadores del dueño</h2>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <StatCard
+            label="Ocupación"
+            value={`${Number(report.owner.occupancy_pct).toFixed(1)}%`}
+            hint={`Mismo período año anterior: ${Number(report.owner.previous.occupancy_pct).toFixed(1)}%`}
+          />
+          <StatCard
+            label="Tarifa promedio por noche ocupada"
+            value={pesos(Math.round(Number(report.owner.adr_cents)))}
+            hint={`Año anterior: ${pesos(Math.round(Number(report.owner.previous.adr_cents)))}`}
+          />
+          <StatCard
+            label="Ingreso por habitación disponible"
+            value={pesos(Math.round(Number(report.owner.revpar_cents)))}
+            hint={`Año anterior: ${pesos(Math.round(Number(report.owner.previous.revpar_cents)))}`}
+          />
+          <StatCard
+            label="Noches vendidas"
+            value={String(report.owner.nights_sold)}
+            hint={`Año anterior: ${report.owner.previous.nights_sold}`}
+          />
+          <StatCard
+            label="Estadía promedio"
+            value={`${Number(report.owner.avg_stay_nights).toFixed(1)} noches`}
+          />
+          <StatCard
+            label="Cancelaciones"
+            value={String(report.owner.cancellations)}
+            hint={`Año anterior: ${report.owner.previous.cancellations}`}
+          />
+        </div>
+
+        {report.owner.daily.length > 0 && (
+          <div className="rounded-xl border border-stone-200 bg-white p-4">
+            <h3 className="text-sm font-semibold text-stone-800">
+              Ocupación diaria (%)
+            </h3>
+            <svg
+              viewBox="0 0 600 140"
+              preserveAspectRatio="none"
+              className="mt-2 h-36 w-full"
+              role="img"
+              aria-label="Línea de ocupación diaria"
+            >
+              <polyline
+                fill="none"
+                stroke="#134e48"
+                strokeWidth="2.5"
+                points={report.owner.daily
+                  .map((d, i) => {
+                    const x =
+                      report.owner.daily.length === 1
+                        ? 300
+                        : (i * 600) / (report.owner.daily.length - 1);
+                    const y = 132 - (Number(d.occupancy_pct) / 100) * 124;
+                    return `${x.toFixed(1)},${y.toFixed(1)}`;
+                  })
+                  .join(" ")}
+              />
+            </svg>
+            <div className="flex justify-between text-xs text-stone-500">
+              <span>{report.owner.daily[0]?.day}</span>
+              <span>{report.owner.daily[report.owner.daily.length - 1]?.day}</span>
+            </div>
+          </div>
+        )}
+
+        {report.owner.by_origin.length > 0 && (
+          <div className="rounded-xl border border-stone-200 bg-white p-4">
+            <h3 className="text-sm font-semibold text-stone-800">Reservas por origen</h3>
+            <ul className="mt-3 space-y-2 text-sm">
+              {report.owner.by_origin.map((row) => {
+                const maxRevenue = Math.max(
+                  1,
+                  ...report.owner.by_origin.map((o) => Number(o.revenue_cents)),
+                );
+                return (
+                  <li key={row.origin}>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="font-medium">
+                        {row.origin}{" "}
+                        <span className="font-normal text-stone-500">
+                          · {row.bookings} reservas · {row.nights} noches
+                        </span>
+                      </span>
+                      <span>{pesos(Math.round(Number(row.revenue_cents)))}</span>
+                    </div>
+                    <div className="mt-1 h-2.5 rounded-full bg-stone-100">
+                      <div
+                        className="h-2.5 rounded-full bg-brand-700"
+                        style={{
+                          width: `${Math.max(2, (Number(row.revenue_cents) / maxRevenue) * 100)}%`,
+                        }}
+                      />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+      </section>
+
       <section className="space-y-3">
         <h2 className="text-base font-semibold text-stone-900">Ocupación por día</h2>
         {report.occupancy.length === 0 ? (

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import { requirePermission } from "@/lib/auth/session";
 import { findPossibleDuplicates } from "@/lib/guest-duplicate";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 function failNew(hotelId: string, message: string): never {
@@ -254,6 +255,81 @@ export async function checkOutBooking(formData: FormData) {
   await transition(
     hotelId, "check_out_booking", "reception", "operate", formData, "Check-out registrado",
   );
+}
+
+/** Pide la reseña por WhatsApp al huésped (una sola vez) y abre WhatsApp con el mensaje armado. */
+export async function requestReview(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "reception", "operate");
+
+  const bookingId = String(formData.get("bookingId") ?? "");
+  if (!bookingId) failList(hotelId, "Reserva inválida.");
+
+  const supabase = await createClient();
+  const { data: booking } = await supabase
+    .from("bookings")
+    .select(
+      "id, code, status, review_requested_at, guests(phone, full_name, do_not_contact)",
+    )
+    .eq("id", bookingId)
+    .eq("hotel_id", hotelId)
+    .maybeSingle();
+  if (!booking) failList(hotelId, "Reserva no encontrada.");
+  if (booking.status !== "checked_out") {
+    failList(hotelId, "La reseña se pide después del check-out.");
+  }
+  if (booking.review_requested_at) {
+    failList(hotelId, "La reseña ya fue pedida para esta reserva.");
+  }
+
+  const guest = Array.isArray(booking.guests)
+    ? booking.guests[0]
+    : booking.guests;
+  if (guest?.do_not_contact) {
+    failList(hotelId, "Este huésped pidió no recibir mensajes.");
+  }
+  const phoneDigits = (guest?.phone ?? "").replace(/\D/g, "");
+  if (phoneDigits.length < 8) {
+    failList(hotelId, "El huésped no tiene un teléfono válido cargado.");
+  }
+
+  const { data: hotelRow } = await supabase
+    .from("hotels")
+    .select("settings")
+    .eq("id", hotelId)
+    .maybeSingle();
+  const reviewUrl =
+    ((hotelRow?.settings ?? {}) as { review_url?: string | null }).review_url ?? "";
+  if (!reviewUrl) {
+    failList(
+      hotelId,
+      "El hotel no tiene enlace de reseña configurado (Ajustes → Cobros).",
+    );
+  }
+
+  const admin = createAdminClient();
+  const nowIso = new Date().toISOString();
+  await admin
+    .from("bookings")
+    .update({ review_requested_at: nowIso })
+    .eq("id", bookingId);
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  await admin.from("audit_log").insert({
+    hotel_id: hotelId,
+    actor_user_id: user?.id ?? null,
+    action: "review_requested",
+    entity: "booking",
+    entity_id: bookingId,
+    detail: { code: booking.code, via: "whatsapp" },
+  });
+
+  const surname = (guest?.full_name ?? "").trim().split(/\s+/).pop() ?? "";
+  const message =
+    `Hola${surname ? ` ${surname}` : ""}, gracias por tu estadía en el hotel. ` +
+    `Si querés dejarnos una reseña, nos ayuda mucho: ${reviewUrl}`;
+  redirect(`https://wa.me/${phoneDigits}?text=${encodeURIComponent(message)}`);
 }
 
 export async function markNoShow(formData: FormData) {
