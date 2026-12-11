@@ -4322,6 +4322,33 @@ usuarios de su hotel); cuando ese rol está marcado, quiere que se marquen todos
   (Version ID `c06ea73e-…`) y comprobado en producción: la membresía administradora del demo se
   muestra con **7 de 7 roles tildados y deshabilitados**.
 
+---
+
+## 2026-12-10 — Huéspedes sin duplicados por email + expediente con historial (8.75)
+
+**Pedido del responsable:** evitar duplicados de huéspedes (en el demo todos eran "Leonel Lopez")
+y agregar un historial de visitas en una pestaña separada, estilo expediente.
+
+**Hecho comprobado:**
+
+- **Migración `0067_guests_dedup.sql`** (aplicada a staging): normaliza emails, fusiona los
+  duplicados existentes por `(hotel, email)` (principal = más reservas; conserva datos faltantes;
+  en el demo las 7 fichas "Leonel Lopez" quedaron en **1 con sus 6 reservas**, 23→17 fichas),
+  índice único parcial por email normalizado, `merge_guests` auditada (permiso `guests.edit` o
+  admin global; mismo hotel) y reuso por email en `create_web_booking` (sin pisar datos públicos)
+  y `create_booking` de panel (completa solo el teléfono faltante). Sin email quedan permitidos
+  los homónimos.
+- **Interfaz**: la lista muestra conteo de visitas y botón **Expediente**, que abre la ficha con
+  pestañas **Datos** (edición; aviso si el email ya existe — abre la ficha existente — y formulario
+  para fusionar una duplicada) e **Historial de estadías** (tarjetas Estadías/Noches/Última
+  visita/Próxima llegada y tabla de reservas; sin `bookings.view` muestra aviso).
+- **Verificado**: DB `guests_dedup.test.ts` 6/6 (único por email, homónimos sin email, reuso web
+  sin pisar datos, reuso de panel completando teléfono, fusión con traspaso de reservas,
+  cross-hotel 23514 y sin permiso 42501); suites completas **174 DB + 215 unitarias**;
+  typecheck/lint/build; E2E nuevo `guests.spec.ts` (alta, pestañas, duplicado bloqueado);
+  desplegado (Version ID `0a7cef11-…`) y comprobado en producción (una sola fila "Leonel Lopez";
+  su historial lista la reserva finalizada `RG-000009`).
+
 
 
 

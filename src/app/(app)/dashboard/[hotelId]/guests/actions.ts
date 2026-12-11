@@ -6,13 +6,41 @@ import { redirect } from "next/navigation";
 import { requirePermission } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 
-function fail(hotelId: string, message: string): never {
-  redirect(`/dashboard/${hotelId}/guests?error=${encodeURIComponent(message)}`);
+function listPath(hotelId: string, params: Record<string, string>): string {
+  const qs = new URLSearchParams(params).toString();
+  return `/dashboard/${hotelId}/guests${qs ? `?${qs}` : ""}`;
 }
 
-function ok(hotelId: string, message: string): never {
+function fail(hotelId: string, message: string, guestId?: string | null): never {
+  redirect(
+    listPath(
+      hotelId,
+      guestId
+        ? { guest: guestId, tab: "datos", error: message }
+        : { error: message },
+    ),
+  );
+}
+
+function okList(hotelId: string, message: string): never {
   revalidatePath(`/dashboard/${hotelId}/guests`);
-  redirect(`/dashboard/${hotelId}/guests?ok=${encodeURIComponent(message)}`);
+  redirect(listPath(hotelId, { ok: message }));
+}
+
+function okGuest(hotelId: string, guestId: string, tab: string, message: string): never {
+  revalidatePath(`/dashboard/${hotelId}/guests`);
+  redirect(listPath(hotelId, { guest: guestId, tab, ok: message }));
+}
+
+function normalizeEmail(value: FormDataEntryValue | null): string {
+  return String(value ?? "").trim().toLowerCase();
+}
+
+function friendlyGuestError(error: { code?: string; message: string }): string {
+  if (error.code === "23505") {
+    return "Ya existe un huésped con ese email en este hotel. Abrí su ficha para editarlo en vez de crear otro.";
+  }
+  return error.message;
 }
 
 export async function createGuest(formData: FormData) {
@@ -21,20 +49,40 @@ export async function createGuest(formData: FormData) {
 
   const fullName = String(formData.get("fullName") ?? "").trim();
   if (fullName.length < 2) fail(hotelId, "Completá el nombre.");
+  const email = normalizeEmail(formData.get("email")) || null;
 
   const supabase = await createClient();
+
+  if (email) {
+    const { data: existing } = await supabase
+      .from("guests")
+      .select("id")
+      .eq("hotel_id", hotelId)
+      .eq("email", email)
+      .maybeSingle();
+    if (existing) {
+      redirect(
+        listPath(hotelId, {
+          edit: existing.id,
+          error:
+            "Ya existe un huésped con ese email en este hotel. Lo abrimos para editarlo.",
+        }),
+      );
+    }
+  }
+
   const { error } = await supabase.from("guests").insert({
     hotel_id: hotelId,
     full_name: fullName,
-    email: String(formData.get("email") ?? "").trim() || null,
+    email,
     phone: String(formData.get("phone") ?? "").trim() || null,
     document: String(formData.get("document") ?? "").trim() || null,
     notes: String(formData.get("notes") ?? "").trim() || null,
     preferences: String(formData.get("preferences") ?? "").trim() || null,
   });
-  if (error) fail(hotelId, error.message);
+  if (error) fail(hotelId, friendlyGuestError(error));
 
-  ok(hotelId, "Huésped creado");
+  okList(hotelId, "Huésped creado");
 }
 
 export async function updateGuest(formData: FormData) {
@@ -42,15 +90,18 @@ export async function updateGuest(formData: FormData) {
   await requirePermission(hotelId, "guests", "edit");
 
   const guestId = String(formData.get("guestId") ?? "");
+  const inExpediente = String(formData.get("returnTo") ?? "") === "expediente";
   const fullName = String(formData.get("fullName") ?? "").trim();
-  if (!guestId || fullName.length < 2) fail(hotelId, "Datos inválidos.");
+  if (!guestId || fullName.length < 2) {
+    fail(hotelId, "Datos inválidos.", inExpediente ? guestId || null : null);
+  }
 
   const supabase = await createClient();
   const { error } = await supabase
     .from("guests")
     .update({
       full_name: fullName,
-      email: String(formData.get("email") ?? "").trim() || null,
+      email: normalizeEmail(formData.get("email")) || null,
       phone: String(formData.get("phone") ?? "").trim() || null,
       document: String(formData.get("document") ?? "").trim() || null,
       notes: String(formData.get("notes") ?? "").trim() || null,
@@ -58,7 +109,39 @@ export async function updateGuest(formData: FormData) {
     })
     .eq("id", guestId)
     .eq("hotel_id", hotelId);
-  if (error) fail(hotelId, error.message);
+  if (error) {
+    fail(hotelId, friendlyGuestError(error), inExpediente ? guestId : null);
+  }
 
-  ok(hotelId, "Huésped actualizado");
+  if (inExpediente) {
+    okGuest(hotelId, guestId, "datos", "Huésped actualizado");
+  }
+  okList(hotelId, "Huésped actualizado");
+}
+
+/** Fusiona una ficha duplicada dentro de la ficha principal (expediente). */
+export async function mergeGuest(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "guests", "edit");
+
+  const primaryId = String(formData.get("primaryGuestId") ?? "");
+  const duplicateId = String(formData.get("duplicateGuestId") ?? "");
+  if (!primaryId) fail(hotelId, "Falta la ficha principal.");
+  if (!duplicateId || duplicateId === primaryId) {
+    fail(hotelId, "Elegí otra ficha para fusionar en esta.", primaryId);
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("merge_guests", {
+    p_primary_id: primaryId,
+    p_duplicate_id: duplicateId,
+  });
+  if (error) fail(hotelId, error.message, primaryId);
+
+  okGuest(
+    hotelId,
+    primaryId,
+    "historial",
+    "Fichas fusionadas: las estadías pasaron a este huésped.",
+  );
 }
