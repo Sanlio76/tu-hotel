@@ -4664,6 +4664,29 @@ alternativas (constancia de llave, QR único, PIN), el responsable eligió el **
   (emisión, campo visible en la venta, rechazo sin PIN, cargo con PIN y anulación; política y
   demo restaurados, datos de prueba eliminados).
 
+---
+
+## 2026-12-11 — Recepción con refresco automático y «Llegaron todos» (8.90)
+
+**Pedido del responsable:** la página de Recepción debería refrescarse sola cuando llega un
+huésped, y el check-in necesita un «llegaron todos» para hacerlo más rápido.
+
+**Hecho comprobado:**
+
+- **Refresco automático** (`AutoRefresh` cliente): cada 15 segundos la página se actualiza
+  desde el servidor, solo si la pestaña está visible y no se está escribiendo en un
+  input/textarea/select (para no perder tipeo, ej. la seña). Así aparecen solos los check-ins
+  web, las llegadas marcadas en otro mostrador y las reservas nuevas del día.
+- **«Llegaron todos»**: en cada reserva con personas declaradas y pendientes, un botón marca
+  todas las llegadas pendientes en una sola acción (`markAllGuestsArrived`, en orden de
+  posición, reutilizando la RPC de llegada individual: la primera emite el PIN de cargo y la
+  tarjeta se muestra como en el check-in individual). La marca individual por persona queda
+  para correcciones.
+- **Verificado**: typecheck + lint + build; E2E nuevo `reception.spec.ts` (0 de 3 → «Llegaron
+  todos» → 3 de 3 con tarjeta de código, y una segunda reserva creada con la página abierta
+  aparece sola por el refresco); desplegado (Version ID `040c93db-…`) y comprobado en
+  producción con el mismo recorrido punta a punta; datos de prueba eliminados.
+
 
 
 

@@ -47,6 +47,47 @@ export async function markGuestArrival(formData: FormData) {
   redirect(`/dashboard/${hotelId}/reception?${query.toString()}`);
 }
 
+/** Marca la llegada de todas las personas declaradas de una reserva, de una sola vez. */
+export async function markAllGuestsArrived(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "reception", "operate");
+
+  const bookingId = String(formData.get("bookingId") ?? "");
+  const bookingCode = String(formData.get("bookingCode") ?? "").trim();
+  if (!bookingId) fail(hotelId, "Reserva inválida.");
+
+  const supabase = await createClient();
+  const { data: pending } = await supabase
+    .from("booking_guests")
+    .select("id")
+    .eq("hotel_id", hotelId)
+    .eq("booking_id", bookingId)
+    .is("arrived_at", null)
+    .order("position", { ascending: true });
+
+  let issuedPin: string | null = null;
+  for (const guest of pending ?? []) {
+    const { data: pin, error } = await supabase.rpc("set_booking_guest_arrival", {
+      p_guest_id: guest.id,
+      p_arrived: true,
+    });
+    if (error) fail(hotelId, error.message);
+    // La primera llegada emite el PIN de cargo: vuelve una sola vez para la tarjeta.
+    if (typeof pin === "string" && pin) issuedPin = pin;
+  }
+
+  revalidatePath(`/dashboard/${hotelId}/reception`);
+  const query = new URLSearchParams({
+    ok:
+      (pending?.length ?? 0) > 0
+        ? "Llegaron todos."
+        : "Esas personas ya estaban marcadas como llegadas.",
+  });
+  if (bookingCode) query.set("code", bookingCode);
+  if (issuedPin) query.set("pin", issuedPin);
+  redirect(`/dashboard/${hotelId}/reception?${query.toString()}`);
+}
+
 export async function checkIn(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");
   await requirePermission(hotelId, "reception", "operate");

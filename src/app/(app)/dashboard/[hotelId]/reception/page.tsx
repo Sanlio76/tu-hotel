@@ -24,10 +24,12 @@ import {
   checkIn,
   checkOut,
   issueChargePin,
+  markAllGuestsArrived,
   markGuestArrival,
   registerPayment,
   voidBookingCharge,
 } from "./actions";
+import { AutoRefresh } from "./auto-refresh";
 import { CopyCheckinLink } from "./copy-checkin-link";
 
 const METHODS = [
@@ -149,6 +151,17 @@ function GuestList({
         {arrived} de {guests.length} llegaron
         {arrived < guests.length ? ` · faltan ${guests.length - arrived}` : " · completo"}
       </p>
+      {canOperate && arrived < guests.length && (
+        <form action={markAllGuestsArrived} className="mt-2">
+          <input type="hidden" name="hotelId" value={hotelId} />
+          <input type="hidden" name="bookingId" value={booking.id} />
+          <input type="hidden" name="bookingCode" value={booking.code} />
+          <Button type="submit" size="sm">
+            Llegaron todos ({guests.length - arrived}{" "}
+            {guests.length - arrived === 1 ? "restante" : "restantes"})
+          </Button>
+        </form>
+      )}
       <ul className="mt-2 space-y-1.5">
         {guests.map((guest) => (
           <li
@@ -609,6 +622,8 @@ export default async function ReceptionPage({
 
   return (
     <div className="space-y-8">
+      {/* Refresco automático: llegadas y check-ins nuevos sin recargar a mano. */}
+      <AutoRefresh />
       <PageHeader
         breadcrumb={
           <>

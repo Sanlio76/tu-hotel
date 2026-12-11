@@ -1,0 +1,128 @@
+import { existsSync } from "node:fs";
+
+import { expect, test } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
+
+import { DEMO, login } from "./helpers";
+
+if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+
+function iso(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+    d.getDate(),
+  ).padStart(2, "0")}`;
+}
+function plusDays(base: Date, n: number): string {
+  const d = new Date(base);
+  d.setDate(d.getDate() + n);
+  return iso(d);
+}
+
+test.describe("recepción: llegadas", () => {
+  test("«Llegaron todos» marca a todas las personas y la página se refresca sola", async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+
+    const admin = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!,
+      { auth: { persistSession: false } },
+    );
+    const { data: hotel } = await admin
+      .from("hotels")
+      .select("id")
+      .eq("slug", "demo-giraldilla")
+      .single();
+    const hotelId = hotel!.id;
+
+    const today = new Date();
+    const stamp = Date.now();
+    const code1 = `QA-REC-${stamp}`;
+    const code2 = `QA-REC2-${stamp}`;
+    const guestIds: string[] = [];
+    const bookingIds: string[] = [];
+
+    async function makeBooking(code: string, guestName: string) {
+      const { data: guest } = await admin
+        .from("guests")
+        .insert({ hotel_id: hotelId, full_name: guestName })
+        .select("id")
+        .single();
+      guestIds.push(guest!.id);
+      const { data: booking } = await admin
+        .from("bookings")
+        .insert({
+          hotel_id: hotelId,
+          code,
+          guest_id: guest!.id,
+          check_in: iso(today),
+          check_out: plusDays(today, 2),
+          status: "confirmed",
+          total_cents: 100000,
+          adults: 2,
+          children: 1,
+        })
+        .select("id")
+        .single();
+      bookingIds.push(booking!.id);
+      await admin.from("booking_guests").insert([
+        {
+          hotel_id: hotelId,
+          booking_id: booking!.id,
+          position: 1,
+          full_name: guestName,
+        },
+        {
+          hotel_id: hotelId,
+          booking_id: booking!.id,
+          position: 2,
+          full_name: "Acompañante Uno",
+        },
+        {
+          hotel_id: hotelId,
+          booking_id: booking!.id,
+          position: 3,
+          full_name: "Menor Dos",
+        },
+      ]);
+      return booking!.id;
+    }
+
+    try {
+      await makeBooking(code1, "QA Recepción Gómez");
+
+      await login(page, DEMO.owner.email, DEMO.owner.password);
+      await page.goto(`/dashboard/${hotelId}/reception?code=${code1}`);
+      // La reserva aparece en la búsqueda y en Llegadas de hoy: se acota a la primera tarjeta.
+      const card = page.locator("li", { hasText: code1 }).first();
+      await expect(card.getByText("0 de 3 llegaron")).toBeVisible({
+        timeout: 30000,
+      });
+
+      // «Llegaron todos»: marca a las 3 personas y emite el código de cargo.
+      await card.getByRole("button", { name: /Llegaron todos/ }).click();
+      await expect(card.getByText("3 de 3 llegaron")).toBeVisible({
+        timeout: 30000,
+      });
+      await expect(
+        page.getByText("Código para cargos a la habitación"),
+      ).toBeVisible();
+
+      // Refresco automático: una reserva creada ahora aparece sin recargar.
+      await makeBooking(code2, "QA Segunda Gómez");
+      await expect(page.getByText(code2).first()).toBeVisible({
+        timeout: 60000,
+      });
+    } finally {
+      for (const id of bookingIds) {
+        await admin.from("booking_guests").delete().eq("booking_id", id);
+        await admin.from("booking_rooms").delete().eq("booking_id", id);
+        await admin.from("bookings").delete().eq("id", id);
+      }
+      for (const id of guestIds) {
+        await admin.from("guests").delete().eq("id", id);
+      }
+    }
+  });
+});
