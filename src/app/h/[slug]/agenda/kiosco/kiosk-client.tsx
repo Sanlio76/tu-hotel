@@ -29,16 +29,19 @@ export function KioskClient({
   events,
   agendaUrl,
   hotelSlug,
+  hotel,
   emptyText,
   takeawayText,
 }: {
   events: KioskEvent[];
   agendaUrl: string;
   hotelSlug: string;
+  hotel?: { name: string; latitude: number | null; longitude: number | null } | null;
   emptyText: string;
   takeawayText: string;
 }) {
   const [index, setIndex] = useState(0);
+  const [expanded, setExpanded] = useState(false);
   const [qrFor, setQrFor] = useState<string | null>(null);
   const [qrState, setQrState] = useState<{ forUrl: string; dataUrl: string }>({
     forUrl: "",
@@ -56,18 +59,22 @@ export function KioskClient({
     }, 60_000);
   }, []);
 
-  // Carrusel automático (8 s por evento) + reinicio por inactividad (60 s).
+  // Carrusel automático (8 s por evento); se pausa con la foto expandida o un QR abierto.
   useEffect(() => {
-    if (events.length <= 1) return;
+    if (events.length <= 1 || expanded || qrFor) return;
     const id = setInterval(() => {
       setIndex((i) => (i + 1) % events.length);
     }, 8000);
     return () => clearInterval(id);
-  }, [events.length]);
+  }, [events.length, expanded, qrFor]);
 
   useEffect(() => {
     const wake = () => {
       resetIdle();
+      if (expanded) {
+        setExpanded(false);
+        return;
+      }
       if (qrFor) setQrFor(null);
     };
     window.addEventListener("pointerdown", wake);
@@ -80,7 +87,7 @@ export function KioskClient({
       window.removeEventListener("touchstart", wake);
       if (idleTimer.current) clearTimeout(idleTimer.current);
     };
-  }, [resetIdle, qrFor]);
+  }, [resetIdle, qrFor, expanded]);
 
   // QR fijo «Llevate la agenda».
   useEffect(() => {
@@ -150,12 +157,29 @@ export function KioskClient({
         }}
       >
         {current.imageUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={current.imageUrl}
-            alt=""
-            className="max-h-[55dvh] w-full flex-1 object-cover"
-          />
+          <span
+            role="button"
+            tabIndex={0}
+            aria-label="Ampliar foto"
+            onClick={(e) => {
+              e.stopPropagation();
+              setExpanded(true);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.stopPropagation();
+                setExpanded(true);
+              }
+            }}
+            className="block max-h-[55dvh] w-full flex-1 cursor-zoom-in"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={current.imageUrl}
+              alt=""
+              className="h-full max-h-[55dvh] w-full object-cover"
+            />
+          </span>
         ) : (
           <div className="flex max-h-[55dvh] w-full flex-1 items-center justify-center bg-stone-900 text-2xl text-stone-500">
             tuhotel · Agenda
@@ -191,6 +215,7 @@ export function KioskClient({
                 address={current.address}
                 latitude={current.latitude}
                 longitude={current.longitude}
+                hotel={hotel ?? null}
               />
             </span>
           {current.ticketUrl && (
@@ -238,6 +263,26 @@ export function KioskClient({
         )}
         <span className="text-xs font-semibold">{takeawayText}</span>
       </div>
+
+      {/* Foto expandida (tocar la imagen la abre; tocarla o Esc la cierra) */}
+      {expanded && current.imageUrl && (
+        <div
+          className="fixed inset-0 z-[60] flex cursor-zoom-out flex-col items-center justify-center gap-3 bg-black/95 p-4"
+          onClick={() => setExpanded(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={current.title}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={current.imageUrl}
+            alt={current.title}
+            className="max-h-[82dvh] w-auto max-w-full object-contain"
+          />
+          <p className="text-center text-lg font-medium text-white">{current.title}</p>
+          <p className="text-sm text-stone-400">Tocá la foto para cerrar</p>
+        </div>
+      )}
 
       {/* QR de un link externo (no se abre en el kiosco) */}
       {qrFor && (

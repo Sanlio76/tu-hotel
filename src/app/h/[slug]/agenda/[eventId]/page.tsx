@@ -193,6 +193,7 @@ export default async function PublicAgendaEventPage({
               address={event.address}
               latitude={event.latitude}
               longitude={event.longitude}
+              hotel={{ name: hotel.name, latitude: hotel.latitude, longitude: hotel.longitude }}
             />
           </div>
           <p className="mt-1 text-xs opacity-60">

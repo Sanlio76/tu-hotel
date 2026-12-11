@@ -1,14 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Coords = { lat: number; lng: number };
 
+export type MapMarker = { lat: number; lng: number; label: string };
+
 /**
- * Botón que abre el mapa DENTRO del sistema (embed de OpenStreetMap, sin
- * salir a Google ni necesitar API key). Adentro quedan las indicaciones de
- * Google Maps desde la ubicación actual y el enlace externo, como respaldo.
- * Si faltan coordenadas, se geocodifica el lugar+dirección con Nominatim.
+ * Botón que abre el mapa DENTRO del sistema (embed interactivo de
+ * OpenStreetMap, sin salir a Google ni necesitar API key). Marca el evento,
+ * el hotel (si tiene coordenadas) y, si el dispositivo lo permite, **tu
+ * ubicación actual**. Adentro quedan las indicaciones de Google Maps desde
+ * tu posición y el enlace externo, como respaldo. Sin coordenadas del
+ * evento, se geocodifica el lugar+dirección con Nominatim.
  */
 export function LocationMapButton({
   label = "Ver mapa",
@@ -16,6 +20,7 @@ export function LocationMapButton({
   address,
   latitude,
   longitude,
+  hotel,
   variant = "outline",
 }: {
   label?: string;
@@ -23,6 +28,8 @@ export function LocationMapButton({
   address?: string | null;
   latitude?: number | null;
   longitude?: number | null;
+  /** Marcador del hotel (nombre + coordenadas) cuando se conocen. */
+  hotel?: { name: string; latitude: number | null; longitude: number | null } | null;
   variant?: "primary" | "outline";
 }) {
   const [open, setOpen] = useState(false);
@@ -30,10 +37,22 @@ export function LocationMapButton({
     latitude != null && longitude != null ? { lat: latitude, lng: longitude } : null;
   const [fetchedCoords, setFetchedCoords] = useState<Coords | null>(null);
   const [fetchFailed, setFetchFailed] = useState(false);
-  const coords = propCoords ?? fetchedCoords;
+  const eventCoords = propCoords ?? fetchedCoords;
+
+  const [userCoords, setUserCoords] = useState<Coords | null>(null);
+  const [geoDenied, setGeoDenied] = useState(false);
+  const geoRequestedRef = useRef(false);
+  const geoUnsupported =
+    typeof navigator !== "undefined" && !("geolocation" in navigator);
+
+  const hotelCoords =
+    hotel && hotel.latitude != null && hotel.longitude != null
+      ? { lat: hotel.latitude, lng: hotel.longitude }
+      : null;
 
   const query = [venueName, address].filter(Boolean).join(", ");
 
+  // Geocodificación del evento cuando faltan coordenadas (solo al abrir).
   useEffect(() => {
     if (!open || propCoords || fetchedCoords || !query) return;
     let alive = true;
@@ -61,6 +80,20 @@ export function LocationMapButton({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
+  // Tu ubicación actual (GPS del dispositivo) para marcarla también.
+  useEffect(() => {
+    if (!open || geoRequestedRef.current) return;
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) return;
+    geoRequestedRef.current = true;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setUserCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+      },
+      () => setGeoDenied(true),
+      { timeout: 8000, maximumAge: 60_000 },
+    );
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
     function onKey(e: KeyboardEvent) {
@@ -70,13 +103,33 @@ export function LocationMapButton({
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  const directionsUrl = coords
-    ? `https://www.google.com/maps/dir/?api=1&destination=${coords.lat},${coords.lng}`
-    : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(query)}`;
+  const markers: MapMarker[] = [];
+  if (eventCoords) markers.push({ ...eventCoords, label: venueName || "Evento" });
+  if (hotelCoords) markers.push({ ...hotelCoords, label: hotel!.name });
+  if (userCoords) markers.push({ ...userCoords, label: "Tu ubicación" });
+
+  const embedSrc = (() => {
+    if (markers.length === 0) return null;
+    const lats = markers.map((m) => m.lat);
+    const lngs = markers.map((m) => m.lng);
+    const spanLat = Math.max(...lats) - Math.min(...lats);
+    const spanLng = Math.max(...lngs) - Math.min(...lngs);
+    const padLat = Math.max(0.004, spanLat * 0.25);
+    const padLng = Math.max(0.008, spanLng * 0.25);
+    const bbox = `${Math.min(...lngs) - padLng}%2C${Math.min(...lats) - padLat}%2C${Math.max(...lngs) + padLng}%2C${Math.max(...lats) + padLat}`;
+    const markerParams = markers
+      .map((m) => `&marker=${m.lat}%2C${m.lng}`)
+      .join("");
+    return `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik${markerParams}`;
+  })();
+
+  const destination = eventCoords
+    ? `${eventCoords.lat},${eventCoords.lng}`
+    : encodeURIComponent(query);
+  const directionsUrl = userCoords
+    ? `https://www.google.com/maps/dir/?api=1&origin=${userCoords.lat},${userCoords.lng}&destination=${destination}`
+    : `https://www.google.com/maps/dir/?api=1&destination=${destination}`;
   const searchUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
-  const embedSrc = coords
-    ? `https://www.openstreetmap.org/export/embed.html?bbox=${coords.lng - 0.01}%2C${coords.lat - 0.005}%2C${coords.lng + 0.01}%2C${coords.lat + 0.005}&layer=mapnik&marker=${coords.lat}%2C${coords.lng}`
-    : null;
 
   const btnClass =
     variant === "primary"
@@ -116,18 +169,18 @@ export function LocationMapButton({
             </div>
 
             <div className="min-h-72 flex-1 bg-stone-100">
-              {!coords && !fetchFailed && (
+              {!eventCoords && !fetchFailed && (
                 <p className="flex h-72 items-center justify-center text-sm text-stone-500">
                   Buscando el lugar en el mapa…
                 </p>
               )}
-              {!coords && fetchFailed && (
+              {!eventCoords && fetchFailed && (
                 <p className="flex h-72 items-center justify-center px-6 text-center text-sm text-stone-500">
                   No pudimos ubicar el lugar automáticamente. Abrilo en Google
                   Maps con el botón de abajo.
                 </p>
               )}
-              {coords && embedSrc && (
+              {embedSrc && (
                 <iframe
                   title={`Mapa de ${query}`}
                   src={embedSrc}
@@ -135,6 +188,23 @@ export function LocationMapButton({
                   loading="lazy"
                 />
               )}
+            </div>
+
+            {/* Leyenda de marcadores */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 pt-3 text-xs text-stone-600">
+              {markers.map((m, i) => (
+                <span key={`${m.label}-${i}`} className="inline-flex items-center gap-1.5">
+                  <span className="inline-block h-2.5 w-2.5 rounded-full bg-red-600" />
+                  {m.label}
+                </span>
+              ))}
+              {!userCoords && !geoDenied && !geoUnsupported && (
+                <span>Buscando tu ubicación…</span>
+              )}
+              {(geoDenied || geoUnsupported) && (
+                <span>Tu ubicación: no disponible (permiso denegado).</span>
+              )}
+              <span className="text-stone-400">El mapa se puede mover y acercar.</span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 px-5 py-3">

@@ -5124,6 +5124,16 @@ evento ficticio **completo** en el seed (`Festival de la Laguna…`: todos los c
 redes, entradas, precio, 3 fotos, 2 fechas, destacado pago). Verificado en producción (Version
 `2a548e3b-…`): detalle completo con modal interno, kiosco con botón y modal funcionando.
 
+**Ajuste mapa con hotel + foto expandible (pedido del responsable)**: mig. 0087 suma
+`hotels.latitude/longitude` (backfill demo en Chascomús) y `getPublicHotel` los expone. El modal
+de mapa interno ahora marca **evento + hotel + tu ubicación** (geolocalización del dispositivo,
+CSP `geolocation=(self)`), con encuadre que incluye todos los puntos y leyenda; las indicaciones
+de Google salen con origen en tu posición. En el **kiosco**, tocar la foto la **expande** a
+pantalla completa (se cierra tocando o con Escape) y el carrusel se pausa mientras está abierta
+la foto o un QR. Verificado en producción (Version `a100855d-…`): foto expandida y cerrada con
+Escape; modal con 2 marcadores (evento y hotel; la ubicación quedó denegada en el navegador
+headless, como corresponde sin GPS). D-159.
+
 
 
 

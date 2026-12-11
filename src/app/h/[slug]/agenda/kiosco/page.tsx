@@ -53,6 +53,7 @@ export default async function KioskPage({
   return (
     <KioskClient
       hotelSlug={slug}
+      hotel={{ name: hotel.name, latitude: hotel.latitude, longitude: hotel.longitude }}
       agendaUrl={agendaUrl}
       emptyText={t.agendaSinEventos}
       takeawayText={lang === "en" ? "Take the agenda" : "Llevate la agenda"}

@@ -32,7 +32,8 @@ const securityHeaders = [
     key: "Permissions-Policy",
     // camera=(self): solo el propio origen puede usar la cámara (escaneo QR de recepción/POS).
     value:
-      "camera=(self), microphone=(), geolocation=(), payment=(), usb=()",
+      // geolocation=(self): el mapa de la agenda puede marcar tu ubicación actual.
+      "camera=(self), microphone=(), geolocation=(self), payment=(), usb=()",
   },
 ];
 

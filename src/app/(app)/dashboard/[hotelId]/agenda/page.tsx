@@ -55,7 +55,7 @@ export default async function HotelAgendaPage({
   const supabase = await createClient();
   const { data: hotelRow } = await supabase
     .from("hotels")
-    .select("city")
+    .select("city, name, latitude, longitude")
     .eq("id", hotelId)
     .maybeSingle();
   const city = hotelRow?.city ?? null;
@@ -242,6 +242,11 @@ export default async function HotelAgendaPage({
                   address={event.address}
                   latitude={event.latitude}
                   longitude={event.longitude}
+                  hotel={{
+                    name: hotelRow?.name ?? hotel.hotelName,
+                    latitude: hotelRow?.latitude ?? null,
+                    longitude: hotelRow?.longitude ?? null,
+                  }}
                 />
               {canHighlight && (
                 <form action={setAgendaHighlight} className="shrink-0">
