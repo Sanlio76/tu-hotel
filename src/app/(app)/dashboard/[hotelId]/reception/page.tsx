@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { Tabs } from "@/components/ui/tabs";
 import { StatCard } from "@/components/ui/stat-card";
 
 import { PrintButton } from "@/components/ui/print-button";
@@ -102,11 +103,13 @@ function GuestList({
   hotelId,
   hotelSlug,
   canOperate,
+  tab,
 }: {
   booking: BookingRow;
   hotelId: string;
   hotelSlug: string;
   canOperate: boolean;
+  tab?: string;
 }) {
   const guests = [...(booking.booking_guests ?? [])].sort(
     (a, b) => a.position - b.position,
@@ -156,6 +159,7 @@ function GuestList({
           <input type="hidden" name="hotelId" value={hotelId} />
           <input type="hidden" name="bookingId" value={booking.id} />
           <input type="hidden" name="bookingCode" value={booking.code} />
+          {tab && <input type="hidden" name="tab" value={tab} />}
           <Button type="submit" size="sm">
             Llegaron todos ({guests.length - arrived}{" "}
             {guests.length - arrived === 1 ? "restante" : "restantes"})
@@ -183,6 +187,7 @@ function GuestList({
                 <input type="hidden" name="hotelId" value={hotelId} />
                 <input type="hidden" name="guestId" value={guest.id} />
                 <input type="hidden" name="bookingCode" value={booking.code} />
+                {tab && <input type="hidden" name="tab" value={tab} />}
                 <input
                   type="hidden"
                   name="arrived"
@@ -213,16 +218,19 @@ function CheckInForm({
   booking,
   hotelId,
   canPay,
+  tab,
 }: {
   booking: BookingRow;
   hotelId: string;
   canPay: boolean;
+  tab?: string;
 }) {
   return (
     <form action={checkIn} className="mt-3 flex flex-wrap items-end gap-2">
       <input type="hidden" name="hotelId" value={hotelId} />
       <input type="hidden" name="bookingId" value={booking.id} />
       <input type="hidden" name="bookingCode" value={booking.code} />
+      {tab && <input type="hidden" name="tab" value={tab} />}
       {canPay && (
         <>
           <label className="text-xs text-stone-600">
@@ -261,10 +269,18 @@ export default async function ReceptionPage({
   searchParams,
 }: {
   params: Promise<{ hotelId: string }>;
-  searchParams: Promise<{ error?: string; ok?: string; code?: string; pin?: string }>;
+  searchParams: Promise<{
+    error?: string;
+    ok?: string;
+    code?: string;
+    pin?: string;
+    tab?: string;
+  }>;
 }) {
   const { hotelId } = await params;
-  const { error, ok, code, pin } = await searchParams;
+  const { error, ok, code, pin, tab } = await searchParams;
+  const activeTab =
+    tab === "salidas" || tab === "en-casa" ? tab : "llegadas";
 
   const hotel = await requirePermission(hotelId, "reception", "view");
   const canOperate = can(hotel.permissions, "reception", "operate");
@@ -410,6 +426,7 @@ export default async function ReceptionPage({
           hotelId={hotelId}
           hotelSlug={hotel.hotelSlug}
           canOperate={canOperate}
+          tab={activeTab}
         />
 
         <div className="mt-3 space-y-1 rounded-lg border border-stone-200 bg-stone-50 p-3 text-sm">
@@ -445,6 +462,7 @@ export default async function ReceptionPage({
                     <input type="hidden" name="hotelId" value={hotelId} />
                     <input type="hidden" name="chargeId" value={charge.id} />
                     <input type="hidden" name="bookingCode" value={booking.code} />
+                    <input type="hidden" name="tab" value={activeTab} />
                     <input
                       name="voidReason"
                       required
@@ -478,6 +496,7 @@ export default async function ReceptionPage({
               <input type="hidden" name="hotelId" value={hotelId} />
               <input type="hidden" name="bookingId" value={booking.id} />
               <input type="hidden" name="bookingCode" value={booking.code} />
+              <input type="hidden" name="tab" value={activeTab} />
               <label className="min-w-44 flex-1 text-xs text-stone-600">
                 Nuevo consumo: concepto
                 <input
@@ -534,6 +553,7 @@ export default async function ReceptionPage({
               <input type="hidden" name="hotelId" value={hotelId} />
               <input type="hidden" name="bookingId" value={booking.id} />
               <input type="hidden" name="bookingCode" value={booking.code} />
+              <input type="hidden" name="tab" value={activeTab} />
               <Button type="submit" variant="ghost" size="sm">
                 Reemitir código de cargo (tarjeta perdida)
               </Button>
@@ -553,6 +573,8 @@ export default async function ReceptionPage({
           <form action={registerPayment} className="flex items-end gap-2">
             <input type="hidden" name="hotelId" value={hotelId} />
             <input type="hidden" name="bookingId" value={booking.id} />
+            <input type="hidden" name="bookingCode" value={booking.code} />
+            <input type="hidden" name="tab" value={activeTab} />
             <label className="text-xs text-stone-600">
               Cobrar ($)
               <input
@@ -582,6 +604,8 @@ export default async function ReceptionPage({
         <form action={checkOut} className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="hotelId" value={hotelId} />
           <input type="hidden" name="bookingId" value={booking.id} />
+          <input type="hidden" name="bookingCode" value={booking.code} />
+          <input type="hidden" name="tab" value={activeTab} />
           <p className="w-full text-xs text-stone-500">
             Este detalle no es una factura. Emití la factura correspondiente
             con el sistema de facturación del hotel.
@@ -715,7 +739,7 @@ export default async function ReceptionPage({
           <div className="mt-4 flex items-center justify-center gap-3 print:hidden">
             <PrintButton label="Imprimir tarjeta" />
             <Link
-              href={`/dashboard/${hotelId}/reception${searchCode ? `?code=${encodeURIComponent(searchCode)}` : ""}`}
+              href={`/dashboard/${hotelId}/reception?tab=${activeTab}${searchCode ? `&code=${encodeURIComponent(searchCode)}` : ""}`}
               className="text-xs text-stone-500 underline hover:text-stone-900"
             >
               Cerrar tarjeta
@@ -750,7 +774,7 @@ export default async function ReceptionPage({
               {found.map((booking) => (
                 <BookingCard key={booking.id} booking={booking} showQr>
                   {canOperate && booking.status === "confirmed" && (
-                    <CheckInForm booking={booking} hotelId={hotelId} canPay={canPay} />
+                    <CheckInForm booking={booking} hotelId={hotelId} canPay={canPay} tab={activeTab} />
                   )}
                 </BookingCard>
               ))}
@@ -759,6 +783,28 @@ export default async function ReceptionPage({
         </section>
       )}
 
+      <Tabs
+        activeId={activeTab}
+        tabs={[
+          {
+            id: "llegadas",
+            label: `Llegadas hoy (${arrivals.length})`,
+            href: `/dashboard/${hotelId}/reception?tab=llegadas${searchCode ? `&code=${encodeURIComponent(searchCode)}` : ""}`,
+          },
+          {
+            id: "salidas",
+            label: `Salidas hoy (${departures.length})`,
+            href: `/dashboard/${hotelId}/reception?tab=salidas${searchCode ? `&code=${encodeURIComponent(searchCode)}` : ""}`,
+          },
+          {
+            id: "en-casa",
+            label: `En casa (${inHouse.length})`,
+            href: `/dashboard/${hotelId}/reception?tab=en-casa${searchCode ? `&code=${encodeURIComponent(searchCode)}` : ""}`,
+          },
+        ]}
+      />
+
+      {activeTab === "llegadas" && (
       <section className="space-y-3">
         <h2 className="text-base font-semibold text-stone-900">
           Llegadas de hoy ({arrivals.length})
@@ -770,14 +816,16 @@ export default async function ReceptionPage({
             {arrivals.map((booking) => (
               <BookingCard key={booking.id} booking={booking} showQr>
                 {canOperate && (
-                  <CheckInForm booking={booking} hotelId={hotelId} canPay={canPay} />
+                  <CheckInForm booking={booking} hotelId={hotelId} canPay={canPay} tab={activeTab} />
                 )}
               </BookingCard>
             ))}
           </ul>
         )}
       </section>
+      )}
 
+      {activeTab === "salidas" && (
       <section className="space-y-3">
         <h2 className="text-base font-semibold text-stone-900">
           Salidas de hoy ({departures.length})
@@ -794,7 +842,9 @@ export default async function ReceptionPage({
           </ul>
         )}
       </section>
+      )}
 
+      {activeTab === "en-casa" && (
       <section className="space-y-3">
         <h2 className="text-base font-semibold text-stone-900">
           En casa ({inHouse.length})
@@ -811,6 +861,7 @@ export default async function ReceptionPage({
           </ul>
         )}
       </section>
+      )}
     </div>
   );
 }

@@ -13,9 +13,12 @@ function fail(hotelId: string, message: string): never {
   );
 }
 
-function ok(hotelId: string, message: string): never {
-  revalidatePath(`/dashboard/${hotelId}/reception`);
-  redirect(`/dashboard/${hotelId}/reception?ok=${encodeURIComponent(message)}`);
+const RECEPTION_TABS = ["llegadas", "salidas", "en-casa"] as const;
+
+/** Pestaña activa que envía el formulario (para volver a la misma vista tras la acción). */
+function tabParam(formData: FormData): string | null {
+  const tab = String(formData.get("tab") ?? "");
+  return (RECEPTION_TABS as readonly string[]).includes(tab) ? tab : null;
 }
 
 /** Marca la llegada individual de un huésped declarado. */
@@ -42,6 +45,8 @@ export async function markGuestArrival(formData: FormData) {
     ok: arrived ? "Llegada registrada." : "Llegada desmarcada.",
   });
   if (bookingCode) query.set("code", bookingCode);
+  const tab = tabParam(formData);
+  if (tab) query.set("tab", tab);
   // La primera llegada emite el PIN de cargo: vuelve una sola vez para la tarjeta.
   if (typeof issuedPin === "string" && issuedPin) query.set("pin", issuedPin);
   redirect(`/dashboard/${hotelId}/reception?${query.toString()}`);
@@ -84,6 +89,8 @@ export async function markAllGuestsArrived(formData: FormData) {
         : "Esas personas ya estaban marcadas como llegadas.",
   });
   if (bookingCode) query.set("code", bookingCode);
+  const tab = tabParam(formData);
+  if (tab) query.set("tab", tab);
   if (issuedPin) query.set("pin", issuedPin);
   redirect(`/dashboard/${hotelId}/reception?${query.toString()}`);
 }
@@ -119,7 +126,10 @@ export async function checkIn(formData: FormData) {
   }
 
   revalidatePath(`/dashboard/${hotelId}/reception`);
-  const query = new URLSearchParams({ ok: "Check-in registrado" });
+  const query = new URLSearchParams({
+    ok: "Check-in registrado",
+    tab: tabParam(formData) ?? "en-casa",
+  });
   if (bookingCode) query.set("code", bookingCode);
   // El PIN de cargo se emite con el check-in y vuelve una sola vez para la tarjeta.
   if (typeof issuedPin === "string" && issuedPin) query.set("pin", issuedPin);
@@ -142,7 +152,10 @@ export async function issueChargePin(formData: FormData) {
   if (error) fail(hotelId, error.message);
 
   revalidatePath(`/dashboard/${hotelId}/reception`);
-  const query = new URLSearchParams({ ok: "Código de cargo emitido" });
+  const query = new URLSearchParams({
+    ok: "Código de cargo emitido",
+    tab: tabParam(formData) ?? "en-casa",
+  });
   if (bookingCode) query.set("code", bookingCode);
   if (typeof pin === "string" && pin) query.set("pin", pin);
   redirect(`/dashboard/${hotelId}/reception?${query.toString()}`);
@@ -153,6 +166,7 @@ export async function checkOut(formData: FormData) {
   await requirePermission(hotelId, "reception", "operate");
 
   const bookingId = String(formData.get("bookingId") ?? "");
+  const bookingCode = String(formData.get("bookingCode") ?? "").trim();
   const balanceReason = String(formData.get("balanceReason") ?? "").trim();
   const invoiceNumber = String(formData.get("invoiceNumber") ?? "").trim().slice(0, 40);
   if (!bookingId) fail(hotelId, "Reserva inválida.");
@@ -211,12 +225,23 @@ export async function checkOut(formData: FormData) {
     }
   }
 
-  ok(hotelId, "Check-out registrado");
+  receptionRedirect(
+    hotelId,
+    bookingCode,
+    "Check-out registrado",
+    tabParam(formData) ?? "salidas",
+  );
 }
 
-function receptionRedirect(hotelId: string, bookingCode: string, message: string): never {
+function receptionRedirect(
+  hotelId: string,
+  bookingCode: string,
+  message: string,
+  tab?: string | null,
+): never {
   const query = new URLSearchParams({ ok: message });
   if (bookingCode) query.set("code", bookingCode);
+  if (tab) query.set("tab", tab);
   redirect(`/dashboard/${hotelId}/reception?${query.toString()}`);
 }
 
@@ -244,7 +269,7 @@ export async function addBookingCharge(formData: FormData) {
   });
   if (error) fail(hotelId, error.message);
 
-  receptionRedirect(hotelId, bookingCode, "Cargo registrado");
+  receptionRedirect(hotelId, bookingCode, "Cargo registrado", tabParam(formData));
 }
 
 /** Anula un cargo manual con motivo obligatorio. */
@@ -266,7 +291,7 @@ export async function voidBookingCharge(formData: FormData) {
   });
   if (error) fail(hotelId, error.message);
 
-  receptionRedirect(hotelId, bookingCode, "Cargo anulado");
+  receptionRedirect(hotelId, bookingCode, "Cargo anulado", tabParam(formData));
 }
 
 export async function registerPayment(formData: FormData) {
@@ -276,6 +301,7 @@ export async function registerPayment(formData: FormData) {
   const bookingId = String(formData.get("bookingId") ?? "");
   const amountPesos = Number(formData.get("amountPesos") ?? "0");
   const method = String(formData.get("method") ?? "cash");
+  const bookingCode = String(formData.get("bookingCode") ?? "").trim();
 
   const amountCents = Math.round(amountPesos * 100);
   if (!bookingId || amountCents <= 0) fail(hotelId, "Importe inválido.");
@@ -290,5 +316,5 @@ export async function registerPayment(formData: FormData) {
   });
   if (error) fail(hotelId, error.message);
 
-  ok(hotelId, "Pago registrado");
+  receptionRedirect(hotelId, bookingCode, "Pago registrado", tabParam(formData));
 }

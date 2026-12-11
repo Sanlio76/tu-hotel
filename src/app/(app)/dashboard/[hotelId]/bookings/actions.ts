@@ -166,9 +166,24 @@ export async function cancelBooking(formData: FormData) {
 
 export async function checkInBooking(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");
-  await transition(
-    hotelId, "check_in_booking", "reception", "operate", formData, "Check-in registrado",
-  );
+  await requirePermission(hotelId, "reception", "operate");
+
+  const bookingId = String(formData.get("bookingId") ?? "");
+  const bookingCode = String(formData.get("bookingCode") ?? "").trim();
+  if (!bookingId) failList(hotelId, "Reserva inválida.");
+
+  const supabase = await createClient();
+  const { data: pin, error } = await supabase.rpc("check_in_booking", {
+    p_booking_id: bookingId,
+  });
+  if (error) failList(hotelId, error.message);
+
+  // El check-in emite el PIN de cargo: se sigue en Recepción con la tarjeta visible.
+  revalidatePath(`/dashboard/${hotelId}/bookings`);
+  const query = new URLSearchParams({ ok: "Check-in registrado", tab: "en-casa" });
+  if (bookingCode) query.set("code", bookingCode);
+  if (typeof pin === "string" && pin) query.set("pin", pin);
+  redirect(`/dashboard/${hotelId}/reception?${query.toString()}`);
 }
 
 export async function checkOutBooking(formData: FormData) {

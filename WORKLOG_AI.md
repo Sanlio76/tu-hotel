@@ -4687,6 +4687,32 @@ huésped, y el check-in necesita un «llegaron todos» para hacerlo más rápido
   aparece sola por el refresco); desplegado (Version ID `040c93db-…`) y comprobado en
   producción con el mismo recorrido punta a punta; datos de prueba eliminados.
 
+---
+
+## 2026-12-11 — Recepción en pestañas y PIN también desde el check-in de Reservas (8.91)
+
+**Pedido del responsable:** las listas «Llegadas de hoy», «Salidas de hoy» y «En casa» están todas
+juntas y obligan a scrollear mucho; separarlas en pestañas. Además notó que un check-in agregado
+por él no le dio el PIN de consumos.
+
+**Hecho comprobado:**
+
+- **Pestañas en Recepción**: nueva navegación por URL (`?tab=llegadas|salidas|en-casa`, con
+  conteos en las etiquetas) que muestra **una sola lista por vez** bajo las estadísticas. La
+  búsqueda por código de reserva queda visible sobre las pestañas. Cada formulario de la página
+  envía la pestaña activa y las acciones la restauran al volver (check-in aterriza en «En casa»,
+  check-out en «Salidas», cargos/pagos/llegadas en la suya).
+- **Causa del PIN faltante**: el check-in desde **Reservas** (`checkInBooking`) usaba el helper
+  genérico de transiciones y descartaba el PIN que devuelve la RPC —la tarjeta solo aparecía
+  desde Recepción—. Ahora esa acción captura el código y redirige a Recepción
+  (`?tab=en-casa&code=…&pin=…`) con la tarjeta imprimible visible, igual que el check-in de
+  Recepción. El botón de reemisión ya existía en la cuenta del huésped en casa.
+- **Verificado**: typecheck + lint + build; E2E `reception.spec.ts` ampliado (navegación entre
+  pestañas con la sección correcta visible, refresco automático y check-in desde Reservas con
+  tarjeta del PIN); desplegado (Version ID `6f082080-…`) y comprobado en producción (tab
+  Salidas sin sección de llegadas; check-in desde Reservas aterrizando en «En casa» con la
+  tarjeta); datos de prueba eliminados.
+
 
 
 

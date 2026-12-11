@@ -100,6 +100,22 @@ test.describe("recepción: llegadas", () => {
         timeout: 30000,
       });
 
+      // Pestañas: se muestra una lista por vez y la búsqueda queda visible.
+      await page.getByRole("link", { name: /Salidas hoy/ }).click();
+      await expect(
+        page.getByRole("heading", { name: /Salidas de hoy/ }),
+      ).toBeVisible({ timeout: 20000 });
+      await expect(
+        page.getByRole("heading", { name: /Llegadas de hoy/ }),
+      ).toHaveCount(0);
+      await page.getByRole("link", { name: /Llegadas hoy/ }).click();
+      await expect(
+        page.getByRole("heading", { name: /Llegadas de hoy/ }),
+      ).toBeVisible({ timeout: 20000 });
+      await expect(card.getByText("0 de 3 llegaron")).toBeVisible({
+        timeout: 20000,
+      });
+
       // «Llegaron todos»: marca a las 3 personas y emite el código de cargo.
       await card.getByRole("button", { name: /Llegaron todos/ }).click();
       await expect(card.getByText("3 de 3 llegaron")).toBeVisible({
@@ -114,6 +130,17 @@ test.describe("recepción: llegadas", () => {
       await expect(page.getByText(code2).first()).toBeVisible({
         timeout: 60000,
       });
+
+      // Check-in desde Reservas: también entrega el PIN (tarjeta visible en Recepción).
+      const code3 = `QA-REC3-${stamp}`;
+      await makeBooking(code3, "QA Tercera Gómez");
+      await page.goto(`/dashboard/${hotelId}/bookings`);
+      const bookingsCard = page.locator("li", { hasText: code3 }).first();
+      await expect(bookingsCard).toBeVisible({ timeout: 30000 });
+      await bookingsCard.getByRole("button", { name: "Check-in" }).click();
+      await expect(
+        page.getByText("Código para cargos a la habitación"),
+      ).toBeVisible({ timeout: 30000 });
     } finally {
       for (const id of bookingIds) {
         await admin.from("booking_guests").delete().eq("booking_id", id);

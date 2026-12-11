@@ -264,6 +264,7 @@ export default async function BookingsPage({
                     <form action={checkInBooking}>
                       <input type="hidden" name="hotelId" value={hotelId} />
                       <input type="hidden" name="bookingId" value={booking.id} />
+                      <input type="hidden" name="bookingCode" value={booking.code} />
                       <button
                         type="submit"
                         className="rounded-lg border border-stone-300 px-3 py-1 text-xs font-medium transition-colors hover:bg-stone-100"
