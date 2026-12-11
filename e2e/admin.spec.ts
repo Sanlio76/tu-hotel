@@ -65,10 +65,15 @@ test.describe("/admin (admin global)", () => {
       const card = page.locator("li", { hasText: email }).first();
       await expect(card.getByText("Acceso activo")).toBeVisible();
 
-      // Cambio de rol: recepción -> housekeeping.
-      await card.locator('select[name="roleCode"]').selectOption("housekeeping");
-      await card.getByRole("button", { name: "Guardar rol" }).click();
-      await expect(page.getByText("Rol actualizado")).toBeVisible();
+      // Cambio de rol: recepción -> housekeeping (multi-rol por checkboxes).
+      await card
+        .locator('input[name="roleCodes"][value="reception"]')
+        .uncheck();
+      await card
+        .locator('input[name="roleCodes"][value="housekeeping"]')
+        .check();
+      await card.getByRole("button", { name: "Guardar roles" }).click();
+      await expect(page.getByText("Roles actualizados")).toBeVisible();
 
       // Desactivación del acceso.
       await card.getByRole("button", { name: "Desactivar acceso" }).click();

@@ -42,7 +42,11 @@ export default async function DashboardPage() {
                     {hotel.hotelName}
                   </h2>
                   <p className="mt-1 text-sm text-stone-600">
-                    Rol: {hotel.roleName} · {hotel.permissions.length} permisos
+                    Rol:{" "}
+                    {hotel.roles.length > 0
+                      ? hotel.roles.map((r) => r.name).join(", ")
+                      : hotel.roleName}{" "}
+                    · {hotel.permissions.length} permisos
                   </p>
                   <p className="mt-2 font-mono text-xs text-stone-400">
                     {hotel.hotelSlug}

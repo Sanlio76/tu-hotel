@@ -30,7 +30,6 @@ const createMemberSchema = z.object({
     .min(2, "El nombre debe tener al menos 2 caracteres.")
     .max(120, "El nombre no puede superar 120 caracteres."),
   email: z.email("El email no es válido.").transform((value) => value.toLowerCase()),
-  roleCode: z.string().trim().min(1, "Elegí un rol.").max(40),
   password: passwordSchema,
 });
 
@@ -53,18 +52,28 @@ export async function createTeamMember(formData: FormData) {
   await requirePermission(hotelId, "staff", "manage");
   const session = await requireSession();
 
+  const roleCodes = formData
+    .getAll("roleCodes")
+    .map(String)
+    .map((c) => c.trim())
+    .filter((c) => c.length >= 1 && c.length <= 40);
+  const uniqueRoleCodes = [...new Set(roleCodes)];
+
   const parsed = createMemberSchema.safeParse({
     fullName: formData.get("fullName"),
     email: formData.get("email"),
-    roleCode: formData.get("roleCode"),
     password: formData.get("password"),
   });
 
   if (!parsed.success) {
     fail(hotelId, parsed.error.issues[0]?.message ?? "Datos inválidos.");
   }
+  if (uniqueRoleCodes.length === 0) {
+    fail(hotelId, "Elegí al menos un rol para el usuario.");
+  }
 
-  const { fullName, email, roleCode, password } = parsed.data;
+  const { fullName, email, password } = parsed.data;
+  const roleCode = uniqueRoleCodes[0];
   const confirm = String(formData.get("passwordConfirm") ?? "");
 
   if (password !== confirm) fail(hotelId, "Las contraseñas no coinciden.");
@@ -100,13 +109,32 @@ export async function createTeamMember(formData: FormData) {
     fail(hotelId, rpcError.message);
   }
 
+  if (uniqueRoleCodes.length > 1) {
+    const { data: membership } = await supabase
+      .from("memberships")
+      .select("id")
+      .eq("hotel_id", hotelId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    const { error: rolesError } = membership
+      ? await supabase.rpc("set_membership_roles", {
+          p_membership_id: membership.id,
+          p_role_codes: uniqueRoleCodes,
+        })
+      : { error: { message: "No se encontró la membresía creada." } };
+    if (rolesError) {
+      await admin.auth.admin.deleteUser(userId);
+      fail(hotelId, rolesError.message);
+    }
+  }
+
   await admin.from("audit_log").insert({
     hotel_id: hotelId,
     actor_user_id: session.user.id,
     action: "staff.user_created",
     entity: "user",
     entity_id: userId,
-    detail: { role_code: roleCode, scope: "hotel" },
+    detail: { role_code: roleCode, role_codes: uniqueRoleCodes, scope: "hotel" },
   });
 
   revalidatePath(`/dashboard/${hotelId}/team`);
@@ -226,6 +254,28 @@ export async function setMemberRole(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");
   await updateMembership(hotelId, formData);
   ok(hotelId, "Rol actualizado");
+}
+
+/** Asigna varios roles a un miembro del propio hotel (multi-rol). */
+export async function setMemberRoles(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "staff", "manage");
+
+  const membershipId = String(formData.get("membershipId") ?? "");
+  const roleCodes = formData.getAll("roleCodes").map(String);
+  if (!membershipId || roleCodes.length === 0) {
+    fail(hotelId, "Elegí al menos un rol.");
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_membership_roles", {
+    p_membership_id: membershipId,
+    p_role_codes: roleCodes,
+  });
+  if (error) fail(hotelId, error.message);
+
+  revalidatePath(`/dashboard/${hotelId}/team`);
+  ok(hotelId, "Roles actualizados");
 }
 
 /**

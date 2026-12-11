@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import {
   createStaffUser,
   resetStaffPassword,
-  setStaffRole,
+  setStaffRoles,
   setStaffStatus,
 } from "../actions";
 import { DeleteUserButton } from "../delete-user-button";
@@ -32,7 +32,7 @@ type StaffUser = {
   memberships: StaffMembership[];
 };
 
-type RoleRow = { hotel_id: string; code: string; name: string };
+type RoleRow = { id: string; hotel_id: string; code: string; name: string };
 type HotelRow = { id: string; name: string; slug: string };
 
 export default async function AdminUsersPage({
@@ -48,18 +48,20 @@ export default async function AdminUsersPage({
   const { data: me } = await supabase.auth.getUser();
   const myUserId = me.user?.id ?? null;
 
-  const [hotelsResult, staffResult, rolesResult] = await Promise.all([
-    supabase
-      .from("hotels")
-      .select("id, name, slug")
-      .order("name", { ascending: true }),
-    supabase.rpc("admin_list_staff"),
-    supabase
-      .from("roles")
-      .select("hotel_id, code, name")
-      .not("hotel_id", "is", null)
-      .order("name", { ascending: true }),
-  ]);
+  const [hotelsResult, staffResult, rolesResult, assignmentsResult] =
+    await Promise.all([
+      supabase
+        .from("hotels")
+        .select("id, name, slug")
+        .order("name", { ascending: true }),
+      supabase.rpc("admin_list_staff"),
+      supabase
+        .from("roles")
+        .select("id, hotel_id, code, name")
+        .not("hotel_id", "is", null)
+        .order("name", { ascending: true }),
+      supabase.from("membership_roles").select("membership_id, role_id"),
+    ]);
 
   const hotels = (hotelsResult.data ?? []) as HotelRow[];
   const staff = (staffResult.data ?? []) as StaffUser[];
@@ -69,6 +71,18 @@ export default async function AdminUsersPage({
     const list = rolesByHotel.get(role.hotel_id) ?? [];
     list.push(role);
     rolesByHotel.set(role.hotel_id, list);
+  }
+  const roleCodeById = new Map(roles.map((r) => [r.id, r.code]));
+  const assignedCodes = new Map<string, string[]>();
+  for (const row of (assignmentsResult.data ?? []) as Array<{
+    membership_id: string;
+    role_id: string;
+  }>) {
+    const code = roleCodeById.get(row.role_id);
+    if (!code) continue;
+    const list = assignedCodes.get(row.membership_id) ?? [];
+    list.push(code);
+    assignedCodes.set(row.membership_id, list);
   }
 
   return (
@@ -209,37 +223,47 @@ export default async function AdminUsersPage({
                         {!user.is_platform_admin && user.user_id !== myUserId && (
                           <>
                             <form
-                              action={setStaffRole}
-                              className="flex items-end gap-2"
+                              action={setStaffRoles}
+                              className="flex flex-wrap items-end gap-2"
                             >
                               <input
                                 type="hidden"
                                 name="membershipId"
                                 value={membership.id}
                               />
-                              <label className="space-y-1">
-                                <span className="block text-xs font-medium text-stone-600">
-                                  Rol
-                                </span>
-                                <select
-                                  name="roleCode"
-                                  defaultValue={membership.role_code}
-                                  className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm outline-none focus:border-stone-900"
-                                >
+                              <fieldset className="space-y-1">
+                                <legend className="text-xs font-medium text-stone-600">
+                                  Roles
+                                </legend>
+                                <div className="flex flex-wrap gap-2 rounded-lg border border-stone-300 p-2">
                                   {(rolesByHotel.get(membership.hotel_id) ?? []).map(
                                     (role) => (
-                                      <option key={role.code} value={role.code}>
+                                      <label
+                                        key={role.code}
+                                        className="flex items-center gap-1.5 text-xs"
+                                      >
+                                        <input
+                                          type="checkbox"
+                                          name="roleCodes"
+                                          value={role.code}
+                                          defaultChecked={(
+                                            assignedCodes.get(membership.id) ?? [
+                                              membership.role_code,
+                                            ]
+                                          ).includes(role.code)}
+                                          className="accent-stone-900"
+                                        />
                                         {role.name}
-                                      </option>
+                                      </label>
                                     ),
                                   )}
-                                </select>
-                              </label>
+                                </div>
+                              </fieldset>
                               <button
                                 type="submit"
                                 className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-stone-100"
                               >
-                                Guardar rol
+                                Guardar roles
                               </button>
                             </form>
 

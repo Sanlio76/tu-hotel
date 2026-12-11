@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import {
   createTeamMember,
   resetMemberPassword,
-  setMemberRole,
+  setMemberRoles,
   setMemberStatus,
 } from "./actions";
 import { DeleteMemberButton } from "./delete-member-button";
@@ -27,7 +27,7 @@ type TeamMember = {
   status: "active" | "disabled";
 };
 
-type RoleRow = { code: string; name: string };
+type RoleRow = { id: string; code: string; name: string };
 
 export default async function TeamPage({
   params,
@@ -42,18 +42,34 @@ export default async function TeamPage({
   const hotel = await requirePermission(hotelId, "staff", "manage");
 
   const supabase = await createClient();
-  const [staffResult, rolesResult, me] = await Promise.all([
+  const [staffResult, rolesResult, assignmentResult, me] = await Promise.all([
     supabase.rpc("hotel_list_staff", { p_hotel_id: hotelId }),
     supabase
       .from("roles")
-      .select("code, name")
+      .select("id, code, name")
       .eq("hotel_id", hotelId)
       .order("name", { ascending: true }),
+    supabase
+      .from("membership_roles")
+      .select("membership_id, role_id")
+      .eq("hotel_id", hotelId),
     supabase.auth.getUser(),
   ]);
 
   const members = (staffResult.data ?? []) as TeamMember[];
   const roles = (rolesResult.data ?? []) as RoleRow[];
+  const roleCodeById = new Map(roles.map((r) => [r.id, r.code]));
+  const assignedCodes = new Map<string, string[]>();
+  for (const row of (assignmentResult.data ?? []) as Array<{
+    membership_id: string;
+    role_id: string;
+  }>) {
+    const code = roleCodeById.get(row.role_id);
+    if (!code) continue;
+    const list = assignedCodes.get(row.membership_id) ?? [];
+    list.push(code);
+    assignedCodes.set(row.membership_id, list);
+  }
   const myUserId = me.data.user?.id ?? null;
 
   return (
@@ -96,21 +112,24 @@ export default async function TeamPage({
                 autoComplete="off"
                 className="rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
               />
-              <select
-                name="roleCode"
-                required
-                defaultValue=""
-                className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-900"
-              >
-                <option value="" disabled>
-                  Rol en el hotel…
-                </option>
-                {roles.map((role) => (
-                  <option key={role.code} value={role.code}>
-                    {role.name}
-                  </option>
-                ))}
-              </select>
+              <fieldset className="space-y-1">
+                <legend className="text-xs font-medium text-stone-600">
+                  Roles (tildá al menos uno)
+                </legend>
+                <div className="space-y-1 rounded-lg border border-stone-300 p-2">
+                  {roles.map((role) => (
+                    <label key={role.code} className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        name="roleCodes"
+                        value={role.code}
+                        className="accent-stone-900"
+                      />
+                      {role.name}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
             </div>
 
             <PasswordFields />
@@ -188,8 +207,8 @@ export default async function TeamPage({
                   ) : (
                     <div className="flex flex-wrap items-end gap-3">
                       <form
-                        action={setMemberRole}
-                        className="flex items-end gap-2"
+                        action={setMemberRoles}
+                        className="flex flex-wrap items-end gap-2"
                       >
                         <input type="hidden" name="hotelId" value={hotelId} />
                         <input
@@ -197,27 +216,37 @@ export default async function TeamPage({
                           name="membershipId"
                           value={member.membership_id}
                         />
-                        <label className="space-y-1">
-                          <span className="block text-xs font-medium text-stone-600">
-                            Rol
-                          </span>
-                          <select
-                            name="roleCode"
-                            defaultValue={member.role_code}
-                            className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm outline-none focus:border-stone-900"
-                          >
+                        <fieldset className="space-y-1">
+                          <legend className="text-xs font-medium text-stone-600">
+                            Roles
+                          </legend>
+                          <div className="flex flex-wrap gap-2 rounded-lg border border-stone-300 p-2">
                             {roles.map((role) => (
-                              <option key={role.code} value={role.code}>
+                              <label
+                                key={role.code}
+                                className="flex items-center gap-1.5 text-xs"
+                              >
+                                <input
+                                  type="checkbox"
+                                  name="roleCodes"
+                                  value={role.code}
+                                  defaultChecked={(
+                                    assignedCodes.get(member.membership_id) ?? [
+                                      member.role_code,
+                                    ]
+                                  ).includes(role.code)}
+                                  className="accent-stone-900"
+                                />
                                 {role.name}
-                              </option>
+                              </label>
                             ))}
-                          </select>
-                        </label>
+                          </div>
+                        </fieldset>
                         <button
                           type="submit"
                           className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-stone-100"
                         >
-                          Guardar rol
+                          Guardar roles
                         </button>
                       </form>
 

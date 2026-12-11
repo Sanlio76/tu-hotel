@@ -22,6 +22,7 @@ export type HotelAccess = {
   timezone: string;
   roleCode: string;
   roleName: string;
+  roles: Array<{ code: string; name: string }>;
   permissions: PermissionGrant[];
   enabledModules: string[];
   modulesConfigured: boolean;
@@ -44,6 +45,7 @@ type SessionContextRow = {
     role_name: string;
     enabled_modules?: string[] | null;
     modules_configured?: boolean | null;
+    roles?: Array<{ code: string; name: string }> | null;
     permissions: PermissionGrant[];
   }>;
 };
@@ -78,6 +80,10 @@ export const getSession = cache(async (): Promise<SessionContext | null> => {
     timezone: h.timezone ?? "America/Argentina/Buenos_Aires",
     roleCode: h.role_code ?? "",
     roleName: h.role_name ?? "",
+    roles:
+      h.roles && h.roles.length > 0
+        ? h.roles
+        : [{ code: h.role_code ?? "", name: h.role_name ?? "" }],
     enabledModules: h.enabled_modules ?? [],
     modulesConfigured: h.modules_configured ?? false,
     permissions: h.permissions ?? [],

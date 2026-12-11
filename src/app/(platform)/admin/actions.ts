@@ -269,6 +269,27 @@ export async function setStaffRole(formData: FormData) {
   ok("Rol actualizado");
 }
 
+/** Asigna varios roles a una membresía (multi-rol, admin global). */
+export async function setStaffRoles(formData: FormData) {
+  await requirePlatformAdminSession();
+
+  const membershipId = String(formData.get("membershipId") ?? "");
+  const roleCodes = formData.getAll("roleCodes").map(String);
+  if (!membershipId || roleCodes.length === 0) {
+    fail("Elegí al menos un rol.");
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_membership_roles", {
+    p_membership_id: membershipId,
+    p_role_codes: roleCodes,
+  });
+  if (error) fail(error.message);
+
+  revalidatePath("/admin/usuarios");
+  ok("Roles actualizados");
+}
+
 /** Baja definitiva de una cuenta por el admin global (no la suya, no la de otro admin global). */
 export async function deleteStaffUser(userId: string) {
   const session = await requirePlatformAdminSession();

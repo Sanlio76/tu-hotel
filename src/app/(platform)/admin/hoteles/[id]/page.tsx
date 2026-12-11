@@ -84,6 +84,22 @@ export default async function AdminHotelDetailPage({
     .eq("hotel_id", id)
     .order("created_at", { ascending: true });
 
+  const { data: roleAssignments } = await admin
+    .from("membership_roles")
+    .select("membership_id, roles(name)")
+    .eq("hotel_id", id);
+  const roleNamesByMembership = new Map<string, string[]>();
+  for (const row of (roleAssignments ?? []) as Array<{
+    membership_id: string;
+    roles: { name: string } | { name: string }[] | null;
+  }>) {
+    const role = Array.isArray(row.roles) ? row.roles[0] : row.roles;
+    if (!role?.name) continue;
+    const list = roleNamesByMembership.get(row.membership_id) ?? [];
+    list.push(role.name);
+    roleNamesByMembership.set(row.membership_id, list);
+  }
+
   const { data: audit } = await admin
     .from("audit_log")
     .select("id, actor_user_id, action, entity, entity_id, detail, created_at")
@@ -254,7 +270,16 @@ export default async function AdminHotelDetailPage({
                       <span className="text-stone-500">{profile?.email}</span>
                     </span>
                     <span className="flex items-center gap-2">
-                      <Badge tone="neutral">{role?.name ?? "—"}</Badge>
+                      {(roleNamesByMembership.get(m.id)?.length
+                        ? roleNamesByMembership.get(m.id)!
+                        : role?.name
+                          ? [role.name]
+                          : []
+                      ).map((name) => (
+                        <Badge key={name} tone="neutral">
+                          {name}
+                        </Badge>
+                      ))}
                       <Badge tone={m.status === "active" ? "success" : "neutral"}>
                         {m.status === "active" ? "Activo" : "Desactivado"}
                       </Badge>

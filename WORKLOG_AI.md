@@ -4276,6 +4276,31 @@ con permisos, para que los empleados que solo venden no puedan tocar nada que el
   `db3c514e-…`) y comprobado en producción con el admin del demo (ambas pestañas visibles con
   permiso; demo restaurado).
 
+---
+
+## 2026-12-10 — Membresías multi-rol (8.73)
+
+**Pedido del responsable:** que haya usuarios con más de un rol asignados por el administrador del
+hotel; hoy solo se podía asignar uno por usuario.
+
+**Hecho comprobado:**
+
+- **Migración `0066_membership_roles.sql`** (aplicada a staging): tabla `membership_roles`
+  (membresía × rol) sembrada desde `memberships.role_id`, trigger de siembra al crear membresías,
+  `has_permission` por **unión de roles asignados** (con fallback al primario) y
+  `get_session_context` con `roles[]` + permisos unificados. Nuevo RPC
+  `set_membership_roles` (staff.manage del hotel o admin global, no auto-edición salvo platform,
+  mínimo un rol, valida roles del hotel, audita sin datos sensibles).
+- **Interfaz**: en **Equipo** el alta acepta varios roles tildados (el primero queda primario) y cada
+  membresía edita su conjunto con checkboxes ("Guardar roles"); en **Usuarios** del panel global pasa
+  lo mismo por membresía. El dashboard muestra todos los roles ("Rol: a, b") y el detalle de hotel del
+  admin global lista un badge por rol.
+- **Verificado**: DB `membership_roles.test.ts` 5/5 (unión de permisos, quitar un rol quita solo sus
+  permisos, lista vacía y rol desconocido rechazados, no auto-edición); typecheck/lint/build; E2E
+  admin/equipo/panel en verde (el spec de admin ahora cambia roles con checkboxes); desplegado
+  (Version ID `6ad8b86d-…`) y comprobado en producción asignando Cafetería como segundo rol al
+  usuario del demo desde Usuarios (persiste tras recargar) y retirándolo después.
+
 
 
 
