@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { ALL_MODULE_KEYS, HOTEL_MODULES, isModuleEnabled } from "@/lib/hotel-modules";
+import { requirePlatformAdminPage } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatDateEsAr } from "@/lib/date-format";
 import { Alert } from "@/components/ui/alert";
@@ -46,6 +47,8 @@ export default async function AdminHotelDetailPage({
   const activeTab: TabId = TABS.some((t) => t.id === tab)
     ? (tab as TabId)
     : "general";
+
+  await requirePlatformAdminPage();
 
   const admin = createAdminClient();
 

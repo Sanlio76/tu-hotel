@@ -1,8 +1,7 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
 
 import { signOut } from "@/app/(app)/actions";
-import { getSession } from "@/lib/auth/session";
+import { requirePlatformAdminPage } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { PlatformNav } from "./platform-nav";
@@ -17,10 +16,7 @@ export default async function PlatformLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const session = await getSession();
-  if (!session?.user.isPlatformAdmin) {
-    notFound();
-  }
+  const session = await requirePlatformAdminPage();
 
   const admin = createAdminClient();
   const { data: hotelsData } = await admin

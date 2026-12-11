@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-import { requirePlatformAdmin } from "@/lib/auth/session";
+import { requirePlatformAdminSession } from "@/lib/auth/session";
 import { isAppError } from "@/lib/errors";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -20,7 +20,7 @@ function ok(message: string): never {
 
 /** Envía un error controlado a Sentry para verificar que llegan las alertas. */
 export async function sendTestSentryError() {
-  await requirePlatformAdmin();
+  await requirePlatformAdminSession();
 
   const eventId = captureException(
     new Error("Error de prueba de Sentry desde el panel de administración"),
@@ -31,7 +31,7 @@ export async function sendTestSentryError() {
 }
 
 export async function createHotel(formData: FormData) {
-  await requirePlatformAdmin();
+  await requirePlatformAdminSession();
 
   const slug = String(formData.get("slug") ?? "").trim().toLowerCase();
   const name = String(formData.get("name") ?? "").trim();
@@ -51,7 +51,7 @@ export async function createHotel(formData: FormData) {
 }
 
 export async function setHotelStatus(formData: FormData) {
-  await requirePlatformAdmin();
+  await requirePlatformAdminSession();
 
   const hotelId = String(formData.get("hotelId") ?? "");
   const status = String(formData.get("status") ?? "");
@@ -105,7 +105,7 @@ function friendlyAuthError(message: string): string {
 
 /** Alta de usuario: identidad en auth + perfil y membresía con rol en la base. */
 export async function createStaffUser(formData: FormData) {
-  const session = await requirePlatformAdmin();
+  const session = await requirePlatformAdminSession();
 
   // El formulario envía hotel y rol en un solo campo: "hotelId:roleCode".
   const [formHotelId, formRoleCode] = String(
@@ -177,7 +177,7 @@ const resetPasswordSchema = z.object({
 
 /** Cambio de contraseña por el admin global (no requiere la contraseña anterior). */
 export async function resetStaffPassword(formData: FormData) {
-  const session = await requirePlatformAdmin();
+  const session = await requirePlatformAdminSession();
 
   const parsed = resetPasswordSchema.safeParse({
     userId: formData.get("userId"),
@@ -221,7 +221,7 @@ const setMembershipStatusSchema = z.object({
 });
 
 export async function setStaffStatus(formData: FormData) {
-  await requirePlatformAdmin();
+  await requirePlatformAdminSession();
 
   const parsed = setMembershipStatusSchema.safeParse({
     membershipId: formData.get("membershipId"),
@@ -248,7 +248,7 @@ const setMembershipRoleSchema = z.object({
 });
 
 export async function setStaffRole(formData: FormData) {
-  await requirePlatformAdmin();
+  await requirePlatformAdminSession();
 
   const parsed = setMembershipRoleSchema.safeParse({
     membershipId: formData.get("membershipId"),
@@ -271,7 +271,7 @@ export async function setStaffRole(formData: FormData) {
 
 /** Baja definitiva de una cuenta por el admin global (no la suya, no la de otro admin global). */
 export async function deleteStaffUser(userId: string) {
-  const session = await requirePlatformAdmin();
+  const session = await requirePlatformAdminSession();
 
   if (userId === session.user.id) {
     fail("No podés eliminar tu propia cuenta.");
@@ -313,7 +313,7 @@ function failHotel(hotelId: string, message: string): never {
 
 /** Suspender/reactivar un hotel desde su detalle (admin global). */
 export async function setHotelStatusFromPlatform(formData: FormData) {
-  await requirePlatformAdmin();
+  await requirePlatformAdminSession();
 
   const hotelId = String(formData.get("hotelId") ?? "");
   const status = String(formData.get("status") ?? "");
@@ -337,7 +337,7 @@ export async function setHotelStatusFromPlatform(formData: FormData) {
 
 /** Activa/desactiva los módulos del panel de un hotel (admin global). */
 export async function setHotelModules(formData: FormData) {
-  await requirePlatformAdmin();
+  await requirePlatformAdminSession();
 
   const hotelId = String(formData.get("hotelId") ?? "");
   const modules = formData.getAll("modules").map(String);
@@ -370,7 +370,7 @@ const createHotelAdminSchema = z.object({
 
 /** Alta de hotel con su primer administrador (admin global). */
 export async function createHotelWithAdmin(formData: FormData) {
-  const session = await requirePlatformAdmin();
+  const session = await requirePlatformAdminSession();
 
   const parsed = createHotelAdminSchema.safeParse({
     name: formData.get("name"),

@@ -1,4 +1,5 @@
 import { formatDateEsAr } from "@/lib/date-format";
+import { requirePlatformAdminPage } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { Alert } from "@/components/ui/alert";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -26,6 +27,8 @@ export default async function AdminAuditPage({
   }>;
 }) {
   const { hotel, actor, action, from } = await searchParams;
+  await requirePlatformAdminPage();
+
   const admin = createAdminClient();
 
   const { data: hotels } = await admin

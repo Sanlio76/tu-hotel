@@ -4059,6 +4059,37 @@ Sistema, usando los componentes del paquete 4 y sin exponer datos de huéspedes 
   contra producción con la cuenta platform-admin de la suite (resumen, hoteles, módulos, sistema,
   404 para usuario de hotel y gate de módulo apagado).
 
+---
+
+## 2026-12-10 — Corrección 7: guardas del admin global y "hoy" por zona horaria (8.66)
+
+**Pedido del responsable:** guarda `requirePlatformAdmin()` con 404 al inicio de cada página de
+`(platform)` (antes de crear clientes), "hoy" según `hotels.timezone` en app y SQL, y límite de
+400 días en `room_occupancy` por rango.
+
+**Hecho comprobado:**
+
+- **Guarda por página**: nueva `requirePlatformAdminPage()` en `src/lib/auth/session.ts` (sesión +
+  `notFound()` si no es platform admin), llamada primero en Resumen, Hoteles, Hoteles/[id], Usuarios,
+  Auditoría y Sistema — antes de cualquier `createAdminClient`/`createClient` — y también en el layout
+  (que ahora la usa directamente). La guarda que lanza para server actions quedó como
+  `requirePlatformAdminSession()` (renombre interno, mismas acciones).
+- **"Hoy" por hotel**: `hotelToday(timezone, at?)` en `src/lib/hotel-today.ts` (Intl/`en-CA`, fallback
+  UTC ante zona inválida), con prueba del caso 22:30 AR = 01:30 UTC → fecha argentina. Aplicado en
+  recepción, reportes (rango por defecto desde el hoy del hotel), calendario (default y mes actual),
+  `site-block` y `reservar` (defaults de fechas), exponiendo `timezone` en `HotelAccess` (sesión) y en
+  `PublicHotel`. `date-format.ts` sin cambios (UTC correcto para fechas sin hora). En
+  `report-export.ts` la validación de fecha ya no usa el slice ISO (compara componentes UTC).
+- **SQL (mig. `0059`, aplicada)**: `room_occupancy(uuid)` y `hotel_blocks` usan
+  `(now() at time zone h.timezone)::date`; `room_occupancy` por rango rechaza **>400 días**;
+  `get_session_context` suma `timezone`. Pruebas DB nuevas `hotel_today.test.ts` (rango 400 ok / 401
+  rechazado, ocupación `checked_in` según hoy del hotel, bloques vigentes por zona).
+- **Verificado**: typecheck + lint + **215 unitarias** + `npm test` (DB **149 passed**) + E2E admin
+  (2 passed, con loop 404 sobre `/admin`, `/admin/hoteles`, detalle y `/admin/auditoria` para usuario
+  de hotel) y suite completa previa en verde; desplegado (Version ID `6e067cfa-…`) y comprobado en
+  producción: las cuatro rutas responden 404 sin datos para el usuario de hotel demo.
+
+
 
 
 

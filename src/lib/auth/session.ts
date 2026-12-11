@@ -19,6 +19,7 @@ export type HotelAccess = {
   hotelId: string;
   hotelName: string;
   hotelSlug: string;
+  timezone: string;
   roleCode: string;
   roleName: string;
   permissions: PermissionGrant[];
@@ -38,6 +39,7 @@ type SessionContextRow = {
     hotel_id: string;
     hotel_name: string;
     hotel_slug: string;
+    timezone?: string | null;
     role_code: string;
     role_name: string;
     enabled_modules?: string[] | null;
@@ -73,6 +75,7 @@ export const getSession = cache(async (): Promise<SessionContext | null> => {
     hotelId: h.hotel_id,
     hotelName: h.hotel_name ?? "",
     hotelSlug: h.hotel_slug ?? "",
+    timezone: h.timezone ?? "America/Argentina/Buenos_Aires",
     roleCode: h.role_code ?? "",
     roleName: h.role_name ?? "",
     enabledModules: h.enabled_modules ?? [],
@@ -125,13 +128,26 @@ export async function requireSession(): Promise<SessionContext> {
   return session;
 }
 
-export async function requirePlatformAdmin(): Promise<SessionContext> {
+export async function requirePlatformAdminSession(): Promise<SessionContext> {
   const session = await requireSession();
   if (!session.user.isPlatformAdmin) {
     throw new AppError(
       "FORBIDDEN",
       "Esta sección es exclusiva del administrador global.",
     );
+  }
+  return session;
+}
+
+/**
+ * Guarda de página para el panel global: si no es administrador global,
+ * responde 404 (sin filtrar que la ruta existe). Usar al principio de cada
+ * page/route handler bajo (platform), antes de crear clientes.
+ */
+export async function requirePlatformAdminPage(): Promise<SessionContext> {
+  const session = await getSession();
+  if (!session?.user.isPlatformAdmin) {
+    notFound();
   }
   return session;
 }

@@ -1,3 +1,4 @@
+import { hotelToday } from "@/lib/hotel-today";
 import { SiteVisual } from "@/components/site-visual";
 import { T, type Lang } from "@/lib/translations";
 import {
@@ -9,8 +10,8 @@ import {
 
 import { initiateWebPayment, submitWebBooking } from "./actions";
 
-function todayISO(): string {
-  return new Date().toISOString().slice(0, 10);
+function todayISO(timezone?: string): string {
+  return hotelToday(timezone);
 }
 
 type SiteCanvasProps = {
@@ -42,6 +43,8 @@ type SiteCanvasProps = {
   };
   /** Código de la reserva recién creada (para ofrecer "pagar online"). */
   code?: string;
+  /** Zona horaria del hotel para calcular "hoy" en los defaults de fechas. */
+  timezone?: string;
 };
 
 export function SiteCanvas(props: SiteCanvasProps) {
@@ -62,7 +65,7 @@ export function SiteCanvas(props: SiteCanvasProps) {
 }
 
 function Rooms(props: SiteCanvasProps) {
-  const { categories, availabilityByCategory, checkin, checkout, error, ok, hotelId, slug, lang, contact, code } =
+  const { categories, availabilityByCategory, checkin, checkout, error, ok, hotelId, slug, lang, contact, code, timezone } =
     props;
   const t = T[lang];
 
@@ -105,7 +108,7 @@ function Rooms(props: SiteCanvasProps) {
           <input
             type="date"
             name="checkin"
-            defaultValue={checkin ?? todayISO()}
+            defaultValue={checkin ?? todayISO(timezone)}
             className="mt-1 w-full rounded-lg border border-stone-300 px-2 py-1.5 text-xs outline-none focus:border-stone-900"
           />
         </label>
@@ -114,7 +117,7 @@ function Rooms(props: SiteCanvasProps) {
           <input
             type="date"
             name="checkout"
-            defaultValue={checkout ?? todayISO()}
+            defaultValue={checkout ?? todayISO(timezone)}
             className="mt-1 w-full rounded-lg border border-stone-300 px-2 py-1.5 text-xs outline-none focus:border-stone-900"
           />
         </label>
@@ -195,8 +198,8 @@ function Rooms(props: SiteCanvasProps) {
           </select>
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <input name="checkIn" type="date" required defaultValue={checkin ?? todayISO()} className="rounded-lg border border-stone-300 px-2 py-1.5 text-xs outline-none focus:border-stone-900" />
-          <input name="checkOut" type="date" required defaultValue={checkout ?? todayISO()} className="rounded-lg border border-stone-300 px-2 py-1.5 text-xs outline-none focus:border-stone-900" />
+          <input name="checkIn" type="date" required defaultValue={checkin ?? todayISO(timezone)} className="rounded-lg border border-stone-300 px-2 py-1.5 text-xs outline-none focus:border-stone-900" />
+          <input name="checkOut" type="date" required defaultValue={checkout ?? todayISO(timezone)} className="rounded-lg border border-stone-300 px-2 py-1.5 text-xs outline-none focus:border-stone-900" />
         </div>
         <button
           type="submit"

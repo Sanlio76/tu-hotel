@@ -1,4 +1,5 @@
 import { PasswordFields } from "@/components/password-fields";
+import { requirePlatformAdminPage } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -40,6 +41,8 @@ export default async function AdminUsersPage({
   searchParams: Promise<{ error?: string; ok?: string }>;
 }) {
   const { error, ok } = await searchParams;
+
+  await requirePlatformAdminPage();
 
   const supabase = await createClient();
   const { data: me } = await supabase.auth.getUser();

@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { requirePermission } from "@/lib/auth/session";
+import { hotelToday } from "@/lib/hotel-today";
 import { can } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { Tabs } from "@/components/ui/tabs";
@@ -36,13 +37,12 @@ function isISODate(s: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(s);
 }
 
-function monthStart(month: string | undefined): Date {
+function monthStart(month: string | undefined, today: Date): Date {
   if (month && /^\d{4}-\d{2}$/.test(month)) {
     const [y, m] = month.split("-").map(Number);
     if (m >= 1 && m <= 12) return new Date(y, m - 1, 1);
   }
-  const t = new Date();
-  return new Date(t.getFullYear(), t.getMonth(), 1);
+  return new Date(today.getFullYear(), today.getMonth(), 1);
 }
 
 function monthISO(d: Date): string {
@@ -129,8 +129,8 @@ export default async function CalendarPage({
   const canEdit = can(hotel.permissions, "rooms", "edit");
   const canViewBookings = can(hotel.permissions, "bookings", "view");
 
-  const today = new Date();
-  const todayIso = toISO(today);
+  const todayIso = hotelToday(hotel.timezone);
+  const today = parseISO(todayIso);
   const roomView = view === "room";
 
   const rangeDays = (RANGES as readonly number[]).includes(Number(days))
@@ -140,7 +140,7 @@ export default async function CalendarPage({
     start && isISODate(start) ? parseISO(start) : today;
   const generalEnd = addDays(startDate, rangeDays);
 
-  const currentMonth = monthStart(month);
+  const currentMonth = monthStart(month, today);
   const monthEnd = addMonths(currentMonth, 1);
 
   const visibleStart = roomView ? currentMonth : startDate;

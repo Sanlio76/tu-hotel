@@ -4,8 +4,13 @@ const DATE_PARAM = /^\d{4}-\d{2}-\d{2}$/;
 
 export function isValidReportDate(value: string): boolean {
   if (!DATE_PARAM.test(value)) return false;
-  const date = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  const [y, m, d] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return (
+    date.getUTCFullYear() === y &&
+    date.getUTCMonth() === m - 1 &&
+    date.getUTCDate() === d
+  );
 }
 
 /**

@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { requirePermission } from "@/lib/auth/session";
+import { hotelToday } from "@/lib/hotel-today";
 import { reportPdfEnabled } from "@/lib/env";
 import { can } from "@/lib/permissions";
 import { validateReportRange } from "@/lib/report-range";
@@ -10,14 +11,14 @@ import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
 
 
-function todayISO(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function daysAgoISO(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - days);
-  return d.toISOString().slice(0, 10);
+function daysAgoFrom(todayStr: string, days: number): string {
+  const [y, m, d] = todayStr.split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  date.setUTCDate(date.getUTCDate() - days);
+  const yy = date.getUTCFullYear();
+  const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(date.getUTCDate()).padStart(2, "0");
+  return `${yy}-${mm}-${dd}`;
 }
 
 export default async function ReportsPage({
@@ -34,11 +35,12 @@ export default async function ReportsPage({
   const canExport = can(hotel.permissions, "reports", "export");
   const pdfEnabled = reportPdfEnabled();
 
-  const requestedFrom = from ?? daysAgoISO(6);
-  const requestedTo = to ?? todayISO();
+  const todayStr = hotelToday(hotel.timezone);
+  const requestedFrom = from ?? daysAgoFrom(todayStr, 6);
+  const requestedTo = to ?? todayStr;
   const range = validateReportRange(requestedFrom, requestedTo);
-  const fromDate = range.ok ? requestedFrom : daysAgoISO(6);
-  const toDate = range.ok ? requestedTo : todayISO();
+  const fromDate = range.ok ? requestedFrom : daysAgoFrom(todayStr, 6);
+  const toDate = range.ok ? requestedTo : todayStr;
   const rangeError = range.ok
     ? null
     : `${range.message} Mostrando los últimos 7 días.`;

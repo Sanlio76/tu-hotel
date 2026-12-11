@@ -73,6 +73,7 @@ export async function renderSitePage(
       activeSlug={page.slug}
       basePath={basePath}
       contact={hotel.contact}
+      timezone={hotel.timezone}
       code={code}
     />
   );

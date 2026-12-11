@@ -3,6 +3,7 @@ import Link from "next/link";
 import { PasswordFields } from "@/components/password-fields";
 import { formatDateEsAr } from "@/lib/date-format";
 import { ALL_MODULE_KEYS, isModuleEnabled } from "@/lib/hotel-modules";
+import { requirePlatformAdminPage } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/data-table";
@@ -18,6 +19,8 @@ export default async function AdminHotelsPage({
   searchParams: Promise<{ q?: string; status?: string }>;
 }) {
   const { q, status } = await searchParams;
+  await requirePlatformAdminPage();
+
   const query = (q ?? "").trim().replace(/[%(),]/g, "");
   const statusFilter =
     status === "active" || status === "suspended" ? status : "";

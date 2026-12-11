@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { requirePermission } from "@/lib/auth/session";
 import { receptionBookingPath } from "@/lib/checkin";
+import { hotelToday } from "@/lib/hotel-today";
 import { formatStayRange } from "@/lib/date-format";
 import { can } from "@/lib/permissions";
 import { qrDataURL } from "@/lib/qr";
@@ -65,10 +66,6 @@ function balanceOf(booking: BookingRow): number {
     0,
   );
   return booking.total_cents - paid;
-}
-
-function todayISO(): string {
-  return new Date().toISOString().slice(0, 10);
 }
 
 function PaymentBadge({ balance }: { balance: number }) {
@@ -257,7 +254,7 @@ export default async function ReceptionPage({
     .order("check_in", { ascending: true });
 
   const bookings = (data ?? []) as unknown as BookingRow[];
-  const today = todayISO();
+  const today = hotelToday(hotel.timezone);
 
   const arrivals = bookings.filter(
     (b) => b.status === "confirmed" && b.check_in === today,

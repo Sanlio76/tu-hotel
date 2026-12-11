@@ -26,6 +26,7 @@ export type PublicHotel = {
   id: string;
   slug: string;
   name: string;
+  timezone: string;
   content: WebsiteContent;
   contact?: {
     email?: string | null;
@@ -53,7 +54,7 @@ export async function getPublicHotel(slug: string): Promise<PublicHotel> {
   const supabase = createAnonClient();
   const { data } = await supabase
     .from("hotels")
-    .select("id, slug, name, contact")
+    .select("id, slug, name, timezone, contact")
     .eq("slug", slug)
     .maybeSingle();
 
@@ -69,6 +70,7 @@ export async function getPublicHotel(slug: string): Promise<PublicHotel> {
     id: data.id,
     slug: data.slug,
     name: data.name,
+    timezone: data.timezone ?? "America/Argentina/Buenos_Aires",
     content: asContent(content?.published as Partial<WebsiteContent> | null),
     contact: (data.contact ?? undefined) as PublicHotel["contact"],
   };

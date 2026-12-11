@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { requirePlatformAdminPage } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -9,6 +10,8 @@ import { StatCard } from "@/components/ui/stat-card";
 // Resumen del administrador global: solo conteos y estados (sin datos de huéspedes).
 
 export default async function AdminHomePage() {
+  await requirePlatformAdminPage();
+
   const admin = createAdminClient();
 
   const monthStart = new Date();

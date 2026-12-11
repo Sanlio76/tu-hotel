@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
 
+import { hotelToday } from "@/lib/hotel-today";
 import { parseLang, T } from "@/lib/translations";
 import { categoryPhotoUrl } from "@/lib/room-category";
 import {
@@ -13,8 +14,8 @@ import {
 import { initiateWebPayment } from "../actions";
 import { ReservationForm } from "./reservation-form";
 
-function todayISO(): string {
-  return new Date().toISOString().slice(0, 10);
+function todayISO(timezone?: string): string {
+  return hotelToday(timezone);
 }
 
 function nightsBetween(checkin: string, checkout: string): number {
@@ -132,7 +133,7 @@ export default async function ReservarPage({
             <input
               type="date"
               name="checkin"
-              defaultValue={checkin ?? todayISO()}
+              defaultValue={checkin ?? todayISO(hotel.timezone)}
               className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
             />
           </label>
@@ -141,7 +142,7 @@ export default async function ReservarPage({
             <input
               type="date"
               name="checkout"
-              defaultValue={checkout ?? todayISO()}
+              defaultValue={checkout ?? todayISO(hotel.timezone)}
               className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
             />
           </label>

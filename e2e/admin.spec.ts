@@ -98,13 +98,24 @@ test.describe("/admin (admin global)", () => {
     );
     expect(enrolledMfa).toBe(false);
 
-    await page.goto("/admin");
-    await expect(page.getByText(/404/).first()).toBeVisible();
-    await expect(
-      page.getByRole("heading", { name: "Resumen" }),
-    ).toHaveCount(0);
-    await expect(
-      page.getByRole("heading", { name: "Administración global" }),
-    ).toHaveCount(0);
+    await page.waitForURL(/\/dashboard\/[^/]+\/calendar/);
+    const hotelId = page.url().match(/dashboard\/([^/]+)/)?.[1] ?? "";
+    expect(hotelId).toBeTruthy();
+
+    for (const route of [
+      "/admin",
+      "/admin/hoteles",
+      `/admin/hoteles/${hotelId}`,
+      "/admin/auditoria",
+    ]) {
+      await page.goto(route);
+      await expect(page.getByText(/404/).first()).toBeVisible();
+      await expect(
+        page.getByRole("heading", { name: "Resumen" }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole("heading", { name: "Administración global" }),
+      ).toHaveCount(0);
+    }
   });
 });
