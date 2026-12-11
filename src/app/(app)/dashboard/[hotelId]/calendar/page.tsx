@@ -6,9 +6,12 @@ import { createClient } from "@/lib/supabase/server";
 
 import { createBlock, deleteBlock } from "./actions";
 
-
-const DAYS = 14;
 const WEEKDAYS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+const MONTHS = [
+  "enero", "febrero", "marzo", "abril", "mayo", "junio",
+  "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+];
+const RANGES = [7, 14, 30] as const;
 
 function toISO(d: Date): string {
   const y = d.getFullYear();
@@ -28,7 +31,36 @@ function parseISO(s: string): Date {
   return new Date(y, m - 1, d);
 }
 
-type RoomRow = { id: string; code: string; status: string };
+function isISODate(s: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(s);
+}
+
+function monthStart(month: string | undefined): Date {
+  if (month && /^\d{4}-\d{2}$/.test(month)) {
+    const [y, m] = month.split("-").map(Number);
+    if (m >= 1 && m <= 12) return new Date(y, m - 1, 1);
+  }
+  const t = new Date();
+  return new Date(t.getFullYear(), t.getMonth(), 1);
+}
+
+function monthISO(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function addMonths(d: Date, n: number): Date {
+  return new Date(d.getFullYear(), d.getMonth() + n, 1);
+}
+
+type RoomRow = {
+  id: string;
+  code: string;
+  status: string;
+  sort_order: number;
+  category_id: string | null;
+  room_categories: { id: string; name: string; sort_order: number } | null;
+};
+
 type BlockRow = {
   id: string;
   room_id: string | null;
@@ -37,70 +69,291 @@ type BlockRow = {
   check_out: string;
 };
 
+/** Reserva normalizada para pintar (con datos solo si hay bookings.view). */
+type CalBooking = {
+  roomId: string;
+  checkIn: string;
+  checkOut: string;
+  status: string;
+  code: string | null;
+  guestName: string | null;
+  bookingId: string | null;
+};
+
+const STATUS_LABEL: Record<string, string> = {
+  pending: "Pendiente de pago",
+  confirmed: "Confirmada",
+  checked_in: "En casa",
+};
+
+function statusBarClass(status: string): string {
+  if (status === "checked_in") return "bg-brand-900 text-white";
+  if (status === "pending") return "text-amber-950";
+  return "bg-brand-600 text-white";
+}
+
+const PENDING_PATTERN = {
+  backgroundImage:
+    "repeating-linear-gradient(45deg, #fde68a 0 6px, #f59e0b 6px 12px)",
+} as const;
+
+const BLOCK_PATTERN = {
+  backgroundImage:
+    "repeating-linear-gradient(45deg, #d6d3d1 0 5px, #a8a29e 5px 10px)",
+} as const;
+
 export default async function CalendarPage({
   params,
   searchParams,
 }: {
   params: Promise<{ hotelId: string }>;
-  searchParams: Promise<{ error?: string; ok?: string; start?: string }>;
+  searchParams: Promise<{
+    error?: string;
+    ok?: string;
+    start?: string;
+    days?: string;
+    category?: string;
+    view?: string;
+    room?: string;
+    month?: string;
+  }>;
 }) {
   const { hotelId } = await params;
-  const { error, ok, start } = await searchParams;
+  const { error, ok, start, days, category, view, room, month } =
+    await searchParams;
 
   const hotel = await requirePermission(hotelId, "rooms", "view");
   const canEdit = can(hotel.permissions, "rooms", "edit");
+  const canViewBookings = can(hotel.permissions, "bookings", "view");
 
   const today = new Date();
-  const startDate = start ? parseISO(start) : today;
-  const endDate = addDays(startDate, DAYS);
+  const todayIso = toISO(today);
+  const roomView = view === "room";
+
+  const rangeDays = (RANGES as readonly number[]).includes(Number(days))
+    ? Number(days)
+    : 14;
+  const startDate =
+    start && isISODate(start) ? parseISO(start) : today;
+  const generalEnd = addDays(startDate, rangeDays);
+
+  const currentMonth = monthStart(month);
+  const monthEnd = addMonths(currentMonth, 1);
+
+  const visibleStart = roomView ? currentMonth : startDate;
+  const visibleEnd = roomView ? monthEnd : generalEnd;
 
   const supabase = await createClient();
 
   const { data: roomsData } = await supabase
     .from("rooms")
-    .select("id, code, status")
+    .select(
+      "id, code, status, sort_order, category_id, room_categories(id, name, sort_order)",
+    )
     .eq("hotel_id", hotelId)
     .eq("status", "active")
     .order("sort_order", { ascending: true });
+
+  const rooms = (roomsData ?? []) as unknown as RoomRow[];
+
+  // Agrupar por categoría (orden de la categoría, luego de la habitación).
+  const sortedRooms = [...rooms].sort(
+    (a, b) =>
+      (a.room_categories?.sort_order ?? 999) - (b.room_categories?.sort_order ?? 999) ||
+      (a.room_categories?.name ?? "").localeCompare(b.room_categories?.name ?? "") ||
+      a.sort_order - b.sort_order ||
+      a.code.localeCompare(b.code),
+  );
+
+  const categories = Array.from(
+    new Map(
+      sortedRooms
+        .filter((r) => r.room_categories)
+        .map((r) => [r.room_categories!.id, r.room_categories!.name]),
+    ).entries(),
+  ).map(([id, name]) => ({ id, name }));
+
+  const selectedCategory =
+    category && categories.some((c) => c.id === category) ? category : "";
+  const visibleRooms = selectedCategory
+    ? sortedRooms.filter((r) => r.category_id === selectedCategory)
+    : sortedRooms;
+
+  const selectedRoomId =
+    room && rooms.some((r) => r.id === room)
+      ? room
+      : (visibleRooms[0]?.id ?? rooms[0]?.id ?? null);
 
   const { data: blocksData } = await supabase
     .from("room_blocks")
     .select("id, room_id, reason, check_in, check_out")
     .eq("hotel_id", hotelId)
-    .lt("check_in", toISO(endDate))
-    .gt("check_out", toISO(startDate))
+    .lt("check_in", toISO(visibleEnd))
+    .gt("check_out", toISO(visibleStart))
     .order("check_in", { ascending: true });
 
-  const rooms = (roomsData ?? []) as unknown as RoomRow[];
   const blocks = (blocksData ?? []) as unknown as BlockRow[];
 
-  const dayStrings = Array.from({ length: DAYS }, (_, i) =>
+  // Reservas: con bookings.view van con código/huésped; sin ese permiso, solo
+  // ocupación (room_occupancy no expone datos del huésped).
+  let bookings: CalBooking[] = [];
+  if (canViewBookings) {
+    const { data } = await supabase
+      .from("booking_rooms")
+      .select(
+        "room_id, check_in, check_out, status, bookings(id, code, status, guests(full_name))",
+      )
+      .eq("hotel_id", hotelId)
+      .in("status", ["pending", "confirmed"])
+      .lt("check_in", toISO(visibleEnd))
+      .gt("check_out", toISO(visibleStart))
+      .order("check_in", { ascending: true });
+
+    type BookingLine = {
+      room_id: string;
+      check_in: string;
+      check_out: string;
+      status: string;
+      bookings: {
+        id: string;
+        code: string;
+        status: string;
+        guests: { full_name: string } | null;
+      } | null;
+    };
+    bookings = ((data ?? []) as unknown as BookingLine[])
+      .filter((line) => line.bookings)
+      .map((line) => ({
+        roomId: line.room_id,
+        checkIn: line.check_in,
+        checkOut: line.check_out,
+        status: line.bookings!.status,
+        code: line.bookings!.code,
+        guestName: line.bookings!.guests?.full_name ?? null,
+        bookingId: line.bookings!.id,
+      }));
+  } else {
+    const { data } = await supabase.rpc("room_occupancy", {
+      p_hotel_id: hotelId,
+      p_from: toISO(visibleStart),
+      p_to: toISO(visibleEnd),
+    });
+    type Occupancy = {
+      room_id: string;
+      check_in: string;
+      check_out: string;
+      status: string;
+    };
+    bookings = ((data ?? []) as Occupancy[]).map((row) => ({
+      roomId: row.room_id,
+      checkIn: row.check_in,
+      checkOut: row.check_out,
+      status: row.status,
+      code: null,
+      guestName: null,
+      bookingId: null,
+    }));
+  }
+
+  const dayStrings = Array.from({ length: rangeDays }, (_, i) =>
     toISO(addDays(startDate, i)),
   );
 
-  // Mapa de bloqueo por habitación y por hotel (room_id NULL).
-  const roomBlocked = new Map<string, boolean[]>(
-    rooms.map((room) => [room.id, new Array(DAYS).fill(false)]),
-  );
-  const hotelBlocked = new Array(DAYS).fill(false);
+  const hotelBlockedDay = (day: string) =>
+    blocks.some(
+      (b) => b.room_id == null && day >= b.check_in && day < b.check_out,
+    );
+  const roomBlockOn = (roomId: string, day: string) =>
+    blocks.find(
+      (b) => b.room_id === roomId && day >= b.check_in && day < b.check_out,
+    );
+  const bookingOn = (roomId: string, day: string) =>
+    bookings.find(
+      (b) => b.roomId === roomId && day >= b.checkIn && day < b.checkOut,
+    );
 
-  for (const block of blocks) {
-    for (let i = 0; i < DAYS; i++) {
-      const day = dayStrings[i];
-      if (day >= block.check_in && day < block.check_out) {
-        if (block.room_id == null) {
-          hotelBlocked[i] = true;
-        } else {
-          const arr = roomBlocked.get(block.room_id);
-          if (arr) arr[i] = true;
-        }
-      }
-    }
+  function bookingTitle(b: CalBooking): string {
+    const who = b.code ? `${b.code} · ${b.guestName ?? "—"}` : "Ocupada";
+    return `${who} · ${b.checkIn} → ${b.checkOut} · ${STATUS_LABEL[b.status] ?? b.status}`;
   }
 
-  const prev = toISO(addDays(startDate, -7));
-  const next = toISO(addDays(startDate, 7));
-  const todayIso = toISO(today);
+  function segmentLabel(b: CalBooking): string {
+    return b.guestName ?? b.code ?? "Ocupada";
+  }
+
+  function bookingSegment(
+    b: CalBooking,
+    day: string,
+    index: number,
+    total: number,
+    compact: boolean,
+  ) {
+    const isFirstVisible = index === 0 || day === b.checkIn;
+    const nextDay = toISO(addDays(parseISO(day), 1));
+    const isLastVisible = index === total - 1 || b.checkOut === nextDay;
+    const className = `flex h-6 items-center overflow-hidden px-1 text-[11px] font-medium ${
+      isFirstVisible ? "rounded-l-md" : ""
+    } ${isLastVisible ? "rounded-r-md" : ""} ${statusBarClass(b.status)}`;
+    const style = b.status === "pending" ? PENDING_PATTERN : undefined;
+    const label = isFirstVisible ? (
+      <span className="truncate">{segmentLabel(b)}</span>
+    ) : null;
+
+    if (canViewBookings && b.code) {
+      return (
+        <Link
+          href={`/dashboard/${hotelId}/bookings#booking-${b.code}`}
+          title={bookingTitle(b)}
+          className={`${className} ${compact ? "" : "hover:opacity-90"}`}
+          style={style}
+        >
+          {label}
+        </Link>
+      );
+    }
+    return (
+      <div title={bookingTitle(b)} className={className} style={style}>
+        {label}
+      </div>
+    );
+  }
+
+  const prevGeneral = toISO(addDays(startDate, -rangeDays));
+  const nextGeneral = toISO(addDays(startDate, rangeDays));
+  const prevMonth = monthISO(addMonths(currentMonth, -1));
+  const nextMonth = monthISO(addMonths(currentMonth, 1));
+
+  const generalHref = (extra: Record<string, string>) => {
+    const qs = new URLSearchParams({
+      view: "general",
+      start: toISO(startDate),
+      days: String(rangeDays),
+      ...(selectedCategory ? { category: selectedCategory } : {}),
+      ...extra,
+    });
+    return `/dashboard/${hotelId}/calendar?${qs.toString()}`;
+  };
+
+  // Celdas del mes (lunes primero) para la vista por habitación.
+  const monthDays: Date[] = [];
+  {
+    const first = currentMonth;
+    const offset = (first.getDay() + 6) % 7;
+    for (let i = offset - 1; i >= 0; i--) monthDays.push(addDays(first, -i - 1));
+    const daysInMonth = addMonths(first, 1);
+    for (let d = new Date(first); d < daysInMonth; d = addDays(d, 1)) {
+      monthDays.push(new Date(d));
+    }
+    while (monthDays.length % 7 !== 0) {
+      monthDays.push(addDays(monthDays[monthDays.length - 1], 1));
+    }
+  }
+  const selectedRoomBookings = selectedRoomId
+    ? bookings.filter((b) => b.roomId === selectedRoomId)
+    : [];
+  const selectedRoomBlocks = selectedRoomId
+    ? blocks.filter((b) => b.room_id === null || b.room_id === selectedRoomId)
+    : [];
 
   return (
     <div className="space-y-8">
@@ -133,11 +386,35 @@ export default async function CalendarPage({
         </p>
       )}
 
+      {/* Pestañas de vista */}
+      <nav className="flex gap-2">
+        <Link
+          href={generalHref({})}
+          className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
+            !roomView
+              ? "bg-brand-800 text-white"
+              : "border border-stone-300 bg-white hover:bg-stone-100"
+          }`}
+        >
+          General
+        </Link>
+        <Link
+          href={`/dashboard/${hotelId}/calendar?view=room${selectedRoomId ? `&room=${selectedRoomId}` : ""}&month=${monthISO(currentMonth)}`}
+          className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
+            roomView
+              ? "bg-brand-800 text-white"
+              : "border border-stone-300 bg-white hover:bg-stone-100"
+          }`}
+        >
+          Por habitación
+        </Link>
+      </nav>
+
       {canEdit && (
-        <section className="rounded-xl border border-stone-200 bg-white p-5">
-          <h2 className="text-sm font-semibold uppercase text-stone-500">
+        <details className="rounded-xl border border-stone-200 bg-white p-5">
+          <summary className="cursor-pointer text-sm font-semibold text-brand-800">
             Nuevo bloqueo
-          </h2>
+          </summary>
           <form
             action={createBlock}
             className="mt-4 grid gap-3 sm:grid-cols-5"
@@ -182,37 +459,105 @@ export default async function CalendarPage({
               Bloquear
             </button>
           </form>
-        </section>
+        </details>
       )}
 
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
+      {/* ===== Vista general (timeline) ===== */}
+      <section className={roomView ? "hidden" : "hidden space-y-3 sm:block"}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-sm font-semibold uppercase text-stone-500">
-            {toISO(startDate)} — {toISO(addDays(startDate, DAYS - 1))}
+            {toISO(startDate)} — {toISO(addDays(startDate, rangeDays - 1))}
           </h2>
-          <div className="flex items-center gap-2 text-sm">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <div className="flex overflow-hidden rounded-lg border border-stone-300">
+              {RANGES.map((r) => (
+                <Link
+                  key={r}
+                  href={generalHref({ days: String(r) })}
+                  className={`px-2.5 py-1.5 ${
+                    r === rangeDays
+                      ? "bg-brand-800 text-white"
+                      : "bg-white hover:bg-stone-100"
+                  }`}
+                >
+                  {r} días
+                </Link>
+              ))}
+            </div>
             <Link
-              href={`/dashboard/${hotelId}/calendar?start=${prev}`}
+              href={generalHref({ start: prevGeneral })}
               className="rounded-lg border border-stone-300 px-3 py-1.5 transition-colors hover:bg-stone-100"
             >
-              ←
+              Anterior
             </Link>
             <Link
-              href={`/dashboard/${hotelId}/calendar`}
+              href={generalHref({ start: todayIso })}
               className="rounded-lg border border-stone-300 px-3 py-1.5 transition-colors hover:bg-stone-100"
             >
               Hoy
             </Link>
             <Link
-              href={`/dashboard/${hotelId}/calendar?start=${next}`}
+              href={generalHref({ start: nextGeneral })}
               className="rounded-lg border border-stone-300 px-3 py-1.5 transition-colors hover:bg-stone-100"
             >
-              →
+              Siguiente
             </Link>
           </div>
         </div>
 
-        {rooms.length === 0 ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <form method="get" className="flex items-center gap-2">
+            <input type="hidden" name="view" value="general" />
+            <input type="hidden" name="start" value={toISO(startDate)} />
+            <input type="hidden" name="days" value={String(rangeDays)} />
+            <label className="text-xs text-stone-600">
+              Categoría
+              <select
+                name="category"
+                defaultValue={selectedCategory}
+                className="ml-2 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm outline-none focus:border-stone-900"
+              >
+                <option value="">Todas</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="submit"
+              className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-stone-100"
+            >
+              Filtrar
+            </button>
+          </form>
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-600">
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-block h-3 w-4 rounded bg-brand-600" /> Confirmada
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span
+                className="inline-block h-3 w-4 rounded"
+                style={PENDING_PATTERN}
+              />{" "}
+              Pendiente de pago
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-block h-3 w-4 rounded bg-brand-900" /> En casa
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-block h-3 w-4 rounded" style={BLOCK_PATTERN} />{" "}
+              Bloqueo
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-block h-3 w-4 rounded bg-stone-200 ring-1 ring-stone-300" />{" "}
+              Bloqueo de hotel
+            </span>
+          </p>
+        </div>
+
+        {visibleRooms.length === 0 ? (
           <p className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
             No hay habitaciones activas. Creá una desde{" "}
             <Link
@@ -224,23 +569,28 @@ export default async function CalendarPage({
             .
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
-            <table className="w-full min-w-max text-sm">
+          <div className="max-h-[70vh] overflow-auto rounded-xl border border-stone-200 bg-white">
+            <table className="w-full min-w-max border-separate border-spacing-0 text-sm">
               <thead>
-                <tr className="border-b border-stone-200 bg-brand-50">
-                  <th className="sticky left-0 bg-brand-50 px-4 py-2 text-left font-medium text-stone-600">
+                <tr>
+                  <th className="sticky left-0 top-0 z-20 min-w-36 border-b border-r border-stone-200 bg-brand-50 px-4 py-2 text-left font-medium text-stone-600">
                     Habitación
                   </th>
                   {dayStrings.map((day) => {
                     const d = parseISO(day);
+                    const weekend = d.getDay() === 0 || d.getDay() === 6;
                     return (
                       <th
                         key={day}
-                        className="px-2 py-2 text-center font-medium text-stone-500"
+                        className={`sticky top-0 z-10 min-w-20 border-b border-stone-200 px-2 py-2 text-center font-medium ${
+                          day === todayIso
+                            ? "bg-brand-100 text-brand-900"
+                            : weekend
+                              ? "bg-stone-100 text-stone-500"
+                              : "bg-brand-50 text-stone-500"
+                        }`}
                       >
-                        <div className="text-xs">
-                          {WEEKDAYS[d.getDay()]}
-                        </div>
+                        <div className="text-xs">{WEEKDAYS[d.getDay()]}</div>
                         <div>{d.getDate()}</div>
                       </th>
                     );
@@ -248,88 +598,302 @@ export default async function CalendarPage({
                 </tr>
               </thead>
               <tbody>
-                {rooms.map((room) => (
-                  <tr key={room.id} className="border-b border-stone-100">
-                    <td className="sticky left-0 bg-white px-4 py-2 font-medium">
-                      {room.code}
-                    </td>
-                    {dayStrings.map((_, i) => {
-                      const blocked = hotelBlocked[i] || roomBlocked.get(room.id)?.[i];
-                      return (
-                        <td key={i} className="px-2 py-2 text-center">
-                          {blocked ? (
-                            <span
-                              title="Bloqueado"
-                              className="inline-block h-6 w-8 rounded bg-stone-300"
-                            />
-                          ) : (
-                            <span className="inline-block h-6 w-8 rounded bg-emerald-50" />
-                          )}
+                {visibleRooms.map((room, roomIndex) => {
+                  const showCategoryHeader =
+                    roomIndex === 0 ||
+                    visibleRooms[roomIndex - 1].category_id !== room.category_id;
+                  return [
+                    showCategoryHeader && room.room_categories ? (
+                      <tr key={`cat-${room.category_id}`}>
+                        <td
+                          colSpan={rangeDays + 1}
+                          className="sticky left-0 border-b border-stone-100 bg-stone-50 px-4 py-1 text-xs font-semibold uppercase tracking-wide text-stone-500"
+                        >
+                          {room.room_categories.name}
                         </td>
-                      );
-                    })}
-                  </tr>
-                ))}
+                      </tr>
+                    ) : null,
+                    <tr key={room.id} className="border-b border-stone-100">
+                      <td className="sticky left-0 z-[5] border-r border-stone-100 bg-white px-4 py-2 font-medium">
+                        {room.code}
+                      </td>
+                      {dayStrings.map((day, i) => {
+                        const d = parseISO(day);
+                        const weekend = d.getDay() === 0 || d.getDay() === 6;
+                        const booking = bookingOn(room.id, day);
+                        const block = roomBlockOn(room.id, day);
+                        return (
+                          <td
+                            key={day}
+                            className={`px-0 py-1.5 ${
+                              hotelBlockedDay(day)
+                                ? "bg-stone-200/60"
+                                : weekend
+                                  ? "bg-stone-50"
+                                  : ""
+                            }`}
+                          >
+                            {booking ? (
+                              bookingSegment(booking, day, i, rangeDays, false)
+                            ) : block ? (
+                              <a
+                                href="#bloqueos"
+                                title={`Bloqueo: ${block.reason} · ${block.check_in} → ${block.check_out}`}
+                                className="block h-6 w-full"
+                                style={BLOCK_PATTERN}
+                              />
+                            ) : (
+                              <div className="h-6 w-full" />
+                            )}
+                          </td>
+                        );
+                      })}
+                    </tr>,
+                  ];
+                })}
               </tbody>
             </table>
           </div>
         )}
 
-        <p className="text-xs text-stone-500">
-          <span className="mr-3 inline-flex items-center gap-1">
-            <span className="inline-block h-3 w-4 rounded bg-emerald-50 ring-1 ring-stone-200" />
-            Disponible
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="inline-block h-3 w-4 rounded bg-stone-300" />
-            Bloqueado
-          </span>
-        </p>
+        <section id="bloqueos" className="scroll-mt-24 space-y-3">
+          <h2 className="text-sm font-semibold uppercase text-stone-500">
+            Bloqueos activos ({blocks.length})
+          </h2>
+          {blocks.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
+              No hay bloqueos en este período.
+            </p>
+          ) : (
+            <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
+              {blocks.map((block) => (
+                <li
+                  key={block.id}
+                  className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"
+                >
+                  <div>
+                    <p className="font-medium">
+                      {block.room_id == null
+                        ? "Todo el hotel"
+                        : `Habitación ${
+                            rooms.find((r) => r.id === block.room_id)?.code ?? "?"
+                          }`}
+                    </p>
+                    <p className="text-sm text-stone-500">
+                      {block.reason} · {block.check_in} → {block.check_out}
+                    </p>
+                  </div>
+                  {canEdit && (
+                    <form action={deleteBlock}>
+                      <input type="hidden" name="hotelId" value={hotelId} />
+                      <input type="hidden" name="blockId" value={block.id} />
+                      <button
+                        type="submit"
+                        className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-medium text-red-700 transition-colors hover:bg-red-50"
+                      >
+                        Eliminar
+                      </button>
+                    </form>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-sm font-semibold uppercase text-stone-500">
-          Bloqueos activos ({blocks.length})
-        </h2>
+      {/* ===== Vista por habitación ===== */}
+      <section className={roomView ? "space-y-4" : "space-y-4 sm:hidden"}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-sm font-semibold uppercase text-stone-500">
+            {MONTHS[currentMonth.getMonth()]} {currentMonth.getFullYear()}
+          </h2>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <Link
+              href={`/dashboard/${hotelId}/calendar?view=room&month=${prevMonth}${selectedRoomId ? `&room=${selectedRoomId}` : ""}`}
+              className="rounded-lg border border-stone-300 px-3 py-1.5 transition-colors hover:bg-stone-100"
+            >
+              Anterior
+            </Link>
+            <Link
+              href={`/dashboard/${hotelId}/calendar?view=room${selectedRoomId ? `&room=${selectedRoomId}` : ""}`}
+              className="rounded-lg border border-stone-300 px-3 py-1.5 transition-colors hover:bg-stone-100"
+            >
+              Este mes
+            </Link>
+            <Link
+              href={`/dashboard/${hotelId}/calendar?view=room&month=${nextMonth}${selectedRoomId ? `&room=${selectedRoomId}` : ""}`}
+              className="rounded-lg border border-stone-300 px-3 py-1.5 transition-colors hover:bg-stone-100"
+            >
+              Siguiente
+            </Link>
+          </div>
+        </div>
 
-        {blocks.length === 0 ? (
+        <form method="get" className="flex flex-wrap items-end gap-2">
+          <input type="hidden" name="view" value="room" />
+          <input type="hidden" name="month" value={monthISO(currentMonth)} />
+          <label className="text-xs text-stone-600">
+            Habitación
+            <select
+              name="room"
+              defaultValue={selectedRoomId ?? ""}
+              className="ml-2 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm outline-none focus:border-stone-900"
+            >
+              {rooms.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.code}
+                  {r.room_categories ? ` · ${r.room_categories.name}` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="submit"
+            className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-stone-100"
+          >
+            Ver
+          </button>
+        </form>
+
+        {!selectedRoomId ? (
           <p className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
-            No hay bloqueos en este período.
+            No hay habitaciones activas. Creá una desde{" "}
+            <Link
+              href={`/dashboard/${hotelId}/rooms`}
+              className="text-accent-700 hover:underline"
+            >
+              Habitaciones
+            </Link>
+            .
           </p>
         ) : (
-          <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
-            {blocks.map((block) => (
-              <li
-                key={block.id}
-                className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"
-              >
-                <div>
-                  <p className="font-medium">
-                    {block.room_id == null
-                      ? "Todo el hotel"
-                      : `Habitación ${
-                          rooms.find((r) => r.id === block.room_id)?.code ?? "?"
-                        }`}
-                  </p>
-                  <p className="text-sm text-stone-500">
-                    {block.reason} · {block.check_in} → {block.check_out}
-                  </p>
-                </div>
-                {canEdit && (
-                  <form action={deleteBlock}>
-                    <input type="hidden" name="hotelId" value={hotelId} />
-                    <input type="hidden" name="blockId" value={block.id} />
-                    <button
-                      type="submit"
-                      className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium text-red-700 transition-colors hover:bg-red-50"
+          <>
+            <div className="overflow-hidden rounded-xl border border-stone-200 bg-white">
+              <div className="grid grid-cols-7 border-b border-stone-200 bg-brand-50">
+                {["lun", "mar", "mié", "jue", "vie", "sáb", "dom"].map((d) => (
+                  <div
+                    key={d}
+                    className="px-2 py-2 text-center text-xs font-medium text-stone-500"
+                  >
+                    {d}
+                  </div>
+                ))}
+              </div>
+              <div className="grid grid-cols-7">
+                {monthDays.map((date, idx) => {
+                  const day = toISO(date);
+                  const inMonth = date.getMonth() === currentMonth.getMonth();
+                  const booking = bookingOn(selectedRoomId, day);
+                  const block =
+                    roomBlockOn(selectedRoomId, day) ??
+                    blocks.find(
+                      (b) =>
+                        b.room_id == null &&
+                        day >= b.check_in &&
+                        day < b.check_out,
+                    );
+                  const weekend = date.getDay() === 0 || date.getDay() === 6;
+                  return (
+                    <div
+                      key={`${day}-${idx}`}
+                      className={`min-h-24 border-b border-r border-stone-100 p-1.5 ${
+                        inMonth ? (weekend ? "bg-stone-50" : "bg-white") : "bg-stone-50/50"
+                      }`}
                     >
-                      Eliminar
-                    </button>
-                  </form>
-                )}
-              </li>
-            ))}
-          </ul>
+                      <div
+                        className={`mb-1 inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-medium ${
+                          day === todayIso
+                            ? "bg-brand-700 text-white"
+                            : inMonth
+                              ? "text-stone-700"
+                              : "text-stone-400"
+                        }`}
+                      >
+                        {date.getDate()}
+                      </div>
+                      {booking ? (
+                        bookingSegment(booking, day, idx % 7, 7, true)
+                      ) : block ? (
+                        <div
+                          title={`Bloqueo: ${block.reason}`}
+                          className="flex h-6 items-center overflow-hidden rounded-md px-1 text-[11px] font-medium text-stone-800"
+                          style={BLOCK_PATTERN}
+                        >
+                          <span className="truncate">Bloqueo</span>
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <h3 className="text-sm font-semibold uppercase text-stone-500">
+                Reservas y bloqueos del mes ({selectedRoomBookings.length + selectedRoomBlocks.length})
+              </h3>
+              {selectedRoomBookings.length === 0 && selectedRoomBlocks.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
+                  Sin reservas ni bloqueos este mes.
+                </p>
+              ) : (
+                <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
+                  {selectedRoomBookings.map((b) => (
+                    <li
+                      key={`${b.bookingId ?? b.code ?? "occ"}-${b.checkIn}`}
+                      className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"
+                    >
+                      <div>
+                        <p className="font-medium">
+                          {b.code ? `${b.code} · ${b.guestName ?? "—"}` : "Ocupada"}
+                        </p>
+                        <p className="text-sm text-stone-500">
+                          {b.checkIn} → {b.checkOut} ·{" "}
+                          {STATUS_LABEL[b.status] ?? b.status}
+                        </p>
+                      </div>
+                      {canViewBookings && b.code && (
+                        <Link
+                          href={`/dashboard/${hotelId}/bookings#booking-${b.code}`}
+                          className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium hover:bg-stone-100"
+                        >
+                          Abrir reserva
+                        </Link>
+                      )}
+                    </li>
+                  ))}
+                  {selectedRoomBlocks.map((block) => (
+                    <li
+                      key={block.id}
+                      className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"
+                    >
+                      <div>
+                        <p className="font-medium">
+                          {block.room_id == null ? "Todo el hotel" : "Bloqueo"}
+                        </p>
+                        <p className="text-sm text-stone-500">
+                          {block.reason} · {block.check_in} → {block.check_out}
+                        </p>
+                      </div>
+                      {canEdit && (
+                        <form action={deleteBlock}>
+                          <input type="hidden" name="hotelId" value={hotelId} />
+                          <input type="hidden" name="blockId" value={block.id} />
+                          <button
+                            type="submit"
+                            className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-medium text-red-700 transition-colors hover:bg-red-50"
+                          >
+                            Eliminar
+                          </button>
+                        </form>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </>
         )}
       </section>
     </div>

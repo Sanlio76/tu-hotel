@@ -140,7 +140,7 @@ export default async function BookingsPage({
       ) : (
         <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
           {bookings.map((booking) => (
-            <li key={booking.id} className="px-5 py-4">
+            <li key={booking.id} id={`booking-${booking.code}`} className="scroll-mt-24 px-5 py-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="font-mono text-sm font-medium">{booking.code}</p>

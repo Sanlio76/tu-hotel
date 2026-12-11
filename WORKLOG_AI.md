@@ -3949,6 +3949,38 @@ el teléfono.
   **9 passed**. Desplegado (Version ID `ecfda8b2-…`) y verificado contra producción en ambos
   viewports (el scroll suave tarda >1,5 s en escritorio; con espera real llega).
 
+---
+
+## 2026-12-10 — Paquete 6: calendario con reservas y vista por habitación (8.63)
+
+**Pedido del responsable:** el calendario solo consultaba bloqueos; agregar reservas visibles
+(online y de panel), timeline general y vista mensual por habitación, sin tocar la lógica de reservas
+ni la restricción de solapes. Estilos provisorios (el paquete 4 los unifica).
+
+**Hecho comprobado:**
+
+- **Migración `0057_room_occupancy.sql`** (aplicada a staging): `room_occupancy(hotel, desde, hasta)`
+  SECURITY DEFINER que devuelve solo habitación/fechas/estado a miembros con `rooms.view`.
+  Prueba DB `tests/db/room_occupancy.test.ts` (4 tests): ese rol ve la ocupación **sin** columnas de
+  huésped/código, por RLS no lee `booking_rooms`/`bookings` (0 filas), y un no miembro recibe 42501.
+- **Calendario reescrito** (`calendar/page.tsx`): consulta `booking_rooms` pending/confirmed con join a
+  `bookings` (si hay `bookings.view`: código, huésped, estado; si no, RPC de ocupación y texto
+  "Ocupada"). **General**: filas por habitación agrupadas por categoría, barras continuas
+  check-in→check-out con nombre truncado y tooltip (código, fechas, estado), colores confirmada
+  (brand) / pendiente (rayado ámbar) / en casa (brand oscuro) / bloqueo (stone con patrón) / bloqueo
+  de hotel (columna sombreada), leyenda, sticky en habitación y fechas, hoy y fines de semana
+  resaltados, rango 7/14/30 con Anterior/Hoy/Siguiente y filtro por categoría. Clic en barra → reserva
+  (`/bookings#booking-{code}`, ancla nueva en la lista de Reservas); clic en bloqueo → lista con
+  Eliminar (#bloqueos). **Por habitación**: pestaña `?view=room&room=ID`, selector de habitación,
+  mensual lunes-domingo con franjas por estado y lista de reservas/bloqueos del mes debajo. En celular
+  la vista por defecto (sin `?view`) es la mensual. **Nuevo bloqueo** ahora vive tras un botón
+  desplegable (`<details>`), con el mismo formulario.
+- **Verificado**: `typecheck`, `lint`, **207 unitarias**, DB `room_occupancy` 4/4; E2E nuevo
+  `e2e/calendar.spec.ts` (reserva online por RPC pública + reserva creada desde el panel visibles en
+  timeline y en la lista mensual de su habitación); desplegado (Version ID `8050a2ac-…`) y comprobado
+  contra producción (timeline escritorio, mensual a 390 px y default celular mensual).
+
+
 
 
 
