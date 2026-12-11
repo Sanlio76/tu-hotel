@@ -205,12 +205,25 @@ test.describe("comercio (POS)", () => {
         .getByRole("button", { name: "Confirmar cargo a habitación" })
         .click();
 
-      // Ticket del cargo.
-      await expect(page.getByText(/Cargado a la habitación/)).toBeVisible({
+      // Ticket del cargo: dice la habitación cargada (foto en la venta).
+      const ticket = page.locator("div.font-mono");
+      await expect(ticket).toContainText(
+        `Cargado a la habitación: ${room!.code}`,
+        { timeout: 20000 },
+      );
+      await expect(
+        page.getByText("Comprobante no válido como factura"),
+      ).toBeVisible();
+
+      // Ventas del día: el buscador encuentra el cargo por apellido, para anularlo si hace falta.
+      await page.goto(
+        `/dashboard/${hotelId}/comercio?tab=vender&q=gomez`,
+      );
+      await expect(page.getByText(/coincidencias con «gomez»/)).toBeVisible({
         timeout: 20000,
       });
       await expect(
-        page.getByText("Comprobante no válido como factura"),
+        page.getByText(new RegExp(`Hab\\. ${room!.code}`)),
       ).toBeVisible();
 
       // Recepción: la cuenta muestra el consumo y el saldo ($3.000 + $1.400).

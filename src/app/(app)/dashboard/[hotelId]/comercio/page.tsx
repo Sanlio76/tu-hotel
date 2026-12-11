@@ -45,7 +45,17 @@ type Sale = {
   total_cents: number;
   created_at: string;
   point_id: string;
+  booking_code: string | null;
+  room_code: string | null;
+  guest_last_name: string | null;
 };
+
+function normalizeForSearch(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase();
+}
 
 const METHOD_LABEL: Record<string, string> = {
   cash: "Efectivo",
@@ -68,10 +78,11 @@ export default async function ComercioPage({
   searchParams,
 }: {
   params: Promise<{ hotelId: string }>;
-  searchParams: Promise<{ error?: string; ok?: string; tab?: string }>;
+  searchParams: Promise<{ error?: string; ok?: string; tab?: string; q?: string }>;
 }) {
   const { hotelId } = await params;
-  const { error, ok, tab } = await searchParams;
+  const { error, ok, tab, q } = await searchParams;
+  const salesQuery = (q ?? "").trim();
 
   const hotel = await requirePermission(hotelId, "pos", "view", {
     screen: "comercio",
@@ -132,13 +143,26 @@ export default async function ComercioPage({
   const today = hotelToday(hotel.timezone);
   const { data: salesData } = await supabase
     .from("pos_sales")
-    .select("id, number, status, payment_method, total_cents, created_at, point_id")
+    .select(
+      "id, number, status, payment_method, total_cents, created_at, point_id, booking_code, room_code, guest_last_name",
+    )
     .eq("hotel_id", hotelId)
     .order("created_at", { ascending: false })
-    .limit(200);
+    // Con búsqueda se revisan más ventas del día para encontrar tickets de
+    // hace varias horas; sin búsqueda alcanza la muestra habitual.
+    .limit(salesQuery ? 1000 : 200);
   const todaysSales = ((salesData ?? []) as Sale[]).filter(
     (s) => hotelToday(hotel.timezone, new Date(s.created_at)) === today,
   );
+  const visibleSales = salesQuery
+    ? todaysSales.filter((s) => {
+        const needle = normalizeForSearch(salesQuery);
+        const haystack = normalizeForSearch(
+          `${s.room_code ?? ""} ${s.guest_last_name ?? ""} ${s.booking_code ?? ""}`,
+        );
+        return haystack.includes(needle);
+      })
+    : todaysSales;
 
   const { data: inHouseData } = await supabase
     .from("bookings")
@@ -465,16 +489,57 @@ export default async function ComercioPage({
         <>
       <section className="space-y-3">
         <h2 className="text-base font-semibold text-stone-900">
-          Ventas del día ({todaysSales.length})
+          Ventas del día ({visibleSales.length})
+          {salesQuery && (
+            <span className="ml-2 text-sm font-normal text-stone-500">
+              · coincidencias con «{salesQuery}» sobre {todaysSales.length} de hoy
+            </span>
+          )}
         </h2>
-        {todaysSales.length === 0 ? (
-          <EmptyState
-            title="Sin ventas hoy"
-            description="Todavía no se registró ninguna venta en este punto de venta."
-          />
+
+        {(todaysSales.length > 0 || salesQuery) && (
+          <form method="get" className="flex flex-wrap items-center gap-2">
+            <input type="hidden" name="tab" value="vender" />
+            <label className="sr-only" htmlFor="sales-search-input">
+              Buscar ventas por apellido o habitación
+            </label>
+            <input
+              id="sales-search-input"
+              name="q"
+              defaultValue={salesQuery}
+              placeholder="Buscar por apellido o habitación…"
+              autoComplete="off"
+              className="w-full max-w-xs rounded-lg border border-stone-300 bg-white px-3 py-2 text-base outline-none focus:border-stone-900"
+            />
+            <Button type="submit" variant="secondary" size="sm">
+              Buscar
+            </Button>
+            {salesQuery && (
+              <Link
+                href={`/dashboard/${hotelId}/comercio?tab=vender`}
+                className="text-sm text-brand-800 underline"
+              >
+                Limpiar búsqueda
+              </Link>
+            )}
+          </form>
+        )}
+
+        {visibleSales.length === 0 ? (
+          salesQuery ? (
+            <EmptyState
+              title="Sin coincidencias hoy"
+              description={`Ninguna venta de hoy coincide con «${salesQuery}» por apellido o habitación. El cierre del día sigue calculándose sobre todas las ventas de hoy.`}
+            />
+          ) : (
+            <EmptyState
+              title="Sin ventas hoy"
+              description="Todavía no se registró ninguna venta en este punto de venta."
+            />
+          )
         ) : (
           <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white">
-            {todaysSales.map((s) => (
+            {visibleSales.map((s) => (
               <li
                 key={s.id}
                 className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm"
@@ -492,7 +557,11 @@ export default async function ComercioPage({
                       Pagada · {METHOD_LABEL[s.payment_method ?? ""] ?? s.payment_method}
                     </Badge>
                   ) : (
-                    <Badge tone="info">Cargada a habitación</Badge>
+                    <Badge tone="info">
+                      Cargada a habitación
+                      {s.room_code ? ` · Hab. ${s.room_code}` : ""}
+                      {s.guest_last_name ? ` · ${s.guest_last_name}` : ""}
+                    </Badge>
                   )}
                 </span>
                 <span className="flex items-center gap-3">

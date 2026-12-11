@@ -4497,6 +4497,33 @@ apellido; agregar que en ese caso se exija un adulto, decidible por cada hotel (
   (Version ID `4eb31396-…`) y comprobado en producción (buscador visible, aviso sin coincidencias
   y limpiar funcionando; demo restaurado a sin-configurar).
 
+---
+
+## 2026-12-11 — Ticket con habitación (foto en la venta) y buscador en Ventas del día (8.83)
+
+**Pedido del responsable:** el ticket decía «cargado a la habitación» sin decir cuál (se mezclan) y
+Ventas del día necesita un buscador por apellido o habitación para anular tickets de hace horas.
+
+**Hecho comprobado:**
+
+- **Causa del ticket sin habitación**: el ticket leía la habitación desde la reserva; un usuario
+  solo de Comercio (rol Cafetería, sin `bookings.view`) no puede leer reservas por RLS, así que su
+  ticket salía sin habitación ni código.
+- **Migración `0069_pos_sale_room_snapshot.sql`** (aplicada a staging): `pos_sales` guarda
+  `booking_code`, `room_code` y `guest_last_name` al vender (con backfill desde la reserva en las
+  ventas cargadas existentes) y `create_pos_sale` redefinida para completarlos. Ticket y lista
+  leen la foto de la venta, con respaldo en la reserva si faltara.
+- **Ticket**: muestra «Cargado a la habitación: <habitación>» en negrita y «Titular: <apellido>
+  (<código>)». **Ventas del día**: buscador (`?q=`) por apellido, habitación o código de reserva
+  (normalizado, sin acentos) sobre las ventas de hoy (con búsqueda se revisan hasta 1000), badge
+  «Cargada a habitación · Hab. X · Apellido», conteo de coincidencias y limpieza; el cierre del
+  día se sigue calculando sobre todas las ventas, sin filtrar.
+- **Verificado**: DB `pos_charges.test.ts` 9/9 (nueva aserción de la foto en la venta);
+  typecheck/lint/build; E2E de Comercio ampliado (ticket con la habitación de prueba y búsqueda
+  «gomez» encontrando el cargo); desplegado (Version ID `9abedc8b-…`) y comprobado en producción
+  (buscador presente y aviso sin coincidencias; demo restaurado). Se limpió además el residuo de
+  prueba de una corrida E2E fallida (venta QA huérfana sin habitaciones).
+
 
 
 

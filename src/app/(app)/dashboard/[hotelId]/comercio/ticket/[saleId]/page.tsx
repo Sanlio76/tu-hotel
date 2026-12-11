@@ -35,7 +35,7 @@ export default async function TicketPage({
   const { data: sale } = await supabase
     .from("pos_sales")
     .select(
-      "id, number, status, payment_method, total_cents, created_at, void_reason, booking_id, pos_points(name), pos_sale_items(name, unit_price_cents, quantity)",
+      "id, number, status, payment_method, total_cents, created_at, void_reason, booking_id, booking_code, room_code, guest_last_name, pos_points(name), pos_sale_items(name, unit_price_cents, quantity)",
     )
     .eq("id", saleId)
     .eq("hotel_id", hotelId)
@@ -84,12 +84,24 @@ export default async function TicketPage({
           .pos_points?.name ?? "—")
   ) as string;
   const guest = booking?.guests ?? null;
-  const guestSurname = guest?.full_name
-    ? (guest.full_name.trim().split(/\s+/).pop() ?? guest.full_name)
-    : null;
-  const roomCodes = (booking?.booking_rooms ?? [])
-    .map((l) => l.rooms?.code ?? "?")
-    .join(", ");
+  // La foto guardada en la venta manda: el ticket se lee igual con un usuario
+  // solo de Comercio (sin permiso de Reservas para leer la reserva).
+  const snapshot = sale as unknown as {
+    booking_code?: string | null;
+    room_code?: string | null;
+    guest_last_name?: string | null;
+  };
+  const guestSurname =
+    snapshot.guest_last_name ||
+    (guest?.full_name
+      ? (guest.full_name.trim().split(/\s+/).pop() ?? guest.full_name)
+      : null);
+  const roomCodes =
+    snapshot.room_code ||
+    (booking?.booking_rooms ?? [])
+      .map((l) => l.rooms?.code ?? "?")
+      .join(", ");
+  const bookingCode = snapshot.booking_code || booking?.code || null;
 
   const when = new Intl.DateTimeFormat("es-AR", {
     timeZone: hotel.timezone,
@@ -155,11 +167,16 @@ export default async function TicketPage({
 
         {sale.status === "charged" && (
           <div className="mt-3 space-y-6">
-            <p>
-              Cargado a la habitación {roomCodes}
-              {guestSurname ? ` · ${guestSurname}` : ""}
-              {booking?.code ? ` (${booking.code})` : ""}
-            </p>
+            <div>
+              <p>
+                Cargado a la habitación:{" "}
+                <span className="font-bold">{roomCodes || "—"}</span>
+              </p>
+              <p>
+                Titular: {guestSurname ?? "—"}
+                {bookingCode ? ` (${bookingCode})` : ""}
+              </p>
+            </div>
             <div className="border-t border-stone-400 pt-1 text-center">
               Firma
             </div>

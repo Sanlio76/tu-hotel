@@ -414,6 +414,49 @@ describe("cuenta del huésped + POS (0060)", () => {
     }
   });
 
+  it("la venta cargada guarda foto de habitación, código y apellido (0069)", async () => {
+    const { rows: roomRows } = await client.query<{ id: string }>(
+      `insert into public.rooms (hotel_id, code) values ($1, '101') returning id`,
+      [hotelA],
+    );
+    await client.query(
+      `insert into public.booking_rooms (booking_id, hotel_id, room_id, check_in, check_out, status)
+       values ($1, $2, $3, '2027-05-01', '2027-05-04', 'confirmed')`,
+      [checkedBookingId, hotelA, roomRows[0].id],
+    );
+
+    try {
+      const saleId = await sale(RECEP_A, {
+        items: [{ product_id: cafeId, quantity: 1 }],
+        mode: "charge",
+        bookingId: checkedBookingId,
+        surname: "Gómez",
+      });
+
+      const { rows } = await client.query<{
+        booking_code: string | null;
+        room_code: string | null;
+        guest_last_name: string | null;
+      }>(
+        "select booking_code, room_code, guest_last_name from public.pos_sales where id = $1",
+        [saleId],
+      );
+      expect(rows[0].booking_code).toBe("POS-0001");
+      expect(rows[0].room_code).toBe("101");
+      expect(rows[0].guest_last_name).toBe("Gómez");
+
+      await asUserCommitting(ADMIN_A, (c) =>
+        c.query("select public.void_pos_sale($1::uuid, 'Prueba de foto')", [saleId]),
+      );
+    } finally {
+      await client.query(
+        "delete from public.booking_rooms where booking_id = $1 and room_id = $2",
+        [checkedBookingId, roomRows[0].id],
+      );
+      await client.query("delete from public.rooms where id = $1", [roomRows[0].id]);
+    }
+  });
+
   it("aislamiento: el otro hotel no ve productos ni ventas de este", async () => {
     const { asUser } = await import("./helpers");
     const counts = await asUser(ADMIN_B, async (c) => {
