@@ -180,14 +180,18 @@ test.describe("comercio (POS)", () => {
       await posPage.getByRole("button", { name: /Pantalla completa/ }).click();
       await posPage.close();
 
-      await page.locator("#pos-point-select").selectOption(pointId!);
+      // Punto de venta con SearchSelect: se escribe el nombre y se elige.
+      await page.locator("#pos-point-select").fill("Cafetería E2E");
+      await page.getByRole("button", { name: "Cafetería E2E" }).click();
 
-      // Filtro por categoría: solo quedan los productos de esa categoría.
-      await page.locator("#pos-category-select").selectOption("Café");
+      // Filtro por categoría (SearchSelect): solo quedan los productos de esa categoría.
+      await page.locator("#pos-category-select").fill("Café");
+      await page.getByRole("button", { name: "Café", exact: true }).click();
       await expect(
         page.getByRole("button", { name: "Agregar Medialuna E2E" }),
       ).toBeHidden();
-      await page.locator("#pos-category-select").selectOption("Todas");
+      await page.locator("#pos-category-select").fill("Todas");
+      await page.getByRole("button", { name: "Todas", exact: true }).click();
 
       // Búsqueda de productos por nombre (sin distinguir mayúsculas).
       await page.getByLabel("Buscar producto").fill("medialuna");

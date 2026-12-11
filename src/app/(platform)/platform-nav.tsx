@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
+import { SearchSelect } from "@/components/ui/search-select";
+
 const ITEMS = [
   { href: "/admin", label: "Resumen", exact: true },
   { href: "/admin/hoteles", label: "Hoteles", exact: false },
@@ -42,26 +44,20 @@ export function PlatformNav({
           })}
         </nav>
         <div className="border-t border-stone-200 p-3">
-          <label className="text-xs font-medium text-stone-600" htmlFor="platform-hotel-switch">
-            Entrar al panel de un hotel
-          </label>
-          <select
+          <SearchSelect
             id="platform-hotel-switch"
-            defaultValue=""
-            onChange={(e) => {
-              if (e.target.value) router.push(`/dashboard/${e.target.value}/calendar`);
+            label="Entrar al panel de un hotel"
+            placeholder="Elegí un hotel…"
+            aria-label="Entrar al panel de un hotel"
+            options={hotels.map((h) => ({
+              value: h.id,
+              label: h.name,
+              keywords: h.name,
+            }))}
+            onValueChange={(value) => {
+              if (value) router.push(`/dashboard/${value}/calendar`);
             }}
-            className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-2 py-2 text-sm outline-none focus:border-stone-900"
-          >
-            <option value="" disabled>
-              Elegí un hotel…
-            </option>
-            {hotels.map((h) => (
-              <option key={h.id} value={h.id}>
-                {h.name}
-              </option>
-            ))}
-          </select>
+          />
         </div>
       </aside>
 

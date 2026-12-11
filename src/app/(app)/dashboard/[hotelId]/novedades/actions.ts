@@ -46,6 +46,8 @@ export async function resolveShiftNote(formData: FormData) {
 
   const noteId = String(formData.get("noteId") ?? "");
   const day = String(formData.get("day") ?? "").trim();
+  const from = String(formData.get("from") ?? "").trim();
+  const to = String(formData.get("to") ?? "").trim();
   if (!noteId) fail(hotelId, "Novedad inválida.", day || undefined);
 
   const supabase = await createClient();
@@ -57,5 +59,7 @@ export async function resolveShiftNote(formData: FormData) {
   revalidatePath(`/dashboard/${hotelId}/novedades`);
   const params = new URLSearchParams({ ok: "Novedad resuelta" });
   if (day) params.set("day", day);
+  if (from) params.set("from", from);
+  if (to) params.set("to", to);
   redirect(`/dashboard/${hotelId}/novedades?${params.toString()}`);
 }

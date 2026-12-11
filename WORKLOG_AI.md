@@ -4898,6 +4898,49 @@ lo de emails queda preparado pero apagado hasta Resend (E.62).
   estadía, vencido con página no encontrada, indicadores visibles y reseña registrada al abrir
   WhatsApp; demo restaurado y datos de prueba eliminados.
 
+---
+
+## 2026-12-11 — Paquete 12: búsqueda y filtros en todo el sistema (8.97)
+
+**Pedido del responsable (Paquete 12):** componentes `SearchSelect` y `ListToolbar`, regla en la
+guía, calendario con búsqueda y arrastre, auditoría de los 37 `<select>` y de todos los listados,
+sin cambiar lógica de negocio ni acciones.
+
+**Hecho comprobado:**
+
+- **Componentes** (`src/components/ui/`): `SearchSelect` accesible (combobox/listbox, flechas/
+  Enter/Escape, filtro sin acentos por etiqueta+descripción+palabras clave, badge, «Ninguno»,
+  input oculto con el valor para formularios existentes; local hasta ~1000 opciones mostrando
+  50, o remoto con debounce de 250 ms y mínimo 2 caracteres) y `ListToolbar` (texto con debounce,
+  filtros secundarios, contador, limpiar y paginación; estado en la URL
+  `?q=&status=&category=&from=&to=&page=`, pensado para consultas de servidor). Helper
+  `src/lib/pagination.ts` (rango + `sanitizeIlike`).
+- **Calendario**: clic en celda libre y arrastre multi-día precargan la reserva nueva (con
+  `preventDefault` del drag nativo del enlace, que cortaba la selección); buscador de filas en la
+  grilla general (código/categoría/huésped) y casilla «Solo disponibles en este rango» en el
+  servidor; la vista por habitación usa `SearchSelect`. El arrastre del borde de una reserva
+  sigue diferido (E.95: no hay RPC de modificación de fechas).
+- **Auditoría de selects** (tabla en D-150): migrados a `SearchSelect` los de habitaciones,
+  huéspedes (fusión), categorías y puntos de venta (Comercio y venta, controlados), y hoteles
+  (Auditoría global y switch de plataforma). Quedan como `<select>` simple los de opciones fijas
+  y cortas (origen/estado de reserva, idioma, documento, método de pago/seña, prioridades,
+  ancho de ticket, modo de seña, controles del editor y widgets públicos, selector de hotel del
+  propio usuario en el encabezado) —porque no crecen o por espacio del chrome—.
+- **Listados con `ListToolbar` + paginación de servidor**: Reservas (q + estado), Huéspedes (q),
+  Habitaciones (q), Mantenimiento (q + estado), Limpieza (q + estado de limpieza), Ventas del día
+  (q por apellido/habitación, migrado al componente) y Productos (q), Novedades (q + rango de
+  fechas, pendientes primero), Auditoría global (q + hotel con `SearchSelect` + actor/acción/
+  desde, con debounce en textos) y Hoteles (q + estado) y Usuarios (q) del admin global. La
+  reserva nueva suma buscador de habitaciones por código/categoría sobre la lista con tilde.
+- **Verificado**: typecheck + lint + build; unitarias **227** (filtro de `SearchSelect` sin
+  acentos por etiqueta y palabras clave, valor oculto en el componente, paginación) y DB sin
+  cambios; E2E de Calendario (con 80 habitaciones de prueba: la «47» se encuentra en el
+  calendario y en la reserva nueva; clic y arrastre precargan), Recepción (Ctrl+K, filtros de
+  Reservas que persisten al recargar, novedades), Huéspedes (sugerencia recurrente) y Comercio
+  (punto/categoría buscables en la venta); desplegado (Version ID `ff0727d2-…`) y comprobado en
+  producción (Ctrl+K con resultados, filtros persistentes, selector de habitación del calendario
+  y Novedades con toolbar). Guía de diseño actualizada con la regla obligatoria.
+
 
 
 

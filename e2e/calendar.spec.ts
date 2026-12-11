@@ -157,7 +157,7 @@ test.describe("calendario", () => {
       .single();
     const { data: room } = await admin
       .from("rooms")
-      .select("id, code")
+      .select("id, code, category_id")
       .eq("hotel_id", hotel!.id)
       .eq("status", "active")
       .order("sort_order")
@@ -169,6 +169,26 @@ test.describe("calendario", () => {
     const start = plusDays(today, 90);
     const dayA = plusDays(today, 92);
     const dayB = plusDays(today, 94);
+
+    // 80 habitaciones de prueba (T01..T80) para buscar la "47" entre muchas.
+    const testCodes = Array.from({ length: 80 }, (_, i) =>
+      `T${String(i + 1).padStart(2, "0")}`,
+    );
+    await admin.from("rooms").delete().in("code", testCodes);
+    await admin.from("rooms").insert(
+      testCodes.map((code, i) => ({
+        hotel_id: hotel!.id,
+        category_id: room!.category_id,
+        code,
+        sort_order: 900 + i,
+      })),
+    );
+    const { data: room47 } = await admin
+      .from("rooms")
+      .select("id")
+      .eq("hotel_id", hotel!.id)
+      .eq("code", "T47")
+      .single();
 
     await login(page, DEMO.owner.email, DEMO.owner.password);
     await page.goto(`/dashboard/${hotel!.id}/calendar?start=${start}&days=14`);
@@ -210,5 +230,22 @@ test.describe("calendario", () => {
     });
     await expect(page.locator('input[name="checkIn"]')).toHaveValue(dayA);
     await expect(page.locator('input[name="checkOut"]')).toHaveValue(plusDays(today, 95));
+
+    // Vista por habitación: SearchSelect encuentra la "47" escribiendo "47".
+    await page.goto(`/dashboard/${hotel!.id}/calendar?view=room&month=${start.slice(0, 7)}`);
+    const roomSearch = page.getByLabel("Buscar habitación del calendario");
+    await expect(roomSearch).toBeVisible();
+    await roomSearch.fill("47");
+    await page.getByRole("button", { name: /T47/ }).click();
+    await page.getByRole("button", { name: "Ver", exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`room=${room47!.id}`));
+
+    // Nueva reserva: el buscador de habitaciones encuentra la "47" y oculta las demás.
+    await page.goto(`/dashboard/${hotel!.id}/bookings/new`);
+    await page.getByLabel("Buscar habitación").fill("47");
+    await expect(page.locator("li", { hasText: "T47" })).toBeVisible();
+    await expect(page.locator("li", { hasText: "Habitación 101" })).toBeHidden();
+
+    await admin.from("rooms").delete().in("code", testCodes);
   });
 });

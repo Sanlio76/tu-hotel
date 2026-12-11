@@ -5,6 +5,7 @@ import { hotelToday } from "@/lib/hotel-today";
 import { can } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { Tabs } from "@/components/ui/tabs";
+import { SearchSelect } from "@/components/ui/search-select";
 
 import { createBlock, deleteBlock } from "./actions";
 import { CalendarDragProvider, FreeCellLink } from "./free-cell";
@@ -36,6 +37,14 @@ function parseISO(s: string): Date {
 
 function isISODate(s: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(s);
+}
+
+function normalizeForSearch(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .trim();
 }
 
 function monthStart(month: string | undefined, today: Date): Date {
@@ -118,10 +127,12 @@ export default async function CalendarPage({
     view?: string;
     room?: string;
     month?: string;
+    roomq?: string;
+    available?: string;
   }>;
 }) {
   const { hotelId } = await params;
-  const { error, ok, start, days, category, view, room, month } =
+  const { error, ok, start, days, category, view, room, month, roomq, available } =
     await searchParams;
 
   const hotel = await requirePermission(hotelId, "rooms", "view", {
@@ -277,6 +288,38 @@ export default async function CalendarPage({
       (b) => b.roomId === roomId && day >= b.checkIn && day < b.checkOut,
     );
 
+  // Filtros de la grilla general: texto (código/categoría/huésped) y solo disponibles.
+  const guestNamesByRoom = new Map<string, string>();
+  for (const b of bookings) {
+    if (!b.guestName) continue;
+    const prev = guestNamesByRoom.get(b.roomId);
+    guestNamesByRoom.set(b.roomId, prev ? `${prev} ${b.guestName}` : b.guestName);
+  }
+  const roomQuery = normalizeForSearch(roomq ?? "");
+  const displayRooms = visibleRooms.filter((r) => {
+    if (roomQuery) {
+      const haystack = normalizeForSearch(
+        `${r.code} ${r.room_categories?.name ?? ""} ${guestNamesByRoom.get(r.id) ?? ""}`,
+      );
+      if (!haystack.includes(roomQuery)) return false;
+    }
+    if (available === "1") {
+      const startIso = toISO(visibleStart);
+      const endIso = toISO(visibleEnd);
+      const hasBooking = bookings.some(
+        (b) => b.roomId === r.id && b.checkIn < endIso && b.checkOut > startIso,
+      );
+      const hasBlock = blocks.some(
+        (b) =>
+          (b.room_id === r.id || b.room_id === null) &&
+          b.check_in < endIso &&
+          b.check_out > startIso,
+      );
+      if (hasBooking || hasBlock) return false;
+    }
+    return true;
+  });
+
   function bookingTitle(b: CalBooking): string {
     const who = b.code ? `${b.code} · ${b.guestName ?? "—"}` : "Ocupada";
     return `${who} · ${b.checkIn} → ${b.checkOut} · ${STATUS_LABEL[b.status] ?? b.status}`;
@@ -419,18 +462,19 @@ export default async function CalendarPage({
             className="mt-4 grid gap-3 sm:grid-cols-5"
           >
             <input type="hidden" name="hotelId" value={hotelId} />
-            <select
+            <SearchSelect
               name="roomId"
-              defaultValue=""
-              className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-900"
-            >
-              <option value="">Todo el hotel</option>
-              {rooms.map((room) => (
-                <option key={room.id} value={room.id}>
-                  Habitación {room.code}
-                </option>
-              ))}
-            </select>
+              placeholder="Todo el hotel"
+              emptyLabel="Todo el hotel"
+              allowEmpty
+              aria-label="Habitación del bloqueo"
+              options={rooms.map((room) => ({
+                value: room.id,
+                label: `Habitación ${room.code}`,
+                description: room.room_categories?.name ?? undefined,
+                keywords: `${room.code} ${room.room_categories?.name ?? ""}`,
+              }))}
+            />
             <input
               name="reason"
               placeholder="Motivo (ej. mantenimiento)"
@@ -524,6 +568,25 @@ export default async function CalendarPage({
                 ))}
               </select>
             </label>
+            <label className="text-xs text-stone-600">
+              Habitación
+              <input
+                name="roomq"
+                defaultValue={roomq ?? ""}
+                placeholder="Código, categoría o huésped…"
+                className="ml-2 w-48 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm outline-none focus:border-stone-900"
+              />
+            </label>
+            <label className="flex items-center gap-2 text-xs text-stone-600">
+              <input
+                type="checkbox"
+                name="available"
+                value="1"
+                defaultChecked={available === "1"}
+                className="accent-stone-900"
+              />
+              Solo disponibles en este rango
+            </label>
             <button
               type="submit"
               className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-stone-100"
@@ -556,9 +619,11 @@ export default async function CalendarPage({
           </p>
         </div>
 
-        {visibleRooms.length === 0 ? (
+        {displayRooms.length === 0 ? (
           <p className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
-            No hay habitaciones activas. Creá una desde{" "}
+            {roomq || available === "1"
+              ? "Ninguna habitación coincide con el filtro en este rango."
+              : "No hay habitaciones activas. Creá una desde "}
             <Link
               href={`/dashboard/${hotelId}/rooms`}
               className="text-accent-700 hover:underline"
@@ -597,10 +662,10 @@ export default async function CalendarPage({
                 </tr>
               </thead>
               <tbody>
-                {visibleRooms.map((room, roomIndex) => {
+                {displayRooms.map((room, roomIndex) => {
                   const showCategoryHeader =
                     roomIndex === 0 ||
-                    visibleRooms[roomIndex - 1].category_id !== room.category_id;
+                    displayRooms[roomIndex - 1].category_id !== room.category_id;
                   return [
                     showCategoryHeader && room.room_categories ? (
                       <tr key={`cat-${room.category_id}`}>
@@ -739,21 +804,21 @@ export default async function CalendarPage({
         <form method="get" className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="view" value="room" />
           <input type="hidden" name="month" value={monthISO(currentMonth)} />
-          <label className="text-xs text-stone-600">
-            Habitación
-            <select
+          <div className="min-w-56 flex-1 sm:max-w-xs">
+            <SearchSelect
               name="room"
+              label="Habitación"
+              aria-label="Buscar habitación del calendario"
+              placeholder="Escribí el código (ej. 47)…"
               defaultValue={selectedRoomId ?? ""}
-              className="ml-2 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm outline-none focus:border-stone-900"
-            >
-              {rooms.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.code}
-                  {r.room_categories ? ` · ${r.room_categories.name}` : ""}
-                </option>
-              ))}
-            </select>
-          </label>
+              options={rooms.map((r) => ({
+                value: r.id,
+                label: r.code,
+                description: r.room_categories?.name ?? undefined,
+                keywords: `${r.code} ${r.room_categories?.name ?? ""} habitación`,
+              }))}
+            />
+          </div>
           <button
             type="submit"
             className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-stone-100"

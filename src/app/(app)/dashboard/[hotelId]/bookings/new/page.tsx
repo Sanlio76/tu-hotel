@@ -8,6 +8,7 @@ import { DuplicateGuestDialog } from "@/components/duplicate-guest-dialog";
 
 import { createBooking } from "../actions";
 import { GuestFields } from "./guest-fields";
+import { RoomCheckboxList } from "./room-list";
 
 
 type RoomRow = { id: string; code: string; room_categories: { name: string } | null };
@@ -265,35 +266,14 @@ export default async function NewBookingPage({
               .
             </p>
           ) : (
-            <ul className="space-y-2">
-              {rooms.map((room) => (
-                <li
-                  key={room.id}
-                  className="flex items-center gap-3 rounded-lg border border-stone-200 px-3 py-2"
-                >
-                  <input
-                    type="checkbox"
-                    name="roomId"
-                    id={`room-${room.id}`}
-                    value={room.id}
-                    defaultChecked={
-                      selectedRoomIds.includes(room.id) || room.id === roomIdParam
-                    }
-                    className="h-4 w-4"
-                  />
-                  <label
-                    htmlFor={`room-${room.id}`}
-                    className="flex-1 text-sm"
-                  >
-                    <span className="font-medium">Habitación {room.code}</span>
-                    <span className="text-stone-500">
-                      {" "}
-                      · {room.room_categories?.name ?? "Sin categoría"}
-                    </span>
-                  </label>
-                </li>
-              ))}
-            </ul>
+            <RoomCheckboxList
+              rooms={rooms.map((room) => ({
+                id: room.id,
+                code: room.code,
+                categoryName: room.room_categories?.name ?? "Sin categoría",
+              }))}
+              selectedIds={selectedRoomIds}
+            />
           )}
 
           <button

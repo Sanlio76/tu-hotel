@@ -7,6 +7,8 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { ListToolbar } from "@/components/ui/list-toolbar";
+import { parsePagination, sanitizeIlike, totalPagesFor } from "@/lib/pagination";
 
 import { setCleanStatus } from "./actions";
 
@@ -25,21 +27,46 @@ export default async function HousekeepingPage({
   searchParams,
 }: {
   params: Promise<{ hotelId: string }>;
-  searchParams: Promise<{ error?: string; ok?: string }>;
+  searchParams: Promise<{
+    error?: string;
+    ok?: string;
+    q?: string;
+    status?: string;
+    page?: string;
+  }>;
 }) {
   const { hotelId } = await params;
-  const { error, ok } = await searchParams;
+  const hkParams = await searchParams;
+  const { error, ok } = hkParams;
+  const pagination = parsePagination(hkParams, 25);
+  const statusFilter =
+    hkParams.status === "clean" || hkParams.status === "dirty" ? hkParams.status : "";
 
   const hotel = await requirePermission(hotelId, "housekeeping", "view");
   const canOperate = can(hotel.permissions, "housekeeping", "operate");
 
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("rooms")
-    .select("id, code, floor, status, clean_status")
-    .eq("hotel_id", hotelId)
-    .eq("status", "active")
-    .order("code", { ascending: true });
+  const safeQ = sanitizeIlike(hkParams.q ?? "");
+  const applyRoomFilter = <T extends object>(query: T): T => {
+    let next = query as unknown as {
+      eq: (c: string, v: string) => typeof next;
+      ilike: (c: string, v: string) => typeof next;
+    };
+    next = next.eq("hotel_id", hotelId).eq("status", "active");
+    if (statusFilter) next = next.eq("clean_status", statusFilter);
+    if (safeQ) next = next.ilike("code", `%${safeQ}%`);
+    return next as T;
+  };
+  const { count: totalRooms } = await applyRoomFilter(
+    supabase.from("rooms").select("id", { count: "exact", head: true }),
+  );
+  const total = totalRooms ?? 0;
+
+  const { data } = await applyRoomFilter(
+    supabase.from("rooms").select("id, code, floor, status, clean_status"),
+  )
+    .order("code", { ascending: true })
+    .range(pagination.from, pagination.to - 1);
 
   const rooms = (data ?? []) as unknown as Omit<RoomRow, "occupancy">[];
 
@@ -70,6 +97,27 @@ export default async function HousekeepingPage({
 
       {error && <Alert tone="error">{error}</Alert>}
       {ok && <Alert tone="ok">{ok}</Alert>}
+
+      <ListToolbar
+        params={hkParams}
+        total={total}
+        page={pagination.page}
+        totalPages={totalPagesFor(total, pagination.pageSize)}
+        searchPlaceholder="Buscar por código de habitación…"
+      >
+        <label className="text-sm text-stone-600">
+          <span className="sr-only">Estado de limpieza</span>
+          <select
+            name="status"
+            defaultValue={statusFilter}
+            className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-base outline-none focus:border-stone-900 sm:text-sm"
+          >
+            <option value="">Todas</option>
+            <option value="clean">Limpias</option>
+            <option value="dirty">Por limpiar</option>
+          </select>
+        </label>
+      </ListToolbar>
 
       {withOccupancy.length === 0 ? (
         <EmptyState

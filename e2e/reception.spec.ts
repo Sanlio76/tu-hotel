@@ -168,6 +168,19 @@ test.describe("recepción: llegadas", () => {
         page.getByText("Código para cargos a la habitación"),
       ).toBeVisible();
 
+      // Filtros de Reservas: persisten en la URL al recargar.
+      await page.goto(
+        `/dashboard/${hotelId}/bookings?status=checked_in&q=${code1}`,
+      );
+      await expect(page.locator("li", { hasText: code1 }).first()).toBeVisible({
+        timeout: 30000,
+      });
+      await page.reload();
+      await expect(page.locator("li", { hasText: code1 }).first()).toBeVisible({
+        timeout: 30000,
+      });
+      await expect(page.locator('select[name="status"]')).toHaveValue("checked_in");
+
       // Buscador global (Ctrl+K) desde el panel de escritorio: encuentra la reserva por código.
       await page.goto(`/dashboard/${hotelId}/reception`);
       await page.keyboard.press("Control+k");

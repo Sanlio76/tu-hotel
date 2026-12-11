@@ -19,6 +19,8 @@ al panel.
 | `DataTable` | Tabla en escritorio y tarjetas apiladas en celular desde las mismas columnas. |
 | `Alert` | Mensajes `ok`/`error`/`warning`/`info` (reemplaza los `<p>` armados a mano). |
 | `StatCard` | Número grande + etiqueta (Recepción, Reportes). |
+| `SearchSelect` | Combobox buscable accesible (filtra sin acentos, teclado, input oculto con el valor para formularios); modo local (hasta ~1000 opciones, máx. 50 visibles) o remoto (servidor, debounce 250 ms, mínimo 2 caracteres). |
+| `ListToolbar` | Barra de listados: búsqueda + filtros + contador + limpiar + paginación; estado en la URL (`?q=&status=&category=&from=&to=&page=`). |
 
 ## Espaciado y formularios
 
@@ -40,6 +42,24 @@ Siempre legibles en español (`src/lib/date-format.ts`), nunca ISO:
 - `amber-*` queda solo con función semántica (avisos y estados de advertencia).
 - Nombre de plataforma en la interfaz: **tuhotel**. Los datos del hotel
   ("La Giraldilla" y su sitio público) no se renombran.
+
+## Búsqueda, filtros y paginación (obligatorio en pantallas nuevas)
+
+- **Desplegable con más de 10 opciones posibles → `SearchSelect`**. Nunca un
+  `<select>` nativo para datos que crecen (habitaciones, huéspedes, reservas,
+  productos, categorías, usuarios, hoteles, puntos de venta). El componente
+  filtra por etiqueta y palabras clave (código + nombre + categoría, sin
+  acentos), soporta línea secundaria y `Badge`, opción «Ninguno» cuando el
+  campo no es obligatorio, y viaja como `<input type="hidden">` para que las
+  server actions actuales no cambien. Listas grandes (huéspedes) van en **modo
+  remoto** contra el servidor.
+- **Lista que puede superar 20 filas → `ListToolbar` + paginación en el
+  servidor** (búsqueda/filtros en la consulta, nunca filtrar todo en el
+  navegador). El estado vive en la URL para persistir al recargar y compartir
+  enlaces.
+- `<select>` simple solo para opciones **fijas y cortas**: idioma, estado,
+  medio de pago, tipo de documento, prioridad, método de cobro/seña, ancho de
+  ticket, tipografías y demás controles del editor con entre 2 y 10 opciones.
 
 ## Plataforma
 

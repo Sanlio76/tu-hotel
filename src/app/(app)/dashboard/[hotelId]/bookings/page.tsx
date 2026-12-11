@@ -10,6 +10,8 @@ import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { ListToolbar } from "@/components/ui/list-toolbar";
+import { parsePagination, sanitizeIlike, totalPagesFor } from "@/lib/pagination";
 
 import {
   cancelBooking,
@@ -90,10 +92,23 @@ export default async function BookingsPage({
   searchParams,
 }: {
   params: Promise<{ hotelId: string }>;
-  searchParams: Promise<{ error?: string; ok?: string }>;
+  searchParams: Promise<{
+    error?: string;
+    ok?: string;
+    q?: string;
+    status?: string;
+    page?: string;
+  }>;
 }) {
   const { hotelId } = await params;
-  const { error, ok } = await searchParams;
+  const bookingsParams = await searchParams;
+  const { error, ok } = bookingsParams;
+  const q = (bookingsParams.q ?? "").trim();
+  const statusFilter =
+    bookingsParams.status && bookingsParams.status in STATUS_LABEL
+      ? bookingsParams.status
+      : "";
+  const pagination = parsePagination(bookingsParams, 25);
 
   const hotel = await requirePermission(hotelId, "bookings", "view");
   const canCreate = can(hotel.permissions, "bookings", "create");
@@ -107,14 +122,54 @@ export default async function BookingsPage({
   // (respaldo bajo demanda; pg_cron lo automatiza cuando esté habilitado).
   await supabase.rpc("expire_pending_bookings_for_hotel", { p_hotel_id: hotelId });
 
-  const { data } = await supabase
-    .from("bookings")
-    // Sin `*`: charge_pin_hash no es legible para authenticated (0072).
-    .select(
-      "id, guest_id, code, check_in, check_out, origin, status, total_cents, invoice_number, review_requested_at, guests(full_name, phone, do_not_contact), booking_rooms(room_id, rooms(code)), payments(amount_cents), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at)",
-    )
-    .eq("hotel_id", hotelId)
-    .order("created_at", { ascending: false });
+  // Filtros del servidor: texto (código o huésped) y estado, con paginación.
+  let guestIdsForQuery: string[] = [];
+  if (q) {
+    const safe = sanitizeIlike(q);
+    const { data: guestHits } = await supabase
+      .from("guests")
+      .select("id")
+      .eq("hotel_id", hotelId)
+      .or(
+        `full_name.ilike.%${safe}%,email.ilike.%${safe}%,phone.ilike.%${safe}%`,
+      )
+      .limit(50);
+    guestIdsForQuery = ((guestHits ?? []) as Array<{ id: string }>).map((g) => g.id);
+  }
+
+  const applyBookingFilters = <T extends object>(query: T): T => {
+    let next = query as unknown as {
+      eq: (c: string, v: string) => typeof next;
+      or: (f: string) => typeof next;
+    };
+    next = next.eq("hotel_id", hotelId);
+    if (statusFilter) next = next.eq("status", statusFilter);
+    if (q) {
+      const safe = sanitizeIlike(q);
+      next = next.or(
+        guestIdsForQuery.length > 0
+          ? `code.ilike.%${safe}%,guest_id.in.(${guestIdsForQuery.join(",")})`
+          : `code.ilike.%${safe}%`,
+      );
+    }
+    return next as T;
+  };
+
+  const { count: totalBookings } = await applyBookingFilters(
+    supabase.from("bookings").select("id", { count: "exact", head: true }),
+  );
+  const total = totalBookings ?? 0;
+
+  const { data } = await applyBookingFilters(
+    supabase
+      .from("bookings")
+      // Sin `*`: charge_pin_hash no es legible para authenticated (0072).
+      .select(
+        "id, guest_id, code, check_in, check_out, origin, status, total_cents, invoice_number, review_requested_at, guests(full_name, phone, do_not_contact), booking_rooms(room_id, rooms(code)), payments(amount_cents), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at)",
+      ),
+  )
+    .order("created_at", { ascending: false })
+    .range(pagination.from, pagination.to - 1);
 
   const bookings = (data ?? []) as unknown as BookingRow[];
 
@@ -178,10 +233,38 @@ export default async function BookingsPage({
       {error && <Alert tone="error">{error}</Alert>}
       {ok && <Alert tone="ok">{ok}</Alert>}
 
+      <ListToolbar
+        params={bookingsParams}
+        total={total}
+        page={pagination.page}
+        totalPages={totalPagesFor(total, pagination.pageSize)}
+        searchPlaceholder="Buscar por código o huésped…"
+      >
+        <label className="text-sm text-stone-600">
+          <span className="sr-only">Estado</span>
+          <select
+            name="status"
+            defaultValue={statusFilter}
+            className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-900"
+          >
+            <option value="">Todos los estados</option>
+            {Object.entries(STATUS_LABEL).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </ListToolbar>
+
       {bookings.length === 0 ? (
         <EmptyState
-          title="Todavía no hay reservas"
-          description="Creá la primera desde el botón de arriba."
+          title={q || statusFilter ? "Sin resultados con esos filtros" : "Todavía no hay reservas"}
+          description={
+            q || statusFilter
+              ? "Probá con otro texto o limpiá los filtros."
+              : "Creá la primera desde el botón de arriba."
+          }
           action={
             canCreate ? (
               <Button href={`/dashboard/${hotelId}/bookings/new`} size="sm">

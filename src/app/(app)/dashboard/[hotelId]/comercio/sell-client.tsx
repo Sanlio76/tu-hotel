@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 
+import { SearchSelect } from "@/components/ui/search-select";
+
 import { createSale } from "./actions";
 
 type Point = { id: string; name: string };
@@ -192,37 +194,25 @@ export function SellPanel({
     <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
       <div className="space-y-4">
         <div className="grid max-w-3xl gap-3 sm:grid-cols-3">
-        <label className="flex flex-col gap-1 text-sm font-medium text-stone-700">
-          Punto de venta
-          <select
-            id="pos-point-select"
-            value={pointId}
-            onChange={(e) => setPointId(e.target.value)}
-            className="rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-base outline-none focus:border-stone-900"
-          >
-            {points.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-sm font-medium text-stone-700">
-          Categoría
-          <select
-            id="pos-category-select"
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-base outline-none focus:border-stone-900"
-          >
-            <option value="Todas">Todas</option>
-            {categories.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SearchSelect
+          id="pos-point-select"
+          label="Punto de venta"
+          aria-label="Punto de venta"
+          value={pointId}
+          onValueChange={setPointId}
+          options={points.map((p) => ({ value: p.id, label: p.name, keywords: p.name }))}
+        />
+        <SearchSelect
+          id="pos-category-select"
+          label="Categoría"
+          aria-label="Categoría"
+          value={categoryFilter}
+          onValueChange={setCategoryFilter}
+          options={[
+            { value: "Todas", label: "Todas" },
+            ...categories.map((c) => ({ value: c, label: c, keywords: c })),
+          ]}
+        />
         <label className="flex flex-col gap-1 text-sm font-medium text-stone-700">
           Buscar producto
           <input

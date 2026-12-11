@@ -12,7 +12,10 @@ import { DataTable } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, inputClass } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
+import { SearchSelect } from "@/components/ui/search-select";
 import { Tabs } from "@/components/ui/tabs";
+import { ListToolbar } from "@/components/ui/list-toolbar";
+import { parsePagination, sanitizeIlike, totalPagesFor } from "@/lib/pagination";
 
 import { CierreDia } from "./cierre-client";
 
@@ -78,10 +81,19 @@ export default async function ComercioPage({
   searchParams,
 }: {
   params: Promise<{ hotelId: string }>;
-  searchParams: Promise<{ error?: string; ok?: string; tab?: string; q?: string }>;
+  searchParams: Promise<{
+    error?: string;
+    ok?: string;
+    tab?: string;
+    q?: string;
+    page?: string;
+  }>;
 }) {
   const { hotelId } = await params;
-  const { error, ok, tab, q } = await searchParams;
+  const comercioParams = await searchParams;
+  const { error, ok, tab, q } = comercioParams;
+  const salesPagination = parsePagination(comercioParams, 25);
+  const productsPagination = parsePagination(comercioParams, 25);
   const salesQuery = (q ?? "").trim();
 
   const hotel = await requirePermission(hotelId, "pos", "view", {
@@ -113,14 +125,41 @@ export default async function ComercioPage({
     .order("name", { ascending: true });
   const points = (pointsData ?? []) as Point[];
 
-  const { data: productsData } = await supabase
-    .from("pos_products")
-    .select("id, point_id, category, name, price_cents, active, sort_order")
-    .eq("hotel_id", hotelId)
+  const safeProductQ = sanitizeIlike(q ?? "");
+  const applyProductFilter = <T extends object>(query: T): T => {
+    let next = query as unknown as {
+      eq: (c: string, v: string) => typeof next;
+      or: (f: string) => typeof next;
+    };
+    next = next.eq("hotel_id", hotelId);
+    if (safeProductQ) {
+      next = next.or(
+        `name.ilike.%${safeProductQ}%,category.ilike.%${safeProductQ}%`,
+      );
+    }
+    return next as T;
+  };
+  const { count: productTotalCount } = await applyProductFilter(
+    supabase.from("pos_products").select("id", { count: "exact", head: true }),
+  );
+  const productTotal = productTotalCount ?? 0;
+
+  const { data: productsData } = await applyProductFilter(
+    supabase
+      .from("pos_products")
+      .select("id, point_id, category, name, price_cents, active, sort_order"),
+  )
     .order("category", { ascending: true })
     .order("sort_order", { ascending: true })
-    .order("name", { ascending: true });
+    .order("name", { ascending: true })
+    .range(productsPagination.from, productsPagination.to - 1);
   const products = (productsData ?? []) as Product[];
+
+  const { data: legacyCategoryData } = await supabase
+    .from("pos_products")
+    .select("category")
+    .eq("hotel_id", hotelId)
+    .limit(1000);
 
   const { data: categoriesData } = await supabase
     .from("pos_categories")
@@ -134,7 +173,11 @@ export default async function ComercioPage({
     sort_order: number;
   }>;
   const legacyCategories = Array.from(
-    new Set(products.map((p) => p.category)),
+    new Set(
+      ((legacyCategoryData ?? []) as Array<{ category: string }>).map(
+        (p) => p.category,
+      ),
+    ),
   )
     .filter((c) => !categoryRows.some((cr) => cr.name === c))
     .sort((a, b) => a.localeCompare(b));
@@ -166,6 +209,10 @@ export default async function ComercioPage({
         return haystack.includes(needle);
       })
     : todaysSales;
+  const pagedSales = visibleSales.slice(
+    salesPagination.from,
+    salesPagination.to,
+  );
 
   const { data: inHouseData } = await supabase
     .from("bookings")
@@ -325,13 +372,17 @@ export default async function ComercioPage({
                     }
                   >
                     {allCategoryNames.length > 0 ? (
-                      <select name="category" required defaultValue={allCategoryNames[0]} className={inputClass}>
-                        {allCategoryNames.map((c) => (
-                          <option key={c} value={c}>
-                            {c}
-                          </option>
-                        ))}
-                      </select>
+                      <SearchSelect
+                        name="category"
+                        required
+                        defaultValue={allCategoryNames[0]}
+                        aria-label="Categoría del producto"
+                        options={allCategoryNames.map((c) => ({
+                          value: c,
+                          label: c,
+                          keywords: c,
+                        }))}
+                      />
                     ) : (
                       <input name="category" placeholder="Café" className={inputClass} />
                     )}
@@ -342,14 +393,18 @@ export default async function ComercioPage({
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <Field label="Punto de venta (vacío = todos)">
-                    <select name="pointId" defaultValue="" className={inputClass}>
-                      <option value="">Todos los puntos</option>
-                      {points.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                    </select>
+                    <SearchSelect
+                      name="pointId"
+                      allowEmpty
+                      emptyLabel="Todos los puntos"
+                      placeholder="Todos los puntos"
+                      aria-label="Punto de venta del producto"
+                      options={points.map((p) => ({
+                        value: p.id,
+                        label: p.name,
+                        keywords: p.name,
+                      }))}
+                    />
                   </Field>
                   <Field
                     label="Orden"
@@ -429,10 +484,22 @@ export default async function ComercioPage({
             </ul>
           )}
 
+          <ListToolbar
+            params={comercioParams}
+            total={productTotal}
+            page={productsPagination.page}
+            totalPages={totalPagesFor(productTotal, productsPagination.pageSize)}
+            searchPlaceholder="Buscar producto por nombre o categoría…"
+          />
+
           {products.length === 0 ? (
             <EmptyState
-              title="Todavía no hay productos"
-              description="Creá el primero con el formulario de arriba."
+              title={q ? "Sin coincidencias" : "Todavía no hay productos"}
+              description={
+                q
+                  ? "Probá con otro texto o limpiá la búsqueda."
+                  : "Creá el primero con el formulario de arriba."
+              }
             />
           ) : (
             <DataTable
@@ -526,31 +593,13 @@ export default async function ComercioPage({
         </h2>
 
         {(todaysSales.length > 0 || salesQuery) && (
-          <form method="get" className="flex flex-wrap items-center gap-2">
-            <input type="hidden" name="tab" value="vender" />
-            <label className="sr-only" htmlFor="sales-search-input">
-              Buscar ventas por apellido o habitación
-            </label>
-            <input
-              id="sales-search-input"
-              name="q"
-              defaultValue={salesQuery}
-              placeholder="Buscar por apellido o habitación…"
-              autoComplete="off"
-              className="w-full max-w-xs rounded-lg border border-stone-300 bg-white px-3 py-2 text-base outline-none focus:border-stone-900"
-            />
-            <Button type="submit" variant="secondary" size="sm">
-              Buscar
-            </Button>
-            {salesQuery && (
-              <Link
-                href={`/dashboard/${hotelId}/comercio?tab=vender`}
-                className="text-sm text-brand-800 underline"
-              >
-                Limpiar búsqueda
-              </Link>
-            )}
-          </form>
+          <ListToolbar
+            params={comercioParams}
+            total={visibleSales.length}
+            page={salesPagination.page}
+            totalPages={totalPagesFor(visibleSales.length, salesPagination.pageSize)}
+            searchPlaceholder="Buscar por apellido o habitación…"
+          />
         )}
 
         {visibleSales.length === 0 ? (
@@ -567,7 +616,7 @@ export default async function ComercioPage({
           )
         ) : (
           <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white">
-            {visibleSales.map((s) => (
+            {pagedSales.map((s) => (
               <li
                 key={s.id}
                 className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm"

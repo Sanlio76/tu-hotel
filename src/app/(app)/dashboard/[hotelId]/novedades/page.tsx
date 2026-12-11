@@ -10,6 +10,9 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, inputClass } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
+import { ListToolbar } from "@/components/ui/list-toolbar";
+import { parsePagination, sanitizeIlike, totalPagesFor } from "@/lib/pagination";
+import { SearchSelect } from "@/components/ui/search-select";
 
 import { createShiftNote, resolveShiftNote } from "./actions";
 
@@ -40,10 +43,20 @@ export default async function ShiftNotesPage({
   searchParams,
 }: {
   params: Promise<{ hotelId: string }>;
-  searchParams: Promise<{ error?: string; ok?: string; day?: string }>;
+  searchParams: Promise<{
+    error?: string;
+    ok?: string;
+    day?: string;
+    q?: string;
+    from?: string;
+    to?: string;
+    page?: string;
+  }>;
 }) {
   const { hotelId } = await params;
-  const { error, ok, day } = await searchParams;
+  const notesParams = await searchParams;
+  const { error, ok } = notesParams;
+  const pagination = parsePagination(notesParams, 25);
 
   const hotel = await requirePermission(hotelId, "notes", "view");
   const canCreate = can(hotel.permissions, "notes", "create");
@@ -51,22 +64,34 @@ export default async function ShiftNotesPage({
 
   const supabase = await createClient();
 
-  const { data: notesData } = await supabase
+  const safeQ = sanitizeIlike(notesParams.q ?? "");
+  let notesQuery = supabase
     .from("shift_notes")
     .select(
       "id, body, room_id, booking_id, priority, created_by, created_at, resolved_at, resolved_by",
     )
-    .eq("hotel_id", hotelId)
+    .eq("hotel_id", hotelId);
+  if (safeQ) notesQuery = notesQuery.ilike("body", `%${safeQ}%`);
+  const { data: notesData } = await notesQuery
     .order("created_at", { ascending: false })
-    .limit(300);
+    .limit(1000);
   const allNotes = (notesData ?? []) as unknown as ShiftNote[];
 
-  const notes = (day?.trim()
-    ? allNotes.filter(
-        (n) => hotelToday(hotel.timezone, new Date(n.created_at)) === day.trim(),
-      )
-    : allNotes
-  ).sort((a, b) => {
+  const fromDay = /^\d{4}-\d{2}-\d{2}$/.test(notesParams.from ?? "")
+    ? (notesParams.from as string)
+    : null;
+  const toDay = /^\d{4}-\d{2}-\d{2}$/.test(notesParams.to ?? "")
+    ? (notesParams.to as string)
+    : null;
+  const filteredNotes = allNotes.filter((n) => {
+    const dayOf = hotelToday(hotel.timezone, new Date(n.created_at));
+    // `day` se mantiene por compatibilidad con enlaces viejos (un solo día).
+    if (notesParams.day?.trim()) return dayOf === notesParams.day.trim();
+    if (fromDay && dayOf < fromDay) return false;
+    if (toDay && dayOf > toDay) return false;
+    return true;
+  });
+  const sortedNotes = [...filteredNotes].sort((a, b) => {
     const aPending = a.resolved_at ? 1 : 0;
     const bPending = b.resolved_at ? 1 : 0;
     if (aPending !== bPending) return aPending - bPending;
@@ -75,8 +100,15 @@ export default async function ShiftNotesPage({
     }
     return b.created_at.localeCompare(a.created_at);
   });
+  const totalNotes = sortedNotes.length;
+  const notes = sortedNotes.slice(pagination.from, pagination.to);
 
-  const pendingCount = allNotes.filter((n) => !n.resolved_at).length;
+  const { count: pendingCountData } = await supabase
+    .from("shift_notes")
+    .select("id", { count: "exact", head: true })
+    .eq("hotel_id", hotelId)
+    .is("resolved_at", null);
+  const pendingCount = pendingCountData ?? 0;
 
   // Nombres de autor/resolutor, habitaciones y reservas para mostrar.
   const userIds = Array.from(
@@ -108,13 +140,22 @@ export default async function ShiftNotesPage({
 
   const { data: bookingsData } = await supabase
     .from("bookings")
-    .select("id, code")
+    .select("id, code, guests(full_name)")
     .eq("hotel_id", hotelId)
     .in("status", ["confirmed", "checked_in"])
     .order("check_in", { ascending: true })
     .limit(50);
-  const bookingOptions = (bookingsData ?? []) as Array<{ id: string; code: string }>;
+  type BookingOpt = {
+    id: string;
+    code: string;
+    guests: { full_name: string } | { full_name: string }[] | null;
+  };
+  const bookingOptions = (bookingsData ?? []) as unknown as BookingOpt[];
   const bookingCodeById = new Map(bookingOptions.map((b) => [b.id, b.code]));
+  const bookingGuestName = (b: BookingOpt) => {
+    const g = Array.isArray(b.guests) ? b.guests[0] : b.guests;
+    return g?.full_name ?? "";
+  };
 
   return (
     <div className="space-y-8">
@@ -159,24 +200,33 @@ export default async function ShiftNotesPage({
               </select>
             </Field>
             <Field label="Habitación (opcional)">
-              <select name="roomId" defaultValue="" className={inputClass}>
-                <option value="">Sin habitación</option>
-                {rooms.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.code}
-                  </option>
-                ))}
-              </select>
+              <SearchSelect
+                name="roomId"
+                allowEmpty
+                emptyLabel="Sin habitación"
+                placeholder="Sin habitación"
+                aria-label="Habitación de la novedad"
+                options={rooms.map((r) => ({
+                  value: r.id,
+                  label: r.code,
+                  keywords: `habitación ${r.code}`,
+                }))}
+              />
             </Field>
             <Field label="Reserva (opcional)">
-              <select name="bookingId" defaultValue="" className={inputClass}>
-                <option value="">Sin reserva</option>
-                {bookingOptions.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.code}
-                  </option>
-                ))}
-              </select>
+              <SearchSelect
+                name="bookingId"
+                allowEmpty
+                emptyLabel="Sin reserva"
+                placeholder="Sin reserva"
+                aria-label="Reserva de la novedad"
+                options={bookingOptions.map((b) => ({
+                  value: b.id,
+                  label: b.code,
+                  description: bookingGuestName(b) || undefined,
+                  keywords: `${b.code} ${bookingGuestName(b)}`,
+                }))}
+              />
             </Field>
           </div>
           <Button type="submit" size="sm" className="justify-self-start">
@@ -185,34 +235,41 @@ export default async function ShiftNotesPage({
         </form>
       )}
 
-      <form method="get" className="flex flex-wrap items-end gap-2">
-        <Field label="Filtrar por día">
+      <ListToolbar
+        params={notesParams}
+        total={totalNotes}
+        page={pagination.page}
+        totalPages={totalPagesFor(totalNotes, pagination.pageSize)}
+        searchPlaceholder="Buscar en el texto de la novedad…"
+      >
+        <Field label="Desde">
           <input
             type="date"
-            name="day"
-            defaultValue={day ?? ""}
+            name="from"
+            defaultValue={notesParams.from ?? ""}
             className={inputClass}
           />
         </Field>
-        <Button type="submit" variant="secondary" size="sm">
-          Filtrar
-        </Button>
-        {day && (
-          <Link
-            href={`/dashboard/${hotelId}/novedades`}
-            className="text-sm text-stone-600 underline hover:text-stone-900"
-          >
-            Ver todas
-          </Link>
-        )}
-      </form>
+        <Field label="Hasta">
+          <input
+            type="date"
+            name="to"
+            defaultValue={notesParams.to ?? ""}
+            className={inputClass}
+          />
+        </Field>
+      </ListToolbar>
 
       {notes.length === 0 ? (
         <EmptyState
-          title={day ? "Sin novedades ese día" : "Todavía no hay novedades"}
+          title={
+            notesParams.q || notesParams.from || notesParams.to || notesParams.day
+              ? "Sin novedades con esos filtros"
+              : "Todavía no hay novedades"
+          }
           description={
-            day
-              ? "Probá con otro día o limpiá el filtro."
+            notesParams.q || notesParams.from || notesParams.to || notesParams.day
+              ? "Probá con otro texto o limpiá los filtros."
               : "Cuando un turno deje una novedad, va a aparecer acá."
           }
         />
@@ -253,7 +310,15 @@ export default async function ShiftNotesPage({
                   <form action={resolveShiftNote}>
                     <input type="hidden" name="hotelId" value={hotelId} />
                     <input type="hidden" name="noteId" value={note.id} />
-                    {day && <input type="hidden" name="day" value={day} />}
+                    {notesParams.from && (
+                      <input type="hidden" name="from" value={notesParams.from} />
+                    )}
+                    {notesParams.to && (
+                      <input type="hidden" name="to" value={notesParams.to} />
+                    )}
+                    {notesParams.day && (
+                      <input type="hidden" name="day" value={notesParams.day} />
+                    )}
                     <Button type="submit" variant="secondary" size="sm">
                       Marcar resuelta
                     </Button>

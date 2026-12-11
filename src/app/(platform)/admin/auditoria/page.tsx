@@ -5,6 +5,9 @@ import { Alert } from "@/components/ui/alert";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, inputClass } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
+import { SearchSelect } from "@/components/ui/search-select";
+import { ListToolbar } from "@/components/ui/list-toolbar";
+import { parsePagination, sanitizeIlike, totalPagesFor } from "@/lib/pagination";
 
 function safeDetail(detail: unknown): Record<string, unknown> {
   if (!detail || typeof detail !== "object" || Array.isArray(detail)) return {};
@@ -24,9 +27,13 @@ export default async function AdminAuditPage({
     actor?: string;
     action?: string;
     from?: string;
+    q?: string;
+    page?: string;
   }>;
 }) {
-  const { hotel, actor, action, from } = await searchParams;
+  const auditParams = await searchParams;
+  const { hotel, actor, action, from, q } = auditParams;
+  const pagination = parsePagination(auditParams, 25);
   await requirePlatformAdminPage();
 
   const admin = createAdminClient();
@@ -52,24 +59,45 @@ export default async function AdminAuditPage({
     actorIds = ((profiles ?? []) as Array<{ id: string }>).map((p) => p.id);
   }
 
-  let query = admin
-    .from("audit_log")
-    .select("id, hotel_id, actor_user_id, action, entity, entity_id, detail, created_at")
+  const applyAuditFilter = <T extends object>(query: T): T => {
+    let next = query as unknown as {
+      eq: (c: string, v: string) => typeof next;
+      ilike: (c: string, v: string) => typeof next;
+      gte: (c: string, v: string) => typeof next;
+      in: (c: string, v: string[]) => typeof next;
+      or: (f: string) => typeof next;
+    };
+    if (hotel) next = next.eq("hotel_id", hotel);
+    if (action?.trim()) {
+      next = next.ilike("action", `%${sanitizeIlike(action)}%`);
+    }
+    if (q?.trim()) {
+      const safe = sanitizeIlike(q);
+      next = next.or(`action.ilike.%${safe}%,entity.ilike.%${safe}%`);
+    }
+    if (from && /^\d{4}-\d{2}-\d{2}$/.test(from)) {
+      next = next.gte("created_at", `${from}T00:00:00Z`);
+    }
+    if (actorIds) {
+      next = actorIds.length
+        ? next.in("actor_user_id", actorIds)
+        : next.eq("actor_user_id", "00000000-0000-0000-0000-000000000000");
+    }
+    return next as T;
+  };
+
+  const { count: totalAudit } = await applyAuditFilter(
+    admin.from("audit_log").select("id", { count: "exact", head: true }),
+  );
+  const total = totalAudit ?? 0;
+
+  const { data: rows } = await applyAuditFilter(
+    admin
+      .from("audit_log")
+      .select("id, hotel_id, actor_user_id, action, entity, entity_id, detail, created_at"),
+  )
     .order("created_at", { ascending: false })
-    .limit(200);
-  if (hotel) query = query.eq("hotel_id", hotel);
-  if (action?.trim()) {
-    query = query.ilike("action", `%${action.trim().replace(/[%(),]/g, "")}%`);
-  }
-  if (from && /^\d{4}-\d{2}-\d{2}$/.test(from)) {
-    query = query.gte("created_at", `${from}T00:00:00Z`);
-  }
-  if (actorIds) {
-    query = actorIds.length
-      ? query.in("actor_user_id", actorIds)
-      : query.eq("actor_user_id", "00000000-0000-0000-0000-000000000000");
-  }
-  const { data: rows } = await query;
+    .range(pagination.from, pagination.to - 1);
 
   const allActorIds = Array.from(
     new Set(
@@ -94,43 +122,56 @@ export default async function AdminAuditPage({
         description="Registro global de acciones. El detalle oculta datos personales de huéspedes."
       />
 
-      <form method="get" className="flex flex-wrap items-end gap-3">
-        <Field label="Hotel">
-          <select name="hotel" defaultValue={hotel ?? ""} className={inputClass}>
-            <option value="">Todos</option>
-            {((hotels ?? []) as Array<{ id: string; name: string }>).map((h) => (
-              <option key={h.id} value={h.id}>
-                {h.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Actor (email)">
-          <input
-            name="actor"
-            defaultValue={actor ?? ""}
-            placeholder="usuario@hotel.com"
-            className={inputClass}
-          />
-        </Field>
-        <Field label="Acción">
-          <input
-            name="action"
-            defaultValue={action ?? ""}
-            placeholder="update, create…"
-            className={inputClass}
-          />
-        </Field>
-        <Field label="Desde">
-          <input type="date" name="from" defaultValue={from ?? ""} className={inputClass} />
-        </Field>
-        <button
-          type="submit"
-          className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
-        >
-          Filtrar
-        </button>
-      </form>
+      <ListToolbar
+        params={auditParams}
+        total={total}
+        page={pagination.page}
+        totalPages={totalPagesFor(total, pagination.pageSize)}
+        searchPlaceholder="Buscar por acción o entidad…"
+        extraFilterParams={["hotel", "actor", "action"]}
+      >
+        {({ updateParam }) => (
+          <>
+            <div className="min-w-56">
+              <SearchSelect
+                allowEmpty
+                emptyLabel="Todos"
+                placeholder="Todos"
+                label="Hotel"
+                value={hotel ?? ""}
+                onValueChange={(v) => updateParam("hotel", v)}
+                options={((hotels ?? []) as Array<{ id: string; name: string; slug: string }>).map(
+                  (h) => ({
+                    value: h.id,
+                    label: h.name,
+                    description: h.slug,
+                    keywords: `${h.name} ${h.slug}`,
+                  }),
+                )}
+              />
+            </div>
+            <Field label="Actor (email)">
+              <input
+                name="actor"
+                defaultValue={actor ?? ""}
+                placeholder="usuario@hotel.com"
+                className={inputClass}
+              />
+            </Field>
+            <Field label="Acción">
+              <input
+                name="action"
+                defaultValue={action ?? ""}
+                placeholder="update, create…"
+                className={inputClass}
+              />
+            </Field>
+            <Field label="Desde">
+              <input type="date" name="from" defaultValue={from ?? ""} className={inputClass} />
+            </Field>
+          </>
+        )}
+      </ListToolbar>
 
       {(rows ?? []).length === 0 ? (
         <EmptyState

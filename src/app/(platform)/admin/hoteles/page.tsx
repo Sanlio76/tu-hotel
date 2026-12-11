@@ -10,15 +10,19 @@ import { DataTable } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, inputClass } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
+import { ListToolbar } from "@/components/ui/list-toolbar";
+import { parsePagination, totalPagesFor } from "@/lib/pagination";
 
 import { createHotelWithAdmin } from "../actions";
 
 export default async function AdminHotelsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; status?: string }>;
+  searchParams: Promise<{ q?: string; status?: string; page?: string }>;
 }) {
-  const { q, status } = await searchParams;
+  const hotelsParams = await searchParams;
+  const { q, status } = hotelsParams;
+  const pagination = parsePagination(hotelsParams, 25);
   await requirePlatformAdminPage();
 
   const query = (q ?? "").trim().replace(/[%(),]/g, "");
@@ -27,19 +31,32 @@ export default async function AdminHotelsPage({
 
   const admin = createAdminClient();
 
-  let queryBuilder = admin
-    .from("hotels")
-    .select("id, name, slug, status, published, enabled_modules, settings, created_at")
-    .order("name", { ascending: true });
-  if (query) {
-    queryBuilder = queryBuilder.or(
-      `name.ilike.%${query}%,slug.ilike.%${query}%`,
-    );
-  }
-  if (statusFilter) {
-    queryBuilder = queryBuilder.eq("status", statusFilter);
-  }
-  const { data: hotels } = await queryBuilder;
+  const applyHotelFilter = <T extends object>(qb: T): T => {
+    let next = qb as unknown as {
+      or: (f: string) => typeof next;
+      eq: (c: string, v: string) => typeof next;
+    };
+    if (query) {
+      next = next.or(`name.ilike.%${query}%,slug.ilike.%${query}%`);
+    }
+    if (statusFilter) {
+      next = next.eq("status", statusFilter);
+    }
+    return next as T;
+  };
+
+  const { count: totalHotels } = await applyHotelFilter(
+    admin.from("hotels").select("id", { count: "exact", head: true }),
+  );
+  const total = totalHotels ?? 0;
+
+  const { data: hotels } = await applyHotelFilter(
+    admin
+      .from("hotels")
+      .select("id, name, slug, status, published, enabled_modules, settings, created_at"),
+  )
+    .order("name", { ascending: true })
+    .range(pagination.from, pagination.to - 1);
 
   const { data: domains } = await admin
     .from("hotel_domains")
@@ -65,37 +82,22 @@ export default async function AdminHotelsPage({
         description="Todos los establecimientos de la plataforma. Los datos sensibles de cobro no se muestran: solo su estado."
       />
 
-      <form method="get" className="flex flex-wrap items-end gap-2">
-        <Field label="Buscar por nombre o slug">
-          <input
-            name="q"
-            defaultValue={query}
-            placeholder="Nombre o slug"
-            className={`${inputClass} w-56`}
-          />
-        </Field>
-        <Field label="Estado">
+      <ListToolbar
+        params={hotelsParams}
+        total={total}
+        page={pagination.page}
+        totalPages={totalPagesFor(total, pagination.pageSize)}
+        searchPlaceholder="Buscar por nombre o slug…"
+      >
+        <label className="text-sm text-stone-600">
+          <span className="sr-only">Estado</span>
           <select name="status" defaultValue={statusFilter} className={inputClass}>
             <option value="">Todos</option>
             <option value="active">Activos</option>
             <option value="suspended">Suspendidos</option>
           </select>
-        </Field>
-        <button
-          type="submit"
-          className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
-        >
-          Filtrar
-        </button>
-        {(query || statusFilter) && (
-          <Link
-            href="/admin/hoteles"
-            className="text-sm text-stone-600 underline hover:text-stone-900"
-          >
-            Limpiar
-          </Link>
-        )}
-      </form>
+        </label>
+      </ListToolbar>
 
       <details className="rounded-2xl border border-stone-200 bg-white p-6">
         <summary className="cursor-pointer text-base font-semibold text-stone-900">

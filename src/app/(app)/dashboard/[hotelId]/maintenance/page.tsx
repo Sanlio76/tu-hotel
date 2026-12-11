@@ -7,6 +7,9 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { ListToolbar } from "@/components/ui/list-toolbar";
+import { parsePagination, sanitizeIlike, totalPagesFor } from "@/lib/pagination";
+import { SearchSelect } from "@/components/ui/search-select";
 
 import { createTicket, setTicketStatus } from "./actions";
 
@@ -37,10 +40,19 @@ export default async function MaintenancePage({
   searchParams,
 }: {
   params: Promise<{ hotelId: string }>;
-  searchParams: Promise<{ error?: string; ok?: string }>;
+  searchParams: Promise<{
+    error?: string;
+    ok?: string;
+    q?: string;
+    status?: string;
+    page?: string;
+  }>;
 }) {
   const { hotelId } = await params;
-  const { error, ok } = await searchParams;
+  const maintParams = await searchParams;
+  const { error, ok } = maintParams;
+  const pagination = parsePagination(maintParams, 25);
+  const statusFilter = maintParams.status ?? "";
 
   const hotel = await requirePermission(hotelId, "maintenance", "view");
   const canCreate = can(hotel.permissions, "maintenance", "create");
@@ -48,12 +60,53 @@ export default async function MaintenancePage({
 
   const supabase = await createClient();
 
-  const { data: tickets } = await supabase
-    .from("maintenance_tickets")
-    .select("id, description, status, priority, created_at, rooms(code)")
-    .eq("hotel_id", hotelId)
-    .neq("status", "done")
-    .order("created_at", { ascending: false });
+  const safeQ = sanitizeIlike(maintParams.q ?? "");
+  let roomIdsForQuery: string[] = [];
+  if (safeQ) {
+    const { data: roomHits } = await supabase
+      .from("rooms")
+      .select("id")
+      .eq("hotel_id", hotelId)
+      .ilike("code", `%${safeQ}%`)
+      .limit(50);
+    roomIdsForQuery = ((roomHits ?? []) as Array<{ id: string }>).map((r) => r.id);
+  }
+
+  const applyTicketFilter = <T extends object>(query: T): T => {
+    let next = query as unknown as {
+      eq: (c: string, v: string) => typeof next;
+      neq: (c: string, v: string) => typeof next;
+      or: (f: string) => typeof next;
+      ilike: (c: string, v: string) => typeof next;
+    };
+    next = next.eq("hotel_id", hotelId);
+    if (statusFilter === "open" || statusFilter === "in_progress" || statusFilter === "done") {
+      next = next.eq("status", statusFilter);
+    } else if (statusFilter !== "all") {
+      next = next.neq("status", "done");
+    }
+    if (safeQ) {
+      next = next.or(
+        roomIdsForQuery.length > 0
+          ? `description.ilike.%${safeQ}%,room_id.in.(${roomIdsForQuery.join(",")})`
+          : `description.ilike.%${safeQ}%`,
+      );
+    }
+    return next as T;
+  };
+
+  const { count: totalTickets } = await applyTicketFilter(
+    supabase.from("maintenance_tickets").select("id", { count: "exact", head: true }),
+  );
+  const total = totalTickets ?? 0;
+
+  const { data: tickets } = await applyTicketFilter(
+    supabase
+      .from("maintenance_tickets")
+      .select("id, description, status, priority, created_at, rooms(code)"),
+  )
+    .order("created_at", { ascending: false })
+    .range(pagination.from, pagination.to - 1);
 
   const { data: rooms } = await supabase
     .from("rooms")
@@ -91,18 +144,18 @@ export default async function MaintenancePage({
           </summary>
           <form action={createTicket} className="mt-4 grid gap-3 sm:grid-cols-4">
             <input type="hidden" name="hotelId" value={hotelId} />
-            <select
+            <SearchSelect
               name="roomId"
-              defaultValue=""
-              className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-900"
-            >
-              <option value="">Todo el hotel</option>
-              {roomList.map((room) => (
-                <option key={room.id} value={room.id}>
-                  Habitación {room.code}
-                </option>
-              ))}
-            </select>
+              allowEmpty
+              emptyLabel="Todo el hotel"
+              placeholder="Todo el hotel"
+              aria-label="Habitación de la incidencia"
+              options={roomList.map((room) => ({
+                value: room.id,
+                label: `Habitación ${room.code}`,
+                keywords: room.code,
+              }))}
+            />
             <input
               name="description"
               placeholder="Descripción"
@@ -130,13 +183,40 @@ export default async function MaintenancePage({
 
       <section className="space-y-3">
         <h2 className="text-base font-semibold text-stone-900">
-          Pendientes ({ticketList.length})
+          {statusFilter ? "Incidencias" : "Pendientes"} ({total})
         </h2>
+
+        <ListToolbar
+          params={maintParams}
+          total={total}
+          page={pagination.page}
+          totalPages={totalPagesFor(total, pagination.pageSize)}
+          searchPlaceholder="Buscar por descripción o habitación…"
+        >
+          <label className="text-sm text-stone-600">
+            <span className="sr-only">Estado</span>
+            <select
+              name="status"
+              defaultValue={statusFilter}
+              className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-base outline-none focus:border-stone-900 sm:text-sm"
+            >
+              <option value="">Pendientes (abiertas y en curso)</option>
+              <option value="open">Abiertas</option>
+              <option value="in_progress">En curso</option>
+              <option value="done">Resueltas</option>
+              <option value="all">Todas</option>
+            </select>
+          </label>
+        </ListToolbar>
 
         {ticketList.length === 0 ? (
           <EmptyState
-            title="Sin incidencias pendientes"
-            description="Cuando haya algo para reparar, lo registrás acá."
+            title={maintParams.q || statusFilter ? "Sin coincidencias" : "Sin incidencias pendientes"}
+            description={
+              maintParams.q || statusFilter
+                ? "Probá con otro texto o limpiá los filtros."
+                : "Cuando haya algo para reparar, lo registrás acá."
+            }
           />
         ) : (
           <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">

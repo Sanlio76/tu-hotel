@@ -54,7 +54,7 @@ test.describe("huéspedes: expediente e historial", () => {
     ).toBeVisible();
     await page.getByText("Nuevo huésped").click();
     await page.getByPlaceholder("Nombre completo").fill(guestName);
-    await page.getByPlaceholder("Email").fill(guestEmail);
+    await page.getByPlaceholder("Email", { exact: true }).fill(guestEmail);
     await page.getByRole("button", { name: "Crear huésped" }).click();
     await expect(page.getByText("Huésped creado")).toBeVisible({ timeout: 20000 });
 
@@ -85,7 +85,7 @@ test.describe("huéspedes: expediente e historial", () => {
     await page.goto(guestsPath);
     await page.getByText("Nuevo huésped").click();
     await page.getByPlaceholder("Nombre completo").fill("Copia E2E");
-    await page.getByPlaceholder("Email").fill(guestEmail.toUpperCase());
+    await page.getByPlaceholder("Email", { exact: true }).fill(guestEmail.toUpperCase());
     await page.getByRole("button", { name: "Crear huésped" }).click();
     await expect(page.getByText(/Ya existe un huésped con ese email/)).toBeVisible({
       timeout: 20000,
@@ -104,7 +104,7 @@ test.describe("huéspedes: expediente e historial", () => {
     await page.goto(guestsPath);
     await page.getByText("Nuevo huésped").click();
     await page.getByPlaceholder("Nombre completo").fill(guestName);
-    await page.getByPlaceholder("Email").fill(guestEmail2);
+    await page.getByPlaceholder("Email", { exact: true }).fill(guestEmail2);
     await page.getByRole("button", { name: "Crear huésped" }).click();
     await expect(
       page.getByRole("heading", { name: "Posible huésped ya registrado" }),

@@ -6,6 +6,9 @@ import { createClient } from "@/lib/supabase/server";
 import { Alert } from "@/components/ui/alert";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { SearchSelect } from "@/components/ui/search-select";
+import { ListToolbar } from "@/components/ui/list-toolbar";
+import { parsePagination, sanitizeIlike, totalPagesFor } from "@/lib/pagination";
 
 import { createCategory, createRoom, setRoomStatus, updateCategory } from "./actions";
 import { RoomPhotoInput } from "./photo-input";
@@ -51,10 +54,12 @@ export default async function RoomsPage({
   searchParams,
 }: {
   params: Promise<{ hotelId: string }>;
-  searchParams: Promise<{ error?: string; ok?: string }>;
+  searchParams: Promise<{ error?: string; ok?: string; q?: string; page?: string }>;
 }) {
   const { hotelId } = await params;
-  const { error, ok } = await searchParams;
+  const roomsParams = await searchParams;
+  const { error, ok } = roomsParams;
+  const pagination = parsePagination(roomsParams, 25);
 
   const hotel = await requirePermission(hotelId, "rooms", "view");
   const canCreate = can(hotel.permissions, "rooms", "create");
@@ -68,11 +73,26 @@ export default async function RoomsPage({
     .eq("hotel_id", hotelId)
     .order("sort_order", { ascending: true });
 
-  const { data: rooms } = await supabase
-    .from("rooms")
-    .select("*, room_categories(name)")
-    .eq("hotel_id", hotelId)
-    .order("sort_order", { ascending: true });
+  const safeRoomQ = sanitizeIlike(roomsParams.q ?? "");
+  const applyRoomFilter = <T extends object>(query: T): T => {
+    let next = query as unknown as {
+      eq: (c: string, v: string) => typeof next;
+      ilike: (c: string, v: string) => typeof next;
+    };
+    next = next.eq("hotel_id", hotelId);
+    if (safeRoomQ) next = next.ilike("code", `%${safeRoomQ}%`);
+    return next as T;
+  };
+  const { count: totalRooms } = await applyRoomFilter(
+    supabase.from("rooms").select("id", { count: "exact", head: true }),
+  );
+  const total = totalRooms ?? 0;
+
+  const { data: rooms } = await applyRoomFilter(
+    supabase.from("rooms").select("*, room_categories(name)"),
+  )
+    .order("sort_order", { ascending: true })
+    .range(pagination.from, pagination.to - 1);
 
   const categoryList = (categories ?? []) as unknown as CategoryRow[];
   const roomList = (rooms ?? []) as unknown as RoomRow[];
@@ -188,20 +208,20 @@ export default async function RoomsPage({
                 required
                 className="rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
               />
-              <select
+              <SearchSelect
                 name="categoryId"
-                defaultValue=""
-                className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-900"
-              >
-                <option value="">Sin categoría</option>
-                {categoryList
+                allowEmpty
+                emptyLabel="Sin categoría"
+                placeholder="Sin categoría"
+                aria-label="Categoría de la habitación"
+                options={categoryList
                   .filter((category) => category.status === "active")
-                  .map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {category.name}
-                    </option>
-                  ))}
-              </select>
+                  .map((category) => ({
+                    value: category.id,
+                    label: category.name,
+                    keywords: category.name,
+                  }))}
+              />
               <input
                 name="floor"
                 placeholder="Piso (opcional)"
@@ -354,13 +374,25 @@ export default async function RoomsPage({
 
       <section className="space-y-3">
         <h2 className="text-base font-semibold text-stone-900">
-          Habitaciones ({roomList.length})
+          Habitaciones ({total})
         </h2>
+
+        <ListToolbar
+          params={roomsParams}
+          total={total}
+          page={pagination.page}
+          totalPages={totalPagesFor(total, pagination.pageSize)}
+          searchPlaceholder="Buscar por código de habitación…"
+        />
 
         {roomList.length === 0 ? (
           <EmptyState
-            title="Todavía no hay habitaciones"
-            description="Creá la primera desde el formulario de arriba."
+            title={roomsParams.q ? "Sin coincidencias" : "Todavía no hay habitaciones"}
+            description={
+              roomsParams.q
+                ? "Probá con otro código o limpiá la búsqueda."
+                : "Creá la primera desde el formulario de arriba."
+            }
           />
         ) : (
           <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">

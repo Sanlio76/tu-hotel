@@ -14,6 +14,9 @@ import { Field, inputClass } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
 import { Tabs } from "@/components/ui/tabs";
+import { ListToolbar } from "@/components/ui/list-toolbar";
+import { parsePagination, sanitizeIlike, totalPagesFor } from "@/lib/pagination";
+import { SearchSelect } from "@/components/ui/search-select";
 
 import { createGuest, mergeGuest, updateGuest } from "./actions";
 
@@ -109,6 +112,8 @@ export default async function GuestsPage({
     edit?: string;
     guest?: string;
     tab?: string;
+    q?: string;
+    page?: string;
     nuevo?: string;
     dup?: string;
     dupName?: string;
@@ -120,12 +125,14 @@ export default async function GuestsPage({
   }>;
 }) {
   const { hotelId } = await params;
+  const guestParams = await searchParams;
   const {
     error,
     ok,
     edit,
     guest,
     tab,
+    q,
     nuevo,
     dup,
     dupName,
@@ -134,7 +141,7 @@ export default async function GuestsPage({
     dupDocument,
     dupNotes,
     dupPreferences,
-  } = await searchParams;
+  } = guestParams;
 
   const hotel = await requirePermission(hotelId, "guests", "view");
   const canCreate = can(hotel.permissions, "guests", "create");
@@ -144,13 +151,57 @@ export default async function GuestsPage({
 
   const supabase = await createClient();
 
-  const { data } = await supabase
-    .from("guests")
-    .select("id, full_name, email, phone, document, notes, preferences, do_not_contact")
-    .eq("hotel_id", hotelId)
-    .order("full_name", { ascending: true });
+  // Listado con búsqueda y paginación en el servidor.
+  const pagination = parsePagination(guestParams, 25);
+  const safeQ = sanitizeIlike(q ?? "");
+  const applyGuestFilter = <T extends object>(query: T): T => {
+    let next = query as unknown as {
+      eq: (c: string, v: string) => typeof next;
+      or: (f: string) => typeof next;
+    };
+    next = next.eq("hotel_id", hotelId);
+    if (safeQ) {
+      next = next.or(
+        `full_name.ilike.%${safeQ}%,email.ilike.%${safeQ}%,phone.ilike.%${safeQ}%,document.ilike.%${safeQ}%`,
+      );
+    }
+    return next as T;
+  };
+
+  const { count: totalGuests } = await applyGuestFilter(
+    supabase.from("guests").select("id", { count: "exact", head: true }),
+  );
+  const total = totalGuests ?? 0;
+
+  const { data } = await applyGuestFilter(
+    supabase
+      .from("guests")
+      .select("id, full_name, email, phone, document, notes, preferences, do_not_contact"),
+  )
+    .order("full_name", { ascending: true })
+    .range(pagination.from, pagination.to - 1);
 
   const guests = (data ?? []) as unknown as GuestRow[];
+
+  // Expediente/edición fuera de la página actual: traer esa fila puntual.
+  const wantedId = guest ?? edit;
+  if (wantedId && !guests.some((g) => g.id === wantedId)) {
+    const { data: one } = await supabase
+      .from("guests")
+      .select("id, full_name, email, phone, document, notes, preferences, do_not_contact")
+      .eq("hotel_id", hotelId)
+      .eq("id", wantedId)
+      .maybeSingle();
+    if (one) guests.push(one as unknown as GuestRow);
+  }
+
+  // Opciones completas para el buscador de fusión (nombres/contacto, sin paginar).
+  const { data: mergeData } = await supabase
+    .from("guests")
+    .select("id, full_name, email, phone, document")
+    .eq("hotel_id", hotelId)
+    .order("full_name", { ascending: true });
+  const mergeGuests = (mergeData ?? []) as unknown as GuestRow[];
   const editing = edit ? guests.find((g) => g.id === edit) : undefined;
   const selected = guest ? guests.find((g) => g.id === guest) : undefined;
   const activeTab = tab === "historial" ? "historial" : "datos";
@@ -204,7 +255,7 @@ export default async function GuestsPage({
       .map((b) => b.check_in)
       .sort()[0];
 
-    const others = guests.filter((g) => g.id !== selected.id);
+    const others = mergeGuests.filter((g) => g.id !== selected.id);
 
     return (
       <div className="space-y-6">
@@ -323,18 +374,20 @@ export default async function GuestsPage({
                 <input type="hidden" name="hotelId" value={hotelId} />
                 <input type="hidden" name="primaryGuestId" value={selected.id} />
                 <Field label="Ficha duplicada a fusionar">
-                  <select name="duplicateGuestId" required defaultValue="" className={inputClass}>
-                    <option value="" disabled>
-                      Elegí la ficha duplicada…
-                    </option>
-                    {others.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {g.full_name}
-                        {g.email ? ` · ${g.email}` : ""}
-                        {g.phone ? ` · ${g.phone}` : ""}
-                      </option>
-                    ))}
-                  </select>
+                  <SearchSelect
+                    name="duplicateGuestId"
+                    required
+                    placeholder="Buscá por nombre, email o documento…"
+                    aria-label="Ficha duplicada a fusionar"
+                    options={others.map((g) => ({
+                      value: g.id,
+                      label: g.full_name,
+                      description:
+                        [g.email, g.phone, g.document].filter(Boolean).join(" · ") ||
+                        undefined,
+                      keywords: `${g.full_name} ${g.email ?? ""} ${g.phone ?? ""} ${g.document ?? ""}`,
+                    }))}
+                  />
                 </Field>
                 <button
                   type="submit"
@@ -500,6 +553,14 @@ export default async function GuestsPage({
         </Alert>
       )}
 
+      <ListToolbar
+        params={guestParams}
+        total={total}
+        page={pagination.page}
+        totalPages={totalPagesFor(total, pagination.pageSize)}
+        searchPlaceholder="Buscar por nombre, email, teléfono o documento…"
+      />
+
       {canCreate && (
         <details
           open={Boolean(editing || nuevo || dup)}
@@ -560,12 +621,16 @@ export default async function GuestsPage({
 
       <section className="space-y-3">
         <h2 className="text-base font-semibold text-stone-900">
-          Huéspedes ({guests.length})
+          Huéspedes ({total})
         </h2>
         {guests.length === 0 ? (
           <EmptyState
-            title="Todavía no hay huéspedes"
-            description="Creá el primero con el formulario de arriba."
+            title={q ? "Sin coincidencias" : "Todavía no hay huéspedes"}
+            description={
+              q
+                ? "Probá con otro texto o limpiá la búsqueda."
+                : "Creá el primero con el formulario de arriba."
+            }
           />
         ) : (
           <DataTable

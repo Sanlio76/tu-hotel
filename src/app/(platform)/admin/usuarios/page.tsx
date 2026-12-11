@@ -6,6 +6,9 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { ListToolbar } from "@/components/ui/list-toolbar";
+import { normalizeSearchText } from "@/components/ui/search-select";
+import { parsePagination, totalPagesFor } from "@/lib/pagination";
 
 import {
   createStaffUser,
@@ -39,9 +42,11 @@ type HotelRow = { id: string; name: string; slug: string };
 export default async function AdminUsersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; ok?: string }>;
+  searchParams: Promise<{ error?: string; ok?: string; q?: string; page?: string }>;
 }) {
-  const { error, ok } = await searchParams;
+  const usersParams = await searchParams;
+  const { error, ok } = usersParams;
+  const pagination = parsePagination(usersParams, 25);
 
   await requirePlatformAdminPage();
 
@@ -65,7 +70,14 @@ export default async function AdminUsersPage({
     ]);
 
   const hotels = (hotelsResult.data ?? []) as HotelRow[];
-  const staff = (staffResult.data ?? []) as StaffUser[];
+  const allStaff = (staffResult.data ?? []) as StaffUser[];
+  const userQuery = normalizeSearchText(usersParams.q ?? "");
+  const filteredStaff = userQuery
+    ? allStaff.filter((u) =>
+        normalizeSearchText(`${u.full_name} ${u.email}`).includes(userQuery),
+      )
+    : allStaff;
+  const staff = filteredStaff.slice(pagination.from, pagination.to);
   const roles = (rolesResult.data ?? []) as RoleRow[];
   const rolesByHotel = new Map<string, RoleRow[]>();
   for (const role of roles) {
@@ -157,15 +169,27 @@ export default async function AdminUsersPage({
         )}
       </details>
 
+      <ListToolbar
+        params={usersParams}
+        total={filteredStaff.length}
+        page={pagination.page}
+        totalPages={totalPagesFor(filteredStaff.length, pagination.pageSize)}
+        searchPlaceholder="Buscar por nombre o email…"
+      />
+
       <section className="space-y-3">
         <h2 className="text-base font-semibold text-stone-900">
-          Usuarios ({staff.length})
+          Usuarios ({filteredStaff.length})
         </h2>
 
         {staff.length === 0 ? (
           <EmptyState
-            title="Todavía no hay usuarios"
-            description="Creá el primero con el formulario de arriba."
+            title={usersParams.q ? "Sin coincidencias" : "Todavía no hay usuarios"}
+            description={
+              usersParams.q
+                ? "Probá con otro texto o limpiá la búsqueda."
+                : "Creá el primero con el formulario de arriba."
+            }
           />
         ) : (
           <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white">
