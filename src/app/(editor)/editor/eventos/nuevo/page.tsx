@@ -1,23 +1,48 @@
 import { requireAgendaEditorPage } from "@/lib/auth/session";
-import { Card } from "@/components/ui/card";
+import { Alert } from "@/components/ui/alert";
 import { PageHeader } from "@/components/ui/page-header";
 
-/** Alta de evento (el formulario completo llega en la Parte B). */
-export default async function NewEditorEventPage() {
+import { createEditorEvent } from "../actions";
+import { EventForm } from "../event-form";
+
+/** Alta de evento en borrador (municipal publica directo; privado va a revisión). */
+export default async function NewEditorEventPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
   await requireAgendaEditorPage();
+  const { error } = await searchParams;
 
   return (
     <div className="space-y-8">
       <PageHeader
         title="Nuevo evento"
-        description="El formulario de alta se habilita en la próxima etapa."
+        description="Completá los datos; podés guardar en borrador y seguir después."
       />
-      <Card>
-        <p className="text-sm text-stone-600">
-          Todavía no está disponible: la carga de eventos llega con la Parte B
-          del módulo Agenda.
-        </p>
-      </Card>
+      {error && <Alert tone="error">{error}</Alert>}
+      <EventForm
+        submitLabel="Crear evento"
+        showOccurrences
+        formAction={createEditorEvent}
+        initial={{
+          title: "",
+          summary: "",
+          description: "",
+          category: "otro",
+          venueName: "",
+          address: "",
+          latitude: "",
+          longitude: "",
+          isFree: false,
+          priceText: "",
+          ticketUrl: "",
+          social: {},
+          titleEn: "",
+          summaryEn: "",
+          descriptionEn: "",
+        }}
+      />
     </div>
   );
 }

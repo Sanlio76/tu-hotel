@@ -1,23 +1,32 @@
 import { NextResponse } from "next/server";
 
-import { requirePermission } from "@/lib/auth/session";
+import { requireAgendaEditorSession, requirePermission } from "@/lib/auth/session";
 import { isAppError } from "@/lib/errors";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { safeUploadName, validateImage } from "@/lib/image-upload";
 
 /**
- * Sube una imagen al bucket público `website`, bajo la carpeta del hotel.
- * La subida la hace el servidor con clave de servicio; el acceso se valida con
- * `requirePermission(website.edit)`. Devuelve la URL pública.
+ * Sube una imagen a un bucket público (`website` para hoteles con
+ * `website.edit`, o `agenda` para editores de agenda activos — Paquete 13).
+ * La subida la hace el servidor con clave de servicio; el acceso se valida
+ * ANTES de mirar el archivo. Devuelve la URL pública (y la ruta en agenda).
  */
 export async function POST(request: Request) {
   try {
     const formData = await request.formData();
+    const bucket = String(formData.get("bucket") ?? "website");
     const hotelId = String(formData.get("hotelId") ?? "");
 
     // Autorizar antes de mirar el archivo: un llamador sin permiso no debe
     // poder hacer que el servidor parsee o valide su contenido.
-    await requirePermission(hotelId, "website", "edit");
+    let agendaOrganizerId: string | null = null;
+    if (bucket === "agenda") {
+      agendaOrganizerId = (await requireAgendaEditorSession()).organizerId;
+    } else if (bucket === "website") {
+      await requirePermission(hotelId, "website", "edit");
+    } else {
+      return NextResponse.json({ error: "Bucket inválido." }, { status: 400 });
+    }
 
     const file = formData.get("file");
 
@@ -32,19 +41,20 @@ export async function POST(request: Request) {
 
     const admin = createAdminClient();
     const safeName = safeUploadName(file.name);
-    const path = `${hotelId}/${Date.now()}-${safeName}`;
+    const folder = bucket === "agenda" ? agendaOrganizerId : hotelId;
+    const path = `${folder}/${Date.now()}-${safeName}`;
 
     const { error } = await admin.storage
-      .from("website")
+      .from(bucket)
       .upload(path, file, { upsert: false, contentType: validation.mime });
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    const { data } = admin.storage.from("website").getPublicUrl(path);
+    const { data } = admin.storage.from(bucket).getPublicUrl(path);
 
-    return NextResponse.json({ url: data.publicUrl });
+    return NextResponse.json({ url: data.publicUrl, path });
   } catch (error) {
     if (isAppError(error)) {
       return NextResponse.json(

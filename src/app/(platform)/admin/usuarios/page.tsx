@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { ListToolbar } from "@/components/ui/list-toolbar";
-import { normalizeSearchText } from "@/components/ui/search-select";
+import { normalizeSearchText } from "@/lib/search-text";
 import { parsePagination, totalPagesFor } from "@/lib/pagination";
 
 import {

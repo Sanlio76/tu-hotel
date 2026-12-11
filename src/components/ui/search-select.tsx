@@ -2,7 +2,11 @@
 
 import { useEffect, useId, useMemo, useState } from "react";
 
+import { normalizeSearchText } from "@/lib/search-text";
+
 import { Badge, type BadgeTone } from "./badge";
+
+export { normalizeSearchText };
 
 export type SearchSelectOption = {
   value: string;
@@ -11,15 +15,6 @@ export type SearchSelectOption = {
   keywords?: string;
   badge?: string | { label: string; tone?: BadgeTone };
 };
-
-export function normalizeSearchText(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .trim()
-    .replace(/\s+/g, " ");
-}
 
 export function optionMatches(option: SearchSelectOption, normalizedQuery: string): boolean {
   if (!normalizedQuery) return true;

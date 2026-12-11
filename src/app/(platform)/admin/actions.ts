@@ -455,3 +455,197 @@ export async function createHotelWithAdmin(formData: FormData) {
   revalidatePath("/admin");
   redirect(`/admin/hoteles/${hotelId}?tab=general&ok=${encodeURIComponent("Hotel creado")}`);
 }
+
+/** Ciudad normalizada del hotel para la agenda (admin global). */
+export async function setHotelCity(formData: FormData) {
+  await requirePlatformAdminSession();
+  const hotelId = String(formData.get("hotelId") ?? "");
+  const city = String(formData.get("city") ?? "");
+  if (!hotelId) fail("Hotel inválido.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_hotel_city", {
+    p_hotel_id: hotelId,
+    p_city: city,
+  });
+  if (error) failHotel(hotelId, error.message);
+
+  revalidatePath(`/admin/hoteles/${hotelId}`);
+  redirect(
+    `/admin/hoteles/${hotelId}?tab=general&ok=${encodeURIComponent("Ciudad actualizada")}`,
+  );
+}
+
+function failAgenda(message: string): never {
+  redirect(`/admin/agenda?error=${encodeURIComponent(message)}`);
+}
+
+function okAgenda(message: string): never {
+  redirect(`/admin/agenda?ok=${encodeURIComponent(message)}`);
+}
+
+/** Alta/edición de organizador de agenda (admin global). */
+export async function upsertAgendaOrganizer(formData: FormData) {
+  await requirePlatformAdminSession();
+  const id = String(formData.get("organizerId") ?? "") || null;
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("upsert_agenda_organizer", {
+    p_id: id,
+    p_name: String(formData.get("name") ?? "").trim(),
+    p_kind: String(formData.get("kind") ?? ""),
+    p_city: String(formData.get("city") ?? "").trim(),
+    p_contact_name: String(formData.get("contactName") ?? "").trim() || null,
+    p_contact_email: String(formData.get("contactEmail") ?? "").trim() || null,
+    p_contact_phone: String(formData.get("contactPhone") ?? "").trim() || null,
+    p_status: String(formData.get("status") ?? "pending"),
+  });
+  if (error) failAgenda(error.message);
+
+  revalidatePath("/admin/agenda");
+  okAgenda("Organizador guardado");
+}
+
+/**
+ * Crea un usuario editor y lo asigna a un organizador (solo admin global).
+ * Sin Resend todavía: contraseña temporal como el alta de usuarios actual.
+ */
+export async function createAgendaEditor(formData: FormData) {
+  await requirePlatformAdminSession();
+
+  const fullName = String(formData.get("fullName") ?? "").trim();
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const organizerId = String(formData.get("organizerId") ?? "");
+  const password = String(formData.get("password") ?? "");
+  if (!fullName || !email || !organizerId) {
+    failAgenda("Completá nombre, email y organizador.");
+  }
+  if (password.length < 12) {
+    failAgenda("La contraseña temporal debe tener al menos 12 caracteres.");
+  }
+
+  const admin = createAdminClient();
+  const { data: listData } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+  let user = listData?.users.find((u) => u.email?.toLowerCase() === email);
+  if (!user) {
+    const { data: created, error: createError } = await admin.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: { full_name: fullName },
+    });
+    if (createError || !created.user) {
+      failAgenda(friendlyAuthError(createError?.message ?? "error desconocido"));
+    }
+    user = created.user;
+  }
+
+  const { error: profileError } = await admin.from("profiles").upsert({
+    id: user.id,
+    full_name: fullName,
+    is_platform_admin: false,
+  });
+  if (profileError) failAgenda(profileError.message);
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_agenda_editor", {
+    p_user_id: user.id,
+    p_organizer_id: organizerId,
+    p_active: true,
+  });
+  if (error) failAgenda(error.message);
+
+  revalidatePath("/admin/agenda");
+  okAgenda("Editor creado y asignado");
+}
+
+/** Activa/desactiva un editor (la RPC re-verifica admin global). */
+export async function setAgendaEditorActive(formData: FormData) {
+  await requirePlatformAdminSession();
+  const userId = String(formData.get("userId") ?? "");
+  const organizerId = String(formData.get("organizerId") ?? "");
+  const active = String(formData.get("active") ?? "") === "true";
+  if (!userId || !organizerId) failAgenda("Editor inválido.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_agenda_editor", {
+    p_user_id: userId,
+    p_organizer_id: organizerId,
+    p_active: active,
+  });
+  if (error) failAgenda(error.message);
+
+  revalidatePath("/admin/agenda");
+  okAgenda(active ? "Editor activado" : "Editor desactivado");
+}
+
+/** Quita el rol de editor de agenda (admin global). */
+export async function removeAgendaEditor(formData: FormData) {
+  await requirePlatformAdminSession();
+  const userId = String(formData.get("userId") ?? "");
+  if (!userId) failAgenda("Editor inválido.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("remove_agenda_editor", { p_user_id: userId });
+  if (error) failAgenda(error.message);
+
+  revalidatePath("/admin/agenda");
+  okAgenda("Editor quitado");
+}
+
+export async function approveAgendaEvent(formData: FormData) {
+  await requirePlatformAdminSession();
+  const eventId = String(formData.get("eventId") ?? "");
+  if (!eventId) failAgenda("Evento inválido.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("approve_agenda_event", { p_event_id: eventId });
+  if (error) failAgenda(error.message);
+
+  revalidatePath("/admin/agenda");
+  okAgenda("Evento aprobado (pendiente de pago)");
+}
+
+export async function rejectAgendaEvent(formData: FormData) {
+  await requirePlatformAdminSession();
+  const eventId = String(formData.get("eventId") ?? "");
+  const reason = String(formData.get("reason") ?? "").trim();
+  if (!eventId) failAgenda("Evento inválido.");
+  if (reason.length < 2) failAgenda("Indicá el motivo del rechazo.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("reject_agenda_event", {
+    p_event_id: eventId,
+    p_reason: reason,
+  });
+  if (error) failAgenda(error.message);
+
+  revalidatePath("/admin/agenda");
+  okAgenda("Evento rechazado con motivo");
+}
+
+export async function archiveAgendaEventAdmin(formData: FormData) {
+  await requirePlatformAdminSession();
+  const eventId = String(formData.get("eventId") ?? "");
+  if (!eventId) failAgenda("Evento inválido.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("archive_agenda_event", { p_event_id: eventId });
+  if (error) failAgenda(error.message);
+
+  revalidatePath("/admin/agenda");
+  okAgenda("Evento archivado");
+}
+
+export async function publishAgendaEventAdmin(formData: FormData) {
+  await requirePlatformAdminSession();
+  const eventId = String(formData.get("eventId") ?? "");
+  if (!eventId) failAgenda("Evento inválido.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("publish_agenda_event", { p_event_id: eventId });
+  if (error) failAgenda(error.message);
+
+  revalidatePath("/admin/agenda");
+  okAgenda("Evento publicado");
+}

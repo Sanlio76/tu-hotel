@@ -11,7 +11,7 @@ import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
 
-import { setHotelModules, setHotelStatusFromPlatform } from "../../actions";
+import { setHotelCity, setHotelModules, setHotelStatusFromPlatform } from "../../actions";
 
 const TABS = [
   { id: "general", label: "General" },
@@ -54,7 +54,7 @@ export default async function AdminHotelDetailPage({
 
   const { data: hotel } = await admin
     .from("hotels")
-    .select("id, name, slug, status, published, timezone, currency, enabled_modules, settings, created_at")
+    .select("id, name, slug, status, published, timezone, currency, city, enabled_modules, settings, created_at")
     .eq("id", id)
     .maybeSingle();
   if (!hotel) notFound();
@@ -171,7 +171,29 @@ export default async function AdminHotelDetailPage({
               <dt className="text-xs font-medium uppercase tracking-wide text-stone-500">Moneda</dt>
               <dd className="mt-0.5">{hotel.currency}</dd>
             </div>
+            <div>
+              <dt className="text-xs font-medium uppercase tracking-wide text-stone-500">Ciudad (agenda)</dt>
+              <dd className="mt-0.5">{hotel.city ?? "— sin ciudad —"}</dd>
+            </div>
           </dl>
+          <form action={setHotelCity} className="flex flex-wrap items-end gap-2">
+            <input type="hidden" name="hotelId" value={hotel.id} />
+            <label className="text-xs font-medium text-stone-600">
+              Ciudad de la agenda
+              <input
+                name="city"
+                defaultValue={hotel.city ?? ""}
+                placeholder="chascomus"
+                className="mt-1 block w-48 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-900"
+              />
+            </label>
+            <button
+              type="submit"
+              className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+            >
+              Guardar ciudad
+            </button>
+          </form>
           <form action={setHotelStatusFromPlatform} className="flex flex-wrap gap-2">
             <input type="hidden" name="hotelId" value={hotel.id} />
             <input

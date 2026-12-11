@@ -1,0 +1,241 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+
+import { requireAgendaEditorSession } from "@/lib/auth/session";
+import { isAppError } from "@/lib/errors";
+import { createClient } from "@/lib/supabase/server";
+
+function backTo(eventId: string | null, message: string, ok = false): never {
+  const base = eventId ? `/editor/eventos/${eventId}` : "/editor/eventos";
+  const param = ok ? "ok" : "error";
+  redirect(`${base}?${param}=${encodeURIComponent(message)}`);
+}
+
+function text(formData: FormData, name: string): string {
+  return String(formData.get(name) ?? "").trim();
+}
+
+function optionalNumber(formData: FormData, name: string): number | null {
+  const raw = text(formData, name).replace(",", ".");
+  if (!raw) return null;
+  const value = Number(raw);
+  return Number.isFinite(value) ? value : null;
+}
+
+function socialLinks(formData: FormData): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const key of ["instagram", "facebook", "tiktok", "web", "whatsapp"]) {
+    const value = text(formData, `social_${key}`);
+    if (value) out[key] = value;
+  }
+  return out;
+}
+
+function coreParams(formData: FormData) {
+  return {
+    p_title: text(formData, "title"),
+    p_summary: text(formData, "summary"),
+    p_description: text(formData, "description"),
+    p_category: text(formData, "category") || "otro",
+    p_venue_name: text(formData, "venueName"),
+    p_address: text(formData, "address") || null,
+    p_latitude: optionalNumber(formData, "latitude"),
+    p_longitude: optionalNumber(formData, "longitude"),
+    p_is_free: formData.get("isFree") === "on",
+    p_price_text: text(formData, "priceText") || null,
+    p_title_en: text(formData, "titleEn") || null,
+    p_summary_en: text(formData, "summaryEn") || null,
+    p_description_en: text(formData, "descriptionEn") || null,
+  };
+}
+
+async function rpcOrBack(
+  eventId: string | null,
+  run: () => PromiseLike<{ error: { message: string } | null }>,
+  okMessage: string,
+): Promise<never> {
+  const { error } = await run();
+  if (error) backTo(eventId, error.message);
+  backTo(eventId, okMessage, true);
+}
+
+/** Alta de evento (borrador) + sus fechas iniciales. */
+export async function createEditorEvent(formData: FormData) {
+  await requireAgendaEditorSession();
+
+  const starts = formData.getAll("occStarts").map(String);
+  const ends = formData.getAll("occEnds").map(String);
+  const notes = formData.getAll("occNotes").map(String);
+
+  const supabase = await createClient();
+  const { data: eventId, error } = await supabase.rpc("create_agenda_event", {
+    ...coreParams(formData),
+    p_ticket_url: text(formData, "ticketUrl") || null,
+    p_social_links: socialLinks(formData),
+  });
+  if (error || !eventId) {
+    redirect(
+      `/editor/eventos/nuevo?error=${encodeURIComponent(error?.message ?? "No se pudo crear el evento.")}`,
+    );
+  }
+
+  const id = eventId as string;
+  for (let i = 0; i < starts.length; i++) {
+    if (!starts[i] || !ends[i]) continue;
+    const { error: occError } = await supabase.rpc("add_agenda_occurrence", {
+      p_event_id: id,
+      p_starts_at: new Date(starts[i]).toISOString(),
+      p_ends_at: new Date(ends[i]).toISOString(),
+      p_note: notes[i]?.trim() || null,
+    });
+    if (occError) backTo(id, occError.message);
+  }
+
+  revalidatePath("/editor/eventos");
+  redirect(`/editor/eventos/${id}?ok=${encodeURIComponent("Evento creado en borrador")}`);
+}
+
+/** Edición de datos centrales + links/redes. */
+export async function updateEditorEvent(formData: FormData) {
+  await requireAgendaEditorSession();
+  const eventId = text(formData, "eventId");
+  if (!eventId) backTo(null, "Evento inválido.");
+
+  const supabase = await createClient();
+  try {
+    const { error } = await supabase.rpc("update_agenda_event", {
+      p_event_id: eventId,
+      ...coreParams(formData),
+    });
+    if (error) backTo(eventId, error.message);
+
+    const { error: linksError } = await supabase.rpc("set_agenda_event_links", {
+      p_event_id: eventId,
+      p_ticket_url: text(formData, "ticketUrl") || null,
+      p_social_links: socialLinks(formData),
+    });
+    if (linksError) backTo(eventId, linksError.message);
+  } catch (error) {
+    if (isAppError(error)) backTo(eventId, error.message);
+    throw error;
+  }
+
+  revalidatePath("/editor/eventos");
+  backTo(eventId, "Cambios guardados", true);
+}
+
+export async function addEditorOccurrence(formData: FormData) {
+  await requireAgendaEditorSession();
+  const eventId = text(formData, "eventId");
+  const starts = text(formData, "startsAt");
+  const ends = text(formData, "endsAt");
+  if (!eventId || !starts || !ends) backTo(eventId || null, "Completá inicio y fin de la fecha.");
+
+  const supabase = await createClient();
+  await rpcOrBack(
+    eventId,
+    () =>
+      supabase.rpc("add_agenda_occurrence", {
+        p_event_id: eventId,
+        p_starts_at: new Date(starts).toISOString(),
+        p_ends_at: new Date(ends).toISOString(),
+        p_note: text(formData, "note") || null,
+      }),
+    "Fecha agregada",
+  );
+}
+
+export async function deleteEditorOccurrence(formData: FormData) {
+  await requireAgendaEditorSession();
+  const eventId = text(formData, "eventId");
+  const occurrenceId = text(formData, "occurrenceId");
+  if (!occurrenceId) backTo(eventId || null, "Fecha inválida.");
+
+  const supabase = await createClient();
+  await rpcOrBack(
+    eventId || null,
+    () => supabase.rpc("delete_agenda_occurrence", { p_occurrence_id: occurrenceId }),
+    "Fecha eliminada",
+  );
+}
+
+export async function addEditorImage(formData: FormData) {
+  await requireAgendaEditorSession();
+  const eventId = text(formData, "eventId");
+  const storagePath = text(formData, "storagePath");
+  if (!eventId || !storagePath) backTo(eventId || null, "Subí una foto primero.");
+
+  const supabase = await createClient();
+  await rpcOrBack(
+    eventId,
+    () =>
+      supabase.rpc("add_agenda_event_image", {
+        p_event_id: eventId,
+        p_storage_path: storagePath,
+        p_alt_text: text(formData, "altText"),
+        p_sort_order: Number(text(formData, "sortOrder") || "0") || 0,
+      }),
+    "Foto agregada",
+  );
+}
+
+export async function deleteEditorImage(formData: FormData) {
+  await requireAgendaEditorSession();
+  const eventId = text(formData, "eventId");
+  const imageId = text(formData, "imageId");
+  if (!imageId) backTo(eventId || null, "Foto inválida.");
+
+  const supabase = await createClient();
+  await rpcOrBack(
+    eventId || null,
+    () => supabase.rpc("delete_agenda_event_image", { p_image_id: imageId }),
+    "Foto eliminada",
+  );
+}
+
+export async function submitEditorEvent(formData: FormData) {
+  await requireAgendaEditorSession();
+  const eventId = text(formData, "eventId");
+  if (!eventId) backTo(null, "Evento inválido.");
+
+  const supabase = await createClient();
+  await rpcOrBack(
+    eventId,
+    () => supabase.rpc("submit_agenda_event", { p_event_id: eventId }),
+    "Listo",
+  );
+}
+
+export async function duplicateEditorEvent(formData: FormData) {
+  await requireAgendaEditorSession();
+  const eventId = text(formData, "eventId");
+  if (!eventId) backTo(null, "Evento inválido.");
+
+  const supabase = await createClient();
+  const { data: newId, error } = await supabase.rpc("duplicate_agenda_event", {
+    p_event_id: eventId,
+  });
+  if (error || !newId) backTo(eventId, error?.message ?? "No se pudo duplicar.");
+
+  revalidatePath("/editor/eventos");
+  redirect(
+    `/editor/eventos/${newId as string}?ok=${encodeURIComponent("Evento duplicado en borrador")}`,
+  );
+}
+
+export async function archiveEditorEvent(formData: FormData) {
+  await requireAgendaEditorSession();
+  const eventId = text(formData, "eventId");
+  if (!eventId) backTo(null, "Evento inválido.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("archive_agenda_event", {
+    p_event_id: eventId,
+  });
+  if (error) backTo(eventId, error.message);
+
+  revalidatePath("/editor/eventos");
+  redirect(`/editor/eventos?ok=${encodeURIComponent("Evento archivado")}`);
+}

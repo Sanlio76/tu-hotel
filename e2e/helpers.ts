@@ -110,6 +110,8 @@ export async function login(
     (url) =>
       url.pathname === "/dashboard" ||
       url.pathname.startsWith("/dashboard/") ||
+      url.pathname.startsWith("/admin") ||
+      url.pathname.startsWith("/editor") ||
       url.pathname.startsWith("/account/security") ||
       url.pathname === "/mfa",
   );

@@ -9,6 +9,7 @@ const ITEMS = [
   { href: "/admin", label: "Resumen", exact: true },
   { href: "/admin/hoteles", label: "Hoteles", exact: false },
   { href: "/admin/usuarios", label: "Usuarios", exact: false },
+  { href: "/admin/agenda", label: "Agenda", exact: false },
   { href: "/admin/auditoria", label: "Auditoría", exact: false },
   { href: "/admin/sistema", label: "Sistema", exact: false },
 ];

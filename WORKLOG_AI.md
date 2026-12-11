@@ -4966,6 +4966,34 @@ ningún dato de hotel.
   Migración aplicada a staging. Sin desplegar todavía (se despliega al cerrar el paquete o por
   parte si hace falta).
 
+---
+
+## 2026-12-11 — Paquete 13, Parte B: modelo de datos y gestión de eventos (8.98-B)
+
+**Hecho comprobado (mig. 0078, D-152):**
+
+- `hotels.city` normalizada + RPC `set_hotel_city` (solo admin global) y campo en el detalle del
+  hotel; módulo `agenda` apagado por defecto (también sin configurar) con permisos
+  `agenda.view`/`agenda.highlight`.
+- Tablas de eventos/ocurrencias/fotos (máx. 6, bucket `agenda` creado)/destacados del hotel/
+  estadísticas, con RLS por organizador, por ciudad publicada (anónimo) y por membresía de ciudad
+  (personal), y RPCs auditadas de todo el flujo: municipal publica directo; privado
+  `draft → in_review → approved_unpaid/rejected`; cambio mayor en privado publicado vuelve a
+  revisión, links/fotos/alt no; mínimo una fecha para enviar; duplicar copia fechas y fotos.
+- Portal del editor completo: Mis eventos con `ListToolbar` (estado/categoría/fechas), formulario
+  con fechas múltiples, «Buscar en mapa» (Google Maps), redes, campos EN opcionales, subida de
+  fotos al bucket `agenda` y vista previa de la tarjeta; admin global `/admin/agenda`
+  (organizadores, editores con contraseña temporal, cola con aprobar/rechazar, todos los eventos
+  y detalle) + ítem en el nav.
+- **Verificado**: typecheck + lint + build; unitarias 232; DB **207** (nueva `agenda_events`: flujo
+  completo, aislamiento entre organizadores, público solo published de su ciudad, tope de fotos,
+  duplicado, ciudad normalizada); E2E `agenda-events` (municipal publica; privado envía → admin
+  rechaza con motivo visible → corrige → admin aprueba) y `agenda-editor`. Migración aplicada a
+  staging y bucket `agenda` creado; eventos E2E de prueba limpiados de staging.
+- **Corrección de paso**: `/admin/usuarios` daba 500 desde el Paquete 12 (`normalizeSearchText`
+  vivía en el componente cliente y se llamaba desde el servidor). Movido a
+  `src/lib/search-text.ts` (re-exportado para compatibilidad); `admin.spec` en verde de nuevo.
+
 
 
 

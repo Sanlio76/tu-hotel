@@ -219,6 +219,78 @@ export default async function globalSetup() {
     fail(`no se pudo asignar el editor E2E: ${editorRowError.message}`);
   }
 
+  // Editor de organizador PRIVADO de la suite E2E (flujo con revisión).
+  const privEditorEmail =
+    process.env.E2E_EDITOR_PRIVADO_EMAIL ?? "e2e-editor-privado@lagiraldilla.local";
+  const privEditorPassword =
+    process.env.E2E_EDITOR_PRIVADO_PASSWORD ??
+    process.env.E2E_HOTEL_ADMIN_PASSWORD ??
+    "";
+  let privEditorUser = users?.users.find((user) => user.email === privEditorEmail);
+  if (!privEditorUser) {
+    if (!privEditorPassword) {
+      fail("definí E2E_EDITOR_PRIVADO_PASSWORD o E2E_HOTEL_ADMIN_PASSWORD para el editor privado E2E.");
+    }
+    const { data: created, error: createError } =
+      await admin.auth.admin.createUser({
+        email: privEditorEmail,
+        password: privEditorPassword,
+        email_confirm: true,
+        user_metadata: { full_name: "E2E Editor Privado" },
+      });
+    if (createError || !created.user) {
+      fail(`no se pudo crear la cuenta del editor privado E2E: ${createError?.message}`);
+    }
+    privEditorUser = created.user;
+  } else if (privEditorPassword) {
+    const { error: pwError } = await admin.auth.admin.updateUserById(
+      privEditorUser.id,
+      { password: privEditorPassword },
+    );
+    if (pwError) {
+      fail(`no se pudo ajustar la password del editor privado E2E: ${pwError.message}`);
+    }
+  }
+  const { error: privProfileError } = await admin.from("profiles").upsert({
+    id: privEditorUser.id,
+    full_name: "E2E Editor Privado",
+    is_platform_admin: false,
+  });
+  if (privProfileError) {
+    fail(`no se pudo crear el perfil del editor privado E2E: ${privProfileError.message}`);
+  }
+  const { data: privOrg, error: privOrgError } = await admin
+    .from("agenda_organizers")
+    .select("id")
+    .eq("name", "E2E Privado SA")
+    .maybeSingle();
+  if (privOrgError) {
+    fail(`no se pudo leer el organizador privado E2E: ${privOrgError.message}`);
+  }
+  let privOrganizerId = privOrg?.id;
+  if (!privOrganizerId) {
+    const { data: createdOrg, error: createOrgError } = await admin
+      .from("agenda_organizers")
+      .insert({
+        name: "E2E Privado SA",
+        kind: "private",
+        city: "chascomus",
+        status: "active",
+      })
+      .select("id")
+      .single();
+    if (createOrgError || !createdOrg) {
+      fail(`no se pudo crear el organizador privado E2E: ${createOrgError?.message}`);
+    }
+    privOrganizerId = createdOrg.id;
+  }
+  const { error: privEditorRowError } = await admin
+    .from("agenda_editors")
+    .upsert({ user_id: privEditorUser.id, organizer_id: privOrganizerId, active: true });
+  if (privEditorRowError) {
+    fail(`no se pudo asignar el editor privado E2E: ${privEditorRowError.message}`);
+  }
+
   const { data: guests, error: guestsError } = await admin
     .from("guests")
     .select("id")

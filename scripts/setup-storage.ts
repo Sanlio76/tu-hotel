@@ -25,19 +25,21 @@ async function main() {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  const { data, error } = await admin.storage.createBucket("website", {
-    public: true,
-  });
+  for (const bucket of ["website", "agenda"] as const) {
+    const { data, error } = await admin.storage.createBucket(bucket, {
+      public: true,
+    });
 
-  if (error) {
-    if (error.message.toLowerCase().includes("already")) {
-      console.log("Bucket 'website' ya existe.");
-      return;
+    if (error) {
+      if (error.message.toLowerCase().includes("already")) {
+        console.log(`Bucket '${bucket}' ya existe.`);
+        continue;
+      }
+      throw error;
     }
-    throw error;
-  }
 
-  console.log("Bucket 'website' creado:", data);
+    console.log(`Bucket '${bucket}' creado:`, data);
+  }
 }
 
 main().catch((error) => {
