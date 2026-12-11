@@ -12,8 +12,7 @@ test.describe("sitio público", () => {
     await expect(page.getByText("Habitaciones").filter({ visible: true })).toBeVisible();
   });
 
-  test("un hotel no publicado no es accesible", async ({ page }) => {
-    await page.goto("/h/demo-otro-hotel");
+  test("un hotel no publicado no es accesible", async ({ page }) => {    await page.goto("/h/demo-otro-hotel");
     // El hotel no publicado no se lee (RLS): no muestra su contenido.
     // En producción `notFound()` devuelve 200 por streaming, así que se
     // verifica el contenido, no el código de estado.
@@ -32,6 +31,11 @@ test.describe("sitio público", () => {
     await page.getByRole("button", { name: "Enviar solicitud" }).click();
 
     await expect(page.getByText("Solicitud recibida")).toBeVisible();
+  });
+
+  test("entrar con #site-booking scrollea al widget (escritorio)", async ({ page }) => {
+    await page.goto("/h/demo-giraldilla#site-booking");
+    await expect(page.locator("#site-booking-desktop")).toBeInViewport();
   });
 });
 
@@ -55,5 +59,10 @@ test.describe("sitio público en celular", () => {
     await expect(
       page.getByRole("button", { name: "Enviar solicitud" }),
     ).toBeVisible();
+  });
+
+  test("entrar con #site-booking scrollea al widget (celular)", async ({ page }) => {
+    await page.goto("/h/demo-giraldilla#site-booking");
+    await expect(page.locator("#site-booking-mobile")).toBeInViewport();
   });
 });

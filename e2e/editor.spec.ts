@@ -157,4 +157,40 @@ test.describe("editor del sitio", () => {
     ).toHaveCount(0);
     await expect(page.getByRole("button", { name: /T nuestras\s+habitaciones/ })).toBeVisible();
   });
+
+  test("el botón Reservar lleva al formulario en escritorio y en celular", async ({ page }) => {
+    await login(page, DEMO.owner.email, DEMO.owner.password);
+
+    await page.getByRole("link", { name: "Sitio web" }).click();
+    await page.waitForURL(/\/website$/);
+    await expect(page.getByText("Editor del sitio")).toBeVisible();
+
+    // Botón nuevo: acción reserve por defecto, ancla al widget de reserva.
+    await page.getByRole("button", { name: "+ Botón", exact: true }).click();
+    await page.getByRole("button", { name: "Guardar borrador" }).click();
+    await expect(page.getByText("Borrador guardado.")).toBeVisible();
+    await page.getByRole("button", { name: "Publicar cambios" }).click();
+    await expect(
+      page.getByText(/Publicado: lo que ves en el editor|Guardado y publicado/),
+    ).toBeVisible();
+
+    // Escritorio: el clic scrollea el widget visible a la pantalla.
+    await page.goto("/h/demo-giraldilla");
+    const desktopButton = page
+      .locator('a[href="#site-booking"]')
+      .filter({ visible: true })
+      .first();
+    await desktopButton.click();
+    await expect(page.locator("#site-booking-desktop")).toBeInViewport();
+
+    // Celular 390 px: mismo clic, pero contra la rama móvil (ids únicos).
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/h/demo-giraldilla");
+    const mobileButton = page
+      .locator('a[href="#site-booking"]')
+      .filter({ visible: true })
+      .first();
+    await mobileButton.click();
+    await expect(page.locator("#site-booking-mobile")).toBeInViewport();
+  });
 });

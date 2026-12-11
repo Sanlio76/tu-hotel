@@ -3927,6 +3927,29 @@ escritorio; en celular el widget queda en el flujo visible de la pila.
 
 **Pendiente:** favicon/logo (diseño aparte); compra de `tuhotel.app` diferida (D-115).
 
+---
+
+## 2026-12-10 — Corrección paquete 3: ancla de reserva en celular (8.62)
+
+**Reporte del responsable:** en `site-visual.tsx` el id `site-booking` existía en ambas ramas; el
+navegador saltaba a la primera (escritorio, oculta en celular) y el botón "Reservar" no funcionaba en
+el teléfono.
+
+**Hecho comprobado:**
+
+- **Ids únicos**: `site-booking-desktop` y `site-booking-mobile`. Auditoría de ids en
+  `src/components/`: el de reserva era el **único duplicado** entre ramas (el carrusel no usa `id`).
+- **Componente cliente nuevo** `src/components/site-reserve-button.tsx`: los botones de acción
+  `reserve` (ambas ramas) buscan el widget visible (`offsetParent !== null`) y hacen
+  `scrollIntoView({behavior:"smooth"})`; `href="#site-booking"` queda como respaldo sin JS.
+- **Entrada con hash**: `SiteVisual` scrollea al widget visible al cargar si la URL trae
+  `#site-booking` (efecto con `requestAnimationFrame`).
+- **E2E nuevos**: botón Reservar creado desde el editor y publicado → clic real en escritorio y a
+  390 px con el widget en pantalla; entrada con `#site-booking` en ambos viewports. Editor+público:
+  **9 passed**. Desplegado (Version ID `ecfda8b2-…`) y verificado contra producción en ambos
+  viewports (el scroll suave tarda >1,5 s en escritorio; con espera real llega).
+
+
 
 
 

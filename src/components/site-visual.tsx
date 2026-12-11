@@ -7,6 +7,7 @@ import { buildMobileStack } from "@/lib/site-mobile";
 import type { CanvasObject } from "@/lib/website-model";
 
 import { SiteCarousel } from "./site-carousel";
+import { SiteReserveButton, scrollToVisibleBooking } from "./site-reserve-button";
 
 /**
  * Render visual del lienzo. Lo comparten el sitio público y la vista previa
@@ -60,6 +61,16 @@ export function SiteVisual({
       return () => observer.disconnect();
     }
     return undefined;
+  }, []);
+
+  // Entrada directa con /h/{slug}#site-booking: mismo scroll al widget visible
+  // (los ids reales son por rama; el hash histórico se mantiene como respaldo).
+  useEffect(() => {
+    if (window.location.hash !== "#site-booking") return;
+    const raf = window.requestAnimationFrame(() => {
+      scrollToVisibleBooking();
+    });
+    return () => window.cancelAnimationFrame(raf);
   }, []);
 
   const scale = boxWidth > 0 ? boxWidth / w : 0;
@@ -181,6 +192,13 @@ export function SiteVisual({
           whiteSpace: "nowrap",
           boxSizing: "border-box",
         };
+        if ((obj.action ?? "reserve") === "reserve") {
+          return (
+            <SiteReserveButton key={obj.id} style={style}>
+              {buttonLabel(obj)}
+            </SiteReserveButton>
+          );
+        }
         return href ? (
           <a
             key={obj.id}
@@ -199,7 +217,7 @@ export function SiteVisual({
       }
       default:
         return (
-          <div key={obj.id} id={obj.type === "booking" ? "site-booking" : undefined} style={{ width: "100%" }}>
+          <div key={obj.id} id={obj.type === "booking" ? "site-booking-mobile" : undefined} style={{ width: "100%" }}>
             {booking ?? null}
           </div>
         );
@@ -267,7 +285,7 @@ export function SiteVisual({
       {objects.map((obj) => (
         <div
           key={obj.id}
-          id={obj.type === "booking" ? "site-booking" : undefined}
+          id={obj.type === "booking" ? "site-booking-desktop" : undefined}
           style={{
             position: "absolute",
             left: `${(obj.x / w) * 100}%`,
@@ -379,6 +397,13 @@ export function SiteVisual({
                 padding: "0 6%",
                 overflow: "hidden",
               };
+              if ((obj.action ?? "reserve") === "reserve") {
+                return (
+                  <SiteReserveButton style={style}>
+                    {buttonLabel(obj)}
+                  </SiteReserveButton>
+                );
+              }
               return href ? (
                 <a
                   href={href}
@@ -402,7 +427,7 @@ export function SiteVisual({
 
   return (
     <div ref={containerRef} style={{ width: "100%", backgroundColor: background }}>
-      {/* Escritorio primero: el ancla #site-booking queda en esta rama. */}
+      {/* Ambas ramas conviven en el DOM; los ids del widget son únicos por rama. */}
       <div className="hidden sm:block">{desktopContent}</div>
       <div className="sm:hidden">{mobileContent}</div>
     </div>
