@@ -815,6 +815,31 @@ export async function submitAgendaEventAdmin(formData: FormData) {
   redirect(`/admin/agenda/${eventId}?ok=${encodeURIComponent("Listo")}`);
 }
 
+/** Diseño de pantalla (kiosco) desde el detalle del admin global. */
+export async function updateAgendaKioskAdmin(formData: FormData) {
+  await requirePlatformAdminSession();
+  const eventId = String(formData.get("eventId") ?? "");
+  if (!eventId) agendaFailTo("Evento inválido.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("update_agenda_event_kiosk", {
+    p_event_id: eventId,
+    p_layout: String(formData.get("layout") ?? "clasico").trim() || "clasico",
+    p_description_pos:
+      String(formData.get("descriptionPos") ?? "hidden").trim() || "hidden",
+    p_bg_path: String(formData.get("bgPath") ?? "").trim() || null,
+    p_logo_path: String(formData.get("logoPath") ?? "").trim() || null,
+    p_video_url: String(formData.get("videoUrl") ?? "").trim() || null,
+    p_accent_color: String(formData.get("accentColor") ?? "").trim() || null,
+  });
+  if (error) agendaFailTo(error.message, eventId);
+
+  revalidatePath("/admin/agenda");
+  redirect(
+    `/admin/agenda/${eventId}?ok=${encodeURIComponent("Diseño de pantalla guardado")}`,
+  );
+}
+
 export async function publishAgendaEventAdmin(formData: FormData) {
   await requirePlatformAdminSession();
   const eventId = String(formData.get("eventId") ?? "");

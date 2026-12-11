@@ -225,6 +225,29 @@ export async function duplicateEditorEvent(formData: FormData) {
   );
 }
 
+/** Diseño de pantalla (kiosco) del propio evento. */
+export async function updateEditorKiosk(formData: FormData) {
+  await requireAgendaEditorSession();
+  const eventId = text(formData, "eventId");
+  if (!eventId) backTo(null, "Evento inválido.");
+
+  const supabase = await createClient();
+  await rpcOrBack(
+    eventId,
+    () =>
+      supabase.rpc("update_agenda_event_kiosk", {
+        p_event_id: eventId,
+        p_layout: text(formData, "layout") || "clasico",
+        p_description_pos: text(formData, "descriptionPos") || "hidden",
+        p_bg_path: text(formData, "bgPath") || null,
+        p_logo_path: text(formData, "logoPath") || null,
+        p_video_url: text(formData, "videoUrl") || null,
+        p_accent_color: text(formData, "accentColor") || null,
+      }),
+    "Diseño de pantalla guardado",
+  );
+}
+
 export async function archiveEditorEvent(formData: FormData) {
   await requireAgendaEditorSession();
   const eventId = text(formData, "eventId");

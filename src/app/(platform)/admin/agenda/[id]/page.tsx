@@ -21,6 +21,7 @@ import { Field, inputClass } from "@/components/ui/field";
 import {
   AGENDA_CATEGORIES,
 } from "@/lib/agenda/display";
+import { KioskSettingsForm } from "@/components/agenda/kiosk-settings-form";
 import {
   approveAgendaEvent,
   archiveAgendaEventAdmin,
@@ -28,6 +29,7 @@ import {
   rejectAgendaEvent,
   submitAgendaEventAdmin,
   updateAgendaEventAdmin,
+  updateAgendaKioskAdmin,
 } from "../../actions";
 
 type EventDetail = {
@@ -48,6 +50,12 @@ type EventDetail = {
   price_text: string | null;
   ticket_url: string | null;
   social_links: Record<string, string> | null;
+  kiosk_layout: string;
+  kiosk_description_pos: string;
+  kiosk_bg_path: string | null;
+  kiosk_logo_path: string | null;
+  kiosk_video_url: string | null;
+  kiosk_accent_color: string | null;
   status: string;
   rejection_reason: string | null;
   organizer: { name: string; kind: string } | { name: string; kind: string }[] | null;
@@ -77,7 +85,7 @@ export default async function AdminAgendaEventDetailPage({
   const { data } = await admin
     .from("agenda_events")
     .select(
-      "id, title, summary, description, category, venue_name, address, latitude, longitude, title_en, summary_en, description_en, city, is_free, price_text, ticket_url, social_links, status, rejection_reason, organizer:agenda_organizers(name, kind)",
+      "id, title, summary, description, category, venue_name, address, latitude, longitude, title_en, summary_en, description_en, city, is_free, price_text, ticket_url, social_links, kiosk_layout, kiosk_description_pos, kiosk_bg_path, kiosk_logo_path, kiosk_video_url, kiosk_accent_color, status, rejection_reason, organizer:agenda_organizers(name, kind)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -310,6 +318,43 @@ export default async function AdminAgendaEventDetailPage({
             <Button type="submit">Guardar cambios</Button>
           </div>
         </form>
+      </Card>
+
+      <Card
+        title="Diseño de pantalla (kiosco)"
+        description="Cómo se ve este evento en las pantallas de los hoteles: diseño, fondo, logo, video y descripción."
+      >
+        <KioskSettingsForm
+          eventId={event.id}
+          formAction={updateAgendaKioskAdmin}
+          initial={{
+            layout: event.kiosk_layout,
+            descriptionPos: event.kiosk_description_pos,
+            bgPath: event.kiosk_bg_path,
+            bgUrl: event.kiosk_bg_path ? agendaImageUrl(event.kiosk_bg_path) : null,
+            logoPath: event.kiosk_logo_path,
+            logoUrl: event.kiosk_logo_path ? agendaImageUrl(event.kiosk_logo_path) : null,
+            videoUrl: event.kiosk_video_url,
+            accentColor: event.kiosk_accent_color,
+          }}
+          preview={{
+            title: event.title,
+            imageUrl: images[0] ? agendaImageUrl(images[0].storage_path) : null,
+            nextDateText: occurrences[0]
+              ? formatOccurrence(
+                  occurrences[0].starts_at,
+                  occurrences[0].ends_at,
+                  "America/Argentina/Buenos_Aires",
+                  "es-AR",
+                )
+              : null,
+            venueName: event.venue_name,
+            address: event.address,
+            description: event.description,
+            isFree: event.is_free,
+            priceText: event.price_text,
+          }}
+        />
       </Card>
 
       <Card title="Revisión">

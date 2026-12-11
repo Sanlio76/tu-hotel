@@ -302,4 +302,40 @@ describe("agenda: pagos de anunciantes (0080)", () => {
     // Restaurar el precio base del resto de la suite.
     await rpcAs(PLATFORM, "select public.set_agenda_pricing(150000, 20000)", []);
   });
+
+  it("diseño de pantalla: layout/acento menores quedan published; cambiar el video vuelve a revisión (0088)", async () => {
+    await rpcAs(
+      EDITOR,
+      "select public.update_agenda_event_kiosk($1::uuid, 'fondo_completo', 'overlay', 'org/bg.jpg', 'org/logo.png', null, '#7C3AED')",
+      [publishedEventId],
+    );
+    let { rows } = await client.query<{ status: string; kiosk_layout: string }>(
+      "select status, kiosk_layout from public.agenda_events where id = $1",
+      [publishedEventId],
+    );
+    expect(rows[0].status).toBe("published");
+    expect(rows[0].kiosk_layout).toBe("fondo_completo");
+
+    // Editor ajeno no puede tocar el diseño.
+    const code = await expectSqlError(() =>
+      rpcAs(
+        EDITOR2,
+        "select public.update_agenda_event_kiosk($1::uuid, 'centrado', 'hidden', null, null, null, null)",
+        [publishedEventId],
+      ),
+    );
+    expect(code).toBe("42501");
+
+    // Cambiar el video de un privado publicado -> in_review.
+    await rpcAs(
+      EDITOR,
+      "select public.update_agenda_event_kiosk($1::uuid, 'fondo_completo', 'overlay', 'org/bg.jpg', 'org/logo.png', 'https://example.com/video.mp4', '#7C3AED')",
+      [publishedEventId],
+    );
+    ({ rows } = await client.query<{ status: string; kiosk_layout: string }>(
+      "select status from public.agenda_events where id = $1",
+      [publishedEventId],
+    ));
+    expect(rows[0].status).toBe("in_review");
+  });
 });

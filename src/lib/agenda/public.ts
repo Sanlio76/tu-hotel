@@ -27,6 +27,12 @@ export type AgendaEventPublic = {
   summary_en: string | null;
   description_en: string | null;
   published_at: string | null;
+  kiosk_layout: string;
+  kiosk_description_pos: string;
+  kiosk_bg_path: string | null;
+  kiosk_logo_path: string | null;
+  kiosk_video_url: string | null;
+  kiosk_accent_color: string | null;
   occurrences: AgendaOccurrence[];
   images: Array<{ id: string; storage_path: string; alt_text: string; sort_order: number }>;
   /** Próxima ocurrencia no terminada (según la zona del hotel). */
@@ -63,7 +69,7 @@ export async function fetchCityAgenda(
   const { data } = await supabase
     .from("agenda_events")
     .select(
-      "id, title, summary, description, category, venue_name, address, latitude, longitude, is_free, price_text, ticket_url, social_links, title_en, summary_en, description_en, published_at, occurrences:agenda_event_occurrences(id, starts_at, ends_at, note), images:agenda_event_images(id, storage_path, alt_text, sort_order)",
+      "id, title, summary, description, category, venue_name, address, latitude, longitude, is_free, price_text, ticket_url, social_links, title_en, summary_en, description_en, published_at, kiosk_layout, kiosk_description_pos, kiosk_bg_path, kiosk_logo_path, kiosk_video_url, kiosk_accent_color, occurrences:agenda_event_occurrences(id, starts_at, ends_at, note), images:agenda_event_images(id, storage_path, alt_text, sort_order)",
     )
     .eq("city", opts.city)
     .eq("status", "published")
@@ -98,6 +104,12 @@ export async function fetchCityAgenda(
         summary_en: row.summary_en,
         description_en: row.description_en,
         published_at: row.published_at,
+        kiosk_layout: row.kiosk_layout ?? "clasico",
+        kiosk_description_pos: row.kiosk_description_pos ?? "hidden",
+        kiosk_bg_path: row.kiosk_bg_path ?? null,
+        kiosk_logo_path: row.kiosk_logo_path ?? null,
+        kiosk_video_url: row.kiosk_video_url ?? null,
+        kiosk_accent_color: row.kiosk_accent_color ?? null,
         occurrences,
         images: [...(row.images ?? [])].sort((a, b) => a.sort_order - b.sort_order),
         nextOccurrence,

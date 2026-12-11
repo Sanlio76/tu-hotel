@@ -52,6 +52,14 @@ type DemoEvent = {
   titleEn?: string;
   summaryEn?: string;
   descriptionEn?: string;
+  kiosk?: {
+    layout: string;
+    descriptionPos: string;
+    accent: string;
+    videoUrl: string;
+    bgPicsumId: number;
+    logoPicsumId: number;
+  };
 };
 
 const MUNICIPAL_EVENTS: DemoEvent[] = [
@@ -217,6 +225,15 @@ const PRIVATE_EVENTS: DemoEvent[] = [
       { from: 13, start: "12:00", end: "22:00", note: "Día 2 · cierre con bandas" },
     ],
     featuredPaid: true,
+    kiosk: {
+      layout: "fondo_completo",
+      descriptionPos: "overlay",
+      accent: "#7C3AED",
+      videoUrl:
+        "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
+      bgPicsumId: 1018,
+      logoPicsumId: 237,
+    },
     titleEn: "Laguna Festival: music, fair and flavors",
     summaryEn:
       "Two days of festival by the lagoon with live bands, crafts fair, food trucks and kids activities.",
@@ -347,6 +364,19 @@ async function main() {
       }
       if (images.length > 0) await admin.from("agenda_event_images").insert(images);
 
+      if (ev.kiosk) {
+        await admin
+          .from("agenda_events")
+          .update({
+            kiosk_layout: ev.kiosk.layout,
+            kiosk_description_pos: ev.kiosk.descriptionPos,
+            kiosk_accent_color: ev.kiosk.accent,
+            kiosk_video_url: ev.kiosk.videoUrl,
+            kiosk_bg_path: await uploadPhoto(ev.kiosk.bgPicsumId, folder),
+            kiosk_logo_path: await uploadPhoto(ev.kiosk.logoPicsumId, folder),
+          })
+          .eq("id", eventId);
+      }
       if (ev.featuredPaid) {
         await admin.from("agenda_featured").insert({
           event_id: eventId,

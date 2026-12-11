@@ -5134,6 +5134,16 @@ la foto o un QR. Verificado en producción (Version `a100855d-…`): foto expand
 Escape; modal con 2 marcadores (evento y hotel; la ubicación quedó denegada en el navegador
 headless, como corresponde sin GPS). D-159.
 
+**Diseño de pantalla por evento (pedido del responsable)**: mig. 0088 (layout/fondo/logo/video/
+acento/descripción) + RPC auditada; `KioskSlide` compartido entre kiosco y previews (video
+.mp4/YouTube de fondo o en zona de imagen, logo superpuesto, 4 layouts); `KioskSettingsForm`
+con subidas al bucket `agenda` (el admin global también puede subir desde `/api/upload`) y
+preview en vivo, montado en el portal del editor y en el detalle admin. El seed suma el Festival
+con fondo_completo + video de muestra + logo + overlay + acento. Verificado: typecheck/lint/
+build, DB (RPC: menor queda publicado, video en privado publicado vuelve a revisión, ajeno
+denegado), despliegue `53334b5d-…` y producción (slide del Festival con video y logo en el
+kiosco; tarjeta de diseño con preview en el admin). D-160.
+
 
 
 

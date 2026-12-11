@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 
+import { KioskSlide } from "@/components/agenda/kiosk-slide";
 import { LocationMapButton } from "@/components/agenda/location-map";
 
 export type KioskEvent = {
@@ -14,6 +15,13 @@ export type KioskEvent = {
   address: string | null;
   latitude: number | null;
   longitude: number | null;
+  description: string | null;
+  videoUrl: string | null;
+  bgUrl: string | null;
+  logoUrl: string | null;
+  kioskLayout: string;
+  kioskDescriptionPos: string;
+  kioskAccentColor: string | null;
   isFree: boolean;
   priceText: string | null;
   ticketUrl: string | null;
@@ -156,57 +164,28 @@ export function KioskClient({
           if (e.key === "Enter") setIndex((i) => (i + 1) % events.length);
         }}
       >
-        {current.imageUrl ? (
-          <span
-            role="button"
-            tabIndex={0}
-            aria-label="Ampliar foto"
-            onClick={(e) => {
-              e.stopPropagation();
-              setExpanded(true);
+        <div className="relative min-h-0 flex-1">
+          <KioskSlide
+            event={{
+              title: current.title,
+              imageUrl: current.imageUrl,
+              videoUrl: current.videoUrl,
+              bgUrl: current.bgUrl,
+              logoUrl: current.logoUrl,
+              nextDateText: current.nextDateText,
+              venueName: current.venueName,
+              address: current.address,
+              description: current.description,
+              isFree: current.isFree,
+              priceText: current.priceText,
+              layout: current.kioskLayout,
+              descriptionPos: current.kioskDescriptionPos,
+              accentColor: current.kioskAccentColor,
             }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.stopPropagation();
-                setExpanded(true);
-              }
-            }}
-            className="block max-h-[55dvh] w-full flex-1 cursor-zoom-in"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={current.imageUrl}
-              alt=""
-              className="h-full max-h-[55dvh] w-full object-cover"
-            />
-          </span>
-        ) : (
-          <div className="flex max-h-[55dvh] w-full flex-1 items-center justify-center bg-stone-900 text-2xl text-stone-500">
-            tuhotel · Agenda
-          </div>
-        )}
-        <div className="space-y-3 p-8 sm:p-12">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
-              {current.title}
-            </h1>
-            {current.isFree ? (
-              <span className="rounded-full bg-emerald-500 px-4 py-1.5 text-lg font-semibold text-white">
-                Gratis
-              </span>
-            ) : current.priceText ? (
-              <span className="rounded-full bg-sky-600 px-4 py-1.5 text-lg font-semibold text-white">
-                {current.priceText}
-              </span>
-            ) : null}
-          </div>
-          {current.nextDateText && (
-            <p className="text-2xl text-stone-300">{current.nextDateText}</p>
-          )}
-          <p className="text-xl text-stone-400">
-            {current.venueName}
-            {current.address ? ` · ${current.address}` : ""}
-          </p>
+            onMediaClick={current.imageUrl ? () => setExpanded(true) : undefined}
+          />
+        </div>
+        <div className="p-4 sm:px-12 sm:pb-14">
           <div className="flex flex-wrap items-center gap-3">
             <span onClick={(e) => e.stopPropagation()}>
               <LocationMapButton

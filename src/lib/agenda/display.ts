@@ -51,6 +51,19 @@ export function agendaCategoryLabel(value: string): string {
   return AGENDA_CATEGORIES.find((c) => c.value === value)?.label ?? value;
 }
 
+export const AGENDA_KIOSK_LAYOUTS = [
+  { value: "clasico", label: "Clásico (foto arriba, texto abajo)" },
+  { value: "fondo_completo", label: "Fondo completo (texto sobre la imagen)" },
+  { value: "centrado", label: "Centrado (texto al centro)" },
+  { value: "inverso", label: "Inverso (texto arriba, foto abajo)" },
+] as const;
+
+export const AGENDA_KIOSK_DESCRIPTION_POSITIONS = [
+  { value: "hidden", label: "Oculta (solo título, fecha y lugar)" },
+  { value: "footer", label: "Al pie (debajo del lugar)" },
+  { value: "overlay", label: "Sobre la imagen/fondo" },
+] as const;
+
 /** URL pública de una foto de agenda (bucket público `agenda`). */
 export function agendaImageUrl(storagePath: string): string {
   const base = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";

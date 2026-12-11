@@ -1,7 +1,7 @@
 import { cookies, headers } from "next/headers";
 import { notFound } from "next/navigation";
 
-import { formatOccurrence } from "@/lib/agenda/display";
+import { agendaImageUrl, formatOccurrence } from "@/lib/agenda/display";
 import { eventImageUrl, fetchCityAgenda } from "@/lib/agenda/public";
 import { isModuleEnabled } from "@/lib/hotel-modules";
 import { parseLang, T } from "@/lib/translations";
@@ -73,6 +73,13 @@ export default async function KioskPage({
         address: event.address,
         latitude: event.latitude,
         longitude: event.longitude,
+        description: event.description,
+        videoUrl: event.kiosk_video_url,
+        bgUrl: event.kiosk_bg_path ? agendaImageUrl(event.kiosk_bg_path) : null,
+        logoUrl: event.kiosk_logo_path ? agendaImageUrl(event.kiosk_logo_path) : null,
+        kioskLayout: event.kiosk_layout,
+        kioskDescriptionPos: event.kiosk_description_pos,
+        kioskAccentColor: event.kiosk_accent_color,
         isFree: event.is_free,
         priceText: event.is_free ? null : event.price_text,
         ticketUrl: event.ticket_url,

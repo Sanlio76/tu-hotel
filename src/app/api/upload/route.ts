@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 
-import { requireAgendaEditorSession, requirePermission } from "@/lib/auth/session";
+import {
+  requireAgendaEditorSession,
+  requirePermission,
+  requirePlatformAdminSession,
+} from "@/lib/auth/session";
 import { isAppError } from "@/lib/errors";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { safeUploadName, validateImage } from "@/lib/image-upload";
@@ -21,7 +25,13 @@ export async function POST(request: Request) {
     // poder hacer que el servidor parsee o valide su contenido.
     let agendaOrganizerId: string | null = null;
     if (bucket === "agenda") {
-      agendaOrganizerId = (await requireAgendaEditorSession()).organizerId;
+      try {
+        agendaOrganizerId = (await requireAgendaEditorSession()).organizerId;
+      } catch {
+        // El admin global también puede subir material de agenda (carga asistida).
+        await requirePlatformAdminSession();
+        agendaOrganizerId = String(formData.get("folder") ?? "").trim() || "plataforma";
+      }
     } else if (bucket === "website") {
       await requirePermission(hotelId, "website", "edit");
     } else {
