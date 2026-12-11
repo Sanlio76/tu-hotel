@@ -8,13 +8,13 @@ import { pesos } from "@/lib/reports";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, inputClass } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
-import { PrintButton } from "@/components/ui/print-button";
 import { Tabs } from "@/components/ui/tabs";
+
+import { CierreDia } from "./cierre-client";
 
 import {
   createCategory,
@@ -209,6 +209,19 @@ export default async function ComercioPage({
     }
     if (s.status === "charged") chargedTotal += s.total_cents;
   }
+
+  const KNOWN_METHODS = ["cash", "debit", "credit", "transfer", "qr"];
+  const cierreRows = [
+    ...KNOWN_METHODS.filter((m) => byMethod.has(m)).map((m) => ({
+      key: m,
+      label: METHOD_LABEL[m] ?? m,
+      cents: byMethod.get(m) ?? 0,
+    })),
+    ...Array.from(byMethod.entries())
+      .filter(([m]) => !KNOWN_METHODS.includes(m))
+      .map(([m, total]) => ({ key: m, label: METHOD_LABEL[m] ?? m, cents: total })),
+    { key: "charged", label: "Cargado a habitaciones", cents: chargedTotal },
+  ];
 
   return (
     <div className="space-y-8">
@@ -595,30 +608,13 @@ export default async function ComercioPage({
         )}
       </section>
 
-      <Card
-        title="Cierre del día"
-        description={`Totales de hoy (${today}) por medio de pago. Imprimible desde el navegador.`}
-        footer={<PrintButton label="Imprimir cierre" />}
-      >
-        <dl className="grid gap-2 text-sm sm:grid-cols-2">
-          {Array.from(byMethod.entries()).map(([method, total]) => (
-            <div key={method} className="flex justify-between">
-              <dt className="text-stone-600">{METHOD_LABEL[method] ?? method}</dt>
-              <dd className="font-medium">{pesos(total)}</dd>
-            </div>
-          ))}
-          <div className="flex justify-between">
-            <dt className="text-stone-600">Cargado a habitaciones</dt>
-            <dd className="font-medium">{pesos(chargedTotal)}</dd>
-          </div>
-          <div className="flex justify-between">
-            <dt className="text-stone-600">Anulaciones</dt>
-            <dd className="font-medium">
-              {voidedCount} · {pesos(voidedTotal)}
-            </dd>
-          </div>
-        </dl>
-      </Card>
+      <CierreDia
+        hotelName={hotel.hotelName}
+        dateLabel={today.split("-").reverse().join("/")}
+        rows={cierreRows}
+        voidedCount={voidedCount}
+        voidedTotalCents={voidedTotal}
+      />
         </>
       )}
     </div>

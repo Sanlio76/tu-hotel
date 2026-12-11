@@ -4524,6 +4524,32 @@ Ventas del día necesita un buscador por apellido o habitación para anular tick
   (buscador presente y aviso sin coincidencias; demo restaurado). Se limpió además el residuo de
   prueba de una corrida E2E fallida (venta QA huérfana sin habitaciones).
 
+---
+
+## 2026-12-11 — Cierre del día: impresión limpia y suma por medios seleccionados (8.84)
+
+**Pedido del responsable:** «Imprimir cierre» imprimía toda la página del navegador; crear un
+formulario limpio, con los medios de pago en columna y un filtro que sume los medios elegidos
+(ej. tarjeta + QR + cargado a habitación).
+
+**Hecho comprobado:**
+
+- Nuevo componente cliente `CierreDia`: filas **en columna** (Efectivo, Débito, Crédito,
+  Transferencia, QR según ventas de hoy, más «Cargado a habitaciones»), cada una con checkbox;
+  el **total en vivo** suma solo lo tildado, mostrando la composición («Suma: Crédito + QR +
+  Cargado a habitaciones») o «Total seleccionado» cuando es parcial. Presets: **Todos**, **Solo
+  tarjetas** (débito + crédito) y **Solo cargados a habitación**. Las anulaciones se informan
+  aparte y nunca suman. Sin selección, el total queda en $ 0 con el aviso correspondiente.
+- **Impresión**: CSS `@media print` que muestra únicamente el resumen (encabezado con hotel,
+  «Cierre del día» y fecha, filas con sus importes, total y línea de firma, en A4); el resto de
+  la pantalla (venta, ventas del día, navegación) no sale impreso. La selección elegida es la
+  que se imprime.
+- **Verificado**: typecheck + lint + build (se corrigió un import servidor→cliente en el camino);
+  E2E de Comercio ampliado (destildar «Cargado a habitaciones» baja el total y «Todos» lo
+  recupera; en modo print solo se ve el cierre y «Vender» queda oculto); desplegado
+  (Version ID `0546d239-…`) y comprobado en producción con el módulo activado solo para la
+  prueba; demo restaurado a sin-configurar.
+
 
 
 
