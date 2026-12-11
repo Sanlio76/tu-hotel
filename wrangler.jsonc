@@ -2,6 +2,12 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "plataforma-tuhotel",
   "main": "worker.ts",
+  // Workers Paid: techo de CPU por request. El plan gratuito (10 ms) disparaba
+  // el Error 1102 en requests SSR normales; 60 s da margen amplio sin dejar
+  // requests desbocadas abiertas hasta el máximo de 5 minutos.
+  "limits": {
+    "cpu_ms": 60000
+  },
   "preview_urls": false,
   // Dominios públicos (futuro, al comprar tuhotel.app en Cloudflare Registrar):
   // "routes": [

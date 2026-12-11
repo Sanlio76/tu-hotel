@@ -4393,6 +4393,27 @@ avisar (pop-up para recepción) por si la persona cambió su email, ya que se de
   navegador: el botón se muestra al abrir el formulario de categoría y al hacerle clic se abre el
   selector de archivos del sistema.
 
+---
+
+## 2026-12-10 — Error 1102: causa confirmada y pase a Workers Paid aprobado (8.78)
+
+**Consulta del responsable:** qué es el Error 1102 y si pagando desaparece también en producción.
+
+**Hecho comprobado:**
+
+- Con `wrangler tail` y pedidos reales: `Exceeded CPU Limit` / `Worker exceeded CPU time limit`
+  en `/login`, `/h/demo-giraldilla` y `/dashboard`; respuestas 503 intermitentes (200 y 503 en el
+  mismo minuto). La cuenta está en el plan gratuito (**10 ms de CPU por request**), que el SSR de
+  Next.js supera. Sin cambios de datos ni de código implicados.
+- **Decisión**: el responsable aprueba comprar **Workers Paid (USD 5/mes)**. Se agregó
+  `"limits": { "cpu_ms": 60000 }` a `wrangler.jsonc` (validado con `wrangler deploy --dry-run`).
+  El despliegue de prueba fue rechazado por la API (`CPU limits are not supported for the Free
+  plan`, código 100328) sin modificar la versión activa.
+- **Pendiente del responsable**: contratar el plan en el dashboard de Cloudflare (requiere su
+  tarjeta; el token de wrangler no tiene alcance de facturación). Al confirmar, se redespliega y
+  se verifica con `wrangler tail` que no aparezca `Exceeded CPU Limit`. El límite es por request,
+  así que el tráfico de producción no lo dispara por sí solo (escala el costo, no el error).
+
 
 
 
