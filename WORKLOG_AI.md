@@ -3888,6 +3888,46 @@ secrets (los chequeos cortan el deploy si faltan). Sin acción urgente en stagin
 
 **Pendiente:** pago sandbox completo con usuario de prueba (E.61), pase por email (E.62), favicon (E.65).
 
+---
+
+## 2026-12-10 — Paquete 3: tipografías self-hosted y versión celular (8.61)
+
+**Pedido del responsable:** fuentes alojadas en el propio sitio (hoy Georgia/Palatino/etc. no existen
+en Android) y lienzo celular sin salto de hidratación, con orden/ocultamiento por objeto y grupos
+texto-sobre-fondo; compatibilidad total con contenido guardado.
+
+**Hecho comprobado:**
+
+- **Fuentes**: módulo compartido `src/lib/site-font-google.ts` con Fraunces, Cormorant Garamond,
+  Playfair Display, Lora, Inter, DM Sans, Montserrat y Nunito Sans (`next/font/google`, `latin`,
+  `swap`, `preload:false`, una variable `--font-*` por familia), aplicado en el layout público, el
+  editor y `/preview`. `SITE_FONTS` usa `var(--font-…)` con fallback; las opciones viejas quedan al
+  final como **"Sistema" con sus valores exactos**. `theme.font="serif"` usa Fraunces. CSP sin cambios
+  (`font-src 'self'` alcanza: self-hosted).
+- **Combinaciones en el editor** (panel Tema): Fraunces+Inter, Cormorant+Montserrat, Playfair+DM Sans,
+  Lora+Nunito Sans — un clic aplica la serif a los textos grandes (títulos, ≥40) y la sans al resto de
+  la página activa, en un paso de historial.
+- **Celular**: `SiteVisual` renderiza ambas ramas y alterna con CSS (`hidden sm:block` / `sm:hidden`),
+  sin `useState` de modo; `forceMobile` para el editor. Lógica pura nueva `buildMobileStack`
+  (`src/lib/site-mobile.ts`): `mobileHidden` excluye; `mobileOrder` va primero (sin él, orden `y/x`
+  histórico); texto contenido en imagen/forma se agrupa como overlay sobre su fondo; formas solas
+  ocultas por defecto salvo `mobileHidden=false` explícito u `mobileOrder`. Modelo y schema suman
+  `mobileHidden`/`mobileOrder` opcionales (aditivo).
+- **Editor**: sección **Celular** por objeto ("Ocultar en celular" + "Orden en celular", con aviso para
+  formas decorativas) y botón **"Vista celular"** con modal de 390 px reutilizando el render apilado.
+- **Pruebas**: unitarias nuevas de orden/agrupamiento (`tests/unit/site-mobile.test.ts`, 8 casos);
+  E2E del sitio público con viewport **390 px** (sin scroll horizontal, título y reserva visibles);
+  aserciones del editor/público ajustadas a `.filter({visible:true})` por el DOM dual. Totales:
+  `typecheck`, `lint`, **207 unitarias** y E2E editor+público **6 passed**. Desplegado (Version ID
+  `a375ca2c-…`) y verificado contra producción (390 px sin scroll horizontal y con reserva visible;
+  modal Vista celular, combos y sección Celular presentes en el editor).
+
+**Supuesto:** "título" = texto con `fontSize ≥ 40`. El ancla `#site-booking` vive en la rama de
+escritorio; en celular el widget queda en el flujo visible de la pila.
+
+**Pendiente:** favicon/logo (diseño aparte); compra de `tuhotel.app` diferida (D-115).
+
+
 
 
 

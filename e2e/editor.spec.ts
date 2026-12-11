@@ -90,16 +90,16 @@ test.describe("editor del sitio", () => {
     await page.getByRole("button", { name: "Vista previa" }).click();
     const preview = await previewPromise;
     await expect(preview.getByText("En vivo", { exact: true })).toBeVisible();
-    await expect(preview.getByText(QA_TEXT, { exact: true })).toBeVisible();
-    await expect(preview.locator('[data-carousel-variant="slide"]')).toBeVisible();
+    await expect(preview.getByText(QA_TEXT, { exact: true }).filter({ visible: true })).toBeVisible();
+    await expect(preview.locator('[data-carousel-variant="slide"]').filter({ visible: true })).toBeVisible();
 
     // Los cambios posteriores también viajan al preview sin guardar.
     await page.getByLabel("Estilo del carrusel").selectOption("fade");
-    await expect(preview.locator('[data-carousel-variant="fade"]')).toBeVisible();
+    await expect(preview.locator('[data-carousel-variant="fade"]').filter({ visible: true })).toBeVisible();
     await page.getByLabel("Estilo del carrusel").selectOption("thumbnails");
-    await expect(preview.locator('[data-carousel-variant="thumbnails"]')).toBeVisible();
+    await expect(preview.locator('[data-carousel-variant="thumbnails"]').filter({ visible: true })).toBeVisible();
     await page.getByLabel("Estilo del carrusel").selectOption("slide");
-    await expect(preview.locator('[data-carousel-variant="slide"]')).toBeVisible();
+    await expect(preview.locator('[data-carousel-variant="slide"]').filter({ visible: true })).toBeVisible();
     await preview.close();
 
     // Guardar y publicar exactamente lo que se ve en el editor.
@@ -114,9 +114,9 @@ test.describe("editor del sitio", () => {
 
     // El render público usa la versión publicada del lienzo.
     await page.goto("/h/demo-giraldilla");
-    await expect(page.getByText(QA_TEXT, { exact: true })).toBeVisible();
+    await expect(page.getByText(QA_TEXT, { exact: true }).filter({ visible: true })).toBeVisible();
     await expect(
-      page.getByRole("region", { name: "Galería de fotos" }),
+      page.getByRole("region", { name: "Galería de fotos" }).filter({ visible: true }),
     ).toHaveAttribute("data-carousel-variant", "slide");
   });
 

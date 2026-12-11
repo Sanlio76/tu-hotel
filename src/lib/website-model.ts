@@ -75,6 +75,10 @@ export type CanvasObject = {
   target?: string;
   /** Bloqueado: no se puede arrastrar, redimensionar, alinear ni borrar desde el lienzo. */
   locked?: boolean;
+  /** Versión celular: no mostrar este objeto en pantallas chicas. */
+  mobileHidden?: boolean;
+  /** Versión celular: orden manual en la pila (menor = primero). Si falta, orden automático por posición. */
+  mobileOrder?: number;
   /** Grupo: los objetos con el mismo valor se seleccionan y mueven juntos. */
   groupId?: string;
 };

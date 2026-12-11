@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { requirePermission } from "@/lib/auth/session";
+import { SITE_FONT_VARIABLES } from "@/lib/site-font-google";
 import { getWebsiteDraft } from "@/lib/website";
 
 import { PreviewClient } from "./preview-client";
@@ -21,11 +22,13 @@ export default async function WebsitePreviewPage({
   const draft = await getWebsiteDraft(hotelId);
 
   return (
-    <PreviewClient
-      hotelId={hotelId}
-      hotelName={hotel.hotelName}
-      initialContent={draft}
-      editorHref={`/dashboard/${hotelId}/website`}
-    />
+    <div className={SITE_FONT_VARIABLES}>
+      <PreviewClient
+        hotelId={hotelId}
+        hotelName={hotel.hotelName}
+        initialContent={draft}
+        editorHref={`/dashboard/${hotelId}/website`}
+      />
+    </div>
   );
 }

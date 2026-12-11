@@ -82,6 +82,9 @@ const objectSchema = z
     closed: z.boolean().optional(),
     pts: z.array(pathPointSchema).max(500).optional(),
     locked: z.boolean().optional(),
+    // Versión celular (aditivo: el contenido viejo no los trae)
+    mobileHidden: z.boolean().optional(),
+    mobileOrder: z.number().finite().int().min(-9999).max(9999).optional(),
     groupId: z.string().max(100).optional(),
   })
   .passthrough();

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { Fraunces } from "next/font/google";
 import Link from "next/link";
 import { cookies } from "next/headers";
 
 import { isValidPhotoUrl } from "@/lib/room-category";
+import { SITE_FONT_VARIABLES } from "@/lib/site-font-google";
 import { publicBasePath } from "@/lib/site-domain";
 import { parseLang, T } from "@/lib/translations";
 import { contentPages, getPublicHotel } from "@/lib/website";
@@ -12,13 +12,9 @@ import type { WebsiteContent } from "@/lib/website";
 import { LanguageSwitcher } from "./language-switcher";
 import { SiteNav } from "./site-nav";
 
-// Tipografía editorial para los sitios públicos cuyo tema elige serif.
+// Las fuentes self-hosted (Fraunces, Inter, …) se cargan en
+// src/lib/site-font-google.ts y se aplican con SITE_FONT_VARIABLES abajo.
 // El panel administrativo sigue con Geist (layout raíz), no se toca.
-const fraunces = Fraunces({
-  variable: "--font-serif",
-  subsets: ["latin"],
-  display: "swap",
-});
 
 /** Primera imagen usable de la página de inicio (objeto imagen o carrusel). */
 function coverImage(content: WebsiteContent): string | undefined {
@@ -97,7 +93,7 @@ export default async function HotelLayout({
     color: "var(--site-text)",
     fontFamily:
       hotel.content.theme.font === "serif"
-        ? 'var(--font-serif), Georgia, "Times New Roman", serif'
+        ? 'var(--font-fraunces), Georgia, "Times New Roman", serif'
         : undefined,
   } as React.CSSProperties;
 
@@ -109,7 +105,7 @@ export default async function HotelLayout({
   const basePath = await publicBasePath(slug);
 
   return (
-    <div className={`${fraunces.variable} flex min-h-dvh flex-col`} style={themeStyle}>
+    <div className={`${SITE_FONT_VARIABLES} flex min-h-dvh flex-col`} style={themeStyle}>
       <header className="sticky top-0 z-10 border-b border-stone-200/70 bg-[var(--site-background)]/90 backdrop-blur">
         <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 px-6 py-3.5">
           <Link

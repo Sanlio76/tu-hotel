@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { requirePermission } from "@/lib/auth/session";
 import { aiAssistantMode, aiAssistantReady } from "@/lib/env";
+import { SITE_FONT_VARIABLES } from "@/lib/site-font-google";
 import { createClient } from "@/lib/supabase/server";
 import { getWebsiteDraft, getWebsitePublished } from "@/lib/website";
 
@@ -31,7 +32,7 @@ export default async function WebsitePage({
   const hasChanges = JSON.stringify(draft) !== JSON.stringify(published);
 
   return (
-    <div className="space-y-6">
+    <div className={`${SITE_FONT_VARIABLES} space-y-6`}>
       <header className="space-y-1">
         <p className="text-sm text-stone-500">
           <Link href="/dashboard" className="hover:text-stone-900">

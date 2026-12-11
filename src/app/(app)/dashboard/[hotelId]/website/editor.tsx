@@ -3,7 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { SITE_TEMPLATES, type SiteTemplate } from "@/lib/site-templates";
-import { SITE_FONTS } from "@/lib/site-fonts";
+import { SiteVisual } from "@/components/site-visual";
+import {
+  SITE_FONTS,
+  SITE_FONT_COMBOS,
+  TITLE_FONT_MIN_SIZE,
+} from "@/lib/site-fonts";
 import { cloneObjects, newObjectId } from "@/lib/canvas-objects";
 import { formatCm } from "@/lib/canvas-units";
 import { COALESCE_MS, HISTORY_LIMIT, continuousKey } from "@/lib/editor-history";
@@ -351,6 +356,7 @@ export function WebsiteEditor({
   /** Referencia elegida a mano para alinear; si no sigue en la selección se usa el último seleccionado. */
   const [referenceId, setReferenceId] = useState<string | null>(null);
   const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [mobilePreviewOpen, setMobilePreviewOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [activePage, setActivePage] = useState(0);
 
@@ -1079,6 +1085,14 @@ export function WebsiteEditor({
         >
           Vista previa
         </button>
+        <button
+          type="button"
+          onClick={() => setMobilePreviewOpen(true)}
+          title="Ver cómo se apila el sitio en un celular (390 px)"
+          className="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium hover:bg-stone-100"
+        >
+          Vista celular
+        </button>
         {sitePublished && siteSlug ? (
           <a
             href={`/h/${siteSlug}`}
@@ -1493,6 +1507,52 @@ export function WebsiteEditor({
               </section>
 
               {alignSection()}
+
+              <section>
+                <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">
+                  Celular
+                </h3>
+                <label className="flex items-center gap-2 text-xs font-medium text-stone-700">
+                  <input
+                    type="checkbox"
+                    checked={selected.mobileHidden === true}
+                    disabled={selected.locked}
+                    onChange={(e) =>
+                      updateObject(selected.id, { mobileHidden: e.target.checked })
+                    }
+                    className="accent-stone-900"
+                  />
+                  Ocultar en celular
+                </label>
+                {selected.type === "shape" &&
+                  selected.mobileHidden !== false &&
+                  selected.mobileOrder === undefined && (
+                    <p className="mt-1 text-[11px] leading-relaxed text-stone-500">
+                      Las formas decorativas se ocultan en celular por defecto;
+                      desmarcá esta casilla para mostrarla.
+                    </p>
+                  )}
+                <label className="mt-2 flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
+                  Orden en celular
+                  <input
+                    type="number"
+                    value={selected.mobileOrder ?? ""}
+                    disabled={selected.locked}
+                    placeholder="Automático"
+                    onChange={(e) => {
+                      const raw = e.target.value.trim();
+                      const parsed = raw === "" ? undefined : Number.parseInt(raw, 10);
+                      updateObject(selected.id, {
+                        mobileOrder:
+                          parsed !== undefined && Number.isFinite(parsed)
+                            ? parsed
+                            : undefined,
+                      });
+                    }}
+                    className={`${inputClass} bg-white`}
+                  />
+                </label>
+              </section>
 
               {selected.type === "text" && (
                 <section>
@@ -1965,6 +2025,44 @@ export function WebsiteEditor({
                     <option value="serif">Con serif (clásica)</option>
                   </select>
                 </label>
+
+                <div className="mt-3">
+                  <p className="text-[11px] font-medium text-stone-500">
+                    Combinaciones sugeridas
+                  </p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {SITE_FONT_COMBOS.map((combo) => (
+                      <button
+                        key={combo.label}
+                        type="button"
+                        title="Aplica la serif a los títulos (texto grande) y la sans al resto de esta página"
+                        onClick={() => {
+                          setObjects(
+                            activeCanvas.objects.map((o) =>
+                              o.type === "text" && !o.locked
+                                ? {
+                                    ...o,
+                                    fontFamily:
+                                      (o.fontSize ?? 24) >= TITLE_FONT_MIN_SIZE
+                                        ? combo.title
+                                        : combo.body,
+                                  }
+                                : o,
+                            ),
+                          );
+                          setTheme({ font: "serif" });
+                        }}
+                        className="rounded-lg border border-stone-300 px-2 py-1 text-[11px] font-medium hover:bg-stone-100"
+                        style={{ fontFamily: combo.title }}
+                      >
+                        {combo.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-1 text-[11px] leading-relaxed text-stone-500">
+                    Aplica título + texto de una vez en esta página.
+                  </p>
+                </div>
               </section>
 
               <section className="border-t border-stone-200 pt-3">
@@ -1984,6 +2082,47 @@ export function WebsiteEditor({
           )}
         </aside>
       </div>
+
+      {/* Vista celular: pila móvil del lienzo actual (ancho 390 px) */}
+      {mobilePreviewOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/40 p-4"
+          onClick={() => setMobilePreviewOpen(false)}
+        >
+          <div
+            className="max-h-[90vh] w-[390px] max-w-full overflow-y-auto rounded-xl bg-white p-4 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-start justify-between">
+              <div>
+                <h2 className="text-base font-semibold text-stone-800">
+                  Vista celular
+                </h2>
+                <p className="text-xs text-stone-500">
+                  Así se apila tu sitio en un celular (390 px).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobilePreviewOpen(false)}
+                className="rounded border border-stone-300 px-2 py-1 text-xs hover:bg-stone-100"
+              >
+                Cerrar
+              </button>
+            </div>
+            <div className="overflow-hidden rounded-lg border border-stone-200">
+              <SiteVisual
+                forceMobile
+                width={activeCanvas.width}
+                height={activeCanvas.height}
+                background={activeCanvas.background}
+                objects={activeCanvas.objects}
+                sitePath={`/h/${siteSlug}`}
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modal de plantillas */}
       {templatesOpen && (

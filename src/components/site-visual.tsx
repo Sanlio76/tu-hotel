@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { buttonHref, buttonLabel } from "@/lib/site-button";
+import { buildMobileStack } from "@/lib/site-mobile";
 import type { CanvasObject } from "@/lib/website-model";
 
 import { SiteCarousel } from "./site-carousel";
@@ -13,11 +14,11 @@ import { SiteCarousel } from "./site-carousel";
  * su lógica ni permitir envíos desde el preview.
  *
  * En pantallas chicas (menos de 640 px) el lienzo deja de escalar proporcional
- * y se reacomoda en una sola columna legible: los textos a ancho completo con
- * tamaño mínimo, y las imágenes/carrusel/formas mantienen su proporción. El
- * orden de lectura sale de la posición vertical (y) de cada objeto.
+ * y se reacomoda en una sola columna legible (`buildMobileStack`). Ambas
+ * versiones se renderizan y se alternan con CSS (`sm:`), sin depender del
+ * estado post-hidratación: el celular recibe la pila correcta de entrada.
+ * `forceMobile` muestra solo la pila (vista celular del editor).
  */
-const COMPACT_MAX_WIDTH = 640;
 
 export function SiteVisual({
   width: w,
@@ -27,6 +28,7 @@ export function SiteVisual({
   booking,
   sitePath,
   homeSlug,
+  forceMobile = false,
 }: {
   width: number;
   height: number;
@@ -37,19 +39,18 @@ export function SiteVisual({
   sitePath?: string;
   /** Slug de la página de inicio (los botones a esa página apuntan a `sitePath`). */
   homeSlug?: string;
+  /** Muestra solo la pila celular (lo usa la vista celular del editor). */
+  forceMobile?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [boxWidth, setBoxWidth] = useState(0);
-  const [compact, setCompact] = useState(false);
 
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
 
     const update = () => {
-      const width = el.clientWidth;
-      setBoxWidth(width);
-      setCompact(width < COMPACT_MAX_WIDTH);
+      setBoxWidth(el.clientWidth);
     };
     update();
 
@@ -205,34 +206,55 @@ export function SiteVisual({
     }
   }
 
-  if (compact) {
-    const ordered = objects
-      .map((obj, index) => ({ obj, index }))
-      .sort((a, b) => a.obj.y - b.obj.y || a.obj.x - b.obj.x || a.index - b.index)
-      .map(({ obj }) => obj);
+  const mobileStack = buildMobileStack(objects);
 
+  const mobileContent = (
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: 14,
+        padding: 16,
+      }}
+    >
+      {mobileStack.map((group) =>
+        group.kind === "single" ? (
+          renderObject(group.object)
+        ) : (
+          <div
+            key={group.background.id}
+            style={{ position: "relative", width: "100%" }}
+          >
+            {renderObject(group.background)}
+            {group.texts.map((text) => (
+              <div
+                key={text.id}
+                style={{
+                  position: "absolute",
+                  left: `${((text.x - group.background.x) / group.background.w) * 100}%`,
+                  top: `${((text.y - group.background.y) / group.background.h) * 100}%`,
+                  width: `${(text.w / group.background.w) * 100}%`,
+                }}
+              >
+                {renderObject(text)}
+              </div>
+            ))}
+          </div>
+        ),
+      )}
+    </div>
+  );
+
+  if (forceMobile) {
     return (
-      <div
-        ref={containerRef}
-        style={{ width: "100%", backgroundColor: background }}
-      >
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: 14,
-            padding: 16,
-          }}
-        >
-          {ordered.map((obj) => renderObject(obj))}
-        </div>
+      <div style={{ width: "100%", backgroundColor: background }}>
+        {mobileContent}
       </div>
     );
   }
 
-  return (
+  const desktopContent = (
     <div
-      ref={containerRef}
       style={{
         containerType: "inline-size",
         position: "relative",
@@ -375,6 +397,14 @@ export function SiteVisual({
           )}
         </div>
       ))}
+    </div>
+  );
+
+  return (
+    <div ref={containerRef} style={{ width: "100%", backgroundColor: background }}>
+      {/* Escritorio primero: el ancla #site-booking queda en esta rama. */}
+      <div className="hidden sm:block">{desktopContent}</div>
+      <div className="sm:hidden">{mobileContent}</div>
     </div>
   );
 }
