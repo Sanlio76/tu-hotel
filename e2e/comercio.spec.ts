@@ -155,6 +155,14 @@ test.describe("comercio (POS)", () => {
         page.getByRole("heading", { name: "Comercio" }),
       ).toBeVisible();
       await page.locator("#pos-point-select").selectOption(pointId!);
+
+      // Filtro por categoría: solo quedan los productos de esa categoría.
+      await page.locator("#pos-category-select").selectOption("Café");
+      await expect(
+        page.getByRole("button", { name: "Agregar Medialuna E2E" }),
+      ).toBeHidden();
+      await page.locator("#pos-category-select").selectOption("Todas");
+
       await page.getByRole("button", { name: "Agregar Café E2E" }).click();
       for (let i = 0; i < 3; i++) {
         await page.getByRole("button", { name: "Agregar Medialuna E2E" }).click();

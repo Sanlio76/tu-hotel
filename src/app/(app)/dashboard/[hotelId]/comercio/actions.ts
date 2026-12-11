@@ -169,3 +169,60 @@ export async function toggleProduct(formData: FormData) {
 
   ok(hotelId, active ? "Producto activado" : "Producto desactivado");
 }
+
+/** Alta de categoría predefinida (pos.manage). */
+export async function createCategory(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "pos", "manage", { screen: "comercio" });
+
+  const name = String(formData.get("name") ?? "").trim();
+  const sortOrder = Math.trunc(Number(formData.get("sortOrder") ?? "0") || 0);
+  if (name.length < 1) fail(hotelId, "Indicá el nombre de la categoría.");
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("pos_categories")
+    .insert({ hotel_id: hotelId, name, sort_order: sortOrder });
+  if (error) fail(hotelId, error.message);
+
+  ok(hotelId, "Categoría creada");
+}
+
+/** Borra una categoría solo si ningún producto la usa (pos.manage). */
+export async function deleteCategory(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "pos", "manage", { screen: "comercio" });
+
+  const categoryId = String(formData.get("categoryId") ?? "");
+  if (!categoryId) fail(hotelId, "Categoría inválida.");
+
+  const supabase = await createClient();
+  const { data: category } = await supabase
+    .from("pos_categories")
+    .select("name")
+    .eq("id", categoryId)
+    .eq("hotel_id", hotelId)
+    .maybeSingle();
+  if (!category) fail(hotelId, "Categoría no encontrada.");
+
+  const { count } = await supabase
+    .from("pos_products")
+    .select("id", { count: "exact", head: true })
+    .eq("hotel_id", hotelId)
+    .eq("category", category.name);
+  if ((count ?? 0) > 0) {
+    fail(
+      hotelId,
+      `La categoría "${category.name}" tiene productos: reasignalos o borralos primero.`,
+    );
+  }
+
+  const { error } = await supabase
+    .from("pos_categories")
+    .delete()
+    .eq("id", categoryId)
+    .eq("hotel_id", hotelId);
+  if (error) fail(hotelId, error.message);
+
+  ok(hotelId, "Categoría eliminada");
+}

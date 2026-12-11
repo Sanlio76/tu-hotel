@@ -4210,6 +4210,32 @@ titularidad/minimización (software de Leonel López; documento en check-in opci
   404 y sin link); desplegado (Version ID `40dce67b-…`) y comprobado en producción (sin datos → 404
   visible y sin link en el pie).
 
+---
+
+## 2026-12-10 — Categorías predefinidas de Comercio y filtro en la venta (8.70)
+
+**Consulta del responsable:** qué es el campo "Orden" al agregar un producto y si se pueden tener
+categorías predefinidas para filtrar por ellas al vender.
+
+**Hecho comprobado:**
+
+- **"Orden" explicado en la UI**: es la posición del producto dentro de su categoría en la pantalla
+  de venta (menor número = primero). Quedó como texto de ayuda visible en el alta de producto con esa
+  explicación.
+- **Categorías predefinidas** (mig. **`0065_pos_categories.sql`**, aplicada): tabla `pos_categories`
+  por hotel con RLS (`pos.view` lee, `pos.manage` escribe), sembrada desde las categorías ya usadas
+  en productos. Gestión en Comercio → Productos: alta de categoría (con su orden en el filtro) y lista
+  con cantidad de productos; no se puede borrar una categoría con productos (la acción lo frena con el
+  motivo). El alta de producto ahora elige la categoría de un **selector** con la lista (texto libre
+  solo si todavía no hay ninguna cargada).
+- **Filtro en la venta**: selector "Categoría" junto al punto de venta (Todas + categorías), que
+  filtra la grilla sin recargar; las categorías heredadas de productos existentes ("legacy") también
+  aparecen en el filtro. Prueba DB `pos_categories.test.ts` (aislamiento, `pos.manage` vs recepción,
+  duplicados) y aserción del filtro en el E2E de Comercio.
+- **Verificado**: DB categorías 3/3, typecheck/lint, build y E2E de Comercio en verde; desplegado
+  (Version ID `805363f9-…`) y comprobado en producción (filtro y alta de categoría presentes; demo
+  restaurado a sin-configurar).
+
 
 
 

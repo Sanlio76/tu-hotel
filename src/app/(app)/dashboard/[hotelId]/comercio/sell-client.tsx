@@ -33,14 +33,17 @@ export function SellPanel({
   hotelId,
   points,
   products,
+  categories,
   inHouse,
 }: {
   hotelId: string;
   points: Point[];
   products: Product[];
+  categories: string[];
   inHouse: InHouse[];
 }) {
   const [pointId, setPointId] = useState(points[0]?.id ?? "");
+  const [categoryFilter, setCategoryFilter] = useState("Todas");
   const [cart, setCart] = useState<Record<string, number>>({});
   const [mode, setMode] = useState<"paid" | "charge">("paid");
   const [method, setMethod] = useState("cash");
@@ -49,11 +52,15 @@ export function SellPanel({
 
   const visibleProducts = useMemo(
     () =>
-      products.filter((p) => p.point_id === null || p.point_id === pointId),
-    [products, pointId],
+      products.filter(
+        (p) =>
+          (p.point_id === null || p.point_id === pointId) &&
+          (categoryFilter === "Todas" || p.category === categoryFilter),
+      ),
+    [products, pointId, categoryFilter],
   );
 
-  const categories = useMemo(() => {
+  const groupedCategories = useMemo(() => {
     const byCat = new Map<string, Product[]>();
     for (const p of visibleProducts) {
       const list = byCat.get(p.category) ?? [];
@@ -109,13 +116,29 @@ export function SellPanel({
             ))}
           </select>
         </label>
+        <label className="flex max-w-xs flex-col gap-1 text-sm font-medium text-stone-700">
+          Categoría
+          <select
+            id="pos-category-select"
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            className="rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-base outline-none focus:border-stone-900"
+          >
+            <option value="Todas">Todas</option>
+            {categories.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </label>
 
-        {categories.length === 0 ? (
+        {groupedCategories.length === 0 ? (
           <p className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
             No hay productos activos para este punto. Cargalos en Productos.
           </p>
         ) : (
-          categories.map(([category, items]) => (
+          groupedCategories.map(([category, items]) => (
             <section key={category} className="space-y-2">
               <h3 className="text-base font-semibold text-stone-900">{category}</h3>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">

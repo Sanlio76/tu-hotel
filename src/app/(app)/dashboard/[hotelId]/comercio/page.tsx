@@ -16,8 +16,10 @@ import { PageHeader } from "@/components/ui/page-header";
 import { PrintButton } from "@/components/ui/print-button";
 
 import {
+  createCategory,
   createPoint,
   createProduct,
+  deleteCategory,
   toggleProduct,
   updateProduct,
   voidSale,
@@ -94,6 +96,27 @@ export default async function ComercioPage({
     .order("sort_order", { ascending: true })
     .order("name", { ascending: true });
   const products = (productsData ?? []) as Product[];
+
+  const { data: categoriesData } = await supabase
+    .from("pos_categories")
+    .select("id, name, sort_order")
+    .eq("hotel_id", hotelId)
+    .order("sort_order", { ascending: true })
+    .order("name", { ascending: true });
+  const categoryRows = (categoriesData ?? []) as Array<{
+    id: string;
+    name: string;
+    sort_order: number;
+  }>;
+  const legacyCategories = Array.from(
+    new Set(products.map((p) => p.category)),
+  )
+    .filter((c) => !categoryRows.some((cr) => cr.name === c))
+    .sort((a, b) => a.localeCompare(b));
+  const allCategoryNames = [
+    ...categoryRows.map((c) => c.name),
+    ...legacyCategories,
+  ];
 
   const today = hotelToday(hotel.timezone);
   const { data: salesData } = await supabase
@@ -179,6 +202,7 @@ export default async function ComercioPage({
               hotelId={hotelId}
               points={points.filter((p) => p.active)}
               products={products.filter((p) => p.active)}
+              categories={allCategoryNames}
               inHouse={inHouse}
             />
           )}
@@ -191,7 +215,7 @@ export default async function ComercioPage({
             Productos y puntos de venta
           </h2>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-3">
             <details className="rounded-2xl border border-stone-200 bg-white p-6">
               <summary className="cursor-pointer text-base font-semibold text-stone-900">
                 Nuevo producto
@@ -202,8 +226,25 @@ export default async function ComercioPage({
                   <input name="name" required placeholder="Café con leche" className={inputClass} />
                 </Field>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Categoría">
-                    <input name="category" placeholder="Café" className={inputClass} />
+                  <Field
+                    label="Categoría"
+                    help={
+                      categoryRows.length === 0
+                        ? "Todavía no hay categorías predefinidas: escribila y se guarda como texto."
+                        : undefined
+                    }
+                  >
+                    {allCategoryNames.length > 0 ? (
+                      <select name="category" required defaultValue={allCategoryNames[0]} className={inputClass}>
+                        {allCategoryNames.map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input name="category" placeholder="Café" className={inputClass} />
+                    )}
                   </Field>
                   <Field label="Precio ($)" required>
                     <input name="pricePesos" type="number" min="0.01" step="0.01" required className={inputClass} />
@@ -220,7 +261,10 @@ export default async function ComercioPage({
                       ))}
                     </select>
                   </Field>
-                  <Field label="Orden">
+                  <Field
+                    label="Orden"
+                    help="Posición en la pantalla de venta: menor número = primero dentro de su categoría."
+                  >
                     <input name="sortOrder" type="number" defaultValue="0" className={inputClass} />
                   </Field>
                 </div>
@@ -244,7 +288,56 @@ export default async function ComercioPage({
                 </Button>
               </form>
             </details>
+
+            <details className="rounded-2xl border border-stone-200 bg-white p-6">
+              <summary className="cursor-pointer text-base font-semibold text-stone-900">
+                Nueva categoría
+              </summary>
+              <form action={createCategory} className="mt-4 grid gap-3">
+                <input type="hidden" name="hotelId" value={hotelId} />
+                <Field label="Nombre" required help="Se elige de esta lista al cargar productos y al vender.">
+                  <input name="name" required placeholder="Cafetería" className={inputClass} />
+                </Field>
+                <Field
+                  label="Orden"
+                  help="Posición del filtro de categorías en la pantalla de venta: menor = primero."
+                >
+                  <input name="sortOrder" type="number" defaultValue="0" className={inputClass} />
+                </Field>
+                <Button type="submit" size="sm" className="justify-self-start">
+                  Crear categoría
+                </Button>
+              </form>
+            </details>
           </div>
+
+          {categoryRows.length > 0 && (
+            <ul className="flex flex-wrap gap-2 text-sm">
+              {categoryRows.map((c) => {
+                const count = products.filter((p) => p.category === c.name).length;
+                return (
+                  <li
+                    key={c.id}
+                    className="flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-1.5"
+                  >
+                    <span className="font-medium">{c.name}</span>
+                    <span className="text-xs text-stone-500">
+                      {count} {count === 1 ? "producto" : "productos"}
+                    </span>
+                    {count === 0 && (
+                      <form action={deleteCategory}>
+                        <input type="hidden" name="hotelId" value={hotelId} />
+                        <input type="hidden" name="categoryId" value={c.id} />
+                        <Button type="submit" variant="danger" size="sm">
+                          Eliminar
+                        </Button>
+                      </form>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
 
           {products.length === 0 ? (
             <EmptyState
