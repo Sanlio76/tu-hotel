@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 const allowIndexing = process.env.NEXT_PUBLIC_ALLOW_INDEXING === "true";
 
 export const metadata: Metadata = {
-  title: "La Giraldilla · Plataforma hotelera",
+  title: "tuhotel · Plataforma hotelera",
   description:
     "Plataforma de gestión hotelera multi-hotel. Entorno de demostración con datos ficticios.",
   // Staging no debe aparecer en Google, salvo opt-in explícito por entorno.

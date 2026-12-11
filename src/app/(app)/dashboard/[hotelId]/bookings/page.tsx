@@ -1,8 +1,14 @@
 import Link from "next/link";
 
 import { requirePermission } from "@/lib/auth/session";
+import { formatStayRange } from "@/lib/date-format";
 import { can } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
+import { Alert } from "@/components/ui/alert";
+import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
 
 import {
   cancelBooking,
@@ -12,6 +18,16 @@ import {
   markNoShow,
 } from "./actions";
 
+
+const STATUS_TONE: Record<string, BadgeTone> = {
+  pending: "warning",
+  confirmed: "info",
+  cancelled: "danger",
+  expired: "neutral",
+  checked_in: "success",
+  checked_out: "neutral",
+  no_show: "danger",
+};
 
 const STATUS_LABEL: Record<string, string> = {
   pending: "Pendiente",
@@ -51,12 +67,6 @@ function pesos(cents: number): string {
   });
 }
 
-function nights(checkIn: string, checkOut: string): number {
-  const a = new Date(checkIn);
-  const b = new Date(checkOut);
-  return Math.round((b.getTime() - a.getTime()) / 86_400_000);
-}
-
 export default async function BookingsPage({
   params,
   searchParams,
@@ -89,54 +99,50 @@ export default async function BookingsPage({
 
   return (
     <div className="space-y-8">
-      <header className="space-y-1">
-        <p className="text-sm text-stone-500">
-          <Link href="/dashboard" className="hover:text-stone-900">
-            Panel
-          </Link>
-          {" · "}
-          <span className="text-stone-700">{hotel.hotelName}</span>
-        </p>
-        <div className="flex items-center justify-between gap-4">
-          <h1 className="text-2xl font-semibold tracking-tight">Reservas</h1>
-          <div className="flex items-center gap-2">
-            <a
+      <PageHeader
+        breadcrumb={
+          <>
+            <Link href="/dashboard" className="hover:text-stone-900">
+              Panel
+            </Link>
+            {" · "}
+            <span className="text-stone-700">{hotel.hotelName}</span>
+          </>
+        }
+        title="Reservas"
+        actions={
+          <>
+            <Button
               href={`/api/ical?hotelId=${hotelId}`}
-              className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium transition-colors hover:bg-stone-100"
+              variant="secondary"
+              size="sm"
             >
               Descargar iCal
-            </a>
+            </Button>
             {canCreate && (
-              <Link
-                href={`/dashboard/${hotelId}/bookings/new`}
-                className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
-              >
+              <Button href={`/dashboard/${hotelId}/bookings/new`} size="sm">
                 Nueva reserva
-              </Link>
+              </Button>
             )}
-          </div>
-        </div>
-      </header>
+          </>
+        }
+      />
 
-      {error && (
-        <p
-          role="alert"
-          className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800"
-        >
-          {error}
-        </p>
-      )}
-
-      {ok && (
-        <p className="rounded-lg border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-800">
-          {ok}
-        </p>
-      )}
+      {error && <Alert tone="error">{error}</Alert>}
+      {ok && <Alert tone="ok">{ok}</Alert>}
 
       {bookings.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
-          Todavía no hay reservas.
-        </p>
+        <EmptyState
+          title="Todavía no hay reservas"
+          description="Creá la primera desde el botón de arriba."
+          action={
+            canCreate ? (
+              <Button href={`/dashboard/${hotelId}/bookings/new`} size="sm">
+                Nueva reserva
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
         <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
           {bookings.map((booking) => (
@@ -148,8 +154,7 @@ export default async function BookingsPage({
                     {booking.guests?.full_name ?? "—"}
                   </p>
                   <p className="text-sm text-stone-500">
-                    {booking.check_in} → {booking.check_out} ·{" "}
-                    {nights(booking.check_in, booking.check_out)} noches
+                    {formatStayRange(booking.check_in, booking.check_out)}
                   </p>
                   <p className="mt-1 text-xs text-stone-500">
                     {booking.booking_rooms
@@ -159,9 +164,9 @@ export default async function BookingsPage({
                 </div>
 
                 <div className="text-right">
-                  <span className="inline-block rounded-full bg-stone-100 px-2.5 py-1 text-xs font-medium text-stone-700">
+                  <Badge tone={STATUS_TONE[booking.status] ?? "neutral"}>
                     {STATUS_LABEL[booking.status] ?? booking.status}
-                  </span>
+                  </Badge>
                   <p className="mt-2 text-sm font-medium">
                     {pesos(booking.total_cents)}
                   </p>

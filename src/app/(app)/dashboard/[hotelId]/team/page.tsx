@@ -1,6 +1,10 @@
 import { PasswordFields } from "@/components/password-fields";
 import { requirePermission } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
 
 import {
   createTeamMember,
@@ -54,37 +58,18 @@ export default async function TeamPage({
 
   return (
     <div className="space-y-8">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Equipo · {hotel.hotelName}
-        </h1>
-        <p className="text-sm text-stone-600">
-          Creá usuarios y contraseñas para este hotel, cambiá roles o quitá el
-          acceso. Solo se ven y se administran los usuarios de{" "}
-          <span className="font-medium">{hotel.hotelName}</span>. Las contraseñas
-          se generan acá y se entregan por un canal seguro.
-        </p>
-      </header>
+      <PageHeader
+        title={`Equipo · ${hotel.hotelName}`}
+        description={`Creá usuarios y contraseñas para este hotel, cambiá roles o quitá el acceso. Solo se ven y se administran los usuarios de ${hotel.hotelName}. Las contraseñas se generan acá y se entregan por un canal seguro.`}
+      />
 
-      {error && (
-        <p
-          role="alert"
-          className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800"
-        >
-          {error}
-        </p>
-      )}
+      {error && <Alert tone="error">{error}</Alert>}
+      {ok && <Alert tone="ok">{ok}</Alert>}
 
-      {ok && (
-        <p className="rounded-lg border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-800">
-          {ok}
-        </p>
-      )}
-
-      <section className="rounded-xl border border-stone-200 bg-white p-5">
-        <h2 className="text-sm font-semibold text-stone-500 uppercase">
+      <details className="rounded-2xl border border-stone-200 bg-white p-6">
+        <summary className="cursor-pointer text-base font-semibold text-stone-900">
           Nuevo usuario
-        </h2>
+        </summary>
 
         {roles.length === 0 ? (
           <p className="mt-4 text-sm text-stone-600">
@@ -142,17 +127,18 @@ export default async function TeamPage({
             </button>
           </form>
         )}
-      </section>
+      </details>
 
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold text-stone-500 uppercase">
+        <h2 className="text-base font-semibold text-stone-900">
           Usuarios del hotel ({members.length})
         </h2>
 
         {members.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
-            Todavía no hay usuarios en este hotel.
-          </p>
+          <EmptyState
+            title="Todavía no hay usuarios en este hotel"
+            description="Creá el primero con el formulario de arriba."
+          />
         ) : (
           <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
             {members.map((member) => {
@@ -164,32 +150,22 @@ export default async function TeamPage({
                     <div className="space-y-0.5">
                       <p className="flex flex-wrap items-center gap-2 font-medium">
                         {member.full_name || "(sin nombre)"}
-                        {isMe && (
-                          <span className="rounded-full bg-brand-100 px-2.5 py-0.5 text-xs font-medium text-brand-900">
-                            Vos
-                          </span>
-                        )}
+                        {isMe && <Badge tone="info">Vos</Badge>}
                         {member.is_platform_admin && (
-                          <span className="rounded-full bg-stone-900 px-2.5 py-0.5 text-xs font-medium text-white">
-                            Admin global
-                          </span>
+                          <Badge tone="neutral">Admin global</Badge>
                         )}
                       </p>
                       <p className="text-sm text-stone-600">{member.email}</p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={
-                          member.status === "active"
-                            ? "rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800"
-                            : "rounded-full bg-stone-200 px-2.5 py-0.5 text-xs font-medium text-stone-700"
-                        }
+                      <Badge
+                        tone={member.status === "active" ? "success" : "neutral"}
                       >
                         {member.status === "active"
                           ? "Acceso activo"
                           : "Acceso desactivado"}
-                      </span>
+                      </Badge>
 
                       {!member.is_platform_admin && !isMe && (
                         <DeleteMemberButton

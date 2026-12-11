@@ -54,7 +54,7 @@ export default function SecurityClient() {
     setBusy(true);
     const { data, error } = await supabase.auth.mfa.enroll({
       factorType: "totp",
-      issuer: "La Giraldilla",
+      issuer: "tuhotel",
       friendlyName: "App de autenticación",
     });
     setBusy(false);

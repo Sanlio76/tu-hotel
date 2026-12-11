@@ -3,6 +3,10 @@ import Link from "next/link";
 import { requirePermission } from "@/lib/auth/session";
 import { can } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
 
 import { setCleanStatus } from "./actions";
 
@@ -50,35 +54,28 @@ export default async function HousekeepingPage({
 
   return (
     <div className="space-y-8">
-      <header className="space-y-1">
-        <p className="text-sm text-stone-500">
-          <Link href="/dashboard" className="hover:text-stone-900">
-            Panel
-          </Link>
-          {" · "}
-          <span className="text-stone-700">{hotel.hotelName}</span>
-        </p>
-        <h1 className="text-2xl font-semibold tracking-tight">Limpieza</h1>
-        <p className="text-sm text-stone-600">
-          Estado de cada habitación y si está ocupada.
-        </p>
-      </header>
+      <PageHeader
+        breadcrumb={
+          <>
+            <Link href="/dashboard" className="hover:text-stone-900">
+              Panel
+            </Link>
+            {" · "}
+            <span className="text-stone-700">{hotel.hotelName}</span>
+          </>
+        }
+        title="Limpieza"
+        description="Estado de cada habitación y si está ocupada."
+      />
 
-      {error && (
-        <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800">
-          {error}
-        </p>
-      )}
-      {ok && (
-        <p className="rounded-lg border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-800">
-          {ok}
-        </p>
-      )}
+      {error && <Alert tone="error">{error}</Alert>}
+      {ok && <Alert tone="ok">{ok}</Alert>}
 
       {withOccupancy.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
-          No hay habitaciones activas.
-        </p>
+        <EmptyState
+          title="No hay habitaciones activas"
+          description="Creá habitaciones desde Habitaciones para ver su estado de limpieza."
+        />
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {withOccupancy.map((room) => (
@@ -93,15 +90,11 @@ export default async function HousekeepingPage({
                     {room.occupancy === "occupied" ? "Ocupada" : "Libre"}
                   </p>
                 </div>
-                <span
-                  className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-                    room.clean_status === "clean"
-                      ? "bg-emerald-100 text-emerald-800"
-                      : "bg-amber-100 text-amber-800"
-                  }`}
+                <Badge
+                  tone={room.clean_status === "clean" ? "success" : "warning"}
                 >
                   {room.clean_status === "clean" ? "Limpia" : "Por limpiar"}
-                </span>
+                </Badge>
               </div>
 
               {canOperate && (

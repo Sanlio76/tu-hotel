@@ -9,7 +9,7 @@ export default function Home() {
     <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col justify-center gap-10 px-6 py-16">
       <header className="space-y-3">
         <p className="text-sm font-medium tracking-widest text-accent-700 uppercase">
-          La Giraldilla
+          tuhotel
         </p>
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
           Plataforma hotelera
@@ -46,7 +46,7 @@ export default function Home() {
       </nav>
 
       <footer className="text-xs text-stone-500">
-        La Giraldilla · Plataforma hotelera · v{packageJson.version}
+        tuhotel · Plataforma hotelera · v{packageJson.version}
       </footer>
     </main>
   );

@@ -5,6 +5,9 @@ import { reportPdfEnabled } from "@/lib/env";
 import { can } from "@/lib/permissions";
 import { validateReportRange } from "@/lib/report-range";
 import { fetchReportData, pesos } from "@/lib/reports";
+import { Alert } from "@/components/ui/alert";
+import { PageHeader } from "@/components/ui/page-header";
+import { StatCard } from "@/components/ui/stat-card";
 
 
 function todayISO(): string {
@@ -50,16 +53,18 @@ export default async function ReportsPage({
 
   return (
     <div className="space-y-8">
-      <header className="space-y-1">
-        <p className="text-sm text-stone-500">
-          <Link href="/dashboard" className="hover:text-stone-900">
-            Panel
-          </Link>
-          {" · "}
-          <span className="text-stone-700">{hotel.hotelName}</span>
-        </p>
-        <h1 className="text-2xl font-semibold tracking-tight">Reportes</h1>
-      </header>
+      <PageHeader
+        breadcrumb={
+          <>
+            <Link href="/dashboard" className="hover:text-stone-900">
+              Panel
+            </Link>
+            {" · "}
+            <span className="text-stone-700">{hotel.hotelName}</span>
+          </>
+        }
+        title="Reportes"
+      />
 
       <div className="flex flex-wrap items-end justify-between gap-3">
         <form method="get" className="flex flex-wrap items-end gap-3">
@@ -96,36 +101,20 @@ export default async function ReportsPage({
         )}
       </div>
 
-      {rangeError && (
-        <p
-          role="alert"
-          className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
-        >
-          {rangeError}
-        </p>
-      )}
+      {rangeError && <Alert tone="warning">{rangeError}</Alert>}
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-stone-200 bg-white p-5">
-          <p className="text-xs uppercase text-stone-500">Ingresos (reservas)</p>
-          <p className="mt-1 text-lg font-semibold">{pesos(report.revenue.revenue_cents)}</p>
-        </div>
-        <div className="rounded-xl border border-stone-200 bg-white p-5">
-          <p className="text-xs uppercase text-stone-500">Cobros</p>
-          <p className="mt-1 text-lg font-semibold">{pesos(report.revenue.collected_cents)}</p>
-        </div>
-        <div className="rounded-xl border border-stone-200 bg-white p-5">
-          <p className="text-xs uppercase text-stone-500">Tarifa media</p>
-          <p className="mt-1 text-lg font-semibold">{pesos(report.adr)}</p>
-        </div>
-        <div className="rounded-xl border border-stone-200 bg-white p-5">
-          <p className="text-xs uppercase text-stone-500">Ocupación promedio</p>
-          <p className="mt-1 text-lg font-semibold">{(avgOccupancy * 100).toFixed(0)}%</p>
-        </div>
+        <StatCard label="Ingresos (reservas)" value={pesos(report.revenue.revenue_cents)} />
+        <StatCard label="Cobros" value={pesos(report.revenue.collected_cents)} />
+        <StatCard label="Tarifa media" value={pesos(report.adr)} />
+        <StatCard
+          label="Ocupación promedio"
+          value={`${(avgOccupancy * 100).toFixed(0)}%`}
+        />
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold uppercase text-stone-500">Ocupación por día</h2>
+        <h2 className="text-base font-semibold text-stone-900">Ocupación por día</h2>
         {report.occupancy.length === 0 ? (
           <p className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
             Sin datos en el período.
@@ -159,7 +148,7 @@ export default async function ReportsPage({
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold uppercase text-stone-500">Llegadas y salidas</h2>
+        <h2 className="text-base font-semibold text-stone-900">Llegadas y salidas</h2>
         {report.arrivals.length === 0 ? (
           <p className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
             Sin datos en el período.

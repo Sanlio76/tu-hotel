@@ -3980,6 +3980,48 @@ ni la restricción de solapes. Estilos provisorios (el paquete 4 los unifica).
   timeline y en la lista mensual de su habitación); desplegado (Version ID `8050a2ac-…`) y comprobado
   contra producción (timeline escritorio, mensual a 390 px y default celular mensual).
 
+---
+
+## 2026-12-10 — Paquete 4: sistema visual de los paneles (8.64)
+
+**Pedido del responsable:** solo presentación (salvo Recepción), con componentes base nuevos,
+reglas de espaciado documentadas, pantallas reordenadas con PageHeader/Alert/EmptyState/Badge/
+DataTable, calendario sobre los componentes, recepción con Salidas/Stats/buscador en el encabezado,
+sidebar expandible e íconos distintos, y renombre de la plataforma a **tuhotel** en la interfaz.
+
+**Hecho comprobado:**
+
+- **Base** en `src/components/ui/`: PageHeader, Card, Field (+`inputClass`), Button
+  (primary/secondary/ghost/danger, sm/md, `loading` → "Guardando…"; hrefs `/api/` con `<a>` plano),
+  Badge, Tabs por URL accesibles, EmptyState, DataTable (tabla escritorio + tarjetas apiladas),
+  Alert, StatCard. Guía en **`docs/24_GUIA_DE_DISENO.md`**. Fechas con `src/lib/date-format.ts`
+  (`formatStayRange` → "5 ene → 6 ene 2028 · 1 noche", con prueba unitaria).
+- **Ajustes en tabs** (`?tab=`): General (Facturación), Reservas y estadías (reglas del hotel +
+  por categoría), Cobros, Contacto, Web y dominio, Check-in — mismos formularios y acciones.
+- **Pantallas**: Habitaciones (PageHeader, altas tras desplegable, EmptyState), Equipo
+  (PageHeader, alta tras desplegable, Badges), Reservas (PageHeader con Nueva reserva/iCal, Badge de
+  estado, fechas legibles, EmptyState con acción), Huéspedes (PageHeader, alta/edición tras
+  desplegable con Field, lista en DataTable), Limpieza (PageHeader, Badge de estado, EmptyState),
+  Mantenimiento (alta tras desplegable, Badge, EmptyState) y Reportes (PageHeader, Alert, StatCards).
+- **Calendario**: pestañas General/Por habitación con el `Tabs` compartido y títulos de sección
+  normalizados.
+- **Recepción**: sección **Salidas de hoy** (check_out = hoy + `checked_in`, con cobro/check-out)
+  entre Llegadas y En casa; 4 StatCards (Llegadas hoy, Salidas hoy, En casa, Ocupación % sobre
+  habitaciones activas); buscador por código en las acciones del PageHeader con label accesible;
+  tarjetas con habitación destacada, huésped, cantidad de personas, fechas legibles y pago con Badge
+  (Pagado success / Pendiente warning / Cobrado de más danger "revisar antes del check-out");
+  sin datos de huéspedes = Alert warning con **Completar datos** (formulario público de check-in) y
+  **Copiar enlace de check-in** (componente cliente nuevo).
+- **Sidebar**: botón expandir/contraer persistido en `localStorage` (try/catch, vía
+  `useSyncExternalStore` sin flash), expandido muestra nombres y títulos de grupo; en celular siempre
+  con nombres (pills actuales). Ícono de Huéspedes = tarjeta IdCard, distinto del de Equipo.
+- **Renombre**: "tuhotel" en título de pestaña/metadatos, portada (etiqueta y footer con versión),
+  login, encabezado del panel (sidebar) e issuer TOTP. Sin tocar datos del hotel ni su sitio público.
+- **Verificado**: `typecheck`, `lint`, **212 unitarias**, E2E completo **13 passed / 1 skipped**
+  (selectores intactos salvo los ajustes de visibilidad ya hechos en paquetes anteriores);
+  desplegado (Version ID `b8c16eab-…`) y comprobado contra producción (marca tuhotel, tab Cobros de
+  Ajustes visible con el resto oculto, stats y orden Llegadas·Salidas·En casa en Recepción).
+
 
 
 

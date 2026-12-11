@@ -3,6 +3,9 @@ import Link from "next/link";
 import { requirePermission } from "@/lib/auth/session";
 import { can } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
+import { Alert } from "@/components/ui/alert";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
 
 import { createCategory, createRoom, setRoomStatus, updateCategory } from "./actions";
 import { RoomPhotoInput } from "./photo-input";
@@ -76,41 +79,29 @@ export default async function RoomsPage({
 
   return (
     <div className="space-y-8">
-      <header className="space-y-1">
-        <p className="text-sm text-stone-500">
-          <Link href="/dashboard" className="hover:text-stone-900">
-            Panel
-          </Link>
-          {" · "}
-          <span className="text-stone-700">{hotel.hotelName}</span>
-        </p>
-        <h1 className="text-2xl font-semibold tracking-tight">Habitaciones</h1>
-        <p className="text-sm text-stone-600">
-          Categorías y habitaciones físicas de este establecimiento.
-        </p>
-      </header>
+      <PageHeader
+        breadcrumb={
+          <>
+            <Link href="/dashboard" className="hover:text-stone-900">
+              Panel
+            </Link>
+            {" · "}
+            <span className="text-stone-700">{hotel.hotelName}</span>
+          </>
+        }
+        title="Habitaciones"
+        description="Categorías y habitaciones físicas de este establecimiento."
+      />
 
-      {error && (
-        <p
-          role="alert"
-          className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800"
-        >
-          {error}
-        </p>
-      )}
-
-      {ok && (
-        <p className="rounded-lg border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-800">
-          {ok}
-        </p>
-      )}
+      {error && <Alert tone="error">{error}</Alert>}
+      {ok && <Alert tone="ok">{ok}</Alert>}
 
       {canCreate && (
         <section className="grid gap-4 lg:grid-cols-2">
-          <div className="rounded-xl border border-stone-200 bg-white p-5">
-            <h2 className="text-sm font-semibold uppercase text-stone-500">
+          <details className="rounded-xl border border-stone-200 bg-white p-5">
+            <summary className="cursor-pointer text-base font-semibold text-stone-900">
               Nueva categoría
-            </h2>
+            </summary>
             <form action={createCategory} className="mt-4 grid gap-3">
               <input type="hidden" name="hotelId" value={hotelId} />
               <input
@@ -183,12 +174,12 @@ export default async function RoomsPage({
                 Crear categoría
               </button>
             </form>
-          </div>
+          </details>
 
-          <div className="rounded-xl border border-stone-200 bg-white p-5">
-            <h2 className="text-sm font-semibold uppercase text-stone-500">
+          <details className="rounded-xl border border-stone-200 bg-white p-5">
+            <summary className="cursor-pointer text-base font-semibold text-stone-900">
               Nueva habitación
-            </h2>
+            </summary>
             <form action={createRoom} className="mt-4 grid gap-3">
               <input type="hidden" name="hotelId" value={hotelId} />
               <input
@@ -223,19 +214,20 @@ export default async function RoomsPage({
                 Crear habitación
               </button>
             </form>
-          </div>
+          </details>
         </section>
       )}
 
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold uppercase text-stone-500">
+        <h2 className="text-base font-semibold text-stone-900">
           Categorías ({categoryList.length})
         </h2>
 
         {categoryList.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
-            Todavía no hay categorías.
-          </p>
+          <EmptyState
+            title="Todavía no hay categorías"
+            description="Creá la primera desde el formulario de arriba."
+          />
         ) : (
           <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
             {categoryList.map((category) => (
@@ -361,14 +353,15 @@ export default async function RoomsPage({
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold uppercase text-stone-500">
+        <h2 className="text-base font-semibold text-stone-900">
           Habitaciones ({roomList.length})
         </h2>
 
         {roomList.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
-            Todavía no hay habitaciones.
-          </p>
+          <EmptyState
+            title="Todavía no hay habitaciones"
+            description="Creá la primera desde el formulario de arriba."
+          />
         ) : (
           <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
             {roomList.map((room) => (

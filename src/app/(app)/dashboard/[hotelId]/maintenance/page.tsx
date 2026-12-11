@@ -3,6 +3,10 @@ import Link from "next/link";
 import { requirePermission } from "@/lib/auth/session";
 import { can } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
 
 import { createTicket, setTicketStatus } from "./actions";
 
@@ -63,36 +67,28 @@ export default async function MaintenancePage({
 
   return (
     <div className="space-y-8">
-      <header className="space-y-1">
-        <p className="text-sm text-stone-500">
-          <Link href="/dashboard" className="hover:text-stone-900">
-            Panel
-          </Link>
-          {" · "}
-          <span className="text-stone-700">{hotel.hotelName}</span>
-        </p>
-        <h1 className="text-2xl font-semibold tracking-tight">Mantenimiento</h1>
-        <p className="text-sm text-stone-600">
-          Incidencias a reparar en el establecimiento.
-        </p>
-      </header>
+      <PageHeader
+        breadcrumb={
+          <>
+            <Link href="/dashboard" className="hover:text-stone-900">
+              Panel
+            </Link>
+            {" · "}
+            <span className="text-stone-700">{hotel.hotelName}</span>
+          </>
+        }
+        title="Mantenimiento"
+        description="Incidencias a reparar en el establecimiento."
+      />
 
-      {error && (
-        <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800">
-          {error}
-        </p>
-      )}
-      {ok && (
-        <p className="rounded-lg border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-800">
-          {ok}
-        </p>
-      )}
+      {error && <Alert tone="error">{error}</Alert>}
+      {ok && <Alert tone="ok">{ok}</Alert>}
 
       {canCreate && (
-        <section className="rounded-xl border border-stone-200 bg-white p-5">
-          <h2 className="text-sm font-semibold uppercase text-stone-500">
+        <details className="rounded-2xl border border-stone-200 bg-white p-6">
+          <summary className="cursor-pointer text-base font-semibold text-stone-900">
             Nueva incidencia
-          </h2>
+          </summary>
           <form action={createTicket} className="mt-4 grid gap-3 sm:grid-cols-4">
             <input type="hidden" name="hotelId" value={hotelId} />
             <select
@@ -129,18 +125,19 @@ export default async function MaintenancePage({
               Registrar incidencia
             </button>
           </form>
-        </section>
+        </details>
       )}
 
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold uppercase text-stone-500">
+        <h2 className="text-base font-semibold text-stone-900">
           Pendientes ({ticketList.length})
         </h2>
 
         {ticketList.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
-            No hay incidencias pendientes.
-          </p>
+          <EmptyState
+            title="Sin incidencias pendientes"
+            description="Cuando haya algo para reparar, lo registrás acá."
+          />
         ) : (
           <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
             {ticketList.map((ticket) => (
@@ -154,15 +151,9 @@ export default async function MaintenancePage({
                 </div>
 
                 <div className="flex items-center gap-3">
-                  <span
-                    className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-                      ticket.status === "open"
-                        ? "bg-red-100 text-red-800"
-                        : "bg-amber-100 text-amber-800"
-                    }`}
-                  >
+                  <Badge tone={ticket.status === "open" ? "danger" : "warning"}>
                     {STATUS_LABEL[ticket.status] ?? ticket.status}
-                  </span>
+                  </Badge>
 
                   {canManage && (
                     <form action={setTicketStatus}>

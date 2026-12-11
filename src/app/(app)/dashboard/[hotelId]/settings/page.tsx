@@ -4,6 +4,9 @@ import { requirePermission } from "@/lib/auth/session";
 import { can } from "@/lib/permissions";
 import { siteRootDomain } from "@/lib/site-domain";
 import { createClient } from "@/lib/supabase/server";
+import { Alert } from "@/components/ui/alert";
+import { PageHeader } from "@/components/ui/page-header";
+import { Tabs } from "@/components/ui/tabs";
 import {
   removeDomain,
   removePaymentAccount,
@@ -90,10 +93,24 @@ export default async function SettingsPage({
   searchParams,
 }: {
   params: Promise<{ hotelId: string }>;
-  searchParams: Promise<{ ok?: string; error?: string }>;
+  searchParams: Promise<{ ok?: string; error?: string; tab?: string }>;
 }) {
   const { hotelId } = await params;
-  const { ok, error } = await searchParams;
+  const { ok, error, tab } = await searchParams;
+
+  const SETTINGS_TABS = [
+    { id: "general", label: "General" },
+    { id: "reservas", label: "Reservas y estadías" },
+    { id: "cobros", label: "Cobros" },
+    { id: "contacto", label: "Contacto" },
+    { id: "web", label: "Web y dominio" },
+    { id: "checkin", label: "Check-in" },
+  ] as const;
+  const activeTab = SETTINGS_TABS.some((t) => t.id === tab) ? (tab as string) : "general";
+  const sectionClass = (tabId: string) =>
+    activeTab === tabId
+      ? "rounded-xl border border-stone-200 bg-white p-5"
+      : "hidden";
 
   const hotel = await requirePermission(hotelId, "settings", "view");
   const canManage = can(hotel.permissions, "settings", "manage");
@@ -165,35 +182,32 @@ export default async function SettingsPage({
 
   return (
     <div className="space-y-8">
-      <header className="space-y-1">
-        <p className="text-sm text-stone-500">
-          <Link href="/dashboard" className="hover:text-stone-900">
-            Panel
-          </Link>
-          {" · "}
-          <span className="text-stone-700">{hotel.hotelName}</span>
-        </p>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Configuración · Reglas de estadía y facturación
-        </h1>
-        <p className="text-sm text-stone-600">
-          Definí la estadía mínima/máxima, los días de ingreso y salida, y la tarifa
-          mensual. Si una categoría deja un campo vacío, hereda el valor del hotel.
-        </p>
-      </header>
+      <PageHeader
+        breadcrumb={
+          <>
+            <Link href="/dashboard" className="hover:text-stone-900">
+              Panel
+            </Link>
+            {" · "}
+            <span className="text-stone-700">{hotel.hotelName}</span>
+          </>
+        }
+        title="Configuración · Reglas de estadía y facturación"
+        description="Definí la estadía mínima/máxima, los días de ingreso y salida, y la tarifa mensual. Si una categoría deja un campo vacío, hereda el valor del hotel."
+      />
 
-      {ok && (
-        <div className="rounded-lg border border-green-300 bg-green-50 px-4 py-2 text-sm text-green-800">
-          {ok}
-        </div>
-      )}
-      {error && (
-        <div className="rounded-lg border border-red-300 bg-red-50 px-4 py-2 text-sm text-red-800">
-          {error}
-        </div>
-      )}
+      {ok && <Alert tone="ok">{ok}</Alert>}
+      {error && <Alert tone="error">{error}</Alert>}
 
-      <section className="rounded-xl border border-stone-200 bg-white p-5">
+      <Tabs
+        activeId={activeTab}
+        tabs={SETTINGS_TABS.map((t) => ({
+          ...t,
+          href: `/dashboard/${hotelId}/settings?tab=${t.id}`,
+        }))}
+      />
+
+      <section className={sectionClass("reservas")}>
         <h2 className="text-base font-medium">Reglas generales del hotel</h2>
         <form action={saveHotelRules} className="mt-4 space-y-4">
           <input type="hidden" name="hotelId" value={hotelId} />
@@ -255,7 +269,7 @@ export default async function SettingsPage({
         </form>
       </section>
 
-      <section className="rounded-xl border border-stone-200 bg-white p-5">
+      <section className={sectionClass("general")}>
         <h2 className="text-base font-medium">Facturación</h2>
         <p className="mt-1 text-sm text-stone-600">
           Tarifa mensual del servicio, en pesos argentinos. La define cada hotel; hoy
@@ -290,7 +304,7 @@ export default async function SettingsPage({
         </form>
       </section>
 
-      <section className="rounded-xl border border-stone-200 bg-white p-5">
+      <section className={sectionClass("checkin")}>
         <h2 className="text-base font-medium">Check-in del huésped</h2>
         <p className="mt-1 text-sm text-stone-600">
           Después del pago, el huésped completa el nombre de cada persona y ve su
@@ -335,7 +349,7 @@ export default async function SettingsPage({
         </form>
       </section>
 
-      <section className="rounded-xl border border-stone-200 bg-white p-5">
+      <section className={sectionClass("contacto")}>
         <h2 className="text-base font-medium">Contacto</h2>
         <p className="mt-1 text-sm text-stone-600">
           Email, teléfono y WhatsApp del hotel. Se usan en el sitio público para que el huésped pueda
@@ -390,7 +404,7 @@ export default async function SettingsPage({
         </form>
       </section>
 
-      <section className="rounded-xl border border-stone-200 bg-white p-5">
+      <section className={sectionClass("cobros")}>
         <h2 className="text-base font-medium">Cobros (Mercado Pago)</h2>
         <p className="mt-1 text-sm text-stone-600">
           Conectá la cuenta de Mercado Pago de este hotel para cobrar reservas online. La plata va
@@ -488,7 +502,7 @@ export default async function SettingsPage({
         </form>
       </section>
 
-      <section className="rounded-xl border border-stone-200 bg-white p-5">
+      <section className={sectionClass("reservas")}>
         <h2 className="text-base font-medium">Por categoría</h2>
         <p className="mt-1 text-sm text-stone-600">
           Los campos vacíos heredan la regla general del hotel.
@@ -576,7 +590,7 @@ export default async function SettingsPage({
         )}
       </section>
 
-      <section className="rounded-xl border border-stone-200 bg-white p-5">
+      <section className={sectionClass("web")}>
         <h2 className="text-base font-medium">Dominio</h2>
         <p className="mt-1 text-sm text-stone-600">
           Publicá el sitio de este hotel en un subdominio propio (ej.{" "}

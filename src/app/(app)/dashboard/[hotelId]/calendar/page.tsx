@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requirePermission } from "@/lib/auth/session";
 import { can } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
+import { Tabs } from "@/components/ui/tabs";
 
 import { createBlock, deleteBlock } from "./actions";
 
@@ -387,28 +388,17 @@ export default async function CalendarPage({
       )}
 
       {/* Pestañas de vista */}
-      <nav className="flex gap-2">
-        <Link
-          href={generalHref({})}
-          className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
-            !roomView
-              ? "bg-brand-800 text-white"
-              : "border border-stone-300 bg-white hover:bg-stone-100"
-          }`}
-        >
-          General
-        </Link>
-        <Link
-          href={`/dashboard/${hotelId}/calendar?view=room${selectedRoomId ? `&room=${selectedRoomId}` : ""}&month=${monthISO(currentMonth)}`}
-          className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
-            roomView
-              ? "bg-brand-800 text-white"
-              : "border border-stone-300 bg-white hover:bg-stone-100"
-          }`}
-        >
-          Por habitación
-        </Link>
-      </nav>
+      <Tabs
+        activeId={roomView ? "room" : "general"}
+        tabs={[
+          { id: "general", label: "General", href: generalHref({}) },
+          {
+            id: "room",
+            label: "Por habitación",
+            href: `/dashboard/${hotelId}/calendar?view=room${selectedRoomId ? `&room=${selectedRoomId}` : ""}&month=${monthISO(currentMonth)}`,
+          },
+        ]}
+      />
 
       {canEdit && (
         <details className="rounded-xl border border-stone-200 bg-white p-5">
@@ -465,7 +455,7 @@ export default async function CalendarPage({
       {/* ===== Vista general (timeline) ===== */}
       <section className={roomView ? "hidden" : "hidden space-y-3 sm:block"}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-sm font-semibold uppercase text-stone-500">
+          <h2 className="text-base font-semibold text-stone-900">
             {toISO(startDate)} — {toISO(addDays(startDate, rangeDays - 1))}
           </h2>
           <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -657,7 +647,7 @@ export default async function CalendarPage({
         )}
 
         <section id="bloqueos" className="scroll-mt-24 space-y-3">
-          <h2 className="text-sm font-semibold uppercase text-stone-500">
+          <h2 className="text-base font-semibold text-stone-900">
             Bloqueos activos ({blocks.length})
           </h2>
           {blocks.length === 0 ? (
@@ -705,7 +695,7 @@ export default async function CalendarPage({
       {/* ===== Vista por habitación ===== */}
       <section className={roomView ? "space-y-4" : "space-y-4 sm:hidden"}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-sm font-semibold uppercase text-stone-500">
+          <h2 className="text-base font-semibold text-stone-900">
             {MONTHS[currentMonth.getMonth()]} {currentMonth.getFullYear()}
           </h2>
           <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -830,7 +820,7 @@ export default async function CalendarPage({
             </div>
 
             <div className="space-y-3">
-              <h3 className="text-sm font-semibold uppercase text-stone-500">
+              <h3 className="text-base font-semibold text-stone-900">
                 Reservas y bloqueos del mes ({selectedRoomBookings.length + selectedRoomBlocks.length})
               </h3>
               {selectedRoomBookings.length === 0 && selectedRoomBlocks.length === 0 ? (

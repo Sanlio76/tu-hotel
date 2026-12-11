@@ -18,7 +18,7 @@ export default async function LoginPage({
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-8 px-6 py-16">
       <header className="space-y-2">
         <Link href="/" className="text-sm text-accent-700 hover:underline">
-          ← La Giraldilla
+          ← tuhotel
         </Link>
         <h1 className="text-2xl font-semibold tracking-tight">
           Iniciar sesión

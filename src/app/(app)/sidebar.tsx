@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useState, useSyncExternalStore } from "react";
 
 import { can, type PermissionGrant } from "@/lib/permissions";
 
@@ -94,9 +95,9 @@ const GROUPS: Group[] = [
         action: "view",
         icon: (
           <>
-            <circle cx="9" cy="8" r="3.5" />
-            <path d="M2.5 20a6.5 6.5 0 0 1 13 0" />
-            <path d="M16 4.6a3 3 0 0 1 0 6.8M17 14.5a6.5 6.5 0 0 1 4.5 5.5" />
+            <rect x="2" y="5" width="20" height="14" rx="2" />
+            <circle cx="8" cy="11" r="2" />
+            <path d="M5 17c.8-1.4 4.2-1.4 5 0M14 9h5M14 13h4" />
           </>
         ),
       },
@@ -221,6 +222,35 @@ export function Sidebar({
   const pathname = usePathname();
   const router = useRouter();
 
+  // Preferencia de menú expandido en localStorage (sin costo de hidratación:
+  // el servidor asume contraído y el cliente lee el store externo).
+  const storedExpanded = useSyncExternalStore(
+    (onStoreChange) => {
+      window.addEventListener("storage", onStoreChange);
+      return () => window.removeEventListener("storage", onStoreChange);
+    },
+    () => {
+      try {
+        return window.localStorage.getItem("sidebar-expanded") === "1";
+      } catch {
+        return false;
+      }
+    },
+    () => false,
+  );
+  const [expandedOverride, setExpandedOverride] = useState<boolean | null>(null);
+  const expanded = expandedOverride ?? storedExpanded;
+
+  function toggleExpanded() {
+    const next = !expanded;
+    setExpandedOverride(next);
+    try {
+      window.localStorage.setItem("sidebar-expanded", next ? "1" : "0");
+    } catch {
+      // Sin persistencia disponible: el estado vive solo en esta sesión.
+    }
+  }
+
   const match = pathname.match(/^\/dashboard\/([^/]+)(?:\/([^/]+))?/);
   const hotelId = match?.[1] ?? null;
   const moduleKey = match?.[2] ?? null;
@@ -248,7 +278,15 @@ export function Sidebar({
       >
         <SvgIcon className="h-5 w-5">{item.icon}</SvgIcon>
       </span>
-      <span className="hidden whitespace-nowrap group-hover:inline">{item.label}</span>
+      <span
+        className={
+          expanded
+            ? "whitespace-nowrap"
+            : "hidden whitespace-nowrap group-hover:inline"
+        }
+      >
+        {item.label}
+      </span>
     </Link>
   );
 
@@ -258,7 +296,7 @@ export function Sidebar({
       <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between gap-4 bg-brand-900 px-4 text-white sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <Link href="/dashboard" className="shrink-0 text-base font-semibold tracking-tight">
-            La Giraldilla
+            tuhotel
           </Link>
           <span className="hidden h-5 w-px bg-white/20 sm:block" />
           {hotels.length > 0 && (
@@ -329,7 +367,11 @@ export function Sidebar({
       </header>
 
       {/* Menú lateral (auto-ocultable: se expande al pasar el mouse) */}
-      <aside className="group fixed bottom-0 left-0 top-14 z-30 hidden w-16 flex-col overflow-y-auto overflow-x-hidden border-r border-stone-200 bg-white transition-all duration-150 hover:w-64 lg:flex">
+      <aside
+        className={`group fixed bottom-0 left-0 top-14 z-30 hidden flex-col overflow-y-auto overflow-x-hidden border-r border-stone-200 bg-white transition-all duration-150 hover:w-64 lg:flex ${
+          expanded ? "w-64" : "w-16"
+        }`}
+      >
         <nav className="flex-1 px-2 py-4">
           {hotel ? (
             GROUPS.map((group) => {
@@ -339,7 +381,11 @@ export function Sidebar({
               if (items.length === 0) return null;
               return (
                 <div key={group.label} className="mb-5">
-                  <p className="hidden whitespace-nowrap px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-stone-400 group-hover:block">
+                  <p
+                    className={`px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-stone-400 ${
+                      expanded ? "block whitespace-nowrap" : "hidden whitespace-nowrap group-hover:block"
+                    }`}
+                  >
                     {group.label}
                   </p>
                   <ul className="space-y-1">
@@ -354,6 +400,32 @@ export function Sidebar({
             </p>
           )}
         </nav>
+        <div className="border-t border-stone-200 p-2">
+          <button
+            type="button"
+            onClick={toggleExpanded}
+            aria-expanded={expanded}
+            aria-label={expanded ? "Contraer menú lateral" : "Expandir menú lateral"}
+            title={expanded ? "Contraer menú" : "Expandir menú"}
+            className="flex w-full items-center justify-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className={`h-4 w-4 shrink-0 transition-transform ${expanded ? "rotate-180" : ""}`}
+              aria-hidden="true"
+            >
+              <path d="m9 6 6 6-6 6" />
+            </svg>
+            <span className={expanded ? "" : "hidden group-hover:inline"}>
+              {expanded ? "Contraer" : "Expandir"}
+            </span>
+          </button>
+        </div>
       </aside>
 
       {/* Navegación móvil */}
