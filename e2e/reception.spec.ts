@@ -167,7 +167,40 @@ test.describe("recepción: llegadas", () => {
       await expect(
         page.getByText("Código para cargos a la habitación"),
       ).toBeVisible();
+
+      // Buscador global (Ctrl+K) desde el panel de escritorio: encuentra la reserva por código.
+      await page.goto(`/dashboard/${hotelId}/reception`);
+      await page.keyboard.press("Control+k");
+      await page.getByRole("textbox", { name: "Buscar en el hotel" }).fill(code1);
+      await expect(page.getByText(code1).first()).toBeVisible({ timeout: 20000 });
+      await page.keyboard.press("Escape");
+
+      // Novedades: una importante creada aparece como alerta en Recepción y se resuelve ahí.
+      const noteBody = `QA-NOVEDADES ${stamp} revisar la caldera`;
+      await page.goto(`/dashboard/${hotelId}/novedades`);
+      await expect(page.getByRole("heading", { name: "Novedades" })).toBeVisible({
+        timeout: 30000,
+      });
+      await page
+        .getByLabel("Qué pasó / qué queda pendiente")
+        .fill(noteBody);
+      await page.getByLabel("Prioridad").selectOption("important");
+      await page.getByRole("button", { name: "Dejar novedad" }).click();
+      await expect(page.getByText(noteBody)).toBeVisible({ timeout: 20000 });
+
+      await page.goto(`/dashboard/${hotelId}/reception`);
+      await expect(page.getByText(noteBody)).toBeVisible({ timeout: 30000 });
+      await page.getByRole("button", { name: "Resolver" }).click();
+      await expect(page.getByText(noteBody)).toHaveCount(0, { timeout: 20000 });
+
+      await page.goto(`/dashboard/${hotelId}/novedades`);
+      await expect(page.getByText(noteBody)).toBeVisible({ timeout: 30000 });
+      await expect(page.getByText(/Resuelta/).first()).toBeVisible();
     } finally {
+      await admin
+        .from("shift_notes")
+        .delete()
+        .ilike("body", "QA-NOVEDADES %");
       for (const id of bookingIds) {
         await admin.from("booking_guests").delete().eq("booking_id", id);
         await admin.from("booking_rooms").delete().eq("booking_id", id);

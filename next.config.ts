@@ -15,6 +15,8 @@ const securityHeaders = [
       "img-src 'self' https: data: blob:",
       "font-src 'self' data:",
       "connect-src 'self' https: wss:",
+      "worker-src 'self'",
+      "manifest-src 'self'",
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",
@@ -26,7 +28,9 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   {
     key: "Permissions-Policy",
-    value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+    // camera=(self): solo el propio origen puede usar la cámara (escaneo QR de recepción/POS).
+    value:
+      "camera=(self), microphone=(), geolocation=(), payment=(), usb=()",
   },
 ];
 

@@ -31,6 +31,7 @@ import {
   voidBookingCharge,
 } from "./actions";
 import { AutoRefresh } from "./auto-refresh";
+import { resolveShiftNote } from "../novedades/actions";
 import { ScanSessionLauncher } from "./scan-session";
 import { CopyCheckinLink } from "./copy-checkin-link";
 
@@ -54,6 +55,7 @@ type GuestRow = {
 
 type BookingRow = {
   id: string;
+  guest_id: string | null;
   code: string;
   check_in: string;
   check_out: string;
@@ -307,7 +309,7 @@ export default async function ReceptionPage({
       .pos_charge_requires_pin ?? false;
 
   const select =
-    "id, code, check_in, check_out, status, total_cents, invoice_number, adults, children, checkin_token, charge_pin_locked_at, guests(full_name), booking_rooms(room_id, rooms(code)), payments(amount_cents), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at), booking_guests(id, position, full_name, document_type, document_number, arrived_at)";
+    "id, guest_id, code, check_in, check_out, status, total_cents, invoice_number, adults, children, checkin_token, charge_pin_locked_at, guests(full_name), booking_rooms(room_id, rooms(code)), payments(amount_cents), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at), booking_guests(id, position, full_name, document_type, document_number, arrived_at)";
 
   const { data } = await supabase
     .from("bookings")
@@ -317,6 +319,39 @@ export default async function ReceptionPage({
     .order("check_in", { ascending: true });
 
   const bookings = (data ?? []) as unknown as BookingRow[];
+
+  // Recurrente: estadías finalizadas anteriores del mismo huésped.
+  const { data: pastStays } = await supabase
+    .from("bookings")
+    .select("id, guest_id")
+    .eq("hotel_id", hotelId)
+    .eq("status", "checked_out");
+  const pastByGuest = new Map<string, string[]>();
+  for (const row of (pastStays ?? []) as Array<{ id: string; guest_id: string | null }>) {
+    if (!row.guest_id) continue;
+    const list = pastByGuest.get(row.guest_id) ?? [];
+    list.push(row.id);
+    pastByGuest.set(row.guest_id, list);
+  }
+  const isRecurrent = (b: BookingRow) =>
+    !!b.guest_id &&
+    (pastByGuest.get(b.guest_id) ?? []).some((pastId) => pastId !== b.id);
+
+  const { data: importantNotesData } = await supabase
+    .from("shift_notes")
+    .select("id, body, created_at")
+    .eq("hotel_id", hotelId)
+    .eq("priority", "important")
+    .is("resolved_at", null)
+    .order("created_at", { ascending: true })
+    .limit(10);
+  const importantNotes = (importantNotesData ?? []) as Array<{
+    id: string;
+    body: string;
+    created_at: string;
+  }>;
+  const canResolveNotes = can(hotel.permissions, "notes", "resolve");
+
   const today = hotelToday(hotel.timezone);
 
   const arrivals = bookings.filter(
@@ -405,6 +440,7 @@ export default async function ReceptionPage({
               <p className="text-sm font-medium">{pesos(booking.total_cents)}</p>
               <div className="mt-1 flex flex-wrap justify-end gap-1">
                 <PaymentBadge balance={balance} />
+                {isRecurrent(booking) && <Badge tone="info">Recurrente</Badge>}
                 {booking.charge_pin_locked_at && (
                   <Badge tone="danger">Código bloqueado</Badge>
                 )}
@@ -710,6 +746,50 @@ export default async function ReceptionPage({
 
       {error && <Alert tone="error">{error}</Alert>}
       {ok && <Alert tone="ok">{ok}</Alert>}
+
+      {importantNotes.length > 0 && (
+        <Alert
+          tone="warning"
+          title={`${importantNotes.length} novedades importantes sin resolver`}
+        >
+          <ul className="space-y-2">
+            {importantNotes.map((note) => (
+              <li key={note.id} className="flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  <span className="font-medium">{note.body}</span>{" "}
+                  <span className="text-xs text-amber-800">
+                    {new Intl.DateTimeFormat("es-AR", {
+                      timeZone: hotel.timezone,
+                      day: "2-digit",
+                      month: "2-digit",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    }).format(new Date(note.created_at))}
+                  </span>
+                </span>
+                <span className="flex items-center gap-2">
+                  {canResolveNotes && (
+                    <form action={resolveShiftNote}>
+                      <input type="hidden" name="hotelId" value={hotelId} />
+                      <input type="hidden" name="noteId" value={note.id} />
+                      <input type="hidden" name="day" value="" />
+                      <Button type="submit" variant="secondary" size="sm">
+                        Resolver
+                      </Button>
+                    </form>
+                  )}
+                  <Link
+                    href={`/dashboard/${hotelId}/novedades`}
+                    className="text-xs font-medium text-brand-800 underline"
+                  >
+                    Ver todas
+                  </Link>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Alert>
+      )}
 
       {pin && canOperate && (
         <section

@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { DuplicateGuestDialog } from "@/components/duplicate-guest-dialog";
 
 import { createBooking } from "../actions";
+import { GuestFields } from "./guest-fields";
 
 
 type RoomRow = { id: string; code: string; room_categories: { name: string } | null };
@@ -21,6 +22,7 @@ export default async function NewBookingPage({
     guestName?: string;
     guestEmail?: string;
     guestPhone?: string;
+    guestDocument?: string;
     checkIn?: string;
     checkOut?: string;
     adults?: string;
@@ -30,6 +32,7 @@ export default async function NewBookingPage({
     notes?: string;
     roomIds?: string;
     dup?: string;
+    roomId?: string;
   }>;
 }) {
   const {
@@ -37,6 +40,7 @@ export default async function NewBookingPage({
     guestName,
     guestEmail,
     guestPhone,
+    guestDocument,
     checkIn,
     checkOut,
     adults,
@@ -46,17 +50,24 @@ export default async function NewBookingPage({
     notes,
     roomIds: roomIdsParam,
     dup,
+    roomId: roomIdParam,
   } = await searchParams;
 
   const { hotelId } = await params;
   const hotel = await requirePermission(hotelId, "bookings", "create");
   const supabase = await createClient();
 
-  const selectedRoomIds = (roomIdsParam ?? "").split(",").filter(Boolean);
+  const selectedRoomIds = Array.from(
+    new Set([
+      ...(roomIdsParam ?? "").split(",").filter(Boolean),
+      ...(roomIdParam ? [roomIdParam] : []),
+    ]),
+  );
   const preserved: Record<string, string> = {
     guestName: guestName ?? "",
     guestEmail: guestEmail ?? "",
     guestPhone: guestPhone ?? "",
+    guestDocument: guestDocument ?? "",
     checkIn: checkIn ?? "",
     checkOut: checkOut ?? "",
     adults: adults ?? "1",
@@ -140,25 +151,14 @@ export default async function NewBookingPage({
           <h2 className="text-sm font-semibold uppercase text-stone-500">
             Huésped
           </h2>
-          <input
-            name="guestName"
-            placeholder="Nombre completo"
-            required
-            defaultValue={guestName ?? ""}
-            className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
-          />
-          <input
-            name="guestEmail"
-            type="email"
-            placeholder="Email (opcional)"
-            defaultValue={guestEmail ?? ""}
-            className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
-          />
-          <input
-            name="guestPhone"
-            placeholder="Teléfono (opcional)"
-            defaultValue={guestPhone ?? ""}
-            className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+          <GuestFields
+            hotelId={hotelId}
+            initial={{
+              name: guestName ?? "",
+              email: guestEmail ?? "",
+              phone: guestPhone ?? "",
+              document: guestDocument ?? "",
+            }}
           />
 
           <h2 className="pt-2 text-sm font-semibold uppercase text-stone-500">
@@ -276,7 +276,9 @@ export default async function NewBookingPage({
                     name="roomId"
                     id={`room-${room.id}`}
                     value={room.id}
-                    defaultChecked={selectedRoomIds.includes(room.id)}
+                    defaultChecked={
+                      selectedRoomIds.includes(room.id) || room.id === roomIdParam
+                    }
                     className="h-4 w-4"
                   />
                   <label

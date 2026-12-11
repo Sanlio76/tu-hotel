@@ -1,14 +1,18 @@
 import Link from "next/link";
 
 import { requireSession } from "@/lib/auth/session";
-import { getNotifications } from "@/lib/notifications";
+import { Alert } from "@/components/ui/alert";
+import { getImportantNotes, getNotifications } from "@/lib/notifications";
 
 import { markAllRead, markRead } from "./actions";
 
 
 export default async function NotificationsPage() {
-  await requireSession();
+  const session = await requireSession();
   const notifications = await getNotifications();
+  const importantNotes = await getImportantNotes(
+    session.hotels.map((h) => h.hotelId),
+  );
   const unread = notifications.filter((n) => !n.read).length;
 
   return (
@@ -37,6 +41,33 @@ export default async function NotificationsPage() {
           </form>
         )}
       </header>
+
+      {importantNotes.length > 0 && (
+        <Alert
+          tone="warning"
+          title={`${importantNotes.length} novedades importantes sin resolver`}
+        >
+          <ul className="mt-2 space-y-2">
+            {importantNotes.map((note) => (
+              <li key={note.id} className="flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  <span className="font-medium">{note.body}</span>{" "}
+                  <span className="text-xs text-amber-800">
+                    {note.hotels?.name ?? ""} ·{" "}
+                    {new Date(note.created_at).toLocaleString("es-AR")}
+                  </span>
+                </span>
+                <Link
+                  href={`/dashboard/${note.hotel_id}/novedades`}
+                  className="text-xs font-medium text-brand-800 underline"
+                >
+                  Ver en Novedades
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Alert>
+      )}
 
       {notifications.length === 0 ? (
         <p className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">

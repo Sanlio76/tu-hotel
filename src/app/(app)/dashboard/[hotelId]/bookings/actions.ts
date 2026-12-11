@@ -34,6 +34,7 @@ export async function createBooking(formData: FormData) {
   const guestName = String(formData.get("guestName") ?? "").trim();
   const guestEmail = String(formData.get("guestEmail") ?? "").trim();
   const guestPhone = String(formData.get("guestPhone") ?? "").trim();
+  const guestDocument = String(formData.get("guestDocument") ?? "").trim();
   const adults = Number(formData.get("adults") ?? "1");
   const children = Number(formData.get("children") ?? "0");
   const origin = String(formData.get("origin") ?? "phone");
@@ -49,7 +50,9 @@ export async function createBooking(formData: FormData) {
   const supabase = await createClient();
   const normalizedEmail = guestEmail.trim().toLowerCase();
   const forceNew = String(formData.get("forceNewGuest") ?? "") === "1";
-  const useGuestIdRaw = String(formData.get("useGuestId") ?? "").trim();
+  const useGuestIdRaw =
+    String(formData.get("useGuestId") ?? "").trim() ||
+    String(formData.get("guestId") ?? "").trim();
   const updateExisting = String(formData.get("updateExistingGuest") ?? "") === "1";
 
   let effectiveGuestId: string | null = null;
@@ -98,6 +101,7 @@ export async function createBooking(formData: FormData) {
         guestName,
         guestEmail,
         guestPhone,
+        guestDocument,
         checkIn,
         checkOut,
         adults: String(adults),
@@ -129,7 +133,66 @@ export async function createBooking(formData: FormData) {
   });
 
   if (error) failNew(hotelId, error.message);
+
+  // Huésped nuevo con documento cargado: completarlo en su ficha (la RPC no lo recibe).
+  if (!effectiveGuestId && guestDocument && normalizedEmail) {
+    await supabase
+      .from("guests")
+      .update({ document: guestDocument })
+      .eq("hotel_id", hotelId)
+      .eq("email", normalizedEmail)
+      .is("document", null);
+  }
+
   ok(hotelId, "Reserva creada");
+}
+
+export type GuestSuggestion = {
+  id: string;
+  fullName: string;
+  email: string | null;
+  phone: string | null;
+  document: string | null;
+  visits: number;
+};
+
+/** Busca un huésped existente por email (normalizado) o documento exacto, para sugerirlo al crear la reserva. */
+export async function findGuestSuggestion(
+  hotelId: string,
+  email: string,
+  document: string,
+): Promise<GuestSuggestion | null> {
+  await requirePermission(hotelId, "bookings", "create");
+
+  const normalizedEmail = email.trim().toLowerCase();
+  const doc = document.trim();
+  if (!normalizedEmail && doc.length < 3) return null;
+
+  const supabase = await createClient();
+  let query = supabase
+    .from("guests")
+    .select("id, full_name, email, phone, document")
+    .eq("hotel_id", hotelId);
+  query = normalizedEmail ? query.eq("email", normalizedEmail) : query.eq("document", doc);
+
+  const { data: guest } = await query.maybeSingle();
+  if (!guest) return null;
+
+  const { count } = await supabase
+    .from("bookings")
+    .select("id", { count: "exact", head: true })
+    .eq("hotel_id", hotelId)
+    .eq("guest_id", guest.id)
+    .eq("status", "checked_out");
+
+  return {
+    id: guest.id as string,
+    fullName: guest.full_name as string,
+    email: (guest.email as string | null) ?? null,
+    phone: (guest.phone as string | null) ?? null,
+    document: (guest.document as string | null) ?? null,
+    visits: count ?? 0,
+  };
 }
 
 async function transition(

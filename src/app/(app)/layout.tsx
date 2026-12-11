@@ -5,7 +5,10 @@ import { redirect } from "next/navigation";
 import { mfaRequirement } from "@/lib/auth/mfa-policy";
 import { getMfaState, getSession } from "@/lib/auth/session";
 import { isSupabaseConfigured } from "@/lib/env";
-import { getUnreadNotificationCount } from "@/lib/notifications";
+import {
+  getImportantNotesCount,
+  getUnreadNotificationCount,
+} from "@/lib/notifications";
 
 import { Sidebar } from "./sidebar";
 
@@ -46,7 +49,9 @@ export default async function AppLayout({
     redirect("/account/security?requerido=1");
   }
 
-  const unread = await getUnreadNotificationCount();
+  const unread =
+    (await getUnreadNotificationCount()) +
+    (await getImportantNotesCount(session.hotels.map((h) => h.hotelId)));
   const sidebarExpanded =
     (await cookies()).get("sidebar-expanded")?.value === "1";
 

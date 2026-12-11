@@ -4811,6 +4811,51 @@ escanear directo y hacer un check-in rápido.
   autenticado, 5 fallos→bloqueo→badge visible→reemisión→cargo OK, check-out con saldo rechazado
   sin motivo y aceptado con motivo; demo restaurado y datos de prueba eliminados.
 
+---
+
+## 2026-12-11 — Paquete 10: comodidad para el personal (8.95)
+
+**Pedido del responsable (Paquete 10):** reservar desde el calendario (clic y arrastre en celdas
+libres), buscador global, huésped recurrente con badge, libro de novedades entre turnos y PWA
+instalable, con componentes `ui/`, `hotelToday()`, permisos existentes y pruebas DB/E2E.
+
+**Hecho comprobado:**
+
+- **Calendario**: `CalendarDragProvider`/`FreeCellLink` —clic en celda libre abre la reserva
+  nueva precargada (habitación, entrada; salida = día siguiente) y arrastrar sobre celdas libres
+  de la misma habitación precarga el rango completo (al soltar; salida = último día + 1), solo
+  con `bookings.create`. Se corrigió el arrastre nativo del enlace (`dragstart` cancelado) que
+  cortaba la selección. La reserva nueva acepta `roomId` además de los parámetros del aviso de
+  duplicado. El arrastre del **borde de una reserva existente** quedó **diferido a BACKLOG**
+  (no hay RPC de modificación de fechas; exige recalcular precio y validar disponibilidad).
+- **Buscador global**: lupa en el encabezado y **Ctrl/Cmd+K**, diálogo con navegación por
+  teclado (↑/↓/Enter/ESC), búsqueda en servidor (mínimo 2 caracteres, debounce, límite 5 por
+  grupo) en reservas (código y huésped), huéspedes (nombre/email/documento) y habitaciones
+  (código), mostrando solo los grupos con permiso.
+- **Huésped recurrente**: en la reserva nueva, al escribir email/documento se sugiere la ficha
+  existente (nombre, contacto, documento y visitas finalizadas) y «Usar este huésped» completa
+  los datos y vincula la ficha (`guestId`); el documento de un huésped nuevo se guarda en su
+  ficha tras crear. La ficha ya tenía historial/visitas (8.75) y ahora Recepción y Reservas
+  muestran el badge **«Recurrente»** para huéspedes con estadías finalizadas anteriores.
+- **Novedades**: migración `0074` (`shift_notes` con prioridad, habitación/reserva opcionales,
+  resolución auditada; permisos `notes.view/create/resolve` a recepción y administración en
+  plantillas y hoteles existentes), pantalla **Novedades** (ítem en Operación: alta con
+  prioridad/habitación/reserva, pendientes primero, filtro por día del hotel y resolución),
+  alerta de importantes sin resolver en Recepción (con resolución inline) y campana con conteo
+  en vivo + sección en Notificaciones (desaparecen al resolverse, sin filas falsas).
+- **PWA**: manifest `tuhotel` (`start_url=/dashboard`, `display=standalone`, tema brand
+  `#134e48`), íconos provisorios 192/512/180 generados (fáciles de reemplazar por el logo),
+  service worker que cachea **solo** estáticos/íconos/manifest y sirve `/offline` sin conexión
+  (nunca documentos ni datos; API/RSC siempre a red), registro en el layout raíz y CSP con
+  `worker-src 'self'`/`manifest-src 'self'` más `camera=(self)` en Permissions-Policy (los
+  escaneos QR ya la necesitaban; antes estaba bloqueada).
+- **Verificado**: typecheck + lint + build; unitarias **227** (parser de escaneo y cabeceras
+  CSP/PWA); DB `shift_notes` 4/4 dentro de la suite; E2E de Calendario (clic y arrastre con
+  fechas/habitación precargadas), Recepción (Ctrl+K, novedades→alerta→resuelta, móvil), Huéspedes
+  (sugerencia recurrente) y Panel (manifest/SW/CSP); desplegado (Version ID `d960b48e-…`) y
+  comprobado en producción punta a punta (manifest/SW/CSP, clic en calendario, sugerencia,
+  Ctrl+K y novedad con alerta y resolución; datos de prueba eliminados).
+
 
 
 

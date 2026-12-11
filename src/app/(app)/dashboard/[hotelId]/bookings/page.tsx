@@ -51,6 +51,7 @@ const ORIGIN_LABEL: Record<string, string> = {
 
 type BookingRow = {
   id: string;
+  guest_id: string | null;
   code: string;
   check_in: string;
   check_out: string;
@@ -104,12 +105,29 @@ export default async function BookingsPage({
     .from("bookings")
     // Sin `*`: charge_pin_hash no es legible para authenticated (0072).
     .select(
-      "id, code, check_in, check_out, origin, status, total_cents, invoice_number, guests(full_name), booking_rooms(room_id, rooms(code)), payments(amount_cents), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at)",
+      "id, guest_id, code, check_in, check_out, origin, status, total_cents, invoice_number, guests(full_name), booking_rooms(room_id, rooms(code)), payments(amount_cents), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at)",
     )
     .eq("hotel_id", hotelId)
     .order("created_at", { ascending: false });
 
   const bookings = (data ?? []) as unknown as BookingRow[];
+
+  // Recurrente: el huésped tiene estadías finalizadas anteriores a esta reserva.
+  const { data: pastStays } = await supabase
+    .from("bookings")
+    .select("id, guest_id")
+    .eq("hotel_id", hotelId)
+    .eq("status", "checked_out");
+  const pastByGuest = new Map<string, string[]>();
+  for (const row of (pastStays ?? []) as Array<{ id: string; guest_id: string | null }>) {
+    if (!row.guest_id) continue;
+    const list = pastByGuest.get(row.guest_id) ?? [];
+    list.push(row.id);
+    pastByGuest.set(row.guest_id, list);
+  }
+  const isRecurrent = (b: BookingRow) =>
+    !!b.guest_id &&
+    (pastByGuest.get(b.guest_id) ?? []).some((pastId) => pastId !== b.id);
 
   return (
     <div className="space-y-8">
@@ -164,8 +182,9 @@ export default async function BookingsPage({
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="font-mono text-sm font-medium">{booking.code}</p>
-                  <p className="mt-1 text-sm font-medium">
+                  <p className="mt-1 flex flex-wrap items-center gap-2 text-sm font-medium">
                     {booking.guests?.full_name ?? "—"}
+                    {isRecurrent(booking) && <Badge tone="info">Recurrente</Badge>}
                   </p>
                   <p className="text-sm text-stone-500">
                     {formatStayRange(booking.check_in, booking.check_out)}

@@ -142,4 +142,73 @@ test.describe("calendario", () => {
       await admin.from("guests").delete().in("email", [webEmail, panelEmail]);
     }
   });
+
+  test("clic y arrastre en celdas libres precargan la reserva nueva", async ({ page }) => {
+    test.setTimeout(120_000);
+    const admin = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!,
+      { auth: { persistSession: false } },
+    );
+    const { data: hotel } = await admin
+      .from("hotels")
+      .select("id")
+      .eq("slug", "demo-giraldilla")
+      .single();
+    const { data: room } = await admin
+      .from("rooms")
+      .select("id, code")
+      .eq("hotel_id", hotel!.id)
+      .eq("status", "active")
+      .order("sort_order")
+      .limit(1)
+      .single();
+    expect(room).toBeTruthy();
+
+    const today = new Date();
+    const start = plusDays(today, 90);
+    const dayA = plusDays(today, 92);
+    const dayB = plusDays(today, 94);
+
+    await login(page, DEMO.owner.email, DEMO.owner.password);
+    await page.goto(`/dashboard/${hotel!.id}/calendar?start=${start}&days=14`);
+    await expect(page.getByRole("heading", { name: "Calendario" })).toBeVisible();
+
+    // Clic en una celda libre: habitación y fechas precargadas (salida = día siguiente).
+    await page
+      .locator(`a[href*="/bookings/new"][href*="roomId=${room!.id}"][href*="checkIn=${dayA}"]`)
+      .first()
+      .click();
+    await expect(page.getByRole("heading", { name: "Nueva reserva" })).toBeVisible();
+    await expect(page.locator('input[name="checkIn"]')).toHaveValue(dayA);
+    await expect(page.locator('input[name="checkOut"]')).toHaveValue(plusDays(today, 93));
+    await expect(
+      page.locator(`input[name="roomId"][value="${room!.id}"]`),
+    ).toBeChecked();
+
+    // Arrastre sobre celdas libres de la misma habitación: rango completo precargado.
+    await page.goto(`/dashboard/${hotel!.id}/calendar?start=${start}&days=14`);
+    const cellA = page.locator(
+      `a[href*="/bookings/new"][href*="roomId=${room!.id}"][href*="checkIn=${dayA}"]`,
+    ).first();
+    const cellB = page.locator(
+      `a[href*="/bookings/new"][href*="roomId=${room!.id}"][href*="checkIn=${dayB}"]`,
+    ).first();
+    await expect(cellA).toBeVisible();
+    await expect(cellB).toBeVisible();
+    const boxA = await cellA.boundingBox();
+    const boxB = await cellB.boundingBox();
+    expect(boxA && boxB).toBeTruthy();
+    await page.mouse.move(boxA!.x + boxA!.width / 2, boxA!.y + boxA!.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(boxB!.x + boxB!.width / 2, boxB!.y + boxB!.height / 2, {
+      steps: 12,
+    });
+    await page.mouse.up();
+    await expect(page.getByRole("heading", { name: "Nueva reserva" })).toBeVisible({
+      timeout: 20000,
+    });
+    await expect(page.locator('input[name="checkIn"]')).toHaveValue(dayA);
+    await expect(page.locator('input[name="checkOut"]')).toHaveValue(plusDays(today, 95));
+  });
 });

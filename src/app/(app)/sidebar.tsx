@@ -8,6 +8,7 @@ import { can, type PermissionGrant } from "@/lib/permissions";
 import { isModuleEnabled } from "@/lib/hotel-modules";
 
 import { signOut } from "./actions";
+import { GlobalSearch } from "./global-search";
 
 export type SidebarHotel = {
   hotelId: string;
@@ -101,6 +102,18 @@ const GROUPS: Group[] = [
             <rect x="2" y="5" width="20" height="14" rx="2" />
             <circle cx="8" cy="11" r="2" />
             <path d="M5 17c.8-1.4 4.2-1.4 5 0M14 9h5M14 13h4" />
+          </>
+        ),
+      },
+      {
+        key: "novedades",
+        label: "Novedades",
+        module: "notes",
+        action: "view",
+        icon: (
+          <>
+            <rect x="5" y="3" width="14" height="18" rx="2" />
+            <path d="M9 8h6M9 12h6M9 16h4" />
           </>
         ),
       },
@@ -351,6 +364,7 @@ export function Sidebar({
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
+          <GlobalSearch hotelId={hotelId} />
           <Link
             href="/dashboard/notifications"
             className="relative rounded-lg p-2 text-white/80 transition-colors hover:bg-white/10 hover:text-white"

@@ -38,4 +38,15 @@ describe("cabeceras de seguridad", () => {
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("base-uri 'self'");
   });
+
+  it("la CSP permite la PWA propia y solo la cámara del propio origen", async () => {
+    const cabeceras = (await reglas())[0]?.headers ?? [];
+    const csp = cabeceras.find((h) => h.key === "Content-Security-Policy")?.value ?? "";
+    expect(csp).toContain("worker-src 'self'");
+    expect(csp).toContain("manifest-src 'self'");
+    const permissions =
+      cabeceras.find((h) => h.key === "Permissions-Policy")?.value ?? "";
+    expect(permissions).toContain("camera=(self)");
+    expect(permissions).not.toContain("camera=*");
+  });
 });

@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Tabs } from "@/components/ui/tabs";
 
 import { createBlock, deleteBlock } from "./actions";
+import { CalendarDragProvider, FreeCellLink } from "./free-cell";
 
 const WEEKDAYS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
 const MONTHS = [
@@ -128,6 +129,7 @@ export default async function CalendarPage({
   });
   const canEdit = can(hotel.permissions, "rooms", "edit");
   const canViewBookings = can(hotel.permissions, "bookings", "view");
+  const canCreateBooking = can(hotel.permissions, "bookings", "create");
 
   const todayIso = hotelToday(hotel.timezone);
   const today = parseISO(todayIso);
@@ -359,6 +361,7 @@ export default async function CalendarPage({
     : [];
 
   return (
+    <CalendarDragProvider hotelId={hotelId}>
     <div className="space-y-8">
       <header className="space-y-1">
         <p className="text-sm text-stone-500">
@@ -371,6 +374,10 @@ export default async function CalendarPage({
         <h1 className="text-2xl font-semibold tracking-tight">Calendario</h1>
         <p className="text-sm text-stone-600">
           Disponibilidad por habitación y bloqueos.
+          {canCreateBooking && (
+            <> Tocá una celda libre (o arrastrá sobre varias de una misma
+            habitación) para crear la reserva con esas fechas.</>
+          )}
         </p>
       </header>
 
@@ -634,6 +641,13 @@ export default async function CalendarPage({
                                 className="block h-6 w-full"
                                 style={BLOCK_PATTERN}
                               />
+                            ) : canCreateBooking ? (
+                              <FreeCellLink
+                                hotelId={hotelId}
+                                roomId={room.id}
+                                day={day}
+                                className="block h-6 w-full hover:bg-brand-100"
+                              />
                             ) : (
                               <div className="h-6 w-full" />
                             )}
@@ -814,6 +828,13 @@ export default async function CalendarPage({
                         >
                           <span className="truncate">Bloqueo</span>
                         </div>
+                      ) : canCreateBooking ? (
+                        <FreeCellLink
+                          hotelId={hotelId}
+                          roomId={selectedRoomId}
+                          day={day}
+                          className="block min-h-16 w-full rounded hover:bg-brand-50"
+                        />
                       ) : null}
                     </div>
                   );
@@ -889,5 +910,6 @@ export default async function CalendarPage({
         )}
       </section>
     </div>
+    </CalendarDragProvider>
   );
 }

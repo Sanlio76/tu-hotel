@@ -91,6 +91,15 @@ test.describe("huéspedes: expediente e historial", () => {
       timeout: 20000,
     });
 
+    // En la reserva nueva, escribir el email sugiere la ficha recurrente y la completa con un clic.
+    await page.goto(`/dashboard/${hotel!.id}/bookings/new`);
+    await page.getByPlaceholder("Email (opcional)").fill(guestEmail);
+    await expect(page.getByText("Ya existe un huésped con esos datos")).toBeVisible({
+      timeout: 20000,
+    });
+    await page.getByRole("button", { name: "Usar este huésped" }).click();
+    await expect(page.getByPlaceholder("Nombre completo")).toHaveValue(guestName);
+
     // Alta con el mismo nombre pero otro email: pop-up de posible duplicado.
     await page.goto(guestsPath);
     await page.getByText("Nuevo huésped").click();

@@ -27,6 +27,37 @@ test.describe("panel", () => {
     ).toBeVisible();
   });
 
+  test("PWA: manifest instalable, íconos y service worker sin cachear datos", async ({
+    request,
+  }) => {
+    const manifestRes = await request.get("/manifest.webmanifest");
+    expect(manifestRes.ok()).toBe(true);
+    const manifest = await manifestRes.json();
+    expect(manifest.name).toBe("tuhotel");
+    expect(manifest.start_url).toBe("/dashboard");
+    expect(manifest.display).toBe("standalone");
+    expect(manifest.theme_color).toBe("#134e48");
+    expect(manifest.icons.map((i: { sizes: string }) => i.sizes)).toEqual(
+      expect.arrayContaining(["192x192", "512x512"]),
+    );
+
+    const iconRes = await request.get("/icons/icon-192.png");
+    expect(iconRes.ok()).toBe(true);
+    expect(iconRes.headers()["content-type"]).toContain("image/png");
+
+    const swRes = await request.get("/sw.js");
+    expect(swRes.ok()).toBe(true);
+    const sw = await swRes.text();
+    expect(sw).toContain("/offline");
+    expect(sw).not.toContain("/api/");
+
+    const pageRes = await request.get("/login");
+    const csp = pageRes.headers()["content-security-policy"] ?? "";
+    expect(csp).toContain("worker-src 'self'");
+    expect(csp).toContain("manifest-src 'self'");
+    expect(pageRes.headers()["permissions-policy"] ?? "").toContain("camera=(self)");
+  });
+
   test("la recepción no ve la configuración en la barra lateral", async ({ page }) => {
     test.skip(
       !DEMO.reception,
