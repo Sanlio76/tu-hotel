@@ -37,6 +37,12 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 60_000,
     // El asistente local debe estar disponible aunque el entorno no lo defina.
-    env: { AI_ENABLED: "true", AI_PROVIDER: "mock" },
+    env: {
+      AI_ENABLED: "true",
+      AI_PROVIDER: "mock",
+      // Webhook de Agenda: secreto ficticio solo para probar el rechazo sin firma.
+      PLATFORM_MP_WEBHOOK_SECRET: "e2e-agenda-webhook-secret",
+      PLATFORM_MP_ACCESS_TOKEN: "TEST-E2E-TOKEN",
+    },
   },
 });

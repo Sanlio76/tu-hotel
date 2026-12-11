@@ -637,6 +637,50 @@ export async function archiveAgendaEventAdmin(formData: FormData) {
   okAgenda("Evento archivado");
 }
 
+/** Precios de agenda en pesos (se guardan en centavos; solo versión nueva). */
+export async function setAgendaPricingAdmin(formData: FormData) {
+  await requirePlatformAdminSession();
+  const publicationPesos = Number(String(formData.get("publicationPesos") ?? "").replace(",", "."));
+  const featuredPesos = Number(String(formData.get("featuredDayPesos") ?? "").replace(",", "."));
+  if (!Number.isFinite(publicationPesos) || publicationPesos < 0 || !Number.isFinite(featuredPesos) || featuredPesos < 0) {
+    redirect(`/admin/agenda/pagos?error=${encodeURIComponent("Montos inválidos.")}`);
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_agenda_pricing", {
+    p_publication_cents: Math.round(publicationPesos * 100),
+    p_featured_day_cents: Math.round(featuredPesos * 100),
+  });
+  if (error) {
+    redirect(`/admin/agenda/pagos?error=${encodeURIComponent(error.message)}`);
+  }
+
+  revalidatePath("/admin/agenda/pagos");
+  redirect(`/admin/agenda/pagos?ok=${encodeURIComponent("Precios actualizados")}`);
+}
+
+/** Carga el N° de factura externa de una orden (la plataforma no factura). */
+export async function setAgendaOrderInvoiceAdmin(formData: FormData) {
+  await requirePlatformAdminSession();
+  const orderId = String(formData.get("orderId") ?? "");
+  const invoiceNumber = String(formData.get("invoiceNumber") ?? "").trim();
+  if (!orderId) {
+    redirect(`/admin/agenda/pagos?error=${encodeURIComponent("Orden inválida.")}`);
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_agenda_order_invoice", {
+    p_order_id: orderId,
+    p_invoice_number: invoiceNumber || null,
+  });
+  if (error) {
+    redirect(`/admin/agenda/pagos?error=${encodeURIComponent(error.message)}`);
+  }
+
+  revalidatePath("/admin/agenda/pagos");
+  redirect(`/admin/agenda/pagos?ok=${encodeURIComponent("Factura registrada")}`);
+}
+
 export async function publishAgendaEventAdmin(formData: FormData) {
   await requirePlatformAdminSession();
   const eventId = String(formData.get("eventId") ?? "");

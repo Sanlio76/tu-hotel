@@ -142,6 +142,11 @@ export default async function AdminAgendaPage({
       <PageHeader
         title="Agenda"
         description="Organizadores y editores de eventos, revisión de publicaciones y todos los eventos."
+        actions={
+          <Button href="/admin/agenda/pagos" size="sm">
+            Pagos y precios
+          </Button>
+        }
       />
 
       {error && <Alert tone="error">{error}</Alert>}

@@ -83,6 +83,15 @@ for (const check of checks) {
   console.log(`${valid ? "✓" : "✗"} ${check.name}: ${state}`);
 }
 
+// Cuenta de cobro de la plataforma (Agenda): opcional en local/staging;
+// sin ella no se pueden crear preferencias de pago de anunciantes.
+for (const name of ["PLATFORM_MP_ACCESS_TOKEN", "PLATFORM_MP_WEBHOOK_SECRET"]) {
+  const present = (process.env[name] ?? "").trim().length > 0;
+  console.log(
+    `${present ? "✓" : "⚠"} ${name}: ${present ? "OK" : "FALTA (los pagos de Agenda no van a funcionar)"}`,
+  );
+}
+
 // Aviso opcional: no cuenta en el total ni bloquea el entorno local.
 const trustedIp = checkTrustedIpHeader();
 console.log(`${trustedIp.ok ? "✓" : "⚠"} ${trustedIp.message}`);

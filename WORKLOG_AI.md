@@ -5016,6 +5016,26 @@ ningún dato de hotel.
   E2E `agenda-public` (listado/detalle/kiosco con espera real de 62 s/panel/QR/404 con módulo
   apagado) y regresión `public` + `agenda-editor`. Migración aplicada a staging.
 
+---
+
+## 2026-12-11 — Paquete 13, Parte D: pagos de anunciantes (8.98-D)
+
+**Hecho comprobado (mig. 0080–0083, D-154):**
+
+- Cuenta MP de la plataforma separada (secrets del Worker `PLATFORM_MP_*`, en `check-env`,
+  `worker-env` y `.env.example`); precios versionados solo admin global; órdenes con copia del
+  monto, vencimiento 48 h y reuso de la pendiente; confirmación solo `service_role`
+  (idempotente, monto exacto) que publica o crea el destacado; factura externa a mano.
+- Webhook `/api/agenda/payments/webhook` con firma obligatoria y validación contra la API de MP.
+- Editor: pagar publicación/destacado desde el evento aprobado, Pagos con historial, cancelar y
+  comprobante no fiscal imprimible. Admin: `/admin/agenda/pagos` con precios, órdenes, totales
+  del mes y factura.
+- **Verificado**: typecheck + lint + build; DB **221** (nueva `agenda_payments`: precios solo
+  admin, copia de monto, reuso, monto errado rechazado, confirmación idempotente, destacado con
+  fila, vencimiento, factura solo admin); E2E `agenda-payments` (401 sin firma, orden creada con
+  precio copiado, orden visible en admin). El sandbox completo queda pendiente de las
+  credenciales de prueba de la cuenta de la plataforma (criterio E.61). Migraciones aplicadas.
+
 
 
 

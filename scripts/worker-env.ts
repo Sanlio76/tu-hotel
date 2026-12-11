@@ -28,7 +28,11 @@ export type EnvModule = Record<EnvMode, Record<string, string>>;
 export type RemovedVar = { mode: EnvMode; key: string };
 
 /** Variables de servidor que nunca deben quedar embebidas, aunque no sigan un patrón. */
-const EXPLICIT_SENSITIVE_VARS = ["DATABASE_URL"];
+const EXPLICIT_SENSITIVE_VARS = [
+  "DATABASE_URL",
+  "PLATFORM_MP_ACCESS_TOKEN",
+  "PLATFORM_MP_WEBHOOK_SECRET",
+];
 
 /** Sufijos típicos de credenciales. */
 const SENSITIVE_SUFFIXES = [

@@ -25,6 +25,7 @@ import {
   submitEditorEvent,
   updateEditorEvent,
 } from "../actions";
+import { startAgendaPayment } from "../../pagos/actions";
 import { EventForm } from "../event-form";
 import { AgendaImageUpload } from "../images-manager";
 
@@ -245,6 +246,39 @@ export default async function EditEditorEventPage({
             <AgendaImageUpload uploadAction={addEditorImage} eventId={id} />
           </Card>
         </>
+      )}
+
+      {event.status === "approved_unpaid" && (
+        <Card
+          title="Pago de la publicación"
+          description="El evento se aprueba primero y se paga después: al confirmarse el pago se publica."
+        >
+          <form action={startAgendaPayment} className="flex flex-wrap items-end gap-3">
+            <input type="hidden" name="eventId" value={id} />
+            <input type="hidden" name="kind" value="publication" />
+            <Button type="submit">Pagar publicación</Button>
+          </form>
+          <form
+            action={startAgendaPayment}
+            className="mt-4 grid gap-3 border-t border-stone-100 pt-4 sm:grid-cols-[1fr_1fr_auto]"
+          >
+            <input type="hidden" name="eventId" value={id} />
+            <input type="hidden" name="kind" value="featured" />
+            <Field label="Destacado desde">
+              <input type="date" name="featuredFrom" required className={inputClass} />
+            </Field>
+            <Field label="Destacado hasta">
+              <input type="date" name="featuredTo" required className={inputClass} />
+            </Field>
+            <Button type="submit" variant="secondary" className="self-end">
+              Crear orden de destacado
+            </Button>
+          </form>
+          <p className="mt-2 text-xs text-stone-500">
+            El destacado se paga con su propia orden desde Pagos y aparece
+            primero en la agenda mientras esté vigente.
+          </p>
+        </Card>
       )}
 
       <Card title="Acciones">
