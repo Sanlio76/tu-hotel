@@ -4941,6 +4941,31 @@ sin cambiar lógica de negocio ni acciones.
   producción (Ctrl+K con resultados, filtros persistentes, selector de habitación del calendario
   y Novedades con toolbar). Guía de diseño actualizada con la regla obligatoria.
 
+---
+
+## 2026-12-11 — Paquete 13, Parte A: tipos de cuenta y aislamiento de editores (8.98-A)
+
+**Pedido del responsable (Paquete 13 completo, un commit por parte):** tres tipos de cuenta
+mutuamente excluyentes, portal propio de editores y garantía en la base de que un editor no lee
+ningún dato de hotel.
+
+**Hecho comprobado (mig. 0077, D-151):**
+
+- Tablas `agenda_organizers` y `agenda_editors` (nivel plataforma) con RLS: el editor lee solo su
+  organizador y su registro; helpers `is_agenda_editor()`/`agenda_organizer_id()`.
+- Exclusión mutua en la base: triggers en `memberships` y `agenda_editors` (23514 en ambos
+  sentidos) + RPCs `set_agenda_editor`/`remove_agenda_editor` solo admin global, auditados.
+  `get_session_context` suma `agenda_editor` (null u organizador/activo).
+- Portal `src/app/(editor)`: layout con «tuhotel · Agenda» y navegación propia (Mis eventos,
+  Nuevo evento, Estadísticas, Pagos, Mi cuenta), `requireAgendaEditorPage()` en layout y en cada
+  página; login redirige por tipo y el layout de hoteles da 404 a un editor activo.
+- **Verificado**: typecheck + lint + build; unitarias **232**; DB **196** (nueva
+  `agenda_isolation`: editor lee 0 filas con `hotel_id` en todas las tablas de hotel —las
+  plantillas `hotel_id null` no son datos de hotel—, exclusión en ambos sentidos, solo admin
+  global asigna); E2E nuevo `agenda-editor` (login → /editor/eventos, /dashboard y /admin → 404).
+  Migración aplicada a staging. Sin desplegar todavía (se despliega al cerrar el paquete o por
+  parte si hace falta).
+
 
 
 

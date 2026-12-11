@@ -13,6 +13,8 @@ export type SessionUser = {
   email: string;
   fullName: string;
   isPlatformAdmin: boolean;
+  /** Editor de agenda activo (Paquete 13): sin membresías de hotel. */
+  agendaEditor: { organizerId: string; active: boolean } | null;
 };
 
 export type HotelAccess = {
@@ -36,6 +38,7 @@ export type SessionContext = {
 type SessionContextRow = {
   full_name?: string | null;
   is_platform_admin?: boolean;
+  agenda_editor?: { organizer_id?: string; active?: boolean } | null;
   hotels?: Array<{
     hotel_id: string;
     hotel_name: string;
@@ -95,6 +98,12 @@ export const getSession = cache(async (): Promise<SessionContext | null> => {
       email: user.email ?? "",
       fullName: ctx.full_name ?? "",
       isPlatformAdmin: ctx.is_platform_admin ?? false,
+      agendaEditor: ctx.agenda_editor?.organizer_id
+        ? {
+            organizerId: ctx.agenda_editor.organizer_id,
+            active: ctx.agenda_editor.active ?? false,
+          }
+        : null,
     },
     hotels,
   };
@@ -156,6 +165,38 @@ export async function requirePlatformAdminPage(): Promise<SessionContext> {
     notFound();
   }
   return session;
+}
+
+export type AgendaEditorAccess = {
+  session: SessionContext;
+  organizerId: string;
+};
+
+/**
+ * Guarda de página para el portal de editores de agenda: solo un editor
+ * activo; el resto recibe 404 (sin filtrar que la ruta existe). Usar en el
+ * layout Y al principio de cada page/route handler bajo (editor).
+ */
+export async function requireAgendaEditorPage(): Promise<AgendaEditorAccess> {
+  const session = await getSession();
+  const editor = session?.user.agendaEditor;
+  if (!session || !editor?.active) {
+    notFound();
+  }
+  return { session, organizerId: editor.organizerId };
+}
+
+/** Igual que la versión de página, pero para server actions (ERROR, no 404). */
+export async function requireAgendaEditorSession(): Promise<AgendaEditorAccess> {
+  const session = await requireSession();
+  const editor = session.user.agendaEditor;
+  if (!editor?.active) {
+    throw new AppError(
+      "FORBIDDEN",
+      "Esta sección es exclusiva de los editores de agenda.",
+    );
+  }
+  return { session, organizerId: editor.organizerId };
 }
 
 export async function requireHotelAccess(

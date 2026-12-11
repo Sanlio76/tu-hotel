@@ -19,5 +19,19 @@ export async function signIn(formData: FormData) {
     redirect("/login?error=Credenciales%20incorrectas");
   }
 
+  // Redirección según tipo de cuenta (Paquete 13): admin global → /admin,
+  // editor de agenda → /editor, personal de hotel → /dashboard.
+  const { data: context } = await supabase.rpc("get_session_context");
+  const ctx = (context ?? {}) as {
+    is_platform_admin?: boolean;
+    agenda_editor?: { active?: boolean } | null;
+  };
+  if (ctx.is_platform_admin) {
+    redirect("/admin");
+  }
+  if (ctx.agenda_editor?.active) {
+    redirect("/editor");
+  }
+
   redirect("/dashboard");
 }

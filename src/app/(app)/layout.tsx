@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { mfaRequirement } from "@/lib/auth/mfa-policy";
 import { getMfaState, getSession } from "@/lib/auth/session";
@@ -37,6 +37,11 @@ export default async function AppLayout({
 
   if (!session) {
     redirect("/login");
+  }
+
+  // Un editor de agenda nunca entra al panel de hoteles (Paquete 13): 404.
+  if (session.user.agendaEditor?.active) {
+    notFound();
   }
 
   // 2FA: el requerimiento está desactivado en local/staging (D-080). La ruta

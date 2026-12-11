@@ -146,6 +146,79 @@ export default async function globalSetup() {
     fail(`no se pudo marcar platform admin la cuenta E2E: ${profileError.message}`);
   }
 
+  // Cuenta de editor de agenda exclusiva de la suite E2E (Paquete 13):
+  // organizador municipal "E2E" + usuario editor sin membresías.
+  const editorEmail =
+    process.env.E2E_EDITOR_EMAIL ?? "e2e-editor@lagiraldilla.local";
+  const editorPassword =
+    process.env.E2E_EDITOR_PASSWORD ??
+    process.env.E2E_HOTEL_ADMIN_PASSWORD ??
+    "";
+  let editorUser = users?.users.find((user) => user.email === editorEmail);
+  if (!editorUser) {
+    if (!editorPassword) {
+      fail("definí E2E_EDITOR_PASSWORD o E2E_HOTEL_ADMIN_PASSWORD para la cuenta E2E de editor.");
+    }
+    const { data: created, error: createError } =
+      await admin.auth.admin.createUser({
+        email: editorEmail,
+        password: editorPassword,
+        email_confirm: true,
+        user_metadata: { full_name: "E2E Editor Agenda" },
+      });
+    if (createError || !created.user) {
+      fail(`no se pudo crear la cuenta E2E de editor: ${createError?.message}`);
+    }
+    editorUser = created.user;
+  } else if (editorPassword) {
+    const { error: pwError } = await admin.auth.admin.updateUserById(
+      editorUser.id,
+      { password: editorPassword },
+    );
+    if (pwError) {
+      fail(`no se pudo ajustar la password de la cuenta E2E de editor: ${pwError.message}`);
+    }
+  }
+  const { error: editorProfileError } = await admin.from("profiles").upsert({
+    id: editorUser.id,
+    full_name: "E2E Editor Agenda",
+    is_platform_admin: false,
+  });
+  if (editorProfileError) {
+    fail(`no se pudo crear el perfil del editor E2E: ${editorProfileError.message}`);
+  }
+  const { data: e2eOrganizer, error: orgError } = await admin
+    .from("agenda_organizers")
+    .select("id")
+    .eq("name", "E2E Municipalidad")
+    .maybeSingle();
+  if (orgError) {
+    fail(`no se pudo leer el organizador E2E: ${orgError.message}`);
+  }
+  let organizerId = e2eOrganizer?.id;
+  if (!organizerId) {
+    const { data: createdOrg, error: createOrgError } = await admin
+      .from("agenda_organizers")
+      .insert({
+        name: "E2E Municipalidad",
+        kind: "municipal",
+        city: "chascomus",
+        status: "active",
+      })
+      .select("id")
+      .single();
+    if (createOrgError || !createdOrg) {
+      fail(`no se pudo crear el organizador E2E: ${createOrgError?.message}`);
+    }
+    organizerId = createdOrg.id;
+  }
+  const { error: editorRowError } = await admin
+    .from("agenda_editors")
+    .upsert({ user_id: editorUser.id, organizer_id: organizerId, active: true });
+  if (editorRowError) {
+    fail(`no se pudo asignar el editor E2E: ${editorRowError.message}`);
+  }
+
   const { data: guests, error: guestsError } = await admin
     .from("guests")
     .select("id")
