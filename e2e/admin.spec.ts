@@ -65,6 +65,20 @@ test.describe("/admin (admin global)", () => {
       const card = page.locator("li", { hasText: email }).first();
       await expect(card.getByText("Acceso activo")).toBeVisible();
 
+      // Rol maestro: tildar Administrador marca (y bloquea) todos los demás.
+      await card
+        .locator('input[name="roleCodes"][value="hotel_admin"]')
+        .check();
+      await expect(
+        card.locator('input[name="roleCodes"][value="cafeteria"]'),
+      ).toBeChecked();
+      await expect(
+        card.locator('input[name="roleCodes"][value="cafeteria"]'),
+      ).toBeDisabled();
+      await card
+        .locator('input[name="roleCodes"][value="hotel_admin"]')
+        .uncheck();
+
       // Cambio de rol: recepción -> housekeeping (multi-rol por checkboxes).
       await card
         .locator('input[name="roleCodes"][value="reception"]')

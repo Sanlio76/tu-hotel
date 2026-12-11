@@ -1,4 +1,5 @@
 import { PasswordFields } from "@/components/password-fields";
+import { RoleCheckboxes } from "@/components/role-checkboxes";
 import { requirePlatformAdminPage } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { Alert } from "@/components/ui/alert";
@@ -235,29 +236,14 @@ export default async function AdminUsersPage({
                                 <legend className="text-xs font-medium text-stone-600">
                                   Roles
                                 </legend>
-                                <div className="flex flex-wrap gap-2 rounded-lg border border-stone-300 p-2">
-                                  {(rolesByHotel.get(membership.hotel_id) ?? []).map(
-                                    (role) => (
-                                      <label
-                                        key={role.code}
-                                        className="flex items-center gap-1.5 text-xs"
-                                      >
-                                        <input
-                                          type="checkbox"
-                                          name="roleCodes"
-                                          value={role.code}
-                                          defaultChecked={(
-                                            assignedCodes.get(membership.id) ?? [
-                                              membership.role_code,
-                                            ]
-                                          ).includes(role.code)}
-                                          className="accent-stone-900"
-                                        />
-                                        {role.name}
-                                      </label>
-                                    ),
-                                  )}
-                                </div>
+                                <RoleCheckboxes
+                                  roles={rolesByHotel.get(membership.hotel_id) ?? []}
+                                  initialSelected={
+                                    assignedCodes.get(membership.id) ?? [
+                                      membership.role_code,
+                                    ]
+                                  }
+                                />
                               </fieldset>
                               <button
                                 type="submit"

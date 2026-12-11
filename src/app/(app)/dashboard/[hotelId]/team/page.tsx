@@ -1,4 +1,5 @@
 import { PasswordFields } from "@/components/password-fields";
+import { RoleCheckboxes } from "@/components/role-checkboxes";
 import { requirePermission } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { Alert } from "@/components/ui/alert";
@@ -116,19 +117,7 @@ export default async function TeamPage({
                 <legend className="text-xs font-medium text-stone-600">
                   Roles (tildá al menos uno)
                 </legend>
-                <div className="space-y-1 rounded-lg border border-stone-300 p-2">
-                  {roles.map((role) => (
-                    <label key={role.code} className="flex items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        name="roleCodes"
-                        value={role.code}
-                        className="accent-stone-900"
-                      />
-                      {role.name}
-                    </label>
-                  ))}
-                </div>
+                <RoleCheckboxes roles={roles} initialSelected={[]} />
               </fieldset>
             </div>
 
@@ -220,27 +209,14 @@ export default async function TeamPage({
                           <legend className="text-xs font-medium text-stone-600">
                             Roles
                           </legend>
-                          <div className="flex flex-wrap gap-2 rounded-lg border border-stone-300 p-2">
-                            {roles.map((role) => (
-                              <label
-                                key={role.code}
-                                className="flex items-center gap-1.5 text-xs"
-                              >
-                                <input
-                                  type="checkbox"
-                                  name="roleCodes"
-                                  value={role.code}
-                                  defaultChecked={(
-                                    assignedCodes.get(member.membership_id) ?? [
-                                      member.role_code,
-                                    ]
-                                  ).includes(role.code)}
-                                  className="accent-stone-900"
-                                />
-                                {role.name}
-                              </label>
-                            ))}
-                          </div>
+                          <RoleCheckboxes
+                            roles={roles}
+                            initialSelected={
+                              assignedCodes.get(member.membership_id) ?? [
+                                member.role_code,
+                              ]
+                            }
+                          />
                         </fieldset>
                         <button
                           type="submit"

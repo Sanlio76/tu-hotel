@@ -4301,6 +4301,27 @@ hotel; hoy solo se podía asignar uno por usuario.
   (Version ID `6ad8b86d-…`) y comprobado en producción asignando Cafetería como segundo rol al
   usuario del demo desde Usuarios (persiste tras recargar) y retirándolo después.
 
+---
+
+## 2026-12-10 — Rol maestro Administrador del hotel en la asignación (8.74)
+
+**Pedido del responsable:** el administrador hotelero tiene acceso a todos los módulos (y a crear
+usuarios de su hotel); cuando ese rol está marcado, quiere que se marquen todos.
+
+**Hecho comprobado:**
+
+- **Componente compartido** `RoleCheckboxes` (cliente): tildar **Administrador del hotel** marca
+  todos los demás roles y los deja deshabilitados (con la leyenda "(incluye todos)"); solo se guarda
+  ese rol, suficiente porque ya incluye los permisos. Destildarlo rehabilita los demás con la
+  selección previa para ajustar a mano. Una membresía que ya tiene ese rol se muestra con todo
+  tildado y bloqueado, sin tocar la base.
+- Aplicado en los tres lugares de asignación: alta y edición en **Equipo**, y edición por membresía
+  en **Usuarios** del panel global.
+- **Verificado**: typecheck + lint + build + E2E admin/equipo (el spec marca el rol maestro y
+  comprueba que Cafetería queda tildada y deshabilitada antes de seguir el flujo); desplegado
+  (Version ID `c06ea73e-…`) y comprobado en producción: la membresía administradora del demo se
+  muestra con **7 de 7 roles tildados y deshabilitados**.
+
 
 
 
