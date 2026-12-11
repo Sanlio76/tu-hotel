@@ -1,7 +1,10 @@
 import Link from "next/link";
 
 import { requirePermission } from "@/lib/auth/session";
+import { can } from "@/lib/permissions";
+import { findPossibleDuplicates } from "@/lib/guest-duplicate";
 import { createClient } from "@/lib/supabase/server";
+import { DuplicateGuestDialog } from "@/components/duplicate-guest-dialog";
 
 import { createBooking } from "../actions";
 
@@ -13,13 +16,88 @@ export default async function NewBookingPage({
   searchParams,
 }: {
   params: Promise<{ hotelId: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{
+    error?: string;
+    guestName?: string;
+    guestEmail?: string;
+    guestPhone?: string;
+    checkIn?: string;
+    checkOut?: string;
+    adults?: string;
+    children?: string;
+    origin?: string;
+    status?: string;
+    notes?: string;
+    roomIds?: string;
+    dup?: string;
+  }>;
 }) {
-  const { hotelId } = await params;
-  const { error } = await searchParams;
+  const {
+    error,
+    guestName,
+    guestEmail,
+    guestPhone,
+    checkIn,
+    checkOut,
+    adults,
+    children,
+    origin,
+    status,
+    notes,
+    roomIds: roomIdsParam,
+    dup,
+  } = await searchParams;
 
+  const { hotelId } = await params;
   const hotel = await requirePermission(hotelId, "bookings", "create");
   const supabase = await createClient();
+
+  const selectedRoomIds = (roomIdsParam ?? "").split(",").filter(Boolean);
+  const preserved: Record<string, string> = {
+    guestName: guestName ?? "",
+    guestEmail: guestEmail ?? "",
+    guestPhone: guestPhone ?? "",
+    checkIn: checkIn ?? "",
+    checkOut: checkOut ?? "",
+    adults: adults ?? "1",
+    children: children ?? "0",
+    origin: origin ?? "phone",
+    status: status ?? "confirmed",
+    notes: notes ?? "",
+    roomIds: selectedRoomIds.join(","),
+  };
+
+  // Pop-up de posible duplicado (mismo nombre/teléfono, otro email).
+  const dupIds = (dup ?? "").split(",").filter(Boolean);
+  let duplicateCandidates: Awaited<ReturnType<typeof findPossibleDuplicates>> = [];
+  const visitsByGuest = new Map<string, number>();
+  if (dupIds.length > 0) {
+    const found = await findPossibleDuplicates(supabase, hotelId, {
+      fullName: guestName ?? "",
+      email: guestEmail ?? "",
+      phone: guestPhone ?? "",
+    });
+    duplicateCandidates = found.filter((c) => dupIds.includes(c.id));
+
+    if (can(hotel.permissions, "bookings", "view") && duplicateCandidates.length > 0) {
+      const { data: bookingsData } = await supabase
+        .from("bookings")
+        .select("guest_id, status")
+        .eq("hotel_id", hotelId)
+        .in(
+          "guest_id",
+          duplicateCandidates.map((c) => c.id),
+        );
+      for (const row of (bookingsData ?? []) as Array<{
+        guest_id: string | null;
+        status: string;
+      }>) {
+        if (!row.guest_id) continue;
+        if (row.status === "cancelled" || row.status === "expired") continue;
+        visitsByGuest.set(row.guest_id, (visitsByGuest.get(row.guest_id) ?? 0) + 1);
+      }
+    }
+  }
 
   const { data: roomsData } = await supabase
     .from("rooms")
@@ -66,17 +144,20 @@ export default async function NewBookingPage({
             name="guestName"
             placeholder="Nombre completo"
             required
+            defaultValue={guestName ?? ""}
             className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
           />
           <input
             name="guestEmail"
             type="email"
             placeholder="Email (opcional)"
+            defaultValue={guestEmail ?? ""}
             className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
           />
           <input
             name="guestPhone"
             placeholder="Teléfono (opcional)"
+            defaultValue={guestPhone ?? ""}
             className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
           />
 
@@ -90,6 +171,7 @@ export default async function NewBookingPage({
                 name="checkIn"
                 type="date"
                 required
+                defaultValue={checkIn ?? ""}
                 className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
               />
             </label>
@@ -99,6 +181,7 @@ export default async function NewBookingPage({
                 name="checkOut"
                 type="date"
                 required
+                defaultValue={checkOut ?? ""}
                 className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
               />
             </label>
@@ -111,7 +194,7 @@ export default async function NewBookingPage({
                 name="adults"
                 type="number"
                 min="1"
-                defaultValue="1"
+                defaultValue={adults ?? "1"}
                 className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
               />
             </label>
@@ -121,7 +204,7 @@ export default async function NewBookingPage({
                 name="children"
                 type="number"
                 min="0"
-                defaultValue="0"
+                defaultValue={children ?? "0"}
                 className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
               />
             </label>
@@ -129,7 +212,7 @@ export default async function NewBookingPage({
               Origen
               <select
                 name="origin"
-                defaultValue="phone"
+                defaultValue={origin ?? "phone"}
                 className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-900"
               >
                 <option value="phone">Teléfono</option>
@@ -146,7 +229,7 @@ export default async function NewBookingPage({
             Estado
             <select
               name="status"
-              defaultValue="confirmed"
+              defaultValue={status ?? "confirmed"}
               className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-900"
             >
               <option value="confirmed">Confirmada</option>
@@ -159,6 +242,7 @@ export default async function NewBookingPage({
             <textarea
               name="notes"
               rows={2}
+              defaultValue={notes ?? ""}
               className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
             />
           </label>
@@ -192,6 +276,7 @@ export default async function NewBookingPage({
                     name="roomId"
                     id={`room-${room.id}`}
                     value={room.id}
+                    defaultChecked={selectedRoomIds.includes(room.id)}
                     className="h-4 w-4"
                   />
                   <label
@@ -217,6 +302,70 @@ export default async function NewBookingPage({
           </button>
         </section>
       </form>
+
+      {duplicateCandidates.length > 0 && (
+        <DuplicateGuestDialog
+          candidates={duplicateCandidates.map((c) => ({
+            ...c,
+            visits: visitsByGuest.get(c.id) ?? null,
+          }))}
+          cancelHref={`/dashboard/${hotelId}/bookings/new?${new URLSearchParams(preserved).toString()}`}
+          actionsForCandidate={(candidate) => (
+            <form action={createBooking} className="space-y-2">
+              <input type="hidden" name="hotelId" value={hotelId} />
+              <input type="hidden" name="useGuestId" value={candidate.id} />
+              {Object.entries(preserved).map(([name, value]) =>
+                name === "roomIds" ? (
+                  selectedRoomIds.map((roomId) => (
+                    <input key={roomId} type="hidden" name="roomId" value={roomId} />
+                  ))
+                ) : (
+                  <input key={name} type="hidden" name={name} value={value} />
+                ),
+              )}
+              <label className="flex items-start gap-2 text-xs text-stone-600">
+                <input
+                  type="checkbox"
+                  name="updateExistingGuest"
+                  value="1"
+                  className="mt-0.5 accent-stone-900"
+                />
+                <span>
+                  ¿Cambió su email o teléfono? Actualizar la ficha existente con
+                  los datos cargados.
+                </span>
+              </label>
+              <button
+                type="submit"
+                className="w-full rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+              >
+                Usar esta ficha para la reserva
+              </button>
+            </form>
+          )}
+          footer={
+            <form action={createBooking}>
+              <input type="hidden" name="hotelId" value={hotelId} />
+              <input type="hidden" name="forceNewGuest" value="1" />
+              {Object.entries(preserved).map(([name, value]) =>
+                name === "roomIds" ? (
+                  selectedRoomIds.map((roomId) => (
+                    <input key={roomId} type="hidden" name="roomId" value={roomId} />
+                  ))
+                ) : (
+                  <input key={name} type="hidden" name={name} value={value} />
+                ),
+              )}
+              <button
+                type="submit"
+                className="w-full rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium transition-colors hover:bg-stone-100"
+              >
+                Crear reserva con un huésped nuevo
+              </button>
+            </form>
+          }
+        />
+      )}
     </div>
   );
 }

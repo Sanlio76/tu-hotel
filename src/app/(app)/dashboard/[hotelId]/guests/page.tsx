@@ -2,8 +2,10 @@ import Link from "next/link";
 
 import { requirePermission } from "@/lib/auth/session";
 import { can } from "@/lib/permissions";
+import { findPossibleDuplicates } from "@/lib/guest-duplicate";
 import { hotelToday } from "@/lib/hotel-today";
 import { createClient } from "@/lib/supabase/server";
+import { DuplicateGuestDialog } from "@/components/duplicate-guest-dialog";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/data-table";
@@ -106,10 +108,32 @@ export default async function GuestsPage({
     edit?: string;
     guest?: string;
     tab?: string;
+    nuevo?: string;
+    dup?: string;
+    dupName?: string;
+    dupEmail?: string;
+    dupPhone?: string;
+    dupDocument?: string;
+    dupNotes?: string;
+    dupPreferences?: string;
   }>;
 }) {
   const { hotelId } = await params;
-  const { error, ok, edit, guest, tab } = await searchParams;
+  const {
+    error,
+    ok,
+    edit,
+    guest,
+    tab,
+    nuevo,
+    dup,
+    dupName,
+    dupEmail,
+    dupPhone,
+    dupDocument,
+    dupNotes,
+    dupPreferences,
+  } = await searchParams;
 
   const hotel = await requirePermission(hotelId, "guests", "view");
   const canCreate = can(hotel.permissions, "guests", "create");
@@ -422,6 +446,26 @@ export default async function GuestsPage({
     }
   }
 
+  // Pop-up de posible duplicado al dar de alta (mismo nombre/teléfono, otro email).
+  const dupIds = (dup ?? "").split(",").filter(Boolean);
+  let duplicateCandidates: Awaited<ReturnType<typeof findPossibleDuplicates>> = [];
+  if (dupIds.length > 0) {
+    const found = await findPossibleDuplicates(supabase, hotelId, {
+      fullName: dupName ?? "",
+      email: dupEmail ?? "",
+      phone: dupPhone ?? "",
+    });
+    duplicateCandidates = found.filter((c) => dupIds.includes(c.id));
+  }
+  const dupPreserved: Record<string, string> = {
+    fullName: dupName ?? "",
+    email: dupEmail ?? "",
+    phone: dupPhone ?? "",
+    document: dupDocument ?? "",
+    notes: dupNotes ?? "",
+    preferences: dupPreferences ?? "",
+  };
+
   return (
     <div className="space-y-8">
       <PageHeader
@@ -441,7 +485,7 @@ export default async function GuestsPage({
 
       {canCreate && (
         <details
-          open={Boolean(editing)}
+          open={Boolean(editing || nuevo || dup)}
           className="max-w-2xl rounded-2xl border border-stone-200 bg-white p-6"
         >
           <summary className="cursor-pointer text-base font-semibold text-stone-900">
@@ -451,24 +495,24 @@ export default async function GuestsPage({
             <input type="hidden" name="hotelId" value={hotelId} />
             {editing && <input type="hidden" name="guestId" value={editing.id} />}
             <Field label="Nombre completo" required>
-              <input name="fullName" placeholder="Nombre completo" required defaultValue={editing?.full_name ?? ""} className={inputClass} />
+              <input name="fullName" placeholder="Nombre completo" required defaultValue={editing?.full_name ?? dupName ?? ""} className={inputClass} />
             </Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Email">
-                <input name="email" type="email" placeholder="Email" defaultValue={editing?.email ?? ""} className={inputClass} />
+                <input name="email" type="email" placeholder="Email" defaultValue={editing?.email ?? dupEmail ?? ""} className={inputClass} />
               </Field>
               <Field label="Teléfono">
-                <input name="phone" placeholder="Teléfono" defaultValue={editing?.phone ?? ""} className={inputClass} />
+                <input name="phone" placeholder="Teléfono" defaultValue={editing?.phone ?? dupPhone ?? ""} className={inputClass} />
               </Field>
             </div>
             <Field label="Documento (DNI/pasaporte)">
-              <input name="document" placeholder="Documento (DNI/pasaporte)" defaultValue={editing?.document ?? ""} className={inputClass} />
+              <input name="document" placeholder="Documento (DNI/pasaporte)" defaultValue={editing?.document ?? dupDocument ?? ""} className={inputClass} />
             </Field>
             <Field label="Notas">
-              <textarea name="notes" placeholder="Notas" rows={2} defaultValue={editing?.notes ?? ""} className={inputClass} />
+              <textarea name="notes" placeholder="Notas" rows={2} defaultValue={editing?.notes ?? dupNotes ?? ""} className={inputClass} />
             </Field>
             <Field label="Preferencias">
-              <input name="preferences" placeholder="Preferencias" defaultValue={editing?.preferences ?? ""} className={inputClass} />
+              <input name="preferences" placeholder="Preferencias" defaultValue={editing?.preferences ?? dupPreferences ?? ""} className={inputClass} />
             </Field>
             <button type="submit" className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700">
               {editing ? "Guardar cambios" : "Crear huésped"}
@@ -543,6 +587,39 @@ export default async function GuestsPage({
           />
         )}
       </section>
+
+      {duplicateCandidates.length > 0 && (
+        <DuplicateGuestDialog
+          candidates={duplicateCandidates.map((c) => ({
+            ...c,
+            visits: canViewBookings ? visitsByGuest.get(c.id) ?? 0 : null,
+          }))}
+          cancelHref={`${base}?${new URLSearchParams({ nuevo: "1", dupName: dupPreserved.fullName, dupEmail: dupPreserved.email, dupPhone: dupPreserved.phone, dupDocument: dupPreserved.document, dupNotes: dupPreserved.notes, dupPreferences: dupPreserved.preferences }).toString()}`}
+          actionsForCandidate={(candidate) => (
+            <Link
+              href={`${base}?guest=${candidate.id}&tab=datos`}
+              className="inline-block w-full rounded-lg bg-brand-800 px-4 py-2 text-center text-sm font-medium text-white transition-colors hover:bg-brand-700"
+            >
+              Ver ficha existente
+            </Link>
+          )}
+          footer={
+            <form action={createGuest}>
+              <input type="hidden" name="hotelId" value={hotelId} />
+              <input type="hidden" name="forceNewGuest" value="1" />
+              {Object.entries(dupPreserved).map(([name, value]) => (
+                <input key={name} type="hidden" name={name} value={value} />
+              ))}
+              <button
+                type="submit"
+                className="w-full rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium transition-colors hover:bg-stone-100"
+              >
+                Crear huésped nuevo de todos modos
+              </button>
+            </form>
+          }
+        />
+      )}
     </div>
   );
 }

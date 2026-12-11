@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requirePermission } from "@/lib/auth/session";
+import { findPossibleDuplicates } from "@/lib/guest-duplicate";
 import { createClient } from "@/lib/supabase/server";
 
 function listPath(hotelId: string, params: Record<string, string>): string {
@@ -71,14 +72,43 @@ export async function createGuest(formData: FormData) {
     }
   }
 
+  const phone = String(formData.get("phone") ?? "").trim() || null;
+  const document = String(formData.get("document") ?? "").trim() || null;
+  const notes = String(formData.get("notes") ?? "").trim() || null;
+  const preferences = String(formData.get("preferences") ?? "").trim() || null;
+  const forceNew = String(formData.get("forceNewGuest") ?? "") === "1";
+
+  if (!forceNew) {
+    // Aviso de posible duplicado: mismo nombre/teléfono con otro email.
+    const candidates = await findPossibleDuplicates(supabase, hotelId, {
+      fullName,
+      email: email ?? "",
+      phone: phone ?? "",
+    });
+    if (candidates.length > 0) {
+      redirect(
+        listPath(hotelId, {
+          nuevo: "1",
+          dup: candidates.map((c) => c.id).join(","),
+          dupName: fullName,
+          dupEmail: email ?? "",
+          dupPhone: phone ?? "",
+          dupDocument: document ?? "",
+          dupNotes: notes ?? "",
+          dupPreferences: preferences ?? "",
+        }),
+      );
+    }
+  }
+
   const { error } = await supabase.from("guests").insert({
     hotel_id: hotelId,
     full_name: fullName,
     email,
-    phone: String(formData.get("phone") ?? "").trim() || null,
-    document: String(formData.get("document") ?? "").trim() || null,
-    notes: String(formData.get("notes") ?? "").trim() || null,
-    preferences: String(formData.get("preferences") ?? "").trim() || null,
+    phone,
+    document,
+    notes,
+    preferences,
   });
   if (error) fail(hotelId, friendlyGuestError(error));
 

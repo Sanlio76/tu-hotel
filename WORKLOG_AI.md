@@ -4349,6 +4349,33 @@ y agregar un historial de visitas en una pestaña separada, estilo expediente.
   desplegado (Version ID `0a7cef11-…`) y comprobado en producción (una sola fila "Leonel Lopez";
   su historial lista la reserva finalizada `RG-000009`).
 
+---
+
+## 2026-12-10 — Pop-up de posible duplicado: mismo nombre/teléfono, otro email (8.76)
+
+**Pedido del responsable:** si nombre y apellido coinciden con una ficha pero el correo es otro,
+avisar (pop-up para recepción) por si la persona cambió su email, ya que se detectó que estuvo antes.
+
+**Hecho comprobado:**
+
+- **Antes (situación consultada):** con email distinto se creaba una ficha nueva en silencio; el
+  nombre repetido no frenaba nada.
+- **Detector compartido** `src/lib/guest-duplicate.ts`: compara nombre normalizado (minúsculas, sin
+  acentos ni espacios de más) y teléfono por dígitos (≥8 dígitos, sufijo). Las fichas con el
+  **mismo** email no cuentan (sigue la deduplicación D-132). Aplica al crear **reserva de panel**
+  (`createBooking`) y **huésped manual** (`createGuest`); no a la web pública (privacidad).
+- **Pop-up** `DuplicateGuestDialog` (overlay en servidor): muestra cada ficha detectada con su
+  contacto, el motivo ("mismo nombre" / "mismo teléfono") y las estadías registradas si hay permiso.
+  En reservas ofrece **Usar esta ficha** con el checkbox "¿Cambió su email o teléfono? Actualizar la
+  ficha existente con los datos cargados" (si el email nuevo ya es de otra ficha, la base rechaza
+  con aviso claro) o **Crear reserva con un huésped nuevo**. En huéspedes ofrece ver la ficha
+  existente o crearla de todos modos. En ambos flujos lo cargado se conserva al cancelar/confirmar.
+- **Verificado**: unitarias 222 (7 nuevas del detector: acentos, mismo email excluido, teléfono por
+  sufijo); typecheck/lint/build; E2E `guests.spec.ts` ampliado (pop-up en alta manual creando de
+  todos modos, y pop-up en reserva usando la ficha y actualizándole el email); desplegado
+  (Version ID `60d0a813-…`) y comprobado en producción cargando "Leonel Lopez" con un email distinto
+  en Nueva reserva: aparece el pop-up con su ficha registrada, sin crear ninguna reserva.
+
 
 
 

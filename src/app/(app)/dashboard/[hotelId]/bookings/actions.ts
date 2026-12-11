@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requirePermission } from "@/lib/auth/session";
+import { findPossibleDuplicates } from "@/lib/guest-duplicate";
 import { createClient } from "@/lib/supabase/server";
 
 function failNew(hotelId: string, message: string): never {
@@ -46,14 +47,80 @@ export async function createBooking(formData: FormData) {
   if (!["confirmed", "pending"].includes(status)) failNew(hotelId, "Estado inválido.");
 
   const supabase = await createClient();
+  const normalizedEmail = guestEmail.trim().toLowerCase();
+  const forceNew = String(formData.get("forceNewGuest") ?? "") === "1";
+  const useGuestIdRaw = String(formData.get("useGuestId") ?? "").trim();
+  const updateExisting = String(formData.get("updateExistingGuest") ?? "") === "1";
+
+  let effectiveGuestId: string | null = null;
+
+  if (useGuestIdRaw && !forceNew) {
+    // El popup eligió una ficha existente: verificar que sea de este hotel.
+    const { data: existing } = await supabase
+      .from("guests")
+      .select("id, email, phone")
+      .eq("id", useGuestIdRaw)
+      .eq("hotel_id", hotelId)
+      .maybeSingle();
+    if (!existing) {
+      failNew(hotelId, "La ficha elegida ya no existe en este hotel. Revisá los datos e intentá de nuevo.");
+    }
+    effectiveGuestId = existing.id;
+
+    if (updateExisting) {
+      // La persona confirmó que cambió sus datos: actualizar la ficha.
+      const { error: updateError } = await supabase
+        .from("guests")
+        .update({
+          email: normalizedEmail || existing.email,
+          phone: guestPhone || existing.phone,
+        })
+        .eq("id", existing.id)
+        .eq("hotel_id", hotelId);
+      if (updateError) {
+        failNew(
+          hotelId,
+          updateError.code === "23505"
+            ? "Ese email ya pertenece a otra ficha de este hotel. Usá esa ficha o creá un huésped nuevo."
+            : updateError.message,
+        );
+      }
+    }
+  } else if (!forceNew) {
+    // Aviso de posible duplicado: mismo nombre/teléfono con otro email.
+    const candidates = await findPossibleDuplicates(supabase, hotelId, {
+      fullName: guestName,
+      email: normalizedEmail,
+      phone: guestPhone,
+    });
+    if (candidates.length > 0) {
+      const params = new URLSearchParams({
+        guestName,
+        guestEmail,
+        guestPhone,
+        checkIn,
+        checkOut,
+        adults: String(adults),
+        children: String(children),
+        origin,
+        status,
+        notes,
+        roomIds: roomIds.join(","),
+        dup: candidates.map((c) => c.id).join(","),
+      });
+      redirect(`/dashboard/${hotelId}/bookings/new?${params.toString()}`);
+    }
+  }
+
   const { error } = await supabase.rpc("create_booking", {
     p_hotel_id: hotelId,
     p_check_in: checkIn,
     p_check_out: checkOut,
     p_room_ids: roomIds,
-    p_guest_name: guestName,
-    p_guest_email: guestEmail || null,
-    p_guest_phone: guestPhone || null,
+    p_guest_id: effectiveGuestId,
+    p_guest_name: effectiveGuestId ? null : guestName,
+    p_guest_email: effectiveGuestId ? null : normalizedEmail || null,
+    p_guest_phone: effectiveGuestId ? null : guestPhone || null,
     p_adults: adults,
     p_children: children,
     p_origin: origin,
