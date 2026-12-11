@@ -5143,6 +5143,17 @@ los seis métodos disponibles (Efectivo/Débito/Crédito/Transferencia/QR/Cargad
 $ 0. E2E de Comercio actualizado y en verde; verificado en producción (Version `b08de362-…`:
 filtrando solo Efectivo, el resto se oculta y «Todos» restaura). Ajusta D-139 (D-162).
 
+**Precio propio por habitación (pedido del responsable)**: mig. 0090 (`rooms.base_price_cents`/
+`extra_guest_cents` anulables + RPC auditada `set_room_prices`) y 0091 (restaura
+`create_web_booking` de 0075 con `deposit_cents`, perdido al redefinirla en 0090 desde la 0067;
+detectado por la suite DB). Reservas web y de panel cobran el precio efectivo. UI: en
+Habitaciones, cada habitación ahora se puede **editar** (código, categoría, piso y precios
+propios opcionales; antes solo crear/baja) con badge «Precio propio» y precio efectivo en la
+lista; la reserva nueva muestra el precio de cada habitación y la web pública muestra «desde» el
+menor precio efectivo. Verificado: DB (nueva `room_price_overrides`: manual/web con override,
+extra propio, permisos y negativos) + suite completa 235, despliegue `f359b458-…` y producción
+(badge y edición visibles en Habitación 101; override temporal revertido). D-163.
+
 **Ajuste mapa con hotel + foto expandible (pedido del responsable)**: mig. 0087 suma
 `hotels.latitude/longitude` (backfill demo en Chascomús) y `getPublicHotel` los expone. El modal
 de mapa interno ahora marca **evento + hotel + tu ubicación** (geolocalización del dispositivo,

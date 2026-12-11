@@ -208,7 +208,7 @@ export default async function ReservarPage({
             {categories.map((cat) => {
               const av = byCategory.get(cat.id);
               const free = av?.available_rooms ?? 0;
-              const total = nights * cat.base_price_cents;
+              const total = nights * cat.from_price_cents;
               return (
                 <div
                   key={cat.id}
@@ -232,7 +232,10 @@ export default async function ReservarPage({
                       </span>
                     </div>
                     <p className="mt-1 text-sm text-stone-500">
-                      {pesos(cat.base_price_cents)} {t.porNoche}
+                      {cat.from_price_cents !== cat.base_price_cents
+                        ? `${t.desde} `
+                        : ""}
+                      {pesos(cat.from_price_cents)} {t.porNoche}
                     </p>
                     {nights > 0 && (
                       <p className="mt-2 border-t border-stone-100 pt-2 text-sm">
@@ -277,7 +280,8 @@ export default async function ReservarPage({
             category={{
               id: selectedCategory.id,
               name: selectedCategory.name,
-              base_price_cents: selectedCategory.base_price_cents,
+              // Estimación con el precio «desde» (puede haber precios propios por habitación).
+              base_price_cents: selectedCategory.from_price_cents,
               extra_guest_cents: selectedCategory.extra_guest_cents,
               max_occupancy: selectedCategory.max_occupancy,
             }}

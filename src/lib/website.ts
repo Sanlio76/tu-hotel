@@ -50,6 +50,8 @@ export type PublicCategory = {
   code: string;
   description: string | null;
   base_price_cents: number;
+  /** Precio menor entre las habitaciones activas (precio propio o de categoría). */
+  from_price_cents: number;
   max_occupancy: number;
   extra_guest_cents: number;
   photo_url: string | null;
@@ -116,7 +118,31 @@ export async function getPublicCategories(
     .eq("status", "active")
     .order("sort_order", { ascending: true });
 
-  return (data ?? []) as unknown as PublicCategory[];
+  const categories = (data ?? []) as unknown as Array<
+    Omit<PublicCategory, "from_price_cents">
+  >;
+
+  // Precio «desde»: el menor precio efectivo entre las habitaciones activas
+  // de cada categoría (precio propio de la habitación o el de la categoría).
+  const { data: roomsData } = await supabase
+    .from("rooms")
+    .select("category_id, base_price_cents")
+    .eq("hotel_id", hotelId)
+    .eq("status", "active");
+  const roomRows = (roomsData ?? []) as Array<{
+    category_id: string | null;
+    base_price_cents: number | null;
+  }>;
+  return categories.map((cat) => {
+    const prices = roomRows
+      .filter((r) => r.category_id === cat.id)
+      .map((r) => r.base_price_cents ?? cat.base_price_cents);
+    return {
+      ...cat,
+      from_price_cents:
+        prices.length > 0 ? Math.min(...prices) : cat.base_price_cents,
+    };
+  });
 }
 
 /** Lee el borrador del sitio para el editor (cliente autenticado). */

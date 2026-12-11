@@ -11,7 +11,12 @@ import { GuestFields } from "./guest-fields";
 import { RoomCheckboxList } from "./room-list";
 
 
-type RoomRow = { id: string; code: string; room_categories: { name: string } | null };
+type RoomRow = {
+  id: string;
+  code: string;
+  base_price_cents: number | null;
+  room_categories: { name: string; base_price_cents: number } | null;
+};
 
 export default async function NewBookingPage({
   params,
@@ -113,7 +118,7 @@ export default async function NewBookingPage({
 
   const { data: roomsData } = await supabase
     .from("rooms")
-    .select("id, code, room_categories(name)")
+    .select("id, code, base_price_cents, room_categories(name, base_price_cents)")
     .eq("hotel_id", hotelId)
     .eq("status", "active")
     .order("sort_order", { ascending: true });
@@ -267,11 +272,22 @@ export default async function NewBookingPage({
             </p>
           ) : (
             <RoomCheckboxList
-              rooms={rooms.map((room) => ({
-                id: room.id,
-                code: room.code,
-                categoryName: room.room_categories?.name ?? "Sin categoría",
-              }))}
+              rooms={rooms.map((room) => {
+                const effective =
+                  room.base_price_cents ?? room.room_categories?.base_price_cents ?? null;
+                const categoryPrice = room.room_categories?.base_price_cents ?? null;
+                return {
+                  id: room.id,
+                  code: room.code,
+                  categoryName: room.room_categories?.name ?? "Sin categoría",
+                  priceText:
+                    effective !== null && categoryPrice !== null && effective !== categoryPrice
+                      ? `$${(effective / 100).toLocaleString("es-AR")} / noche (propio)`
+                      : effective !== null
+                        ? `$${(effective / 100).toLocaleString("es-AR")} / noche`
+                        : undefined,
+                };
+              })}
               selectedIds={selectedRoomIds}
             />
           )}

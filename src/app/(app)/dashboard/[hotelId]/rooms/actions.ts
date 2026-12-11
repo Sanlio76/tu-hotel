@@ -22,6 +22,15 @@ function parseCents(raw: FormDataEntryValue | null): number | null {
   return Math.round(value * 100);
 }
 
+/** Precio propio opcional: vacío = hereda de la categoría (null). */
+function parseOptionalCents(raw: FormDataEntryValue | null): number | null | undefined {
+  const text = String(raw ?? "").trim().replace(",", ".");
+  if (!text) return null;
+  const value = Number(text);
+  if (!Number.isFinite(value) || value < 0) return undefined;
+  return Math.round(value * 100);
+}
+
 function parseOccupancy(raw: FormDataEntryValue | null): number | null {
   const value = Number(String(raw ?? ""));
   if (!Number.isInteger(value) || value < 1) return null;
@@ -131,6 +140,46 @@ export async function createRoom(formData: FormData) {
 
   if (error) fail(hotelId, error.message);
   ok(hotelId, "Habitación creada");
+}
+
+/**
+ * Edita una habitación puntual: código, categoría, piso y precios propios
+ * (opcionales; vacíos = hereda de la categoría). Los precios van por la RPC
+ * auditada set_room_prices.
+ */
+export async function updateRoom(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "rooms", "edit");
+
+  const roomId = String(formData.get("roomId") ?? "").trim();
+  const code = String(formData.get("code") ?? "").trim();
+  const categoryId = String(formData.get("categoryId") ?? "").trim() || null;
+  const floor = String(formData.get("floor") ?? "").trim() || null;
+  const baseCents = parseOptionalCents(formData.get("basePricePesos"));
+  const extraCents = parseOptionalCents(formData.get("extraGuestPesos"));
+
+  if (!roomId || !code) fail(hotelId, "Completá el código de la habitación.");
+  if (baseCents === undefined) fail(hotelId, "El precio propio por noche no es válido.");
+  if (extraCents === undefined) {
+    fail(hotelId, "El precio propio por persona extra no es válido.");
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("rooms")
+    .update({ code, category_id: categoryId, floor })
+    .eq("id", roomId)
+    .eq("hotel_id", hotelId);
+  if (error) fail(hotelId, error.message);
+
+  const { error: priceError } = await supabase.rpc("set_room_prices", {
+    p_room_id: roomId,
+    p_base_cents: baseCents,
+    p_extra_cents: extraCents,
+  });
+  if (priceError) fail(hotelId, priceError.message);
+
+  ok(hotelId, "Habitación actualizada");
 }
 
 export async function setRoomStatus(formData: FormData) {

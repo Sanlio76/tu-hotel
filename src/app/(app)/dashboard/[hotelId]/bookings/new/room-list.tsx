@@ -4,7 +4,12 @@ import { useMemo, useState } from "react";
 
 import { normalizeSearchText } from "@/components/ui/search-select";
 
-type RoomOption = { id: string; code: string; categoryName: string };
+type RoomOption = {
+  id: string;
+  code: string;
+  categoryName: string;
+  priceText?: string;
+};
 
 /**
  * Lista de habitaciones de la reserva nueva con buscador: filtra por código o
@@ -60,6 +65,9 @@ export function RoomCheckboxList({
               <label htmlFor={`room-${room.id}`} className="flex-1 text-sm">
                 <span className="font-medium">Habitación {room.code}</span>
                 <span className="text-stone-500"> · {room.categoryName}</span>
+                {room.priceText && (
+                  <span className="text-stone-500"> · {room.priceText}</span>
+                )}
               </label>
             </li>
           ))}

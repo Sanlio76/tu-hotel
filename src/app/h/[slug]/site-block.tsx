@@ -141,7 +141,12 @@ function Rooms(props: SiteCanvasProps) {
               <li key={category.id} className="rounded-lg border border-stone-200 p-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-medium">{category.name}</span>
-                  <span className="text-sm font-semibold">{pesos(category.base_price_cents)}</span>
+                  <span className="text-sm font-semibold">
+                    {category.from_price_cents !== category.base_price_cents
+                      ? `${t.desde} `
+                      : ""}
+                    {pesos(category.from_price_cents)}
+                  </span>
                 </div>
                 {av && (
                   <p

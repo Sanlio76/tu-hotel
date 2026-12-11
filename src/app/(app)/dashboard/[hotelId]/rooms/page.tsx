@@ -10,7 +10,16 @@ import { SearchSelect } from "@/components/ui/search-select";
 import { ListToolbar } from "@/components/ui/list-toolbar";
 import { parsePagination, sanitizeIlike, totalPagesFor } from "@/lib/pagination";
 
-import { createCategory, createRoom, setRoomStatus, updateCategory } from "./actions";
+import { Badge } from "@/components/ui/badge";
+import { Field, inputClass } from "@/components/ui/field";
+
+import {
+  createCategory,
+  createRoom,
+  setRoomStatus,
+  updateCategory,
+  updateRoom,
+} from "./actions";
 import { RoomPhotoInput } from "./photo-input";
 
 // Panel dinámico: sesión, permisos y datos por hotel.
@@ -33,7 +42,13 @@ type RoomRow = {
   floor: string | null;
   status: string;
   category_id: string | null;
-  room_categories: { name: string } | null;
+  base_price_cents: number | null;
+  extra_guest_cents: number | null;
+  room_categories: {
+    name: string;
+    base_price_cents: number;
+    extra_guest_cents: number;
+  } | null;
 };
 
 function pesos(cents: number): string {
@@ -89,7 +104,7 @@ export default async function RoomsPage({
   const total = totalRooms ?? 0;
 
   const { data: rooms } = await applyRoomFilter(
-    supabase.from("rooms").select("*, room_categories(name)"),
+    supabase.from("rooms").select("*, room_categories(name, base_price_cents, extra_guest_cents)"),
   )
     .order("sort_order", { ascending: true })
     .range(pagination.from, pagination.to - 1);
@@ -414,6 +429,112 @@ export default async function RoomsPage({
                   <p className="text-sm text-stone-500">
                     {room.room_categories?.name ?? "Sin categoría"}
                   </p>
+                  <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-stone-500">
+                    {room.base_price_cents !== null ||
+                    room.extra_guest_cents !== null ? (
+                      <Badge tone="info">Precio propio</Badge>
+                    ) : null}
+                    <span>
+                      {pesos(room.base_price_cents ?? room.room_categories?.base_price_cents ?? 0)}
+                      {" / noche"}
+                      {room.extra_guest_cents !== null &&
+                        ` · extra ${pesos(room.extra_guest_cents)}`}
+                    </span>
+                  </p>
+                  {canEdit && (
+                    <details className="mt-2">
+                      <summary className="cursor-pointer text-xs font-medium text-brand-800 underline">
+                        Editar habitación
+                      </summary>
+                      <form
+                        action={updateRoom}
+                        className="mt-3 grid max-w-xl gap-3 sm:grid-cols-2"
+                      >
+                        <input type="hidden" name="hotelId" value={hotelId} />
+                        <input type="hidden" name="roomId" value={room.id} />
+                        <Field label="Código / nombre">
+                          <input
+                            name="code"
+                            required
+                            defaultValue={room.code}
+                            className={inputClass}
+                          />
+                        </Field>
+                        <Field label="Piso (opcional)">
+                          <input
+                            name="floor"
+                            defaultValue={room.floor ?? ""}
+                            className={inputClass}
+                          />
+                        </Field>
+                        <div className="sm:col-span-2">
+                          <Field label="Categoría">
+                            <SearchSelect
+                              name="categoryId"
+                              allowEmpty
+                              emptyLabel="Sin categoría"
+                              placeholder="Sin categoría"
+                              defaultValue={room.category_id ?? ""}
+                              aria-label={`Categoría de la habitación ${room.code}`}
+                              options={categoryList.map((c) => ({
+                                value: c.id,
+                                label: c.name,
+                                keywords: c.name,
+                              }))}
+                            />
+                          </Field>
+                        </div>
+                        <Field
+                          label="Precio propio por noche ($)"
+                          help={`Vacío = categoría (${pesos(room.room_categories?.base_price_cents ?? 0)}).`}
+                        >
+                          <input
+                            name="basePricePesos"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            defaultValue={
+                              room.base_price_cents !== null
+                                ? room.base_price_cents / 100
+                                : ""
+                            }
+                            className={inputClass}
+                            placeholder={String(
+                              (room.room_categories?.base_price_cents ?? 0) / 100,
+                            )}
+                          />
+                        </Field>
+                        <Field
+                          label="Precio propio por persona extra ($)"
+                          help={`Vacío = categoría (${pesos(room.room_categories?.extra_guest_cents ?? 0)}).`}
+                        >
+                          <input
+                            name="extraGuestPesos"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            defaultValue={
+                              room.extra_guest_cents !== null
+                                ? room.extra_guest_cents / 100
+                                : ""
+                            }
+                            className={inputClass}
+                            placeholder={String(
+                              (room.room_categories?.extra_guest_cents ?? 0) / 100,
+                            )}
+                          />
+                        </Field>
+                        <div className="sm:col-span-2">
+                          <button
+                            type="submit"
+                            className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+                          >
+                            Guardar cambios
+                          </button>
+                        </div>
+                      </form>
+                    </details>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-3">
