@@ -54,11 +54,12 @@ function sale(
     method?: string | null;
     bookingId?: string | null;
     surname?: string | null;
+    adultConfirmed?: boolean;
   },
 ) {
   return asUserCommitting(userId, async (c) => {
     const r = await c.query<{ create_pos_sale: string }>(
-      "select public.create_pos_sale($1::uuid, $2::uuid, $3::jsonb, $4, $5, $6::uuid, $7) as create_pos_sale",
+      "select public.create_pos_sale($1::uuid, $2::uuid, $3::jsonb, $4, $5, $6::uuid, $7, $8) as create_pos_sale",
       [
         args.hotelId ?? hotelA,
         args.pointId ?? pointId,
@@ -67,6 +68,7 @@ function sale(
         args.method ?? null,
         args.bookingId ?? null,
         args.surname ?? null,
+        args.adultConfirmed ?? false,
       ],
     );
     return r.rows[0].create_pos_sale;
@@ -333,6 +335,83 @@ describe("cuenta del huésped + POS (0060)", () => {
       }),
     );
     expect(otherHotel).toBe("42501");
+  });
+
+  it("hotel que exige adulto: sin confirmación no carga (POS ni manual); con confirmación sí (0068)", async () => {
+    // Recepción no puede cambiar la política (settings.manage).
+    const noPerm = await expectSqlError(() =>
+      asUserCommitting(RECEP_A, (c) =>
+        c.query("select public.set_hotel_pos_config($1::uuid, true)", [hotelA]),
+      ),
+    );
+    expect(noPerm).toBe("42501");
+
+    await asUserCommitting(ADMIN_A, (c) =>
+      c.query("select public.set_hotel_pos_config($1::uuid, true)", [hotelA]),
+    );
+
+    try {
+      // POS a habitación sin adulto: rechazado aunque el apellido sea correcto.
+      const posNoAdult = await expectSqlError(() =>
+        sale(RECEP_A, {
+          items: [{ product_id: cafeId, quantity: 1 }],
+          mode: "charge",
+          bookingId: checkedBookingId,
+          surname: "Gómez",
+        }),
+      );
+      expect(posNoAdult).toBe("23514");
+
+      // Cargo manual sin adulto: rechazado.
+      const manualNoAdult = await expectSqlError(() =>
+        asUserCommitting(RECEP_A, (c) =>
+          c.query("select public.add_booking_charge($1::uuid, 'Lavandería', 1000)", [
+            checkedBookingId,
+          ]),
+        ),
+      );
+      expect(manualNoAdult).toBe("23514");
+
+      // Cobro inmediato: no se afecta por la política.
+      const paidSale = await sale(CAFE_A, {
+        items: [{ product_id: cafeId, quantity: 1 }],
+        mode: "paid",
+        method: "cash",
+      });
+      expect(paidSale).toBeTruthy();
+
+      // POS a habitación con adulto confirmado: pasa (y se anula en el acto).
+      const chargedSale = await sale(RECEP_A, {
+        items: [{ product_id: cafeId, quantity: 1 }],
+        mode: "charge",
+        bookingId: checkedBookingId,
+        surname: "Gómez",
+        adultConfirmed: true,
+      });
+      expect(await balanceAs(ADMIN_A, checkedBookingId)).toBe(250000);
+      await asUserCommitting(ADMIN_A, (c) =>
+        c.query("select public.void_pos_sale($1::uuid, 'Prueba de política')", [chargedSale]),
+      );
+      expect(await balanceAs(ADMIN_A, checkedBookingId)).toBe(200000);
+
+      // Manual con adulto: pasa (y se anula en el acto).
+      const manualId = await asUserCommitting(RECEP_A, async (c) => {
+        const r = await c.query<{ add_booking_charge: string }>(
+          "select public.add_booking_charge($1::uuid, 'Lavandería', 10000, true) as add_booking_charge",
+          [checkedBookingId],
+        );
+        return r.rows[0].add_booking_charge;
+      });
+      expect(await balanceAs(ADMIN_A, checkedBookingId)).toBe(210000);
+      await asUserCommitting(ADMIN_A, (c) =>
+        c.query("select public.void_booking_charge($1::uuid, 'Prueba de política')", [manualId]),
+      );
+      expect(await balanceAs(ADMIN_A, checkedBookingId)).toBe(200000);
+    } finally {
+      await asUserCommitting(ADMIN_A, (c) =>
+        c.query("select public.set_hotel_pos_config($1::uuid, false)", [hotelA]),
+      );
+    }
   });
 
   it("aislamiento: el otro hotel no ve productos ni ventas de este", async () => {

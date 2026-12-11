@@ -33,6 +33,7 @@ export async function createSale(formData: FormData) {
   const paymentMethod = String(formData.get("paymentMethod") ?? "").trim() || null;
   const bookingId = String(formData.get("bookingId") ?? "").trim() || null;
   const surname = String(formData.get("guestLastName") ?? "").trim() || null;
+  const adultConfirmed = String(formData.get("adultConfirmed") ?? "") === "1";
 
   let items: unknown;
   try {
@@ -53,6 +54,7 @@ export async function createSale(formData: FormData) {
     p_payment_method: paymentMethod,
     p_booking_id: bookingId,
     p_guest_last_name: surname,
+    p_adult_confirmed: adultConfirmed,
   });
   if (error) fail(hotelId, error.message);
 

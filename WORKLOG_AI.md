@@ -4431,6 +4431,33 @@ avisar (pop-up para recepción) por si la persona cambió su email, ya que se de
 - El límite de CPU es por request: el crecimiento de tráfico no lo dispara por sí solo; escala el
   costo variable del plan cuando se supera lo incluido.
 
+---
+
+## 2026-12-11 — Cargos a habitación con confirmación de adulto, configurable por hotel (8.80)
+
+**Pedido del responsable:** en Comercio puede haber menores que pidan a la habitación solo con el
+apellido; agregar que en ese caso se exija un adulto, decidible por cada hotel (algunos lo aceptan).
+
+**Hecho comprobado:**
+
+- El sistema no guarda edades (las personas declaradas no tienen fecha de nacimiento), así que la
+  regla es operativa: con la política activa, el empleado confirma en el momento que un adulto
+  responsable autorizó el consumo (presente o a distancia).
+- **Migración `0068_pos_adult_confirmation.sql`** (aplicada a staging): clave
+  `pos_charge_requires_adult` en `hotels.settings` (default apagado), RPC
+  `set_hotel_pos_config` (`settings.manage`, auditada) y `create_pos_sale`/`add_booking_charge`
+  redefinidas (firmas viejas eliminadas) exigiendo `p_adult_confirmed` cuando la política está
+  activa; la confirmación queda en la auditoría. El modo `paid` no se afecta.
+- **Interfaz**: Ajustes → Cobros suma el interruptor «Exigir la confirmación de un adulto…»;
+  Comercio muestra el checkbox en «Cargar a habitación» (sin tildar, el botón de confirmar cargo
+  queda deshabilitado) y Recepción en el cargo manual (tildado obligatorio). Con la política
+  apagada no aparece nada nuevo (flujo actual intacto).
+- **Verificado**: DB `pos_charges.test.ts` ampliada (rechazo sin adulto en POS y manual 23514,
+  cobro inmediato intacto, con adulto pasa y se anula, recepción sin `settings.manage` 42501);
+  typecheck/lint; E2E de Comercio en verde; desplegado (Version ID `b2d4cdf6-…`) y comprobado en
+  producción activando la política solo para la prueba (checkbox visible en Comercio) y
+  restaurándola a apagado.
+
 
 
 

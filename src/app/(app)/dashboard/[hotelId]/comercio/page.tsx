@@ -83,6 +83,15 @@ export default async function ComercioPage({
 
   const supabase = await createClient();
 
+  const { data: hotelSettingsRow } = await supabase
+    .from("hotels")
+    .select("settings")
+    .eq("id", hotelId)
+    .single();
+  const chargeRequiresAdult =
+    ((hotelSettingsRow?.settings ?? {}) as { pos_charge_requires_adult?: boolean | null })
+      .pos_charge_requires_adult ?? false;
+
   const { data: pointsData } = await supabase
     .from("pos_points")
     .select("id, name, active")
@@ -227,6 +236,7 @@ export default async function ComercioPage({
               products={products.filter((p) => p.active)}
               categories={allCategoryNames}
               inHouse={inHouse}
+              chargeRequiresAdult={chargeRequiresAdult}
             />
           )}
         </section>

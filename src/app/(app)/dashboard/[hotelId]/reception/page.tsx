@@ -258,6 +258,16 @@ export default async function ReceptionPage({
   const searchCode = (code ?? "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
 
   const supabase = await createClient();
+
+  const { data: hotelSettingsRow } = await supabase
+    .from("hotels")
+    .select("settings")
+    .eq("id", hotelId)
+    .single();
+  const chargeRequiresAdult =
+    ((hotelSettingsRow?.settings ?? {}) as { pos_charge_requires_adult?: boolean | null })
+      .pos_charge_requires_adult ?? false;
+
   const select =
     "id, code, check_in, check_out, status, total_cents, invoice_number, adults, children, checkin_token, guests(full_name), booking_rooms(room_id, rooms(code)), payments(amount_cents), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at), booking_guests(id, position, full_name, document_type, document_number, arrived_at)";
 
@@ -468,6 +478,18 @@ export default async function ReceptionPage({
                   className="mt-1 w-24 rounded-lg border border-stone-300 px-2 py-1.5 text-sm outline-none focus:border-stone-900"
                 />
               </label>
+              {chargeRequiresAdult && (
+                <label className="flex items-start gap-2 text-xs text-stone-600">
+                  <input
+                    type="checkbox"
+                    name="adultConfirmed"
+                    value="1"
+                    required
+                    className="mt-0.5 accent-stone-900"
+                  />
+                  <span>Un adulto responsable autorizó este consumo</span>
+                </label>
+              )}
               <Button type="submit" variant="secondary" size="sm">
                 Cargar consumo
               </Button>

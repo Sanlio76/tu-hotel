@@ -35,12 +35,14 @@ export function SellPanel({
   products,
   categories,
   inHouse,
+  chargeRequiresAdult = false,
 }: {
   hotelId: string;
   points: Point[];
   products: Product[];
   categories: string[];
   inHouse: InHouse[];
+  chargeRequiresAdult?: boolean;
 }) {
   const [pointId, setPointId] = useState(points[0]?.id ?? "");
   const [categoryFilter, setCategoryFilter] = useState("Todas");
@@ -49,6 +51,7 @@ export function SellPanel({
   const [method, setMethod] = useState("cash");
   const [bookingId, setBookingId] = useState("");
   const [surname, setSurname] = useState("");
+  const [adultConfirmed, setAdultConfirmed] = useState(false);
 
   const visibleProducts = useMemo(
     () =>
@@ -96,7 +99,10 @@ export function SellPanel({
   const canSubmit =
     total > 0 &&
     pointId !== "" &&
-    (mode === "paid" || (bookingId !== "" && surname.trim().length >= 2));
+    (mode === "paid" ||
+      (bookingId !== "" &&
+        surname.trim().length >= 2 &&
+        (!chargeRequiresAdult || adultConfirmed)));
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
@@ -197,6 +203,11 @@ export function SellPanel({
         <input type="hidden" name="paymentMethod" value={mode === "paid" ? method : ""} />
         <input type="hidden" name="bookingId" value={mode === "charge" ? bookingId : ""} />
         <input type="hidden" name="guestLastName" value={mode === "charge" ? surname : ""} />
+        <input
+          type="hidden"
+          name="adultConfirmed"
+          value={mode === "charge" && adultConfirmed ? "1" : "0"}
+        />
 
         <h3 className="text-base font-semibold text-stone-900">Pedido</h3>
         {entries.length === 0 ? (
@@ -289,6 +300,23 @@ export function SellPanel({
                 className="rounded-lg border border-stone-300 px-3 py-2.5 text-base outline-none focus:border-stone-900"
               />
             </label>
+            {chargeRequiresAdult && (
+              <label className="flex items-start gap-2 text-sm text-stone-700">
+                <input
+                  type="checkbox"
+                  checked={adultConfirmed}
+                  onChange={(e) => setAdultConfirmed(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-stone-900"
+                />
+                <span>
+                  Un adulto responsable autorizó este consumo
+                  <span className="mt-0.5 block text-xs text-stone-500">
+                    Este hotel exige la confirmación de un adulto para cargar a la
+                    habitación (presente o a distancia). Sin tildar, cobrá en el momento.
+                  </span>
+                </span>
+              </label>
+            )}
           </div>
         )}
 

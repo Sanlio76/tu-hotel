@@ -207,6 +207,23 @@ export async function saveHotelCheckinConfig(formData: FormData) {
   ok(hotelId, "Configuración de check-in guardada");
 }
 
+/** Guarda si cargar consumos a la habitación requiere confirmación de un adulto. */
+export async function saveHotelPosConfig(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "settings", "manage");
+
+  const chargeRequiresAdult = formData.get("posChargeRequiresAdult") === "on";
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_hotel_pos_config", {
+    p_hotel_id: hotelId,
+    p_charge_requires_adult: chargeRequiresAdult,
+  });
+
+  if (error) fail(hotelId, error.message);
+  ok(hotelId, "Configuración de Comercio guardada");
+}
+
 /** Guarda el ancho del ticket térmico (58 u 80 mm) en la configuración del hotel. */
 export async function saveTicketWidth(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");

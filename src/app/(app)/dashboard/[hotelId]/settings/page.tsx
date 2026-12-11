@@ -17,6 +17,7 @@ import {
   saveHotelCheckinConfig,
   saveHotelContact,
   saveHotelLegalData,
+  saveHotelPosConfig,
   saveHotelRules,
   savePaymentAccount,
   saveTicketWidth,
@@ -41,6 +42,7 @@ type HotelSettings = {
   monthly_fee_cents?: number | null;
   checkin_document_required?: boolean | null;
   checkin_document_label?: string | null;
+  pos_charge_requires_adult?: boolean | null;
   ticket_width_mm?: number | null;
   legal_name?: string | null;
   legal_cuit?: string | null;
@@ -166,6 +168,7 @@ export default async function SettingsPage({
   const checkinDocRequired = settings.checkin_document_required ?? false;
   const checkinDocLabel = settings.checkin_document_label ?? "DNI";
   const ticketWidthMm = settings.ticket_width_mm === 58 ? 58 : 80;
+  const posChargeRequiresAdult = settings.pos_charge_requires_adult ?? false;
   const legalName = settings.legal_name ?? "";
   const legalCuit = settings.legal_cuit ?? "";
   const legalAddress = settings.legal_address ?? "";
@@ -541,6 +544,38 @@ export default async function SettingsPage({
               className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
             >
               Guardar ancho de ticket
+            </button>
+          )}
+        </form>
+
+        <form action={saveHotelPosConfig} className="mt-6 space-y-4 border-t border-stone-100 pt-4">
+          <h3 className="text-sm font-medium text-stone-900">Consumos a la habitación</h3>
+          <input type="hidden" name="hotelId" value={hotelId} />
+          <label className="flex items-start gap-2 text-sm text-stone-700">
+            <input
+              type="checkbox"
+              name="posChargeRequiresAdult"
+              defaultChecked={posChargeRequiresAdult}
+              disabled={!canManage}
+              className="mt-0.5 accent-stone-900"
+            />
+            <span>
+              Exigir la confirmación de un adulto para cargar consumos a la habitación
+              <span className="mt-0.5 block text-xs text-stone-500">
+                Si está marcado, en Comercio y en Recepción hay que confirmar que un adulto
+                responsable (presente o a distancia) autorizó el consumo antes de cargarlo a
+                la cuenta. Así un menor no puede pedir solo a nombre de la habitación. Si
+                está desmarcado, alcanza con el apellido del titular, como hasta ahora. El
+                cobro en el momento no cambia.
+              </span>
+            </span>
+          </label>
+          {canManage && (
+            <button
+              type="submit"
+              className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+            >
+              Guardar consumos a la habitación
             </button>
           )}
         </form>

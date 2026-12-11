@@ -167,6 +167,7 @@ export async function addBookingCharge(formData: FormData) {
     p_booking_id: bookingId,
     p_description: description,
     p_amount_cents: amountCents,
+    p_adult_confirmed: String(formData.get("adultConfirmed") ?? "") === "1",
   });
   if (error) fail(hotelId, error.message);
 
