@@ -4616,6 +4616,22 @@ texto, respetando buena visión de los botones y el número.
   desplegado (Version ID `e02e553f-…`) y medido en producción: botón de **76 px** de ancho sobre
   tarjeta de 280 px (antes ocupaba todo el ancho), 44 px de alto; demo restaurado.
 
+---
+
+## 2026-12-11 — Más margen en la pantalla de venta a pantalla completa (8.88)
+
+**Pedido del responsable:** en pantalla completa los márgenes quedan muy arriba y hacia los
+lados, pegados a los bordes; darle más margen.
+
+**Hecho comprobado:**
+
+- El contenedor de `/comercio/vender` pasó de `px-4 py-4 sm:px-6` a `px-6 py-7 sm:px-10 sm:py-10
+  lg:px-14` (y `space-y-5`), manteniendo el máximo de 1600 px centrado. En pantallas grandes el
+  centrado suma margen lateral extra sobre el padding.
+- **Verificado**: typecheck + lint + build; E2E de Comercio en verde; desplegado
+  (Version ID `4ffd14b8-…`) y medido en producción a 1920×1080: el título «Vender» quedó a
+  **216 px del borde izquierdo** y **40 px del superior** (antes: 184/16 px); demo restaurado.
+
 
 
 

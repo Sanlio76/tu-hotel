@@ -103,7 +103,7 @@ export default async function PosSellPage({
   });
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] space-y-4 px-4 py-4 sm:px-6">
+    <div className="mx-auto w-full max-w-[1600px] space-y-5 px-6 py-7 sm:px-10 sm:py-10 lg:px-14">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-stone-900">Vender</h1>
