@@ -5059,6 +5059,11 @@ ningún dato de hotel.
   pública 404 con el módulo apagado en el demo. El webhook sin secreto configurado responde
   500 (rechazo seguro) hasta cargar `PLATFORM_MP_*` del titular como secrets del Worker.
 
+**Corrección (mismo día)**: al activar el módulo Agenda desde `/admin` salía «Módulo
+desconocido»: el catálogo de `set_hotel_modules` (0061) no incluía `agenda`. Mig. 0085 lo suma
+(D-156), aplicada a staging/producción (misma base; sin redeploy de app) y cubierta por una
+prueba nueva en `hotel_modules`.
+
 
 
 

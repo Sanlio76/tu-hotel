@@ -100,6 +100,19 @@ describe("set_hotel_modules (0058)", () => {
     expect(code).toBe("23514");
   });
 
+  it("'agenda' es un módulo válido del catálogo (0085)", async () => {
+    await asUserCommitting(PLATFORM, (c) =>
+      c.query("select public.set_hotel_modules($1::uuid, array['agenda','rooms']::text[])", [
+        hotelId,
+      ]),
+    );
+    const { rows } = await client.query<{ enabled_modules: string[] }>(
+      `select enabled_modules from public.hotels where id = $1`,
+      [hotelId],
+    );
+    expect(rows[0].enabled_modules).toEqual(["rooms", "agenda"]);
+  });
+
   it("lista vacía explícita = ningún módulo (queda configurado)", async () => {
     await asUserCommitting(PLATFORM, (c) =>
       c.query("select public.set_hotel_modules($1::uuid, array[]::text[])", [hotelId]),
