@@ -4479,6 +4479,24 @@ apellido; agregar que en ese caso se exija un adulto, decidible por cada hotel (
   la prueba (buscador visible con «Escribí el n.º de habitación…»); demo restaurado a
   sin-configurar.
 
+---
+
+## 2026-12-11 — Búsqueda de productos en la pantalla de venta (8.82)
+
+**Pedido del responsable:** con muchos consumibles también se necesita un filtro para buscar en Comercio.
+
+**Hecho comprobado:**
+
+- La pantalla de venta suma el campo **«Buscar producto»** junto a Punto de venta y Categoría:
+  filtra la grilla en vivo por nombre de producto o de categoría (normalizado, sin
+  acentos/mayúsculas), combinado con los dos filtros existentes; muestra «N productos coinciden»
+  con botón **Limpiar búsqueda** y, sin coincidencias, el aviso correspondiente para el
+  punto/categoría elegidos. El carrito no se altera al buscar.
+- **Verificado**: typecheck + lint + build; E2E de Comercio ampliado (busca «medialuna» en
+  minúscula: oculta el café, muestra la medialuna, limpia y todo vuelve); desplegado
+  (Version ID `4eb31396-…`) y comprobado en producción (buscador visible, aviso sin coincidencias
+  y limpiar funcionando; demo restaurado a sin-configurar).
+
 
 
 

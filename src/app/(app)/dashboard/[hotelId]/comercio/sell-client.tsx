@@ -67,6 +67,7 @@ export function SellPanel({
   const [adultConfirmed, setAdultConfirmed] = useState(false);
   const [guestQuery, setGuestQuery] = useState("");
   const [guestOpen, setGuestOpen] = useState(false);
+  const [productQuery, setProductQuery] = useState("");
 
   // Buscador de huésped en casa: filtra por habitación, nombre o código de
   // reserva. La coincidencia exacta por habitación va primero.
@@ -95,15 +96,17 @@ export function SellPanel({
     setGuestOpen(false);
   }
 
-  const visibleProducts = useMemo(
-    () =>
-      products.filter(
-        (p) =>
-          (p.point_id === null || p.point_id === pointId) &&
-          (categoryFilter === "Todas" || p.category === categoryFilter),
-      ),
-    [products, pointId, categoryFilter],
-  );
+  const visibleProducts = useMemo(() => {
+    const q = normalizeSearch(productQuery).trim();
+    return products.filter(
+      (p) =>
+        (p.point_id === null || p.point_id === pointId) &&
+        (categoryFilter === "Todas" || p.category === categoryFilter) &&
+        (q === "" ||
+          normalizeSearch(p.name).includes(q) ||
+          normalizeSearch(p.category).includes(q)),
+    );
+  }, [products, pointId, categoryFilter, productQuery]);
 
   const groupedCategories = useMemo(() => {
     const byCat = new Map<string, Product[]>();
@@ -149,7 +152,8 @@ export function SellPanel({
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
       <div className="space-y-4">
-        <label className="flex max-w-xs flex-col gap-1 text-sm font-medium text-stone-700">
+        <div className="grid max-w-3xl gap-3 sm:grid-cols-3">
+        <label className="flex flex-col gap-1 text-sm font-medium text-stone-700">
           Punto de venta
           <select
             id="pos-point-select"
@@ -164,7 +168,7 @@ export function SellPanel({
             ))}
           </select>
         </label>
-        <label className="flex max-w-xs flex-col gap-1 text-sm font-medium text-stone-700">
+        <label className="flex flex-col gap-1 text-sm font-medium text-stone-700">
           Categoría
           <select
             id="pos-category-select"
@@ -180,10 +184,39 @@ export function SellPanel({
             ))}
           </select>
         </label>
+        <label className="flex flex-col gap-1 text-sm font-medium text-stone-700">
+          Buscar producto
+          <input
+            id="pos-product-search"
+            value={productQuery}
+            onChange={(e) => setProductQuery(e.target.value)}
+            placeholder="Escribí el nombre…"
+            autoComplete="off"
+            className="rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-base outline-none focus:border-stone-900"
+          />
+        </label>
+        </div>
+
+        {productQuery.trim() !== "" && (
+          <p className="text-xs text-stone-500">
+            {visibleProducts.length}{" "}
+            {visibleProducts.length === 1 ? "producto coincide" : "productos coinciden"} con
+            «{productQuery.trim()}».{" "}
+            <button
+              type="button"
+              onClick={() => setProductQuery("")}
+              className="font-medium text-brand-800 underline"
+            >
+              Limpiar búsqueda
+            </button>
+          </p>
+        )}
 
         {groupedCategories.length === 0 ? (
           <p className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
-            No hay productos activos para este punto. Cargalos en Productos.
+            {productQuery.trim() !== ""
+              ? `Sin productos que coincidan con «${productQuery.trim()}» en este punto${categoryFilter !== "Todas" ? ` y la categoría ${categoryFilter}` : ""}. Probá con otro texto o limpiá la búsqueda.`
+              : "No hay productos activos para este punto. Cargalos en Productos."}
           </p>
         ) : (
           groupedCategories.map(([category, items]) => (

@@ -172,6 +172,19 @@ test.describe("comercio (POS)", () => {
       ).toBeHidden();
       await page.locator("#pos-category-select").selectOption("Todas");
 
+      // Búsqueda de productos por nombre (sin distinguir mayúsculas).
+      await page.getByLabel("Buscar producto").fill("medialuna");
+      await expect(
+        page.getByRole("button", { name: "Agregar Café E2E" }),
+      ).toBeHidden();
+      await expect(
+        page.getByRole("button", { name: "Agregar Medialuna E2E" }),
+      ).toBeVisible();
+      await page.getByRole("button", { name: "Limpiar búsqueda" }).click();
+      await expect(
+        page.getByRole("button", { name: "Agregar Café E2E" }),
+      ).toBeVisible();
+
       await page.getByRole("button", { name: "Agregar Café E2E" }).click();
       for (let i = 0; i < 3; i++) {
         await page.getByRole("button", { name: "Agregar Medialuna E2E" }).click();
