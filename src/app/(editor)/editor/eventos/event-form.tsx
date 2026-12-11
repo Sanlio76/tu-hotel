@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { EventPreviewCard } from "@/components/agenda/event-preview-card";
+import { LocationMapButton } from "@/components/agenda/location-map";
 import { Button } from "@/components/ui/button";
 import { Field, inputClass } from "@/components/ui/field";
 import { AGENDA_CATEGORIES } from "@/lib/agenda/display";
@@ -63,10 +64,6 @@ export function EventForm({
   const [occurrences, setOccurrences] = useState<OccurrenceRow[]>([
     { starts: "", ends: "", note: "" },
   ]);
-
-  const mapsQuery = encodeURIComponent(
-    [venueName, address].filter(Boolean).join(" "),
-  );
 
   return (
     <form action={formAction} className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -135,14 +132,11 @@ export function EventForm({
               className={`${inputClass} min-w-0 flex-1`}
               placeholder="Calle y número"
             />
-            <a
-              href={`https://www.google.com/maps/search/?api=1&query=${mapsQuery}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-100"
-            >
-              Abrir en Google Maps
-            </a>
+            <LocationMapButton
+              label="Ver en el mapa"
+              venueName={venueName}
+              address={address}
+            />
           </div>
         </Field>
 

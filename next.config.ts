@@ -16,6 +16,8 @@ const securityHeaders = [
       "font-src 'self' data:",
       "connect-src 'self' https: wss:",
       "worker-src 'self'",
+      // Mapa dentro del sistema (agenda): embed de OpenStreetMap, sin API key.
+      "frame-src 'self' https://www.openstreetmap.org",
       "manifest-src 'self'",
       "object-src 'none'",
       "base-uri 'self'",

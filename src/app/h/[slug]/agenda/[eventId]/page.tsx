@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { EventActions } from "@/components/agenda/event-actions";
+import { LocationMapButton } from "@/components/agenda/location-map";
 import { SocialLinks } from "@/components/agenda/social-links";
 import { Badge } from "@/components/ui/badge";
 import { agendaCategoryLabel, formatOccurrence } from "@/lib/agenda/display";
@@ -184,20 +185,30 @@ export default async function PublicAgendaEventPage({
             {event.venue_name}
             {event.address ? ` · ${event.address}` : ""}
           </p>
+          <div className="mt-2">
+            <LocationMapButton
+              variant="primary"
+              label={lang === "en" ? "See map & directions" : "Ver mapa y cómo llegar"}
+              venueName={event.venue_name}
+              address={event.address}
+              latitude={event.latitude}
+              longitude={event.longitude}
+            />
+          </div>
+          <p className="mt-1 text-xs opacity-60">
+            {lang === "en"
+              ? "The map opens right here. From there you can get directions from your location in Google Maps (route, distance and time)."
+              : "El mapa se abre acá mismo. Desde ahí podés abrir las indicaciones en Google Maps desde tu ubicación (recorrido, distancia y tiempo)."}
+          </p>
           <a
             href={directions}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-2 inline-flex rounded-full bg-[var(--site-primary)] px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
+            className="mt-1 inline-block text-xs underline opacity-70 hover:opacity-100"
           >
             {t.agendaComoLlegar}
-            {lang === "en" ? " from your location" : " desde tu ubicación"}
+            {lang === "en" ? " from your location in Google Maps" : " desde tu ubicación en Google Maps"}
           </a>
-          <p className="mt-1 text-xs opacity-60">
-            {lang === "en"
-              ? "Opens Google Maps with your current location as the starting point, so you can see the route, distance and time."
-              : "Se abre Google Maps con tu ubicación actual como punto de partida: ves el recorrido, la distancia y el tiempo."}
-          </p>
         </section>
 
         <section className="whitespace-pre-wrap leading-relaxed">{description}</section>

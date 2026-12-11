@@ -16,6 +16,7 @@ import {
   formatOccurrence,
 } from "@/lib/agenda/display";
 
+import { LocationMapButton } from "@/components/agenda/location-map";
 import { Field, inputClass } from "@/components/ui/field";
 import {
   AGENDA_CATEGORIES,
@@ -261,16 +262,13 @@ export default async function AdminAgendaEventDetailPage({
             label="Ubicación en el mapa"
             help="Abre Google Maps con el lugar guardado (se actualiza al guardar cambios). El huésped ve «Cómo llegar desde tu ubicación»."
           >
-            <a
-              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                [event.venue_name, event.address].filter(Boolean).join(", "),
-              )}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-100"
-            >
-              Abrir en Google Maps
-            </a>
+            <LocationMapButton
+              label="Ver en el mapa"
+              venueName={event.venue_name}
+              address={event.address}
+              latitude={event.latitude}
+              longitude={event.longitude}
+            />
           </Field>
           <label className="flex items-end gap-2 pb-2 text-sm font-medium text-stone-900">
             <input type="checkbox" name="isFree" defaultChecked={event.is_free} className="h-4 w-4 accent-brand-800" />

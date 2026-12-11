@@ -283,6 +283,9 @@ export default async function AdminAgendaPage({
                   )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                  <Button href={`/admin/agenda/${event.id}`} variant="secondary" size="sm">
+                    Editar
+                  </Button>
                   {(event.status === "draft" || event.status === "rejected") && (
                     <form action={submitAgendaEventAdmin}>
                       <input type="hidden" name="eventId" value={event.id} />

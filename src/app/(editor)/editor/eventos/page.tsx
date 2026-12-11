@@ -116,8 +116,6 @@ export default async function EditorEventsPage({
     organizer: { kind: string } | { kind: string }[] | null;
   };
   const events = (data ?? []) as unknown as EventRow[];
-  const kindOf = (e: EventRow) =>
-    Array.isArray(e.organizer) ? e.organizer[0]?.kind : e.organizer?.kind;
 
   // Próxima fecha de cada evento visible.
   const nextByEvent = new Map<string, string>();
@@ -251,9 +249,7 @@ export default async function EditorEventsPage({
                     </Button>
                   </form>
                   <Button href={`/editor/eventos/${event.id}`} variant="secondary" size="sm">
-                    {kindOf(event) === "municipal" && event.status === "published"
-                      ? "Editar"
-                      : "Abrir"}
+                    Editar
                   </Button>
                 </div>
               </div>

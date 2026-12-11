@@ -5103,6 +5103,17 @@ huésped y muestra recorrido, distancia y tiempo. Verificado en producción (Ver
 detalle del tango con href `maps/dir?destination=-35.5762,-58.4331` y tab nuevo sin campos de
 latitud visibles.
 
+**Ajuste mapa interno + Editar (pedido del responsable)**: nuevo `LocationMapButton` compartido
+que abre un modal **dentro del sistema** con OpenStreetMap embebido (CSP con `frame-src`
+acotado; geocodifica con Nominatim si faltan coordenadas), con adentro «Cómo llegar desde tu
+ubicación» (Directions de Google con origen actual) y enlace externo de respaldo. Se aplica en
+el tab «Nuevo evento», la edición del detalle admin, el portal del editor y el detalle público
+(botón primario «Ver mapa y cómo llegar»). Botón **Editar** explícito en cada fila del listado
+admin y siempre «Editar» en Mis eventos del editor. Verificado en producción (Version
+`b7c661d0-…`): iframe interno de OSM en el modal, indicaciones visibles, Editar en el listado y
+mapa interno en el tab nuevo. D-158 (reemplaza el «sin mapas embebidos» de la Parte C por pedido
+explícito).
+
 
 
 

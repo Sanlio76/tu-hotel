@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { EventPreviewCard } from "@/components/agenda/event-preview-card";
+import { LocationMapButton } from "@/components/agenda/location-map";
 import { Button } from "@/components/ui/button";
 import { Field, inputClass } from "@/components/ui/field";
 import { SearchSelect } from "@/components/ui/search-select";
@@ -92,7 +93,7 @@ export function NewEventForm({
 
         <Field
           label="Dirección"
-          help="El botón abre Google Maps con este lugar; desde ahí el huésped puede ver cómo llegar desde su ubicación."
+          help="El botón muestra el mapa acá mismo, sin salir del sistema; el huésped llega desde su ubicación con «Cómo llegar»."
         >
           <div className="flex flex-wrap gap-2">
             <input
@@ -102,16 +103,11 @@ export function NewEventForm({
               className={`${inputClass} min-w-0 flex-1`}
               placeholder="Calle y número, ciudad"
             />
-            <a
-              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                [venueName, address].filter(Boolean).join(", "),
-              )}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-100"
-            >
-              Abrir en Google Maps
-            </a>
+            <LocationMapButton
+              label="Ver en el mapa"
+              venueName={venueName}
+              address={address}
+            />
           </div>
         </Field>
 
