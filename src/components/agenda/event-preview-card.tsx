@@ -1,8 +1,12 @@
+import type { ReactNode } from "react";
+
 import { Badge } from "@/components/ui/badge";
 
 /**
  * Tarjeta de evento tal como la ve el huésped: se usa en la vista previa del
- * portal del editor y en la agenda pública/panel del hotel.
+ * portal del editor y en la agenda pública/panel del hotel. `footer` permite
+ * sumar acciones (p. ej. «Ver ubicación») solo en contextos de preview, donde
+ * la tarjeta no va envuelta en un enlace.
  */
 export function EventPreviewCard({
   title,
@@ -12,6 +16,7 @@ export function EventPreviewCard({
   venueName,
   isFree,
   priceText,
+  footer,
 }: {
   title: string;
   imageUrl?: string | null;
@@ -20,6 +25,7 @@ export function EventPreviewCard({
   venueName?: string | null;
   isFree: boolean;
   priceText?: string | null;
+  footer?: ReactNode;
 }) {
   return (
     <article className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
@@ -42,6 +48,7 @@ export function EventPreviewCard({
         </div>
         {nextDateText && <p className="text-sm text-stone-600">{nextDateText}</p>}
         {venueName && <p className="text-sm text-stone-500">{venueName}</p>}
+        {footer}
       </div>
     </article>
   );

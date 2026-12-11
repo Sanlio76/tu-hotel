@@ -311,6 +311,15 @@ export function EventForm({
               ? new Date(occurrences[0].starts).toLocaleString("es-AR")
               : null
           }
+          footer={
+            <LocationMapButton
+              label="Ver ubicación"
+              venueName={venueName}
+              address={address}
+              latitude={initial.latitude ? Number(initial.latitude) : null}
+              longitude={initial.longitude ? Number(initial.longitude) : null}
+            />
+          }
         />
       </aside>
     </form>

@@ -16,6 +16,7 @@ import {
   agendaCategoryLabel,
   formatOccurrence,
 } from "@/lib/agenda/display";
+import { LocationMapButton } from "@/components/agenda/location-map";
 import { eventImageUrl, fetchCityAgenda } from "@/lib/agenda/public";
 import { hotelToday } from "@/lib/hotel-today";
 import { can } from "@/lib/permissions";
@@ -234,6 +235,14 @@ export default async function HotelAgendaPage({
                   </p>
                 </div>
               </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <LocationMapButton
+                  label="Ver ubicación"
+                  venueName={event.venue_name}
+                  address={event.address}
+                  latitude={event.latitude}
+                  longitude={event.longitude}
+                />
               {canHighlight && (
                 <form action={setAgendaHighlight} className="shrink-0">
                   <input type="hidden" name="hotelId" value={hotelId} />
@@ -248,6 +257,7 @@ export default async function HotelAgendaPage({
                   </Button>
                 </form>
               )}
+              </div>
             </li>
           ))}
         </ul>

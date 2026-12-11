@@ -5114,6 +5114,16 @@ admin y siempre «Editar» en Mis eventos del editor. Verificado en producción 
 mapa interno en el tab nuevo. D-158 (reemplaza el «sin mapas embebidos» de la Parte C por pedido
 explícito).
 
+**Ajuste preview/kiosco + evento completo (pedido del responsable)**: la tarjeta de vista previa
+(`EventPreviewCard`) acepta un `footer` opcional: el preview del portal del editor y del tab
+«Nuevo evento» del admin ahora lleva el botón **«Ver ubicación»** con el mismo modal interno (se
+actualiza con lo que se tipea). El **kiosco** suma el botón «Ver ubicación» en cada slide (con
+dirección y coordenadas; el mapa se abre sin salir de la pantalla, y adentro quedan las
+indicaciones desde tu ubicación), y el **panel del hotel** también lo muestra por fila. Nuevo
+evento ficticio **completo** en el seed (`Festival de la Laguna…`: todos los campos, EN, las 5
+redes, entradas, precio, 3 fotos, 2 fechas, destacado pago). Verificado en producción (Version
+`2a548e3b-…`): detalle completo con modal interno, kiosco con botón y modal funcionando.
+
 
 
 

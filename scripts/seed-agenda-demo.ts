@@ -49,6 +49,9 @@ type DemoEvent = {
   picsumIds: number[];
   occurrences: Array<{ from: number; start: string; end: string; note?: string }>;
   featuredPaid?: boolean;
+  titleEn?: string;
+  summaryEn?: string;
+  descriptionEn?: string;
 };
 
 const MUNICIPAL_EVENTS: DemoEvent[] = [
@@ -186,6 +189,40 @@ const PRIVATE_EVENTS: DemoEvent[] = [
       { from: 9, start: "20:30", end: "22:00", note: "Función 2" },
     ],
   },
+  {
+    // Evento completo de muestra: todos los campos cargados.
+    title: "Festival de la Laguna: música, feria y sabores",
+    summary:
+      "Dos días de festival frente a la laguna con bandas en vivo, feria de artesanos, patio gastronómico y actividades para chicos.",
+    description:
+      "El festival más grande de la temporada vuelve a la costanera: escenario principal con bandas locales y regionales, feria de artesanos y emprendedores, patio de comidas con food trucks, espacio de juegos para chicos y paseos en lancha por la laguna. Entrada general con acceso a los dos días; menores de 12 años gratis. Se suspende por lluvia (fecha alternativa la semana siguiente).",
+    category: "feria",
+    venue: "Parque Costanero y Muelle",
+    address: "Costanera y Alvear, Chascomús",
+    lat: -35.5812,
+    lng: -58.4215,
+    isFree: false,
+    priceText: "$ 7.500 dos días · Menores de 12 gratis",
+    ticketUrl: "https://example.com/festival-laguna",
+    social: {
+      instagram: "https://instagram.com",
+      facebook: "https://facebook.com",
+      tiktok: "https://tiktok.com",
+      web: "https://example.com/festival",
+      whatsapp: "https://wa.me/5491100000000",
+    },
+    picsumIds: [1015, 1018, 1043],
+    occurrences: [
+      { from: 12, start: "16:00", end: "23:59", note: "Día 1" },
+      { from: 13, start: "12:00", end: "22:00", note: "Día 2 · cierre con bandas" },
+    ],
+    featuredPaid: true,
+    titleEn: "Laguna Festival: music, fair and flavors",
+    summaryEn:
+      "Two days of festival by the lagoon with live bands, crafts fair, food trucks and kids activities.",
+    descriptionEn:
+      "The biggest festival of the season returns to the waterfront: main stage with local and regional bands, crafts and makers fair, food trucks, kids area and boat rides on the lagoon. General admission covers both days; under-12s free. Postponed in case of rain.",
+  },
 ];
 
 async function ensureOrganizer(
@@ -277,6 +314,9 @@ async function main() {
           price_text: ev.priceText,
           ticket_url: ev.ticketUrl,
           social_links: ev.social,
+          title_en: ev.titleEn ?? null,
+          summary_en: ev.summaryEn ?? null,
+          description_en: ev.descriptionEn ?? null,
           status: "published",
           published_at: new Date().toISOString(),
         })

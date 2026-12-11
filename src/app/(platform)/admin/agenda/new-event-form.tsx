@@ -268,6 +268,13 @@ export function NewEventForm({
               ? new Date(occurrences[0].starts).toLocaleString("es-AR")
               : null
           }
+          footer={
+            <LocationMapButton
+              label="Ver ubicación"
+              venueName={venueName}
+              address={address}
+            />
+          }
         />
       </aside>
     </form>

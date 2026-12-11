@@ -3,12 +3,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 
+import { LocationMapButton } from "@/components/agenda/location-map";
+
 export type KioskEvent = {
   id: string;
   title: string;
   imageUrl: string | null;
   nextDateText: string | null;
   venueName: string;
+  address: string | null;
+  latitude: number | null;
+  longitude: number | null;
   isFree: boolean;
   priceText: string | null;
   ticketUrl: string | null;
@@ -134,11 +139,15 @@ export function KioskClient({
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-stone-950 text-white">
-      <button
-        type="button"
+      <div
         onClick={() => setIndex((i) => (i + 1) % events.length)}
-        className="flex flex-1 flex-col text-left"
+        className="flex flex-1 cursor-pointer flex-col text-left"
+        role="button"
+        tabIndex={0}
         aria-label="Siguiente evento"
+        onKeyDown={(e) => {
+          if (e.key === "Enter") setIndex((i) => (i + 1) % events.length);
+        }}
       >
         {current.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -170,7 +179,20 @@ export function KioskClient({
           {current.nextDateText && (
             <p className="text-2xl text-stone-300">{current.nextDateText}</p>
           )}
-          <p className="text-xl text-stone-400">{current.venueName}</p>
+          <p className="text-xl text-stone-400">
+            {current.venueName}
+            {current.address ? ` · ${current.address}` : ""}
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <span onClick={(e) => e.stopPropagation()}>
+              <LocationMapButton
+                label="Ver ubicación"
+                venueName={current.venueName}
+                address={current.address}
+                latitude={current.latitude}
+                longitude={current.longitude}
+              />
+            </span>
           {current.ticketUrl && (
             <span
               role="button"
@@ -190,8 +212,9 @@ export function KioskClient({
               Entradas →
             </span>
           )}
+          </div>
         </div>
-      </button>
+      </div>
 
       {/* Indicadores del carrusel */}
       {events.length > 1 && (

@@ -69,6 +69,9 @@ export default async function KioskPage({
             )
           : null,
         venueName: event.venue_name,
+        address: event.address,
+        latitude: event.latitude,
+        longitude: event.longitude,
         isFree: event.is_free,
         priceText: event.is_free ? null : event.price_text,
         ticketUrl: event.ticket_url,
