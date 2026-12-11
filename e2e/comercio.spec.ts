@@ -200,10 +200,28 @@ test.describe("comercio (POS)", () => {
         page.getByRole("button", { name: "Agregar Café E2E" }),
       ).toBeVisible();
 
+      // Cantidad en la tarjeta + «Añadir»: recién ahí el producto entra al pedido.
       await page.getByRole("button", { name: "Agregar Café E2E" }).click();
+      await page.getByRole("button", { name: "Añadir Café E2E al pedido" }).click();
       for (let i = 0; i < 3; i++) {
         await page.getByRole("button", { name: "Agregar Medialuna E2E" }).click();
       }
+      await page
+        .getByRole("button", { name: "Añadir Medialuna E2E al pedido" })
+        .click();
+      await expect(page.getByText("$ 1.400")).toBeVisible();
+
+      // La lista del pedido permite eliminar una línea por error y volver a agregarla.
+      await page
+        .getByRole("button", { name: "Eliminar Medialuna E2E del pedido" })
+        .click();
+      await expect(page.getByText("$ 500").last()).toBeVisible();
+      for (let i = 0; i < 3; i++) {
+        await page.getByRole("button", { name: "Agregar Medialuna E2E" }).click();
+      }
+      await page
+        .getByRole("button", { name: "Añadir Medialuna E2E al pedido" })
+        .click();
       await expect(page.getByText("$ 1.400")).toBeVisible();
 
       await page.getByRole("button", { name: "Cargar a habitación" }).click();

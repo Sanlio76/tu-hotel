@@ -4574,6 +4574,31 @@ para poner en pantalla completa y que solo permita vender, por comodidad.
   pantalla completa responde); desplegado (Version ID `931c14a1-…`) y comprobado en producción
   con el módulo activado solo para la prueba; demo restaurado a sin-configurar.
 
+---
+
+## 2026-12-11 — Cantidad borrador + «Añadir» y pedido editable antes de cobrar (8.86)
+
+**Pedido del responsable:** dejar −/+ para fijar la cantidad pero agregar un botón «Añadir» que
+vaya creando la lista de lo que se está comprando, para no agregar de más o de menos por error;
+en la lista se puede modificar la cantidad o eliminar el consumible.
+
+**Hecho comprobado:**
+
+- En `SellPanel`, cada tarjeta ahora maneja una **cantidad borrador** propia (−/+): no entra al
+  pedido hasta tocar **«Añadir»** (deshabilitado con cantidad 0, muestra la cantidad elegida). Si
+  el producto ya está en el pedido, la tarjeta avisa «En el pedido: N» y Añadir suma sobre esa
+  línea. El borrador se limpia al agregar.
+- La **lista del pedido** muestra precio unitario, controles −/+ por línea y botón × para
+  eliminar el producto; el total se calcula siempre desde la lista ya agregada (lo que está en
+  borrador sin añadir no suma ni se vende). Topes de cantidad alineados con la RPC (máx. 999 por
+  línea). Sin cambios de servidor: la venta confirmada sigue llevando los ítems de la lista.
+- **Verificado**: typecheck + lint + build; E2E de Comercio actualizado al nuevo flujo
+  (cantidad → Añadir → total $ 1.400 → eliminar línea de medialunas → $ 500 → re-agregar →
+  $ 1.400, y la venta/cargo/check-out completan); desplegado (Version ID `b0ac85bf-…`) y
+  comprobado en producción en la pantalla solo-venta (Añadir deshabilitado sin cantidad, se
+  habilita con +, la línea aparece en el pedido y se elimina sin confirmar ninguna venta);
+  demo restaurado a sin-configurar.
+
 
 
 

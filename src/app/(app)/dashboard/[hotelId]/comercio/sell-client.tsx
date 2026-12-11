@@ -60,6 +60,8 @@ export function SellPanel({
   const [pointId, setPointId] = useState(points[0]?.id ?? "");
   const [categoryFilter, setCategoryFilter] = useState("Todas");
   const [cart, setCart] = useState<Record<string, number>>({});
+  // Cantidad elegida en la tarjeta de cada producto, todavía no agregada al pedido.
+  const [draftQty, setDraftQty] = useState<Record<string, number>>({});
   const [mode, setMode] = useState<"paid" | "charge">("paid");
   const [method, setMethod] = useState("cash");
   const [bookingId, setBookingId] = useState("");
@@ -133,10 +135,43 @@ export function SellPanel({
 
   function bump(productIdValue: string, delta: number) {
     setCart((prev) => {
-      const next = Math.max(0, (prev[productIdValue] ?? 0) + delta);
+      const next = Math.min(999, Math.max(0, (prev[productIdValue] ?? 0) + delta));
       const copy = { ...prev };
       if (next === 0) delete copy[productIdValue];
       else copy[productIdValue] = next;
+      return copy;
+    });
+  }
+
+  function bumpDraft(productIdValue: string, delta: number) {
+    setDraftQty((prev) => {
+      const next = Math.min(999, Math.max(0, (prev[productIdValue] ?? 0) + delta));
+      const copy = { ...prev };
+      if (next === 0) delete copy[productIdValue];
+      else copy[productIdValue] = next;
+      return copy;
+    });
+  }
+
+  /** Pasa la cantidad elegida en la tarjeta a la lista del pedido (suma si ya estaba). */
+  function addToOrder(productIdValue: string) {
+    const draft = draftQty[productIdValue] ?? 0;
+    if (draft <= 0) return;
+    setCart((prev) => ({
+      ...prev,
+      [productIdValue]: Math.min(999, (prev[productIdValue] ?? 0) + draft),
+    }));
+    setDraftQty((prev) => {
+      const copy = { ...prev };
+      delete copy[productIdValue];
+      return copy;
+    });
+  }
+
+  function removeFromOrder(productIdValue: string) {
+    setCart((prev) => {
+      const copy = { ...prev };
+      delete copy[productIdValue];
       return copy;
     });
   }
@@ -224,40 +259,55 @@ export function SellPanel({
               <h3 className="text-base font-semibold text-stone-900">{category}</h3>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {items.map((p) => {
-                  const qty = cart[p.id] ?? 0;
+                  const draft = draftQty[p.id] ?? 0;
+                  const inOrder = cart[p.id] ?? 0;
                   return (
                     <div
                       key={p.id}
                       className={`rounded-2xl border p-3 ${
-                        qty > 0
+                        draft > 0
                           ? "border-brand-700 bg-brand-50"
                           : "border-stone-200 bg-white"
                       }`}
                     >
                       <p className="min-h-10 text-sm font-medium">{p.name}</p>
                       <p className="text-sm text-stone-600">{pesos(p.price_cents)}</p>
+                      {inOrder > 0 && (
+                        <p className="mt-0.5 text-xs font-medium text-brand-800">
+                          En el pedido: {inOrder}
+                        </p>
+                      )}
                       <div className="mt-2 flex items-center gap-2">
                         <button
                           type="button"
                           aria-label={`Quitar uno de ${p.name}`}
-                          onClick={() => bump(p.id, -1)}
-                          disabled={qty === 0}
+                          onClick={() => bumpDraft(p.id, -1)}
+                          disabled={draft === 0}
                           className="flex h-11 w-11 items-center justify-center rounded-lg border border-stone-300 bg-white text-lg font-semibold disabled:opacity-40"
                         >
                           −
                         </button>
                         <span className="min-w-8 text-center text-base font-semibold">
-                          {qty}
+                          {draft}
                         </span>
                         <button
                           type="button"
                           aria-label={`Agregar ${p.name}`}
-                          onClick={() => bump(p.id, 1)}
+                          onClick={() => bumpDraft(p.id, 1)}
                           className="flex h-11 w-11 items-center justify-center rounded-lg bg-brand-800 text-lg font-semibold text-white"
                         >
                           +
                         </button>
                       </div>
+                      <button
+                        type="button"
+                        aria-label={`Añadir ${p.name} al pedido`}
+                        onClick={() => addToOrder(p.id)}
+                        disabled={draft === 0}
+                        className="mt-2 min-h-11 w-full rounded-lg bg-stone-900 text-sm font-semibold text-white transition-colors hover:bg-stone-700 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        Añadir{draft > 0 ? ` (${draft})` : ""}
+                      </button>
                     </div>
                   );
                 })}
@@ -287,19 +337,62 @@ export function SellPanel({
         <h3 className="text-base font-semibold text-stone-900">Pedido</h3>
         {entries.length === 0 ? (
           <p className="mt-2 text-sm text-stone-500">
-            Todavía no agregaste productos.
+            Todavía no agregaste productos. Elegí la cantidad en cada producto y
+            tocá «Añadir».
           </p>
         ) : (
-          <ul className="mt-2 space-y-1 text-sm">
-            {entries.map(([id, qty]) => (
-              <li key={id} className="flex justify-between">
-                <span>
-                  {qty} × {byId.get(id)?.name}
-                </span>
-                <span>{pesos((byId.get(id)?.price_cents ?? 0) * qty)}</span>
-              </li>
-            ))}
-          </ul>
+          <>
+            <p className="mt-1 text-xs text-stone-500">
+              Podés corregir cantidades o eliminar productos de esta lista antes
+              de confirmar.
+            </p>
+            <ul className="mt-2 space-y-2 text-sm">
+              {entries.map(([id, qty]) => {
+                const product = byId.get(id);
+                const name = product?.name ?? "Producto";
+                return (
+                  <li key={id} className="flex items-center justify-between gap-2">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{name}</span>
+                      <span className="text-stone-500">
+                        {pesos(product?.price_cents ?? 0)} c/u
+                      </span>
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        aria-label={`Quitar uno de ${name} del pedido`}
+                        onClick={() => bump(id, -1)}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-stone-300 bg-white font-semibold hover:bg-stone-100"
+                      >
+                        −
+                      </button>
+                      <span className="min-w-7 text-center font-semibold">{qty}</span>
+                      <button
+                        type="button"
+                        aria-label={`Agregar uno de ${name} al pedido`}
+                        onClick={() => bump(id, 1)}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-stone-300 bg-white font-semibold hover:bg-stone-100"
+                      >
+                        +
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Eliminar ${name} del pedido`}
+                        onClick={() => removeFromOrder(id)}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 bg-white font-semibold text-red-700 hover:bg-red-50"
+                      >
+                        ×
+                      </button>
+                    </span>
+                    <span className="w-20 text-right font-medium">
+                      {pesos((product?.price_cents ?? 0) * qty)}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
         )}
         <p className="mt-3 flex justify-between border-t border-stone-200 pt-2 text-lg font-semibold">
           <span>Total</span>
