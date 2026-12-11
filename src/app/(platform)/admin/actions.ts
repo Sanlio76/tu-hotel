@@ -727,10 +727,20 @@ function agendaCore(formData: FormData) {
 export async function createAgendaEventAdmin(formData: FormData) {
   await requirePlatformAdminSession();
   const organizerId = String(formData.get("organizerId") ?? "");
-  const startsAt = String(formData.get("startsAt") ?? "").trim();
-  const endsAt = String(formData.get("endsAt") ?? "").trim();
+  const startsList = formData.getAll("occStarts").map(String).filter(Boolean);
+  const endsList = formData.getAll("occEnds").map(String);
+  const notesList = formData.getAll("occNotes").map(String);
+  // Compatibilidad con la carga simple anterior (startsAt/endsAt únicos).
+  if (startsList.length === 0) {
+    const startsAt = String(formData.get("startsAt") ?? "").trim();
+    const endsAt = String(formData.get("endsAt") ?? "").trim();
+    if (startsAt) startsList.push(startsAt);
+    if (endsAt) endsList.push(endsAt);
+  }
   if (!organizerId) agendaFailTo("Elegí un organizador.");
-  if (!startsAt || !endsAt) agendaFailTo("Cargá al menos una fecha (desde/hasta).");
+  if (startsList.length === 0 || endsList.length === 0) {
+    agendaFailTo("Cargá al menos una fecha (desde/hasta).");
+  }
 
   const supabase = await createClient();
   const { data: eventId, error } = await supabase.rpc(
@@ -746,13 +756,16 @@ export async function createAgendaEventAdmin(formData: FormData) {
     agendaFailTo(error?.message ?? "No se pudo crear el evento.");
   }
 
-  const { error: occError } = await supabase.rpc("add_agenda_occurrence", {
-    p_event_id: eventId as string,
-    p_starts_at: new Date(startsAt).toISOString(),
-    p_ends_at: new Date(endsAt).toISOString(),
-    p_note: String(formData.get("note") ?? "").trim() || null,
-  });
-  if (occError) agendaFailTo(occError.message, eventId as string);
+  for (let i = 0; i < startsList.length; i++) {
+    if (!startsList[i] || !endsList[i]) continue;
+    const { error: occError } = await supabase.rpc("add_agenda_occurrence", {
+      p_event_id: eventId as string,
+      p_starts_at: new Date(startsList[i]).toISOString(),
+      p_ends_at: new Date(endsList[i]).toISOString(),
+      p_note: notesList[i]?.trim() || null,
+    });
+    if (occError) agendaFailTo(occError.message, eventId as string);
+  }
 
   revalidatePath("/admin/agenda");
   redirect(

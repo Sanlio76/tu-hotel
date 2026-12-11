@@ -5083,6 +5083,15 @@ portal del editor en `/editor` sigue para las cuentas de cada organizador. Verif
 producción (auditoría OK; evento creado/publicado desde admin y visible en la agenda pública;
 evento de prueba eliminado). D-157.
 
+**Ajuste (pedido del responsable)**: «Nuevo evento» salió de la pila de tarjetas de
+`/admin/agenda` a su **tab propio** (`?tab=nuevo`, junto a Eventos/Organizadores/Editores; la
+página de Agenda quedó en tabs). El formulario del tab (`new-event-form.tsx`, cliente) trae
+organizador buscable, todos los campos y fechas múltiples, con **vista previa en vivo** de la
+tarjeta del huésped a la derecha (título/lugar/precio/fecha se reflejan al tipear). La acción
+acepta varias ocurrencias. Verificado: typecheck/lint/build, despliegue `4d5d68e6-…` y prueba
+en producción del tab completo (preview en vivo → crear → publicar → visible en la agenda
+pública; evento de prueba eliminado).
+
 
 
 

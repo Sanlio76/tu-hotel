@@ -10,9 +10,11 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Field, inputClass } from "@/components/ui/field";
 import { ListToolbar } from "@/components/ui/list-toolbar";
 import { PageHeader } from "@/components/ui/page-header";
+import { Tabs } from "@/components/ui/tabs";
+
+import { NewEventForm } from "./new-event-form";
 import { SearchSelect } from "@/components/ui/search-select";
 import {
-  AGENDA_CATEGORIES,
   AGENDA_EVENT_STATUSES,
   AGENDA_STATUS_LABEL,
   agendaCategoryLabel,
@@ -72,10 +74,14 @@ export default async function AdminAgendaPage({
     q?: string;
     status?: string;
     page?: string;
+    tab?: string;
   }>;
 }) {
   const params = await searchParams;
   const { error, ok } = params;
+  const activeTab = ["nuevo", "organizadores", "editores"].includes(params.tab ?? "")
+    ? (params.tab as string)
+    : "eventos";
   await requirePlatformAdminPage();
   const pagination = parsePagination(params, 25);
   const statusFilter =
@@ -146,15 +152,36 @@ export default async function AdminAgendaPage({
         title="Agenda"
         description="Organizadores y editores de eventos, revisión de publicaciones y todos los eventos."
         actions={
-          <Button href="/admin/agenda/pagos" size="sm">
-            Pagos y precios
-          </Button>
+          <>
+            <Button href="/admin/agenda?tab=nuevo" size="sm">
+              Nuevo evento
+            </Button>
+            <Button href="/admin/agenda/pagos" variant="secondary" size="sm">
+              Pagos y precios
+            </Button>
+          </>
         }
       />
 
       {error && <Alert tone="error">{error}</Alert>}
       {ok && <Alert tone="ok">{ok}</Alert>}
 
+      <Tabs
+        activeId={activeTab}
+        tabs={[
+          { id: "eventos", label: "Eventos", href: "/admin/agenda?tab=eventos" },
+          { id: "nuevo", label: "Nuevo evento", href: "/admin/agenda?tab=nuevo" },
+          {
+            id: "organizadores",
+            label: "Organizadores",
+            href: "/admin/agenda?tab=organizadores",
+          },
+          { id: "editores", label: "Editores", href: "/admin/agenda?tab=editores" },
+        ]}
+      />
+
+      {activeTab === "eventos" && (
+        <>
       <Card
         title="Cola de revisión"
         description="Eventos privados esperando aprobación. Se cobra después de aprobar."
@@ -289,97 +316,23 @@ export default async function AdminAgendaPage({
         )}
       </Card>
 
-      <Card
-        title="Nuevo evento"
-        description="Carga asistida desde el admin global en nombre de un organizador (nace en borrador). Los editores también cargan desde su portal /editor."
-      >
-        <form action={createAgendaEventAdmin} className="grid gap-4 sm:grid-cols-2">
-          <Field label="Organizador">
-            <SearchSelect
-              name="organizerId"
-              required
-              placeholder="Elegí un organizador…"
-              aria-label="Organizador del evento"
-              options={organizers.map((o) => ({
-                value: o.id,
-                label: o.name,
-                description: `${o.kind === "municipal" ? "Municipal" : "Privado"} · ${o.city}`,
-                keywords: `${o.name} ${o.city}`,
-              }))}
-            />
-          </Field>
-          <Field label="Categoría">
-            <select name="category" defaultValue="otro" className={inputClass}>
-              {AGENDA_CATEGORIES.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Título">
-            <input name="title" required className={inputClass} />
-          </Field>
-          <Field label="Lugar">
-            <input name="venueName" required className={inputClass} placeholder="Plaza principal" />
-          </Field>
-          <div className="sm:col-span-2">
-            <Field label="Resumen corto">
-              <input name="summary" required className={inputClass} />
-            </Field>
-          </div>
-          <div className="sm:col-span-2">
-            <Field label="Descripción completa">
-              <textarea name="description" required rows={5} className={inputClass} />
-            </Field>
-          </div>
-          <Field label="Dirección">
-            <input name="address" className={inputClass} placeholder="Calle y número" />
-          </Field>
-          <Field label="Link de entradas (opcional)">
-            <input name="ticketUrl" className={inputClass} placeholder="https://…" />
-          </Field>
-          <Field label="Latitud (opcional)">
-            <input name="latitude" inputMode="decimal" className={inputClass} placeholder="-35.57" />
-          </Field>
-          <Field label="Longitud (opcional)">
-            <input name="longitude" inputMode="decimal" className={inputClass} placeholder="-58.43" />
-          </Field>
-          <Field label="Desde (fecha y hora)">
-            <input type="datetime-local" name="startsAt" required className={inputClass} />
-          </Field>
-          <Field label="Hasta (fecha y hora)">
-            <input type="datetime-local" name="endsAt" required className={inputClass} />
-          </Field>
-          <Field label="Nota de la fecha (opcional)">
-            <input name="note" className={inputClass} placeholder="Función 20 h" />
-          </Field>
-          <label className="flex items-end gap-2 pb-2 text-sm font-medium text-stone-900">
-            <input type="checkbox" name="isFree" className="h-4 w-4 accent-brand-800" />
-            Es gratis
-          </label>
-          <Field label="Precio — texto libre (si no es gratis)">
-            <input name="priceText" className={inputClass} placeholder="$ 5.000 anticipada" />
-          </Field>
-          <Field label="Instagram (opcional)">
-            <input name="social_instagram" className={inputClass} placeholder="https://…" />
-          </Field>
-          <Field label="Web (opcional)">
-            <input name="social_web" className={inputClass} placeholder="https://…" />
-          </Field>
-          <Field label="WhatsApp (opcional)">
-            <input name="social_whatsapp" className={inputClass} placeholder="https://wa.me/…" />
-          </Field>
-          <div className="self-end">
-            <Button type="submit">Crear evento en borrador</Button>
-          </div>
-        </form>
-        <p className="mt-2 text-xs text-stone-500">
-          Las fotos se suman después desde el detalle del evento (o desde el portal del editor
-          del organizador).
-        </p>
-      </Card>
+        </>
+      )}
 
+      {activeTab === "nuevo" && (
+        <Card
+          title="Nuevo evento"
+          description="Carga asistida en nombre de un organizador (nace en borrador). A la derecha, la vista previa de la tarjeta del huésped."
+        >
+          <NewEventForm organizers={organizers} formAction={createAgendaEventAdmin} />
+          <p className="mt-2 text-xs text-stone-500">
+            Las fotos se suman después desde el detalle del evento (o desde el portal del editor
+            del organizador).
+          </p>
+        </Card>
+      )}
+
+      {activeTab === "organizadores" && (
       <Card title="Organizadores" description="Municipales publican directo; privados van a revisión.">
         {organizers.length === 0 ? (
           <EmptyState
@@ -498,7 +451,9 @@ export default async function AdminAgendaPage({
           </form>
         </details>
       </Card>
+      )}
 
+      {activeTab === "editores" && (
       <Card
         title="Editores"
         description="Solo el admin global crea editores. Un editor no tiene acceso a hoteles."
@@ -584,6 +539,7 @@ export default async function AdminAgendaPage({
           </p>
         </details>
       </Card>
+      )}
     </div>
   );
 }
