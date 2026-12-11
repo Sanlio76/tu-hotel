@@ -4,6 +4,7 @@
  * las navegaciones van a red (con fallback offline) y el resto, directo a red.
  */
 const CACHE = "tuhotel-static-v1";
+const AGENDA_CACHE = "tuhotel-agenda-v1";
 const STATIC_PATHS = ["/offline", "/manifest.webmanifest", "/icons/icon-192.png"];
 
 self.addEventListener("install", (event) => {
@@ -22,7 +23,7 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== CACHE)
+            .filter((key) => key !== CACHE && key !== AGENDA_CACHE)
             .map((key) => caches.delete(key)),
         ),
       )
@@ -38,12 +39,29 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   // Navegaciones: red primero; sin conexión, la página offline.
+  // Excepción: la agenda pública (/h/{slug}/agenda*) va network-first con
+  // caché propia, para estar disponible sin conexión. No cachear otras
+  // rutas del hotel.
   if (request.mode === "navigate") {
+    const isAgenda = /^\/h\/[^/]+\/agenda(\/|$)/.test(url.pathname);
     event.respondWith(
-      fetch(request).catch(async () => {
-        const cache = await caches.open(CACHE);
-        return cache.match("/offline");
-      }),
+      fetch(request)
+        .then((response) => {
+          if (isAgenda && response.ok) {
+            const clone = response.clone();
+            caches.open(AGENDA_CACHE).then((cache) => cache.put(request, clone));
+          }
+          return response;
+        })
+        .catch(async () => {
+          if (isAgenda) {
+            const agendaCache = await caches.open(AGENDA_CACHE);
+            const hit = await agendaCache.match(request);
+            if (hit) return hit;
+          }
+          const cache = await caches.open(CACHE);
+          return cache.match("/offline");
+        }),
     );
     return;
   }

@@ -4994,6 +4994,28 @@ ningún dato de hotel.
   vivía en el componente cliente y se llamaba desde el servidor). Movido a
   `src/lib/search-text.ts` (re-exportado para compatibilidad); `admin.spec` en verde de nuevo.
 
+---
+
+## 2026-12-11 — Paquete 13, Parte C: lo que ven huéspedes y hoteles (8.98-C)
+
+**Hecho comprobado (mig. 0079, D-153):**
+
+- `agenda_featured` (RLS: solo publicados), `record_agenda_stat` (anon, valida publicado +
+  ciudad del hotel, suma contadores) y `set_agenda_hotel_highlight` (`agenda.highlight`, auditado).
+- Público `/h/[slug]/agenda`: tema del hotel, ES/EN con fallback, secciones Hoy/Fin de
+  semana/Próximos, chips, orden pago → hotel → fecha; detalle con galería, fechas, «Cómo
+  llegar» (Google Maps sin embebidos), entradas/redes seguras, .ics propio + Google Calendar,
+  compartir WhatsApp/Web Share y OG por evento. Módulo apagado → 404.
+- Kiosco a pantalla completa sin chrome del sitio: carrusel, reset a los 60 s sin uso, QR en
+  vez de abrir links externos y QR fijo «Llevate la agenda».
+- Panel del hotel con la misma agenda, `ListToolbar`, destacar/quitar, estadísticas propias
+  del último mes, QR imprimible (tarjeta/A4) y enlace al kiosco; ítem Agenda en el sidebar.
+- PWA: el SW cachea solo rutas de agenda pública (network-first, caché `tuhotel-agenda-v1`).
+- **Verificado**: typecheck + lint + build; unitarias 232; DB **212** (nueva `agenda_public`:
+  conteos, rechazos por borrador/otra ciudad/tipo, destacado con y sin permiso);
+  E2E `agenda-public` (listado/detalle/kiosco con espera real de 62 s/panel/QR/404 con módulo
+  apagado) y regresión `public` + `agenda-editor`. Migración aplicada a staging.
+
 
 
 

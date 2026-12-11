@@ -28,6 +28,10 @@ export type PublicHotel = {
   slug: string;
   name: string;
   timezone: string;
+  /** Ciudad normalizada para la agenda (puede ser null). */
+  city: string | null;
+  enabledModules: string[];
+  modulesConfigured: boolean;
   legal: LegalData | null;
   settings: Record<string, unknown>;
   content: WebsiteContent;
@@ -57,7 +61,7 @@ export async function getPublicHotel(slug: string): Promise<PublicHotel> {
   const supabase = createAnonClient();
   const { data } = await supabase
     .from("hotels")
-    .select("id, slug, name, timezone, settings, contact")
+    .select("id, slug, name, timezone, city, enabled_modules, settings, contact")
     .eq("slug", slug)
     .maybeSingle();
 
@@ -69,11 +73,15 @@ export async function getPublicHotel(slug: string): Promise<PublicHotel> {
     .eq("hotel_id", data.id)
     .maybeSingle();
 
+  const settingsObj = (data.settings ?? {}) as Record<string, unknown>;
   return {
     id: data.id,
     slug: data.slug,
     name: data.name,
     timezone: data.timezone ?? "America/Argentina/Buenos_Aires",
+    city: data.city ?? null,
+    enabledModules: (data.enabled_modules ?? []) as string[],
+    modulesConfigured: settingsObj.modules_configured === true,
     legal: (() => {
       const s = (data.settings ?? {}) as Record<string, unknown>;
       const str = (k: string) => (typeof s[k] === "string" ? (s[k] as string) : "");

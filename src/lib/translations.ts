@@ -55,6 +55,20 @@ const es = {
   escribirHotel: "Escribirle al hotel",
   sinConsumos: "Todavía no hay consumos cargados.",
   pagasAhora: "Pagás ahora (seña)",
+  agendaTitulo: "Qué hacer en la ciudad",
+  agendaHoy: "Hoy",
+  agendaFinDeSemana: "Este fin de semana",
+  agendaProximos: "Próximos",
+  agendaGratis: "Gratis",
+  agendaComoLlegar: "Cómo llegar",
+  agendaAgregarCalendario: "Agregar a mi calendario",
+  agendaCompartir: "Compartir",
+  agendaEntradas: "Entradas",
+  agendaSinEventos: "Por ahora no hay eventos publicados.",
+  agendaTodas: "Todas",
+  agendaLugar: "Lugar",
+  agendaFecha: "Fecha",
+  agendaFechas: "Fechas",
 } as const;
 
 const en: Record<keyof typeof es, string> = {
@@ -112,6 +126,20 @@ const en: Record<keyof typeof es, string> = {
   escribirHotel: "Message the hotel",
   sinConsumos: "No charges yet.",
   pagasAhora: "You pay now (deposit)",
+  agendaTitulo: "Things to do in town",
+  agendaHoy: "Today",
+  agendaFinDeSemana: "This weekend",
+  agendaProximos: "Coming up",
+  agendaGratis: "Free",
+  agendaComoLlegar: "How to get there",
+  agendaAgregarCalendario: "Add to my calendar",
+  agendaCompartir: "Share",
+  agendaEntradas: "Tickets",
+  agendaSinEventos: "No published events yet.",
+  agendaTodas: "All",
+  agendaLugar: "Venue",
+  agendaFecha: "Date",
+  agendaFechas: "Dates",
 } as const;
 
 export const T = { es, en } as const;

@@ -168,6 +168,19 @@ const GROUPS: Group[] = [
         ),
       },
       {
+        key: "agenda",
+        label: "Agenda",
+        module: "agenda",
+        action: "view",
+        icon: (
+          <>
+            <rect x="3" y="5" width="18" height="16" rx="2" />
+            <path d="M3 10h18M8 3v4M16 3v4" />
+            <path d="M12 13l.9 1.8 2 .3-1.4 1.4.3 2-1.8-1-1.8 1 .3-2-1.4-1.4 2-.3z" />
+          </>
+        ),
+      },
+      {
         key: "reports",
         label: "Reportes",
         module: "reports",
