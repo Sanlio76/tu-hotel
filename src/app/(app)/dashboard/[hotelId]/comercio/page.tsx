@@ -1,0 +1,415 @@
+import Link from "next/link";
+
+import { requirePermission } from "@/lib/auth/session";
+import { can } from "@/lib/permissions";
+import { hotelToday } from "@/lib/hotel-today";
+import { createClient } from "@/lib/supabase/server";
+import { pesos } from "@/lib/reports";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { DataTable } from "@/components/ui/data-table";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Field, inputClass } from "@/components/ui/field";
+import { PageHeader } from "@/components/ui/page-header";
+import { PrintButton } from "@/components/ui/print-button";
+
+import {
+  createPoint,
+  createProduct,
+  toggleProduct,
+  updateProduct,
+  voidSale,
+} from "./actions";
+import { SellPanel } from "./sell-client";
+
+type Point = { id: string; name: string; active: boolean };
+type Product = {
+  id: string;
+  point_id: string | null;
+  category: string;
+  name: string;
+  price_cents: number;
+  active: boolean;
+  sort_order: number;
+};
+type Sale = {
+  id: string;
+  number: number;
+  status: string;
+  payment_method: string | null;
+  total_cents: number;
+  created_at: string;
+  point_id: string;
+};
+
+const METHOD_LABEL: Record<string, string> = {
+  cash: "Efectivo",
+  debit: "Débito",
+  credit: "Crédito",
+  transfer: "Transferencia",
+  qr: "QR",
+};
+
+function timeInHotel(iso: string, timezone: string): string {
+  return new Intl.DateTimeFormat("es-AR", {
+    timeZone: timezone,
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(iso));
+}
+
+export default async function ComercioPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ hotelId: string }>;
+  searchParams: Promise<{ error?: string; ok?: string }>;
+}) {
+  const { hotelId } = await params;
+  const { error, ok } = await searchParams;
+
+  const hotel = await requirePermission(hotelId, "pos", "view", {
+    screen: "comercio",
+  });
+  const canSell = can(hotel.permissions, "pos", "sell");
+  const canManage = can(hotel.permissions, "pos", "manage");
+  const canVoid = can(hotel.permissions, "pos", "void");
+
+  const supabase = await createClient();
+
+  const { data: pointsData } = await supabase
+    .from("pos_points")
+    .select("id, name, active")
+    .eq("hotel_id", hotelId)
+    .order("name", { ascending: true });
+  const points = (pointsData ?? []) as Point[];
+
+  const { data: productsData } = await supabase
+    .from("pos_products")
+    .select("id, point_id, category, name, price_cents, active, sort_order")
+    .eq("hotel_id", hotelId)
+    .order("category", { ascending: true })
+    .order("sort_order", { ascending: true })
+    .order("name", { ascending: true });
+  const products = (productsData ?? []) as Product[];
+
+  const today = hotelToday(hotel.timezone);
+  const { data: salesData } = await supabase
+    .from("pos_sales")
+    .select("id, number, status, payment_method, total_cents, created_at, point_id")
+    .eq("hotel_id", hotelId)
+    .order("created_at", { ascending: false })
+    .limit(200);
+  const todaysSales = ((salesData ?? []) as Sale[]).filter(
+    (s) => hotelToday(hotel.timezone, new Date(s.created_at)) === today,
+  );
+
+  const { data: inHouseData } = await supabase
+    .from("bookings")
+    .select("id, code, guests(full_name), booking_rooms(rooms(code))")
+    .eq("hotel_id", hotelId)
+    .eq("status", "checked_in")
+    .order("check_in", { ascending: true });
+  type InHouseRow = {
+    id: string;
+    code: string;
+    guests: { full_name: string } | null;
+    booking_rooms: { rooms: { code: string } | null }[];
+  };
+  const inHouse = ((inHouseData ?? []) as unknown as InHouseRow[]).map((b) => ({
+    id: b.id,
+    label: `${b.booking_rooms.map((l) => l.rooms?.code ?? "?").join(", ")} · ${
+      b.guests?.full_name ?? "—"
+    } (${b.code})`,
+  }));
+
+  const pointName = new Map(points.map((p) => [p.id, p.name]));
+
+  // Cierre del día (solo ventas de hoy no anuladas, salvo el conteo de anuladas).
+  const byMethod = new Map<string, number>();
+  let chargedTotal = 0;
+  let voidedCount = 0;
+  let voidedTotal = 0;
+  for (const s of todaysSales) {
+    if (s.status === "voided") {
+      voidedCount += 1;
+      voidedTotal += s.total_cents;
+      continue;
+    }
+    if (s.status === "paid" && s.payment_method) {
+      byMethod.set(
+        s.payment_method,
+        (byMethod.get(s.payment_method) ?? 0) + s.total_cents,
+      );
+    }
+    if (s.status === "charged") chargedTotal += s.total_cents;
+  }
+
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        breadcrumb={
+          <>
+            <Link href="/dashboard" className="hover:text-stone-900">
+              Panel
+            </Link>
+            {" · "}
+            <span className="text-stone-700">{hotel.hotelName}</span>
+          </>
+        }
+        title="Comercio"
+        description="Punto de venta: cobrá en el momento o cargá el consumo a la habitación."
+      />
+
+      {error && <Alert tone="error">{error}</Alert>}
+      {ok && <Alert tone="ok">{ok}</Alert>}
+
+      {canSell && (
+        <section className="space-y-3">
+          <h2 className="text-base font-semibold text-stone-900">Vender</h2>
+          {points.filter((p) => p.active).length === 0 ? (
+            <EmptyState
+              title="Sin puntos de venta activos"
+              description="Creá el primero acá abajo (administración de productos y puntos)."
+            />
+          ) : (
+            <SellPanel
+              hotelId={hotelId}
+              points={points.filter((p) => p.active)}
+              products={products.filter((p) => p.active)}
+              inHouse={inHouse}
+            />
+          )}
+        </section>
+      )}
+
+      {canManage && (
+        <section className="space-y-3">
+          <h2 className="text-base font-semibold text-stone-900">
+            Productos y puntos de venta
+          </h2>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <details className="rounded-2xl border border-stone-200 bg-white p-6">
+              <summary className="cursor-pointer text-base font-semibold text-stone-900">
+                Nuevo producto
+              </summary>
+              <form action={createProduct} className="mt-4 grid gap-3">
+                <input type="hidden" name="hotelId" value={hotelId} />
+                <Field label="Nombre" required>
+                  <input name="name" required placeholder="Café con leche" className={inputClass} />
+                </Field>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Categoría">
+                    <input name="category" placeholder="Café" className={inputClass} />
+                  </Field>
+                  <Field label="Precio ($)" required>
+                    <input name="pricePesos" type="number" min="0.01" step="0.01" required className={inputClass} />
+                  </Field>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Punto de venta (vacío = todos)">
+                    <select name="pointId" defaultValue="" className={inputClass}>
+                      <option value="">Todos los puntos</option>
+                      {points.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label="Orden">
+                    <input name="sortOrder" type="number" defaultValue="0" className={inputClass} />
+                  </Field>
+                </div>
+                <Button type="submit" size="sm" className="justify-self-start">
+                  Crear producto
+                </Button>
+              </form>
+            </details>
+
+            <details className="rounded-2xl border border-stone-200 bg-white p-6">
+              <summary className="cursor-pointer text-base font-semibold text-stone-900">
+                Nuevo punto de venta
+              </summary>
+              <form action={createPoint} className="mt-4 grid gap-3">
+                <input type="hidden" name="hotelId" value={hotelId} />
+                <Field label="Nombre" required>
+                  <input name="name" required placeholder="Cafetería" className={inputClass} />
+                </Field>
+                <Button type="submit" size="sm" className="justify-self-start">
+                  Crear punto de venta
+                </Button>
+              </form>
+            </details>
+          </div>
+
+          {products.length === 0 ? (
+            <EmptyState
+              title="Todavía no hay productos"
+              description="Creá el primero con el formulario de arriba."
+            />
+          ) : (
+            <DataTable
+              rows={products}
+              rowKey={(p) => p.id}
+              columns={[
+                {
+                  key: "name",
+                  label: "Producto",
+                  render: (p) => (
+                    <span>
+                      <span className="font-medium">{p.name}</span>{" "}
+                      <span className="text-stone-500">
+                        · {p.category}
+                        {p.point_id ? ` · ${pointName.get(p.point_id) ?? ""}` : " · todos"}
+                      </span>
+                    </span>
+                  ),
+                },
+                {
+                  key: "price",
+                  label: "Precio / orden",
+                  render: (p) => (
+                    <form action={updateProduct} className="flex items-center gap-1">
+                      <input type="hidden" name="hotelId" value={hotelId} />
+                      <input type="hidden" name="productId" value={p.id} />
+                      <input
+                        name="pricePesos"
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        defaultValue={p.price_cents / 100}
+                        aria-label={`Precio de ${p.name}`}
+                        className="w-24 rounded border border-stone-300 px-1.5 py-1 text-sm outline-none focus:border-stone-900"
+                      />
+                      <input
+                        name="sortOrder"
+                        type="number"
+                        defaultValue={p.sort_order}
+                        aria-label={`Orden de ${p.name}`}
+                        className="w-16 rounded border border-stone-300 px-1.5 py-1 text-sm outline-none focus:border-stone-900"
+                      />
+                      <Button type="submit" variant="secondary" size="sm">
+                        Guardar
+                      </Button>
+                    </form>
+                  ),
+                },
+                {
+                  key: "active",
+                  label: "Estado",
+                  render: (p) => (
+                    <span className="flex items-center gap-2">
+                      <Badge tone={p.active ? "success" : "neutral"}>
+                        {p.active ? "Activo" : "Inactivo"}
+                      </Badge>
+                      <form action={toggleProduct}>
+                        <input type="hidden" name="hotelId" value={hotelId} />
+                        <input type="hidden" name="productId" value={p.id} />
+                        <input type="hidden" name="active" value={p.active ? "false" : "true"} />
+                        <Button type="submit" variant="ghost" size="sm">
+                          {p.active ? "Desactivar" : "Activar"}
+                        </Button>
+                      </form>
+                    </span>
+                  ),
+                },
+              ]}
+            />
+          )}
+        </section>
+      )}
+
+      <section className="space-y-3">
+        <h2 className="text-base font-semibold text-stone-900">
+          Ventas del día ({todaysSales.length})
+        </h2>
+        {todaysSales.length === 0 ? (
+          <EmptyState
+            title="Sin ventas hoy"
+            description="Todavía no se registró ninguna venta en este punto de venta."
+          />
+        ) : (
+          <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white">
+            {todaysSales.map((s) => (
+              <li
+                key={s.id}
+                className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm"
+              >
+                <span>
+                  <span className="font-mono font-medium">N° {s.number}</span>{" "}
+                  <span className="text-stone-500">
+                    {timeInHotel(s.created_at, hotel.timezone)} ·{" "}
+                    {pointName.get(s.point_id) ?? "—"}
+                  </span>{" "}
+                  {s.status === "voided" ? (
+                    <Badge tone="danger">Anulada</Badge>
+                  ) : s.status === "paid" ? (
+                    <Badge tone="success">
+                      Pagada · {METHOD_LABEL[s.payment_method ?? ""] ?? s.payment_method}
+                    </Badge>
+                  ) : (
+                    <Badge tone="info">Cargada a habitación</Badge>
+                  )}
+                </span>
+                <span className="flex items-center gap-3">
+                  <span className="font-medium">{pesos(s.total_cents)}</span>
+                  <Link
+                    href={`/dashboard/${hotelId}/comercio/ticket/${s.id}`}
+                    className="text-brand-800 underline"
+                  >
+                    Ver ticket
+                  </Link>
+                  {canVoid && s.status !== "voided" && (
+                    <form action={voidSale} className="flex items-center gap-1">
+                      <input type="hidden" name="hotelId" value={hotelId} />
+                      <input type="hidden" name="saleId" value={s.id} />
+                      <input
+                        name="voidReason"
+                        required
+                        placeholder="Motivo"
+                        aria-label="Motivo de anulación"
+                        className="w-28 rounded border border-stone-300 px-1.5 py-1 text-xs outline-none focus:border-stone-900"
+                      />
+                      <Button type="submit" variant="danger" size="sm">
+                        Anular
+                      </Button>
+                    </form>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <Card
+        title="Cierre del día"
+        description={`Totales de hoy (${today}) por medio de pago. Imprimible desde el navegador.`}
+        footer={<PrintButton label="Imprimir cierre" />}
+      >
+        <dl className="grid gap-2 text-sm sm:grid-cols-2">
+          {Array.from(byMethod.entries()).map(([method, total]) => (
+            <div key={method} className="flex justify-between">
+              <dt className="text-stone-600">{METHOD_LABEL[method] ?? method}</dt>
+              <dd className="font-medium">{pesos(total)}</dd>
+            </div>
+          ))}
+          <div className="flex justify-between">
+            <dt className="text-stone-600">Cargado a habitaciones</dt>
+            <dd className="font-medium">{pesos(chargedTotal)}</dd>
+          </div>
+          <div className="flex justify-between">
+            <dt className="text-stone-600">Anulaciones</dt>
+            <dd className="font-medium">
+              {voidedCount} · {pesos(voidedTotal)}
+            </dd>
+          </div>
+        </dl>
+      </Card>
+    </div>
+  );
+}

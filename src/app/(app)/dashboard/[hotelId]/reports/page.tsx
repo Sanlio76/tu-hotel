@@ -2,10 +2,12 @@ import Link from "next/link";
 
 import { requirePermission } from "@/lib/auth/session";
 import { hotelToday } from "@/lib/hotel-today";
+import { isModuleEnabled } from "@/lib/hotel-modules";
 import { reportPdfEnabled } from "@/lib/env";
 import { can } from "@/lib/permissions";
 import { validateReportRange } from "@/lib/report-range";
 import { fetchReportData, pesos } from "@/lib/reports";
+import { createClient } from "@/lib/supabase/server";
 import { Alert } from "@/components/ui/alert";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
@@ -52,6 +54,95 @@ export default async function ReportsPage({
       ? report.occupancy.reduce((sum, d) => sum + (d.total > 0 ? d.occupied / d.total : 0), 0) /
         report.occupancy.length
       : 0;
+
+  // Comercio (solo con permiso y módulo activo): agregados del período.
+  const canViewPos =
+    can(hotel.permissions, "pos", "view") &&
+    isModuleEnabled(hotel, "comercio");
+  type PosAgg = {
+    byDay: Array<{ day: string; totalCents: number; count: number }>;
+    byPoint: Array<{ name: string; totalCents: number; count: number }>;
+    byProduct: Array<{ name: string; quantity: number; totalCents: number }>;
+    paidNowCents: number;
+    chargedRoomCents: number;
+  };
+  let commerce: PosAgg | null = null;
+  if (canViewPos) {
+    const supabase = await createClient();
+    const toExclusive = new Date(`${toDate}T00:00:00Z`);
+    toExclusive.setUTCDate(toExclusive.getUTCDate() + 1);
+    const { data: sales } = await supabase
+      .from("pos_sales")
+      .select(
+        "status, payment_method, total_cents, point_id, created_at, pos_sale_items(quantity, unit_price_cents, name)",
+      )
+      .eq("hotel_id", hotelId)
+      .gte("created_at", `${fromDate}T00:00:00Z`)
+      .lt("created_at", toExclusive.toISOString())
+      .order("created_at", { ascending: true });
+    const { data: points } = await supabase
+      .from("pos_points")
+      .select("id, name")
+      .eq("hotel_id", hotelId);
+    const pointName = new Map(
+      ((points ?? []) as Array<{ id: string; name: string }>).map((p) => [p.id, p.name]),
+    );
+
+    type SaleRow = {
+      status: string;
+      total_cents: number;
+      point_id: string;
+      created_at: string;
+      pos_sale_items: Array<{
+        quantity: number;
+        unit_price_cents: number;
+        name: string;
+      }>;
+    };
+    const saleRows = (sales ?? []) as unknown as SaleRow[];
+    const dayMap = new Map<string, { totalCents: number; count: number }>();
+    const pointMap = new Map<string, { totalCents: number; count: number }>();
+    const productMap = new Map<
+      string,
+      { quantity: number; totalCents: number }
+    >();
+    let paidNowCents = 0;
+    let chargedRoomCents = 0;
+    for (const s of saleRows) {
+      if (s.status === "voided") continue;
+      const day = hotelToday(hotel.timezone, new Date(s.created_at));
+      const d = dayMap.get(day) ?? { totalCents: 0, count: 0 };
+      d.totalCents += s.total_cents;
+      d.count += 1;
+      dayMap.set(day, d);
+      const pname = pointName.get(s.point_id) ?? "—";
+      const pt = pointMap.get(pname) ?? { totalCents: 0, count: 0 };
+      pt.totalCents += s.total_cents;
+      pt.count += 1;
+      pointMap.set(pname, pt);
+      if (s.status === "paid") paidNowCents += s.total_cents;
+      if (s.status === "charged") chargedRoomCents += s.total_cents;
+      for (const item of s.pos_sale_items ?? []) {
+        const cur = productMap.get(item.name) ?? { quantity: 0, totalCents: 0 };
+        cur.quantity += item.quantity;
+        cur.totalCents += item.quantity * item.unit_price_cents;
+        productMap.set(item.name, cur);
+      }
+    }
+    commerce = {
+      byDay: Array.from(dayMap.entries())
+        .map(([day, v]) => ({ day, ...v }))
+        .sort((a, b) => a.day.localeCompare(b.day)),
+      byPoint: Array.from(pointMap.entries())
+        .map(([name, v]) => ({ name, ...v }))
+        .sort((a, b) => b.totalCents - a.totalCents),
+      byProduct: Array.from(productMap.entries())
+        .map(([name, v]) => ({ name, ...v }))
+        .sort((a, b) => b.totalCents - a.totalCents),
+      paidNowCents,
+      chargedRoomCents,
+    };
+  }
 
   return (
     <div className="space-y-8">
@@ -178,6 +269,73 @@ export default async function ReportsPage({
           </div>
         )}
       </section>
+
+      {commerce && (
+        <section className="space-y-4">
+          <h2 className="text-base font-semibold text-stone-900">
+            Comercio (punto de venta)
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <StatCard
+              label="Cobrado en el momento"
+              value={pesos(commerce.paidNowCents)}
+            />
+            <StatCard
+              label="Cargado a habitaciones"
+              value={pesos(commerce.chargedRoomCents)}
+            />
+          </div>
+
+          {[
+            {
+              title: "Ventas por día",
+              rows: commerce.byDay.map((r) => ({
+                label: r.day,
+                detail: `${r.count} ventas`,
+                total: r.totalCents,
+              })),
+            },
+            {
+              title: "Ventas por punto de venta",
+              rows: commerce.byPoint.map((r) => ({
+                label: r.name,
+                detail: `${r.count} ventas`,
+                total: r.totalCents,
+              })),
+            },
+            {
+              title: "Ventas por producto",
+              rows: commerce.byProduct.map((r) => ({
+                label: r.name,
+                detail: `${r.quantity} unidades`,
+                total: r.totalCents,
+              })),
+            },
+          ].map((block) => (
+            <div key={block.title} className="space-y-2">
+              <h3 className="text-sm font-semibold text-stone-800">{block.title}</h3>
+              {block.rows.length === 0 ? (
+                <p className="text-sm text-stone-500">Sin ventas en el período.</p>
+              ) : (
+                <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white text-sm">
+                  {block.rows.map((r) => (
+                    <li
+                      key={r.label}
+                      className="flex items-center justify-between px-4 py-2"
+                    >
+                      <span>
+                        <span className="font-medium">{r.label}</span>{" "}
+                        <span className="text-stone-500">· {r.detail}</span>
+                      </span>
+                      <span>{pesos(r.total)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))}
+        </section>
+      )}
     </div>
   );
 }

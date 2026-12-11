@@ -143,6 +143,18 @@ const GROUPS: Group[] = [
     label: "Gestión",
     items: [
       {
+        key: "comercio",
+        label: "Comercio",
+        module: "pos",
+        action: "view",
+        icon: (
+          <>
+            <path d="M6 7h12l1 13H5L6 7Z" />
+            <path d="M9 7a3 3 0 0 1 6 0" />
+          </>
+        ),
+      },
+      {
         key: "reports",
         label: "Reportes",
         module: "reports",

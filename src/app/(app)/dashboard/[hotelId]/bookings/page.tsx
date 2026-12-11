@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { requirePermission } from "@/lib/auth/session";
+import { accountSummary } from "@/lib/booking-account";
 import { formatStayRange } from "@/lib/date-format";
 import { can } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
@@ -56,8 +57,18 @@ type BookingRow = {
   origin: string;
   status: string;
   total_cents: number;
+  invoice_number: string | null;
   guests: { full_name: string } | null;
   booking_rooms: { room_id: string; rooms: { code: string } | null }[];
+  payments: { amount_cents: number }[];
+  booking_charges: {
+    id: string;
+    description: string;
+    amount_cents: number;
+    source: string;
+    pos_sale_id: string | null;
+    voided_at: string | null;
+  }[];
 };
 
 function pesos(cents: number): string {
@@ -91,7 +102,7 @@ export default async function BookingsPage({
 
   const { data } = await supabase
     .from("bookings")
-    .select("*, guests(full_name), booking_rooms(room_id, rooms(code))")
+    .select("*, guests(full_name), booking_rooms(room_id, rooms(code)), payments(amount_cents), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at)")
     .eq("hotel_id", hotelId)
     .order("created_at", { ascending: false });
 
@@ -161,6 +172,53 @@ export default async function BookingsPage({
                       .map((line) => line.rooms?.code ?? "?")
                       .join(", ")}
                   </p>
+                  <div className="mt-3 max-w-md rounded-lg bg-stone-50 p-3 text-sm">
+                    <p className="flex items-center justify-between font-medium">
+                      Cuenta
+                      <Link
+                        href={`/dashboard/${hotelId}/bookings/cuenta/${booking.id}`}
+                        className="text-xs font-medium text-brand-800 underline"
+                      >
+                        Detalle de cuenta
+                      </Link>
+                    </p>
+                    <p className="mt-1 flex justify-between">
+                      <span className="text-stone-600">Alojamiento</span>
+                      <span>{pesos(booking.total_cents)}</span>
+                    </p>
+                    {booking.booking_charges.map((charge) => (
+                      <p key={charge.id} className="flex justify-between gap-2">
+                        <span className={charge.voided_at ? "text-stone-400 line-through" : ""}>
+                          {charge.description}
+                          {charge.pos_sale_id && (
+                            <Link
+                              href={`/dashboard/${hotelId}/comercio/ticket/${charge.pos_sale_id}`}
+                              className="ml-2 text-xs text-brand-800 underline"
+                            >
+                              Ver ticket
+                            </Link>
+                          )}
+                          {charge.voided_at && " (anulado)"}
+                        </span>
+                        <span className={charge.voided_at ? "text-stone-400 line-through" : ""}>
+                          {pesos(charge.amount_cents)}
+                        </span>
+                      </p>
+                    ))}
+                    <p className="flex justify-between">
+                      <span className="text-stone-600">Pagos</span>
+                      <span>−{pesos(accountSummary(booking).paymentsCents)}</span>
+                    </p>
+                    <p className="flex justify-between border-t border-stone-200 pt-1 font-semibold">
+                      <span>Saldo</span>
+                      <span>{pesos(accountSummary(booking).balanceCents)}</span>
+                    </p>
+                    {booking.invoice_number && (
+                      <p className="text-xs text-stone-500">
+                        N° de comprobante: {booking.invoice_number}
+                      </p>
+                    )}
+                  </div>
                 </div>
 
                 <div className="text-right">

@@ -1,0 +1,353 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Client } from "pg";
+
+import { asUserCommitting, expectSqlError, superuserClient } from "./helpers";
+import { addMember, createHotel } from "./fixtures";
+
+let client: Client;
+let hotelA: string;
+let hotelB: string;
+let pointId: string;
+let cafeId: string;
+let medialunaId: string;
+let inactiveId: string;
+let otherPointProductId: string;
+let checkedBookingId: string;
+let confirmedBookingId: string;
+let guestId: string;
+
+const ADMIN_A = "dddddddd-dddd-4ddd-8ddd-999999999999";
+const RECEP_A = "eeeeeeee-eeee-4eee-8eee-999999999999";
+const CAFE_A = "ffffffff-ffff-4fff-8fff-999999999999";
+const ADMIN_B = "abababab-abab-4aba-8aba-999999999999";
+
+async function createUser(id: string, email: string) {
+  await client.query(
+    `insert into auth.users (id, email) values ($1, $2) on conflict (id) do nothing`,
+    [id, email],
+  );
+  await client.query(
+    `insert into public.profiles (id, full_name, is_platform_admin)
+     values ($1, 'Usuario', false) on conflict (id) do nothing`,
+    [id],
+  );
+}
+
+async function balanceAs(userId: string, bookingId: string): Promise<number> {
+  const { asUser } = await import("./helpers");
+  return asUser(userId, async (c) => {
+    const r = await c.query<{ booking_balance: number }>(
+      "select public.booking_balance($1::uuid) as booking_balance",
+      [bookingId],
+    );
+    return Number(r.rows[0].booking_balance);
+  });
+}
+
+function sale(
+  userId: string,
+  args: {
+    hotelId?: string;
+    pointId?: string;
+    items: unknown;
+    mode: string;
+    method?: string | null;
+    bookingId?: string | null;
+    surname?: string | null;
+  },
+) {
+  return asUserCommitting(userId, async (c) => {
+    const r = await c.query<{ create_pos_sale: string }>(
+      "select public.create_pos_sale($1::uuid, $2::uuid, $3::jsonb, $4, $5, $6::uuid, $7) as create_pos_sale",
+      [
+        args.hotelId ?? hotelA,
+        args.pointId ?? pointId,
+        JSON.stringify(args.items),
+        args.mode,
+        args.method ?? null,
+        args.bookingId ?? null,
+        args.surname ?? null,
+      ],
+    );
+    return r.rows[0].create_pos_sale;
+  });
+}
+
+beforeAll(async () => {
+  client = await superuserClient();
+  await createUser(ADMIN_A, "pos-admin-a@demo.local");
+  await createUser(RECEP_A, "pos-recep-a@demo.local");
+  await createUser(CAFE_A, "pos-cafe-a@demo.local");
+  await createUser(ADMIN_B, "pos-admin-b@demo.local");
+
+  hotelA = await createHotel(client, "pos-hotel-a", "Hotel POS A");
+  hotelB = await createHotel(client, "pos-hotel-b", "Hotel POS B");
+  await addMember(client, hotelA, ADMIN_A, "hotel_admin");
+  await addMember(client, hotelA, RECEP_A, "reception");
+  await addMember(client, hotelA, CAFE_A, "cafeteria");
+  await addMember(client, hotelB, ADMIN_B, "hotel_admin");
+
+  guestId = (
+    await client.query<{ id: string }>(
+      `insert into public.guests (hotel_id, full_name) values ($1, 'María Gómez') returning id`,
+      [hotelA],
+    )
+  ).rows[0].id;
+
+  checkedBookingId = (
+    await client.query<{ id: string }>(
+      `insert into public.bookings (hotel_id, code, guest_id, check_in, check_out, status, total_cents)
+       values ($1, 'POS-0001', $2, '2027-05-01', '2027-05-04', 'checked_in', 300000) returning id`,
+      [hotelA, guestId],
+    )
+  ).rows[0].id;
+  confirmedBookingId = (
+    await client.query<{ id: string }>(
+      `insert into public.bookings (hotel_id, code, guest_id, check_in, check_out, status, total_cents)
+       values ($1, 'POS-0002', $2, '2027-06-01', '2027-06-03', 'confirmed', 200000) returning id`,
+      [hotelA, guestId],
+    )
+  ).rows[0].id;
+
+  pointId = (
+    await client.query<{ id: string }>(
+      `insert into public.pos_points (hotel_id, name) values ($1, 'Cafetería') returning id`,
+      [hotelA],
+    )
+  ).rows[0].id;
+  const otherPointId = (
+    await client.query<{ id: string }>(
+      `insert into public.pos_points (hotel_id, name) values ($1, 'Bar') returning id`,
+      [hotelA],
+    )
+  ).rows[0].id;
+
+  cafeId = (
+    await client.query<{ id: string }>(
+      `insert into public.pos_products (hotel_id, point_id, category, name, price_cents)
+       values ($1, $2, 'Café', 'Cafe con leche', 50000) returning id`,
+      [hotelA, pointId],
+    )
+  ).rows[0].id;
+  medialunaId = (
+    await client.query<{ id: string }>(
+      `insert into public.pos_products (hotel_id, point_id, category, name, price_cents)
+       values ($1, $2, 'Panadería', 'Medialuna', 30000) returning id`,
+      [hotelA, pointId],
+    )
+  ).rows[0].id;
+  inactiveId = (
+    await client.query<{ id: string }>(
+      `insert into public.pos_products (hotel_id, point_id, category, name, price_cents, active)
+       values ($1, $2, 'Café', 'Producto inactivo', 10000, false) returning id`,
+      [hotelA, pointId],
+    )
+  ).rows[0].id;
+  otherPointProductId = (
+    await client.query<{ id: string }>(
+      `insert into public.pos_products (hotel_id, point_id, category, name, price_cents)
+       values ($1, $2, 'Bar', 'Trago de otro punto', 70000) returning id`,
+      [hotelA, otherPointId],
+    )
+  ).rows[0].id;
+
+  await client.query(
+    `insert into public.payments (hotel_id, booking_id, amount_cents, method, type, created_by)
+     values ($1, $2, 100000, 'cash', 'deposit', $3)`,
+    [hotelA, checkedBookingId, ADMIN_A],
+  );
+});
+
+afterAll(async () => {
+  if (!client) return;
+  await client.query("delete from public.booking_charges where hotel_id = any($1::uuid[])", [
+    [hotelA, hotelB],
+  ]);
+  await client.query("delete from public.pos_sale_items where hotel_id = any($1::uuid[])", [
+    [hotelA, hotelB],
+  ]);
+  await client.query("delete from public.pos_sales where hotel_id = any($1::uuid[])", [
+    [hotelA, hotelB],
+  ]);
+  await client.query("delete from public.pos_products where hotel_id = any($1::uuid[])", [
+    [hotelA, hotelB],
+  ]);
+  await client.query("delete from public.pos_points where hotel_id = any($1::uuid[])", [
+    [hotelA, hotelB],
+  ]);
+  // payments/bookings quedan (inmutables; la base efímera se descarta).
+  await client.query("delete from public.memberships where hotel_id = any($1::uuid[])", [
+    [hotelA, hotelB],
+  ]);
+  await client.query("delete from public.roles where hotel_id = any($1::uuid[])", [
+    [hotelA, hotelB],
+  ]);
+  const ids = [ADMIN_A, RECEP_A, CAFE_A, ADMIN_B];
+  await client.query("delete from public.profiles where id = any($1::uuid[])", [ids]);
+  await client.query("delete from auth.users where id = any($1::uuid[])", [ids]);
+  await client.end();
+});
+
+describe("cuenta del huésped + POS (0060)", () => {
+  it("cargo manual suma al saldo y anular con motivo lo saca (con auditoría)", async () => {
+    expect(await balanceAs(ADMIN_A, checkedBookingId)).toBe(200000);
+
+    const chargeId = await asUserCommitting(RECEP_A, async (c) => {
+      const r = await c.query<{ add_booking_charge: string }>(
+        "select public.add_booking_charge($1::uuid, 'Lavandería', 25000) as add_booking_charge",
+        [checkedBookingId],
+      );
+      return r.rows[0].add_booking_charge;
+    });
+    expect(await balanceAs(ADMIN_A, checkedBookingId)).toBe(225000);
+
+    const noReason = await expectSqlError(() =>
+      asUserCommitting(ADMIN_A, (c) =>
+        c.query("select public.void_booking_charge($1::uuid, '')", [chargeId]),
+      ),
+    );
+    expect(noReason).toBe("23514");
+
+    await asUserCommitting(ADMIN_A, (c) =>
+      c.query("select public.void_booking_charge($1::uuid, 'Cargo erróneo')", [chargeId]),
+    );
+    expect(await balanceAs(ADMIN_A, checkedBookingId)).toBe(200000);
+
+    const audit = await client.query<{ count: string }>(
+      "select count(*)::text as count from public.audit_log where entity = 'booking_charge' and action = 'void'",
+    );
+    expect(Number(audit.rows[0].count)).toBeGreaterThanOrEqual(1);
+  });
+
+  it("no carga consumos a una reserva que no está checked_in", async () => {
+    const code = await expectSqlError(() =>
+      asUserCommitting(RECEP_A, (c) =>
+        c.query("select public.add_booking_charge($1::uuid, 'Lavandería', 1000)", [
+          confirmedBookingId,
+        ]),
+      ),
+    );
+    expect(code).toBe("23514");
+  });
+
+  it("venta paid: precios desde la base (ignora el precio del cliente)", async () => {
+    const saleId = await sale(CAFE_A, {
+      items: [
+        { product_id: cafeId, quantity: 1, price_cents: 1 },
+        { product_id: medialunaId, quantity: 3, price_cents: 1 },
+      ],
+      mode: "paid",
+      method: "cash",
+    });
+
+    const r = await client.query<{
+      number: number;
+      total_cents: number;
+      status: string;
+      payment_method: string;
+    }>(
+      "select number, total_cents, status, payment_method from public.pos_sales where id = $1",
+      [saleId],
+    );
+    // 1×50000 + 3×30000 = 140000 (no los $1 del cliente).
+    expect(r.rows[0].total_cents).toBe(140000);
+    expect(r.rows[0].status).toBe("paid");
+    expect(r.rows[0].number).toBeGreaterThanOrEqual(1);
+  });
+
+  it("rechaza productos inactivos o de otro punto de venta", async () => {
+    const inactive = await expectSqlError(() =>
+      sale(CAFE_A, {
+        items: [{ product_id: inactiveId, quantity: 1 }],
+        mode: "paid",
+        method: "cash",
+      }),
+    );
+    expect(inactive).toBe("23514");
+
+    const otherPoint = await expectSqlError(() =>
+      sale(CAFE_A, {
+        items: [{ product_id: otherPointProductId, quantity: 1 }],
+        mode: "paid",
+        method: "cash",
+      }),
+    );
+    expect(otherPoint).toBe("23514");
+  });
+
+  it("cargo a habitación: apellido sin acentos/mayúsculas; incorrecto se rechaza", async () => {
+    const wrong = await expectSqlError(() =>
+      sale(RECEP_A, {
+        items: [{ product_id: cafeId, quantity: 1 }],
+        mode: "charge",
+        bookingId: checkedBookingId,
+        surname: "Pérez",
+      }),
+    );
+    expect(wrong).toBe("23514");
+
+    const saleId = await sale(RECEP_A, {
+      items: [{ product_id: medialunaId, quantity: 2 }],
+      mode: "charge",
+      bookingId: checkedBookingId,
+      surname: "gomez",
+    });
+
+    const charge = await client.query<{ amount_cents: number; source: string }>(
+      "select amount_cents, source from public.booking_charges where pos_sale_id = $1",
+      [saleId],
+    );
+    expect(charge.rows[0].amount_cents).toBe(60000);
+    expect(charge.rows[0].source).toBe("pos");
+    expect(await balanceAs(ADMIN_A, checkedBookingId)).toBe(260000);
+
+    // Anular la venta saca el consumo del saldo y deja auditoría.
+    await asUserCommitting(ADMIN_A, (c) =>
+      c.query("select public.void_pos_sale($1::uuid, 'Error de carga')", [saleId]),
+    );
+    expect(await balanceAs(ADMIN_A, checkedBookingId)).toBe(200000);
+
+    const audit = await client.query<{ count: string }>(
+      "select count(*)::text as count from public.audit_log where entity = 'pos_sale' and action = 'void'",
+    );
+    expect(Number(audit.rows[0].count)).toBeGreaterThanOrEqual(1);
+  });
+
+  it("no carga a una reserva confirmed (sin check-in) ni vende quien no tiene pos.sell", async () => {
+    const notCheckedIn = await expectSqlError(() =>
+      sale(RECEP_A, {
+        items: [{ product_id: cafeId, quantity: 1 }],
+        mode: "charge",
+        bookingId: confirmedBookingId,
+        surname: "Gómez",
+      }),
+    );
+    expect(notCheckedIn).toBe("23514");
+
+    const otherHotel = await expectSqlError(() =>
+      sale(ADMIN_B, {
+        hotelId: hotelA,
+        items: [{ product_id: cafeId, quantity: 1 }],
+        mode: "paid",
+        method: "cash",
+      }),
+    );
+    expect(otherHotel).toBe("42501");
+  });
+
+  it("aislamiento: el otro hotel no ve productos ni ventas de este", async () => {
+    const { asUser } = await import("./helpers");
+    const counts = await asUser(ADMIN_B, async (c) => {
+      const p = await c.query<{ count: string }>(
+        "select count(*)::text as count from public.pos_products where hotel_id = $1",
+        [hotelA],
+      );
+      const s = await c.query<{ count: string }>(
+        "select count(*)::text as count from public.pos_sales where hotel_id = $1",
+        [hotelA],
+      );
+      return [Number(p.rows[0].count), Number(s.rows[0].count)];
+    });
+    expect(counts).toEqual([0, 0]);
+  });
+});

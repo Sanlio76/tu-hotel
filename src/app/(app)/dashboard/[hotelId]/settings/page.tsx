@@ -17,6 +17,7 @@ import {
   saveHotelContact,
   saveHotelRules,
   savePaymentAccount,
+  saveTicketWidth,
 } from "./actions";
 
 
@@ -38,6 +39,7 @@ type HotelSettings = {
   monthly_fee_cents?: number | null;
   checkin_document_required?: boolean | null;
   checkin_document_label?: string | null;
+  ticket_width_mm?: number | null;
 };
 
 type CategoryRules = {
@@ -157,6 +159,7 @@ export default async function SettingsPage({
     monthlyFeeCents === null ? "" : (monthlyFeeCents / 100).toFixed(2);
   const checkinDocRequired = settings.checkin_document_required ?? false;
   const checkinDocLabel = settings.checkin_document_label ?? "DNI";
+  const ticketWidthMm = settings.ticket_width_mm === 58 ? 58 : 80;
 
   const { data: categoriesData } = await supabase
     .from("room_categories")
@@ -498,6 +501,30 @@ export default async function SettingsPage({
                 </button>
               )}
             </div>
+          )}
+        </form>
+
+        <form action={saveTicketWidth} className="mt-6 flex flex-wrap items-end gap-2 border-t border-stone-100 pt-4">
+          <input type="hidden" name="hotelId" value={hotelId} />
+          <label className="text-sm text-stone-700">
+            Ancho del ticket térmico
+            <select
+              name="ticketWidth"
+              defaultValue={String(ticketWidthMm)}
+              disabled={!canManage}
+              className="mt-1 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
+            >
+              <option value="80">80 mm (ancho)</option>
+              <option value="58">58 mm (angosto)</option>
+            </select>
+          </label>
+          {canManage && (
+            <button
+              type="submit"
+              className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+            >
+              Guardar ancho de ticket
+            </button>
           )}
         </form>
       </section>

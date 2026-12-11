@@ -12,6 +12,7 @@ export type HotelModuleKey =
   | "housekeeping"
   | "maintenance"
   | "rooms"
+  | "comercio"
   | "reports"
   | "website"
   | "settings"
@@ -30,6 +31,7 @@ export const HOTEL_MODULES: Array<{
   { key: "housekeeping", label: "Limpieza", permissionModule: "housekeeping" },
   { key: "maintenance", label: "Mantenimiento", permissionModule: "maintenance" },
   { key: "rooms", label: "Habitaciones", permissionModule: "rooms" },
+  { key: "comercio", label: "Comercio", permissionModule: "pos" },
   { key: "reports", label: "Reportes", permissionModule: "reports" },
   { key: "website", label: "Sitio web", permissionModule: "website" },
   { key: "settings", label: "Configuración", permissionModule: "settings" },
@@ -47,6 +49,13 @@ export function isModuleEnabled(
   hotel: { enabledModules: string[]; modulesConfigured: boolean },
   key: string,
 ): boolean {
+  // Lo que no es una pantalla del catálogo (p. ej. el permiso payments.*)
+  // no se gatea por módulos.
+  if (!ALL_MODULE_KEYS.includes(key as HotelModuleKey)) return true;
+  // Comercio nace apagado: también en hoteles aún no configurados.
+  if (key === "comercio") {
+    return hotel.modulesConfigured && hotel.enabledModules.includes(key);
+  }
   if (!hotel.modulesConfigured) return true;
   return hotel.enabledModules.includes(key);
 }

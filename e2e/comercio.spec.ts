@@ -1,0 +1,237 @@
+import { existsSync } from "node:fs";
+
+import { expect, test } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
+
+import { DEMO, login } from "./helpers";
+
+if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+
+function iso(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+    d.getDate(),
+  ).padStart(2, "0")}`;
+}
+function plusDays(base: Date, n: number): string {
+  const d = new Date(base);
+  d.setDate(d.getDate() + n);
+  return iso(d);
+}
+
+test.describe("comercio (POS)", () => {
+  test("vende, carga a la habitación, se ve en Recepción y el check-out cierra la cuenta", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const admin = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!,
+      { auth: { persistSession: false } },
+    );
+
+    const { data: hotel } = await admin
+      .from("hotels")
+      .select("id, slug, enabled_modules, settings")
+      .eq("slug", "demo-giraldilla")
+      .single();
+    const hotelId = hotel!.id;
+    const origModules = hotel!.enabled_modules;
+    const origSettings = hotel!.settings;
+
+    const { data: room } = await admin
+      .from("rooms")
+      .select("id")
+      .eq("hotel_id", hotelId)
+      .eq("status", "active")
+      .order("sort_order")
+      .limit(1)
+      .single();
+
+    const today = new Date();
+    const checkIn = plusDays(today, 0);
+    const checkOut = plusDays(today, 2);
+    const code = `QA-POS-${Date.now()}`;
+    let pointId: string | null = null;
+    let guestId: string | null = null;
+    let bookingId: string | null = null;
+
+    try {
+      // Habilitar Comercio para el demo durante la prueba.
+      await admin
+        .from("hotels")
+        .update({
+          enabled_modules: [
+            "calendar", "bookings", "reception", "guests", "housekeeping",
+            "maintenance", "rooms", "comercio", "reports", "website",
+            "settings", "team",
+          ],
+          settings: {
+            ...(origSettings as Record<string, unknown>),
+            modules_configured: true,
+          },
+        })
+        .eq("id", hotelId);
+
+      // Limpieza de residuos de corridas anteriores con el mismo nombre.
+      await admin
+        .from("pos_products")
+        .delete()
+        .eq("hotel_id", hotelId)
+        .in("name", ["Café E2E", "Medialuna E2E"]);
+      await admin
+        .from("pos_points")
+        .delete()
+        .eq("hotel_id", hotelId)
+        .eq("name", "Cafetería E2E");
+
+      const pointInsert = await admin
+        .from("pos_points")
+        .insert({ hotel_id: hotelId, name: "Cafetería E2E" })
+        .select("id")
+        .single();
+      expect(pointInsert.error).toBeNull();
+      pointId = pointInsert.data!.id;
+
+      await admin.from("pos_products").insert([
+        {
+          hotel_id: hotelId,
+          point_id: pointId,
+          category: "Café",
+          name: "Café E2E",
+          price_cents: 50000,
+        },
+        {
+          hotel_id: hotelId,
+          point_id: pointId,
+          category: "Panadería",
+          name: "Medialuna E2E",
+          price_cents: 30000,
+        },
+      ]);
+
+      const { data: guest } = await admin
+        .from("guests")
+        .insert({ hotel_id: hotelId, full_name: "QA Comercio Gómez" })
+        .select("id")
+        .single();
+      guestId = guest!.id;
+
+      const { data: booking } = await admin
+        .from("bookings")
+        .insert({
+          hotel_id: hotelId,
+          code,
+          guest_id: guestId,
+          check_in: checkIn,
+          check_out: checkOut,
+          status: "checked_in",
+          total_cents: 300000,
+          adults: 2,
+          children: 0,
+        })
+        .select("id")
+        .single();
+      bookingId = booking!.id;
+      await admin.from("booking_rooms").insert({
+        booking_id: bookingId,
+        hotel_id: hotelId,
+        room_id: room!.id,
+        check_in: checkIn,
+        check_out: checkOut,
+        price_cents: 300000,
+        status: "confirmed",
+      });
+
+      const { enrolledMfa } = await login(
+        page,
+        DEMO.owner.email,
+        DEMO.owner.password,
+      );
+      expect(enrolledMfa).toBe(false);
+
+      // Vender desde el panel de Comercio.
+      await page.goto(`/dashboard/${hotelId}/comercio`);
+      await expect(
+        page.getByRole("heading", { name: "Comercio" }),
+      ).toBeVisible();
+      await page.locator("#pos-point-select").selectOption(pointId!);
+      await page.getByRole("button", { name: "Agregar Café E2E" }).click();
+      for (let i = 0; i < 3; i++) {
+        await page.getByRole("button", { name: "Agregar Medialuna E2E" }).click();
+      }
+      await expect(page.getByText("$ 1.400")).toBeVisible();
+
+      await page.getByRole("button", { name: "Cargar a habitación" }).click();
+      await page.getByLabel("Huésped en casa").selectOption(bookingId!);
+      await page.getByLabel("Apellido del titular").fill("gomez");
+      await page
+        .getByRole("button", { name: "Confirmar cargo a habitación" })
+        .click();
+
+      // Ticket del cargo.
+      await expect(page.getByText(/Cargado a la habitación/)).toBeVisible({
+        timeout: 20000,
+      });
+      await expect(
+        page.getByText("Comprobante no válido como factura"),
+      ).toBeVisible();
+
+      // Recepción: la cuenta muestra el consumo y el saldo ($3.000 + $1.400).
+      await page.goto(`/dashboard/${hotelId}/reception?code=${code}`);
+      await expect(page.getByText(/Pendiente/).first()).toBeVisible({
+        timeout: 20000,
+      });
+
+      // Cobrar el saldo completo y hacer check-out con N° de comprobante.
+      const enCasa = page.locator("section", { hasText: "En casa (" });
+      const card = enCasa.locator("li", { hasText: code }).first();
+      await card.getByRole("spinbutton", { name: "Cobrar ($)" }).fill("4400");
+      await card.getByRole("button", { name: "Cobrar", exact: true }).click();
+      await expect(page.getByText("Pago registrado")).toBeVisible({
+        timeout: 20000,
+      });
+
+      const cardAfterPay = enCasa.locator("li", { hasText: code }).first();
+      await cardAfterPay.locator('input[name="invoiceNumber"]').fill("B 0003-00001234");
+      await cardAfterPay.getByRole("button", { name: "Check-out" }).click();
+      await expect(page.getByText("Check-out registrado")).toBeVisible({
+        timeout: 20000,
+      });
+
+      // Detalle de cuenta: saldo 0 y el comprobante cargado.
+      await page.goto(`/dashboard/${hotelId}/bookings/cuenta/${bookingId}`);
+      await expect(page.getByText("B 0003-00001234")).toBeVisible({
+        timeout: 20000,
+      });
+      await expect(
+        page.getByText("Comprobante no válido como factura"),
+      ).toBeVisible();
+    } finally {
+      if (bookingId) {
+        await admin.from("booking_charges").delete().eq("booking_id", bookingId);
+        await admin.from("booking_rooms").delete().eq("booking_id", bookingId);
+        await admin.from("payments").delete().eq("booking_id", bookingId);
+        await admin.from("bookings").delete().eq("id", bookingId);
+      }
+      if (pointId) {
+        const { data: sales } = await admin
+          .from("pos_sales")
+          .select("id")
+          .eq("point_id", pointId);
+        for (const s of sales ?? []) {
+          await admin.from("pos_sale_items").delete().eq("sale_id", s.id);
+          await admin.from("pos_sales").delete().eq("id", s.id);
+        }
+        await admin.from("pos_products").delete().eq("point_id", pointId);
+        await admin.from("pos_points").delete().eq("id", pointId);
+      }
+      if (guestId) {
+        await admin.from("guests").delete().eq("id", guestId);
+      }
+      await admin
+        .from("hotels")
+        .update({ enabled_modules: origModules, settings: origSettings })
+        .eq("id", hotelId);
+    }
+  });
+});

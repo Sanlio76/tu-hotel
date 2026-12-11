@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 
 import { requirePermission } from "@/lib/auth/session";
+import { accountSummary } from "@/lib/booking-account";
 import { receptionBookingPath } from "@/lib/checkin";
 import { hotelToday } from "@/lib/hotel-today";
 import { formatStayRange } from "@/lib/date-format";
@@ -16,7 +17,14 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
 
-import { checkIn, checkOut, markGuestArrival, registerPayment } from "./actions";
+import {
+  addBookingCharge,
+  checkIn,
+  checkOut,
+  markGuestArrival,
+  registerPayment,
+  voidBookingCharge,
+} from "./actions";
 import { CopyCheckinLink } from "./copy-checkin-link";
 
 const METHODS = [
@@ -44,12 +52,21 @@ type BookingRow = {
   check_out: string;
   status: string;
   total_cents: number;
+  invoice_number: string | null;
   adults: number;
   children: number;
   checkin_token: string | null;
   guests: { full_name: string } | null;
   booking_rooms: { room_id: string; rooms: { code: string } | null }[];
   payments: { amount_cents: number }[];
+  booking_charges: {
+    id: string;
+    description: string;
+    amount_cents: number;
+    source: string;
+    pos_sale_id: string | null;
+    voided_at: string | null;
+  }[];
   booking_guests: GuestRow[];
 };
 
@@ -61,11 +78,7 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 function balanceOf(booking: BookingRow): number {
-  const paid = (booking.payments ?? []).reduce(
-    (sum, p) => sum + p.amount_cents,
-    0,
-  );
-  return booking.total_cents - paid;
+  return accountSummary(booking).balanceCents;
 }
 
 function PaymentBadge({ balance }: { balance: number }) {
@@ -239,12 +252,14 @@ export default async function ReceptionPage({
   const hotel = await requirePermission(hotelId, "reception", "view");
   const canOperate = can(hotel.permissions, "reception", "operate");
   const canPay = can(hotel.permissions, "payments", "create");
+  const canAddCharge = can(hotel.permissions, "charges", "add");
+  const canVoidCharge = can(hotel.permissions, "charges", "void");
 
   const searchCode = (code ?? "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
 
   const supabase = await createClient();
   const select =
-    "id, code, check_in, check_out, status, total_cents, adults, children, checkin_token, guests(full_name), booking_rooms(room_id, rooms(code)), payments(amount_cents), booking_guests(id, position, full_name, document_type, document_number, arrived_at)";
+    "id, code, check_in, check_out, status, total_cents, invoice_number, adults, children, checkin_token, guests(full_name), booking_rooms(room_id, rooms(code)), payments(amount_cents), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at), booking_guests(id, position, full_name, document_type, document_number, arrived_at)";
 
   const { data } = await supabase
     .from("bookings")
@@ -366,6 +381,99 @@ export default async function ReceptionPage({
           hotelSlug={hotel.hotelSlug}
           canOperate={canOperate}
         />
+
+        <div className="mt-3 space-y-1 rounded-lg border border-stone-200 bg-stone-50 p-3 text-sm">
+          <p className="font-semibold text-stone-900">Cuenta</p>
+          <p className="flex items-center justify-between">
+            <span className="text-stone-600">Alojamiento</span>
+            <span>{pesos(booking.total_cents)}</span>
+          </p>
+          {booking.booking_charges.map((charge) => (
+            <div key={charge.id} className="flex flex-wrap items-center justify-between gap-2">
+              <span className="min-w-0">
+                <span className={charge.voided_at ? "text-stone-400 line-through" : ""}>
+                  {charge.description}
+                </span>
+                {charge.pos_sale_id && (
+                  <Link
+                    href={`/dashboard/${hotelId}/comercio/ticket/${charge.pos_sale_id}`}
+                    className="ml-2 text-xs font-medium text-brand-800 underline"
+                  >
+                    Ver ticket
+                  </Link>
+                )}
+                {charge.voided_at && (
+                  <span className="ml-2">
+                    <Badge tone="neutral">Anulado</Badge>
+                  </span>
+                )}
+              </span>
+              <span className={`flex items-center gap-2 ${charge.voided_at ? "text-stone-400 line-through" : ""}`}>
+                {pesos(charge.amount_cents)}
+                {canVoidCharge && !charge.voided_at && charge.source === "manual" && (
+                  <form action={voidBookingCharge} className="flex items-center gap-1">
+                    <input type="hidden" name="hotelId" value={hotelId} />
+                    <input type="hidden" name="chargeId" value={charge.id} />
+                    <input type="hidden" name="bookingCode" value={booking.code} />
+                    <input
+                      name="voidReason"
+                      required
+                      placeholder="Motivo"
+                      aria-label="Motivo de anulación"
+                      className="w-28 rounded border border-stone-300 px-1.5 py-1 text-xs outline-none focus:border-stone-900"
+                    />
+                    <Button type="submit" variant="danger" size="sm">
+                      Anular
+                    </Button>
+                  </form>
+                )}
+              </span>
+            </div>
+          ))}
+          <p className="flex items-center justify-between">
+            <span className="text-stone-600">Pagos</span>
+            <span>−{pesos(accountSummary(booking).paymentsCents)}</span>
+          </p>
+          <p className="flex items-center justify-between border-t border-stone-200 pt-1 font-semibold">
+            <span>Saldo</span>
+            <span>{pesos(balance)}</span>
+          </p>
+          {booking.invoice_number && (
+            <p className="text-xs text-stone-500">
+              N° de comprobante: {booking.invoice_number}
+            </p>
+          )}
+          {canAddCharge && booking.status === "checked_in" && (
+            <form action={addBookingCharge} className="flex flex-wrap items-end gap-2 pt-1">
+              <input type="hidden" name="hotelId" value={hotelId} />
+              <input type="hidden" name="bookingId" value={booking.id} />
+              <input type="hidden" name="bookingCode" value={booking.code} />
+              <label className="min-w-44 flex-1 text-xs text-stone-600">
+                Nuevo consumo: concepto
+                <input
+                  name="description"
+                  required
+                  placeholder="Ej. lavandería"
+                  className="mt-1 w-full rounded-lg border border-stone-300 px-2 py-1.5 text-sm outline-none focus:border-stone-900"
+                />
+              </label>
+              <label className="text-xs text-stone-600">
+                Importe ($)
+                <input
+                  name="amountPesos"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  required
+                  className="mt-1 w-24 rounded-lg border border-stone-300 px-2 py-1.5 text-sm outline-none focus:border-stone-900"
+                />
+              </label>
+              <Button type="submit" variant="secondary" size="sm">
+                Cargar consumo
+              </Button>
+            </form>
+          )}
+        </div>
         {children}
       </li>
     );
@@ -405,9 +513,35 @@ export default async function ReceptionPage({
             </Button>
           </form>
         )}
-        <form action={checkOut}>
+        <form action={checkOut} className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="hotelId" value={hotelId} />
           <input type="hidden" name="bookingId" value={booking.id} />
+          {balance > 0 && (
+            <>
+              <p className="w-full text-xs font-medium text-amber-800">
+                Queda un saldo pendiente de {pesos(balance)}. Para continuar
+                igual, escribí el motivo.
+              </p>
+              <label className="text-xs text-stone-600">
+                Motivo para continuar con saldo
+                <input
+                  name="balanceReason"
+                  required
+                  placeholder="Ej. paga por transferencia mañana"
+                  className="mt-1 w-52 rounded-lg border border-stone-300 px-2 py-1.5 text-sm outline-none focus:border-stone-900"
+                />
+              </label>
+            </>
+          )}
+          <label className="text-xs text-stone-600">
+            N° de comprobante (opcional)
+            <input
+              name="invoiceNumber"
+              placeholder="B 0003-00001234"
+              maxLength={40}
+              className="mt-1 w-44 rounded-lg border border-stone-300 px-2 py-1.5 text-sm outline-none focus:border-stone-900"
+            />
+          </label>
           <Button type="submit" size="sm">
             Check-out
           </Button>

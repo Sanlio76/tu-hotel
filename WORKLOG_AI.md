@@ -4110,6 +4110,55 @@ aside (`w-64`) quedaba encima del contenido.
   centrado), recargar mantiene la posición (cookie), contraer lo devuelve (x≈200). Verificado también
   contra producción con la misma secuencia. Desplegado (Version ID `482f5335-…`).
 
+---
+
+## 2026-12-10 — Paquete 8: cuenta del huésped y módulo Comercio (POS) (8.68)
+
+**Pedido del responsable:** cuenta corriente por reserva (consumos), POS completo con ticket térmico,
+check-out con saldo/motivo y detalle de cuenta — **sin facturación fiscal** (ajuste explícito: nada de
+ARCA/facturadores ni CSV para facturar; el N° de comprobante del sistema propio del hotel se anota a mano).
+
+**Hecho comprobado:**
+
+- **Migraciones `0060`–`0063`** (aplicadas a staging): `booking_charges`, `pos_points`,
+  `pos_products`, `pos_sales` (número correlativo por hotel, lock del hotel en el RPC) y
+  `pos_sale_items` (nombre/precio copiados), RLS tipo `payments`; permisos nuevos `charges.add/void`
+  y `pos.view/sell/void/manage` con backfill (hotel_admin todo, recepción vender+cargar, y rol nuevo
+  **Cafetería** = view+sell, plantilla y por hotel). `bookings.invoice_number` y
+  `set_hotel_ticket_width` (58/80, `settings.manage`). La 0062 agrega la FK venta→reserva y la 0063
+  quita una FK redundante que volvía ambiguos los embeds.
+- **Saldo centralizado**: `booking_balance` redefinida (alojamiento + consumos vigentes − pagos) y
+  espejo TS `accountSummary` (`src/lib/booking-account.ts`), usada en Recepción y en el detalle de
+  Reservas. RPCs auditadas `add_booking_charge`/`void_booking_charge` (solo `checked_in`, motivo
+  obligatorio; los del POS solo se anulan anulando la venta), `create_pos_sale` (precios **siempre**
+  de la base — el precio del cliente se ignora —; modo `paid` con medio de pago o `charge` a reserva
+  `checked_in` con apellido coincidente sin acentos/mayúsculas, venta+consumo en la misma transacción)
+  y `void_pos_sale` (anula venta y su consumo).
+- **Comercio** (`/comercio`, módulo **apagado por defecto** también si el hotel no configuró módulos —
+  verificado en producción 404 → visible al habilitar): venta pensada para tablet (punto de venta,
+  productos por categoría, cantidades +/−, **Cobrar ahora** / **Cargar a habitación** con selector de
+  huéspedes en casa + apellido), productos CRUD (precio/orden/activar, `pos.manage`), ventas del día
+  con ticket y anulación, y cierre del día (por medio de pago, cargado a habitaciones, anulaciones)
+  imprimible.
+- **Ticket** (`/comercio/ticket/[saleId]`, 80 mm default / 58 mm desde Ajustes → Cobros): hotel, punto,
+  número, fecha/hora en zona del hotel, ítems, total; si es cargo, línea de habitación+apellido y
+  firma; si se pagó, el medio; siempre "Comprobante no válido como factura". El detalle de cuenta
+  (`/bookings/cuenta/[id]`) usa el mismo pie y muestra el N° de comprobante si se cargó.
+- **Recepción/check-out**: sección **Cuenta** en tarjetas y en Reservas (alojamiento, consumos con
+  enlace al ticket, pagos, saldo; alta de consumo manual y anulación con motivo). Check-out con saldo
+  > 0 exige motivo (queda en auditoría `check_out_with_balance`) y acepta N° de comprobante opcional
+  (guardado en la reserva y auditado como `booking.invoice_number`). Sin CSV de facturación.
+- **Reportes**: sección Comercio con ventas por día/punto/producto y cargado vs. cobrado en el momento.
+- **Bug cazado en E2E**: el gate de módulos trataba el permiso `payments.*` (no es pantalla) como
+  módulo apagado → 404 al cobrar; corregido en `isModuleEnabled` (fuera del catálogo no se gatea).
+- **Verificación**: typecheck + lint + **215 unitarias** + `npm test` (DB **156 passed**, con
+  `pos_charges.test.ts`: aislamiento entre hoteles, precio manipulado ignorado, apellido
+  incorrecto/sin check-in rechazados, anulación con auditoría y saldo) + E2E completo **16 passed /
+  1 skipped** (nuevo `comercio.spec`: café + 3 medialunas cargados a habitación, visibles en
+  Recepción, cobro del saldo, check-out con comprobante y detalle de cuenta) + producción (módulo
+  apagado por defecto). Desplegado (Version ID `3bcdb23d-…`).
+
+
 
 
 

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requirePermission } from "@/lib/auth/session";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 function fail(hotelId: string, message: string): never {
@@ -80,15 +81,118 @@ export async function checkOut(formData: FormData) {
   await requirePermission(hotelId, "reception", "operate");
 
   const bookingId = String(formData.get("bookingId") ?? "");
+  const balanceReason = String(formData.get("balanceReason") ?? "").trim();
+  const invoiceNumber = String(formData.get("invoiceNumber") ?? "").trim().slice(0, 40);
   if (!bookingId) fail(hotelId, "Reserva inválida.");
 
   const supabase = await createClient();
+
+  const { data: balanceData, error: balanceError } = await supabase.rpc(
+    "booking_balance",
+    { p_booking_id: bookingId },
+  );
+  if (balanceError) fail(hotelId, balanceError.message);
+  const balanceCents = typeof balanceData === "number" ? balanceData : 0;
+
+  if (balanceCents > 0 && balanceReason.length < 2) {
+    fail(
+      hotelId,
+      "Queda un saldo pendiente. Escribí el motivo para continuar igual con el check-out.",
+    );
+  }
+
   const { error } = await supabase.rpc("check_out_booking", {
     p_booking_id: bookingId,
   });
   if (error) fail(hotelId, error.message);
 
+  if (invoiceNumber || balanceCents > 0) {
+    const admin = createAdminClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (invoiceNumber) {
+      await admin
+        .from("bookings")
+        .update({ invoice_number: invoiceNumber })
+        .eq("id", bookingId);
+      await admin.from("audit_log").insert({
+        hotel_id: hotelId,
+        actor_user_id: user?.id ?? null,
+        action: "booking.invoice_number",
+        entity: "booking",
+        entity_id: bookingId,
+        detail: { invoice_number: invoiceNumber },
+      });
+    }
+
+    if (balanceCents > 0) {
+      await admin.from("audit_log").insert({
+        hotel_id: hotelId,
+        actor_user_id: user?.id ?? null,
+        action: "check_out_with_balance",
+        entity: "booking",
+        entity_id: bookingId,
+        detail: { reason: balanceReason, balance_cents: balanceCents },
+      });
+    }
+  }
+
   ok(hotelId, "Check-out registrado");
+}
+
+function receptionRedirect(hotelId: string, bookingCode: string, message: string): never {
+  const query = new URLSearchParams({ ok: message });
+  if (bookingCode) query.set("code", bookingCode);
+  redirect(`/dashboard/${hotelId}/reception?${query.toString()}`);
+}
+
+/** Cargo manual a la cuenta (lavandería, etc.): solo reservas en curso. */
+export async function addBookingCharge(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "charges", "add", { screen: "reception" });
+
+  const bookingId = String(formData.get("bookingId") ?? "");
+  const bookingCode = String(formData.get("bookingCode") ?? "").trim();
+  const description = String(formData.get("description") ?? "").trim();
+  const amountCents = Math.round(Number(formData.get("amountPesos") ?? "0") * 100);
+
+  if (!bookingId || description.length < 2 || amountCents <= 0) {
+    fail(hotelId, "Completá concepto e importe del cargo.");
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("add_booking_charge", {
+    p_booking_id: bookingId,
+    p_description: description,
+    p_amount_cents: amountCents,
+  });
+  if (error) fail(hotelId, error.message);
+
+  receptionRedirect(hotelId, bookingCode, "Cargo registrado");
+}
+
+/** Anula un cargo manual con motivo obligatorio. */
+export async function voidBookingCharge(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "charges", "void", { screen: "reception" });
+
+  const chargeId = String(formData.get("chargeId") ?? "");
+  const bookingCode = String(formData.get("bookingCode") ?? "").trim();
+  const reason = String(formData.get("voidReason") ?? "").trim();
+  if (!chargeId || reason.length < 2) {
+    fail(hotelId, "El motivo de anulación es obligatorio.");
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("void_booking_charge", {
+    p_charge_id: chargeId,
+    p_reason: reason,
+  });
+  if (error) fail(hotelId, error.message);
+
+  receptionRedirect(hotelId, bookingCode, "Cargo anulado");
 }
 
 export async function registerPayment(formData: FormData) {

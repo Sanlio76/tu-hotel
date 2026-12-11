@@ -207,6 +207,26 @@ export async function saveHotelCheckinConfig(formData: FormData) {
   ok(hotelId, "Configuración de check-in guardada");
 }
 
+/** Guarda el ancho del ticket térmico (58 u 80 mm) en la configuración del hotel. */
+export async function saveTicketWidth(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "settings", "manage");
+
+  const widthMm = Number(formData.get("ticketWidth") ?? "80");
+  if (widthMm !== 58 && widthMm !== 80) {
+    fail(hotelId, "El ancho del ticket debe ser 58 u 80 mm.");
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_hotel_ticket_width", {
+    p_hotel_id: hotelId,
+    p_width_mm: widthMm,
+  });
+
+  if (error) fail(hotelId, error.message);
+  ok(hotelId, "Ancho de ticket guardado");
+}
+
 /** Guarda la cuenta de Mercado Pago del hotel (secretos cifrados en Vault vía RPC). */
 export async function savePaymentAccount(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");

@@ -1,0 +1,171 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+
+import { requirePermission } from "@/lib/auth/session";
+import { createClient } from "@/lib/supabase/server";
+
+function fail(hotelId: string, message: string): never {
+  redirect(
+    `/dashboard/${hotelId}/comercio?error=${encodeURIComponent(message)}`,
+  );
+}
+
+function okTicket(hotelId: string, saleId: string): never {
+  redirect(`/dashboard/${hotelId}/comercio/ticket/${saleId}?ok=1`);
+}
+
+function ok(hotelId: string, message: string): never {
+  revalidatePath(`/dashboard/${hotelId}/comercio`);
+  redirect(
+    `/dashboard/${hotelId}/comercio?ok=${encodeURIComponent(message)}`,
+  );
+}
+
+/** Registra una venta POS (precio y total salen de la base, ver RPC). */
+export async function createSale(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "pos", "sell", { screen: "comercio" });
+
+  const pointId = String(formData.get("pointId") ?? "");
+  const mode = String(formData.get("mode") ?? "paid");
+  const paymentMethod = String(formData.get("paymentMethod") ?? "").trim() || null;
+  const bookingId = String(formData.get("bookingId") ?? "").trim() || null;
+  const surname = String(formData.get("guestLastName") ?? "").trim() || null;
+
+  let items: unknown;
+  try {
+    items = JSON.parse(String(formData.get("items") ?? "[]"));
+  } catch {
+    fail(hotelId, "El pedido no es válido.");
+  }
+  if (!pointId || !Array.isArray(items) || items.length === 0) {
+    fail(hotelId, "Agregá al menos un producto al pedido.");
+  }
+
+  const supabase = await createClient();
+  const { data: saleId, error } = await supabase.rpc("create_pos_sale", {
+    p_hotel_id: hotelId,
+    p_point_id: pointId,
+    p_items: items,
+    p_mode: mode,
+    p_payment_method: paymentMethod,
+    p_booking_id: bookingId,
+    p_guest_last_name: surname,
+  });
+  if (error) fail(hotelId, error.message);
+
+  revalidatePath(`/dashboard/${hotelId}/comercio`);
+  okTicket(hotelId, String(saleId));
+}
+
+/** Anula una venta con motivo (si fue cargo, también anula el consumo). */
+export async function voidSale(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "pos", "void", { screen: "comercio" });
+
+  const saleId = String(formData.get("saleId") ?? "");
+  const reason = String(formData.get("voidReason") ?? "").trim();
+  if (!saleId || reason.length < 2) {
+    fail(hotelId, "El motivo de anulación es obligatorio.");
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("void_pos_sale", {
+    p_sale_id: saleId,
+    p_reason: reason,
+  });
+  if (error) fail(hotelId, error.message);
+
+  ok(hotelId, "Venta anulada");
+}
+
+/** Alta de punto de venta (pos.manage). */
+export async function createPoint(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "pos", "manage", { screen: "comercio" });
+
+  const name = String(formData.get("name") ?? "").trim();
+  if (name.length < 2) fail(hotelId, "Indicá el nombre del punto de venta.");
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("pos_points")
+    .insert({ hotel_id: hotelId, name });
+  if (error) fail(hotelId, error.message);
+
+  ok(hotelId, "Punto de venta creado");
+}
+
+/** Alta de producto (pos.manage). El precio se guarda en centavos desde acá. */
+export async function createProduct(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "pos", "manage", { screen: "comercio" });
+
+  const name = String(formData.get("name") ?? "").trim();
+  const category = String(formData.get("category") ?? "").trim() || "General";
+  const pointId = String(formData.get("pointId") ?? "").trim() || null;
+  const priceCents = Math.round(Number(formData.get("pricePesos") ?? "0") * 100);
+  const sortOrder = Math.trunc(Number(formData.get("sortOrder") ?? "0") || 0);
+
+  if (name.length < 1 || priceCents <= 0) {
+    fail(hotelId, "Completá nombre y precio mayor a cero.");
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("pos_products").insert({
+    hotel_id: hotelId,
+    point_id: pointId,
+    category,
+    name,
+    price_cents: priceCents,
+    sort_order: sortOrder,
+  });
+  if (error) fail(hotelId, error.message);
+
+  ok(hotelId, "Producto creado");
+}
+
+/** Edición rápida de precio y orden (pos.manage). */
+export async function updateProduct(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "pos", "manage", { screen: "comercio" });
+
+  const productId = String(formData.get("productId") ?? "");
+  const priceCents = Math.round(Number(formData.get("pricePesos") ?? "0") * 100);
+  const sortOrder = Math.trunc(Number(formData.get("sortOrder") ?? "0") || 0);
+  if (!productId || priceCents <= 0) {
+    fail(hotelId, "Precio inválido.");
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("pos_products")
+    .update({ price_cents: priceCents, sort_order: sortOrder })
+    .eq("id", productId)
+    .eq("hotel_id", hotelId);
+  if (error) fail(hotelId, error.message);
+
+  ok(hotelId, "Producto actualizado");
+}
+
+/** Activa/desactiva un producto (pos.manage). */
+export async function toggleProduct(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "pos", "manage", { screen: "comercio" });
+
+  const productId = String(formData.get("productId") ?? "");
+  const active = String(formData.get("active") ?? "") === "true";
+  if (!productId) fail(hotelId, "Producto inválido.");
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("pos_products")
+    .update({ active })
+    .eq("id", productId)
+    .eq("hotel_id", hotelId);
+  if (error) fail(hotelId, error.message);
+
+  ok(hotelId, active ? "Producto activado" : "Producto desactivado");
+}
