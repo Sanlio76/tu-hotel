@@ -277,7 +277,7 @@ export function SellPanel({
                           En el pedido: {inOrder}
                         </p>
                       )}
-                      <div className="mt-2 flex items-center gap-2">
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           aria-label={`Quitar uno de ${p.name}`}
@@ -298,16 +298,16 @@ export function SellPanel({
                         >
                           +
                         </button>
+                        <button
+                          type="button"
+                          aria-label={`Añadir ${p.name} al pedido`}
+                          onClick={() => addToOrder(p.id)}
+                          disabled={draft === 0}
+                          className="min-h-11 rounded-lg bg-stone-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-stone-700 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          Añadir{draft > 0 ? ` (${draft})` : ""}
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        aria-label={`Añadir ${p.name} al pedido`}
-                        onClick={() => addToOrder(p.id)}
-                        disabled={draft === 0}
-                        className="mt-2 min-h-11 w-full rounded-lg bg-stone-900 text-sm font-semibold text-white transition-colors hover:bg-stone-700 disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        Añadir{draft > 0 ? ` (${draft})` : ""}
-                      </button>
                     </div>
                   );
                 })}

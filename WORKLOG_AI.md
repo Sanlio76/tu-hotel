@@ -4599,6 +4599,23 @@ en la lista se puede modificar la cantidad o eliminar el consumible.
   habilita con +, la línea aparece en el pedido y se elimina sin confirmar ninguna venta);
   demo restaurado a sin-configurar.
 
+---
+
+## 2026-12-11 — «Añadir» al tamaño de su texto, en la fila de cantidad (8.87)
+
+**Pedido del responsable:** la caja del botón «Añadir» se ve muy grande; que tome tamaño según el
+texto, respetando buena visión de los botones y el número.
+
+**Hecho comprobado:**
+
+- «Añadir» dejó de ocupar el 100% del ancho de la tarjeta en una fila propia: ahora vive en la
+  **misma fila** que − / cantidad / +, con ancho según su texto (`px-4`, sin `w-full`) y la fila
+  con `flex-wrap` para tarjetas angostas. Los botones −/+ y el número conservan su tamaño (44 px
+  de alto; número legible en 16 px semibold).
+- **Verificado**: typecheck + lint + build; E2E de Comercio en verde con el nuevo layout;
+  desplegado (Version ID `e02e553f-…`) y medido en producción: botón de **76 px** de ancho sobre
+  tarjeta de 280 px (antes ocupaba todo el ancho), 44 px de alto; demo restaurado.
+
 
 
 
