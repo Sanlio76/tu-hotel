@@ -198,6 +198,22 @@ la entrada en vigencia implica la aceptación de la nueva versión.
 Límites de responsabilidad, exclusiones, ley aplicable, jurisdicción, duración y renovación:
 **[pendiente: revisión legal]**.
 
+## 20. Agenda de eventos (contenido aportado por terceros)
+
+- La agenda muestra eventos de la ciudad (fiestas, espectáculos, deportes, ferias) publicados
+  por organizadores externos a través de cuentas de «editor de agenda». **Ni tuhotel ni el
+  hotel organizan ni garantizan esos eventos**: fechas, lugares, precios y enlaces de entradas
+  son responsabilidad exclusiva de cada organizador, que también responde por los derechos de
+  las fotos e imágenes que sube.
+- tuhotel puede revisar, rechazar, retirar o archivar cualquier publicación en cualquier
+  momento, sin que ello genere derecho a reembolso alguno más allá de lo previsto en las
+  condiciones de anunciantes.
+- Los hoteles pueden activar o desactivar el módulo Agenda de su sitio en cualquier momento;
+  con el módulo desactivado la agenda no se muestra a sus huéspedes.
+- Las condiciones de publicación para anunciantes (aprobación previa, pago posterior a la
+  aprobación, vigencia y baja) se detallan en el documento de condiciones de anunciantes.
+  **[pendiente: revisión legal]**
+
 ---
 
 ## Anexo A — Puntos abiertos

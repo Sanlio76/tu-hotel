@@ -5036,6 +5036,29 @@ ningún dato de hotel.
   precio copiado, orden visible en admin). El sandbox completo queda pendiente de las
   credenciales de prueba de la cuenta de la plataforma (criterio E.61). Migraciones aplicadas.
 
+---
+
+## 2026-12-11 — Paquete 13, Parte E: estadísticas del editor y cierre (8.98-E)
+
+**Hecho comprobado (mig. 0084, D-155):**
+
+- RPC `agenda_editor_stats`: totales por evento/día del organizador y cantidad de hoteles, sin
+  `hotel_id` ni nombres en la salida. Pantalla de Estadísticas del portal con selector de
+  evento, tarjetas (vistas, aperturas, calendario, compartidos, kiosco, hoteles) y vistas por día.
+- Documentos: `docs/17` §20 (agenda de terceros: organizador responsable de información y
+  fotos; tuhotel puede rechazar/retirar; el hotel puede desactivar el módulo), nuevo
+  `docs/27_CONDICIONES_ANUNCIANTES_BORRADOR.md` (publicación, aprobación, pago posterior,
+  productos, vigencia, responsabilidad, baja con lo pagado `[pendiente: abogado]`, precios
+  `[pendiente]`, facturación fuera del sistema) y `docs/23` §3 bis (datos de editores y
+  estadísticas anónimas).
+- **Verificado**: typecheck + lint + build; unitarias **232**; DB **222** (RPC sin `hotel_id`,
+  rechazo a no editores); E2E `agenda-stats` (totales 5 vistas/3 aperturas, 2 hoteles, nombres
+  ausentes) y la suite completa de agenda (6 tests: editor, flujos municipal/privado, público,
+  kiosco, pagos, estadísticas). **Desplegado** (Version `5a2ec617-…`) y comprobado en
+  producción: login de editor a `/editor/eventos`, 404 en `/dashboard` y `/admin`, agenda
+  pública 404 con el módulo apagado en el demo. El webhook sin secreto configurado responde
+  500 (rechazo seguro) hasta cargar `PLATFORM_MP_*` del titular como secrets del Worker.
+
 
 
 

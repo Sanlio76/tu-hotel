@@ -39,6 +39,20 @@ lo pide en el check-in, datos de la reserva, pagos y consumos registrados en su 
 obligatorios por normativa son opcionales, y el establecimiento puede desactivarlos (por ejemplo,
 pedir o no el documento en el check-in web).
 
+## 3 bis. Editores de agenda y estadísticas de agenda
+
+- Las cuentas de **editores de agenda** (personas que cargan eventos por cuenta de un
+  organizador municipal o privado) tratan: nombre completo y email de la cuenta, y los datos
+  de contacto del organizador (persona de contacto, email y teléfono) cargados por el
+  administrador global. Esas cuentas no acceden a datos de hoteles ni de huéspedes.
+- Las **estadísticas de la agenda son contadores agregados y anónimos** (vistas, aperturas,
+  agregados al calendario, compartidos y vistas en kiosco, por evento, hotel y día). No usan
+  cookies de seguimiento ni identificadores personales, y el editor solo ve totales de su
+  organización y la cantidad de hoteles donde se mostró cada evento —nunca qué hotel fue—.
+- Los pagos de publicación/destacado se procesan con Mercado Pago; tuhotel guarda el importe,
+  el estado de la orden y el identificador del pago para conciliar, sin guardar los datos de
+  la tarjeta del anunciante.
+
 ## 4. Proveedores (encargados y subencargados)
 
 Para prestar el servicio se utilizan proveedores externos:

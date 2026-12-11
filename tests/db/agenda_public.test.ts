@@ -210,6 +210,29 @@ describe("agenda pública: estadísticas y destacados (0079)", () => {
     expect(code).toBe("23514");
   });
 
+  it("agenda_editor_stats: totales del organizador sin hotel_id ni nombres", async () => {
+    const rows = await asUserCommitting(EDITOR, async (c) => {
+      const res = await c.query<Record<string, unknown>>(
+        "select * from public.agenda_editor_stats($1::uuid)",
+        [publishedEventId],
+      );
+      return res.rows;
+    });
+    expect(rows.length).toBe(1);
+    expect(rows[0].views).toBe(2);
+    expect(rows[0].shares).toBe(1);
+    expect(rows[0].hotels_count).toBe(1);
+    expect(Object.keys(rows[0])).not.toContain("hotel_id");
+
+    // Un usuario de hotel no es editor: la RPC lo rechaza.
+    const code = await expectSqlError(() =>
+      asUserCommitting(HOTEL_ADMIN, (c) =>
+        c.query("select * from public.agenda_editor_stats($1::uuid)", [publishedEventId]),
+      ),
+    );
+    expect(code).toBe("42501");
+  });
+
   it("agenda_featured solo se lee para eventos publicados", async () => {
     await client.query(
       "insert into public.agenda_featured (event_id, from_date, to_date) values ($1, '2099-01-01', '2099-01-03')",
