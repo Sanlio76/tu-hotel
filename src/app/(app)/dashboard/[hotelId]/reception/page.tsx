@@ -31,6 +31,7 @@ import {
   voidBookingCharge,
 } from "./actions";
 import { AutoRefresh } from "./auto-refresh";
+import { ScanSessionLauncher } from "./scan-session";
 import { CopyCheckinLink } from "./copy-checkin-link";
 
 const METHODS = [
@@ -661,6 +662,8 @@ export default async function ReceptionPage({
         title="Recepción"
         description="Llegadas, salidas y huéspedes en casa."
         actions={
+          <div className="flex items-start gap-2">
+          {canOperate && <ScanSessionLauncher hotelId={hotelId} />}
           <form
             method="get"
             action={`/dashboard/${hotelId}/reception`}
@@ -688,6 +691,7 @@ export default async function ReceptionPage({
               </Link>
             )}
           </form>
+          </div>
         }
       />
 

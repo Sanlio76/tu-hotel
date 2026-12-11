@@ -116,6 +116,13 @@ test.describe("recepción: llegadas", () => {
         timeout: 20000,
       });
 
+      // «Escanear con celular»: la PC muestra el QR de la sesión (el celular solo abre la cámara).
+      await page.getByRole("button", { name: "Escanear con celular" }).click();
+      await expect(
+        page.getByAltText("QR para escanear con el celular"),
+      ).toBeVisible({ timeout: 20000 });
+      await page.getByRole("button", { name: "Cancelar" }).click();
+
       // «Llegaron todos»: marca a las 3 personas y emite el código de cargo.
       await card.getByRole("button", { name: /Llegaron todos/ }).click();
       await expect(card.getByText("3 de 3 llegaron")).toBeVisible({

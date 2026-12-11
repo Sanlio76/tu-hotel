@@ -4713,6 +4713,37 @@ por él no le dio el PIN de consumos.
   Salidas sin sección de llegadas; check-in desde Reservas aterrizando en «En casa» con la
   tarjeta); datos de prueba eliminados.
 
+---
+
+## 2026-12-11 — Escaneo PC↔celular: la cámara del celular abre la reserva en la PC (8.92)
+
+**Pedido del responsable:** recepción tiene PC; hacer una opción que solo abra un link a la
+cámara del celular, para no abrir todo el sistema en el celular o tablet. (Contexto: el QR del
+huésped ya se abre con cualquier cámara sin instalar app; lo que faltaba era el puente al
+mostrador, manteniendo la validación humana del check-in.)
+
+**Hecho comprobado:**
+
+- **Migración `0071_reception_scan_sessions.sql`** (aplicada a staging): tabla de sesiones de
+  escaneo (hotel, creador, código escaneado, vence a los 5 minutos) con RLS
+  (recepción operativa del hotel) y RPC `reception_booking_code_by_token` (solo recepción del
+  hotel de esa reserva). Librería `jsqr` para decodificar en el navegador.
+- **PC**: botón «Escanear con celular» en Recepción → QR de sesión con cuenta regresiva; cada
+  2 segundos consulta la sesión y, al llegar el código, abre sola esa reserva en la pestaña
+  Llegadas. **Celular**: página liviana sin menú lateral (`/reception/escanear/{sesión}`) con la
+  cámara en vivo; al leer el pase (URL con token, URL con código, o código suelto —parser
+  compartido con pruebas unitarias—) envía el código a la sesión y avisa «enviado a la
+  computadora». Requiere sesión iniciada como recepción en ese navegador (una vez) y permiso de
+  cámara; sin cámara, el código se sigue escribiendo en la PC como hasta ahora. La validación de
+  personas y la emisión del PIN siguen a cargo de recepción.
+- **Verificado**: unitarias del parser 4/4; DB `scan_sessions` 2/2 (creación/escritura por
+  recepción del hotel, invisibilidad para otro hotel, token→código solo para su recepción,
+  42501 para terceros) —incluye la corrección de un `GRANT EXECUTE` sin `FUNCTION` detectado en
+  la primera corrida—; typecheck/lint/build; E2E de Recepción (QR de sesión visible en la PC);
+  desplegado (Version ID `10045c6f-…`) y probado punta a punta en producción con dos contextos
+  (PC crea la sesión → el «celular» abre solo la cámara, sin menú → guarda el código → la PC
+  abre la reserva sola); datos de prueba eliminados.
+
 
 
 
