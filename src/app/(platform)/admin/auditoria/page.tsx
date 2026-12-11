@@ -3,10 +3,10 @@ import { requirePlatformAdminPage } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { Alert } from "@/components/ui/alert";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Field, inputClass } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
-import { SearchSelect } from "@/components/ui/search-select";
 import { ListToolbar } from "@/components/ui/list-toolbar";
+
+import { AuditFilters } from "./audit-filters";
 import { parsePagination, sanitizeIlike, totalPagesFor } from "@/lib/pagination";
 
 function safeDetail(detail: unknown): Record<string, unknown> {
@@ -130,47 +130,13 @@ export default async function AdminAuditPage({
         searchPlaceholder="Buscar por acción o entidad…"
         extraFilterParams={["hotel", "actor", "action"]}
       >
-        {({ updateParam }) => (
-          <>
-            <div className="min-w-56">
-              <SearchSelect
-                allowEmpty
-                emptyLabel="Todos"
-                placeholder="Todos"
-                label="Hotel"
-                value={hotel ?? ""}
-                onValueChange={(v) => updateParam("hotel", v)}
-                options={((hotels ?? []) as Array<{ id: string; name: string; slug: string }>).map(
-                  (h) => ({
-                    value: h.id,
-                    label: h.name,
-                    description: h.slug,
-                    keywords: `${h.name} ${h.slug}`,
-                  }),
-                )}
-              />
-            </div>
-            <Field label="Actor (email)">
-              <input
-                name="actor"
-                defaultValue={actor ?? ""}
-                placeholder="usuario@hotel.com"
-                className={inputClass}
-              />
-            </Field>
-            <Field label="Acción">
-              <input
-                name="action"
-                defaultValue={action ?? ""}
-                placeholder="update, create…"
-                className={inputClass}
-              />
-            </Field>
-            <Field label="Desde">
-              <input type="date" name="from" defaultValue={from ?? ""} className={inputClass} />
-            </Field>
-          </>
-        )}
+        <AuditFilters
+          hotels={((hotels ?? []) as Array<{ id: string; name: string; slug: string }>)}
+          hotelId={hotel ?? ""}
+          actor={actor ?? ""}
+          action={action ?? ""}
+          from={from ?? ""}
+        />
       </ListToolbar>
 
       {(rows ?? []).length === 0 ? (

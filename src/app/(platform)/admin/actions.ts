@@ -681,6 +681,127 @@ export async function setAgendaOrderInvoiceAdmin(formData: FormData) {
   redirect(`/admin/agenda/pagos?ok=${encodeURIComponent("Factura registrada")}`);
 }
 
+function agendaFailTo(message: string, eventId?: string): never {
+  const base = eventId ? `/admin/agenda/${eventId}` : "/admin/agenda";
+  redirect(`${base}?error=${encodeURIComponent(message)}`);
+}
+
+function agendaSocial(formData: FormData): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const key of ["instagram", "facebook", "tiktok", "web", "whatsapp"]) {
+    const value = String(formData.get(`social_${key}`) ?? "").trim();
+    if (value) out[key] = value;
+  }
+  return out;
+}
+
+function agendaCore(formData: FormData) {
+  const num = (name: string) => {
+    const raw = String(formData.get(name) ?? "").trim().replace(",", ".");
+    if (!raw) return null;
+    const value = Number(raw);
+    return Number.isFinite(value) ? value : null;
+  };
+  return {
+    p_title: String(formData.get("title") ?? "").trim(),
+    p_summary: String(formData.get("summary") ?? "").trim(),
+    p_description: String(formData.get("description") ?? "").trim(),
+    p_category: String(formData.get("category") ?? "otro").trim() || "otro",
+    p_venue_name: String(formData.get("venueName") ?? "").trim(),
+    p_address: String(formData.get("address") ?? "").trim() || null,
+    p_latitude: num("latitude"),
+    p_longitude: num("longitude"),
+    p_is_free: formData.get("isFree") === "on",
+    p_price_text: String(formData.get("priceText") ?? "").trim() || null,
+    p_title_en: String(formData.get("titleEn") ?? "").trim() || null,
+    p_summary_en: String(formData.get("summaryEn") ?? "").trim() || null,
+    p_description_en: String(formData.get("descriptionEn") ?? "").trim() || null,
+  };
+}
+
+/**
+ * Carga asistida desde el admin global: crea el evento en borrador para el
+ * organizador elegido (+ primera fecha) y abre su detalle para seguir
+ * editando/fotos/publicar. El portal del editor sigue siendo la vía normal.
+ */
+export async function createAgendaEventAdmin(formData: FormData) {
+  await requirePlatformAdminSession();
+  const organizerId = String(formData.get("organizerId") ?? "");
+  const startsAt = String(formData.get("startsAt") ?? "").trim();
+  const endsAt = String(formData.get("endsAt") ?? "").trim();
+  if (!organizerId) agendaFailTo("Elegí un organizador.");
+  if (!startsAt || !endsAt) agendaFailTo("Cargá al menos una fecha (desde/hasta).");
+
+  const supabase = await createClient();
+  const { data: eventId, error } = await supabase.rpc(
+    "create_agenda_event_for_organizer",
+    {
+      p_organizer_id: organizerId,
+      ...agendaCore(formData),
+      p_ticket_url: String(formData.get("ticketUrl") ?? "").trim() || null,
+      p_social_links: agendaSocial(formData),
+    },
+  );
+  if (error || !eventId) {
+    agendaFailTo(error?.message ?? "No se pudo crear el evento.");
+  }
+
+  const { error: occError } = await supabase.rpc("add_agenda_occurrence", {
+    p_event_id: eventId as string,
+    p_starts_at: new Date(startsAt).toISOString(),
+    p_ends_at: new Date(endsAt).toISOString(),
+    p_note: String(formData.get("note") ?? "").trim() || null,
+  });
+  if (occError) agendaFailTo(occError.message, eventId as string);
+
+  revalidatePath("/admin/agenda");
+  redirect(
+    `/admin/agenda/${eventId as string}?ok=${encodeURIComponent("Evento creado en borrador")}`,
+  );
+}
+
+/** Edición de datos centrales desde el detalle del admin (update ya lo permite). */
+export async function updateAgendaEventAdmin(formData: FormData) {
+  await requirePlatformAdminSession();
+  const eventId = String(formData.get("eventId") ?? "");
+  if (!eventId) agendaFailTo("Evento inválido.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("update_agenda_event", {
+    p_event_id: eventId,
+    ...agendaCore(formData),
+  });
+  if (error) agendaFailTo(error.message, eventId);
+
+  const { error: linksError } = await supabase.rpc("set_agenda_event_links", {
+    p_event_id: eventId,
+    p_ticket_url: String(formData.get("ticketUrl") ?? "").trim() || null,
+    p_social_links: agendaSocial(formData),
+  });
+  if (linksError) agendaFailTo(linksError.message, eventId);
+
+  revalidatePath("/admin/agenda");
+  redirect(
+    `/admin/agenda/${eventId}?ok=${encodeURIComponent("Cambios guardados")}`,
+  );
+}
+
+/** Envía a revisión (privado) o publica directo (municipal) desde el admin. */
+export async function submitAgendaEventAdmin(formData: FormData) {
+  await requirePlatformAdminSession();
+  const eventId = String(formData.get("eventId") ?? "");
+  if (!eventId) agendaFailTo("Evento inválido.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("submit_agenda_event", {
+    p_event_id: eventId,
+  });
+  if (error) agendaFailTo(error.message, eventId);
+
+  revalidatePath("/admin/agenda");
+  redirect(`/admin/agenda/${eventId}?ok=${encodeURIComponent("Listo")}`);
+}
+
 export async function publishAgendaEventAdmin(formData: FormData) {
   await requirePlatformAdminSession();
   const eventId = String(formData.get("eventId") ?? "");

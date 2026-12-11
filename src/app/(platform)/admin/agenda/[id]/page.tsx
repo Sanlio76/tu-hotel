@@ -16,11 +16,17 @@ import {
   formatOccurrence,
 } from "@/lib/agenda/display";
 
+import { Field, inputClass } from "@/components/ui/field";
+import {
+  AGENDA_CATEGORIES,
+} from "@/lib/agenda/display";
 import {
   approveAgendaEvent,
   archiveAgendaEventAdmin,
   publishAgendaEventAdmin,
   rejectAgendaEvent,
+  submitAgendaEventAdmin,
+  updateAgendaEventAdmin,
 } from "../../actions";
 
 type EventDetail = {
@@ -31,6 +37,11 @@ type EventDetail = {
   category: string;
   venue_name: string;
   address: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  title_en: string | null;
+  summary_en: string | null;
+  description_en: string | null;
   city: string;
   is_free: boolean;
   price_text: string | null;
@@ -65,7 +76,7 @@ export default async function AdminAgendaEventDetailPage({
   const { data } = await admin
     .from("agenda_events")
     .select(
-      "id, title, summary, description, category, venue_name, address, city, is_free, price_text, ticket_url, social_links, status, rejection_reason, organizer:agenda_organizers(name, kind)",
+      "id, title, summary, description, category, venue_name, address, latitude, longitude, title_en, summary_en, description_en, city, is_free, price_text, ticket_url, social_links, status, rejection_reason, organizer:agenda_organizers(name, kind)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -213,8 +224,95 @@ export default async function AdminAgendaEventDetailPage({
         )}
       </Card>
 
+      <Card title="Editar evento" description="Datos centrales, precio, entradas y redes. Para privados publicados, un cambio mayor vuelve a revisión.">
+        <form action={updateAgendaEventAdmin} className="grid gap-4 sm:grid-cols-2">
+          <input type="hidden" name="eventId" value={event.id} />
+          <Field label="Título">
+            <input name="title" required defaultValue={event.title} className={inputClass} />
+          </Field>
+          <Field label="Categoría">
+            <select name="category" defaultValue={event.category} className={inputClass}>
+              {AGENDA_CATEGORIES.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <div className="sm:col-span-2">
+            <Field label="Resumen corto">
+              <input name="summary" required defaultValue={event.summary} className={inputClass} />
+            </Field>
+          </div>
+          <div className="sm:col-span-2">
+            <Field label="Descripción completa">
+              <textarea name="description" required rows={5} defaultValue={event.description} className={inputClass} />
+            </Field>
+          </div>
+          <Field label="Lugar">
+            <input name="venueName" required defaultValue={event.venue_name} className={inputClass} />
+          </Field>
+          <Field label="Dirección">
+            <input name="address" defaultValue={event.address ?? ""} className={inputClass} />
+          </Field>
+          <Field label="Latitud">
+            <input name="latitude" inputMode="decimal" defaultValue={event.latitude?.toString() ?? ""} className={inputClass} />
+          </Field>
+          <Field label="Longitud">
+            <input name="longitude" inputMode="decimal" defaultValue={event.longitude?.toString() ?? ""} className={inputClass} />
+          </Field>
+          <label className="flex items-end gap-2 pb-2 text-sm font-medium text-stone-900">
+            <input type="checkbox" name="isFree" defaultChecked={event.is_free} className="h-4 w-4 accent-brand-800" />
+            Es gratis
+          </label>
+          <Field label="Precio — texto libre">
+            <input name="priceText" defaultValue={event.price_text ?? ""} className={inputClass} />
+          </Field>
+          <Field label="Link de entradas">
+            <input name="ticketUrl" defaultValue={event.ticket_url ?? ""} className={inputClass} />
+          </Field>
+          <Field label="Instagram">
+            <input name="social_instagram" defaultValue={social.instagram ?? ""} className={inputClass} />
+          </Field>
+          <Field label="Facebook">
+            <input name="social_facebook" defaultValue={social.facebook ?? ""} className={inputClass} />
+          </Field>
+          <Field label="TikTok">
+            <input name="social_tiktok" defaultValue={social.tiktok ?? ""} className={inputClass} />
+          </Field>
+          <Field label="Web">
+            <input name="social_web" defaultValue={social.web ?? ""} className={inputClass} />
+          </Field>
+          <Field label="WhatsApp">
+            <input name="social_whatsapp" defaultValue={social.whatsapp ?? ""} className={inputClass} />
+          </Field>
+          <Field label="Título (EN, opcional)">
+            <input name="titleEn" defaultValue={event.title_en ?? ""} className={inputClass} />
+          </Field>
+          <Field label="Resumen (EN, opcional)">
+            <input name="summaryEn" defaultValue={event.summary_en ?? ""} className={inputClass} />
+          </Field>
+          <div className="sm:col-span-2">
+            <Field label="Descripción (EN, opcional)">
+              <textarea name="descriptionEn" rows={3} defaultValue={event.description_en ?? ""} className={inputClass} />
+            </Field>
+          </div>
+          <div className="self-end">
+            <Button type="submit">Guardar cambios</Button>
+          </div>
+        </form>
+      </Card>
+
       <Card title="Revisión">
         <div className="flex flex-wrap items-center gap-2">
+          {(event.status === "draft" || event.status === "rejected") && (
+            <form action={submitAgendaEventAdmin}>
+              <input type="hidden" name="eventId" value={event.id} />
+              <Button type="submit">
+                {organizer?.kind === "municipal" ? "Publicar" : "Enviar a revisión"}
+              </Button>
+            </form>
+          )}
           {event.status === "in_review" && (
             <>
               <form action={approveAgendaEvent}>

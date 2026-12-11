@@ -12,6 +12,7 @@ import { ListToolbar } from "@/components/ui/list-toolbar";
 import { PageHeader } from "@/components/ui/page-header";
 import { SearchSelect } from "@/components/ui/search-select";
 import {
+  AGENDA_CATEGORIES,
   AGENDA_EVENT_STATUSES,
   AGENDA_STATUS_LABEL,
   agendaCategoryLabel,
@@ -23,10 +24,12 @@ import {
   approveAgendaEvent,
   archiveAgendaEventAdmin,
   createAgendaEditor,
+  createAgendaEventAdmin,
   publishAgendaEventAdmin,
   rejectAgendaEvent,
   removeAgendaEditor,
   setAgendaEditorActive,
+  submitAgendaEventAdmin,
   upsertAgendaOrganizer,
 } from "../actions";
 
@@ -253,6 +256,16 @@ export default async function AdminAgendaPage({
                   )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                  {(event.status === "draft" || event.status === "rejected") && (
+                    <form action={submitAgendaEventAdmin}>
+                      <input type="hidden" name="eventId" value={event.id} />
+                      <Button type="submit" size="sm">
+                        {organizerOf(event)?.kind === "municipal"
+                          ? "Publicar"
+                          : "Enviar a revisión"}
+                      </Button>
+                    </form>
+                  )}
                   {event.status === "approved_unpaid" && (
                     <form action={publishAgendaEventAdmin}>
                       <input type="hidden" name="eventId" value={event.id} />
@@ -274,6 +287,97 @@ export default async function AdminAgendaPage({
             ))}
           </ul>
         )}
+      </Card>
+
+      <Card
+        title="Nuevo evento"
+        description="Carga asistida desde el admin global en nombre de un organizador (nace en borrador). Los editores también cargan desde su portal /editor."
+      >
+        <form action={createAgendaEventAdmin} className="grid gap-4 sm:grid-cols-2">
+          <Field label="Organizador">
+            <SearchSelect
+              name="organizerId"
+              required
+              placeholder="Elegí un organizador…"
+              aria-label="Organizador del evento"
+              options={organizers.map((o) => ({
+                value: o.id,
+                label: o.name,
+                description: `${o.kind === "municipal" ? "Municipal" : "Privado"} · ${o.city}`,
+                keywords: `${o.name} ${o.city}`,
+              }))}
+            />
+          </Field>
+          <Field label="Categoría">
+            <select name="category" defaultValue="otro" className={inputClass}>
+              {AGENDA_CATEGORIES.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Título">
+            <input name="title" required className={inputClass} />
+          </Field>
+          <Field label="Lugar">
+            <input name="venueName" required className={inputClass} placeholder="Plaza principal" />
+          </Field>
+          <div className="sm:col-span-2">
+            <Field label="Resumen corto">
+              <input name="summary" required className={inputClass} />
+            </Field>
+          </div>
+          <div className="sm:col-span-2">
+            <Field label="Descripción completa">
+              <textarea name="description" required rows={5} className={inputClass} />
+            </Field>
+          </div>
+          <Field label="Dirección">
+            <input name="address" className={inputClass} placeholder="Calle y número" />
+          </Field>
+          <Field label="Link de entradas (opcional)">
+            <input name="ticketUrl" className={inputClass} placeholder="https://…" />
+          </Field>
+          <Field label="Latitud (opcional)">
+            <input name="latitude" inputMode="decimal" className={inputClass} placeholder="-35.57" />
+          </Field>
+          <Field label="Longitud (opcional)">
+            <input name="longitude" inputMode="decimal" className={inputClass} placeholder="-58.43" />
+          </Field>
+          <Field label="Desde (fecha y hora)">
+            <input type="datetime-local" name="startsAt" required className={inputClass} />
+          </Field>
+          <Field label="Hasta (fecha y hora)">
+            <input type="datetime-local" name="endsAt" required className={inputClass} />
+          </Field>
+          <Field label="Nota de la fecha (opcional)">
+            <input name="note" className={inputClass} placeholder="Función 20 h" />
+          </Field>
+          <label className="flex items-end gap-2 pb-2 text-sm font-medium text-stone-900">
+            <input type="checkbox" name="isFree" className="h-4 w-4 accent-brand-800" />
+            Es gratis
+          </label>
+          <Field label="Precio — texto libre (si no es gratis)">
+            <input name="priceText" className={inputClass} placeholder="$ 5.000 anticipada" />
+          </Field>
+          <Field label="Instagram (opcional)">
+            <input name="social_instagram" className={inputClass} placeholder="https://…" />
+          </Field>
+          <Field label="Web (opcional)">
+            <input name="social_web" className={inputClass} placeholder="https://…" />
+          </Field>
+          <Field label="WhatsApp (opcional)">
+            <input name="social_whatsapp" className={inputClass} placeholder="https://wa.me/…" />
+          </Field>
+          <div className="self-end">
+            <Button type="submit">Crear evento en borrador</Button>
+          </div>
+        </form>
+        <p className="mt-2 text-xs text-stone-500">
+          Las fotos se suman después desde el detalle del evento (o desde el portal del editor
+          del organizador).
+        </p>
       </Card>
 
       <Card title="Organizadores" description="Municipales publican directo; privados van a revisión.">

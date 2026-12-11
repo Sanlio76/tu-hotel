@@ -257,6 +257,36 @@ describe("agenda: pagos de anunciantes (0080)", () => {
     expect(rows[0].invoice_number).toBe("A-0001-1");
   });
 
+  it("el admin global crea un evento para un organizador; un editor no (0086)", async () => {
+    const createdId = await rpcAs<string>(
+      PLATFORM,
+      `select public.create_agenda_event_for_organizer($1::uuid,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14,$15,$16) as id`,
+      [
+        orgId, "Creado Por Admin", "Resumen admin", "Descripción admin.", "musica",
+        "Plaza", "Calle 1", null, null, true, null, null, "{}", null, null, null,
+      ],
+    );
+    const { rows } = await client.query<{ status: string; city: string }>(
+      "select status, city from public.agenda_events where id = $1",
+      [createdId],
+    );
+    expect(rows[0].status).toBe("draft");
+    expect(rows[0].city).toBe("chascomus");
+    await client.query("delete from public.agenda_events where id = $1", [createdId]);
+
+    const code = await expectSqlError(() =>
+      rpcAs(
+        EDITOR,
+        `select public.create_agenda_event_for_organizer($1::uuid,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14,$15,$16) as id`,
+        [
+          orgId, "No Debería", "Resumen", "Descripción.", "musica", "Plaza", null,
+          null, null, true, null, null, "{}", null, null, null,
+        ],
+      ),
+    );
+    expect(code).toBe("42501");
+  });
+
   it("cambiar el precio no pisa el monto de una orden ya creada", async () => {
     const before = await rpcAs<string>(
       EDITOR,

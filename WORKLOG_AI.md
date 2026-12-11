@@ -5072,6 +5072,17 @@ destacado pago vigente y como destacado propio del hotel. Verificado en producci
 7 fotos, detalle con «Cómo llegar» a Google Maps y acciones de calendario, y panel con «Tu
 destacado». Para quitarla: borrar los eventos de esos dos organizadores (o pedírmelo).
 
+**Correcciones (pedido del responsable)**: (1) Auditoría daba 500: los hijos de `ListToolbar`
+se pasaban como función desde el servidor. Nuevo `audit-filters.tsx` (cliente) —la página carga
+y filtrar por hotel/actor/acción/desde funciona— con E2E `audit.spec`. (2) Mig. 0086: el admin
+global ahora puede **cargar un evento** desde `/admin/agenda` → tarjeta «Nuevo evento»
+(organizador, título, resumen, descripción, lugar, dirección, lat/lng, fecha, precio, entradas,
+redes), publicarlo/enviarlo desde el listado o el detalle, y **editarlo** desde el detalle. El
+portal del editor en `/editor` sigue para las cuentas de cada organizador. Verificado: DB (test
+0086), typecheck/lint/build, E2E auditoría + pagos, despliegue `a04a17a9-…` y prueba en
+producción (auditoría OK; evento creado/publicado desde admin y visible en la agenda pública;
+evento de prueba eliminado). D-157.
+
 
 
 
