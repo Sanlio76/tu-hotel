@@ -265,7 +265,18 @@ export default async function ComercioPage({
 
       {activeTab === "vender" && canSell && (
         <section className="space-y-3">
-          <h2 className="text-base font-semibold text-stone-900">Vender</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold text-stone-900">Vender</h2>
+            <Link
+              href={`/dashboard/${hotelId}/comercio/vender`}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Abre una pestaña nueva solo para vender, lista para pantalla completa"
+              className="rounded-lg bg-brand-800 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-brand-700"
+            >
+              Abrir venta
+            </Link>
+          </div>
           {points.filter((p) => p.active).length === 0 ? (
             <EmptyState
               title="Sin puntos de venta activos"

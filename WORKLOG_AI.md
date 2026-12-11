@@ -4550,6 +4550,30 @@ formulario limpio, con los medios de pago en columna y un filtro que sume los me
   (Version ID `0546d239-…`) y comprobado en producción con el módulo activado solo para la
   prueba; demo restaurado a sin-configurar.
 
+---
+
+## 2026-12-11 — «Abrir venta»: pestaña solo para vender a pantalla completa (8.85)
+
+**Pedido del responsable:** en Comercio → Vender, un botón «Abrir» que genere una pestaña nueva
+para poner en pantalla completa y que solo permita vender, por comodidad.
+
+**Hecho comprobado:**
+
+- Nuevo botón **«Abrir venta»** en la sección Vender de Comercio: abre en pestaña nueva la ruta
+  `/dashboard/{hotelId}/comercio/vender` (grupo `(pos)`, **sin el layout del panel**: no hay menú
+  lateral, ventas del día ni cierre). La vista nueva muestra solo la pantalla de venta
+  (`SellPanel` completa: punto, categoría, buscador, grilla, pedido, cargo a habitación con la
+  política de adulto si aplica), un encabezado mínimo con el hotel, botón **«Pantalla
+  completa»**/`«Salir de pantalla completa»` (API de fullscreen del navegador) y «Volver a
+  Comercio».
+- **Permisos y módulo**: la ruta exige el módulo Comercio activo (404 si está apagado) y
+  `pos.view` para abrirla; sin `pos.sell` muestra el aviso y la venta sigue protegida en servidor
+  y en la RPC como siempre. Al vender, se llega al ticket existente.
+- **Verificado**: typecheck + lint + build; E2E de Comercio ampliado (el botón abre la pestaña
+  nueva, se ven «Vender» y el buscador, no existe el link de menú «Comercio» y el botón de
+  pantalla completa responde); desplegado (Version ID `931c14a1-…`) y comprobado en producción
+  con el módulo activado solo para la prueba; demo restaurado a sin-configurar.
+
 
 
 

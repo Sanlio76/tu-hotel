@@ -163,6 +163,21 @@ test.describe("comercio (POS)", () => {
       await page.getByRole("link", { name: "Vender", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Vender" })).toBeVisible();
 
+      // «Abrir venta»: pestaña nueva solo para vender, sin menú lateral.
+      const [posPage] = await Promise.all([
+        page.waitForEvent("popup"),
+        page.getByRole("link", { name: /Abrir venta/ }).click(),
+      ]);
+      await expect(
+        posPage.getByRole("heading", { name: "Vender", exact: true }),
+      ).toBeVisible({ timeout: 20000 });
+      await expect(posPage.getByLabel("Buscar producto")).toBeVisible();
+      await expect(
+        posPage.getByRole("link", { name: "Comercio", exact: true }),
+      ).toHaveCount(0);
+      await posPage.getByRole("button", { name: /Pantalla completa/ }).click();
+      await posPage.close();
+
       await page.locator("#pos-point-select").selectOption(pointId!);
 
       // Filtro por categoría: solo quedan los productos de esa categoría.
