@@ -199,11 +199,16 @@ export default async function ComercioPage({
             label: "Vender",
             href: `/dashboard/${hotelId}/comercio?tab=vender`,
           },
-          {
-            id: "productos",
-            label: "Productos",
-            href: `/dashboard/${hotelId}/comercio?tab=productos`,
-          },
+          // La gestión de productos/categorías solo se muestra a quien puede administrar.
+          ...(canManage
+            ? [
+                {
+                  id: "productos",
+                  label: "Productos",
+                  href: `/dashboard/${hotelId}/comercio?tab=productos`,
+                },
+              ]
+            : []),
         ]}
       />
 
@@ -213,7 +218,7 @@ export default async function ComercioPage({
           {points.filter((p) => p.active).length === 0 ? (
             <EmptyState
               title="Sin puntos de venta activos"
-              description="Creá el primero en la pestaña Productos."
+              description="Lo crea un administrador desde la pestaña Productos."
             />
           ) : (
             <SellPanel

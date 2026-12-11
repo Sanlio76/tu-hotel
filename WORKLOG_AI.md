@@ -4257,6 +4257,25 @@ productos va en otra pestaña del mismo módulo y la parte de ventas solo se ocu
   producción (Vender por defecto sin la sección de productos en el DOM; Productos abre al hacer clic;
   demo restaurado a sin-configurar).
 
+---
+
+## 2026-12-10 — Productos/categorías solo con `pos.manage` (8.72)
+
+**Pedido del responsable:** la carga de productos y categorías debe estar administrada por un usuario
+con permisos, para que los empleados que solo venden no puedan tocar nada que el hotel no haya verificado.
+
+**Hecho comprobado:**
+
+- La pestaña **Productos** ya no se renderiza para quien no tiene `pos.manage` (solo ve **Vender**;
+  si entra directo a `?tab=productos`, ve el aviso informativo). Las server actions de alta/edición de
+  productos, puntos y categorías ya exigían `pos.manage`, y las políticas RLS de escritura de
+  `pos_products`/`pos_points`/`pos_categories` también.
+- **Prueba DB nueva** en `pos_categories.test.ts`: el rol **Cafetería** (`pos.view`+`pos.sell`) puede
+  *ver* categorías y productos, pero crear un producto o una categoría devuelve **42501** por RLS.
+- Verificado: typecheck + lint + DB categorías 4/4 + E2E de Comercio; desplegado (Version ID
+  `db3c514e-…`) y comprobado en producción con el admin del demo (ambas pestañas visibles con
+  permiso; demo restaurado).
+
 
 
 
