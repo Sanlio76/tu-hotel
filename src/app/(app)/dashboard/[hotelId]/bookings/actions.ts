@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 
 import { requirePermission } from "@/lib/auth/session";
 import { findPossibleDuplicates } from "@/lib/guest-duplicate";
+import { can } from "@/lib/permissions";
+import { isValidStayRange, unavailableRooms } from "@/lib/room-availability";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -337,4 +339,66 @@ export async function markNoShow(formData: FormData) {
   await transition(
     hotelId, "mark_no_show", "reception", "operate", formData, "No-show registrado",
   );
+}
+
+export type RoomAvailabilityEntry = { roomId: string; kind: "booked" | "blocked"; label: string };
+
+/**
+ * Habitaciones no disponibles para [checkIn, checkOut) en Nueva reserva (H16).
+ * Mismas reglas que create_booking. Quien crea reservas necesita saber qué
+ * está libre aunque no pueda ver reservas ni bloqueos: se consulta con el
+ * cliente de servicio, filtrando siempre por hotel; el código de la reserva y
+ * el motivo del bloqueo solo se muestran con el permiso de ver.
+ */
+export async function getRoomAvailability(
+  hotelId: string,
+  checkIn: string,
+  checkOut: string,
+): Promise<RoomAvailabilityEntry[]> {
+  const hotel = await requirePermission(hotelId, "bookings", "create");
+  if (!isValidStayRange(checkIn, checkOut)) return [];
+
+  const admin = createAdminClient();
+  const [roomsRes, linesRes, blocksRes] = await Promise.all([
+    admin.from("rooms").select("id").eq("hotel_id", hotelId).eq("status", "active"),
+    admin
+      .from("booking_rooms")
+      .select("room_id, check_in, check_out, bookings(code)")
+      .eq("hotel_id", hotelId)
+      .in("status", ["pending", "confirmed"])
+      .lt("check_in", checkOut)
+      .gt("check_out", checkIn),
+    admin
+      .from("room_blocks")
+      .select("room_id, check_in, check_out, reason")
+      .eq("hotel_id", hotelId)
+      .lt("check_in", checkOut)
+      .gt("check_out", checkIn),
+  ]);
+  if (roomsRes.error || linesRes.error || blocksRes.error) return [];
+
+  const showCodes = can(hotel.permissions, "bookings", "view");
+  const showReasons = can(hotel.permissions, "rooms", "view");
+  const map = unavailableRooms(
+    (roomsRes.data ?? []).map((r) => r.id as string),
+    checkIn,
+    checkOut,
+    (linesRes.data ?? []).map((l) => {
+      const booking = l.bookings as { code?: string } | Array<{ code?: string }> | null;
+      const code = Array.isArray(booking) ? booking[0]?.code : booking?.code;
+      return {
+        roomId: l.room_id as string,
+        checkIn: l.check_in as string,
+        checkOut: l.check_out as string,
+        bookingCode: showCodes ? (code ?? null) : null,
+      };
+    }),
+    (blocksRes.data ?? []).map((b) => ({
+      roomId: (b.room_id as string | null) ?? null,
+      checkIn: b.check_in as string,
+      checkOut: b.check_out as string,
+      reason: showReasons ? ((b.reason as string | null) ?? null) : null,
+    })),
+  );
+  return [...map.entries()].map(([roomId, info]) => ({ roomId, ...info }));
 }

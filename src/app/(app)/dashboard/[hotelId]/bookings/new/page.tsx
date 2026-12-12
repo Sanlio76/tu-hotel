@@ -265,6 +265,7 @@ export default async function NewBookingPage({
             </p>
           ) : (
             <RoomCheckboxList
+              hotelId={hotelId}
               rooms={rooms.map((room) => {
                 const effective =
                   room.base_price_cents ?? room.room_categories?.base_price_cents ?? null;

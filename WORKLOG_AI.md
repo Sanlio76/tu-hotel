@@ -5797,3 +5797,20 @@ primera corrida dio 45 OK / 1 omitida / 1 falla en el calendario («clic y arras
 agregado en el PR #19 buscaba el buscador con `getByLabel` y, al abrirse la lista de opciones (con el
 mismo nombre accesible), encontraba dos elementos. Se cambió a `getByRole("combobox")` (3 de 3 OK
 repetida). Segunda corrida completa: **46 OK / 1 omitida**.
+
+## 2026-12-12 — Noche: H16, disponibilidad en Nueva reserva (8.122)
+
+**Decisión del responsable:** trabajo nocturno autónomo (D-181). Rama `noche-h16-disponibilidad` desde `master` (`4ae180d`).
+
+**Hecho comprobado:**
+
+- `src/lib/room-availability.ts` (puro, 4 pruebas): mismas reglas que `create_booking`. Una habitación no está libre si tiene una línea pendiente o confirmada que se superpone, o un bloqueo propio o de todo el hotel, con rangos semiabiertos (salida e ingreso el mismo día no chocan). Si hay bloqueo y reserva a la vez, se informa el bloqueo. Motivos: «Ocupada · RG-…», «Bloqueada · motivo», «Bloqueo de todo el hotel · motivo».
+- Acción de servidor `getRoomAvailability` (en `bookings/actions.ts`): exige `bookings.create`, consulta con el cliente de servicio filtrando por hotel y muestra códigos solo con `bookings.view` y motivos solo con `rooms.view` (A-39).
+- `RoomCheckboxList`: escucha las fechas del formulario. Con un rango válido deshabilita las no disponibles con «No disponible: …», destilda las que estaban tildadas y lo avisa, y las vuelve a habilitar si cambian las fechas. También revisa al abrir con fechas precargadas (desde el calendario o tras un error). Las casillas que no coinciden con la búsqueda quedan ocultas pero siguen en el formulario: antes, filtrar las quitaba y una habitación tildada y filtrada no se enviaba.
+- La validación de la base al guardar no cambia (cierre ante cambios simultáneos).
+- E2E `e2e/new-booking-availability.spec.ts`: bloqueo ficticio en fechas lejanas al azar; con la habitación preseleccionada queda deshabilitada, destildada y con el motivo; al pasar a fechas libres se habilita y se puede tildar; al volver a fechas bloqueadas se destilda. Borra el bloqueo al terminar.
+
+**Verificación:** typecheck OK, lint OK, `npm test` 328 unitarias + 253 de base OK. E2E: la
+primera corrida dio 46 OK / 1 omitida / 1 falla en `comercio.spec.ts` (el clic en «Productos»
+no navegó en 10 s; no la toca este cambio). Sola pasó 2 de 2: se considera intermitente. Segunda
+corrida completa: **47 OK / 1 omitida**.
