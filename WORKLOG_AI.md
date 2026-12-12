@@ -5565,3 +5565,18 @@ pruebas y build OK.
 **Segunda E2E del responsable:** **41 OK, 1 omitida** (recepción, sin credenciales de ese rol), incluidas las dos nuevas (guardado automático; barrita y menú «⋯») y la de la vista Páginas del PR #8.
 
 **Pendiente:** revisión y merge (primero el PR #8, después el #11). No se publicó. Siguiente: Fase B.
+
+## 2026-12-12 — Publicación de Paquete 17 paso 2 y Paquete 19 Fase A (8.110)
+
+**Decisión del responsable:** mergear los PR #8 y #11 y publicar. El responsable ejecutó la
+publicación en su PC.
+
+**Hecho comprobado:** `master` en `28cbd7f` (PR #11; el #8 lo mergeó el responsable). Sin
+migraciones nuevas desde la publicación anterior. `npm run deploy:cloudflare`: versión del
+Worker **`22182e83`** en `tuhotel.app` y `*.tuhotel.app` (salida pegada por el responsable).
+Avisos conocidos sin cambios: clave duplicada `axisIndex` en una dependencia y
+`DEP0190` de Node.
+
+**Sin verificar desde el asistente:** las comprobaciones en producción (health, demo, editor)
+quedan a cargo del responsable.
+
