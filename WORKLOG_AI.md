@@ -5697,5 +5697,12 @@ desde `master` (`72d1709`).
 **Verificación:** `npm run typecheck` OK, `npm run lint` OK, `npm test` 321 unitarias + 250 de
 integración OK, `npm run build` OK. Sin revisión visual con sesión; falta la E2E del responsable.
 
-**Pendiente:** E2E, revisión y merge. No se publicó. Con esto se completan las cuatro fases
+**E2E del responsable** (rama `paquete-19-fase-d`): corrida completa con 43 OK, 1 omitida y 2
+fallas. (1) La prueba nueva del teléfono buscaba «Texto» sin `exact` y también encontraba
+«Color del texto»: se corrigió la prueba. (2) Calendario «clic y arrastre»: el buscador de
+habitación quedaba vacío porque la prueba escribía «47» antes de que la página terminara de
+hidratarse; la prueba ahora reintenta escribir hasta ver «T47» (`toPass`), sin cambios en la app.
+Al volver a correrlas, las dos pasaron. **Las 46 E2E quedan en verde.**
+
+**Pendiente:** revisión y merge. No se publicó. Con esto se completan las cuatro fases
 del Paquete 19.
