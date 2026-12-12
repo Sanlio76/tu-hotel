@@ -5887,3 +5887,31 @@ Entre la aplicación de 0103 y esta publicación (unos 45 minutos), el sitio en 
 
 **Próximo paso:** E.116, la lista de datos E2E/QA para el OK del responsable; después E.117.
 
+## 2026-12-12 — Paso 0: limpieza de datos E2E/QA y pruebas que limpian (8.130)
+
+**Decisión del responsable:** «Sí, aplicala» sobre la lista mostrada (D-192). Rama `e2e-limpieza` desde `master` (`f023387`).
+
+**Hecho comprobado (base compartida, hotel demo):** una sola transacción, con una entrada `maintenance.e2e_cleanup` en la auditoría:
+
+- 67 reservas QA activas canceladas: 9 «en casa», 57 confirmadas a futuro y 1 pendiente web.
+- 17 incidencias QA «Todo el hotel» resueltas.
+- 52 eventos «Fiesta E2E» / «Show E2E» archivados.
+- 1 punto «Punto QR E2E» desactivado.
+- 1 bloqueo «QA H16» borrado.
+- 28 avisos de solicitudes QA marcados leídos.
+
+No se tocaron los datos SIM, las 48 reservas QA finalizadas, las fichas QA ni las cuentas E2E.
+
+**Hallazgo grave en las pruebas:** la limpieza de `e2e/pos-qr.spec.ts` borraba `pos_sale_items` filtrando por **hotel**. En cada corrida se eliminaba el detalle de productos de todas las ventas del hotel demo (hoy: 10 ventas, 0 con ítems, incluidas las SIM N°4 a N°10). Los totales de las ventas quedan; el detalle no se recupera sin un respaldo de la base.
+
+**Cambios en las pruebas:**
+
+- `pos-qr`: se quita ese borrado; los ítems caen en cascada con las ventas de la prueba.
+- `agenda-events`: borra al terminar los eventos que creó.
+- `public`: la solicitud web usa una fecha lejana al azar (C3) y borra su reserva, sus líneas, el aviso y la ficha.
+- `global-setup`: red de seguridad que, antes de cada corrida, neutraliza lo que dejó una corrida cortada (cancela reservas `QA-` activas, borra bloqueos «QA H16», archiva eventos de los organizadores E2E y apaga puntos «Punto QR E2E»).
+
+Las 11 pruebas tocadas pasan, sin restos después.
+
+**Verificación:** typecheck OK, lint OK, `npm test` 328 unitarias + 255 de base OK, `npm run test:e2e` **48 OK / 1 omitida** (la red de seguridad no encontró restos).
+
