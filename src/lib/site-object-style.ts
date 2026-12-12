@@ -59,19 +59,48 @@ export function imageCorner(radius: number | undefined): ImageCorner | null {
   return IMAGE_CORNERS.find((c) => c.radius === value)?.id ?? null;
 }
 
-/** Imágenes con foto y sin descripción: no se puede publicar hasta completarlas. */
-export function imagesMissingAlt(
-  content: WebsiteContent,
-): Array<{ pageIndex: number; pageTitle: string; id: string }> {
-  const missing: Array<{ pageIndex: number; pageTitle: string; id: string }> = [];
+export type MissingAlt = {
+  pageIndex: number;
+  pageTitle: string;
+  /** Objeto que hay que completar (la imagen o el carrusel). */
+  id: string;
+  /** Solo en carruseles: posición de la foto sin descripción. */
+  imageIndex?: number;
+};
+
+/**
+ * Fotos sin descripción: no se puede publicar hasta completarlas (D-184).
+ * Cuenta cada imagen con foto y cada foto de carrusel con dirección.
+ */
+export function imagesMissingAlt(content: WebsiteContent): MissingAlt[] {
+  const missing: MissingAlt[] = [];
   contentPages(content).forEach((page, pageIndex) => {
     for (const obj of page.canvas.objects) {
       if (obj.type === "image" && obj.url && !obj.alt?.trim()) {
         missing.push({ pageIndex, pageTitle: page.title, id: obj.id });
       }
+      if (obj.type === "carousel") {
+        (obj.images ?? []).forEach((image, imageIndex) => {
+          if (image.url?.trim() && !image.alt?.trim()) {
+            missing.push({ pageIndex, pageTitle: page.title, id: obj.id, imageIndex });
+          }
+        });
+      }
     }
   });
   return missing;
+}
+
+/** Radio con que se guarda una opción de esquinas: «Rectas» guarda 0 (D-184). */
+export function cornerRadius(id: ImageCorner): number {
+  return IMAGE_CORNERS.find((c) => c.id === id)?.radius ?? 0;
+}
+
+/** Radio de un botón: los viejos sin valor guardado usan 10 px (D-184). */
+export const DEFAULT_BUTTON_RADIUS = 10;
+
+export function buttonRadius(obj: Pick<CanvasObject, "radius">): number {
+  return obj.radius ?? DEFAULT_BUTTON_RADIUS;
 }
 
 /** Mensaje para el usuario cuando faltan descripciones. */

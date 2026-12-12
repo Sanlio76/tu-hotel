@@ -5915,3 +5915,18 @@ Las 11 pruebas tocadas pasan, sin restos después.
 
 **Verificación:** typecheck OK, lint OK, `npm test` 328 unitarias + 255 de base OK, `npm run test:e2e` **48 OK / 1 omitida** (la red de seguridad no encontró restos).
 
+
+## 2026-12-12 — Paso 1: editor y CSP (8.131)
+
+**Decisión del responsable:** D-184 («Sí, seguí» para el paso 1). Rama `paso1-editor-csp` desde `master` (`da5be1b`).
+
+**Cambios:**
+
+- **B2, descripción del carrusel:** `imagesMissingAlt` (`src/lib/site-object-style.ts`) ahora también cuenta cada foto de carrusel con dirección y sin descripción, e informa su posición. Así lo bloquean el botón Publicar del editor y la acción del servidor (`saveAndPublish`). En el editor el campo pasa a llamarse «Descripción (obligatoria para publicar)», se marca en rojo si falta, y al publicar lleva al carrusel y enfoca la foto que falta.
+- **B4, «Rectas»:** el editor guarda radio 0 (antes guardaba sin valor, que en el celular se veía con el redondeo suave). Lo viejo sin elegir sigue igual.
+- **Radio de botones viejos:** si no tienen valor guardado, usan 10 px en editor y sitio público (`buttonRadius`). Antes el sitio público mostraba 0.
+- **C4, CSP:** `script-src` permite `https://static.cloudflareinsights.com`. El envío de datos ya lo cubría `connect-src https:`.
+
+**Pruebas nuevas:** unitarias de carrusel sin descripción, «Rectas» = 0, radio por defecto de botones y CSP con Cloudflare Insights.
+
+**Verificación:** typecheck OK, lint OK, `npm test` 332 unitarias + 255 de base OK, `npm run test:e2e` **48 OK / 1 omitida**. Sin migraciones. Falta publicar (solo cuando lo pida el responsable).

@@ -60,6 +60,8 @@ import {
   BUTTON_VARIANTS,
   IMAGE_CORNERS,
   buttonPaint,
+  buttonRadius,
+  cornerRadius,
   TEXT_STYLES,
   activeTextStyle,
   imageCorner,
@@ -213,7 +215,7 @@ function ThemeColorPicker({
 
 /** Vista previa del botón en el editor del teléfono. */
 function buttonPreviewStyle(obj: CanvasObject, primary: string): React.CSSProperties {
-  return { ...buttonPaint(obj, primary), borderRadius: obj.radius ?? 10 };
+  return { ...buttonPaint(obj, primary), borderRadius: buttonRadius(obj) };
 }
 
 /** Grupo de opciones a un toque (estilos, recorte, esquinas, aspecto). */
@@ -1955,6 +1957,11 @@ export function WebsiteEditor({
       setSelectedIds([first.id]);
       setPhoneEditId(first.id);
       setMessage(missingAltMessage(missingAlt.length));
+      // En un carrusel, se enfoca la descripción de la foto que falta.
+      if (first.imageIndex !== undefined) {
+        const fieldId = `carrusel-${first.id}-alt-${first.imageIndex}`;
+        window.setTimeout(() => document.getElementById(fieldId)?.focus(), 150);
+      }
       return;
     }
     setSaving(true);
@@ -3037,7 +3044,7 @@ export function WebsiteEditor({
                       value={imageCorner(selected.radius)}
                       onChange={(id) =>
                         updateObject(selected.id, {
-                          radius: IMAGE_CORNERS.find((c) => c.id === id)?.radius || undefined,
+                          radius: cornerRadius(id),
                         })
                       }
                     />
@@ -3124,13 +3131,18 @@ export function WebsiteEditor({
                           />
                         </label>
                         <label className="mt-1 flex flex-col gap-0.5 text-[10px] font-medium text-stone-500">
-                          Texto alternativo
+                          Descripción (obligatoria para publicar)
                           <input
+                            id={`carrusel-${selected.id}-alt-${index}`}
                             value={image.alt ?? ""}
                             onChange={(e) =>
                               updateCarouselImage(selected.id, index, { alt: e.target.value })
                             }
-                            className={inputClass}
+                            placeholder="Ej.: Vista de la pileta al atardecer"
+                            aria-invalid={Boolean(image.url?.trim()) && !image.alt?.trim()}
+                            className={`${inputClass} ${
+                              image.url?.trim() && !image.alt?.trim() ? "border-red-300 bg-red-50/50" : ""
+                            }`}
                           />
                         </label>
                         <label className="mt-1 block cursor-pointer rounded border border-stone-300 bg-white px-2 py-1 text-center text-[10px] font-medium text-stone-600 hover:bg-stone-100">
@@ -3227,7 +3239,7 @@ export function WebsiteEditor({
                       />
                       <NumField
                         label="Radio"
-                        value={selected.radius ?? 10}
+                        value={buttonRadius(selected)}
                         min={0}
                         onChange={(v) => updateObject(selected.id, { radius: v })}
                       />
