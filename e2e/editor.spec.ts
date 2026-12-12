@@ -38,6 +38,38 @@ async function restoreWebsite(snapshot: { draft: unknown; published: unknown }) 
 
 const QA_TEXT = `QA Editor P1.1 ${Date.now()}`;
 
+/** Entra al editor a pantalla completa desde el menú del panel. */
+async function openEditor(page: Page) {
+  await page.getByRole("link", { name: "Sitio web" }).click();
+  await page.waitForURL(/\/website$/);
+  await expect(page.getByRole("navigation", { name: "Paneles del editor" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Publicar", exact: true })).toBeVisible();
+}
+
+/** Abre un panel del riel izquierdo (Agregar, Capas, Páginas, Estilo, Asistente). */
+async function openRail(page: Page, name: string) {
+  const button = page.getByRole("navigation", { name: "Paneles del editor" }).getByRole("button", { name, exact: true });
+  if ((await button.getAttribute("aria-pressed")) !== "true") await button.click();
+  return page.getByRole("complementary", { name, exact: true });
+}
+
+/** Agrega un elemento desde el panel «Agregar». */
+async function addFromRail(page: Page, name: string) {
+  const panel = await openRail(page, "Agregar");
+  await panel.getByRole("button", { name, exact: true }).click();
+}
+
+/** Herramienta de la barra flotante del lienzo. */
+function tool(page: Page, name: string) {
+  return page.getByRole("toolbar", { name: "Herramientas del lienzo" }).getByRole("button", { name, exact: true });
+}
+
+/** Publica y espera la confirmación. */
+async function publish(page: Page) {
+  await page.getByRole("button", { name: "Publicar", exact: true }).click();
+  await expect(page.getByText(/Publicado: lo que ves en el editor|Guardado y publicado/)).toBeVisible();
+}
+
 async function canvasBox(page: Page) {
   const canvas = page.getByTestId("canvas-area");
   await expect(canvas).toBeVisible();
@@ -58,14 +90,12 @@ test.describe("editor del sitio", () => {
     // Contenido no es administrador: no se le exige 2FA.
     expect(enrolledMfa).toBe(false);
 
-    await page.getByRole("link", { name: "Sitio web" }).click();
-    await page.waitForURL(/\/website$/);
-    await expect(page.getByText("Editor del sitio")).toBeVisible();
+    await openEditor(page);
 
     let { box } = await canvasBox(page);
 
-    // Crear un texto nuevo en una zona vacía del lienzo.
-    await page.getByRole("button", { name: "T Texto" }).click();
+    // Crear un texto nuevo en una zona vacía del lienzo (herramienta de la barra flotante).
+    await tool(page, "Texto").click();
     await page.mouse.click(box.x + 32, box.y + 80);
 
     const inlineEditor = page.getByTestId("canvas-area").locator("textarea");
@@ -74,6 +104,7 @@ test.describe("editor del sitio", () => {
     await page.keyboard.press("Tab");
 
     await expect(page.getByText("Sin publicar")).toBeVisible();
+    await openRail(page, "Capas");
     const capa = page.getByRole("button", { name: `T ${QA_TEXT}`, exact: true });
     await expect(capa).toBeVisible();
 
@@ -98,7 +129,7 @@ test.describe("editor del sitio", () => {
     await expect(page.getByRole("button", { name: `Bloquear ${QA_TEXT}` })).toBeVisible();
 
     // Dibujar un trazo libre y entrar en modo nodos con doble clic.
-    await page.getByRole("button", { name: "✒ Pluma" }).click();
+    await tool(page, "Pluma").click();
     ({ box } = await canvasBox(page));
     await page.mouse.click(box.x + 120, box.y + 60);
     await page.mouse.click(box.x + 200, box.y + 110);
@@ -114,7 +145,8 @@ test.describe("editor del sitio", () => {
     await page.getByRole("button", { name: "Listo" }).click();
 
     // El carrusel se agrega como objeto opcional y permite sumar fotos.
-    await page.getByRole("button", { name: "+ Carrusel" }).click();
+    await addFromRail(page, "Carrusel");
+    await openRail(page, "Capas");
     await expect(page.getByText("Carrusel · 3 fotos", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "+ Agregar foto" }).click();
     await expect(page.getByText("Carrusel · 4 fotos", { exact: true })).toBeVisible();
@@ -137,14 +169,9 @@ test.describe("editor del sitio", () => {
     await expect(preview.locator('[data-carousel-variant="slide"]').filter({ visible: true })).toBeVisible();
     await preview.close();
 
-    // Guardar y publicar exactamente lo que se ve en el editor.
-    await page.getByRole("button", { name: "Guardar borrador" }).click();
-    await expect(page.getByText("Borrador guardado.")).toBeVisible();
-
-    await page.getByRole("button", { name: "Publicar cambios" }).click();
-    await expect(
-      page.getByText(/Publicado: lo que ves en el editor|Guardado y publicado/),
-    ).toBeVisible();
+    // El borrador se guarda solo; publicar sube exactamente lo que se ve en el editor.
+    await expect(page.getByTestId("save-status")).toHaveText(/Guardado/, { timeout: 15_000 });
+    await publish(page);
     await expect(page.getByText("Publicado", { exact: true })).toBeVisible();
 
     // El render público usa la versión publicada del lienzo.
@@ -158,12 +185,10 @@ test.describe("editor del sitio", () => {
   test("el asistente local propone una mejora y se deshace", async ({ page }) => {
     await login(page, DEMO.owner.email, DEMO.owner.password);
 
-    await page.getByRole("link", { name: "Sitio web" }).click();
-    await page.waitForURL(/\/website$/);
-    await expect(page.getByText("Editor del sitio")).toBeVisible();
+    await openEditor(page);
 
     const { box } = await canvasBox(page);
-    await page.getByRole("button", { name: "T Texto" }).click();
+    await tool(page, "Texto").click();
     await page.mouse.click(box.x + 40, box.y + 80);
 
     const inlineEditor = page.getByTestId("canvas-area").locator("textarea");
@@ -171,7 +196,7 @@ test.describe("editor del sitio", () => {
     await inlineEditor.fill("  nuestras   habitaciones , con vista  ");
     await page.keyboard.press("Tab");
 
-    await page.getByRole("button", { name: /Asistente IA/ }).click();
+    await openRail(page, "Asistente");
     await expect(page.getByText("Asistente local · sin conexión")).toBeVisible();
 
     await page.getByRole("button", { name: "Mejorar redacción" }).click();
@@ -181,6 +206,7 @@ test.describe("editor del sitio", () => {
 
     await propuesta.getByRole("button", { name: "Aplicar propuesta" }).click();
     await expect(page.getByText(/Propuesta del asistente aplicada/)).toBeVisible();
+    await openRail(page, "Capas");
     await expect(
       page.getByRole("button", { name: "T Nuestras habitaciones, con vista.", exact: true }),
     ).toBeVisible();
@@ -196,18 +222,11 @@ test.describe("editor del sitio", () => {
   test("el botón Reservar lleva al formulario en escritorio y en celular", async ({ page }) => {
     await login(page, DEMO.owner.email, DEMO.owner.password);
 
-    await page.getByRole("link", { name: "Sitio web" }).click();
-    await page.waitForURL(/\/website$/);
-    await expect(page.getByText("Editor del sitio")).toBeVisible();
+    await openEditor(page);
 
     // Botón nuevo: acción reserve por defecto, ancla al widget de reserva.
-    await page.getByRole("button", { name: "B Botón", exact: true }).click();
-    await page.getByRole("button", { name: "Guardar borrador" }).click();
-    await expect(page.getByText("Borrador guardado.")).toBeVisible();
-    await page.getByRole("button", { name: "Publicar cambios" }).click();
-    await expect(
-      page.getByText(/Publicado: lo que ves en el editor|Guardado y publicado/),
-    ).toBeVisible();
+    await addFromRail(page, "Botón");
+    await publish(page);
 
     // Escritorio: el clic scrollea el widget visible a la pantalla.
     await page.goto("/h/demo-giraldilla");
@@ -235,13 +254,10 @@ test.describe("editor del sitio", () => {
 
     try {
       await login(page, DEMO.owner.email, DEMO.owner.password);
-      await page.getByRole("link", { name: "Sitio web" }).click();
-      await page.waitForURL(/\/website$/);
-      await expect(page.getByText("Editor del sitio")).toBeVisible();
+      await openEditor(page);
 
       // Sitio de varias páginas con menú.
-      await page.locator("select").first().selectOption("multi");
-      // «Páginas» ahora también es el botón de la vista general: se busca el panel por su acción.
+      await (await openRail(page, "Páginas")).getByLabel("Tipo de sitio").selectOption("multi");
       await expect(page.getByRole("button", { name: "+ Página", exact: true })).toBeVisible();
 
       await page.getByRole("button", { name: "+ Página", exact: true }).click();
@@ -269,19 +285,19 @@ test.describe("editor del sitio", () => {
       await expect(page.locator("[data-object-link-indicator]")).toHaveCount(1);
 
       // Botón a WhatsApp en la página de inicio.
-      await page.getByRole("button", { name: "B Botón", exact: true }).click();
+      await addFromRail(page, "Botón");
       await page.getByRole("combobox", { name: "Acción", exact: true }).selectOption("whatsapp");
       await page.getByRole("textbox", { name: /Número de WhatsApp/ }).fill("5491134567890");
 
       // Página 3: textos, selección por área, redimensión y copiar/pegar.
-      await page.getByRole("button", { name: "Página 3", exact: true }).click();
+      await page.getByLabel("Página que se edita").selectOption({ label: "Página 3" });
       let { box } = await canvasBox(page);
 
       for (const [offset, text] of [
         [60, `QA Uno ${stamp}`],
         [150, `QA Dos ${stamp}`],
       ] as Array<[number, string]>) {
-        await page.getByRole("button", { name: "T Texto" }).click();
+        await tool(page, "Texto").click();
         await page.mouse.click(box.x + 40, box.y + offset);
         const inlineEditor = page.getByTestId("canvas-area").locator("textarea");
         await expect(inlineEditor).toBeVisible();
@@ -289,7 +305,7 @@ test.describe("editor del sitio", () => {
         await page.keyboard.press("Tab");
       }
 
-      await page.getByRole("button", { name: "V Mover" }).click();
+      await tool(page, "Mover").click();
       ({ box } = await canvasBox(page));
       await page.mouse.move(box.x + 3, box.y + 3);
       await page.mouse.down();
@@ -324,16 +340,13 @@ test.describe("editor del sitio", () => {
 
       // Copiar en la página 3 y pegar en la página 2 sin guardar antes.
       await page.keyboard.press("Control+c");
-      await page.getByRole("button", { name: "Página 2", exact: true }).click();
+      await page.getByLabel("Página que se edita").selectOption({ label: "Página 2" });
       await page.keyboard.press("Control+v");
       await expect(
         page.locator('[data-canvas-object="text"]').filter({ hasText: `QA Uno ${stamp}` }),
       ).toHaveCount(1);
 
-      await page.getByRole("button", { name: "Publicar cambios" }).click();
-      await expect(
-        page.getByText(/Publicado: lo que ves en el editor|Guardado y publicado/),
-      ).toBeVisible();
+      await publish(page);
 
       // Público: menú de tres páginas, imagen enlazada y botón a WhatsApp.
       await page.goto("/h/demo-giraldilla");
@@ -359,19 +372,113 @@ test.describe("editor del sitio", () => {
     }
   });
 
+  test("guardado automático: estados, sin conexión, reintento, recarga y publicar", async ({ page, context }) => {
+    const snapshot = await snapshotWebsite();
+    const texto = `QA Autoguardado ${Date.now()}`;
+    const estado = page.getByTestId("save-status");
+
+    try {
+      await login(page, DEMO.owner.email, DEMO.owner.password);
+      await openEditor(page);
+      // Ya no hay botón «Guardar borrador».
+      await expect(page.getByRole("button", { name: "Guardar borrador" })).toHaveCount(0);
+
+      const { box } = await canvasBox(page);
+      await tool(page, "Texto").click();
+      await page.mouse.click(box.x + 36, box.y + 90);
+      const inlineEditor = page.getByTestId("canvas-area").locator("textarea");
+      await expect(inlineEditor).toBeVisible();
+      await inlineEditor.fill(texto);
+      await page.keyboard.press("Tab");
+
+      // Sin tocar nada, el borrador se guarda solo.
+      await expect(estado).toHaveText(/✓ Guardado/, { timeout: 15_000 });
+
+      // Sin conexión: avisa y reintenta solo al volver la red.
+      await context.setOffline(true);
+      await openRail(page, "Capas");
+      await page.getByRole("button", { name: `T ${texto}`, exact: true }).click();
+      await page.getByRole("button", { name: "Negrita" }).first().click();
+      await expect(estado).toHaveText("Sin conexión: se reintenta", { timeout: 15_000 });
+      await context.setOffline(false);
+      await expect(estado).toHaveText(/✓ Guardado/, { timeout: 20_000 });
+
+      // Al recargar, el borrador sigue ahí; el sitio público todavía no lo muestra.
+      await page.reload();
+      await expect(page.getByTestId("canvas-area").getByText(texto)).toBeVisible();
+      await page.goto("/h/demo-giraldilla");
+      await expect(page.getByText(texto, { exact: true })).toHaveCount(0);
+
+      // Publicar lo pasa a la web.
+      await page.goBack();
+      await expect(page.getByTestId("canvas-area").getByText(texto)).toBeVisible();
+      await publish(page);
+      await page.goto("/h/demo-giraldilla");
+      await expect(page.getByText(texto, { exact: true }).filter({ visible: true })).toBeVisible();
+    } finally {
+      await context.setOffline(false);
+      await restoreWebsite(snapshot);
+    }
+  });
+
+  test("barrita sobre la selección y menú ⋯", async ({ page }) => {
+    const snapshot = await snapshotWebsite();
+    try {
+      await login(page, DEMO.owner.email, DEMO.owner.password);
+      await openEditor(page);
+
+      // La barra flotante tiene sus atajos en la ayuda emergente.
+      await expect(tool(page, "Mano")).toHaveAttribute("title", "Mano (H)");
+
+      const { box } = await canvasBox(page);
+      await tool(page, "Texto").click();
+      await page.mouse.click(box.x + 40, box.y + 100);
+      const inlineEditor = page.getByTestId("canvas-area").locator("textarea");
+      await inlineEditor.fill("QA barrita");
+      await page.keyboard.press("Tab");
+      await openRail(page, "Capas");
+      await page.getByRole("button", { name: "T QA barrita", exact: true }).click();
+
+      const barrita = page.getByTestId("selection-toolbar");
+      await expect(barrita).toBeVisible();
+      await barrita.getByLabel("Tamaño de letra").fill("40");
+      await expect(page.getByLabel("Tamaño", { exact: true })).toHaveValue("40");
+      await barrita.getByRole("button", { name: "Negrita" }).click();
+      await expect(barrita.getByRole("button", { name: "Negrita" })).toHaveAttribute("aria-pressed", "true");
+      const objeto = page.locator('[data-canvas-object="text"]').filter({ hasText: "QA barrita" });
+
+      // La barrita queda arriba del objeto.
+      const barra = await barrita.boundingBox();
+      const caja = await objeto.boundingBox();
+      if (!barra || !caja) throw new Error("No se pudo medir la barrita.");
+      expect(barra.y + barra.height).toBeLessThanOrEqual(caja.y + 1);
+
+      // Menú ⋯: plantillas, ir a la web y despublicar/publicar el sitio.
+      await page.getByRole("button", { name: "Más opciones del sitio" }).click();
+      await expect(page.getByRole("menuitem", { name: "Plantillas…" })).toBeVisible();
+      await expect(page.getByRole("menuitem", { name: /Despublicar el sitio|Publicar el sitio/ })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("menuitem", { name: "Plantillas…" })).toHaveCount(0);
+
+      // El «?» abre la ayuda (ya no hay cartel fijo).
+      await page.getByRole("button", { name: "Ayuda del editor" }).click();
+      await expect(page.getByText(/El borrador se guarda solo/)).toBeVisible();
+    } finally {
+      await restoreWebsite(snapshot);
+    }
+  });
+
   test("vista Páginas: miniaturas, entrar a editar, Esc, mover un marco y deshacer", async ({ page }) => {
     const snapshot = await snapshotWebsite();
 
     try {
       await login(page, DEMO.owner.email, DEMO.owner.password);
-      await page.getByRole("link", { name: "Sitio web" }).click();
-      await page.waitForURL(/\/website$/);
-      await expect(page.getByText("Editor del sitio")).toBeVisible();
+      await openEditor(page);
 
       const modo = page.getByRole("group", { name: "Vista del editor" });
 
       // Sitio de una página: no hay vista Páginas, se ofrece convertir.
-      await page.locator("select").first().selectOption("single");
+      await (await openRail(page, "Páginas")).getByLabel("Tipo de sitio").selectOption("single");
       await expect(modo).toHaveCount(0);
       await page.getByRole("button", { name: "Convertir en varias páginas" }).click();
       await expect(modo).toBeVisible();
@@ -391,10 +498,7 @@ test.describe("editor del sitio", () => {
       await tablero.locator('[data-board-page="pagina-2"]').dblclick();
       await expect(modo.getByRole("button", { name: "Editar" })).toHaveAttribute("aria-pressed", "true");
       await expect(page.getByTestId("canvas-area")).toBeVisible();
-      await expect(page.getByRole("button", { name: "Página 2", exact: true })).toHaveAttribute(
-        "aria-current",
-        /true|page/,
-      );
+      await expect(page.getByLabel("Página que se edita")).toHaveValue("1");
       await page.keyboard.press("Escape");
       await expect(tablero).toBeVisible();
 
@@ -402,26 +506,27 @@ test.describe("editor del sitio", () => {
       await tablero.locator('[data-board-page="pagina-3"]').focus();
       await page.keyboard.press("Enter");
       await expect(page.getByTestId("canvas-area")).toBeVisible();
+      await expect(page.getByLabel("Página que se edita")).toHaveValue("2");
       await page.keyboard.press("Escape");
       await expect(tablero).toBeVisible();
 
       // Mover el marco de la página 3 arrastrando su nombre; deshacer lo devuelve.
+      // Se compara la posición guardada del marco (px del lienzo de páginas), no su
+      // lugar en pantalla, para no depender del zoom ni del desplazamiento.
       const marco = tablero.locator('[data-board-page="pagina-3"]');
-      const antes = await marco.boundingBox();
+      const topDelMarco = () => marco.evaluate((el) => parseFloat((el as HTMLElement).style.top));
+      const antes = await topDelMarco();
       const nombre = tablero.getByText("Página 3", { exact: true });
+      await expect(nombre).toBeInViewport();
       const caja = await nombre.boundingBox();
-      if (!antes || !caja) throw new Error("No se pudo medir el marco de la página.");
+      if (!caja) throw new Error("No se pudo medir el nombre de la página.");
       await page.mouse.move(caja.x + 10, caja.y + caja.height / 2);
       await page.mouse.down();
       await page.mouse.move(caja.x + 60, caja.y + 80, { steps: 8 });
       await page.mouse.up();
-      await expect
-        .poll(async () => Math.round((await marco.boundingBox())!.y - antes.y))
-        .toBeGreaterThan(40);
+      await expect.poll(async () => (await topDelMarco()) - antes).toBeGreaterThan(40);
       await page.keyboard.press("Control+z");
-      await expect
-        .poll(async () => Math.round(Math.abs((await marco.boundingBox())!.y - antes.y)))
-        .toBeLessThan(3);
+      await expect.poll(async () => Math.abs((await topDelMarco()) - antes)).toBeLessThan(1);
     } finally {
       await restoreWebsite(snapshot);
     }

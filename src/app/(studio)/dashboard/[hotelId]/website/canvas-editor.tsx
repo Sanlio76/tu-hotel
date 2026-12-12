@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 
 import { cloneObjects, newObjectId } from "@/lib/canvas-objects";
 import {
@@ -18,6 +18,7 @@ import type { CanvasObject, PathPoint, ShapeKind } from "@/lib/website";
 type Guide = { axis: "x" | "y"; pos: number };
 type Tool =
   | "select"
+  | "hand"
   | "text"
   | "shape"
   | "pen"
@@ -170,6 +171,27 @@ function computeGuides(
   return { guides, x: dragged.x + bestDx, y: dragged.y + bestDy };
 }
 
+/** Herramientas que el editor puede elegir desde afuera (riel «Agregar»). */
+export type CanvasTool = Tool;
+
+/**
+ * Controles del lienzo que usa el marco del editor (barra superior y riel):
+ * zoom, herramientas y agregar elementos. Se exponen con `controllerRef`.
+ */
+export type CanvasController = {
+  setTool: (tool: Tool, shape?: ShapeKind) => void;
+  pickImage: () => void;
+  pickVector: () => void;
+  addBooking: () => void;
+  addButton: () => void;
+  addCarousel: () => void;
+  zoomIn: () => void;
+  zoomOut: () => void;
+  fitWidth: () => void;
+  fitAll: () => void;
+  setZoom: (scale: number) => void;
+};
+
 export function CanvasEditor({
   width,
   height,
@@ -179,10 +201,9 @@ export function CanvasEditor({
   onSelect,
   onChange,
   onUpload,
-  canUndo,
-  canRedo,
-  onUndo,
-  onRedo,
+  controllerRef,
+  onScaleChange,
+  renderSelectionToolbar,
 }: {
   width: number;
   height: number;
@@ -192,10 +213,12 @@ export function CanvasEditor({
   onSelect: (ids: string[]) => void;
   onChange: (objects: CanvasObject[]) => void;
   onUpload: (file: File) => Promise<string | null>;
-  canUndo: boolean;
-  canRedo: boolean;
-  onUndo: () => void;
-  onRedo: () => void;
+  /** Controles para la barra superior y el riel del editor. */
+  controllerRef?: Ref<CanvasController>;
+  /** Avisa el zoom actual (para mostrarlo en la barra superior). */
+  onScaleChange?: (scale: number) => void;
+  /** Barrita sobre el objeto seleccionado (solo con uno seleccionado). */
+  renderSelectionToolbar?: (obj: CanvasObject) => ReactNode;
 }) {
   const [guides, setGuides] = useState<Guide[]>([]);
   const [drag, setDrag] = useState<{
@@ -332,6 +355,32 @@ export function CanvasEditor({
   function zoomBy(factor: number) {
     setScale((s) => clamp(s * factor));
   }
+
+  useEffect(() => {
+    onScaleChange?.(scale);
+  }, [scale, onScaleChange]);
+
+  function chooseTool(next: Tool, shape?: ShapeKind) {
+    if (next === "shape") setShapeKind(shape ?? "rect");
+    setTool(next);
+    setPenPoints([]);
+    setPenDrag(null);
+    setPenCursor(null);
+  }
+
+  useImperativeHandle(controllerRef, () => ({
+    setTool: chooseTool,
+    pickImage: () => fileRef.current?.click(),
+    pickVector: () => svgRef.current?.click(),
+    addBooking: () => addBookingAt(),
+    addButton: () => addButtonAt(),
+    addCarousel,
+    zoomIn: () => zoomBy(1.2),
+    zoomOut: () => zoomBy(1 / 1.2),
+    fitWidth,
+    fitAll,
+    setZoom: (value: number) => setScale(clamp(value)),
+  }));
 
   function update(id: string, patch: Partial<CanvasObject>) {
     onChange(objects.map((o) => (o.id === id ? { ...o, ...patch } : o)));
@@ -575,11 +624,12 @@ export function CanvasEditor({
         if (!e.shiftKey) {
           const shortcuts: Record<string, Tool> = {
             v: "select",
+            h: "hand",
             t: "text",
             r: "shape",
             i: "image",
             b: "button",
-            p: "booking",
+            p: "pen",
           };
           const nextTool = shortcuts[e.key.toLowerCase()];
           if (nextTool) {
@@ -1161,7 +1211,7 @@ export function CanvasEditor({
 
   function canvasPointerDown(e: React.PointerEvent) {
     // Espacio + arrastrar (o botón central): desplazar el lienzo.
-    if (spaceRef.current || e.button === 1) {
+    if (spaceRef.current || tool === "hand" || e.button === 1) {
       e.preventDefault();
       const el = scrollRef.current;
       if (el) {
@@ -1306,6 +1356,34 @@ export function CanvasEditor({
     if (creating) finishCreate();
   }
 
+  /**
+   * Barrita negra sobre la selección: arriba del objeto o, si no entra, abajo.
+   * Vive fuera del bloque escalado para que su tamaño no dependa del zoom, y
+   * se esconde mientras se arrastra, se redimensiona o se edita un trazo.
+   */
+  function selectionToolbar(): ReactNode {
+    if (!renderSelectionToolbar || selectedIds.length !== 1) return null;
+    if (tool !== "select" || drag || resize || marquee || nodeEditId) return null;
+    const obj = objects.find((o) => o.id === selectedIds[0]);
+    if (!obj) return null;
+    const content = renderSelectionToolbar(obj);
+    if (!content) return null;
+    const bar = 40;
+    const gap = 8;
+    const topAbove = (RULER + obj.y) * scale - bar - gap;
+    const top = topAbove >= 0 ? topAbove : (RULER + obj.y + obj.h) * scale + gap;
+    return (
+      <div
+        data-testid="selection-toolbar"
+        onPointerDown={(e) => e.stopPropagation()}
+        className="absolute z-30 flex h-10 items-center gap-1 whitespace-nowrap rounded-lg bg-stone-900 px-1.5 text-xs text-white shadow-lg"
+        style={{ left: Math.max(4, (RULER + obj.x) * scale), top }}
+      >
+        {content}
+      </div>
+    );
+  }
+
   const penPreview =
     penPoints.length > 0
       ? pathFromPoints(penPoints, false) +
@@ -1314,235 +1392,45 @@ export function CanvasEditor({
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
-      {/* barra de herramientas */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-0.5 rounded-lg border border-stone-300 p-0.5">
-          <button
-            type="button"
-            onClick={onUndo}
-            disabled={!canUndo}
-            title="Deshacer (Ctrl+Z)"
-            className="rounded px-1.5 py-0.5 text-sm text-stone-700 hover:bg-stone-100 disabled:opacity-30"
-          >
-            ↶
-          </button>
-          <button
-            type="button"
-            onClick={onRedo}
-            disabled={!canRedo}
-            title="Rehacer (Ctrl+Shift+Z)"
-            className="rounded px-1.5 py-0.5 text-sm text-stone-700 hover:bg-stone-100 disabled:opacity-30"
-          >
-            ↷
-          </button>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setTool("select")}
-          title="Mover y seleccionar (V)"
-          className={`rounded-lg border px-2.5 py-1 text-xs font-medium ${
-            tool === "select" ? "border-brand-800 bg-brand-800 text-white" : "border-stone-300 hover:bg-stone-100"
-          }`}
-        >
-          V Mover
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setTool("text")}
-          className={`rounded-lg border px-2.5 py-1 text-xs font-medium ${
-            tool === "text" ? "border-brand-800 bg-brand-800 text-white" : "border-stone-300 hover:bg-stone-100"
-          }`}
-          title="Texto: clic o arrastrá en el lienzo (T)"
-        >
-          T Texto
-        </button>
-
-        <div
-          className={`flex items-center gap-0.5 rounded-lg border p-0.5 ${
-            tool === "shape" ? "border-brand-800" : "border-stone-300"
-          }`}
-        >
-          <span className="px-1 text-[10px] font-semibold uppercase text-stone-400">Forma</span>
-          {(
-            [
-              ["rect", "▭", "Rectángulo"],
-              ["ellipse", "◯", "Elipse"],
-              ["line", "╱", "Línea"],
-            ] as Array<[ShapeKind, string, string]>
-          ).map(([kind, icon, title]) => (
-            <button
-              key={kind}
-              type="button"
-              title={title}
-              onClick={() => {
-                setShapeKind(kind);
-                setTool("shape");
-              }}
-              className={`rounded px-1.5 py-0.5 text-xs ${
-                tool === "shape" && shapeKind === kind
-                  ? "bg-brand-800 text-white"
-                  : "text-stone-600 hover:bg-stone-100"
-              }`}
-            >
-              {icon}
-            </button>
-          ))}
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setTool("pen")}
-          className={`rounded-lg border px-2.5 py-1 text-xs font-medium ${
-            tool === "pen" ? "border-brand-800 bg-brand-800 text-white" : "border-stone-300 hover:bg-stone-100"
-          }`}
-          title="Pluma: dibujá un trazo"
-        >
-          ✒ Pluma
-        </button>
-
-        <button
-          type="button"
-          onClick={() => fileRef.current?.click()}
-          className="rounded-lg border border-stone-300 px-2.5 py-1 text-xs font-medium hover:bg-stone-100"
-          title="Imagen: elegí un archivo (I)"
-        >
-          I Imagen
-        </button>
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) {
-              const at = imagePointRef.current ?? undefined;
-              imagePointRef.current = null;
-              addImage(f, at);
-            }
-            e.target.value = "";
-          }}
-        />
-        <button
-          type="button"
-          onClick={() => svgRef.current?.click()}
-          className="rounded-lg border border-stone-300 px-2.5 py-1 text-xs font-medium hover:bg-stone-100"
-          title="Vector / SVG"
-        >
-          + Vector
-        </button>
-        <input
-          ref={svgRef}
-          type="file"
-          accept=".svg,image/svg+xml"
-          className="hidden"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) {
-              const at = imagePointRef.current ?? undefined;
-              imagePointRef.current = null;
-              addImage(f, at);
-            }
-            e.target.value = "";
-          }}
-        />
-        <button
-          type="button"
-          onClick={() => addBookingAt()}
-          className="rounded-lg border border-stone-300 px-2.5 py-1 text-xs font-medium hover:bg-stone-100"
-          title="Widget de reserva: disponibilidad y formulario (P)"
-        >
-          + Reserva
-        </button>
-        <button
-          type="button"
-          onClick={() => addButtonAt()}
-          className="rounded-lg border border-stone-300 px-2.5 py-1 text-xs font-medium hover:bg-stone-100"
-          title="Botón clicable: reservar, WhatsApp, llamar o enlace (B)"
-        >
-          B Botón
-        </button>
-        <button
-          type="button"
-          onClick={addCarousel}
-          className="rounded-lg border border-stone-300 px-2.5 py-1 text-xs font-medium hover:bg-stone-100"
-          title="Carrusel de fotos opcional"
-        >
-          + Carrusel
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setSnapGrid((v) => !v)}
-          title="Ajustar a la rejilla (20px)"
-          className={`rounded border px-2 py-0.5 text-xs ${
-            snapGrid ? "border-brand-800 bg-brand-800 text-white" : "border-stone-300 text-stone-600 hover:bg-stone-100"
-          }`}
-        >
-          Rejilla
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setUnit((u) => (u === "px" ? "cm" : "px"))}
-          title="Unidad de las reglas y de las guías (el lienzo se guarda en px)"
-          className="rounded border border-stone-300 px-2 py-0.5 text-xs text-stone-600 hover:bg-stone-100"
-        >
-          {unit}
-        </button>
-
-        {(guidesV.length > 0 || guidesH.length > 0) && (
-          <button
-            type="button"
-            onClick={() => {
-              setGuidesV([]);
-              setGuidesH([]);
-            }}
-            className="rounded border border-sky-300 bg-sky-50 px-2 py-0.5 text-xs text-sky-800 hover:bg-sky-100"
-            title="Quitar todas las guías manuales"
-          >
-            Guías ({guidesV.length + guidesH.length}) ✕
-          </button>
-        )}
-
-        <div className="flex items-center gap-1 border-l border-stone-200 pl-2">
-          <button type="button" onClick={() => zoomBy(1 / 1.2)} className="rounded border border-stone-300 px-1.5 text-xs hover:bg-stone-100" title="Alejar">−</button>
-          <span className="w-10 text-center text-xs tabular-nums">{Math.round(scale * 100)}%</span>
-          <button type="button" onClick={() => zoomBy(1.2)} className="rounded border border-stone-300 px-1.5 text-xs hover:bg-stone-100" title="Acercar">+</button>
-          <button type="button" onClick={fitWidth} className="rounded border border-stone-300 px-2 py-0.5 text-xs hover:bg-stone-100" title="Ajustar al ancho disponible">Ancho</button>
-          <button type="button" onClick={fitAll} className="rounded border border-stone-300 px-2 py-0.5 text-xs hover:bg-stone-100" title="Ver todo el lienzo">Todo</button>
-        </div>
-      </div>
-
-      {tool !== "select" && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-900">
-          {tool === "text" && <span>Hacé clic o arrastrá en el lienzo para ubicar la caja de texto.</span>}
-          {tool === "shape" && <span>Hacé clic o arrastrá en el lienzo para dibujar la forma.</span>}
-          {tool === "pen" && (
-            <span>Clic para agregar puntos; arrastrá desde un punto para curvar. Enter termina, Esc cancela.</span>
-          )}
-          {tool === "pen" && penPoints.length >= 2 && (
-            <button
-              type="button"
-              onClick={() => finishPen(false)}
-              className="rounded bg-brand-800 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-brand-700"
-            >
-              Terminar trazo
-            </button>
-          )}
-          <button type="button" onClick={cancelTool} className="ml-auto rounded border border-amber-300 px-2 py-0.5 text-[11px] hover:bg-amber-100">
-            Cancelar
-          </button>
-        </div>
-      )}
+      {/* Archivos para Imagen y Vector (los abre la barra flotante o el riel «Agregar»). */}
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) {
+            const at = imagePointRef.current ?? undefined;
+            imagePointRef.current = null;
+            addImage(f, at);
+          }
+          e.target.value = "";
+        }}
+      />
+      <input
+        ref={svgRef}
+        type="file"
+        accept=".svg,image/svg+xml"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) {
+            const at = imagePointRef.current ?? undefined;
+            imagePointRef.current = null;
+            addImage(f, at);
+          }
+          e.target.value = "";
+        }}
+      />
 
       {nodeEditBar()}
 
       {/* lienzo con reglas */}
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto rounded-xl border border-stone-300 bg-stone-100">
-        <div style={{ width: (width + RULER) * scale, height: (height + RULER) * scale }}>
+      <div className="relative min-h-0 flex-1">
+      <div ref={scrollRef} className="absolute inset-0 overflow-auto rounded-xl border border-stone-300 bg-stone-100 pb-20">
+        <div style={{ position: "relative", width: (width + RULER) * scale, height: (height + RULER) * scale }}>
+          {selectionToolbar()}
           <div style={{ position: "relative", width: width + RULER, height: height + RULER, transform: `scale(${scale})`, transformOrigin: "top left" }}>
             {/* regla superior */}
             <div
@@ -1709,7 +1597,7 @@ export function CanvasEditor({
                 backgroundColor: background,
                 backgroundImage: "radial-gradient(circle, #00000010 1px, transparent 1px)",
                 backgroundSize: "20px 20px",
-                cursor: spaceHeld ? "grab" : tool === "select" ? "default" : "crosshair",
+                cursor: spaceHeld || tool === "hand" ? "grab" : tool === "select" ? "default" : "crosshair",
                 touchAction: "none",
               }}
             >
@@ -2266,6 +2154,143 @@ export function CanvasEditor({
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Barra flotante de herramientas (abajo al centro) */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-3 flex flex-col items-center gap-2">
+      {tool !== "select" && tool !== "hand" && (
+          <div className="pointer-events-auto flex max-w-[560px] flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-900 shadow">
+            {tool === "text" && <span>Hacé clic o arrastrá en el lienzo para ubicar la caja de texto.</span>}
+            {tool === "shape" && <span>Hacé clic o arrastrá en el lienzo para dibujar la forma.</span>}
+            {tool === "pen" && (
+              <span>Clic para agregar puntos; arrastrá desde un punto para curvar. Enter termina, Esc cancela.</span>
+            )}
+            {tool === "pen" && penPoints.length >= 2 && (
+              <button
+                type="button"
+                onClick={() => finishPen(false)}
+                className="rounded bg-brand-800 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-brand-700"
+              >
+                Terminar trazo
+              </button>
+            )}
+            <button type="button" onClick={cancelTool} className="ml-auto rounded border border-amber-300 px-2 py-0.5 text-[11px] hover:bg-amber-100">
+              Cancelar
+            </button>
+          </div>
+        )}
+
+        <div
+          role="toolbar"
+          aria-label="Herramientas del lienzo"
+          className="pointer-events-auto flex items-center gap-0.5 rounded-xl border border-stone-300 bg-white p-1 shadow-lg"
+        >
+          {(
+            [
+              ["select", "↖", "Mover", "V"],
+              ["hand", "✋", "Mano", "H"],
+              ["text", "T", "Texto", "T"],
+            ] as Array<[Tool, string, string, string]>
+          ).map(([value, icon, label, key]) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => chooseTool(value)}
+              aria-label={label}
+              aria-pressed={tool === value}
+              title={`${label} (${key})`}
+              className={`h-8 min-w-8 rounded-lg px-2 text-sm font-medium ${
+                tool === value ? "bg-brand-800 text-white" : "text-stone-700 hover:bg-stone-100"
+              }`}
+            >
+              {icon}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            aria-label="Imagen"
+            title="Imagen: elegí un archivo (I para ubicarla con un clic)"
+            className={`h-8 min-w-8 rounded-lg px-2 text-sm ${
+              tool === "image" ? "bg-brand-800 text-white" : "text-stone-700 hover:bg-stone-100"
+            }`}
+          >
+            🖼
+          </button>
+          <div className="relative flex items-center">
+            <button
+              type="button"
+              onClick={() => chooseTool("shape", shapeKind)}
+              aria-label="Forma"
+              aria-pressed={tool === "shape"}
+              title="Forma (R)"
+              className={`h-8 min-w-8 rounded-l-lg px-2 text-sm ${
+                tool === "shape" ? "bg-brand-800 text-white" : "text-stone-700 hover:bg-stone-100"
+              }`}
+            >
+              {shapeKind === "ellipse" ? "◯" : shapeKind === "line" ? "╱" : "▭"}
+            </button>
+            <select
+              aria-label="Tipo de forma"
+              value={shapeKind}
+              onChange={(e) => chooseTool("shape", e.target.value as ShapeKind)}
+              className="h-8 w-5 cursor-pointer appearance-none rounded-r-lg bg-transparent text-center text-[10px] text-stone-500 hover:bg-stone-100"
+              title="Elegir forma"
+            >
+              <option value="rect">▭ Rectángulo</option>
+              <option value="ellipse">◯ Elipse</option>
+              <option value="line">╱ Línea</option>
+            </select>
+          </div>
+          <button
+            type="button"
+            onClick={() => chooseTool("pen")}
+            aria-label="Pluma"
+            aria-pressed={tool === "pen"}
+            title="Pluma: dibujá un trazo (P)"
+            className={`h-8 min-w-8 rounded-lg px-2 text-sm ${
+              tool === "pen" ? "bg-brand-800 text-white" : "text-stone-700 hover:bg-stone-100"
+            }`}
+          >
+            ✒
+          </button>
+          <span className="mx-1 h-5 w-px bg-stone-200" />
+          <button
+            type="button"
+            onClick={() => setSnapGrid((v) => !v)}
+            aria-label="Rejilla"
+            aria-pressed={snapGrid}
+            title="Ajustar a la rejilla de 20 px"
+            className={`h-8 min-w-8 rounded-lg px-2 text-sm ${
+              snapGrid ? "bg-brand-800 text-white" : "text-stone-700 hover:bg-stone-100"
+            }`}
+          >
+            #
+          </button>
+          <button
+            type="button"
+            onClick={() => setUnit((u) => (u === "px" ? "cm" : "px"))}
+            aria-label={`Unidad de las reglas: ${unit}`}
+            title="Unidad de las reglas y de las guías (el lienzo se guarda en px)"
+            className="h-8 rounded-lg px-2 text-[11px] text-stone-600 hover:bg-stone-100"
+          >
+            {unit}
+          </button>
+          {(guidesV.length > 0 || guidesH.length > 0) && (
+            <button
+              type="button"
+              onClick={() => {
+                setGuidesV([]);
+                setGuidesH([]);
+              }}
+              className="h-8 rounded-lg px-2 text-[11px] text-sky-800 hover:bg-sky-50"
+              title="Quitar todas las guías manuales"
+            >
+              Guías ({guidesV.length + guidesH.length}) ✕
+            </button>
+          )}
+        </div>
+      </div>
       </div>
     </div>
   );

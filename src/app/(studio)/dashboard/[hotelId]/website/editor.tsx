@@ -1,9 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { SITE_TEMPLATES, type SiteTemplate } from "@/lib/site-templates";
+import { BrandLogo } from "@/components/brand-logo";
 import { SiteVisual } from "@/components/site-visual";
+import { autosaveLabel, createAutosave, type Autosave, type AutosaveStatus } from "@/lib/autosave";
 import {
   SITE_FONTS,
   SITE_FONT_COMBOS,
@@ -31,7 +35,7 @@ import { previewChannelName, type PreviewMessage } from "@/lib/site-preview";
 
 import { saveAndPublish, saveDraft, setSitePublished } from "./actions";
 import { AssistantPanel } from "./assistant-panel";
-import { CanvasEditor } from "./canvas-editor";
+import { CanvasEditor, type CanvasController } from "./canvas-editor";
 import { LinkEditor } from "./link-editor";
 import { PagesBoard } from "./pages-board";
 import { PagesPanel } from "./pages-panel";
@@ -44,6 +48,9 @@ const inputClass =
  * Reloj del historial. Vive fuera del componente porque solo se usa desde
  * manejadores de eventos (nunca durante el render).
  */
+/** Paneles del riel izquierdo del editor. */
+type RailPanel = "add" | "layers" | "pages" | "style" | "assistant";
+
 function nowMs(): number {
   return Date.now();
 }
@@ -361,6 +368,7 @@ function TemplatePreview({ tpl }: { tpl: SiteTemplate }) {
 
 export function WebsiteEditor({
   hotelId,
+  hotelName,
   siteSlug,
   initialDraft,
   sitePublished: initialSitePublished,
@@ -369,6 +377,8 @@ export function WebsiteEditor({
   aiMode = "mock",
 }: {
   hotelId: string;
+  /** Nombre del hotel para la barra superior. */
+  hotelName: string;
   /** Slug público del hotel para abrir el sitio real (`/h/{slug}`). */
   siteSlug: string;
   initialDraft: WebsiteContent;
@@ -379,6 +389,7 @@ export function WebsiteEditor({
   /** `openai` si hay proveedor real configurado; `mock` usa solo el motor local. */
   aiMode?: "mock" | "openai";
 }) {
+  const router = useRouter();
   const [draft, setDraft] = useState<WebsiteContent>(initialDraft);
   const [sitePublished, setSitePublishedState] = useState(initialSitePublished);
   const [hasChanges, setHasChanges] = useState(initialHasChanges);
@@ -389,33 +400,42 @@ export function WebsiteEditor({
   const [referenceId, setReferenceId] = useState<string | null>(null);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [viewMode, setViewMode] = useState<"desktop" | "mobile">("desktop");
-  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [railPanel, setRailPanel] = useState<RailPanel | null>("add");
+  const [zoomMenuOpen, setZoomMenuOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [canvasScale, setCanvasScale] = useState(1);
+  const canvasRef = useRef<CanvasController | null>(null);
+  /** Popover de enlace de la barrita sobre la selección (id del objeto). */
+  const [linkPopoverFor, setLinkPopoverFor] = useState<string | null>(null);
+  const selectionFileRef = useRef<HTMLInputElement>(null);
   const [activePage, setActivePage] = useState(0);
   /** Vista general de páginas («Páginas») o edición de una página («Editar»). Solo en sitios multi. */
   const [editorMode, setEditorMode] = useState<"pages" | "edit">("edit");
   const [showHelp, setShowHelp] = useState(false);
+  /** Punto en el «?» hasta que se abre la ayuda por primera vez. */
+  const [helpUnseen, setHelpUnseen] = useState(false);
 
-  // Ayuda de primer uso: se muestra una vez y se puede silenciar.
+  // Ayuda de primer uso: ya no es un cartel fijo, solo marca el «?» de la barra.
   useEffect(() => {
-    let mustShow = true;
+    let unseen = true;
     try {
-      mustShow = window.localStorage.getItem("tuhotel.editor.help.v1") !== "off";
+      unseen = window.localStorage.getItem("tuhotel.editor.help.v1") !== "off";
     } catch {
-      mustShow = true;
+      unseen = true;
     }
-    if (!mustShow) return;
+    if (!unseen) return;
     // En un frame aparte: el servidor no conoce el almacenamiento del navegador.
-    const raf = window.requestAnimationFrame(() => setShowHelp(true));
+    const raf = window.requestAnimationFrame(() => setHelpUnseen(true));
     return () => window.cancelAnimationFrame(raf);
   }, []);
 
-  function dismissHelp(forever: boolean) {
-    setShowHelp(false);
-    if (!forever) return;
+  function openHelp() {
+    setShowHelp((open) => !open);
+    setHelpUnseen(false);
     try {
       window.localStorage.setItem("tuhotel.editor.help.v1", "off");
     } catch {
-      // sin almacenamiento: la ayuda vuelve en la próxima visita
+      // sin almacenamiento: el punto vuelve en la próxima visita
     }
   }
 
@@ -449,6 +469,86 @@ export function WebsiteEditor({
   useEffect(() => {
     draftRef.current = draft;
   }, [draft]);
+
+  /**
+   * Guardado automático del borrador (Paquete 19, Fase A): 1,5 s después del
+   * último cambio, con `saveDraft`; nunca publica. El contenido inicial no se
+   * vuelve a guardar.
+   */
+  const [saveStatus, setSaveStatus] = useState<AutosaveStatus>({ kind: "idle" });
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  const autosaveRef = useRef<Autosave<WebsiteContent> | null>(null);
+  const lastNotified = useRef<WebsiteContent>(initialDraft);
+  useEffect(() => {
+    const autosave = createAutosave<WebsiteContent>({
+      save: (content) => saveDraft(hotelId, content),
+      onStatus: (status) => {
+        setSaveStatus(status);
+        setNowTick(Date.now());
+      },
+    });
+    autosaveRef.current = autosave;
+    return () => {
+      autosave.dispose();
+      autosaveRef.current = null;
+    };
+  }, [hotelId]);
+  useEffect(() => {
+    if (draft === lastNotified.current) return;
+    lastNotified.current = draft;
+    autosaveRef.current?.notify(draft);
+  }, [draft]);
+  // Refresca «Guardado hace N s».
+  useEffect(() => {
+    if (saveStatus.kind !== "saved") return;
+    const id = window.setInterval(() => setNowTick(Date.now()), 5000);
+    return () => window.clearInterval(id);
+  }, [saveStatus]);
+  // Avisar antes de cerrar o recargar con cambios que no llegaron al servidor.
+  useEffect(() => {
+    function onBeforeUnload(event: BeforeUnloadEvent) {
+      if (!autosaveRef.current?.hasUnsaved()) return;
+      event.preventDefault();
+      event.returnValue = "";
+    }
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, []);
+
+  // Los menús de la barra («%» y «⋯») se cierran al tocar afuera o con Esc.
+  useEffect(() => {
+    if (!zoomMenuOpen && !moreMenuOpen && !showHelp) return;
+    function close(event: Event) {
+      if (event instanceof KeyboardEvent) {
+        if (event.key !== "Escape") return;
+      } else if (event.target instanceof Element && event.target.closest("[data-menu-root]")) {
+        return;
+      }
+      setZoomMenuOpen(false);
+      setMoreMenuOpen(false);
+      setShowHelp(false);
+    }
+    window.addEventListener("pointerdown", close);
+    window.addEventListener("keydown", close);
+    return () => {
+      window.removeEventListener("pointerdown", close);
+      window.removeEventListener("keydown", close);
+    };
+  }, [zoomMenuOpen, moreMenuOpen, showHelp]);
+
+  /** «← Panel»: guarda lo pendiente antes de salir; si no se puede, pregunta. */
+  async function leaveToPanel(event: React.MouseEvent<HTMLAnchorElement>) {
+    const autosave = autosaveRef.current;
+    if (!autosave?.hasUnsaved()) return;
+    event.preventDefault();
+    await autosave.flush().catch(() => undefined);
+    if (
+      !autosave.hasUnsaved() ||
+      window.confirm("Hay cambios que todavía no se guardaron. ¿Salir igual?")
+    ) {
+      router.push("/dashboard");
+    }
+  }
 
   /**
    * Canal con la pestaña de vista previa. El preview no guarda ni publica:
@@ -588,18 +688,6 @@ export function WebsiteEditor({
       const tag = t?.tagName;
       // dentro de un campo de texto manda el deshacer nativo
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || t?.isContentEditable) return;
-      // Esc sin nada seleccionado en «Editar» vuelve a la vista general de páginas.
-      if (
-        e.key === "Escape" &&
-        isMulti &&
-        editorMode === "edit" &&
-        viewMode === "desktop" &&
-        selectedIds.length === 0 &&
-        !templatesOpen
-      ) {
-        setEditorMode("pages");
-        return;
-      }
       if (!(e.ctrlKey || e.metaKey)) return;
       const key = e.key.toLowerCase();
       if (key === "z" && !e.shiftKey) {
@@ -640,6 +728,36 @@ export function WebsiteEditor({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   });
+
+  // Esc sin nada seleccionado en «Editar» vuelve a la vista general de páginas.
+  // El estado se copia al confirmar cada render (layout effect) y el listener es
+  // uno solo: así Esc nunca usa el estado de un render anterior.
+  const escapeToPages = useRef(false);
+  useLayoutEffect(() => {
+    escapeToPages.current =
+      isMulti &&
+      editorMode === "edit" &&
+      viewMode === "desktop" &&
+      selectedIds.length === 0 &&
+      !templatesOpen &&
+      !zoomMenuOpen &&
+      !moreMenuOpen &&
+      !showHelp &&
+      linkPopoverFor === null;
+  });
+  useEffect(() => {
+    function onEscape(e: KeyboardEvent) {
+      if (e.key !== "Escape" || !escapeToPages.current) return;
+      const t = e.target as HTMLElement | null;
+      const tag = t?.tagName;
+      // un selector cerrado no usa Esc; los campos de texto sí
+      if (tag === "INPUT" || tag === "TEXTAREA" || t?.isContentEditable) return;
+      escapeToPages.current = false;
+      setEditorMode("pages");
+    }
+    window.addEventListener("keydown", onEscape);
+    return () => window.removeEventListener("keydown", onEscape);
+  }, []);
 
   function setTheme(patch: Partial<WebsiteContent["theme"]>) {
     applyDraft({ ...draftRef.current, theme: { ...draftRef.current.theme, ...patch } });
@@ -688,6 +806,143 @@ export function WebsiteEditor({
       return;
     }
     updateObject(id, { link });
+  }
+
+  /**
+   * Contenido de la barrita negra sobre la selección (Paquete 19, Fase A):
+   * textos → fuente, tamaño, negrita, color y enlace; imágenes → cambiar foto
+   * y enlace; botones → texto y acción. Usa los mismos datos que el panel.
+   */
+  function selectionToolbarContent(obj: CanvasObject): React.ReactNode {
+    if (obj.locked) return null;
+    const barInput =
+      "h-7 rounded bg-stone-800 px-1.5 text-xs text-white outline-none focus:ring-1 focus:ring-white/60";
+    const barButton = "h-7 rounded px-2 text-xs hover:bg-white/15";
+    const linkOpen = linkPopoverFor === obj.id;
+    const linkButton = (label: string) => (
+      <div className="relative">
+        <button
+          type="button"
+          onClick={() => setLinkPopoverFor(linkOpen ? null : obj.id)}
+          aria-expanded={linkOpen}
+          className={`${barButton} ${selectedLinkValue(obj) ? "text-sky-300" : ""}`}
+          title={obj.type === "button" ? "Qué pasa al tocar el botón" : "Enlace del objeto"}
+        >
+          {label}
+        </button>
+        {linkOpen && (
+          <div className="absolute left-0 top-9 z-40 w-64 rounded-lg border border-stone-200 bg-white p-3 text-stone-800 shadow-xl">
+            <LinkEditor
+              link={selectedLinkValue(obj)}
+              isButton={obj.type === "button"}
+              pages={pages}
+              onChange={(link) => setObjectLink(obj.id, link)}
+            />
+            <button
+              type="button"
+              onClick={() => setLinkPopoverFor(null)}
+              className="mt-2 rounded border border-stone-300 px-2 py-0.5 text-[11px] hover:bg-stone-100"
+            >
+              Listo
+            </button>
+          </div>
+        )}
+      </div>
+    );
+
+    if (obj.type === "text") {
+      return (
+        <>
+          <select
+            aria-label="Fuente"
+            value={obj.fontFamily ?? ""}
+            onChange={(e) => updateObject(obj.id, { fontFamily: e.target.value || undefined })}
+            className={`${barInput} max-w-[120px]`}
+          >
+            <option value="">Fuente del tema</option>
+            {SITE_FONTS.map((f) => (
+              <option key={f.value} value={f.value}>
+                {f.label}
+              </option>
+            ))}
+          </select>
+          <input
+            type="number"
+            aria-label="Tamaño de letra"
+            min={8}
+            max={400}
+            value={obj.fontSize ?? 24}
+            onChange={(e) => {
+              const v = Number(e.target.value);
+              if (Number.isFinite(v) && v >= 8) updateObject(obj.id, { fontSize: v });
+            }}
+            className={`${barInput} w-14`}
+          />
+          <button
+            type="button"
+            onClick={() => updateObject(obj.id, { bold: !obj.bold })}
+            aria-label="Negrita"
+            aria-pressed={Boolean(obj.bold)}
+            className={`${barButton} font-bold ${obj.bold ? "bg-white/20" : ""}`}
+          >
+            N
+          </button>
+          <label className="flex h-7 items-center" title="Color del texto">
+            <span className="sr-only">Color del texto</span>
+            <input
+              type="color"
+              value={/^#[0-9a-f]{6}$/i.test(obj.color ?? "") ? obj.color : "#22302c"}
+              onChange={(e) => updateObject(obj.id, { color: e.target.value })}
+              className="h-6 w-7 cursor-pointer rounded border-0 bg-transparent p-0"
+            />
+          </label>
+          <span className="mx-0.5 h-5 w-px bg-white/20" />
+          {linkButton("🔗 Enlace")}
+        </>
+      );
+    }
+
+    if (obj.type === "image") {
+      return (
+        <>
+          <button type="button" onClick={() => selectionFileRef.current?.click()} className={barButton}>
+            Cambiar foto
+          </button>
+          <input
+            ref={selectionFileRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (!file) return;
+              const url = await uploadFile(file);
+              if (url) updateObject(obj.id, { url });
+            }}
+          />
+          <span className="mx-0.5 h-5 w-px bg-white/20" />
+          {linkButton("🔗 Enlace")}
+        </>
+      );
+    }
+
+    if (obj.type === "button") {
+      return (
+        <>
+          <input
+            aria-label="Texto del botón"
+            value={obj.label ?? ""}
+            placeholder="Reservar"
+            onChange={(e) => updateObject(obj.id, { label: e.target.value })}
+            className={`${barInput} w-36`}
+          />
+          {linkButton("Acción ▾")}
+        </>
+      );
+    }
+
+    return null;
   }
 
   function updateCarouselImage(id: string, index: number, patch: Partial<CarouselImage>) {
@@ -1151,17 +1406,12 @@ export function WebsiteEditor({
     applyDraft({ ...d, pages: movePageOnBoard(d.pages, slug, position) }, false);
   }
 
-  async function handleSave() {
-    setSaving(true);
-    setMessage("");
-    const result = await saveDraft(hotelId, draft);
-    setSaving(false);
-    setMessage(result.ok ? "Borrador guardado." : result.error ?? "Error.");
-  }
   async function handlePublish() {
     setSaving(true);
     setMessage("");
-    const result = await saveAndPublish(hotelId, draft);
+    // Lo pendiente del guardado automático se guarda primero (nunca queda uno viejo después).
+    await autosaveRef.current?.flush().catch(() => undefined);
+    const result = await saveAndPublish(hotelId, draftRef.current);
     setSaving(false);
     if (result.ok) {
       setHasChanges(false);
@@ -1218,130 +1468,60 @@ export function WebsiteEditor({
     return null;
   }
 
+  const railItems: Array<{ id: RailPanel; icon: string; label: string }> = [
+    { id: "add", icon: "＋", label: "Agregar" },
+    { id: "layers", icon: "☰", label: "Capas" },
+    { id: "pages", icon: "▤", label: "Páginas" },
+    { id: "style", icon: "◐", label: "Estilo" },
+    ...(aiEnabled ? [{ id: "assistant" as const, icon: "✨", label: "Asistente" }] : []),
+  ];
+  const canvasMounted = !boardMode && viewMode === "desktop";
+
+  /** Ejecuta una acción del lienzo; si no está a la vista, primero vuelve a «Editar». */
+  function withCanvas(action: (c: CanvasController) => void) {
+    if (!canvasMounted) {
+      setEditorMode("edit");
+      setViewMode("desktop");
+      setMessage("Volvé a tocar el elemento para agregarlo a la página.");
+      return;
+    }
+    if (canvasRef.current) action(canvasRef.current);
+  }
+
+  const topButton =
+    "h-8 rounded-lg px-2 text-xs font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-30";
+
   return (
-    <div className="flex h-[calc(100vh-9rem)] min-h-[560px] flex-col overflow-hidden rounded-xl border border-stone-200 bg-white">
-      {/* Barra superior */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-stone-200 bg-stone-50 px-3 py-2">
-        <span className="text-[11px] font-semibold uppercase text-stone-400">Editor del sitio</span>
-        <button
-          type="button"
-          onClick={() => setTemplatesOpen(true)}
-          className="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium hover:bg-stone-100"
+    <div className="flex h-full flex-col bg-white">
+      {/* Barra superior (56 px) */}
+      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-stone-200 bg-white px-3">
+        <Link
+          href="/dashboard"
+          onClick={leaveToPanel}
+          className="rounded-lg px-2 py-1 text-xs font-medium text-stone-600 hover:bg-stone-100"
         >
-          Plantillas
-        </button>
-        <button
-          type="button"
-          onClick={openPreview}
-          title="Abrir una pestaña con la vista previa del borrador"
-          className="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium hover:bg-stone-100"
-        >
-          Vista previa
-        </button>
-        <div className="flex rounded-lg border border-stone-300 bg-white p-0.5">
-          {(
-            [
-              ["desktop", "Escritorio"],
-              ["mobile", "Celular"],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setViewMode(value)}
-              aria-pressed={viewMode === value}
-              title={
-                value === "mobile"
-                  ? "Ver la pila celular dentro del editor"
-                  : "Volver al lienzo de escritorio"
-              }
-              className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${
-                viewMode === value
-                  ? "bg-brand-800 text-white"
-                  : "text-stone-600 hover:bg-stone-100"
-              }`}
+          ← Panel
+        </Link>
+        <span className="flex min-w-0 items-center gap-2 border-l border-stone-200 pl-3">
+          <BrandLogo size="sm" showText={false} />
+          <span className="max-w-[180px] truncate text-sm font-semibold text-stone-800">{hotelName}</span>
+        </span>
+
+        {isMulti && (
+          <div className="ml-2 flex items-center gap-1.5">
+            <select
+              aria-label="Página que se edita"
+              value={activePage}
+              onChange={(e) => switchPage(Number(e.target.value))}
+              className="h-8 max-w-[180px] rounded-lg border border-stone-300 bg-white px-2 text-xs outline-none focus:border-brand-800"
             >
-              {label}
-            </button>
-          ))}
-        </div>
-        {sitePublished && siteSlug ? (
-          <a
-            href={`/h/${siteSlug}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Abrir el sitio publicado en una pestaña nueva (no el borrador)"
-            className="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium hover:bg-stone-100"
-          >
-            Ir a la web
-          </a>
-        ) : (
-          <span
-            title="El sitio está despublicado: publicalo para verlo en la web"
-            className="cursor-not-allowed rounded-lg border border-stone-200 bg-stone-100 px-2.5 py-1 text-xs font-medium text-stone-400"
-          >
-            Ir a la web
-          </span>
-        )}
-        {hasChanges ? (
-          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
-            Sin publicar
-          </span>
-        ) : (
-          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
-            Publicado
-          </span>
-        )}
-        <span className="text-[11px] text-stone-500">
-          {sitePublished ? "Sitio visible" : "Sitio oculto"}
-        </span>
-
-        <div className="ml-auto flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={saving}
-            className="rounded-lg bg-brand-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50"
-          >
-            {saving ? "Guardando…" : "Guardar borrador"}
-          </button>
-          <button
-            type="button"
-            onClick={handlePublish}
-            disabled={saving || !hasChanges}
-            className="rounded-lg bg-accent-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-accent-500 disabled:opacity-50"
-          >
-            Publicar cambios
-          </button>
-          <button
-            type="button"
-            onClick={handleToggleSite}
-            disabled={saving}
-            className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium hover:bg-stone-100"
-          >
-            {sitePublished ? "Despublicar" : "Publicar sitio"}
-          </button>
-        </div>
-      </div>
-
-      {/* Tipo de sitio y páginas */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-stone-200 bg-white px-3 py-2">
-        <span className="text-[11px] font-semibold uppercase text-stone-400">Tipo de sitio</span>
-        <select
-          value={isMulti ? "multi" : "single"}
-          onChange={(e) => setSiteType(e.target.value as SiteType)}
-          className="rounded-lg border border-stone-300 bg-white px-2 py-1 text-xs outline-none focus:border-brand-800"
-        >
-          <option value="single">Una página (scroll)</option>
-          <option value="multi">Varias páginas (con menú)</option>
-        </select>
-        <span className="text-[10px] text-stone-400">
-          {isMulti
-            ? "La primera página es el inicio. El orden del menú se edita en el panel izquierdo."
-            : "Un sitio de una sola página que se recorre hacia abajo."}
-        </span>
-        <div className="ml-auto flex items-center gap-2">
-          {isMulti ? (
+              {pages.map((page, index) => (
+                <option key={page.slug} value={index}>
+                  {index === 0 ? "⌂ " : ""}
+                  {page.title}
+                </option>
+              ))}
+            </select>
             <div className="flex rounded-lg border border-stone-300 bg-white p-0.5" role="group" aria-label="Vista del editor">
               {(
                 [
@@ -1366,129 +1546,488 @@ export function WebsiteEditor({
                 </button>
               ))}
             </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setSiteType("multi")}
-              title="Pasar a un sitio con varias páginas y menú"
-              className="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-medium hover:bg-stone-100"
-            >
-              Convertir en varias páginas
-            </button>
-          )}
-        </div>
-      </div>
+          </div>
+        )}
 
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        {/* Páginas y capas (izquierda) */}
-        <aside className="flex w-52 shrink-0 flex-col border-r border-stone-200 bg-stone-50/60">
-          {isMulti && (
-            <div className="shrink-0 border-b border-stone-200">
-              <PagesPanel
-                pages={pages}
-                activeIndex={activePage}
-                nav={draft.nav}
-                onSwitch={switchPage}
-                onAdd={addPage}
-                onDuplicate={duplicatePage}
-                onRename={renamePage}
-                onReorder={movePage}
-                onRemove={removePage}
-                onChangeNav={setNav}
-              />
-            </div>
-          )}
-          {!boardMode && (<>
-          <p className="border-b border-stone-200 px-3 py-2 text-[11px] font-semibold uppercase text-stone-400">
-            Capas
-          </p>
-          <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
+        <div className="ml-2 flex items-center border-l border-stone-200 pl-2">
+          <button
+            type="button"
+            onClick={undo}
+            disabled={!historyState.canUndo}
+            aria-label="Deshacer"
+            title="Deshacer (Ctrl+Z)"
+            className={topButton}
+          >
+            ↶
+          </button>
+          <button
+            type="button"
+            onClick={redo}
+            disabled={!historyState.canRedo}
+            aria-label="Rehacer"
+            title="Rehacer (Ctrl+Shift+Z)"
+            className={topButton}
+          >
+            ↷
+          </button>
+        </div>
+
+        <div className="flex rounded-lg border border-stone-300 bg-white p-0.5" role="group" aria-label="Escritorio o celular">
+          {(
+            [
+              ["desktop", "Escritorio"],
+              ["mobile", "Celular"],
+            ] as const
+          ).map(([value, label]) => (
             <button
+              key={value}
               type="button"
-              onClick={() => setSelectedIds([])}
-              className={`mb-1 flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-xs ${
-                selectedIds.length === 0 ? "bg-brand-800 text-white" : "text-stone-600 hover:bg-stone-200/70"
+              onClick={() => setViewMode(value)}
+              aria-pressed={viewMode === value}
+              title={value === "mobile" ? "Ver la pila celular dentro del editor" : "Volver al lienzo de escritorio"}
+              className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${
+                viewMode === value ? "bg-brand-800 text-white" : "text-stone-600 hover:bg-stone-100"
               }`}
             >
-              <span className="text-[10px]">▢</span>
-              <span className="truncate">Lienzo / fondo</span>
+              {label}
             </button>
-            {[...activeCanvas.objects].reverse().map((o) => (
-              <div key={o.id} className="mb-1 flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={(e) =>
-                    setSelectedIds((ids) => {
-                      const grupo = o.groupId
-                        ? activeCanvas.objects.filter((x) => x.groupId === o.groupId).map((x) => x.id)
-                        : [o.id];
-                      if (!e.shiftKey) return grupo;
-                      const yaEstaba = grupo.every((id) => ids.includes(id));
-                      return yaEstaba
-                        ? ids.filter((id) => !grupo.includes(id))
-                        : [...ids, ...grupo.filter((id) => !ids.includes(id))];
-                    })
-                  }
-                  title="Clic para seleccionar · Shift+clic para sumar a la selección"
-                  className={`flex min-w-0 flex-1 items-center gap-1.5 rounded px-2 py-1 text-left text-xs ${
-                    selectedIds.includes(o.id) ? "bg-brand-800 text-white" : "text-stone-600 hover:bg-stone-200/70"
-                  }`}
-                >
-                  <span className="w-3 shrink-0 text-center text-[10px] opacity-70">{layerIcon(o)}</span>
-                  <span className={`truncate ${o.locked ? "italic opacity-60" : ""}`}>{layerLabel(o)}</span>
-                  {o.groupId && (
-                    <span className="ml-auto shrink-0 text-[10px] opacity-70" title="Agrupado con otros objetos">
-                      ⛓
-                    </span>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => toggleLock([o.id], !o.locked)}
-                  title={o.locked ? "Desbloquear" : "Bloquear"}
-                  aria-label={o.locked ? `Desbloquear ${layerLabel(o)}` : `Bloquear ${layerLabel(o)}`}
-                  className={`shrink-0 rounded px-1 py-1 text-[11px] leading-none hover:bg-stone-200/70 ${
-                    o.locked ? "opacity-100" : "opacity-40"
-                  }`}
-                >
-                  {o.locked ? "🔒" : "🔓"}
-                </button>
+          ))}
+        </div>
+
+        {canvasMounted && (
+          <div className="relative" data-menu-root>
+            <button
+              type="button"
+              onClick={() => setZoomMenuOpen((v) => !v)}
+              aria-haspopup="menu"
+              aria-expanded={zoomMenuOpen}
+              aria-label={`Zoom: ${Math.round(canvasScale * 100)} %`}
+              className="h-8 w-16 rounded-lg border border-stone-300 bg-white text-xs tabular-nums hover:bg-stone-100"
+            >
+              {Math.round(canvasScale * 100)} % ▾
+            </button>
+            {zoomMenuOpen && (
+              <div
+                role="menu"
+                className="absolute left-0 top-9 z-50 w-44 rounded-lg border border-stone-200 bg-white p-1 text-xs shadow-lg"
+              >
+                {(
+                  [
+                    ["Acercar", (c: CanvasController) => c.zoomIn()],
+                    ["Alejar", (c: CanvasController) => c.zoomOut()],
+                    ["Ajustar al ancho", (c: CanvasController) => c.fitWidth()],
+                    ["Ver todo (Shift+1)", (c: CanvasController) => c.fitAll()],
+                    ["50 %", (c: CanvasController) => c.setZoom(0.5)],
+                    ["100 %", (c: CanvasController) => c.setZoom(1)],
+                  ] as Array<[string, (c: CanvasController) => void]>
+                ).map(([label, action]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      withCanvas(action);
+                      setZoomMenuOpen(false);
+                    }}
+                    className="block w-full rounded px-2 py-1.5 text-left hover:bg-stone-100"
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
-            ))}
-            {activeCanvas.objects.length === 0 && (
-              <p className="px-2 py-3 text-[11px] text-stone-400">
-                Todavía no hay objetos. Usá las herramientas del lienzo.
-              </p>
             )}
           </div>
-          </>)}
-        </aside>
+        )}
+
+        <div className="ml-auto flex items-center gap-1.5">
+          <span
+            role="status"
+            aria-live="polite"
+            data-testid="save-status"
+            className={`max-w-[220px] truncate text-[11px] ${
+              saveStatus.kind === "offline" || saveStatus.kind === "error" ? "text-red-700" : "text-stone-500"
+            }`}
+          >
+            {autosaveLabel(saveStatus, nowTick)}
+          </span>
+          <span
+            className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+              hasChanges ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"
+            }`}
+          >
+            {hasChanges ? "Sin publicar" : "Publicado"}
+          </span>
+          <div className="relative" data-menu-root>
+            <button
+              type="button"
+              onClick={openHelp}
+              aria-label="Ayuda del editor"
+              aria-expanded={showHelp}
+              className="relative h-8 w-8 rounded-full border border-stone-300 text-xs font-semibold text-stone-600 hover:bg-stone-100"
+            >
+              ?
+              {helpUnseen && (
+                <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-accent-600" aria-hidden="true" />
+              )}
+            </button>
+            {showHelp && (
+              <div className="absolute right-0 top-10 z-50 w-72 rounded-lg border border-sky-200 bg-sky-50 p-3 text-[11px] leading-relaxed text-sky-900 shadow-lg">
+                <p>
+                  Arrastrá para mover y tirá de los puntos para cambiar el tamaño. Seleccioná varios
+                  objetos arrastrando un recuadro sobre el fondo; Mayús suma o quita. Espacio +
+                  arrastrar (o la Mano, H) mueve el lienzo; Ctrl + rueda hace zoom.
+                </p>
+                <p className="mt-1.5">
+                  El borrador se guarda solo; «Publicar» lo pasa a la web.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowHelp(false)}
+                  className="mt-2 rounded border border-sky-300 px-2 py-0.5 hover:bg-sky-100"
+                >
+                  Entendido
+                </button>
+              </div>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={openPreview}
+            title="Abrir una pestaña con la vista previa del borrador"
+            className="h-8 rounded-lg border border-stone-300 bg-white px-2.5 text-xs font-medium hover:bg-stone-100"
+          >
+            Vista previa
+          </button>
+          <button
+            type="button"
+            onClick={handlePublish}
+            disabled={saving || !hasChanges}
+            className="h-8 rounded-lg bg-brand-800 px-4 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
+          >
+            {saving ? "Publicando…" : "Publicar"}
+          </button>
+          <div className="relative" data-menu-root>
+            <button
+              type="button"
+              onClick={() => setMoreMenuOpen((v) => !v)}
+              aria-haspopup="menu"
+              aria-expanded={moreMenuOpen}
+              aria-label="Más opciones del sitio"
+              className="h-8 w-8 rounded-lg border border-stone-300 text-sm hover:bg-stone-100"
+            >
+              ⋯
+            </button>
+            {moreMenuOpen && (
+              <div role="menu" className="absolute right-0 top-9 z-50 w-56 rounded-lg border border-stone-200 bg-white p-1 text-xs shadow-lg">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    setTemplatesOpen(true);
+                  }}
+                  className="block w-full rounded px-2 py-1.5 text-left hover:bg-stone-100"
+                >
+                  Plantillas…
+                </button>
+                {sitePublished && siteSlug ? (
+                  <a
+                    role="menuitem"
+                    href={`/h/${siteSlug}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setMoreMenuOpen(false)}
+                    className="block w-full rounded px-2 py-1.5 text-left hover:bg-stone-100"
+                  >
+                    Ir a la web ↗
+                  </a>
+                ) : null}
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={saving}
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    void handleToggleSite();
+                  }}
+                  className="block w-full rounded px-2 py-1.5 text-left hover:bg-stone-100 disabled:opacity-50"
+                >
+                  {sitePublished ? "Despublicar el sitio" : "Publicar el sitio (hacerlo visible)"}
+                </button>
+                <p className="px-2 pb-1 pt-1.5 text-[10px] text-stone-400">
+                  {sitePublished ? "El sitio está visible en la web." : "El sitio está oculto."}
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        {/* Riel izquierdo (64 px) */}
+        <nav aria-label="Paneles del editor" className="flex w-16 shrink-0 flex-col items-center gap-1 border-r border-stone-200 bg-stone-50 py-2">
+          {railItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setRailPanel((current) => (current === item.id ? null : item.id))}
+              aria-pressed={railPanel === item.id}
+              title={item.label}
+              className={`flex w-14 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[10px] font-medium ${
+                railPanel === item.id ? "bg-brand-800 text-white" : "text-stone-600 hover:bg-stone-200/70"
+              }`}
+            >
+              <span className="text-base leading-none" aria-hidden="true">
+                {item.icon}
+              </span>
+              {item.label}
+            </button>
+          ))}
+        </nav>
+
+        {/* Panel del riel (272 px) */}
+        {railPanel && (
+          <aside
+            aria-label={railItems.find((item) => item.id === railPanel)?.label}
+            className="flex w-[272px] shrink-0 flex-col overflow-y-auto border-r border-stone-200 bg-white"
+          >
+            {railPanel === "add" && (
+              <div className="p-3">
+                <h2 className="mb-2 text-[11px] font-semibold uppercase text-stone-500">Agregar a la página</h2>
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      ["T", "Texto", "Clic o arrastrá en el lienzo para ubicarlo", (c: CanvasController) => c.setTool("text")],
+                      ["🖼", "Imagen", "Elegí un archivo de tu compu", (c: CanvasController) => c.pickImage()],
+                      ["B", "Botón", "Reservar, WhatsApp, llamar o enlace", (c: CanvasController) => c.addButton()],
+                      ["▥", "Carrusel", "Varias fotos que pasan solas", (c: CanvasController) => c.addCarousel()],
+                      ["▭", "Forma", "Clic o arrastrá en el lienzo para dibujarla", (c: CanvasController) => c.setTool("shape")],
+                      ["📅", "Reserva", "Disponibilidad y formulario de reserva", (c: CanvasController) => c.addBooking()],
+                      ["✦", "Vector / SVG", "Un dibujo vectorial (.svg)", (c: CanvasController) => c.pickVector()],
+                    ] as Array<[string, string, string, (c: CanvasController) => void]>
+                  ).map(([icon, label, hint, action]) => (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={() => withCanvas(action)}
+                      title={hint}
+                      className="flex flex-col items-center gap-1 rounded-lg border border-stone-200 px-2 py-3 text-xs font-medium text-stone-700 hover:border-brand-600 hover:bg-brand-50"
+                    >
+                      <span className="text-lg leading-none" aria-hidden="true">
+                        {icon}
+                      </span>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {railPanel === "layers" && (
+              <div className="flex min-h-0 flex-1 flex-col">
+                <h2 className="border-b border-stone-200 px-3 py-2 text-[11px] font-semibold uppercase text-stone-500">
+                  Capas de «{pages[activePage]?.title}»
+                </h2>
+              <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSelectedIds([])}
+                  className={`mb-1 flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-xs ${
+                    selectedIds.length === 0 ? "bg-brand-800 text-white" : "text-stone-600 hover:bg-stone-200/70"
+                  }`}
+                >
+                  <span className="text-[10px]">▢</span>
+                  <span className="truncate">Lienzo / fondo</span>
+                </button>
+                {[...activeCanvas.objects].reverse().map((o) => (
+                  <div key={o.id} className="mb-1 flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={(e) =>
+                        setSelectedIds((ids) => {
+                          const grupo = o.groupId
+                            ? activeCanvas.objects.filter((x) => x.groupId === o.groupId).map((x) => x.id)
+                            : [o.id];
+                          if (!e.shiftKey) return grupo;
+                          const yaEstaba = grupo.every((id) => ids.includes(id));
+                          return yaEstaba
+                            ? ids.filter((id) => !grupo.includes(id))
+                            : [...ids, ...grupo.filter((id) => !ids.includes(id))];
+                        })
+                      }
+                      title="Clic para seleccionar · Shift+clic para sumar a la selección"
+                      className={`flex min-w-0 flex-1 items-center gap-1.5 rounded px-2 py-1 text-left text-xs ${
+                        selectedIds.includes(o.id) ? "bg-brand-800 text-white" : "text-stone-600 hover:bg-stone-200/70"
+                      }`}
+                    >
+                      <span className="w-3 shrink-0 text-center text-[10px] opacity-70">{layerIcon(o)}</span>
+                      <span className={`truncate ${o.locked ? "italic opacity-60" : ""}`}>{layerLabel(o)}</span>
+                      {o.groupId && (
+                        <span className="ml-auto shrink-0 text-[10px] opacity-70" title="Agrupado con otros objetos">
+                          ⛓
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleLock([o.id], !o.locked)}
+                      title={o.locked ? "Desbloquear" : "Bloquear"}
+                      aria-label={o.locked ? `Desbloquear ${layerLabel(o)}` : `Bloquear ${layerLabel(o)}`}
+                      className={`shrink-0 rounded px-1 py-1 text-[11px] leading-none hover:bg-stone-200/70 ${
+                        o.locked ? "opacity-100" : "opacity-40"
+                      }`}
+                    >
+                      {o.locked ? "🔒" : "🔓"}
+                    </button>
+                  </div>
+                ))}
+                {activeCanvas.objects.length === 0 && (
+                  <p className="px-2 py-3 text-[11px] text-stone-400">
+                    Todavía no hay objetos. Usá las herramientas del lienzo.
+                  </p>
+                )}
+              </div>
+              </div>
+            )}
+
+            {railPanel === "pages" && (
+              <div className="flex flex-col">
+                <div className="space-y-1.5 border-b border-stone-200 p-3">
+                  <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase text-stone-500">
+                    Tipo de sitio
+                    <select
+                      aria-label="Tipo de sitio"
+                      value={isMulti ? "multi" : "single"}
+                      onChange={(e) => setSiteType(e.target.value as SiteType)}
+                      className="rounded-lg border border-stone-300 bg-white px-2 py-1 text-xs font-normal normal-case text-stone-800 outline-none focus:border-brand-800"
+                    >
+                      <option value="single">Una página (scroll)</option>
+                      <option value="multi">Varias páginas (con menú)</option>
+                    </select>
+                  </label>
+                  <p className="text-[10px] text-stone-400">
+                    {isMulti
+                      ? "La primera página es el inicio. El orden del menú se edita abajo."
+                      : "Un sitio de una sola página que se recorre hacia abajo."}
+                  </p>
+                  {!isMulti && (
+                    <button
+                      type="button"
+                      onClick={() => setSiteType("multi")}
+                      title="Pasar a un sitio con varias páginas y menú"
+                      className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-medium hover:bg-stone-100"
+                    >
+                      Convertir en varias páginas
+                    </button>
+                  )}
+                </div>
+                {isMulti && (
+                  <PagesPanel
+                    pages={pages}
+                    activeIndex={activePage}
+                    nav={draft.nav}
+                    onSwitch={switchPage}
+                    onAdd={addPage}
+                    onDuplicate={duplicatePage}
+                    onRename={renamePage}
+                    onReorder={movePage}
+                    onRemove={removePage}
+                    onChangeNav={setNav}
+                  />
+                )}
+              </div>
+            )}
+
+            {railPanel === "style" && (
+              <div className="space-y-4 p-3">
+              <section>
+                <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">Tema</h3>
+                <div className="grid grid-cols-3 gap-2">
+                  <ColorField label="Principal" value={draft.theme.primary} onChange={(v) => setTheme({ primary: v })} />
+                  <ColorField label="Acento" value={draft.theme.accent} onChange={(v) => setTheme({ accent: v })} />
+                  <ColorField label="Texto" value={draft.theme.text} onChange={(v) => setTheme({ text: v })} />
+                </div>
+                <label className="mt-2 flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
+                  Tipografía
+                  <select
+                    value={draft.theme.font}
+                    onChange={(e) => setTheme({ font: e.target.value })}
+                    className={`${inputClass} bg-white`}
+                  >
+                    <option value="sans">Sin serif (moderna)</option>
+                    <option value="serif">Con serif (clásica)</option>
+                  </select>
+                </label>
+
+                <div className="mt-3">
+                  <p className="text-[11px] font-medium text-stone-500">
+                    Combinaciones sugeridas
+                  </p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {SITE_FONT_COMBOS.map((combo) => (
+                      <button
+                        key={combo.label}
+                        type="button"
+                        title="Aplica la serif a los títulos (texto grande) y la sans al resto de esta página"
+                        onClick={() => {
+                          setObjects(
+                            activeCanvas.objects.map((o) =>
+                              o.type === "text" && !o.locked
+                                ? {
+                                    ...o,
+                                    fontFamily:
+                                      (o.fontSize ?? 24) >= TITLE_FONT_MIN_SIZE
+                                        ? combo.title
+                                        : combo.body,
+                                  }
+                                : o,
+                            ),
+                          );
+                          setTheme({ font: "serif" });
+                        }}
+                        className="rounded-lg border border-stone-300 px-2 py-1 text-[11px] font-medium hover:bg-stone-100"
+                        style={{ fontFamily: combo.title }}
+                      >
+                        {combo.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-1 text-[11px] leading-relaxed text-stone-500">
+                    Aplica título + texto de una vez en esta página.
+                  </p>
+                </div>
+              </section>
+                <section className="border-t border-stone-200 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => setTemplatesOpen(true)}
+                    className="w-full rounded-lg border border-stone-300 px-2 py-1.5 text-xs font-medium hover:bg-stone-100"
+                  >
+                    Elegir una plantilla
+                  </button>
+                </section>
+              </div>
+            )}
+
+            {railPanel === "assistant" && aiEnabled && (
+              <AssistantPanel
+                hotelId={hotelId}
+                content={draft}
+                selected={selected}
+                aiMode={aiMode}
+                onApply={(next) => {
+                  applyDraft(next, false);
+                  setMessage(
+                    "Propuesta del asistente aplicada. Deshacela con Ctrl+Z si no te convence.",
+                  );
+                }}
+              />
+            )}
+          </aside>
+        )}
 
         {/* Lienzo (centro) */}
-        <div className="flex min-w-0 flex-1 flex-col gap-2 bg-stone-200/60 p-4">
-          {showHelp && (
-            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-[11px] text-sky-900">
-              <span>
-                Arrastrá para mover, tirá de los puntos para cambiar el tamaño. Seleccioná varios
-                objetos arrastrando un recuadro sobre el fondo; Mayús suma o quita.
-              </span>
-              <button
-                type="button"
-                onClick={() => dismissHelp(false)}
-                className="ml-auto rounded border border-sky-300 px-2 py-0.5 hover:bg-sky-100"
-              >
-                Entendido
-              </button>
-              <button
-                type="button"
-                onClick={() => dismissHelp(true)}
-                className="rounded border border-sky-300 px-2 py-0.5 hover:bg-sky-100"
-              >
-                No mostrar más
-              </button>
-            </div>
-          )}
-
+        <main className="flex min-w-0 flex-1 flex-col gap-2 bg-stone-200/60 p-3">
           {boardMode ? (
             <PagesBoard
               pages={pages}
@@ -1532,13 +2071,12 @@ export function WebsiteEditor({
               onSelect={setSelectedIds}
               onChange={setObjects}
               onUpload={uploadFile}
-              canUndo={historyState.canUndo}
-              canRedo={historyState.canRedo}
-              onUndo={undo}
-              onRedo={redo}
+              controllerRef={canvasRef}
+              onScaleChange={setCanvasScale}
+              renderSelectionToolbar={selectionToolbarContent}
             />
           )}
-        </div>
+        </main>
 
         {/* Propiedades / asistente (derecha) */}
         {boardMode ? (
@@ -1571,53 +2109,12 @@ export function WebsiteEditor({
           </aside>
         ) : (
         <aside className="flex w-72 shrink-0 flex-col overflow-y-auto border-l border-stone-200">
-          <div className="sticky top-0 z-10 flex items-center gap-1 border-b border-stone-200 bg-white px-2 py-1.5">
-            <button
-              type="button"
-              onClick={() => setAssistantOpen(false)}
-              aria-pressed={!assistantOpen}
-              className={`flex-1 rounded px-2 py-1 text-[11px] font-semibold uppercase ${
-                assistantOpen
-                  ? "text-stone-400 hover:bg-stone-50"
-                  : "bg-stone-100 text-stone-700"
-              }`}
-            >
-              Propiedades
-            </button>
-            {aiEnabled && (
-              <button
-                type="button"
-                onClick={() => setAssistantOpen(true)}
-                aria-pressed={assistantOpen}
-                title="Asistente de contenido y diseño"
-                className={`flex-1 rounded px-2 py-1 text-[11px] font-semibold uppercase ${
-                  assistantOpen
-                    ? "bg-brand-800 text-white"
-                    : "text-stone-400 hover:bg-stone-50"
-                }`}
-              >
-                ✨ Asistente IA
-              </button>
-            )}
-          </div>
+          <p className="sticky top-0 z-10 border-b border-stone-200 bg-white px-3 py-2 text-[11px] font-semibold uppercase text-stone-500">
+            Propiedades
+          </p>
 
-          {assistantOpen && aiEnabled ? (
-            <AssistantPanel
-              hotelId={hotelId}
-              content={draft}
-              selected={selected}
-              aiMode={aiMode}
-              onApply={(next) => {
-                applyDraft(next, false);
-                setMessage(
-                  "Propuesta del asistente aplicada. Deshacela con Ctrl+Z si no te convence.",
-                );
-              }}
-            />
-          ) : null}
 
-          {!assistantOpen &&
-            (multiSelected ? (
+          {(multiSelected ? (
             <div className="space-y-4 p-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-stone-700">
@@ -2206,63 +2703,6 @@ export function WebsiteEditor({
                 </div>
               </section>
 
-              <section className="border-t border-stone-200 pt-3">
-                <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">Tema</h3>
-                <div className="grid grid-cols-3 gap-2">
-                  <ColorField label="Principal" value={draft.theme.primary} onChange={(v) => setTheme({ primary: v })} />
-                  <ColorField label="Acento" value={draft.theme.accent} onChange={(v) => setTheme({ accent: v })} />
-                  <ColorField label="Texto" value={draft.theme.text} onChange={(v) => setTheme({ text: v })} />
-                </div>
-                <label className="mt-2 flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
-                  Tipografía
-                  <select
-                    value={draft.theme.font}
-                    onChange={(e) => setTheme({ font: e.target.value })}
-                    className={`${inputClass} bg-white`}
-                  >
-                    <option value="sans">Sin serif (moderna)</option>
-                    <option value="serif">Con serif (clásica)</option>
-                  </select>
-                </label>
-
-                <div className="mt-3">
-                  <p className="text-[11px] font-medium text-stone-500">
-                    Combinaciones sugeridas
-                  </p>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {SITE_FONT_COMBOS.map((combo) => (
-                      <button
-                        key={combo.label}
-                        type="button"
-                        title="Aplica la serif a los títulos (texto grande) y la sans al resto de esta página"
-                        onClick={() => {
-                          setObjects(
-                            activeCanvas.objects.map((o) =>
-                              o.type === "text" && !o.locked
-                                ? {
-                                    ...o,
-                                    fontFamily:
-                                      (o.fontSize ?? 24) >= TITLE_FONT_MIN_SIZE
-                                        ? combo.title
-                                        : combo.body,
-                                  }
-                                : o,
-                            ),
-                          );
-                          setTheme({ font: "serif" });
-                        }}
-                        className="rounded-lg border border-stone-300 px-2 py-1 text-[11px] font-medium hover:bg-stone-100"
-                        style={{ fontFamily: combo.title }}
-                      >
-                        {combo.label}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="mt-1 text-[11px] leading-relaxed text-stone-500">
-                    Aplica título + texto de una vez en esta página.
-                  </p>
-                </div>
-              </section>
 
               <section className="border-t border-stone-200 pt-3">
                 <button

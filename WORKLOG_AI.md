@@ -5507,5 +5507,61 @@ asistente; la cobertura con sesión queda en la E2E, a correr en la PC del respo
 **Integración con `master`:** el PR #9 (documento del Paquete 19) usó D-174; esta decisión
 quedó como **D-175**.
 
+**Corrección tras la primera E2E del responsable:** 1 falla en la prueba nueva («mover un
+marco»): el primer tamaño medido del lienzo de páginas era provisorio (el cartel de ayuda
+aparece un instante después) y «Ajustar» dejaba los nombres de los marcos fuera de la vista.
+Ahora la vista se reajusta al cambiar el tamaño del visor hasta que el usuario mueve o hace
+zoom, y la prueba compara la posición guardada del marco en lugar de su lugar en pantalla.
+
 **Pendiente:** E2E en la PC del responsable, revisión y merge del PR. Siguiente: paso 3
 (flechas de vínculos y crear vínculos arrastrando, A3–A4).
+
+## 2026-12-12 — Paquete 19, Fase A: editor a pantalla completa y guardado automático (8.109)
+
+**Decisión del responsable:** «empezá el Paquete 19 … solo la Fase A. Rama nueva, pruebas
+completas y pull request. Avisame antes de publicar.» El documento decía «después del
+Paquete 17»; se adelantó por pedido explícito. La rama `paquete-19-fase-a` sale de
+`paquete-17-modo-paginas` (PR #8), así que incluye ese paso.
+
+**Hecho comprobado:**
+
+- La ruta del editor pasó al grupo `(studio)` con un layout propio (sesión, MFA, sin menú
+  lateral ni cabecera del panel); la URL `/dashboard/{hotel}/website` no cambia.
+- Barra superior de 56 px: «← Panel» (guarda lo pendiente antes de salir), ícono tuhotel +
+  nombre del hotel, selector de página y «Páginas / Editar» (sitios multi), deshacer/rehacer,
+  Escritorio/Celular, menú de zoom (acercar, alejar, ajustar al ancho, ver todo, 50 %, 100 %),
+  estado del guardado, «Sin publicar/Publicado», «?» de ayuda, Vista previa, **Publicar** y
+  menú «⋯» (Plantillas, Ir a la web, Despublicar/Publicar el sitio).
+- Guardado automático (`src/lib/autosave.ts`, 6 pruebas): 1,5 s después del último cambio
+  con `saveDraft`, nunca publica. Estados «Guardando…», «✓ Guardado hace N s», «Sin conexión:
+  se reintenta» (reintento cada 5 s) y «No se pudo guardar: …». Aviso del navegador al cerrar
+  con cambios sin guardar. Publicar primero vacía lo pendiente. Se quitó «Guardar borrador».
+- Riel izquierdo de 64 px con paneles de 272 px: Agregar (Texto, Imagen, Botón, Carrusel,
+  Forma, Reserva, Vector/SVG), Capas, Páginas (tipo de sitio + panel de páginas), Estilo
+  (tema, tipografía, plantilla) y Asistente (si está habilitado).
+- Barra flotante abajo al centro: Mover (V), Mano (H), Texto (T), Imagen (I), Forma (R) con
+  su tipo, Pluma (P), Rejilla y unidad de reglas; cada botón con `aria-label` y el atajo en
+  la ayuda emergente. La herramienta Mano es nueva.
+- Barrita negra sobre la selección (abajo si no entra): texto → fuente, tamaño, negrita,
+  color, enlace; imagen → cambiar foto, enlace; botón → texto y acción.
+- El zoom inicial ajusta al ancho disponible. El cartel fijo de ayuda se reemplazó por el «?».
+- E2E de `editor.spec.ts` adaptadas y dos nuevas: guardado automático (estados, sin conexión
+  y reintento, recarga, el público no cambia hasta publicar) y barrita + menú «⋯» + ayuda.
+- Guía de Next consultada: `useRouter` (`next/navigation`) y `Link`.
+
+**Verificación:** `npm run typecheck` OK, `npm run lint` OK, `npm test` 297 unitarias + 250
+de integración OK, `npm run build` OK. **Sin revisión visual con sesión** (credenciales de
+staging en `.env.local`, no se ingresan desde el asistente). Falta la E2E en la PC del
+responsable.
+
+**Primera E2E del responsable:** 39 OK, 1 omitida, 2 fallas, las dos con Esc:
+(1) con el foco en el botón «⋯», Esc no cerraba el menú (el filtro de «tocar afuera» también
+descartaba el teclado); (2) Esc después de entrar con Enter no volvía a «Páginas». Arreglo:
+Esc siempre cierra los menús, y «Esc → Páginas» usa un solo listener que lee el estado
+copiado en cada render (`useLayoutEffect`), sin closures de un render anterior; un selector
+cerrado ya no bloquea Esc. La E2E espera la página elegida antes de Esc. tsc, lint, 297 + 250
+pruebas y build OK.
+
+**Segunda E2E del responsable:** **41 OK, 1 omitida** (recepción, sin credenciales de ese rol), incluidas las dos nuevas (guardado automático; barrita y menú «⋯») y la de la vista Páginas del PR #8.
+
+**Pendiente:** revisión y merge (primero el PR #8, después el #11). No se publicó. Siguiente: Fase B.

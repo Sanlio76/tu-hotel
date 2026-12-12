@@ -68,6 +68,8 @@ export function PagesBoard({
   const [panning, setPanning] = useState(false);
   const [drag, setDrag] = useState<{ slug: string; position: PageBoardPosition } | null>(null);
   const frameDrag = useRef<FrameDrag | null>(null);
+  /** El usuario movió o hizo zoom: desde ahí no se vuelve a ajustar solo. */
+  const userMovedView = useRef(false);
   const panDrag = useRef<PanDrag | null>(null);
 
   const homeSlug = pages[0]?.slug;
@@ -90,15 +92,20 @@ export function PagesBoard({
     setView(fitBoard([...frames.values()], size));
   }, [frames, size]);
 
-  // Primera vez que se conoce el tamaño: todas las páginas a la vista.
+  // Todas las páginas a la vista al abrir y cada vez que cambia el tamaño del
+  // visor (el primer tamaño medido puede ser provisorio mientras se arma la
+  // pantalla), hasta que el usuario mueva o haga zoom por su cuenta.
+  // Solo depende del tamaño: mover un marco no reacomoda la vista.
+  const fitRef = useRef(fit);
   useEffect(() => {
-    if (view === null && size.w > 0 && size.h > 0) {
-      // En un frame aparte, para no encadenar renders durante el montaje.
-      const raf = window.requestAnimationFrame(fit);
-      return () => window.cancelAnimationFrame(raf);
-    }
-    return undefined;
-  }, [view, size, fit]);
+    fitRef.current = fit;
+  }, [fit]);
+  useEffect(() => {
+    if (userMovedView.current || size.w === 0 || size.h === 0) return;
+    // En un frame aparte, para no encadenar renders durante el montaje.
+    const raf = window.requestAnimationFrame(() => fitRef.current());
+    return () => window.cancelAnimationFrame(raf);
+  }, [size]);
 
   // Barra espaciadora sostenida: arrastrar mueve el lienzo.
   useEffect(() => {
@@ -129,6 +136,7 @@ export function PagesBoard({
     if (!el) return;
     function onWheel(event: WheelEvent) {
       event.preventDefault();
+      userMovedView.current = true;
       const rect = el!.getBoundingClientRect();
       setView((current) => {
         if (!current) return current;
@@ -149,6 +157,7 @@ export function PagesBoard({
   }, []);
 
   function zoomAroundCenter(factor: number) {
+    userMovedView.current = true;
     setView((current) => {
       if (!current) return current;
       const zoom = clampBoardZoom(current.zoom * factor);
@@ -165,6 +174,7 @@ export function PagesBoard({
     const pan = event.button === 1 || (event.button === 0 && spaceHeld);
     if (!pan) return;
     event.preventDefault();
+    userMovedView.current = true;
     event.currentTarget.setPointerCapture(event.pointerId);
     panDrag.current = {
       pointerId: event.pointerId,
@@ -216,6 +226,7 @@ export function PagesBoard({
     const frame = frames.get(page.slug);
     if (!frame) return;
     event.stopPropagation();
+    userMovedView.current = true;
     viewportRef.current?.setPointerCapture(event.pointerId);
     onSelect(index);
     frameDrag.current = {
