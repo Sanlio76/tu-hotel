@@ -141,7 +141,6 @@ export function PagesPanel({
                   <button
                     type="button"
                     onClick={() => onSwitch(index)}
-                    aria-current={active ? "page" : undefined}
                     className="min-w-0 flex-1 truncate text-left text-xs font-medium"
                     title={`${page.slug}${index === 0 ? " · página de inicio" : ""}`}
                   >

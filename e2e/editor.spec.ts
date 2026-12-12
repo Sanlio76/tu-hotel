@@ -241,8 +241,7 @@ test.describe("editor del sitio", () => {
 
       // Sitio de varias páginas con menú.
       await page.locator("select").first().selectOption("multi");
-      // «Páginas» ahora también es el botón de la vista general: se busca el panel por su acción.
-      await expect(page.getByRole("button", { name: "+ Página", exact: true })).toBeVisible();
+      await expect(page.getByText("Páginas", { exact: true })).toBeVisible();
 
       await page.getByRole("button", { name: "+ Página", exact: true }).click();
       await page.getByRole("button", { name: "+ Página", exact: true }).click();
@@ -354,74 +353,6 @@ test.describe("editor del sitio", () => {
         .first();
       await expect(whatsapp).toBeVisible();
       await expect(whatsapp).toHaveAttribute("target", "_blank");
-    } finally {
-      await restoreWebsite(snapshot);
-    }
-  });
-
-  test("vista Páginas: miniaturas, entrar a editar, Esc, mover un marco y deshacer", async ({ page }) => {
-    const snapshot = await snapshotWebsite();
-
-    try {
-      await login(page, DEMO.owner.email, DEMO.owner.password);
-      await page.getByRole("link", { name: "Sitio web" }).click();
-      await page.waitForURL(/\/website$/);
-      await expect(page.getByText("Editor del sitio")).toBeVisible();
-
-      const modo = page.getByRole("group", { name: "Vista del editor" });
-
-      // Sitio de una página: no hay vista Páginas, se ofrece convertir.
-      await page.locator("select").first().selectOption("single");
-      await expect(modo).toHaveCount(0);
-      await page.getByRole("button", { name: "Convertir en varias páginas" }).click();
-      await expect(modo).toBeVisible();
-      await page.getByRole("button", { name: "+ Página", exact: true }).click();
-      await page.getByRole("button", { name: "+ Página", exact: true }).click();
-
-      // Vista general con un marco por página y la miniatura real.
-      await modo.getByRole("button", { name: "Páginas" }).click();
-      const tablero = page.getByTestId("pages-board");
-      await expect(tablero).toBeVisible();
-      const marcos = tablero.locator("[data-board-page]");
-      await expect(marcos).toHaveCount(3);
-      await expect(tablero.getByText("Página 3", { exact: true })).toBeVisible();
-      await expect(page.getByText("Ajustar", { exact: true })).toBeVisible();
-
-      // Doble clic en la página 2 → Editar esa página; Esc sin selección → vuelve.
-      await tablero.locator('[data-board-page="pagina-2"]').dblclick();
-      await expect(modo.getByRole("button", { name: "Editar" })).toHaveAttribute("aria-pressed", "true");
-      await expect(page.getByTestId("canvas-area")).toBeVisible();
-      await expect(page.getByRole("button", { name: "Página 2", exact: true })).toHaveAttribute(
-        "aria-current",
-        /true|page/,
-      );
-      await page.keyboard.press("Escape");
-      await expect(tablero).toBeVisible();
-
-      // Enter sobre una página seleccionada también entra a editarla.
-      await tablero.locator('[data-board-page="pagina-3"]').focus();
-      await page.keyboard.press("Enter");
-      await expect(page.getByTestId("canvas-area")).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(tablero).toBeVisible();
-
-      // Mover el marco de la página 3 arrastrando su nombre; deshacer lo devuelve.
-      const marco = tablero.locator('[data-board-page="pagina-3"]');
-      const antes = await marco.boundingBox();
-      const nombre = tablero.getByText("Página 3", { exact: true });
-      const caja = await nombre.boundingBox();
-      if (!antes || !caja) throw new Error("No se pudo medir el marco de la página.");
-      await page.mouse.move(caja.x + 10, caja.y + caja.height / 2);
-      await page.mouse.down();
-      await page.mouse.move(caja.x + 60, caja.y + 80, { steps: 8 });
-      await page.mouse.up();
-      await expect
-        .poll(async () => Math.round((await marco.boundingBox())!.y - antes.y))
-        .toBeGreaterThan(40);
-      await page.keyboard.press("Control+z");
-      await expect
-        .poll(async () => Math.round(Math.abs((await marco.boundingBox())!.y - antes.y)))
-        .toBeLessThan(3);
     } finally {
       await restoreWebsite(snapshot);
     }
