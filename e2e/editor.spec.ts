@@ -540,6 +540,84 @@ test.describe("editor del sitio", () => {
     }
   });
 
+  test("Fase B de punta a punta: recorte, esquinas, aspectos del botón y estilo de texto llegan al sitio público", async ({ page }) => {
+    test.setTimeout(90_000);
+    const snapshot = await snapshotWebsite();
+    try {
+      const site = fixtureSite();
+      // Etiqueta única para no confundir con el «Reservar» del encabezado público.
+      site.canvas.objects = site.canvas.objects.map((o) => (o.id === "qa-btn" ? { ...o, label: "QA Lleno" } : o));
+      site.canvas.objects.push(
+        {
+          id: "qa-foto",
+          type: "image",
+          x: 400,
+          y: 80,
+          w: 400,
+          h: 300,
+          url: "https://picsum.photos/seed/qa-fase-b/800/600",
+          alt: "QA foto Fase B",
+        } as never,
+        { id: "qa-btn-borde", type: "button", x: 80, y: 600, w: 240, h: 56, label: "QA Borde", action: "reserve" } as never,
+        { id: "qa-btn-texto", type: "button", x: 80, y: 700, w: 240, h: 56, label: "QA Texto", action: "reserve" } as never,
+      );
+      await setDraft(site);
+      await login(page, DEMO.owner.email, DEMO.owner.password);
+      await openEditor(page);
+      const capas = await openRail(page, "Capas");
+      const capa = (name: string) => capas.getByRole("button", { name, exact: true });
+
+      // Foto: recorte «Entera» y esquinas «Redondas».
+      await capa("▣ QA foto Fase B").click();
+      const recorte = page.getByRole("group", { name: "Recorte", exact: true });
+      await recorte.getByRole("button", { name: "Entera" }).click();
+      await expect(recorte.getByRole("button", { name: "Entera" })).toHaveAttribute("aria-pressed", "true");
+      const esquinas = page.getByRole("group", { name: "Esquinas", exact: true });
+      await esquinas.getByRole("button", { name: "Redondas" }).click();
+      await expect(esquinas.getByRole("button", { name: "Redondas" })).toHaveAttribute("aria-pressed", "true");
+
+      // Texto: estilo «Subtítulo».
+      await capa("T QA B").click();
+      const estilo = page.getByRole("group", { name: "Estilo", exact: true });
+      await estilo.getByRole("button", { name: "Subtítulo", exact: true }).click();
+      await expect(page.getByLabel("Tamaño", { exact: true })).toHaveValue("28");
+
+      // Botones: Lleno (el de la plantilla, explícito), Borde y Texto.
+      const aspecto = () => page.getByRole("group", { name: "Aspecto", exact: true });
+      await capa("▸ Botón · QA Lleno").click();
+      await aspecto().getByRole("button", { name: "Lleno" }).click();
+      await capa("▸ Botón · QA Borde").click();
+      await aspecto().getByRole("button", { name: "Borde" }).click();
+      await capa("▸ Botón · QA Texto").click();
+      await aspecto().getByRole("button", { name: "Texto" }).click();
+      await expect(aspecto().getByRole("button", { name: "Texto" })).toHaveAttribute("aria-pressed", "true");
+
+      await publish(page);
+
+      // Sitio público en escritorio.
+      await page.goto("/h/demo-giraldilla");
+      const foto = page.getByRole("img", { name: "QA foto Fase B" }).filter({ visible: true }).first();
+      await expect(foto).toBeVisible();
+      await expect(foto).toHaveCSS("object-fit", "contain");
+      expect(parseFloat(await foto.evaluate((el) => getComputedStyle(el).borderTopLeftRadius))).toBeGreaterThan(12);
+
+      const boton = (name: string) => page.getByRole("link", { name, exact: true }).filter({ visible: true }).first();
+      await expect(boton("QA Lleno")).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(boton("QA Borde")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(boton("QA Borde")).toHaveCSS("border-top-style", "solid");
+      await expect(boton("QA Texto")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(boton("QA Texto")).toHaveCSS("text-decoration-line", "underline");
+      await expect(boton("QA Texto")).toHaveCSS("border-top-style", "none");
+
+      const subtitulo = page.getByText("QA B", { exact: true }).filter({ visible: true }).first();
+      await expect(subtitulo).toHaveCSS("font-weight", "700");
+      // El texto sin estilo sigue normal.
+      await expect(page.getByText("QA A", { exact: true }).filter({ visible: true }).first()).toHaveCSS("font-weight", "400");
+    } finally {
+      await restoreWebsite(snapshot);
+    }
+  });
+
   test("primer arranque con plantilla y datos del hotel; secciones listas con clic y arrastrando", async ({ page }) => {
     test.setTimeout(90_000);
     const snapshot = await snapshotWebsite();
