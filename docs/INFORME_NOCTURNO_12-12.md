@@ -59,7 +59,7 @@ PRs abiertos: ninguno. Este informe va en su propio PR, `noche-informe`.
 - **Fallas intermitentes:** las de Comercio y la escritura externa se tomaron como intermitentes porque pasaron solas y en la segunda corrida completa.
 
 ## 3. Preguntas abiertas para el responsable
-1. **H3:** ¿cuándo se aplica la migración 0102 en staging y en producción? Va junto con la próxima publicación.
+1. **H3:** ~~¿cuándo se aplica la migración 0102?~~ Resuelto: el responsable la autorizó y se aplicó después del informe (WORKLOG 8.125).
 2. **Borrador del demo:** ¿quién o qué más usa el hotel demo de staging, por ejemplo Codex u otra sesión? Si se edita mientras corren las E2E, las pruebas del editor pueden fallar.
 3. **Radio por defecto del botón:** ¿unificar el lienzo y el sitio público (10 o 0)?
 4. **Siguen pendientes de decisión, sin tocar:**
