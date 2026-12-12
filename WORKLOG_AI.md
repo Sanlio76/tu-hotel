@@ -5689,3 +5689,13 @@ integración OK, `npm run build` OK. Sin revisión visual con sesión; falta la 
 **Verificación:** `npm run typecheck` OK; `npm run lint` OK; `npm test` OK (319 unitarias + 250 DB, exit 0, sobre el `master` actualizado). No se corrió E2E en esta tarea acotada.
 
 **Pendiente:** revisión del PR y, antes de mergear según `CLAUDE.md`, la verificación E2E correspondiente. No publicado ni desplegado.
+
+## 2026-12-12 — Enlaces de “Mi estadía” desde Recepción y la cuenta (8.115)
+
+**Decisión del responsable:** tarea chica acotada en la rama `muse-enlaces-mi-estadia` (worktree `plataforma-muse`, D-179): agregar junto a “Copiar enlace de check-in” los botones “Copiar enlace de Mi estadía” y “Ver como huésped”, con el mismo token y permiso; sin token no se muestran. En Configuración → Portal del huésped, una línea que explique dónde se copian/abren.
+
+**Cambio:** `copy-checkin-link.tsx` acepta etiqueta configurable; Recepción muestra los botones de Mi estadía junto a los de check-in (incluida la vista con datos ya cargados); el detalle de cuenta suma copiar check-in/Mi estadía y ver como huésped solo si la reserva tiene token. Sin cambios de permisos, DB ni lógica.
+
+**Verificación:** `npm run typecheck` OK; `npm run lint` OK; `npm test` OK (319 unitarias + 250 DB, exit 0, sobre el `master` actualizado). No se corrió E2E en esta tarea acotada.
+
+**Pendiente:** revisión del PR y, antes de mergear según `CLAUDE.md`, la verificación E2E correspondiente. No publicado ni desplegado.

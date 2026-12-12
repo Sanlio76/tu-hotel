@@ -8,6 +8,8 @@ import { createClient } from "@/lib/supabase/server";
 import { pesos } from "@/lib/reports";
 import { PrintButton } from "@/components/ui/print-button";
 
+import { CopyCheckinLink } from "../../../reception/copy-checkin-link";
+
 const METHOD_LABEL: Record<string, string> = {
   cash: "Efectivo",
   debit: "Débito",
@@ -31,7 +33,7 @@ export default async function BookingAccountPage({
   const { data: booking } = await supabase
     .from("bookings")
     .select(
-      "id, code, check_in, check_out, status, total_cents, invoice_number, guests(full_name), booking_rooms(rooms(code)), payments(amount_cents, created_at, method), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at, created_at)",
+      "id, code, check_in, check_out, status, total_cents, invoice_number, checkin_token, guests(full_name), booking_rooms(rooms(code)), payments(amount_cents, created_at, method), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at, created_at)",
     )
     .eq("id", bookingId)
     .eq("hotel_id", hotelId)
@@ -47,6 +49,7 @@ export default async function BookingAccountPage({
     status: string;
     total_cents: number;
     invoice_number: string | null;
+    checkin_token: string | null;
     payments: Array<{ amount_cents: number; created_at: string; method: string }>;
     booking_charges: Array<{
       id: string;
@@ -66,6 +69,12 @@ export default async function BookingAccountPage({
   const roomsLabel = row.booking_rooms
     .map((l) => l.rooms?.code ?? "?")
     .join(", ");
+  const checkinPath = row.checkin_token
+    ? `/h/${hotel.hotelSlug}/checkin/${row.checkin_token}`
+    : null;
+  const stayPath = row.checkin_token
+    ? `/h/${hotel.hotelSlug}/mi-estadia/${row.checkin_token}`
+    : null;
 
   return (
     <div className="space-y-6">
@@ -76,7 +85,26 @@ export default async function BookingAccountPage({
         >
           ← Volver a la reserva
         </Link>
-        <PrintButton label="Imprimir detalle de cuenta" />
+        <div className="flex flex-wrap gap-2 print:hidden">
+          {checkinPath && <CopyCheckinLink path={checkinPath} />}
+          {stayPath && (
+            <>
+              <CopyCheckinLink
+                path={stayPath}
+                label="Copiar enlace de Mi estadía"
+              />
+              <Link
+                href={stayPath}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium transition-colors hover:bg-stone-100"
+              >
+                Ver como huésped
+              </Link>
+            </>
+          )}
+          <PrintButton label="Imprimir detalle de cuenta" />
+        </div>
       </div>
 
       <div className="mx-auto max-w-2xl rounded-2xl border border-stone-200 bg-white p-6 print:border-0 print:shadow-none">
