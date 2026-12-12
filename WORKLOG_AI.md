@@ -5355,3 +5355,14 @@ corregido). Segunda y tercera corrida de las afectadas (+ comercio y QR): **toda
 **Pendiente:** revisión del responsable y merge del PR #1 a `master`. Sin despliegue.
 Siguiente paso de diseño: vista de páginas con flechas (Paquete 17, Parte A) e identidad
 visual tuhotel.
+
+---
+
+## 2026-12-12 — Publicación del PR #1 y CLAUDE.md (8.103)
+
+**Hecho comprobado:** PR #1 aprobado (merge `6a29e01`) y publicado con
+`npm run deploy:cloudflare` desde `master` en la PC del responsable, a su pedido (versión
+`e2b5205e`); `tuhotel.app/api/health` y `demo-giraldilla.tuhotel.app` responden. Se agrega
+`CLAUDE.md`, que importa `AGENTS.md`, para que Claude Code trabaje con las mismas reglas que
+OpenCode.
+
