@@ -5736,3 +5736,18 @@ Al volver a correrlas, las dos pasaron. **Las 46 E2E quedan en verde.**
 
 **Pendiente:** revisión y merge. No se publicó. Con esto se completan las cuatro fases
 del Paquete 19.
+
+## 2026-12-12 — Noche: B1, E2E de punta a punta de la Fase B (8.117)
+
+**Decisión del responsable:** trabajo nocturno autónomo (D-181). Rama `noche-b1-e2e-fase-b` desde `master` (`af43f3d`).
+
+**Paso 0 (hecho comprobado):** Fases B, C y D del Paquete 19 mergeadas (PRs #13, #18, #19). C2 (PR #14), H13 parte 1 (PR #15, `sanitizeIlike` escapa `_` y tiene pruebas) y H24 (PR #17, «Copiar enlace de Mi estadía» y «Ver como huésped» en Recepción y la cuenta) ya están en `master`: no se rehacen. B1 estaba cubierta a medias por la E2E «panel por tipo…» (publicar bloqueado sin descripción, estilo Título, botón Borde y su render público).
+
+**Hecho comprobado:** E2E nueva «Fase B de punta a punta» sobre un sitio de prueba fijo (`fixtureSite` + foto picsum + dos botones): recorte «Entera» y esquinas «Redondas» en la foto, estilo «Subtítulo» en un texto, aspectos Lleno / Borde / Texto en tres botones; publica y verifica en `/h/demo-giraldilla` `object-fit: contain`, radio > 12 px, fondo, borde y subrayado de cada botón y negrita del subtítulo. Restaura el sitio demo al terminar.
+
+**Verificación:** typecheck OK, lint OK, `npm test` 323 unitarias + 250 de base OK. E2E: la
+primera corrida completa dio 45 OK / 1 omitida / 1 falla (la prueba nueva): el editor mostró
+un borrador del demo con dos páginas, galería y opiniones que no venía de ninguna prueba de la
+corrida (sola y junto a la anterior pasa, y el borrador restaurado es el demo original). Se
+atribuye a una escritura externa sobre el borrador del demo en staging (sin identificar). La
+segunda corrida completa: **46 OK / 1 omitida**.
