@@ -5368,6 +5368,37 @@ OpenCode.
 
 ---
 
+## 2026-12-12 — Paquete 17, paso 1: `board` y revisión de vínculos (8.104)
+
+**Decisión del responsable:** seguir con el Paquete 17 (vista general de páginas) antes de
+elegir la identidad visual. Se divide lo que falta en pasos; este es el primero (solo datos y
+lógica pura, sin interfaz).
+
+**Hecho comprobado:**
+
+- `website-model.ts`: `WebsitePage.board?: { x, y }` (tipo `PageBoardPosition`).
+- `website-schema.ts`: `board` opcional, números finitos entre −20000 y 20000.
+- Nuevo `src/lib/website-links.ts`: `pageLinkTarget`, `pageLinks`, `outgoingLinkCounts`,
+  `brokenLinks`, `incomingLinks`, `unreachablePages` y `retargetPageLinks` (inmutable).
+  Los vínculos salen de cualquier objeto con `link` de página, o de botones viejos con
+  `action: "page"`.
+- Nuevo `src/lib/website-board.ts`: `boardPositions` (fila automática, 80 px) y
+  `nextBoardPosition`.
+- Pruebas nuevas `website-links.test.ts` y `website-board.test.ts` y 2 casos de esquema con y
+  sin `board`. Los dos módulos se suman al umbral de cobertura del editor.
+- No hizo falta consultar la guía de Next.js: no se tocó código de Next, solo TypeScript puro.
+
+**Verificación:** `tsc --noEmit` OK, `eslint` OK, `npm run test:coverage` **37 archivos / 281
+pruebas** OK. Cobertura del conjunto: 100 % de líneas, 94,5 % de ramas. Sin E2E: no hay
+cambios de interfaz. Sin migraciones ni despliegue.
+
+**Integración con `master`:** mientras se trabajaba entró el PR #4 (identidad visual), que usó
+D-172. Se incorporó `master` a la rama y esta decisión quedó como **D-173**.
+
+**Pendiente:** revisión y merge del PR #5. Siguiente paso: modo Páginas en el editor (A1–A2).
+
+---
+
 ## 2026-12-12 — Paquete 18: identidad visual tuhotel aplicada (8.105)
 
 **Decisión del responsable:** aplicar el Paquete 18 antes de seguir con el Paquete 17 (el
@@ -5403,3 +5434,16 @@ este cambio). Sin migraciones ni despliegue.
 
 **Pendiente:** revisión y merge del PR. Al mergear este PR y el #5, resolver el orden de las
 filas nuevas en los registros (E.102/E.103, A-32/A-33, 8.104/8.105).
+
+---
+
+## 2026-12-12 — Merge de los PR #6 y #5 a `master` (8.106)
+
+**Decisión del responsable:** «mergealos» (incorporar los dos PR a `master`).
+
+**Hecho comprobado:** PR #6 (Paquete 18) mergeado primero. En la rama del PR #5 se incorporó
+`master` y se resolvieron los conflictos, solo de registros, conservando las dos entradas de
+cada uno (D-173/D-172, A-32/A-33, E.102/E.103, 8.104/8.105) y unificando el traspaso. Con el
+código combinado: `tsc`, lint y unitarias en verde (**38 archivos / 286 pruebas**). Después se mergeó
+el PR #5. Sin despliegue: `tuhotel.app` sigue con la versión `e2b5205e` hasta que se pida
+publicar.

@@ -19,6 +19,8 @@ export default defineConfig({
         "src/lib/canvas-units.ts",
         "src/lib/canvas-geometry.ts",
         "src/lib/editor-history.ts",
+        "src/lib/website-links.ts",
+        "src/lib/website-board.ts",
       ],
       reporter: ["text", "json-summary"],
       reportsDirectory: "coverage",
