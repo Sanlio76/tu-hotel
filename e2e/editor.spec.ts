@@ -423,6 +423,69 @@ test.describe("editor del sitio", () => {
     }
   });
 
+  test("panel por tipo: estilos de texto, aspecto y acción del botón, descripción obligatoria", async ({ page }) => {
+    const snapshot = await snapshotWebsite();
+    const stamp = Date.now();
+    try {
+      await login(page, DEMO.owner.email, DEMO.owner.password);
+      await openEditor(page);
+      // Sin selección, el panel muestra el estilo del sitio.
+      await expect(page.getByText("Estilo del sitio", { exact: true }).first()).toBeVisible();
+
+      // Texto: estilo «Título» y color del tema a un toque.
+      const { box } = await canvasBox(page);
+      await tool(page, "Texto").click();
+      await page.mouse.click(box.x + 40, box.y + 110);
+      const inlineEditor = page.getByTestId("canvas-area").locator("textarea");
+      await inlineEditor.fill(`QA Estilos ${stamp}`);
+      await page.keyboard.press("Tab");
+      await openRail(page, "Capas");
+      await page.getByRole("button", { name: `T QA Estilos ${stamp}`, exact: true }).click();
+      const estilo = page.getByRole("group", { name: "Estilo", exact: true });
+      await estilo.getByRole("button", { name: "Título" }).click();
+      await expect(estilo.getByRole("button", { name: "Título" })).toHaveAttribute("aria-pressed", "true");
+      await expect(page.getByLabel("Tamaño", { exact: true })).toHaveValue("48");
+      await page.getByRole("button", { name: "Color del texto: Acento" }).click();
+      await expect(page.getByRole("button", { name: "Color del texto: Acento" })).toHaveAttribute("aria-pressed", "true");
+
+      // Botón: aspecto «Borde» y «Al tocarlo…» → WhatsApp.
+      await addFromRail(page, "Botón");
+      const aspecto = page.getByRole("group", { name: "Aspecto", exact: true });
+      await aspecto.getByRole("button", { name: "Borde" }).click();
+      await expect(aspecto.getByRole("button", { name: "Borde" })).toHaveAttribute("aria-pressed", "true");
+      await page.getByRole("combobox", { name: "Acción", exact: true }).selectOption("whatsapp");
+      await page.getByRole("textbox", { name: /Número de WhatsApp/ }).fill("5491100000000");
+
+      // Imagen sin descripción: publicar se frena y lleva a la foto.
+      const png = Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+        "base64",
+      );
+      await page.locator('input[type="file"][accept="image/*"]').first().setInputFiles({
+        name: "qa-sin-descripcion.png",
+        mimeType: "image/png",
+        buffer: png,
+      });
+      await expect(page.getByText("Imagen subida.")).toBeVisible();
+      await page.getByRole("button", { name: "Publicar", exact: true }).click();
+      await expect(page.getByText(/Falta la descripción de 1 imagen/)).toBeVisible();
+      const descripcion = page.getByPlaceholder("Ej.: Habitación doble con vista a la laguna");
+      await expect(descripcion).toBeVisible();
+      await expect(page.getByText("Publicado", { exact: true })).toHaveCount(0);
+
+      // Con descripción, se publica; el botón sale con borde y fondo transparente.
+      await descripcion.fill("Foto de prueba");
+      await publish(page);
+      await page.goto("/h/demo-giraldilla");
+      const whatsapp = page.locator('a[href="https://wa.me/5491100000000"]').filter({ visible: true }).first();
+      await expect(whatsapp).toBeVisible();
+      await expect(whatsapp).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(whatsapp).toHaveCSS("border-top-style", "solid");
+    } finally {
+      await restoreWebsite(snapshot);
+    }
+  });
+
   test("barrita sobre la selección y menú ⋯", async ({ page }) => {
     const snapshot = await snapshotWebsite();
     try {

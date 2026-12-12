@@ -5580,3 +5580,34 @@ Avisos conocidos sin cambios: clave duplicada `axisIndex` en una dependencia y
 **Sin verificar desde el asistente:** las comprobaciones en producción (health, demo, editor)
 quedan a cargo del responsable.
 
+
+## 2026-12-12 — Paquete 19, Fase B: panel de propiedades por tipo (8.111)
+
+**Decisión del responsable:** «Vamos con la fase B del paquete 19». Rama `paquete-19-fase-b`
+desde `master` (`28cbd7f`).
+
+**Hecho comprobado:**
+
+- `src/lib/site-object-style.ts` (9 pruebas): estilos de texto Título / Subtítulo / Párrafo /
+  Detalle (tamaño + negrita; la fuente sigue al tema), recorte de imagen, esquinas Rectas /
+  Suaves / Redondas (radio 0 / 12 / 32), aspecto de botón Lleno / Borde / Texto, lista de fotos
+  sin descripción y su mensaje.
+- Modelo y esquema: campos opcionales `fit` (`cover`/`contain`) en imágenes y `variant`
+  (`filled`/`outline`/`text`) en botones. Datos viejos sin cambios.
+- Panel por tipo: **texto** (texto, estilo, colores del tema a un toque + «Otro», negrita y
+  alineación; plegado: fuente y tamaño), **imagen** (vista previa, «Cambiar foto», Llenar /
+  Entera, esquinas, descripción obligatoria; plegado: URL), **botón** (texto, «Al tocarlo…»,
+  aspecto, color; plegado: letra y bordes). Posición, enlace y celular quedan plegados en esos
+  tres tipos. Con el lienzo sin selección se ve «Estilo del sitio» (lo que era «Tema»), igual
+  que en el riel «Estilo».
+- Sitio público y lienzo respetan recorte, esquinas y aspecto del botón.
+- Publicar se frena si hay fotos sin descripción: el editor selecciona la primera y avisa; el
+  servidor (`saveAndPublish`) también lo rechaza. Las plantillas ya cumplen (prueba).
+- E2E: nueva «panel por tipo» (estilo Título, color del tema, botón Borde → WhatsApp, freno por
+  descripción y publicación); la de tres páginas completa la descripción de la foto que sube.
+
+**Verificación:** `npm run typecheck` OK, `npm run lint` OK, `npm test` 306 unitarias + 250 de
+integración OK, `npm run build` OK. Sin revisión visual con sesión; falta la E2E del
+responsable.
+
+**Pendiente:** E2E, revisión y merge. No se publicó. Siguiente: Fase C.
