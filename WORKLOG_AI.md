@@ -5777,3 +5777,23 @@ segunda corrida completa: **46 OK / 1 omitida**.
 **Hecho comprobado:** la incidencia B7 decía que BACKLOG E.104 seguía en «Fase A… pendiente de merge. Faltan Fases B–D» y que WORKLOG no registraba la Fase B. WORKLOG ya registraba las Fases B, C y D (8.111, 8.112 y 8.116). Se reescribió E.104 con el estado real: las cuatro fases en `master` (PRs #11, #13, #18 y #19), solo la A publicada (`22182e83`), con el seguimiento nocturno (E.108–E.110) y lo que queda con decisión del responsable (B2, B3, B4). E.102 y `docs/28_TRASPASO_ESTADO_ACTUAL.md` ahora dicen que el paso 2 del Paquete 17 está en `master` (PR #8). En el documento de traspaso, la Fase D figura en `master` (antes decía que estaba en la rama `paquete-19-fase-d`).
 
 **Verificación:** typecheck OK, lint OK, `npm test` 323 unitarias + 250 de base OK, `npm run test:e2e` **46 OK / 1 omitida** (cambio solo de documentación).
+
+## 2026-12-12 — Noche: H3, mensajes de create_booking (8.121)
+
+**Decisión del responsable:** trabajo nocturno autónomo (D-181), migración nueva sin aplicar en remoto. Rama `noche-h3-mensajes-reserva` desde `master` (`1bdb784`).
+
+**Hecho comprobado:**
+
+- Causa: la definición vigente de `create_booking` es la de `0090_room_price_overrides.sql`. Informaba `v_room.id` (UUID) en «La habitación % está bloqueada / ya está reservada en esas fechas» y todos sus textos tenían doble codificación. La 0101 tiene el mensaje correcto, pero en `move_booking_room`, no en `create_booking`.
+- Búsqueda de otras RPC: se revisó la última definición de cada función en todas las migraciones. Solo `create_booking` informa el UUID de la habitación en un mensaje. `set_room_prices` (también de la 0090) tenía «Habitación no encontrada» con acentos rotos. Ninguna otra función vigente tiene textos rotos en sus mensajes.
+- Nueva migración `supabase/migrations/0102_create_booking_messages.sql`: vuelve a definir `create_booking` (mismo cuerpo y firma; el `select` incluye `r.code` y los mensajes usan `v_room.code`, con todos los textos en UTF-8) y `set_room_prices` (solo el texto). Los permisos se conservan (`create or replace`). No se modificó ninguna migración aplicada (D-182).
+- Pruebas de base (PostgreSQL efímero local): superposición → «La habitación 101 ya está reservada en esas fechas»; bloqueo → «La habitación 102 está bloqueada en esas fechas»; sin UUID ni acentos rotos; «Indicá al menos una habitación», «No tenés acceso a este hotel», «Origen de reserva inválido» y «Habitación no encontrada». Sin la migración, las 4 pruebas nuevas fallan; con ella, pasan.
+- `tests/unit/no-mojibake.test.ts`: nueva prueba que revisa las migraciones desde la 0102.
+
+**No se aplicó la migración en ningún entorno remoto** (staging ni producción). Hasta que se aplique, staging y producción siguen mostrando el mensaje viejo.
+
+**Verificación:** typecheck OK, lint OK, `npm test` 324 unitarias + 253 de base OK. E2E: la
+primera corrida dio 45 OK / 1 omitida / 1 falla en el calendario («clic y arrastre»): el reintento
+agregado en el PR #19 buscaba el buscador con `getByLabel` y, al abrirse la lista de opciones (con el
+mismo nombre accesible), encontraba dos elementos. Se cambió a `getByRole("combobox")` (3 de 3 OK
+repetida). Segunda corrida completa: **46 OK / 1 omitida**.

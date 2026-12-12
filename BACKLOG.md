@@ -264,6 +264,7 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.109 | **B5 — «Color de la letra» en botones Borde/Texto** | P3 | En Borde/Texto la letra usa el color del botón (`buttonPaint`) y el campo «Color de la letra» no tenía efecto (`DATOS_PARA_CLAUDE_v2` B5) | **Hecho en rama `noche-b5-color-letra`** (8.118): el campo solo aparece con «Lleno»; en Borde/Texto se aclara qué color manda. |
 | E.110 | **B6 — Lienzo con el color principal del tema** | P3 | En el lienzo los botones sin color propio usaban un verde fijo (`#134e48`) y en el sitio público el color principal del tema (`DATOS_PARA_CLAUDE_v2` B6) | **Hecho en rama `noche-b6-primario-lienzo`** (8.119): `CanvasEditor` recibe `primaryColor`; los botones nuevos ya no fijan color y siguen el tema. |
 | E.111 | **B7 — Registros con el estado real** | P3 | BACKLOG E.104 y el traspaso no reflejaban qué estaba mergeado y publicado (`DATOS_PARA_CLAUDE_v2` B7) | **Hecho en rama `noche-b7-registros`** (8.120). |
+| E.112 | **H3 — Mensajes de create_booking con código de habitación y UTF-8** | P2 | Al rechazar una reserva por bloqueo o superposición, el mensaje mostraba el UUID de la habitación y acentos rotos (`DATOS_PARA_CLAUDE_v2` H3) | **Hecho en rama `noche-h3-mensajes-reserva`** (8.121): migración nueva `0102_create_booking_messages.sql`, probada solo en la base local efímera. **Sin aplicar en staging ni en producción**: aplicarla antes (o junto con) la próxima publicación. |
 
 Correcciones del editor:
 
