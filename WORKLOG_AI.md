@@ -5394,8 +5394,12 @@ PR #5 del Paquete 17, paso 1, queda abierto en paralelo).
   manifest, apple-touch y SVG de marca.
 
 **Verificación:** `tsc --noEmit` OK, `eslint` OK, `npm run test:unit` **36 archivos / 264
-pruebas** OK (5 nuevas). Revisión visual local con `next dev` de portada y login (logo, Quicksand cargada, links de íconos); las barras con sesión quedan cubiertas por las E2E. **Falta** correr
-`npm run test:e2e` contra staging en la PC del responsable. Sin migraciones ni despliegue.
+pruebas** OK (5 nuevas). Revisión visual local con `next dev` de portada y login (logo, Quicksand cargada, links de íconos); las barras con sesión quedan cubiertas por las E2E. **E2E en la PC del
+responsable** (staging, `npm run test:e2e`, build de producción incluido): **38 OK y 1 omitida
+(9,1 min)**. Pasaron la prueba nueva de identidad (favicon, `icon.svg`, íconos del manifest),
+la de PWA y la del portal de Agenda con el logo en la barra. La omitida es la de recepción en
+`panel.spec.ts`, que se salta por diseño si no están `E2E_RECEPTION_*` (no tiene relación con
+este cambio). Sin migraciones ni despliegue.
 
 **Pendiente:** revisión y merge del PR. Al mergear este PR y el #5, resolver el orden de las
 filas nuevas en los registros (E.102/E.103, A-32/A-33, 8.104/8.105).

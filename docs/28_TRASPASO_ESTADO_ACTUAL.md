@@ -18,7 +18,7 @@ Actualizar este archivo al cerrar cada tarea grande.
 ## Próximos pasos (en orden)
 
 1. **Identidad visual de tuhotel (D-172) — aplicada en la rama `paquete-18-identidad`
-   (E.103).** Falta correr las E2E en la PC del responsable, mergear y publicar cuando se
+   (E.103).** E2E 38 OK / 1 omitida. Falta mergear el PR #6 y publicar cuando se
    pida. Para regenerar íconos: `npx tsx scripts/brand-icons.ts`.
 2. **Vista general de páginas del editor (resto del Paquete 17).** Ver
    `docs/paquetes/Paquete-17-editor-vista-de-paginas.md` (estado al inicio del archivo).
