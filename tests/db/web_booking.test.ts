@@ -267,6 +267,26 @@ describe("solicitud de reserva web (desde el servidor, 0104)", () => {
     ).toBe("42501");
   });
 
+  it("la función pública vieja ya no la ejecutan anon, usuarios ni service_role (0105)", async () => {
+    const sql = `select public.create_web_booking(
+       $1::uuid, '2027-09-19'::date, '2027-09-20'::date, $2::uuid, 1,
+       'Huésped Web', 'vieja@demo.local', '+54 9 11 0000', null
+     )`;
+    expect(await expectSqlError(() => asAnonCommitting((c) => c.query(sql, [hotelPub, catDoble])))).toBe(
+      "42501",
+    );
+    expect(
+      await expectSqlError(() =>
+        asUserCommitting("00000000-0000-0000-0000-000000000000", (c) =>
+          c.query(sql, [hotelPub, catDoble]),
+        ),
+      ),
+    ).toBe("42501");
+    expect(await expectSqlError(() => asServiceCommitting((c) => c.query(sql, [hotelPub, catDoble])))).toBe(
+      "42501",
+    );
+  });
+
   it("sin IP, tope de 10 solicitudes por hotel y hora", async () => {
     const dias = Array.from({ length: 11 }, (_, i) => {
       const d = new Date(Date.UTC(2028, 0, 1 + i * 2));

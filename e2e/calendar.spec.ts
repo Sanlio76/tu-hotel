@@ -23,6 +23,8 @@ test.describe("calendario", () => {
   test("muestra la reserva online y la del panel en timeline y por habitación", async ({
     page,
   }) => {
+    // Recorre seis pantallas: con la corrida completa, 30 s no alcanzan.
+    test.setTimeout(90_000);
     const admin = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.SUPABASE_SERVICE_ROLE_KEY!,
