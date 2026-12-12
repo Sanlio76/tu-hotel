@@ -5814,3 +5814,11 @@ repetida). Segunda corrida completa: **46 OK / 1 omitida**.
 primera corrida dio 46 OK / 1 omitida / 1 falla en `comercio.spec.ts` (el clic en «Productos»
 no navegó en 10 s; no la toca este cambio). Sola pasó 2 de 2: se considera intermitente. Segunda
 corrida completa: **47 OK / 1 omitida**.
+
+## 2026-12-12 — Noche: H22, código a mano en la pantalla de escaneo (8.123)
+
+**Decisión del responsable:** trabajo nocturno autónomo (D-181). Rama `noche-h22-codigo-manual` desde `master` (`b3ec829`).
+
+**Hecho comprobado:** en `reception/escanear/[sessionId]` (celular) se agregó, debajo de la cámara, el formulario «¿No anda la cámara? Escribí el código de la reserva» con «Enviar código a la computadora». Usa la misma acción `submitScan` (exige `reception.operate`, verifica la sesión y su vencimiento y busca la reserva en el hotel de la sesión). El código se pasa a mayúsculas. Si la cámara no abre, el mensaje dice «escribí el código abajo». E2E `e2e/scan-manual.spec.ts`: reserva ficticia, la PC crea la sesión, una segunda pestaña a 390 px escribe el código en minúsculas, ve la confirmación y la PC abre la reserva sola. Limpia la reserva, el huésped y la sesión.
+
+**Verificación:** typecheck OK, lint OK, `npm test` 328 unitarias + 253 de base OK, `npm run test:e2e` **48 OK / 1 omitida**.
