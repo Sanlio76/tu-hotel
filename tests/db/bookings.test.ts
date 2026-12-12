@@ -144,6 +144,19 @@ async function createBooking(userId: string, args: BookingArgs): Promise<string>
   });
 }
 
+/** Mensaje del error de base (para verificar textos visibles al usuario). */
+async function sqlErrorMessage(fn: () => Promise<unknown>): Promise<string> {
+  try {
+    await fn();
+  } catch (error) {
+    return (error as { message?: string }).message ?? "";
+  }
+  throw new Error("Se esperaba un error de base de datos y no ocurrió.");
+}
+
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+const MOJIBAKE = new RegExp("Ã[\u0080-¿]|Ã|Â");
+
 describe("reservas manuales (create_booking)", () => {
   it("crea una reserva confirmada y calcula el total en centavos", async () => {
     const id = await createBooking(USER_ADMIN_A, {
@@ -238,6 +251,21 @@ describe("reservas manuales (create_booking)", () => {
     expect(code).toBe("23P01");
   });
 
+  it("el rechazo por superposición informa el código de la habitación, sin UUID ni acentos rotos (H3)", async () => {
+    const message = await sqlErrorMessage(() =>
+      createBooking(USER_ADMIN_A, {
+        hotelId: hotelA,
+        checkIn: "2026-12-21",
+        checkOut: "2026-12-22",
+        roomIds: [room101],
+        guestName: "Tercero",
+      }),
+    );
+    expect(message).toBe("La habitación 101 ya está reservada en esas fechas");
+    expect(message).not.toMatch(UUID);
+    expect(message).not.toMatch(MOJIBAKE);
+  });
+
   it("rechaza reservar una habitación bloqueada", async () => {
     await client.query(
       `insert into public.room_blocks (hotel_id, room_id, reason, check_in, check_out)
@@ -256,6 +284,37 @@ describe("reservas manuales (create_booking)", () => {
     );
 
     expect(code).toBe("23P01");
+  });
+
+  it("el rechazo por bloqueo informa el código de la habitación, sin UUID ni acentos rotos (H3)", async () => {
+    const message = await sqlErrorMessage(() =>
+      createBooking(USER_ADMIN_A, {
+        hotelId: hotelA,
+        checkIn: "2026-12-20",
+        checkOut: "2026-12-21",
+        roomIds: [room102],
+        guestName: "Bloqueada otra vez",
+      }),
+    );
+    expect(message).toBe("La habitación 102 está bloqueada en esas fechas");
+    expect(message).not.toMatch(UUID);
+  });
+
+  it("los demás mensajes de create_booking salen en UTF-8 correcto (H3)", async () => {
+    const sinHabitacion = await sqlErrorMessage(() =>
+      createBooking(USER_ADMIN_A, { hotelId: hotelA, checkIn: "2027-01-10", checkOut: "2027-01-11", roomIds: [], guestName: "X Y" }),
+    );
+    expect(sinHabitacion).toBe("Indicá al menos una habitación");
+    const otroHotel = await sqlErrorMessage(() =>
+      createBooking(USER_ADMIN_B, { hotelId: hotelA, checkIn: "2027-01-10", checkOut: "2027-01-11", roomIds: [room101], guestName: "X Y" }),
+    );
+    expect(otroHotel).toBe("No tenés acceso a este hotel");
+    const origen = await sqlErrorMessage(() =>
+      createBooking(USER_ADMIN_A, {
+        hotelId: hotelA, checkIn: "2027-01-10", checkOut: "2027-01-11", roomIds: [room101], guestName: "X Y", origin: "fax",
+      }),
+    );
+    expect(origen).toBe("Origen de reserva inválido");
   });
 
   it("recepción puede crear reservas", async () => {

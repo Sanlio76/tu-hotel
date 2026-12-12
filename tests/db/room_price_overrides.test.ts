@@ -176,6 +176,17 @@ describe("precio propio por habitación (0090)", () => {
     );
     expect(codeNeg).toBe("23514");
 
+    // H3: mensaje en UTF-8 correcto cuando la habitación no existe.
+    let notFound = "";
+    try {
+      await asUserCommitting(ADMIN, (c) =>
+        c.query("select public.set_room_prices($1::uuid, 1, null)", ["00000000-0000-4000-8000-000000000000"]),
+      );
+    } catch (error) {
+      notFound = (error as { message?: string }).message ?? "";
+    }
+    expect(notFound).toBe("Habitación no encontrada");
+
     // Limpiar el override vuelve a la categoría.
     await asUserCommitting(ADMIN, (c) =>
       c.query("select public.set_room_prices($1::uuid, null, null)", [roomPremiumId]),

@@ -233,7 +233,8 @@ test.describe("calendario", () => {
 
     // Vista por habitación: SearchSelect encuentra la "47" escribiendo "47".
     await page.goto(`/dashboard/${hotel!.id}/calendar?view=room&month=${start.slice(0, 7)}`);
-    const roomSearch = page.getByLabel("Buscar habitación del calendario");
+    // Por rol: al abrirse, la lista de opciones tiene el mismo nombre accesible que el buscador.
+    const roomSearch = page.getByRole("combobox", { name: "Buscar habitación del calendario" });
     await expect(roomSearch).toBeVisible();
     // Reintenta: si se escribe antes de que la página termine de hidratarse, el texto se pierde.
     await expect(async () => {
