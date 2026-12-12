@@ -676,6 +676,10 @@ export default async function SettingsPage({
           <h3 className="text-sm font-medium text-stone-900">
             Portal del huésped (/mi-estadia) y reseñas
           </h3>
+          <p className="text-xs text-stone-500">
+            Los enlaces de check-in y de Mi estadía de cada reserva se copian o se
+            abren desde Recepción y desde su detalle de cuenta.
+          </p>
           <input type="hidden" name="hotelId" value={hotelId} />
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Red wifi (SSID)">

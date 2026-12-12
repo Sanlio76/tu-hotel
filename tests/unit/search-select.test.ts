@@ -5,7 +5,7 @@ import {
   normalizeSearchText,
   type SearchSelectOption,
 } from "@/components/ui/search-select";
-import { parsePagination, totalPagesFor } from "@/lib/pagination";
+import { parsePagination, sanitizeIlike, totalPagesFor } from "@/lib/pagination";
 
 const OPTIONS: SearchSelectOption[] = [
   { value: "101", label: "101", description: "Habitación Doble", keywords: "doble" },
@@ -58,5 +58,18 @@ describe("parsePagination", () => {
     expect(parsePagination({ page: "abc" }, 10).page).toBe(1);
     expect(totalPagesFor(101, 25)).toBe(5);
     expect(totalPagesFor(0, 25)).toBe(1);
+  });
+});
+
+describe("sanitizeIlike", () => {
+  it("conserva el guion bajo escapado para ILIKE", () => {
+    expect(sanitizeIlike("pos_sale")).toBe("pos\\_sale");
+    expect(sanitizeIlike("  charge_pin_failed  ")).toBe("charge\\_pin\\_failed");
+  });
+
+  it("neutraliza % y \\ para que no actúen como comodín/escape", () => {
+    expect(sanitizeIlike("100%")).toBe("100");
+    expect(sanitizeIlike("a\\b")).toBe("ab");
+    expect(sanitizeIlike("a_b%c\\d")).toBe("a\\_bcd");
   });
 });

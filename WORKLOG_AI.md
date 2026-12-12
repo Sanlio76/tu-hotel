@@ -5670,7 +5670,37 @@ integración OK, `npm run build` OK. Sin revisión visual con sesión; falta la 
 
 **Pendiente:** revisión y merge. No se publicó. Siguiente: Fase D.
 
-## 2026-12-12 — Paquete 19, Fase D: versión celular (8.113)
+## 2026-12-12 — Rótulo “Habitaciones” en el widget de reserva pública (8.113)
+
+**Decisión del responsable:** tarea chica acotada en la rama `muse-rotulo-habitaciones`: agregar etiqueta visible y `aria-label` al `<select name="rooms">` del widget de la home, sin cambiar otros campos, DB, migraciones, permisos ni `.env`; PR sin publicar ni desplegar.
+
+**Cambio:** `src/app/h/[slug]/site-block.tsx` envuelve el selector de cantidad de habitaciones en un `<label>` visible «Habitaciones» y agrega `aria-label="Cantidad de habitaciones"`. Sin cambios de lógica ni de diseño general.
+
+**Verificación:** `npm run typecheck` OK; `npm run lint` OK; `npm test` OK (317 unitarias + 250 DB, exit 0, sobre el `master` actualizado). No se corrió E2E en esta tarea acotada.
+
+**Pendiente:** revisión del PR y, antes de mergear según `CLAUDE.md`, la verificación E2E correspondiente. No publicado ni desplegado.
+
+## 2026-12-12 — Búsqueda ILIKE: conservar guion bajo escapado (8.114)
+
+**Decisión del responsable:** tarea chica acotada en la rama `muse-busqueda-guion-bajo` (worktree `plataforma-muse`): corregir `sanitizeIlike` para que `_` se conserve escapado en búsquedas ILIKE, manteniendo neutralizados `%` y `\`; sin DB, migraciones, permisos ni `.env`; PR sin publicar ni desplegar.
+
+**Cambio:** `src/lib/pagination.ts` elimina `%() ,\` y escapa `_` como `\_`; se agregaron pruebas unitarias en `tests/unit/search-select.test.ts` (`pos_sale`, `%` y `\`). Se revisaron los usos de `sanitizeIlike` en Auditoría, Agenda (admin y editor), Huéspedes, Limpieza, Reservas, Comercio, Novedades, Mantenimiento y Habitaciones: todos arman patrones `ilike('%…%')`, sin cambios de interfaz.
+
+**Verificación:** `npm run typecheck` OK; `npm run lint` OK; `npm test` OK (319 unitarias + 250 DB, exit 0, sobre el `master` actualizado). No se corrió E2E en esta tarea acotada.
+
+**Pendiente:** revisión del PR y, antes de mergear según `CLAUDE.md`, la verificación E2E correspondiente. No publicado ni desplegado.
+
+## 2026-12-12 — Enlaces de “Mi estadía” desde Recepción y la cuenta (8.115)
+
+**Decisión del responsable:** tarea chica acotada en la rama `muse-enlaces-mi-estadia` (worktree `plataforma-muse`, D-179): agregar junto a “Copiar enlace de check-in” los botones “Copiar enlace de Mi estadía” y “Ver como huésped”, con el mismo token y permiso; sin token no se muestran. En Configuración → Portal del huésped, una línea que explique dónde se copian/abren.
+
+**Cambio:** `copy-checkin-link.tsx` acepta etiqueta configurable; Recepción muestra los botones de Mi estadía junto a los de check-in (incluida la vista con datos ya cargados); el detalle de cuenta suma copiar check-in/Mi estadía y ver como huésped solo si la reserva tiene token. Sin cambios de permisos, DB ni lógica.
+
+**Verificación:** `npm run typecheck` OK; `npm run lint` OK; `npm test` OK (319 unitarias + 250 DB, exit 0, sobre el `master` actualizado). No se corrió E2E en esta tarea acotada.
+
+**Pendiente:** revisión del PR y, antes de mergear según `CLAUDE.md`, la verificación E2E correspondiente. No publicado ni desplegado.
+
+## 2026-12-12 — Paquete 19, Fase D: versión celular (8.116)
 
 **Decisión del responsable:** «Vamos con la fase D del paquete 19». Rama `paquete-19-fase-d`
 desde `master` (`72d1709`).

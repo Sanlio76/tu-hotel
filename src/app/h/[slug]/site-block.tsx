@@ -196,11 +196,14 @@ function Rooms(props: SiteCanvasProps) {
               </option>
             ))}
           </select>
-          <select name="rooms" defaultValue="1" className="rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs outline-none focus:border-stone-900">
-            <option value="1">1</option>
-            <option value="2">2</option>
-            <option value="3">3</option>
-          </select>
+          <label className="block text-xs text-stone-600">
+            Habitaciones
+            <select name="rooms" aria-label="Cantidad de habitaciones" defaultValue="1" className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs outline-none focus:border-stone-900">
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+            </select>
+          </label>
         </div>
         <div className="grid grid-cols-2 gap-2">
           <input name="checkIn" type="date" required defaultValue={checkin ?? todayISO(timezone)} className="rounded-lg border border-stone-300 px-2 py-1.5 text-xs outline-none focus:border-stone-900" />

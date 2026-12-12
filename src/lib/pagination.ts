@@ -21,5 +21,5 @@ export function totalPagesFor(total: number, pageSize: number): number {
 }
 
 export function sanitizeIlike(raw: string): string {
-  return raw.replace(/[%_(),\\]/g, "").trim();
+  return raw.replace(/[%(),\\]/g, "").replace(/_/g, "\\_").trim();
 }

@@ -120,10 +120,14 @@ function GuestList({
     (a, b) => a.position - b.position,
   );
 
+  const checkinPath = booking.checkin_token
+    ? `/h/${hotelSlug}/checkin/${booking.checkin_token}`
+    : null;
+  const stayPath = booking.checkin_token
+    ? `/h/${hotelSlug}/mi-estadia/${booking.checkin_token}`
+    : null;
+
   if (guests.length === 0) {
-    const checkinPath = booking.checkin_token
-      ? `/h/${hotelSlug}/checkin/${booking.checkin_token}`
-      : null;
     return (
       <div className="mt-3">
         <Alert
@@ -141,6 +145,22 @@ function GuestList({
                   Completar datos
                 </Link>
                 <CopyCheckinLink path={checkinPath} />
+                {stayPath && (
+                  <>
+                    <CopyCheckinLink
+                      path={stayPath}
+                      label="Copiar enlace de Mi estadía"
+                    />
+                    <Link
+                      href={stayPath}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium transition-colors hover:bg-stone-100"
+                    >
+                      Ver como huésped
+                    </Link>
+                  </>
+                )}
               </>
             ) : undefined
           }
@@ -159,6 +179,22 @@ function GuestList({
         {arrived} de {guests.length} llegaron
         {arrived < guests.length ? ` · faltan ${guests.length - arrived}` : " · completo"}
       </p>
+      {stayPath && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          <CopyCheckinLink
+            path={stayPath}
+            label="Copiar enlace de Mi estadía"
+          />
+          <Link
+            href={stayPath}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium transition-colors hover:bg-stone-100"
+          >
+            Ver como huésped
+          </Link>
+        </div>
+      )}
       {canOperate && arrived < guests.length && (
         <form action={markAllGuestsArrived} className="mt-2">
           <input type="hidden" name="hotelId" value={hotelId} />
