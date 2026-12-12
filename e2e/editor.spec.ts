@@ -547,6 +547,8 @@ test.describe("editor del sitio", () => {
       const site = fixtureSite();
       // Etiqueta única para no confundir con el «Reservar» del encabezado público.
       site.canvas.objects = site.canvas.objects.map((o) => (o.id === "qa-btn" ? { ...o, label: "QA Lleno" } : o));
+      // B6: color principal distinto del verde por defecto, para ver que el lienzo lo usa.
+      site.theme.primary = "#7a3e9d";
       site.canvas.objects.push(
         {
           id: "qa-foto",
@@ -584,6 +586,11 @@ test.describe("editor del sitio", () => {
 
       // Botones: Lleno (el de la plantilla, explícito), Borde y Texto.
       const aspecto = () => page.getByRole("group", { name: "Aspecto", exact: true });
+      // B6: en el lienzo, el botón sin color propio usa el principal del tema (como el sitio público).
+      await expect(page.getByTestId("canvas-area").getByText("QA Lleno", { exact: true })).toHaveCSS(
+        "background-color",
+        "rgb(122, 62, 157)",
+      );
       await capa("▸ Botón · QA Lleno").click();
       await aspecto().getByRole("button", { name: "Lleno" }).click();
       await capa("▸ Botón · QA Borde").click();
@@ -613,7 +620,7 @@ test.describe("editor del sitio", () => {
       expect(parseFloat(await foto.evaluate((el) => getComputedStyle(el).borderTopLeftRadius))).toBeGreaterThan(12);
 
       const boton = (name: string) => page.getByRole("link", { name, exact: true }).filter({ visible: true }).first();
-      await expect(boton("QA Lleno")).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(boton("QA Lleno")).toHaveCSS("background-color", "rgb(122, 62, 157)");
       await expect(boton("QA Borde")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       await expect(boton("QA Borde")).toHaveCSS("border-top-style", "solid");
       await expect(boton("QA Texto")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");

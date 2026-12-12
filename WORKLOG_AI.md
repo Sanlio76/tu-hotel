@@ -5759,3 +5759,13 @@ segunda corrida completa: **46 OK / 1 omitida**.
 **Hecho comprobado:** en el panel del botón, «Letra y bordes → Color de la letra» se muestra solo con el aspecto «Lleno». Con «Borde» o «Texto» aparece la aclaración «la letra usa el color de arriba («Color del borde y la letra»)». No cambia el modelo ni el render: `obj.color` se conserva por si se vuelve a «Lleno». La E2E «Fase B de punta a punta» verifica que el campo no está en «Texto» y sí en «Lleno».
 
 **Verificación:** typecheck OK, lint OK, `npm test` 323 unitarias + 250 de base OK, `npm run test:e2e` **46 OK / 1 omitida**.
+
+## 2026-12-12 — Noche: B6, el lienzo usa el color principal del tema (8.119)
+
+**Decisión del responsable:** trabajo nocturno autónomo (D-181). Rama `noche-b6-primario-lienzo` desde `master` (`9dd684f`).
+
+**Hecho comprobado:** `CanvasEditor` recibe `primaryColor` (el editor pasa `draft.theme.primary`) y lo usa en `buttonPaint` para los botones sin color propio, igual que `site-visual.tsx` con `var(--site-primary)`. Los botones nuevos ya no se crean con `fill: #134e48`: siguen el color principal del tema, en el lienzo y en el sitio público. Los botones existentes con color propio no cambian. La E2E «Fase B de punta a punta» usa un tema con principal `#7a3e9d` y verifica ese color en el lienzo y en el sitio público.
+
+**Observación (no se cambió):** el radio por defecto del botón difiere: el lienzo usa `radius ?? 10` y el sitio público `radius ?? 0`. Los botones nuevos guardan `radius: 10`, así que solo afecta a botones viejos sin radio. Queda anotado como pregunta.
+
+**Verificación:** typecheck OK, lint OK, `npm test` 323 unitarias + 250 de base OK, `npm run test:e2e` **46 OK / 1 omitida**.

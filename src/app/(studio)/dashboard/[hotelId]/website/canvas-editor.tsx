@@ -195,6 +195,9 @@ export type CanvasController = {
   clientToCanvas: (clientX: number, clientY: number) => { x: number; y: number } | null;
 };
 
+/** Color principal por defecto si el editor no pasa el del tema. */
+const DEFAULT_PRIMARY = "#134e48";
+
 export function CanvasEditor({
   width,
   height,
@@ -207,6 +210,7 @@ export function CanvasEditor({
   controllerRef,
   onScaleChange,
   renderSelectionToolbar,
+  primaryColor = DEFAULT_PRIMARY,
 }: {
   width: number;
   height: number;
@@ -222,6 +226,8 @@ export function CanvasEditor({
   onScaleChange?: (scale: number) => void;
   /** Barrita sobre el objeto seleccionado (solo con uno seleccionado). */
   renderSelectionToolbar?: (obj: CanvasObject) => ReactNode;
+  /** Color principal del tema: los botones sin color propio lo usan, igual que el sitio público. */
+  primaryColor?: string;
 }) {
   const [guides, setGuides] = useState<Guide[]>([]);
   const [drag, setDrag] = useState<{
@@ -517,7 +523,7 @@ export function CanvasEditor({
       h,
       label: "Reservar",
       action: "reserve",
-      fill: "#134e48",
+      // Sin `fill`: el botón nuevo sigue el color principal del tema (B6).
       color: "#ffffff",
       radius: 10,
       fontSize: 18,
@@ -1814,7 +1820,7 @@ export function CanvasEditor({
                         style={{
                           width: "100%",
                           height: "100%",
-                          ...buttonPaint(obj, "#134e48"),
+                          ...buttonPaint(obj, primaryColor),
                           fontSize: obj.fontSize ?? 18,
                           fontWeight: obj.bold ? 700 : 500,
                           textAlign: "center",
@@ -1835,7 +1841,7 @@ export function CanvasEditor({
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "center",
-                          ...buttonPaint(obj, "#134e48"),
+                          ...buttonPaint(obj, primaryColor),
                           fontSize: obj.fontSize ?? 18,
                           fontWeight: obj.bold ? 700 : 500,
                           borderRadius: obj.radius ?? 10,
