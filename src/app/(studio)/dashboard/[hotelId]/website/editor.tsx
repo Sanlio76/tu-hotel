@@ -3203,12 +3203,21 @@ export function WebsiteEditor({
                     />
                   </Section>
                   <Section title="Letra y bordes" defaultOpen={false}>
+                    {(selected.variant ?? "filled") !== "filled" && (
+                      <p className="text-[10px] leading-snug text-stone-500">
+                        Con el aspecto «{selected.variant === "outline" ? "Borde" : "Texto"}», la letra usa el
+                        color de arriba («Color del borde y la letra»).
+                      </p>
+                    )}
                     <div className="grid grid-cols-2 gap-2">
-                      <ColorField
-                        label="Color de la letra"
-                        value={selected.color ?? "#ffffff"}
-                        onChange={(v) => updateObject(selected.id, { color: v })}
-                      />
+                      {/* La letra solo tiene color propio en «Lleno»: en Borde/Texto usa el color del botón (buttonPaint). */}
+                      {(selected.variant ?? "filled") === "filled" && (
+                        <ColorField
+                          label="Color de la letra"
+                          value={selected.color ?? "#ffffff"}
+                          onChange={(v) => updateObject(selected.id, { color: v })}
+                        />
+                      )}
                       <NumField
                         label="Tamaño"
                         value={selected.fontSize ?? 18}
