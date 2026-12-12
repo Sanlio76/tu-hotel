@@ -27,6 +27,33 @@ test.describe("panel", () => {
     ).toBeVisible();
   });
 
+  test("identidad tuhotel: favicon, ícono SVG e íconos del manifest responden", async ({
+    request,
+  }) => {
+    const favicon = await request.get("/favicon.ico");
+    expect(favicon.ok()).toBe(true);
+    const iconSvg = await request.get("/icon.svg");
+    expect(iconSvg.ok()).toBe(true);
+    expect(iconSvg.headers()["content-type"]).toContain("image/svg+xml");
+
+    const manifest = await (await request.get("/manifest.webmanifest")).json();
+    expect(manifest.background_color).toBe("#f6f3ec");
+    const maskable = manifest.icons.find(
+      (i: { purpose?: string }) => i.purpose === "maskable",
+    );
+    expect(maskable?.src).toBe("/icons/icon-maskable-512.png");
+    for (const icon of manifest.icons as Array<{ src: string }>) {
+      const res = await request.get(icon.src);
+      expect(res.ok(), icon.src).toBe(true);
+      expect(res.headers()["content-type"]).toContain("image/png");
+    }
+    const apple = await request.get("/icons/apple-touch-icon.png");
+    expect(apple.ok()).toBe(true);
+    for (const brand of ["tuhotel-icon.svg", "tuhotel-icon-inverse.svg"]) {
+      expect((await request.get(`/brand/${brand}`)).ok(), brand).toBe(true);
+    }
+  });
+
   test("PWA: manifest instalable, íconos y service worker sin cachear datos", async ({
     request,
   }) => {

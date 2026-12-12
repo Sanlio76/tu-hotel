@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { signOut } from "@/app/(app)/actions";
+import { BrandLogo } from "@/components/brand-logo";
 import { requirePlatformAdminPage } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -30,10 +31,8 @@ export default async function PlatformLayout({
     <div className="min-h-dvh">
       <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between gap-4 bg-stone-900 px-4 text-white sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="shrink-0 text-base font-semibold tracking-tight">
-            tuhotel
-          </span>
-          <span className="rounded-full bg-accent-600 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-white">
+          <BrandLogo variant="dark" size="sm" className="shrink-0" />
+          <span className="rounded-full bg-accent-300 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-tinta">
             Administración global
           </span>
         </div>

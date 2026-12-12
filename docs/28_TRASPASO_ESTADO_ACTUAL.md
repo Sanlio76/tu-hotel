@@ -17,10 +17,9 @@ Actualizar este archivo al cerrar cada tarea grande.
 
 ## Próximos pasos (en orden)
 
-1. **Identidad visual de tuhotel — decidida (D-172), falta aplicarla.** Paleta A (laguna
-   #134E48 + dorado #C8932F + arena #F6F3EC), ícono techo con sonrisa y Quicksand 700 para el
-   logotipo. Archivos en `public/brand/`. Instrucciones completas en
-   `docs/paquetes/Paquete-18-identidad-visual.md`.
+1. **Identidad visual de tuhotel (D-172) — aplicada en la rama `paquete-18-identidad`
+   (E.103).** Falta correr las E2E en la PC del responsable, mergear y publicar cuando se
+   pida. Para regenerar íconos: `npx tsx scripts/brand-icons.ts`.
 2. **Vista general de páginas del editor (resto del Paquete 17).** Ver
    `docs/paquetes/Paquete-17-editor-vista-de-paginas.md` (estado al inicio del archivo).
 
