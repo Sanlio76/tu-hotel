@@ -28,7 +28,7 @@ Actualizar este archivo al cerrar cada tarea grande.
 
 3. **Rediseño del editor (Paquete 19, D-174)** — Fases A–D, una rama y un PR por fase:
    `docs/paquetes/Paquete-19-rediseno-editor.md`. La **Fase A** (D-176) está publicada
-   (versión `22182e83`). La **Fase B** (D-177) está en `master` (sin publicar). La **Fase C** (D-178) está en la rama `paquete-19-fase-c`. Siguiente: Fase D.
+   (versión `22182e83`). Las **Fases B y C** (D-177, D-178) están en `master` (sin publicar). La **Fase D** (D-179) está en la rama `paquete-19-fase-d`; con ella se completan las cuatro fases.
 
 ## Pendientes menores
 

@@ -98,3 +98,66 @@ export function buildMobileStack(objects: CanvasObject[]): MobileGroup[] {
 
   return items.map((item) => item.group);
 }
+
+// ------------------------------------------------------------------
+// Panel «Orden en celular» del editor (Paquete 19, Fase D)
+
+export type MobileOrderEntry = {
+  /** Objeto principal de la fila (el fondo, si es un grupo). */
+  object: CanvasObject;
+  /** Textos que viajan con ese fondo en la pila celular. */
+  texts: CanvasObject[];
+  hidden: boolean;
+};
+
+/**
+ * Filas del panel: primero lo que se ve en celular, en el orden de la pila;
+ * después lo oculto (a mano o formas decorativas), para poder mostrarlo.
+ */
+export function mobileOrderEntries(objects: CanvasObject[]): MobileOrderEntry[] {
+  const stack = buildMobileStack(objects);
+  const shown = new Set<string>();
+  const entries: MobileOrderEntry[] = stack.map((group) => {
+    if (group.kind === "overlay") {
+      shown.add(group.background.id);
+      for (const text of group.texts) shown.add(text.id);
+      return { object: group.background, texts: group.texts, hidden: false };
+    }
+    shown.add(group.object.id);
+    return { object: group.object, texts: [], hidden: false };
+  });
+  for (const obj of objects) {
+    if (!shown.has(obj.id)) entries.push({ object: obj, texts: [], hidden: true });
+  }
+  return entries;
+}
+
+/** Mueve una fila visible de `from` a `to` (índices de la lista de visibles). */
+export function moveInList<T>(list: T[], from: number, to: number): T[] {
+  if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return list;
+  const next = [...list];
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  return next;
+}
+
+/**
+ * Fija el orden celular: cada id de la lista recibe `mobileOrder` según su
+ * posición (de 10 en 10); el resto de los objetos no cambia.
+ */
+export function applyMobileOrder(objects: CanvasObject[], orderedIds: string[]): CanvasObject[] {
+  const position = new Map(orderedIds.map((id, index) => [id, (index + 1) * 10]));
+  return objects.map((obj) => {
+    const order = position.get(obj.id);
+    return order === undefined ? obj : { ...obj, mobileOrder: order };
+  });
+}
+
+/**
+ * Cambios para mostrar u ocultar un objeto solo en celular. Las formas se
+ * muestran con `mobileHidden: false` explícito (por defecto van ocultas).
+ */
+export function mobileVisibilityPatch(obj: CanvasObject, visible: boolean): Partial<CanvasObject> {
+  if (!visible) return { mobileHidden: true };
+  return { mobileHidden: obj.type === "shape" ? false : undefined };
+}

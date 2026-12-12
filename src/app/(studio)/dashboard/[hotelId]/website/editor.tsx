@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { SITE_TEMPLATES, type SiteTemplate } from "@/lib/site-templates";
 import { BrandLogo } from "@/components/brand-logo";
@@ -43,6 +43,13 @@ import { PagesPanel } from "./pages-panel";
 import { movePageOnBoard } from "@/lib/website-board";
 import { buildStartContent, isBlankSite } from "@/lib/site-onboarding";
 import {
+  applyMobileOrder,
+  buildMobileStack,
+  mobileOrderEntries,
+  mobileVisibilityPatch,
+  moveInList,
+} from "@/lib/site-mobile";
+import {
   SECTION_KINDS,
   buildSection,
   insertSection,
@@ -52,6 +59,7 @@ import {
 import {
   BUTTON_VARIANTS,
   IMAGE_CORNERS,
+  buttonPaint,
   TEXT_STYLES,
   activeTextStyle,
   imageCorner,
@@ -68,6 +76,18 @@ const inputClass =
  * Reloj del historial. Vive fuera del componente porque solo se usa desde
  * manejadores de eventos (nunca durante el render).
  */
+/** Editor simplificado en pantallas de teléfono (Paquete 19, Fase D). */
+const PHONE_QUERY = "(max-width: 639px)";
+
+function subscribePhone(onChange: () => void) {
+  const media = window.matchMedia(PHONE_QUERY);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+
+/** Tipo de dato al reordenar la pila celular arrastrando. */
+const MOBILE_DRAG_TYPE = "application/x-tuhotel-mobile-order";
+
 /** Tipo de dato al arrastrar una sección lista al lienzo. */
 const SECTION_DRAG_TYPE = "application/x-tuhotel-section";
 
@@ -189,6 +209,11 @@ function ThemeColorPicker({
       </div>
     </div>
   );
+}
+
+/** Vista previa del botón en el editor del teléfono. */
+function buttonPreviewStyle(obj: CanvasObject, primary: string): React.CSSProperties {
+  return { ...buttonPaint(obj, primary), borderRadius: obj.radius ?? 10 };
 }
 
 /** Grupo de opciones a un toque (estilos, recorte, esquinas, aspecto). */
@@ -523,6 +548,14 @@ export function WebsiteEditor({
   const [startSiteType, setStartSiteType] = useState<SiteType>("single");
   const [startData, setStartData] = useState<HotelSiteData>(hotelData);
   const [startLogo, setStartLogo] = useState<string | undefined>(undefined);
+  /** Teléfono: objeto abierto en la hoja inferior. */
+  const isPhone = useSyncExternalStore(
+    subscribePhone,
+    () => window.matchMedia(PHONE_QUERY).matches,
+    () => false,
+  );
+  const [phoneEditId, setPhoneEditId] = useState<string | null>(null);
+  const phoneFileRef = useRef<HTMLInputElement>(null);
   const [viewMode, setViewMode] = useState<"desktop" | "mobile">("desktop");
   const [railPanel, setRailPanel] = useState<RailPanel | null>("add");
   const [zoomMenuOpen, setZoomMenuOpen] = useState(false);
@@ -1369,6 +1402,347 @@ export function WebsiteEditor({
     );
   }
 
+  /**
+   * Panel «Orden en celular» (Paquete 19, Fase D): arrastrar o usar las
+   * flechas para ordenar la pila del celular, y el ojo para ocultar solo ahí.
+   */
+  function mobileOrderPanel() {
+    const entries = mobileOrderEntries(activeCanvas.objects);
+    const visible = entries.filter((entry) => !entry.hidden);
+    const hidden = entries.filter((entry) => entry.hidden);
+    const reorder = (from: number, to: number) => {
+      const ids = moveInList(visible.map((entry) => entry.object.id), from, to);
+      applyDraft(commitActive({ objects: applyMobileOrder(activeCanvas.objects, ids) }), false);
+    };
+    const setVisible = (obj: CanvasObject, show: boolean) => {
+      applyDraft(
+        commitActive({
+          objects: activeCanvas.objects.map((o) => (o.id === obj.id ? { ...o, ...mobileVisibilityPatch(o, show) } : o)),
+        }),
+        false,
+      );
+    };
+    const label = (obj: CanvasObject) => `${layerIcon(obj)} ${layerLabel(obj)}`;
+    return (
+      <aside
+        aria-label="Orden en celular"
+        className="flex w-72 shrink-0 flex-col overflow-y-auto rounded-xl border border-stone-200 bg-white p-3"
+      >
+        <h2 className="text-[11px] font-semibold uppercase text-stone-500">Orden en celular</h2>
+        <p className="mb-2 mt-0.5 text-[10px] leading-snug text-stone-400">
+          Arrastrá para cambiar el orden en el teléfono. El ojo oculta un elemento solo en celular;
+          en la compu se sigue viendo.
+        </p>
+        <ol className="space-y-1" aria-label="Elementos visibles en celular">
+          {visible.map((entry, index) => (
+            <li
+              key={entry.object.id}
+              draggable
+              onDragStart={(e) => {
+                e.dataTransfer.setData(MOBILE_DRAG_TYPE, String(index));
+                e.dataTransfer.effectAllowed = "move";
+              }}
+              onDragOver={(e) => {
+                if (e.dataTransfer.types.includes(MOBILE_DRAG_TYPE)) e.preventDefault();
+              }}
+              onDrop={(e) => {
+                const from = Number(e.dataTransfer.getData(MOBILE_DRAG_TYPE));
+                if (Number.isInteger(from)) {
+                  e.preventDefault();
+                  reorder(from, index);
+                }
+              }}
+              data-mobile-entry={entry.object.id}
+              className="flex cursor-grab items-center gap-1 rounded-lg border border-stone-200 bg-white px-1.5 py-1 text-[11px] active:cursor-grabbing"
+            >
+              <span className="text-stone-300" aria-hidden="true">⋮⋮</span>
+              <span className="min-w-0 flex-1 truncate" title={label(entry.object)}>
+                {label(entry.object)}
+                {entry.texts.length > 0 && (
+                  <span className="text-stone-400"> + {entry.texts.length} texto{entry.texts.length === 1 ? "" : "s"}</span>
+                )}
+              </span>
+              <button
+                type="button"
+                onClick={() => reorder(index, index - 1)}
+                disabled={index === 0}
+                aria-label={`Subir ${layerLabel(entry.object)}`}
+                className="rounded px-1 hover:bg-stone-100 disabled:opacity-30"
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                onClick={() => reorder(index, index + 1)}
+                disabled={index === visible.length - 1}
+                aria-label={`Bajar ${layerLabel(entry.object)}`}
+                className="rounded px-1 hover:bg-stone-100 disabled:opacity-30"
+              >
+                ↓
+              </button>
+              <button
+                type="button"
+                onClick={() => setVisible(entry.object, false)}
+                aria-label={`Ocultar en celular: ${layerLabel(entry.object)}`}
+                title="Ocultar solo en celular"
+                className="rounded px-1 hover:bg-stone-100"
+              >
+                👁
+              </button>
+            </li>
+          ))}
+        </ol>
+        {hidden.length > 0 && (
+          <>
+            <h3 className="mb-1 mt-3 text-[11px] font-semibold uppercase text-stone-400">Ocultos en celular</h3>
+            <ul className="space-y-1" aria-label="Elementos ocultos en celular">
+              {hidden.map((entry) => (
+                <li
+                  key={entry.object.id}
+                  className="flex items-center gap-1 rounded-lg border border-dashed border-stone-200 px-1.5 py-1 text-[11px] text-stone-400"
+                >
+                  <span className="min-w-0 flex-1 truncate">{label(entry.object)}</span>
+                  <button
+                    type="button"
+                    onClick={() => setVisible(entry.object, true)}
+                    aria-label={`Mostrar en celular: ${layerLabel(entry.object)}`}
+                    title="Mostrar en celular"
+                    className="rounded px-1 text-stone-600 hover:bg-stone-100"
+                  >
+                    🙈
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </aside>
+    );
+  }
+
+  /**
+   * Editor en el teléfono: la página en el orden del celular; tocar un texto,
+   * foto o botón abre una hoja inferior para cambiar texto, foto, color o
+   * enlace. Mover y redimensionar queda para la compu.
+   */
+  function phoneLayout() {
+    const items = buildMobileStack(activeCanvas.objects).flatMap((group) =>
+      group.kind === "overlay" ? [group.background, ...group.texts] : [group.object],
+    );
+    const editable = (obj: CanvasObject) => obj.type === "text" || obj.type === "image" || obj.type === "button";
+    const editing = activeCanvas.objects.find((o) => o.id === phoneEditId) ?? null;
+    return (
+      <div className="flex h-full flex-col bg-stone-100">
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-stone-200 bg-white px-3">
+          <Link
+            href="/dashboard"
+            onClick={leaveToPanel}
+            aria-label="Volver al panel"
+            className="rounded-lg px-2 py-1 text-sm text-stone-600 hover:bg-stone-100"
+          >
+            ←
+          </Link>
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-stone-800">{hotelName}</span>
+          <span role="status" aria-live="polite" data-testid="save-status" className="max-w-[110px] truncate text-[10px] text-stone-500">
+            {autosaveLabel(saveStatus, nowTick)}
+          </span>
+          <button
+            type="button"
+            onClick={handlePublish}
+            disabled={saving || !hasChanges}
+            className="h-8 rounded-lg bg-brand-800 px-3 text-xs font-semibold text-white disabled:opacity-50"
+          >
+            {saving ? "Publicando…" : "Publicar"}
+          </button>
+        </header>
+        <p role="note" className="border-b border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+          El diseño fino se hace en la compu. Desde el teléfono podés cambiar textos, fotos, colores y enlaces.
+        </p>
+        {isMulti && (
+          <div className="border-b border-stone-200 bg-white px-3 py-2">
+            <select
+              aria-label="Página que se edita"
+              value={activePage}
+              onChange={(e) => {
+                switchPage(Number(e.target.value));
+                setPhoneEditId(null);
+              }}
+              className="h-9 w-full rounded-lg border border-stone-300 bg-white px-2 text-sm"
+            >
+              {pages.map((page, index) => (
+                <option key={page.slug} value={index}>
+                  {index === 0 ? "⌂ " : ""}
+                  {page.title}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        {message && <p className="bg-white px-3 py-2 text-[11px] text-stone-600">{message}</p>}
+        <ul aria-label="Elementos de la página" className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
+          {items.length === 0 && (
+            <li className="rounded-lg bg-white p-4 text-center text-xs text-stone-500">
+              Esta página está vacía. Armala desde la compu.
+            </li>
+          )}
+          {items.map((obj) =>
+            editable(obj) ? (
+              <li key={obj.id}>
+                <button
+                  type="button"
+                  onClick={() => setPhoneEditId(obj.id)}
+                  aria-label={`Editar ${layerLabel(obj)}`}
+                  className="block w-full overflow-hidden rounded-xl border border-stone-200 bg-white p-3 text-left active:bg-stone-50"
+                >
+                  {obj.type === "text" && (
+                    <span
+                      className="block whitespace-pre-line"
+                      style={{
+                        color: obj.color ?? draft.theme.text,
+                        fontWeight: obj.bold ? 700 : 400,
+                        fontSize: Math.max(13, Math.min(26, (obj.fontSize ?? 18) * 0.6)),
+                        fontFamily: obj.fontFamily,
+                        textAlign: obj.align ?? "left",
+                      }}
+                    >
+                      {obj.text || "Texto vacío"}
+                    </span>
+                  )}
+                  {obj.type === "image" &&
+                    (obj.url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={obj.url} alt={obj.alt ?? ""} className="h-36 w-full rounded-lg object-cover" />
+                    ) : (
+                      <span className="block text-xs text-stone-400">Imagen sin foto</span>
+                    ))}
+                  {obj.type === "button" && (
+                    <span
+                      className="inline-block rounded-lg px-4 py-2 text-sm font-medium"
+                      style={buttonPreviewStyle(obj, draft.theme.primary)}
+                    >
+                      {obj.label?.trim() || "Reservar"}
+                    </span>
+                  )}
+                </button>
+              </li>
+            ) : (
+              <li
+                key={obj.id}
+                className="rounded-xl border border-dashed border-stone-300 px-3 py-2 text-[11px] text-stone-400"
+              >
+                {layerIcon(obj)} {layerLabel(obj)} · se edita en la compu
+              </li>
+            ),
+          )}
+        </ul>
+
+        {editing && (
+          <div className="fixed inset-0 z-50 flex items-end bg-stone-900/40" onClick={() => setPhoneEditId(null)}>
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Editar ${layerLabel(editing)}`}
+              onClick={(e) => e.stopPropagation()}
+              className="max-h-[85dvh] w-full space-y-3 overflow-y-auto rounded-t-2xl bg-white p-4 shadow-2xl"
+            >
+              <div className="mx-auto h-1 w-10 rounded-full bg-stone-300" aria-hidden="true" />
+              {editing.type === "text" && (
+                <>
+                  <textarea
+                    aria-label="Texto"
+                    value={editing.text ?? ""}
+                    onChange={(e) => updateObject(editing.id, { text: e.target.value })}
+                    rows={4}
+                    className={`${inputClass} text-sm`}
+                  />
+                  <ThemeColorPicker
+                    label="Color del texto"
+                    value={editing.color ?? draft.theme.text}
+                    theme={draft.theme}
+                    onChange={(v) => updateObject(editing.id, { color: v })}
+                  />
+                </>
+              )}
+              {editing.type === "image" && (
+                <>
+                  {editing.url && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={editing.url} alt="" className="h-40 w-full rounded-lg object-cover" />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => phoneFileRef.current?.click()}
+                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm font-medium"
+                  >
+                    Cambiar foto
+                  </button>
+                  <input
+                    ref={phoneFileRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      if (!file) return;
+                      const url = await uploadFile(file);
+                      if (url) updateObject(editing.id, { url });
+                    }}
+                  />
+                  <label className="flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
+                    Descripción (obligatoria para publicar)
+                    <input
+                      value={editing.alt ?? ""}
+                      onChange={(e) => updateObject(editing.id, { alt: e.target.value })}
+                      className={`${inputClass} text-sm`}
+                    />
+                  </label>
+                </>
+              )}
+              {editing.type === "button" && (
+                <>
+                  <label className="flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
+                    Texto del botón
+                    <input
+                      value={editing.label ?? ""}
+                      placeholder="Reservar"
+                      onChange={(e) => updateObject(editing.id, { label: e.target.value })}
+                      className={`${inputClass} text-sm`}
+                    />
+                  </label>
+                  <ThemeColorPicker
+                    label="Color del botón"
+                    value={editing.fill && editing.fill !== "none" ? editing.fill : draft.theme.primary}
+                    theme={draft.theme}
+                    onChange={(v) => updateObject(editing.id, { fill: v })}
+                  />
+                </>
+              )}
+              <div>
+                <p className="mb-1 text-[11px] font-medium text-stone-500">
+                  {editing.type === "button" ? "Al tocarlo…" : "Enlace"}
+                </p>
+                <LinkEditor
+                  link={editing.type === "button" ? selectedLinkValue(editing) : editing.link}
+                  isButton={editing.type === "button"}
+                  pages={pages}
+                  onChange={(link) => setObjectLink(editing.id, link)}
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setPhoneEditId(null)}
+                className="w-full rounded-lg bg-brand-800 px-3 py-2.5 text-sm font-semibold text-white"
+              >
+                Listo
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   /** Primer arranque: arma el sitio con la plantilla (o en blanco) y los datos del hotel. */
   function finishStart() {
     const template = SITE_TEMPLATES.find((tpl) => tpl.id === startTemplate) ?? null;
@@ -1579,6 +1953,7 @@ export function WebsiteEditor({
       setEditorMode("edit");
       setViewMode("desktop");
       setSelectedIds([first.id]);
+      setPhoneEditId(first.id);
       setMessage(missingAltMessage(missingAlt.length));
       return;
     }
@@ -1728,6 +2103,8 @@ export function WebsiteEditor({
 
   const topButton =
     "h-8 rounded-lg px-2 text-xs font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-30";
+
+  if (isPhone) return phoneLayout();
 
   return (
     <div className="flex h-full flex-col bg-white">
@@ -2270,28 +2647,34 @@ export function WebsiteEditor({
               onMovePage={movePageFrame}
             />
           ) : viewMode === "mobile" ? (
-            <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto py-2">
-              <div className="mb-2 flex items-center gap-2 text-[11px] text-stone-500">
-                <span>Vista celular de «{pages[activePage]?.title}»</span>
-                <button
-                  type="button"
-                  onClick={() => setViewMode("desktop")}
-                  className="rounded border border-stone-300 bg-white px-2 py-0.5 text-[11px] font-medium hover:bg-stone-100"
+            <div className="flex min-h-0 flex-1 gap-4 overflow-hidden">
+              <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto py-2">
+                <div className="mb-2 flex items-center gap-2 text-[11px] text-stone-500">
+                  <span>Vista celular de «{pages[activePage]?.title}»</span>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("desktop")}
+                    className="rounded border border-stone-300 bg-white px-2 py-0.5 text-[11px] font-medium hover:bg-stone-100"
+                  >
+                    Volver a editar
+                  </button>
+                </div>
+                <div
+                  data-testid="mobile-preview"
+                  className="w-[390px] max-w-full overflow-hidden rounded-[2rem] border-[10px] border-stone-900 bg-white shadow-2xl"
                 >
-                  Volver a editar
-                </button>
+                  <SiteVisual
+                    forceMobile
+                    width={activeCanvas.width}
+                    height={activeCanvas.height}
+                    background={activeCanvas.background}
+                    objects={activeCanvas.objects}
+                    sitePath={`/h/${siteSlug}`}
+                    homeSlug={pages[0]?.slug}
+                  />
+                </div>
               </div>
-              <div className="w-[390px] max-w-full overflow-hidden rounded-[2rem] border-[10px] border-stone-900 bg-white shadow-2xl">
-                <SiteVisual
-                  forceMobile
-                  width={activeCanvas.width}
-                  height={activeCanvas.height}
-                  background={activeCanvas.background}
-                  objects={activeCanvas.objects}
-                  sitePath={`/h/${siteSlug}`}
-                  homeSlug={pages[0]?.slug}
-                />
-              </div>
+              {mobileOrderPanel()}
             </div>
           ) : (
             <CanvasEditor
