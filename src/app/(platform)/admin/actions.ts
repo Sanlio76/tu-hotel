@@ -688,11 +688,75 @@ function agendaFailTo(message: string, eventId?: string): never {
 
 function agendaSocial(formData: FormData): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const key of ["instagram", "facebook", "tiktok", "web", "whatsapp"]) {
+  for (const key of [
+    "instagram",
+    "facebook",
+    "tiktok",
+    "youtube",
+    "spotify",
+    "web",
+    "whatsapp",
+  ]) {
     const value = String(formData.get(`social_${key}`) ?? "").trim();
     if (value) out[key] = value;
   }
+  for (const n of [1, 2, 3]) {
+    const url = String(formData.get(`social_other_${n}`) ?? "").trim();
+    if (!url) continue;
+    out[`other_${n}`] = url;
+    const label = String(formData.get(`social_other_${n}_label`) ?? "").trim();
+    if (label) out[`other_${n}_label`] = label;
+  }
   return out;
+}
+
+/** Contactos + video + geocodificación al guardar (admin). Devuelve mensaje de error o null. */
+async function applyAdminContactsVideoGeocode(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  eventId: string,
+  formData: FormData,
+  venueName: string,
+): Promise<string | null> {
+  const { error: contactsError } = await supabase.rpc(
+    "update_agenda_event_contacts",
+    {
+      p_event_id: eventId,
+      p_contact_name: String(formData.get("contactName") ?? "").trim() || null,
+      p_contact_whatsapp: String(formData.get("contactWhatsapp") ?? "").trim() || null,
+      p_contact_phone: String(formData.get("contactPhone") ?? "").trim() || null,
+      p_contact_email: String(formData.get("contactEmail") ?? "").trim() || null,
+      p_show_whatsapp: formData.get("showWhatsapp") === "on",
+      p_show_phone: formData.get("showPhone") === "on",
+      p_show_email: formData.get("showEmail") === "on",
+    },
+  );
+  if (contactsError) return contactsError.message;
+
+  const { error: videoError } = await supabase.rpc("set_agenda_event_video", {
+    p_event_id: eventId,
+    p_video_url: String(formData.get("videoUrl") ?? "").trim() || null,
+  });
+  if (videoError) return videoError.message;
+
+  const addressNow = String(formData.get("address") ?? "").trim();
+  const initialAddress = String(formData.get("initialAddress") ?? "").trim();
+  const hasCoords =
+    String(formData.get("initialLatitude") ?? "").trim() !== "" &&
+    String(formData.get("initialLongitude") ?? "").trim() !== "";
+  if (addressNow && (!hasCoords || addressNow !== initialAddress)) {
+    const { geocodeAddress } = await import("@/lib/geocode");
+    const coords = await geocodeAddress(
+      [venueName, addressNow].filter(Boolean).join(", "),
+    );
+    if (coords) {
+      await supabase.rpc("set_agenda_event_coords", {
+        p_event_id: eventId,
+        p_latitude: coords.lat,
+        p_longitude: coords.lng,
+      });
+    }
+  }
+  return null;
 }
 
 function agendaCore(formData: FormData) {
@@ -767,6 +831,14 @@ export async function createAgendaEventAdmin(formData: FormData) {
     if (occError) agendaFailTo(occError.message, eventId as string);
   }
 
+  const extraError = await applyAdminContactsVideoGeocode(
+    supabase,
+    eventId as string,
+    formData,
+    String(formData.get("venueName") ?? "").trim(),
+  );
+  if (extraError) agendaFailTo(extraError, eventId as string);
+
   revalidatePath("/admin/agenda");
   redirect(
     `/admin/agenda/${eventId as string}?ok=${encodeURIComponent("Evento creado en borrador")}`,
@@ -792,6 +864,14 @@ export async function updateAgendaEventAdmin(formData: FormData) {
     p_social_links: agendaSocial(formData),
   });
   if (linksError) agendaFailTo(linksError.message, eventId);
+
+  const extraError = await applyAdminContactsVideoGeocode(
+    supabase,
+    eventId,
+    formData,
+    String(formData.get("venueName") ?? "").trim(),
+  );
+  if (extraError) agendaFailTo(extraError, eventId);
 
   revalidatePath("/admin/agenda");
   redirect(

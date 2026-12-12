@@ -134,7 +134,7 @@ export default async function ComercioPage({
     ? await supabase
         .from("pos_payment_accounts")
         .select(
-          "point_id, sandbox, enabled, access_token_secret_id, webhook_secret_secret_id, access_token, webhook_secret",
+          "point_id, sandbox, enabled, access_token_secret_id, webhook_secret_secret_id",
         )
         .eq("hotel_id", hotelId)
     : { data: [] as never[] };
@@ -145,8 +145,6 @@ export default async function ComercioPage({
       enabled: boolean;
       access_token_secret_id: string | null;
       webhook_secret_secret_id: string | null;
-      access_token: string;
-      webhook_secret: string | null;
     }>).map((a) => [a.point_id, a]),
   );
 
@@ -532,9 +530,7 @@ export default async function ComercioPage({
                 {points.map((point) => {
                   const account = pointAccountByPoint.get(point.id);
                   const hasToken = Boolean(
-                    account &&
-                      (account.access_token_secret_id ||
-                        account.access_token.trim() !== ""),
+                    account && account.access_token_secret_id,
                   );
                   return (
                     <li key={point.id} className="py-3">
@@ -570,7 +566,7 @@ export default async function ComercioPage({
                               name="webhookSecret"
                               type="password"
                               autoComplete="off"
-                              placeholder={account?.webhook_secret_secret_id || account?.webhook_secret ? "•••••• (conservar)" : "Obligatoria en producción"}
+                              placeholder={account?.webhook_secret_secret_id ? "•••••• (conservar)" : "Obligatoria en producción"}
                               className={inputClass}
                             />
                           </Field>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { EventActions } from "@/components/agenda/event-actions";
+import { EventVideoPlayer } from "@/components/agenda/event-video-player";
 import { LocationMapButton } from "@/components/agenda/location-map";
 import { SocialLinks } from "@/components/agenda/social-links";
 import { Badge } from "@/components/ui/badge";
@@ -231,6 +232,65 @@ export default async function PublicAgendaEventPage({
         )}
 
         <SocialLinks links={event.social_links} />
+
+        {(event.video_url || event.kiosk_video_url) && (
+          <section>
+            <EventVideoPlayer
+              videoUrl={(event.video_url ?? event.kiosk_video_url) as string}
+              posterUrl={
+                event.images[0]
+                  ? `${process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""}/storage/v1/object/public/agenda/${event.images[0].storage_path}`
+                  : null
+              }
+              title={title}
+            />
+          </section>
+        )}
+
+        {((event.show_whatsapp && event.contact_whatsapp) ||
+          (event.show_phone && event.contact_phone) ||
+          (event.show_email && event.contact_email)) && (
+          <section>
+            <h2 className="text-sm font-semibold uppercase tracking-wide opacity-60">
+              {lang === "en" ? "Contact" : "Contacto"}
+            </h2>
+            {event.contact_name && <p className="mt-1 text-sm">{event.contact_name}</p>}
+            <div className="mt-2 flex flex-wrap gap-2">
+              {event.show_whatsapp && event.contact_whatsapp && (
+                <a
+                  href={`https://wa.me/${event.contact_whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(
+                    lang === "en"
+                      ? `Hi, I saw ${title} at ${hotel.name}`
+                      : `Hola, vi ${title} en ${hotel.name}`,
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex rounded-full bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
+                >
+                  WhatsApp
+                </a>
+              )}
+              {event.show_phone && event.contact_phone && (
+                <a
+                  href={`tel:${event.contact_phone.replace(/\s+/g, "")}`}
+                  className="inline-flex rounded-full border border-stone-300 bg-white px-4 py-2 text-sm font-medium transition-colors hover:bg-stone-100"
+                >
+                  {lang === "en" ? "Call" : "Llamar"}
+                </a>
+              )}
+              {event.show_email && event.contact_email && (
+                <a
+                  href={`mailto:${event.contact_email}?subject=${encodeURIComponent(
+                    lang === "en" ? `Inquiry about ${title}` : `Consulta por ${title}`,
+                  )}`}
+                  className="inline-flex rounded-full border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-100"
+                >
+                  Email
+                </a>
+              )}
+            </div>
+          </section>
+        )}
 
         <EventActions
           eventId={event.id}

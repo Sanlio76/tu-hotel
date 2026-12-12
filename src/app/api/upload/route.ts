@@ -44,19 +44,43 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Falta el archivo." }, { status: 400 });
     }
 
-    const validation = await validateImage(file);
-    if (!validation.ok) {
-      return NextResponse.json({ error: validation.error }, { status: 400 });
+    const kind = String(formData.get("kind") ?? "image");
+    let mime = "";
+    if (kind === "video") {
+      // Video de evento: solo bucket agenda, mp4/webm, máx. 20 MB.
+      if (bucket !== "agenda") {
+        return NextResponse.json({ error: "El video se sube al bucket de agenda." }, { status: 400 });
+      }
+      if (file.size > 20 * 1024 * 1024) {
+        return NextResponse.json({ error: "El video supera los 20 MB." }, { status: 400 });
+      }
+      const ext = file.name.toLowerCase().split(".").pop() ?? "";
+      if (!["mp4", "webm"].includes(ext) || !["video/mp4", "video/webm", ""].includes(file.type)) {
+        return NextResponse.json(
+          { error: "Solo se aceptan videos mp4 o webm." },
+          { status: 400 },
+        );
+      }
+      mime = ext === "webm" ? "video/webm" : "video/mp4";
+    } else {
+      const validation = await validateImage(file);
+      if (!validation.ok) {
+        return NextResponse.json({ error: validation.error }, { status: 400 });
+      }
+      mime = validation.mime;
     }
 
     const admin = createAdminClient();
     const safeName = safeUploadName(file.name);
     const folder = bucket === "agenda" ? agendaOrganizerId : hotelId;
-    const path = `${folder}/${Date.now()}-${safeName}`;
+    const subdir = kind === "video" ? "videos" : "";
+    const path = subdir
+      ? `${folder}/${subdir}/${Date.now()}-${safeName}`
+      : `${folder}/${Date.now()}-${safeName}`;
 
     const { error } = await admin.storage
       .from(bucket)
-      .upload(path, file, { upsert: false, contentType: validation.mime });
+      .upload(path, file, { upsert: false, contentType: mime });
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });

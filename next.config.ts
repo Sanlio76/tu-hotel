@@ -17,7 +17,9 @@ const securityHeaders = [
       "connect-src 'self' https: wss:",
       "worker-src 'self'",
       // Mapa dentro del sistema (agenda): embed de OpenStreetMap, sin API key.
-      "frame-src 'self' https://www.openstreetmap.org",
+      // Videos de eventos: YouTube/Vimeo embebidos y archivos del propio bucket.
+      "frame-src 'self' https://www.openstreetmap.org https://www.youtube-nocookie.com https://player.vimeo.com",
+      "media-src 'self' https://*.supabase.co",
       "manifest-src 'self'",
       "object-src 'none'",
       "base-uri 'self'",

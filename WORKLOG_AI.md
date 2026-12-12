@@ -5154,6 +5154,36 @@ menor precio efectivo. Verificado: DB (nueva `room_price_overrides`: manual/web 
 extra propio, permisos y negativos) + suite completa 235, despliegue `f359b458-…` y producción
 (badge y edición visibles en Habitación 101; override temporal revertido). D-163.
 
+---
+
+## 2026-12-11 — Paquete 14: correcciones de agenda + contactos y video (8.99)
+
+**Hecho comprobado (mig. 0095–0099, D-165):**
+
+- **CSP**: `frame-src` +youtube-nocookie/vimeo, `media-src 'self' https://*.supabase.co`;
+  `frame-ancestors 'none'` intacto. Verificado en producción (headers + video del bucket).
+- **Validación**: trigger central en `agenda_events` (ticket/redes solo http/https; video solo
+  YouTube/Vimeo/bucket mp4-webm; teléfono/WhatsApp/email con formato) + filtrado al renderizar.
+  Subida de video ≤20 MB mp4/webm al bucket `agenda`.
+- **Contactos**: columnas + RPC auditada `update_agenda_event_contacts`; bloque Contacto en el
+  detalle (wa.me con mensaje armado, tel:, mailto:) solo con `show_*`; QR por contacto en el
+  kiosco; formularios del editor y admin con «Mostrar al público» + aviso de spam; redes
+  +YouTube/Spotify y hasta 3 «otros enlaces» con etiqueta libre.
+- **Video**: `video_url` público (backfill del de kiosco) con reproductor diferido en el detalle;
+  el kiosco respeta `prefers-reduced-motion` (sin autoplay, solo póster).
+- **Seguridad**: tracking con límite 30/min por IP + dedup 10 min (id anónimo de sesión) +
+  ignore de bots (probado con 1000 llamadas: ≤1 vista); `pos_payment_accounts` sin columnas en
+  texto plano (migración a Vault 0096/0097); kiosco sin pedido de GPS (solo hotel+evento; el GPS
+  solo con botón explícito en el celular); geocodificación server-side al guardar (UA propio,
+  máx. 1/s, sin Nominatim en el navegador).
+- **Precio propio + seña (verificación)**: E2E nuevo `room-price-web` (reserva web sobre
+  habitación con override: total y seña 30% del precio propio, confirmación por seña y saldo en
+  Recepción coincidentes).
+- **Verificado**: typecheck/lint/build; DB completa en verde (nueva `agenda_contacts_video`);
+  E2E `agenda-track`, `pos-qr`, `room-price-web`, `comercio` y `audit` en verde; despliegue
+  `5c0effb9-…` y producción (CSP, video diferido del bucket, bloque Contacto con wa.me armado,
+  kiosco OK). El evento completo del seed quedó con contactos activos y video del bucket propio.
+
 **Cobro QR dinámico (pedido del responsable, pensando en teléfono/tablet)**: mig. 0092–0094.
 Cuenta MP **por punto** (`pos_payment_accounts`, Vault, `settings.manage`) con fallback a la del
 hotel; venta QR nace `pending_payment` (trigger en `pos_sales` + constraint de método ajustada),

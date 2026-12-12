@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { trackAgendaAction } from "@/lib/agenda/track-client";
+
 /**
  * Acciones del detalle público: agregar al calendario (.ics + Google) y
  * compartir (WhatsApp + Web Share API). Registra los contadores agregados
@@ -29,16 +31,7 @@ export function EventActions({
   const [copied, setCopied] = useState(false);
 
   async function track(kind: "calendar_adds" | "shares") {
-    try {
-      await fetch("/api/agenda/track", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ eventId, hotelSlug, kind }),
-        keepalive: true,
-      });
-    } catch {
-      // El contador nunca debe romper la acción.
-    }
+    await trackAgendaAction(eventId, hotelSlug, kind);
   }
 
   async function share() {

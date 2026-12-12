@@ -38,21 +38,25 @@ const ICONS: Record<string, { label: string; path: React.ReactNode }> = {
 
 /** Íconos de redes del evento (enlaces externos seguros). */
 export function SocialLinks({ links }: { links: Record<string, string> }) {
-  const entries = Object.entries(links).filter(([, url]) => /^https?:\/\//i.test(url));
+  const entries = Object.entries(links).filter(
+    ([key, url]) => !key.endsWith("_label") && /^https?:\/\//i.test(url),
+  );
   if (entries.length === 0) return null;
 
   return (
     <ul className="flex flex-wrap items-center gap-2">
       {entries.map(([key, url]) => {
-        const icon = ICONS[key] ?? ICONS.web;
+        const base = key.replace(/^other_\d+$/, "other");
+        const icon = ICONS[base] ?? ICONS.web;
+        const label = links[`${key}_label`] ?? icon.label;
         return (
           <li key={key}>
             <a
               href={url}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label={icon.label}
-              title={icon.label}
+              aria-label={label}
+              title={label}
               className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-stone-300 bg-white text-stone-700 transition-colors hover:text-stone-900"
             >
               <svg

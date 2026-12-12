@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -56,6 +57,14 @@ type EventDetail = {
   kiosk_logo_path: string | null;
   kiosk_video_url: string | null;
   kiosk_accent_color: string | null;
+  video_url: string | null;
+  contact_name: string | null;
+  contact_whatsapp: string | null;
+  contact_phone: string | null;
+  contact_email: string | null;
+  show_whatsapp: boolean;
+  show_phone: boolean;
+  show_email: boolean;
   status: string;
   rejection_reason: string | null;
   organizer: { name: string; kind: string } | { name: string; kind: string }[] | null;
@@ -85,7 +94,7 @@ export default async function AdminAgendaEventDetailPage({
   const { data } = await admin
     .from("agenda_events")
     .select(
-      "id, title, summary, description, category, venue_name, address, latitude, longitude, title_en, summary_en, description_en, city, is_free, price_text, ticket_url, social_links, kiosk_layout, kiosk_description_pos, kiosk_bg_path, kiosk_logo_path, kiosk_video_url, kiosk_accent_color, status, rejection_reason, organizer:agenda_organizers(name, kind)",
+      "id, title, summary, description, category, venue_name, address, latitude, longitude, title_en, summary_en, description_en, city, is_free, price_text, ticket_url, social_links, kiosk_layout, kiosk_description_pos, kiosk_bg_path, kiosk_logo_path, kiosk_video_url, kiosk_accent_color, video_url, contact_name, contact_whatsapp, contact_phone, contact_email, show_whatsapp, show_phone, show_email, status, rejection_reason, organizer:agenda_organizers(name, kind)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -302,6 +311,70 @@ export default async function AdminAgendaEventDetailPage({
           </Field>
           <Field label="WhatsApp">
             <input name="social_whatsapp" defaultValue={social.whatsapp ?? ""} className={inputClass} />
+          </Field>
+          <Field label="YouTube">
+            <input name="social_youtube" defaultValue={social.youtube ?? ""} className={inputClass} />
+          </Field>
+          <Field label="Spotify">
+            <input name="social_spotify" defaultValue={social.spotify ?? ""} className={inputClass} />
+          </Field>
+          {[1, 2, 3].map((n) => (
+            <Fragment key={n}>
+              <Field label={`Otro enlace ${n}: título`}>
+                <input
+                  name={`social_other_${n}_label`}
+                  defaultValue={social[`other_${n}_label`] ?? ""}
+                  className={inputClass}
+                />
+              </Field>
+              <Field label={`Otro enlace ${n}: URL`}>
+                <input
+                  name={`social_other_${n}`}
+                  defaultValue={social[`other_${n}`] ?? ""}
+                  className={inputClass}
+                />
+              </Field>
+            </Fragment>
+          ))}
+          <div className="sm:col-span-2">
+            <Field
+              label="Video del evento (detalle público)"
+              help="YouTube, Vimeo o archivo mp4/webm del bucket. Sin autoplay con sonido: se reproduce al tocar."
+            >
+              <input
+                name="videoUrl"
+                defaultValue={event.video_url ?? event.kiosk_video_url ?? ""}
+                className={inputClass}
+                placeholder="https://www.youtube.com/watch?v=…"
+              />
+            </Field>
+          </div>
+          <input type="hidden" name="initialAddress" value={event.address ?? ""} />
+          <input type="hidden" name="initialLatitude" value={event.latitude?.toString() ?? ""} />
+          <input type="hidden" name="initialLongitude" value={event.longitude?.toString() ?? ""} />
+          <Field label="Nombre de contacto">
+            <input name="contactName" defaultValue={event.contact_name ?? ""} className={inputClass} />
+          </Field>
+          <Field label="Email de contacto" help="Si se muestra, puede recibir spam.">
+            <input name="contactEmail" type="email" defaultValue={event.contact_email ?? ""} className={inputClass} />
+            <label className="mt-1 flex items-center gap-2 text-xs">
+              <input type="checkbox" name="showEmail" defaultChecked={event.show_email} className="h-4 w-4 accent-brand-800" />
+              Mostrar al público
+            </label>
+          </Field>
+          <Field label="WhatsApp de contacto (solo números)">
+            <input name="contactWhatsapp" inputMode="tel" defaultValue={event.contact_whatsapp ?? ""} className={inputClass} />
+            <label className="mt-1 flex items-center gap-2 text-xs">
+              <input type="checkbox" name="showWhatsapp" defaultChecked={event.show_whatsapp} className="h-4 w-4 accent-brand-800" />
+              Mostrar al público
+            </label>
+          </Field>
+          <Field label="Teléfono de contacto">
+            <input name="contactPhone" inputMode="tel" defaultValue={event.contact_phone ?? ""} className={inputClass} />
+            <label className="mt-1 flex items-center gap-2 text-xs">
+              <input type="checkbox" name="showPhone" defaultChecked={event.show_phone} className="h-4 w-4 accent-brand-800" />
+              Mostrar al público
+            </label>
           </Field>
           <Field label="Título (EN, opcional)">
             <input name="titleEn" defaultValue={event.title_en ?? ""} className={inputClass} />

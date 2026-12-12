@@ -33,6 +33,14 @@ export type AgendaEventPublic = {
   kiosk_logo_path: string | null;
   kiosk_video_url: string | null;
   kiosk_accent_color: string | null;
+  video_url: string | null;
+  contact_name: string | null;
+  contact_whatsapp: string | null;
+  contact_phone: string | null;
+  contact_email: string | null;
+  show_whatsapp: boolean;
+  show_phone: boolean;
+  show_email: boolean;
   occurrences: AgendaOccurrence[];
   images: Array<{ id: string; storage_path: string; alt_text: string; sort_order: number }>;
   /** Próxima ocurrencia no terminada (según la zona del hotel). */
@@ -69,7 +77,7 @@ export async function fetchCityAgenda(
   const { data } = await supabase
     .from("agenda_events")
     .select(
-      "id, title, summary, description, category, venue_name, address, latitude, longitude, is_free, price_text, ticket_url, social_links, title_en, summary_en, description_en, published_at, kiosk_layout, kiosk_description_pos, kiosk_bg_path, kiosk_logo_path, kiosk_video_url, kiosk_accent_color, occurrences:agenda_event_occurrences(id, starts_at, ends_at, note), images:agenda_event_images(id, storage_path, alt_text, sort_order)",
+      "id, title, summary, description, category, venue_name, address, latitude, longitude, is_free, price_text, ticket_url, social_links, title_en, summary_en, description_en, published_at, kiosk_layout, kiosk_description_pos, kiosk_bg_path, kiosk_logo_path, kiosk_video_url, kiosk_accent_color, video_url, contact_name, contact_whatsapp, contact_phone, contact_email, show_whatsapp, show_phone, show_email, occurrences:agenda_event_occurrences(id, starts_at, ends_at, note), images:agenda_event_images(id, storage_path, alt_text, sort_order)",
     )
     .eq("city", opts.city)
     .eq("status", "published")
@@ -110,6 +118,14 @@ export async function fetchCityAgenda(
         kiosk_logo_path: row.kiosk_logo_path ?? null,
         kiosk_video_url: row.kiosk_video_url ?? null,
         kiosk_accent_color: row.kiosk_accent_color ?? null,
+        video_url: row.video_url ?? null,
+        contact_name: row.contact_name ?? null,
+        contact_whatsapp: row.contact_whatsapp ?? null,
+        contact_phone: row.contact_phone ?? null,
+        contact_email: row.contact_email ?? null,
+        show_whatsapp: row.show_whatsapp ?? false,
+        show_phone: row.show_phone ?? false,
+        show_email: row.show_email ?? false,
         occurrences,
         images: [...(row.images ?? [])].sort((a, b) => a.sort_order - b.sort_order),
         nextOccurrence,

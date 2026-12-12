@@ -56,6 +56,14 @@ type EventDetail = {
   kiosk_logo_path: string | null;
   kiosk_video_url: string | null;
   kiosk_accent_color: string | null;
+  video_url: string | null;
+  contact_name: string | null;
+  contact_whatsapp: string | null;
+  contact_phone: string | null;
+  contact_email: string | null;
+  show_whatsapp: boolean;
+  show_phone: boolean;
+  show_email: boolean;
   organizer: { kind: string; name: string } | { kind: string; name: string }[] | null;
 };
 
@@ -77,7 +85,7 @@ export default async function EditEditorEventPage({
   const { data } = await supabase
     .from("agenda_events")
     .select(
-      "id, title, summary, description, category, venue_name, address, latitude, longitude, is_free, price_text, ticket_url, social_links, title_en, summary_en, description_en, status, rejection_reason, kiosk_layout, kiosk_description_pos, kiosk_bg_path, kiosk_logo_path, kiosk_video_url, kiosk_accent_color, organizer:agenda_organizers(kind, name)",
+      "id, title, summary, description, category, venue_name, address, latitude, longitude, is_free, price_text, ticket_url, social_links, title_en, summary_en, description_en, status, rejection_reason, kiosk_layout, kiosk_description_pos, kiosk_bg_path, kiosk_logo_path, kiosk_video_url, kiosk_accent_color, video_url, contact_name, contact_whatsapp, contact_phone, contact_email, show_whatsapp, show_phone, show_email, organizer:agenda_organizers(kind, name)",
     )
     .eq("id", id)
     .eq("organizer_id", organizerId)
@@ -169,6 +177,14 @@ export default async function EditEditorEventPage({
             priceText: event.price_text ?? "",
             ticketUrl: event.ticket_url ?? "",
             social: event.social_links ?? {},
+            videoUrl: event.video_url ?? event.kiosk_video_url ?? "",
+            contactName: event.contact_name ?? "",
+            contactWhatsapp: event.contact_whatsapp ?? "",
+            contactPhone: event.contact_phone ?? "",
+            contactEmail: event.contact_email ?? "",
+            showWhatsapp: event.show_whatsapp,
+            showPhone: event.show_phone,
+            showEmail: event.show_email,
             titleEn: event.title_en ?? "",
             summaryEn: event.summary_en ?? "",
             descriptionEn: event.description_en ?? "",

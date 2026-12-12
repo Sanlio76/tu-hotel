@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 type Coords = { lat: number; lng: number };
 
@@ -9,10 +9,11 @@ export type MapMarker = { lat: number; lng: number; label: string };
 /**
  * Botón que abre el mapa DENTRO del sistema (embed interactivo de
  * OpenStreetMap, sin salir a Google ni necesitar API key). Marca el evento,
- * el hotel (si tiene coordenadas) y, si el dispositivo lo permite, **tu
- * ubicación actual**. Adentro quedan las indicaciones de Google Maps desde
- * tu posición y el enlace externo, como respaldo. Sin coordenadas del
- * evento, se geocodifica el lugar+dirección con Nominatim.
+ * el hotel (si tiene coordenadas) y, solo si la persona lo pide con el botón
+ * «Marcar mi ubicación», su posición actual. Las coordenadas del evento se
+ * geocodifican una sola vez en el servidor al guardar (nunca desde acá).
+ * En el kiosco se pasa `allowGeolocation={false}`: sin GPS, solo hotel+evento.
+ * Adentro quedan las indicaciones de Google Maps y el enlace externo.
  */
 export function LocationMapButton({
   label = "Ver mapa",
@@ -22,6 +23,7 @@ export function LocationMapButton({
   longitude,
   hotel,
   variant = "outline",
+  allowGeolocation = true,
 }: {
   label?: string;
   venueName?: string | null;
@@ -31,19 +33,16 @@ export function LocationMapButton({
   /** Marcador del hotel (nombre + coordenadas) cuando se conocen. */
   hotel?: { name: string; latitude: number | null; longitude: number | null } | null;
   variant?: "primary" | "outline";
+  /** Pedir GPS solo tras un clic explícito; false en el kiosco. */
+  allowGeolocation?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const propCoords =
+  const eventCoords =
     latitude != null && longitude != null ? { lat: latitude, lng: longitude } : null;
-  const [fetchedCoords, setFetchedCoords] = useState<Coords | null>(null);
-  const [fetchFailed, setFetchFailed] = useState(false);
-  const eventCoords = propCoords ?? fetchedCoords;
 
   const [userCoords, setUserCoords] = useState<Coords | null>(null);
   const [geoDenied, setGeoDenied] = useState(false);
-  const geoRequestedRef = useRef(false);
-  const geoUnsupported =
-    typeof navigator !== "undefined" && !("geolocation" in navigator);
+  const [geoAsking, setGeoAsking] = useState(false);
 
   const hotelCoords =
     hotel && hotel.latitude != null && hotel.longitude != null
@@ -52,47 +51,24 @@ export function LocationMapButton({
 
   const query = [venueName, address].filter(Boolean).join(", ");
 
-  // Geocodificación del evento cuando faltan coordenadas (solo al abrir).
-  useEffect(() => {
-    if (!open || propCoords || fetchedCoords || !query) return;
-    let alive = true;
-    fetch(
-      `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(query)}`,
-      { headers: { accept: "application/json" } },
-    )
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
-      .then((hits: Array<{ lat: string; lon: string }>) => {
-        if (!alive) return;
-        const hit = hits?.[0];
-        if (hit) {
-          setFetchedCoords({ lat: Number(hit.lat), lng: Number(hit.lon) });
-        } else {
-          setFetchFailed(true);
-        }
-      })
-      .catch(() => {
-        if (alive) setFetchFailed(true);
-      });
-    return () => {
-      alive = false;
-    };
-    // Solo al abrir la primera vez que faltan coordenadas.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
-
-  // Tu ubicación actual (GPS del dispositivo) para marcarla también.
-  useEffect(() => {
-    if (!open || geoRequestedRef.current) return;
-    if (typeof navigator === "undefined" || !("geolocation" in navigator)) return;
-    geoRequestedRef.current = true;
+  function requestMyLocation() {
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+      setGeoDenied(true);
+      return;
+    }
+    setGeoAsking(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setUserCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setGeoAsking(false);
       },
-      () => setGeoDenied(true),
+      () => {
+        setGeoDenied(true);
+        setGeoAsking(false);
+      },
       { timeout: 8000, maximumAge: 60_000 },
     );
-  }, [open]);
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -169,15 +145,10 @@ export function LocationMapButton({
             </div>
 
             <div className="min-h-72 flex-1 bg-stone-100">
-              {!eventCoords && !fetchFailed && (
-                <p className="flex h-72 items-center justify-center text-sm text-stone-500">
-                  Buscando el lugar en el mapa…
-                </p>
-              )}
-              {!eventCoords && fetchFailed && (
+              {!eventCoords && !hotelCoords && (
                 <p className="flex h-72 items-center justify-center px-6 text-center text-sm text-stone-500">
-                  No pudimos ubicar el lugar automáticamente. Abrilo en Google
-                  Maps con el botón de abajo.
+                  Este evento todavía no tiene coordenadas cargadas. Abrilo en
+                  Google Maps con el botón de abajo.
                 </p>
               )}
               {embedSrc && (
@@ -198,10 +169,17 @@ export function LocationMapButton({
                   {m.label}
                 </span>
               ))}
-              {!userCoords && !geoDenied && !geoUnsupported && (
-                <span>Buscando tu ubicación…</span>
+              {allowGeolocation && !userCoords && !geoDenied && (
+                <button
+                  type="button"
+                  onClick={requestMyLocation}
+                  disabled={geoAsking}
+                  className="rounded-full border border-stone-300 px-3 py-1 font-medium transition-colors hover:bg-stone-100 disabled:opacity-50"
+                >
+                  {geoAsking ? "Buscando tu ubicación…" : "Marcar mi ubicación"}
+                </button>
               )}
-              {(geoDenied || geoUnsupported) && (
+              {geoDenied && (
                 <span>Tu ubicación: no disponible (permiso denegado).</span>
               )}
               <span className="text-stone-400">El mapa se puede mover y acercar.</span>

@@ -60,6 +60,12 @@ type DemoEvent = {
     bgPicsumId: number;
     logoPicsumId: number;
   };
+  contacts?: {
+    name: string;
+    whatsapp: string;
+    phone: string;
+    email: string;
+  };
 };
 
 const MUNICIPAL_EVENTS: DemoEvent[] = [
@@ -229,10 +235,16 @@ const PRIVATE_EVENTS: DemoEvent[] = [
       layout: "fondo_completo",
       descriptionPos: "overlay",
       accent: "#7C3AED",
-      videoUrl:
-        "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
+      // Se reemplaza al insertar por la URL pública del bucket (video de muestra subido).
+      videoUrl: "https://bucket/agenda/videos/flower.mp4",
       bgPicsumId: 1018,
       logoPicsumId: 237,
+    },
+    contacts: {
+      name: "Producción del Festival",
+      whatsapp: "5492215551234",
+      phone: "+54 221 555 1234",
+      email: "festival@example.com",
     },
     titleEn: "Laguna Festival: music, fair and flavors",
     summaryEn:
@@ -266,6 +278,24 @@ async function ensureOrganizer(
     .single();
   if (error || !data) throw new Error(error?.message ?? "organizer");
   return data.id as string;
+}
+
+/** Sube el video de muestra (MDN, CC0) al bucket agenda y devuelve su URL pública. */
+async function uploadSampleVideo(folder: string): Promise<string> {
+  const path = `${folder}/videos/flower.mp4`;
+  const { data: list } = await admin.storage.from("agenda").list(`${folder}/videos`);
+  if (!list?.some((f) => f.name === "flower.mp4")) {
+    const res = await fetch(
+      "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
+    );
+    if (!res.ok) throw new Error(`video muestra: ${res.status}`);
+    const blob = await res.arrayBuffer();
+    const { error } = await admin.storage
+      .from("agenda")
+      .upload(path, blob, { contentType: "video/mp4", upsert: false });
+    if (error && !error.message.toLowerCase().includes("already")) throw error;
+  }
+  return admin.storage.from("agenda").getPublicUrl(path).data.publicUrl;
 }
 
 async function uploadPhoto(picsumId: number, folder: string): Promise<string> {
@@ -334,6 +364,13 @@ async function main() {
           title_en: ev.titleEn ?? null,
           summary_en: ev.summaryEn ?? null,
           description_en: ev.descriptionEn ?? null,
+          contact_name: ev.contacts?.name ?? null,
+          contact_whatsapp: ev.contacts?.whatsapp ?? null,
+          contact_phone: ev.contacts?.phone ?? null,
+          contact_email: ev.contacts?.email ?? null,
+          show_whatsapp: Boolean(ev.contacts?.whatsapp),
+          show_phone: Boolean(ev.contacts?.phone),
+          show_email: Boolean(ev.contacts?.email),
           status: "published",
           published_at: new Date().toISOString(),
         })
@@ -365,13 +402,15 @@ async function main() {
       if (images.length > 0) await admin.from("agenda_event_images").insert(images);
 
       if (ev.kiosk) {
+        const videoUrl = await uploadSampleVideo(folder);
         await admin
           .from("agenda_events")
           .update({
             kiosk_layout: ev.kiosk.layout,
             kiosk_description_pos: ev.kiosk.descriptionPos,
             kiosk_accent_color: ev.kiosk.accent,
-            kiosk_video_url: ev.kiosk.videoUrl,
+            kiosk_video_url: videoUrl,
+            video_url: videoUrl,
             kiosk_bg_path: await uploadPhoto(ev.kiosk.bgPicsumId, folder),
             kiosk_logo_path: await uploadPhoto(ev.kiosk.logoPicsumId, folder),
           })

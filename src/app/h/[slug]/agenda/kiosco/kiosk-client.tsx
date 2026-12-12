@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 
+import { trackAgendaAction } from "@/lib/agenda/track-client";
 import { KioskSlide } from "@/components/agenda/kiosk-slide";
 import { LocationMapButton } from "@/components/agenda/location-map";
 
@@ -22,6 +23,9 @@ export type KioskEvent = {
   kioskLayout: string;
   kioskDescriptionPos: string;
   kioskAccentColor: string | null;
+  contactWhatsapp: string | null;
+  contactPhone: string | null;
+  contactEmail: string | null;
   isFree: boolean;
   priceText: string | null;
   ticketUrl: string | null;
@@ -128,20 +132,37 @@ export function KioskClient({
 
   const current = events[index] ?? events[0];
 
+  // Contactos activos del evento: en el kiosco no se abren, se muestran en QR.
+  const contactLinks: Array<{ label: string; url: string }> = current
+    ? [
+        current.contactWhatsapp
+          ? {
+              label: "WhatsApp",
+              url: `https://wa.me/${current.contactWhatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(
+                `Hola, vi ${current.title} en ${hotel?.name ?? "tuhotel"}`,
+              )}`,
+            }
+          : null,
+        current.contactPhone
+          ? {
+              label: "Llamar",
+              url: `tel:${current.contactPhone.replace(/\s+/g, "")}`,
+            }
+          : null,
+        current.contactEmail
+          ? {
+              label: "Email",
+              url: `mailto:${current.contactEmail}?subject=${encodeURIComponent(`Consulta por ${current.title}`)}`,
+            }
+          : null,
+      ].filter((x): x is { label: string; url: string } => x !== null)
+    : [];
+
   // Vista en kiosco: se cuenta una vez por evento y sesión.
   useEffect(() => {
     if (!current || countedRef.current.has(current.id)) return;
     countedRef.current.add(current.id);
-    fetch("/api/agenda/track", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        eventId: current.id,
-        hotelSlug,
-        kind: "kiosk_views",
-      }),
-      keepalive: true,
-    }).catch(() => {});
+    void trackAgendaAction(current.id, hotelSlug, "kiosk_views");
   }, [current, hotelSlug]);
 
   if (!current) {
@@ -195,8 +216,29 @@ export function KioskClient({
                 latitude={current.latitude}
                 longitude={current.longitude}
                 hotel={hotel ?? null}
+                allowGeolocation={false}
               />
             </span>
+          {contactLinks.map(({ label, url }) => (
+            <span
+              key={label}
+              role="button"
+              tabIndex={0}
+              onClick={(e) => {
+                e.stopPropagation();
+                setQrFor(url);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.stopPropagation();
+                  setQrFor(url);
+                }
+              }}
+              className="inline-flex rounded-full border border-white/40 px-5 py-2.5 text-base font-medium text-white transition-colors hover:bg-white/10"
+            >
+              {label}
+            </span>
+          ))}
           {current.ticketUrl && (
             <span
               role="button"

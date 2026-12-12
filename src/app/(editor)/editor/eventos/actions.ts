@@ -26,11 +26,77 @@ function optionalNumber(formData: FormData, name: string): number | null {
 
 function socialLinks(formData: FormData): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const key of ["instagram", "facebook", "tiktok", "web", "whatsapp"]) {
+  for (const key of [
+    "instagram",
+    "facebook",
+    "tiktok",
+    "youtube",
+    "spotify",
+    "web",
+    "whatsapp",
+  ]) {
     const value = text(formData, `social_${key}`);
     if (value) out[key] = value;
   }
+  for (const n of [1, 2, 3]) {
+    const url = text(formData, `social_other_${n}`);
+    if (!url) continue;
+    out[`other_${n}`] = url;
+    const label = text(formData, `social_other_${n}_label`);
+    if (label) out[`other_${n}_label`] = label;
+  }
   return out;
+}
+
+/** Contactos + video público + geocodificación al guardar (errores no bloquean el guardado principal salvo validación de la base). */
+async function applyContactsVideoGeocode(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  eventId: string,
+  formData: FormData,
+  venueName: string,
+): Promise<string | null> {
+  const { error: contactsError } = await supabase.rpc(
+    "update_agenda_event_contacts",
+    {
+      p_event_id: eventId,
+      p_contact_name: text(formData, "contactName") || null,
+      p_contact_whatsapp: text(formData, "contactWhatsapp") || null,
+      p_contact_phone: text(formData, "contactPhone") || null,
+      p_contact_email: text(formData, "contactEmail") || null,
+      p_show_whatsapp: formData.get("showWhatsapp") === "on",
+      p_show_phone: formData.get("showPhone") === "on",
+      p_show_email: formData.get("showEmail") === "on",
+    },
+  );
+  if (contactsError) return contactsError.message;
+
+  const { error: videoError } = await supabase.rpc("set_agenda_event_video", {
+    p_event_id: eventId,
+    p_video_url: text(formData, "videoUrl") || null,
+  });
+  if (videoError) return videoError.message;
+
+  // Geocodificar una sola vez en el servidor cuando cambia la dirección o
+  // todavía no hay coordenadas. Falla silenciosa: queda para el próximo guardado.
+  const addressNow = text(formData, "address");
+  const initialAddress = text(formData, "initialAddress");
+  const hasCoords =
+    text(formData, "initialLatitude") !== "" &&
+    text(formData, "initialLongitude") !== "";
+  if (addressNow && (!hasCoords || addressNow !== initialAddress)) {
+    const { geocodeAddress } = await import("@/lib/geocode");
+    const coords = await geocodeAddress(
+      [venueName, addressNow].filter(Boolean).join(", "),
+    );
+    if (coords) {
+      await supabase.rpc("set_agenda_event_coords", {
+        p_event_id: eventId,
+        p_latitude: coords.lat,
+        p_longitude: coords.lng,
+      });
+    }
+  }
+  return null;
 }
 
 function coreParams(formData: FormData) {
@@ -93,6 +159,14 @@ export async function createEditorEvent(formData: FormData) {
     if (occError) backTo(id, occError.message);
   }
 
+  const extraError = await applyContactsVideoGeocode(
+    supabase,
+    id,
+    formData,
+    text(formData, "venueName"),
+  );
+  if (extraError) backTo(id, extraError);
+
   revalidatePath("/editor/eventos");
   redirect(`/editor/eventos/${id}?ok=${encodeURIComponent("Evento creado en borrador")}`);
 }
@@ -117,6 +191,14 @@ export async function updateEditorEvent(formData: FormData) {
       p_social_links: socialLinks(formData),
     });
     if (linksError) backTo(eventId, linksError.message);
+
+    const extraError = await applyContactsVideoGeocode(
+      supabase,
+      eventId,
+      formData,
+      text(formData, "venueName"),
+    );
+    if (extraError) backTo(eventId, extraError);
   } catch (error) {
     if (isAppError(error)) backTo(eventId, error.message);
     throw error;

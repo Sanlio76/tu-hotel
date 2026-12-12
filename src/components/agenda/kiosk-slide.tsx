@@ -1,3 +1,7 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+
 export type KioskSlideData = {
   title: string;
   imageUrl: string | null;
@@ -22,7 +26,32 @@ function youtubeId(url: string): string | null {
   return match?.[1] ?? null;
 }
 
+function vimeoId(url: string): string | null {
+  const match = url.match(/vimeo\.com\/(?:video\/)?(\d{6,})/);
+  return match?.[1] ?? null;
+}
+
+function subscribeReducedMotion(onChange: () => void): () => void {
+  const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+}
+
+function usePrefersReducedMotion(): boolean {
+  return useSyncExternalStore(
+    subscribeReducedMotion,
+    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    () => false,
+  );
+}
+
 function VideoEmbed({ url, poster }: { url: string; poster: string | null }) {
+  const reduced = usePrefersReducedMotion();
+  if (reduced && poster) {
+    // Sin movimiento: solo el póster, sin autoplay de video.
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={poster} alt="" className="absolute inset-0 h-full w-full object-cover" />;
+  }
   const yt = youtubeId(url);
   if (yt) {
     return (
@@ -34,11 +63,23 @@ function VideoEmbed({ url, poster }: { url: string; poster: string | null }) {
       />
     );
   }
+  const vm = vimeoId(url);
+  if (vm) {
+    return (
+      <iframe
+        title="Video del evento"
+        src={`https://player.vimeo.com/video/${vm}?autoplay=1&muted=1&loop=1&background=1`}
+        className="absolute inset-0 h-full w-full"
+        allow="autoplay; encrypted-media; picture-in-picture"
+      />
+    );
+  }
+  // Archivo propio (mp4/webm del bucket): el resto ya lo filtró la base/render.
   return (
     <video
       src={url}
       poster={poster ?? undefined}
-      autoPlay
+      autoPlay={!reduced}
       muted
       loop
       playsInline

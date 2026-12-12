@@ -7,6 +7,8 @@ import { DEMO, login } from "./helpers";
 
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
+const PASSWORD = DEMO.owner.password;
+
 function serviceClient() {
   return createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -21,7 +23,7 @@ test.describe("comercio: QR dinámico de Mercado Pago", () => {
     baseURL,
   }) => {
     test.setTimeout(240_000);
-    test.skip(!DEMO.owner.password, "falta E2E_HOTEL_ADMIN_PASSWORD");
+    test.skip(!PASSWORD, "falta E2E_HOTEL_ADMIN_PASSWORD");
 
     const admin = serviceClient();
     const { data: hotel } = await admin
@@ -56,16 +58,27 @@ test.describe("comercio: QR dinámico de Mercado Pago", () => {
       price_cents: 1500,
       active: true,
     });
-    // Cuenta MP propia del punto con columnas legacy (secreto legible para el webhook).
-    await admin.from("pos_payment_accounts").insert({
-      point_id: point!.id,
-      hotel_id: hotelId,
-      provider: "mercadopago",
-      access_token: "TEST-E2E-QR-TOKEN",
-      webhook_secret: "e2e-qr-webhook-secret",
-      sandbox: true,
-      enabled: true,
+    // Cuenta MP propia del punto vía RPC (secretos a Vault), como platform admin.
+    const platformClient = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      { auth: { persistSession: false } },
+    );
+    await platformClient.auth.signInWithPassword({
+      email: process.env.E2E_PLATFORM_ADMIN_EMAIL ?? "e2e-platform@lagiraldilla.local",
+      password: PASSWORD,
     });
+    const { error: accountError } = await platformClient.rpc(
+      "set_pos_payment_account",
+      {
+        p_point_id: point!.id,
+        p_access_token: "TEST-E2E-QR-TOKEN",
+        p_webhook_secret: "e2e-qr-webhook-secret",
+        p_sandbox: true,
+        p_enabled: true,
+      },
+    );
+    expect(accountError?.message ?? null).toBeNull();
 
     // Venta pendiente sembrada para el webhook.
     const { data: maxRows } = await admin

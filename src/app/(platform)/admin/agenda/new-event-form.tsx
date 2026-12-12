@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { AgendaFileUpload } from "@/components/agenda/agenda-file-upload";
 import { EventPreviewCard } from "@/components/agenda/event-preview-card";
 import { LocationMapButton } from "@/components/agenda/location-map";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ export function NewEventForm({
   const [address, setAddress] = useState("");
   const [isFree, setIsFree] = useState(false);
   const [priceText, setPriceText] = useState("");
+  const [videoUrl, setVideoUrl] = useState("");
   const [occurrences, setOccurrences] = useState<OccurrenceRow[]>([
     { starts: "", ends: "", note: "" },
   ]);
@@ -151,11 +153,85 @@ export function NewEventForm({
             <Field label="TikTok">
               <input name="social_tiktok" className={inputClass} placeholder="https://…" />
             </Field>
+            <Field label="YouTube">
+              <input name="social_youtube" className={inputClass} placeholder="https://…" />
+            </Field>
+            <Field label="Spotify">
+              <input name="social_spotify" className={inputClass} placeholder="https://…" />
+            </Field>
             <Field label="Web">
               <input name="social_web" className={inputClass} placeholder="https://…" />
             </Field>
             <Field label="WhatsApp">
               <input name="social_whatsapp" className={inputClass} placeholder="https://wa.me/…" />
+            </Field>
+          </div>
+          {[1, 2, 3].map((n) => (
+            <div key={n} className="grid gap-3 sm:grid-cols-[180px_1fr]">
+              <Field label={`Otro enlace ${n}: título`}>
+                <input name={`social_other_${n}_label`} className={inputClass} placeholder="Ej.: Prensa" />
+              </Field>
+              <Field label={`Otro enlace ${n}: URL`}>
+                <input name={`social_other_${n}`} className={inputClass} placeholder="https://…" />
+              </Field>
+            </div>
+          ))}
+        </fieldset>
+
+        <fieldset className="space-y-3 rounded-xl border border-stone-200 bg-white p-4">
+          <legend className="px-1 text-sm font-medium text-stone-900">Video del evento</legend>
+          <p className="text-xs text-stone-500">
+            Se muestra en el detalle con un botón de reproducción. Acepta
+            YouTube, Vimeo o un archivo mp4/webm de hasta 20 MB subido acá.
+          </p>
+          <Field label="Link de YouTube / Vimeo">
+            <input
+              name="videoUrl"
+              value={videoUrl}
+              onChange={(e) => setVideoUrl(e.target.value)}
+              className={inputClass}
+              placeholder="https://www.youtube.com/watch?v=…"
+            />
+          </Field>
+          <AgendaFileUpload
+            fieldName="videoPathIgnored"
+            label="…o subir un archivo de video (mp4/webm, máx. 20 MB)"
+            accept="video/mp4,video/webm"
+            kind="video"
+            onChange={(_path, url) => setVideoUrl(url)}
+          />
+        </fieldset>
+
+        <fieldset className="space-y-3 rounded-xl border border-stone-200 bg-white p-4">
+          <legend className="px-1 text-sm font-medium text-stone-900">Contacto del evento</legend>
+          <p className="text-xs text-stone-500">
+            Solo se muestra al público lo que tildás. Ojo: un email visible
+            puede recibir spam.
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Nombre de contacto">
+              <input name="contactName" className={inputClass} />
+            </Field>
+            <Field label="Email">
+              <input name="contactEmail" type="email" className={inputClass} placeholder="eventos@example.com" />
+              <label className="mt-1 flex items-center gap-2 text-xs">
+                <input type="checkbox" name="showEmail" className="h-4 w-4 accent-brand-800" />
+                Mostrar al público
+              </label>
+            </Field>
+            <Field label="WhatsApp (solo números)">
+              <input name="contactWhatsapp" inputMode="tel" className={inputClass} placeholder="2215551234" />
+              <label className="mt-1 flex items-center gap-2 text-xs">
+                <input type="checkbox" name="showWhatsapp" className="h-4 w-4 accent-brand-800" />
+                Mostrar al público
+              </label>
+            </Field>
+            <Field label="Teléfono">
+              <input name="contactPhone" inputMode="tel" className={inputClass} />
+              <label className="mt-1 flex items-center gap-2 text-xs">
+                <input type="checkbox" name="showPhone" className="h-4 w-4 accent-brand-800" />
+                Mostrar al público
+              </label>
             </Field>
           </div>
         </fieldset>

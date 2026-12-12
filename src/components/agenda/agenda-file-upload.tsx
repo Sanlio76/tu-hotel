@@ -13,12 +13,16 @@ export function AgendaFileUpload({
   defaultPath,
   defaultUrl,
   onChange,
+  accept = "image/png,image/jpeg,image/webp,image/gif",
+  kind,
 }: {
   fieldName: string;
   label: string;
   defaultPath?: string | null;
   defaultUrl?: string | null;
   onChange?: (path: string, url: string) => void;
+  accept?: string;
+  kind?: "video";
 }) {
   const [path, setPath] = useState(defaultPath ?? "");
   const [url, setUrl] = useState(defaultUrl ?? "");
@@ -32,6 +36,7 @@ export function AgendaFileUpload({
     try {
       const fd = new FormData();
       fd.set("bucket", "agenda");
+      if (kind) fd.set("kind", kind);
       fd.set("file", file);
       const res = await fetch("/api/upload", { method: "POST", body: fd });
       const data = (await res.json()) as { url?: string; path?: string; error?: string };
@@ -57,7 +62,7 @@ export function AgendaFileUpload({
         <input
           ref={fileRef}
           type="file"
-          accept="image/png,image/jpeg,image/webp,image/gif"
+          accept={accept}
           disabled={busy}
           onChange={(e) => {
             const file = e.target.files?.[0];
