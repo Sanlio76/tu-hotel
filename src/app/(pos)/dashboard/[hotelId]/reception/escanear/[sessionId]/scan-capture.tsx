@@ -21,6 +21,7 @@ export function ScanCapture({ sessionId }: { sessionId: string }) {
   const streamRef = useRef<MediaStream | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [state, setState] = useState<ScanState>({ kind: "idle" });
+  const [manualCode, setManualCode] = useState("");
 
   const stopCamera = useCallback(() => {
     if (intervalRef.current) {
@@ -33,6 +34,15 @@ export function ScanCapture({ sessionId }: { sessionId: string }) {
   }, []);
 
   useEffect(() => stopCamera, [stopCamera]);
+
+  /** Respaldo sin cámara: el código de reserva escrito a mano (H22). */
+  async function submitManual(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const code = manualCode.trim().toUpperCase();
+    if (!code) return;
+    stopCamera();
+    await submit(code);
+  }
 
   async function submit(raw: string) {
     setState({ kind: "submitting" });
@@ -76,7 +86,7 @@ export function ScanCapture({ sessionId }: { sessionId: string }) {
       setState({
         kind: "error",
         message:
-          "No se pudo abrir la cámara. Revisá el permiso del navegador o escribí el código en la PC.",
+          "No se pudo abrir la cámara. Revisá el permiso del navegador o escribí el código abajo.",
       });
     }
   }
@@ -121,6 +131,34 @@ export function ScanCapture({ sessionId }: { sessionId: string }) {
               ? "Enviando a la computadora…"
               : "Usar cámara para escanear"}
         </button>
+      )}
+      {state.kind !== "done" && (
+        <form
+          onSubmit={(e) => void submitManual(e)}
+          className="space-y-2 rounded-2xl border border-stone-200 bg-white p-4"
+          aria-label="Ingresar el código a mano"
+        >
+          <label htmlFor="manual-booking-code" className="block text-sm font-medium text-stone-800">
+            ¿No anda la cámara? Escribí el código de la reserva
+          </label>
+          <input
+            id="manual-booking-code"
+            value={manualCode}
+            onChange={(e) => setManualCode(e.target.value)}
+            placeholder="Ej.: RG-000334"
+            autoComplete="off"
+            autoCapitalize="characters"
+            inputMode="text"
+            className="min-h-12 w-full rounded-xl border border-stone-300 px-3 text-base uppercase outline-none focus:border-stone-900"
+          />
+          <button
+            type="submit"
+            disabled={!manualCode.trim() || state.kind === "submitting"}
+            className="min-h-12 w-full rounded-xl border border-stone-300 bg-white px-4 text-base font-semibold text-stone-800 disabled:opacity-50"
+          >
+            Enviar código a la computadora
+          </button>
+        </form>
       )}
       <p className="text-center text-xs text-stone-500">
         Solo se usa la cámara para leer el QR. No se abre el panel completo en
