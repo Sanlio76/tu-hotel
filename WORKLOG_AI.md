@@ -5830,3 +5830,10 @@ corrida completa: **47 OK / 1 omitida**.
 **Hecho comprobado:** `docs/INFORME_NOCTURNO_12-12.md` con lo hecho (B1, B5, B6, B7, H3, H16 y H22 mergeados en los PRs #20 a #26; C2, H13 parte 1 y H24 ya estaban en `master`), la migración nueva 0102 sin aplicar en remoto, el estado de las pruebas, los hechos operativos (cambio de rama externo a las 07:22 y escritura externa en el borrador del demo), los supuestos y las preguntas abiertas. No se publicó ni se aplicó ninguna migración remota.
 
 **Verificación:** typecheck, lint y `npm test` (328 + 253) OK. Solo documentación: no se repitió la E2E; la última corrida completa (rama de H22, mismo código) dio 48 OK / 1 omitida.
+
+## 2026-12-12 — Migración 0102 aplicada en la base remota (8.125)
+
+**Decisión del responsable:** «Sí, aplicala» (12/12/2026), a la pregunta de aplicar la 0102 en la base de Supabase que comparten staging y producción.
+
+**Hecho comprobado:** desde `master` (`45caf73`), `npm run db:migrate` aplicó solo `0102_create_booking_messages.sql`. Al revisar las definiciones en la base, `create_booking` usa `v_room.code` y dice «ya está reservada»; `set_room_prices` dice «Habitación no encontrada»; ninguna tiene acentos rotos. No se publicó la aplicación: el sitio en línea sigue en su versión anterior, pero solo cambian los textos de error de esas funciones, con la misma firma.
+
