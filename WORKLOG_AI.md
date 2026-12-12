@@ -5252,6 +5252,50 @@ build, DB (RPC: menor queda publicado, video en privado publicado vuelve a revis
 denegado), despliegue `53334b5d-…` y producción (slide del Festival con video y logo en el
 kiosco; tarjeta de diseño con preview en el admin). D-160.
 
+---
+
+## 2026-12-11 — Paquete 16: calendario mensual y mover reservas arrastrando (8.100)
+
+**Hecho comprobado (mig. 0101; D-167):**
+
+- **Vista mensual por defecto**: al abrir el calendario sin parámetros se ve el mes completo
+  (día 1 a último día, 28–31 columnas compactas ≥32 px, scroll horizontal suave, grilla a todo
+  el ancho). Título tipo «Diciembre 2026» con Mes anterior/Hoy/Mes siguiente; modo «Mes» junto a
+  7/14/30 días. Encabezado de dos líneas (inicial del día + número), hoy resaltado, fin de semana
+  sombreado, separación visible entre semanas, columna de habitación sticky con código y
+  categoría, encabezado fijo y fila «Ocupadas» al pie con la cantidad por día. Pestañas
+  renombradas a «Todas las habitaciones» y «Una habitación» (volver a la grilla regresa al modo
+  Mes del mes visible). Los filtros automáticos preservan `days=month`.
+- **Detalle rápido**: clic en una barra abre un panel lateral sin navegar (huésped, fechas,
+  habitación/categoría, estado, total, seña esperada si aplica, pagado y saldo) con acciones
+  según permisos (abrir reserva, check-in, cancelar) y, con `bookings.update`, el formulario
+  «Cambiar fechas / habitación» (ruta celular).
+- **Arrastrar para mover/modificar**: arrastrar la barra mueve fecha y habitación; los bordes
+  (10 px) cambian entrada/salida. Durante el arrastre las celdas destino se pintan verdes si
+  cabe y rojas si choca (contra reservas y bloqueos); soltar en inválido no hace nada y
+  `pointercancel` aborta sin confirmar. Al soltar válido, confirmación con resumen
+  (fechas, habitación, noches, total antes→después y diferencia); si el precio cambia y hay
+  pagos, confirmación explícita adicional sin tocar lo ya pagado. Toast «Reserva movida» con
+  Deshacer por 10 s. Táctil: presión sostenida (350 ms) para arrastrar; las barras son
+  `select-none` y cancelan el arrastre nativo de texto (bug detectado en el E2E: un primer
+  arrastre dejaba texto seleccionado y el segundo disparaba `dragstart`/`pointercancel`).
+- **Movimiento en la base**: RPC auditada `move_booking_room` (mig. 0101, `bookings.update`)
+  reutilizando `validate_booking_rules` y las reglas de precio vigentes con el precio efectivo
+  por habitación (web: persona extra; panel: base × noches), guarda de cambio de precio con
+  pagos, recálculo del encabezado (fechas mín/máx y total por suma de líneas; seña web solo si
+  sigue pendiente y sin pagos) y auditoría antes/después. La validación final es la base
+  (reglas + restricción de no superposición); si falla, mensaje claro y la barra vuelve
+  (refresco). Ruta `POST /api/bookings/move`.
+- **Verificado**: typecheck + lint + build; unitarias **237**; DB `move_booking` 5/5
+  (superposición `23P01`, precio con pagos sin confirmación `23514`, permiso denegado `42501`,
+  auditoría antes/después, precio por noches y precio propio de habitación); E2E
+  `calendar-move` 2/2 (mover a otra habitación con confirmación extra por pago y diferencia,
+  soltar en ocupada sin efecto, deshacer restaura; mes por defecto con columnas del mes,
+  navegación Mes anterior/siguiente, pestañas renombradas y fila «Ocupadas») y regresión
+  `calendar` en verde. Despliegue `1c59a914-…` y producción verificada (mes por defecto
+  «Diciembre 2026» con 31 columnas, pestañas «Todas las habitaciones»/«Una habitación»,
+  «Ocupadas» y navegación a «Enero 2027» con `days=month`). Cierra E.95.
+
 
 
 

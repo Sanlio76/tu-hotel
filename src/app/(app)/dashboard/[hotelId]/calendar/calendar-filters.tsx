@@ -18,7 +18,7 @@ export function CalendarFilters({
 }: {
   hotelId: string;
   start: string;
-  days: number;
+  days: number | "month";
   categories: Array<{ id: string; name: string }>;
   initialCategory: string;
   initialRoomq: string;

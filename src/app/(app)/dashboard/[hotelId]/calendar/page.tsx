@@ -9,6 +9,11 @@ import { Tabs } from "@/components/ui/tabs";
 import { SearchSelect } from "@/components/ui/search-select";
 
 import { createBlock, deleteBlock } from "./actions";
+import {
+  BookingInteractionProvider,
+  DraggableSegment,
+  type DragLine,
+} from "./booking-drag";
 import { CalendarFilters } from "./calendar-filters";
 import { CalendarDragProvider, FreeCellLink } from "./free-cell";
 import { CalendarHover } from "./hover-wrap";
@@ -18,6 +23,11 @@ const MONTHS = [
   "enero", "febrero", "marzo", "abril", "mayo", "junio",
   "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
 ];
+
+function monthTitle(d: Date): string {
+  const name = MONTHS[d.getMonth()];
+  return `${name.charAt(0).toUpperCase()}${name.slice(1)} ${d.getFullYear()}`;
+}
 const RANGES = [7, 14, 30] as const;
 
 function toISO(d: Date): string {
@@ -81,7 +91,15 @@ type RoomRow = {
   status: string;
   sort_order: number;
   category_id: string | null;
-  room_categories: { id: string; name: string; sort_order: number } | null;
+  base_price_cents: number | null;
+  extra_guest_cents: number | null;
+  room_categories: {
+    id: string;
+    name: string;
+    sort_order: number;
+    base_price_cents: number;
+    extra_guest_cents: number;
+  } | null;
 };
 
 type BlockRow = {
@@ -94,6 +112,7 @@ type BlockRow = {
 
 /** Reserva normalizada para pintar (con datos solo si hay bookings.view). */
 type CalBooking = {
+  lineId: string | null;
   roomId: string;
   checkIn: string;
   checkOut: string;
@@ -160,11 +179,22 @@ export default async function CalendarPage({
   const today = parseISO(todayIso);
   const roomView = view === "room";
 
-  const rangeDays = (RANGES as readonly number[]).includes(Number(days))
-    ? Number(days)
-    : 14;
-  const startDate =
-    start && isISODate(start) ? parseISO(start) : today;
+  // Modo "Mes": del día 1 al último del mes; es el predeterminado al abrir.
+  const isMonthMode = !roomView && (days === "month" || (!days && !start));
+  const monthBaseDate = (() => {
+    const base = start && isISODate(start) ? parseISO(start) : today;
+    return new Date(base.getFullYear(), base.getMonth(), 1);
+  })();
+  const rangeDays = isMonthMode
+    ? new Date(monthBaseDate.getFullYear(), monthBaseDate.getMonth() + 1, 0).getDate()
+    : (RANGES as readonly number[]).includes(Number(days))
+      ? Number(days)
+      : 14;
+  const startDate = isMonthMode
+    ? monthBaseDate
+    : start && isISODate(start)
+      ? parseISO(start)
+      : today;
   const generalEnd = addDays(startDate, rangeDays);
 
   const currentMonth = monthStart(month, today);
@@ -178,7 +208,7 @@ export default async function CalendarPage({
   const { data: roomsData } = await supabase
     .from("rooms")
     .select(
-      "id, code, status, sort_order, category_id, room_categories(id, name, sort_order)",
+      "id, code, status, sort_order, category_id, base_price_cents, extra_guest_cents, room_categories(id, name, sort_order, base_price_cents, extra_guest_cents)",
     )
     .eq("hotel_id", hotelId)
     .eq("status", "active")
@@ -227,11 +257,23 @@ export default async function CalendarPage({
   // Reservas: con bookings.view van con código/huésped; sin ese permiso, solo
   // ocupación (room_occupancy no expone datos del huésped).
   let bookings: CalBooking[] = [];
+  let dragExtras = new Map<
+    string,
+    {
+      origin: string;
+      adults: number;
+      totalCents: number;
+      depositCents: number | null;
+      paymentsCents: number;
+      chargesCents: number;
+      linePriceCents: number;
+    }
+  >();
   if (canViewBookings) {
     const { data } = await supabase
       .from("booking_rooms")
       .select(
-        "room_id, check_in, check_out, status, bookings(id, code, status, guests(full_name))",
+        "id, room_id, check_in, check_out, status, price_cents, bookings(id, code, status, origin, adults, total_cents, deposit_cents, guests(full_name), payments(amount_cents), booking_charges(amount_cents, voided_at))",
       )
       .eq("hotel_id", hotelId)
       .in("status", ["pending", "confirmed"])
@@ -240,20 +282,29 @@ export default async function CalendarPage({
       .order("check_in", { ascending: true });
 
     type BookingLine = {
+      id: string;
       room_id: string;
       check_in: string;
       check_out: string;
       status: string;
+      price_cents: number;
       bookings: {
         id: string;
         code: string;
         status: string;
+        origin: string;
+        adults: number;
+        total_cents: number;
+        deposit_cents: number | null;
         guests: { full_name: string } | null;
+        payments: Array<{ amount_cents: number }> | null;
+        booking_charges: Array<{ amount_cents: number; voided_at: string | null }> | null;
       } | null;
     };
     bookings = ((data ?? []) as unknown as BookingLine[])
       .filter((line) => line.bookings)
       .map((line) => ({
+        lineId: line.id,
         roomId: line.room_id,
         checkIn: line.check_in,
         checkOut: line.check_out,
@@ -262,6 +313,27 @@ export default async function CalendarPage({
         guestName: line.bookings!.guests?.full_name ?? null,
         bookingId: line.bookings!.id,
       }));
+    dragExtras = new Map(
+      ((data ?? []) as unknown as BookingLine[])
+        .filter((line) => line.bookings)
+        .map((line) => [
+          line.id,
+          {
+            origin: line.bookings!.origin,
+            adults: line.bookings!.adults,
+            totalCents: line.bookings!.total_cents,
+            depositCents: line.bookings!.deposit_cents,
+            paymentsCents: (line.bookings!.payments ?? []).reduce(
+              (acc, p) => acc + p.amount_cents,
+              0,
+            ),
+            chargesCents: (line.bookings!.booking_charges ?? [])
+              .filter((c) => !c.voided_at)
+              .reduce((acc, c) => acc + c.amount_cents, 0),
+            linePriceCents: line.price_cents,
+          },
+        ]),
+    );
   } else {
     const { data } = await supabase.rpc("room_occupancy", {
       p_hotel_id: hotelId,
@@ -275,6 +347,7 @@ export default async function CalendarPage({
       status: string;
     };
     bookings = ((data ?? []) as Occupancy[]).map((row) => ({
+      lineId: null,
       roomId: row.room_id,
       checkIn: row.check_in,
       checkOut: row.check_out,
@@ -288,6 +361,43 @@ export default async function CalendarPage({
   const dayStrings = Array.from({ length: rangeDays }, (_, i) =>
     toISO(addDays(startDate, i)),
   );
+
+  const canUpdateBooking = can(hotel.permissions, "bookings", "update");
+  const canCancelBooking = can(hotel.permissions, "bookings", "cancel");
+  const canOperateReception = can(hotel.permissions, "reception", "operate");
+  const dragLines: DragLine[] = bookings.flatMap((b) => {
+    if (!b.lineId || !b.bookingId) return [];
+    const extra = dragExtras.get(b.lineId);
+    if (!extra) return [];
+    return [
+      {
+        lineId: b.lineId,
+        bookingId: b.bookingId,
+        code: b.code ?? "—",
+        guestName: b.guestName,
+        roomId: b.roomId,
+        checkIn: b.checkIn,
+        checkOut: b.checkOut,
+        status: b.status,
+        origin: extra.origin,
+        adults: extra.adults,
+        linePriceCents: extra.linePriceCents,
+        totalCents: extra.totalCents,
+        depositCents: extra.depositCents,
+        paymentsCents: extra.paymentsCents,
+        chargesCents: extra.chargesCents,
+      },
+    ];
+  });
+  const dragLineById = new Map(dragLines.map((l) => [l.lineId, l]));
+  const dragRooms = rooms.map((r) => ({
+    id: r.id,
+    code: r.code,
+    categoryName: r.room_categories?.name ?? "Sin categoría",
+    effectiveBase: r.base_price_cents ?? r.room_categories?.base_price_cents ?? 0,
+    effectiveExtra:
+      r.extra_guest_cents ?? r.room_categories?.extra_guest_cents ?? 0,
+  }));
 
   const hotelBlockedDay = (day: string) =>
     blocks.some(
@@ -365,6 +475,27 @@ export default async function CalendarPage({
       </span>
     ) : null;
 
+    const dragLine = b.lineId ? dragLineById.get(b.lineId) : undefined;
+    if (dragLine) {
+      return (
+        <DraggableSegment
+          line={dragLine}
+          href={
+            canViewBookings && b.code
+              ? `/dashboard/${hotelId}/bookings#booking-${b.code}`
+              : undefined
+          }
+          title={bookingTitle(b)}
+          className={`${className} ${compact ? "" : "hover:opacity-90"}`}
+          style={style}
+          canResizeLeft={day === b.checkIn}
+          canResizeRight={b.checkOut === nextDay}
+          interactive
+        >
+          {label}
+        </DraggableSegment>
+      );
+    }
     if (canViewBookings && b.code) {
       return (
         <Link
@@ -393,7 +524,7 @@ export default async function CalendarPage({
     const qs = new URLSearchParams({
       view: "general",
       start: toISO(startDate),
-      days: String(rangeDays),
+      days: isMonthMode ? "month" : String(rangeDays),
       ...(selectedCategory ? { category: selectedCategory } : {}),
       ...extra,
     });
@@ -423,6 +554,15 @@ export default async function CalendarPage({
 
   return (
     <CalendarDragProvider hotelId={hotelId}>
+    <BookingInteractionProvider
+      hotelId={hotelId}
+      lines={dragLines}
+      rooms={dragRooms}
+      blocks={blocks.map((b) => ({ roomId: b.room_id, checkIn: b.check_in, checkOut: b.check_out }))}
+      canUpdate={canUpdateBooking}
+      canOperate={canOperateReception}
+      canCancel={canCancelBooking}
+    >
     <div className="space-y-8">
       <PageHeader
         title="Calendario"
@@ -506,10 +646,16 @@ export default async function CalendarPage({
       <Tabs
         activeId={roomView ? "room" : "general"}
         tabs={[
-          { id: "general", label: "General", href: generalHref({}) },
+          {
+            id: "general",
+            label: "Todas las habitaciones",
+            href: generalHref(
+              roomView ? { days: "month", start: monthISO(currentMonth) } : {},
+            ),
+          },
           {
             id: "room",
-            label: "Por habitación",
+            label: "Una habitación",
             href: `/dashboard/${hotelId}/calendar?view=room${selectedRoomId ? `&room=${selectedRoomId}` : ""}&month=${monthISO(currentMonth)}`,
           },
         ]}
@@ -519,7 +665,9 @@ export default async function CalendarPage({
       <section className={roomView ? "hidden" : "hidden space-y-3 sm:block"}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-semibold text-stone-900">
-            {formatRangeLabel(startDate, addDays(startDate, rangeDays - 1))}
+            {isMonthMode
+              ? monthTitle(startDate)
+              : formatRangeLabel(startDate, addDays(startDate, rangeDays - 1))}
           </h2>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <div className="flex overflow-hidden rounded-lg border border-stone-300">
@@ -528,7 +676,7 @@ export default async function CalendarPage({
                   key={r}
                   href={generalHref({ days: String(r) })}
                   className={`px-2.5 py-1.5 ${
-                    r === rangeDays
+                    !isMonthMode && r === rangeDays
                       ? "bg-brand-800 text-white"
                       : "bg-white hover:bg-stone-100"
                   }`}
@@ -536,12 +684,24 @@ export default async function CalendarPage({
                   {r} días
                 </Link>
               ))}
+              <Link
+                href={generalHref({ days: "month", start: toISO(monthBaseDate) })}
+                className={`px-2.5 py-1.5 ${
+                  isMonthMode ? "bg-brand-800 text-white" : "bg-white hover:bg-stone-100"
+                }`}
+              >
+                Mes
+              </Link>
             </div>
             <Link
-              href={generalHref({ start: prevGeneral })}
+              href={
+                isMonthMode
+                  ? generalHref({ start: toISO(addMonths(monthBaseDate, -1)) })
+                  : generalHref({ start: prevGeneral })
+              }
               className="rounded-lg border border-stone-300 px-3 py-1.5 transition-colors hover:bg-stone-100"
             >
-              Anterior
+              {isMonthMode ? "Mes anterior" : "Anterior"}
             </Link>
             <Link
               href={generalHref({ start: todayIso })}
@@ -550,10 +710,14 @@ export default async function CalendarPage({
               Hoy
             </Link>
             <Link
-              href={generalHref({ start: nextGeneral })}
+              href={
+                isMonthMode
+                  ? generalHref({ start: toISO(addMonths(monthBaseDate, 1)) })
+                  : generalHref({ start: nextGeneral })
+              }
               className="rounded-lg border border-stone-300 px-3 py-1.5 transition-colors hover:bg-stone-100"
             >
-              Siguiente
+              {isMonthMode ? "Mes siguiente" : "Siguiente"}
             </Link>
           </div>
         </div>
@@ -562,7 +726,7 @@ export default async function CalendarPage({
           <CalendarFilters
             hotelId={hotelId}
             start={toISO(startDate)}
-            days={rangeDays}
+            days={isMonthMode ? "month" : rangeDays}
             categories={categories}
             initialCategory={selectedCategory}
             initialRoomq={roomq ?? ""}
@@ -621,7 +785,7 @@ export default async function CalendarPage({
                       <th
                         key={day}
                         data-col={i + 1}
-                        className={`sticky top-0 z-10 min-w-20 border-b border-stone-200 px-2 py-2 text-center font-medium ${
+                        className={`sticky top-0 z-10 border-b border-stone-200 px-2 py-2 text-center font-medium ${isMonthMode ? "min-w-8" : "min-w-20"} ${d.getDay() === 1 && i > 0 ? "border-l-2 border-l-stone-300" : ""} ${
                           day === todayIso
                             ? "bg-brand-100 text-brand-900"
                             : weekend
@@ -629,7 +793,7 @@ export default async function CalendarPage({
                               : "bg-brand-50 text-stone-500"
                         }`}
                       >
-                        <div className="text-xs">{WEEKDAYS[d.getDay()]}</div>
+                        <div className="text-xs">{WEEKDAYS[d.getDay()].charAt(0).toUpperCase()}</div>
                         <div>{d.getDate()}</div>
                       </th>
                     );
@@ -671,7 +835,9 @@ export default async function CalendarPage({
                           <td
                             key={day}
                             data-col={i + 1}
-                            className={`border-b border-stone-100 px-0 py-1.5 ${
+                            data-room-id={room.id}
+                            data-day={day}
+                            className={`border-b border-stone-100 px-0 py-1.5 ${d.getDay() === 1 && i > 0 ? "border-l-2 border-l-stone-300" : ""} ${
                               hotelBlockedDay(day)
                                 ? "bg-stone-200/60"
                                 : weekend
@@ -711,6 +877,29 @@ export default async function CalendarPage({
                   ];
                 })}
               </tbody>
+              <tfoot>
+                <tr>
+                  <td className="sticky left-0 z-[5] border-r border-t border-stone-200 bg-brand-50 px-4 py-1.5 text-xs font-medium text-stone-600">
+                    Ocupadas
+                  </td>
+                  {dayStrings.map((day, i) => {
+                    const count = new Set(
+                      bookings
+                        .filter((b) => day >= b.checkIn && day < b.checkOut)
+                        .map((b) => b.roomId),
+                    ).size;
+                    return (
+                      <td
+                        key={day}
+                        data-col={i + 1}
+                        className="border-t border-stone-200 bg-brand-50/60 px-2 py-1.5 text-center text-xs text-stone-600"
+                      >
+                        {count > 0 ? count : ""}
+                      </td>
+                    );
+                  })}
+                </tr>
+              </tfoot>
             </table>
           </CalendarHover>
         )}
@@ -765,7 +954,7 @@ export default async function CalendarPage({
       <section className={roomView ? "space-y-4" : "space-y-4 sm:hidden"}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-semibold text-stone-900">
-            {MONTHS[currentMonth.getMonth()]} {currentMonth.getFullYear()}
+            {monthTitle(currentMonth)}
           </h2>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <Link
@@ -856,6 +1045,8 @@ export default async function CalendarPage({
                   return (
                     <div
                       key={`${day}-${idx}`}
+                      data-room-id={selectedRoomId ?? undefined}
+                      data-day={day}
                       className={`min-h-24 border-b border-r border-stone-100 p-1.5 ${
                         inMonth ? (weekend ? "bg-stone-50" : "bg-white") : "bg-stone-50/50"
                       }`}
@@ -963,6 +1154,7 @@ export default async function CalendarPage({
         )}
       </section>
     </div>
+    </BookingInteractionProvider>
     </CalendarDragProvider>
   );
 }
