@@ -116,6 +116,17 @@ export type WebsitePage = {
   slug: string;
   title: string;
   canvas: Canvas;
+  /**
+   * Posición del marco de la página en la vista general del editor (solo
+   * editor; el sitio público lo ignora). Si falta, se ubica en fila automática.
+   */
+  board?: PageBoardPosition;
+};
+
+/** Posición de una página en la vista general del editor, en px del lienzo. */
+export type PageBoardPosition = {
+  x: number;
+  y: number;
 };
 
 export type WebsiteContent = {

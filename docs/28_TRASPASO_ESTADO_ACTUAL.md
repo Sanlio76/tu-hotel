@@ -24,8 +24,9 @@ Actualizar este archivo al cerrar cada tarea grande.
    responsable elija. Después: logo, favicon, íconos PWA (`public/icons`), colores del panel en
    `globals.css` (`--color-brand-*`, `--color-accent-*`). La marca tuhotel vive en el panel; el
    sitio de cada hotel usa sus propios colores.
-2. **Vista general de páginas del editor (resto del Paquete 17).** Ver
-   `docs/paquetes/Paquete-17-editor-vista-de-paginas.md` (estado al inicio del archivo).
+2. **Vista general de páginas del editor (resto del Paquete 17, E.102).** Paso 1 (datos y
+   lógica de vínculos, D-172) en la rama `paquete-17-board-vinculos`. Siguiente: modo Páginas
+   (A1–A2). Ver `docs/paquetes/Paquete-17-editor-vista-de-paginas.md` (estado al inicio).
 
 ## Pendientes menores
 

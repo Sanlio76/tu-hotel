@@ -5366,3 +5366,30 @@ visual tuhotel.
 `CLAUDE.md`, que importa `AGENTS.md`, para que Claude Code trabaje con las mismas reglas que
 OpenCode.
 
+---
+
+## 2026-12-12 — Paquete 17, paso 1: `board` y revisión de vínculos (8.104)
+
+**Decisión del responsable:** seguir con el Paquete 17 (vista general de páginas) antes de
+elegir la identidad visual. Se divide lo que falta en pasos; este es el primero (solo datos y
+lógica pura, sin interfaz).
+
+**Hecho comprobado:**
+
+- `website-model.ts`: `WebsitePage.board?: { x, y }` (tipo `PageBoardPosition`).
+- `website-schema.ts`: `board` opcional, números finitos entre −20000 y 20000.
+- Nuevo `src/lib/website-links.ts`: `pageLinkTarget`, `pageLinks`, `outgoingLinkCounts`,
+  `brokenLinks`, `incomingLinks`, `unreachablePages` y `retargetPageLinks` (inmutable).
+  Los vínculos salen de cualquier objeto con `link` de página, o de botones viejos con
+  `action: "page"`.
+- Nuevo `src/lib/website-board.ts`: `boardPositions` (fila automática, 80 px) y
+  `nextBoardPosition`.
+- Pruebas nuevas `website-links.test.ts` y `website-board.test.ts` y 2 casos de esquema con y
+  sin `board`. Los dos módulos se suman al umbral de cobertura del editor.
+- No hizo falta consultar la guía de Next.js: no se tocó código de Next, solo TypeScript puro.
+
+**Verificación:** `tsc --noEmit` OK, `eslint` OK, `npm run test:coverage` **37 archivos / 281
+pruebas** OK. Cobertura del conjunto: 100 % de líneas, 94,5 % de ramas. Sin E2E: no hay
+cambios de interfaz. Sin migraciones ni despliegue.
+
+**Pendiente:** revisión y merge del PR. Siguiente paso: modo Páginas en el editor (A1–A2).

@@ -317,6 +317,36 @@ describe("websiteContentSchema", () => {
     expect(websiteContentSchema.safeParse(base).success).toBe(false);
   });
 
+  it("acepta la posición board de la vista de páginas y contenido sin ella", () => {
+    const lienzo = { width: 1000, height: 1600, background: "#f8f4eb", objects: [] };
+    const con = (board?: unknown) => ({
+      theme: { primary: "#134e48", accent: "#b98a2e", background: "#f8f4eb", text: "#22302c", font: "sans" },
+      siteType: "multi",
+      canvas: lienzo,
+      pages: [
+        { slug: "inicio", title: "Inicio", canvas: lienzo },
+        { slug: "contacto", title: "Contacto", canvas: lienzo, ...(board === undefined ? {} : { board }) },
+      ],
+    });
+    expect(websiteContentSchema.safeParse(con()).success).toBe(true);
+    expect(websiteContentSchema.safeParse(con({ x: 1080, y: -200 })).success).toBe(true);
+    expect(websiteContentSchema.safeParse(con({ x: -20000, y: 20000 })).success).toBe(true);
+  });
+
+  it("rechaza una posición board fuera de rango o no numérica", () => {
+    const lienzo = { width: 1000, height: 1600, background: "#f8f4eb", objects: [] };
+    const con = (board: unknown) => ({
+      theme: { primary: "#134e48", accent: "#b98a2e", background: "#f8f4eb", text: "#22302c", font: "sans" },
+      siteType: "multi",
+      canvas: lienzo,
+      pages: [{ slug: "inicio", title: "Inicio", canvas: lienzo, board }],
+    });
+    expect(websiteContentSchema.safeParse(con({ x: 20001, y: 0 })).success).toBe(false);
+    expect(websiteContentSchema.safeParse(con({ x: 0, y: Number.POSITIVE_INFINITY })).success).toBe(false);
+    expect(websiteContentSchema.safeParse(con({ x: "10", y: 0 })).success).toBe(false);
+    expect(websiteContentSchema.safeParse(con({ x: 0 })).success).toBe(false);
+  });
+
   it("rechaza un sitio multi sin páginas", () => {
     const base = {
       theme: { primary: "#134e48", accent: "#b98a2e", background: "#f8f4eb", text: "#22302c", font: "sans" },

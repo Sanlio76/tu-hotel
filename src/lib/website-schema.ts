@@ -121,6 +121,14 @@ const pageSchema = z
     slug: pageSlug,
     title: z.string().min(1).max(120),
     canvas: canvasSchema,
+    // Posición en la vista general del editor (aditivo: el contenido viejo no la trae).
+    board: z
+      .object({
+        x: z.number().finite().min(-20000).max(20000),
+        y: z.number().finite().min(-20000).max(20000),
+      })
+      .passthrough()
+      .optional(),
   })
   .passthrough();
 

@@ -8,6 +8,10 @@
 > arrastrando), la revisión de vínculos (A6, `website-links.ts`) y `board` en el modelo (A7).
 > Al implementar, reutilizar lo existente: los vínculos ahora pueden salir de **cualquier objeto
 > con `link`**, no solo de botones.
+>
+> **Paso 1 hecho (D-172, 8.104):** A7 (`board` en modelo y esquema) y la lógica pura de A6
+> (`website-links.ts`) más la fila automática (`website-board.ts`), con pruebas. Faltan A1–A5,
+> la interfaz de A6 y las E2E de A8.
 
 Repo: `tu-hotel`. Seguir AGENTS.md (DECISIONS/BACKLOG/WORKLOG al cerrar). Sin cambios de permisos ni de base salvo lo indicado. La identidad visual (logo/paleta) va en el Paquete 18, cuando el responsable elija la dirección.
 
