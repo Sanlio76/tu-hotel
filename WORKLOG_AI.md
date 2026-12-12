@@ -5865,3 +5865,17 @@ corrida completa: **47 OK / 1 omitida**.
 - **Primera corrida E2E completa: 47 OK / 1 omitida / 1 falla** en Comercio. La causa: la reserva de prueba `QA-POS-1797096711987` quedó «en casa» en la 101, porque la corrida contra producción (8.126) cortó la prueba antes de limpiar. Se **canceló** (no se borró).
 - Después de eso, Comercio pasó 2 de 2. **Segunda corrida completa: 48 OK / 1 omitida.**
 
+## 2026-12-12 — Publicación del anti-spam de Agenda (8.128)
+
+**Decisión del responsable:** «Sí, hacé todo» (aplicar 0103, probar, mergear y publicar).
+
+**Hecho comprobado:** PR #30 mergeado (`eb413ea`); `npm run deploy:cloudflare` desde `master` actualizado, versión `c1f6f349-c94c-4298-9048-e8715565b1a7`. Medición en producción con un evento ficticio, borrado al terminar:
+
+- 200 visitas en paralelo de un mismo dispositivo: **1 vista**. Respuestas: 170 «Demasiadas solicitudes» y 29 deduplicadas.
+- Llamadas directas con la clave pública a `record_agenda_stat` y a `record_agenda_stats_guarded`: **rechazadas**.
+- `/h/demo-giraldilla/agenda` responde 200.
+
+Antes, las mismas pruebas habían dado 32 vistas y 10 de 10 llamadas directas aceptadas (8.127).
+
+Entre la aplicación de 0103 y esta publicación (unos 45 minutos), el sitio en línea no sumó estadísticas de la Agenda.
+
