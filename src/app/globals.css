@@ -3,6 +3,8 @@
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  /* Logotipo tuhotel (Quicksand 700, D-172): solo el logo, el panel sigue en Geist. */
+  --font-brand: var(--font-quicksand);
 }
 
 @theme {
@@ -16,10 +18,16 @@
   --color-brand-700: #18574d;
   --color-brand-800: #134e48;
   --color-brand-900: #0f3e39;
-  --color-accent-500: #c19a3d;
-  --color-accent-600: #b98a2e;
-  --color-accent-700: #9c7226;
+  /* Acento «picaporte» (D-172): 600 es el dorado de marca. El 700 se usa como
+     texto y pasa AA sobre blanco (5,3:1) y sobre crema (4,8:1). */
+  --color-accent-300: #e0b65c;
+  --color-accent-500: #d4a54a;
+  --color-accent-600: #c8932f;
+  --color-accent-700: #8a6520;
   --color-cream: #f7f4ee;
+  /* Marca tuhotel: arena (fondo claro) y tinta (texto principal). */
+  --color-arena: #f6f3ec;
+  --color-tinta: #1c2624;
 }
 
 :root {

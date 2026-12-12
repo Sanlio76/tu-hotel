@@ -17,13 +17,12 @@ Actualizar este archivo al cerrar cada tarea grande.
 
 ## Próximos pasos (en orden)
 
-1. **Identidad visual de tuhotel — decidida (D-172), falta aplicarla.** Paleta A (laguna
-   #134E48 + dorado #C8932F + arena #F6F3EC), ícono techo con sonrisa y Quicksand 700 para el
-   logotipo. Archivos en `public/brand/`. Instrucciones completas en
-   `docs/paquetes/Paquete-18-identidad-visual.md`.
+1. **Identidad visual de tuhotel (D-172, E.103) — aplicada y en `master` (PR #6).** E2E 38 OK /
+   1 omitida. Falta publicar cuando el responsable lo pida. Para regenerar íconos:
+   `npx tsx scripts/brand-icons.ts`.
 2. **Vista general de páginas del editor (resto del Paquete 17, E.102).** Paso 1 (datos y
-   lógica de vínculos, D-173) en la rama `paquete-17-board-vinculos`. Siguiente: modo Páginas
-   (A1–A2). Ver `docs/paquetes/Paquete-17-editor-vista-de-paginas.md` (estado al inicio).
+   lógica de vínculos, D-173) en `master` (PR #5). Siguiente: modo Páginas (A1–A2). Ver
+   `docs/paquetes/Paquete-17-editor-vista-de-paginas.md` (estado al inicio).
 
 ## Pendientes menores
 

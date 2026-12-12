@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Quicksand } from "next/font/google";
 
 import { ServiceWorkerRegister } from "@/components/service-worker-register";
 
@@ -15,6 +15,15 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+// Logotipo tuhotel (D-172). Variable propia para no chocar con el token
+// `--font-brand` de Tailwind, que la toma en globals.css.
+const quicksand = Quicksand({
+  variable: "--font-quicksand",
+  subsets: ["latin"],
+  weight: ["700"],
+  display: "swap",
+});
+
 const allowIndexing = process.env.NEXT_PUBLIC_ALLOW_INDEXING === "true";
 
 export const metadata: Metadata = {
@@ -25,14 +34,12 @@ export const metadata: Metadata = {
   robots: allowIndexing
     ? { index: true, follow: true }
     : { index: false, follow: false },
-  // TODO(favicon): logo propio en diseño aparte. Cuando exista, usar:
-  // icons: { icon: "/favicon.ico" },
   manifest: "/manifest.webmanifest",
+  // Favicon: `app/favicon.ico` (16/32/48) lo agrega Next por convención;
+  // `app/icon.svg` (navegadores modernos) se declara acá porque, con `icons`
+  // definido, Next no agrega su link por sí solo.
   icons: {
-    icon: [
-      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
-      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
-    ],
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
     apple: "/icons/apple-touch-icon.png",
   },
   appleWebApp: {
@@ -54,7 +61,7 @@ export default function RootLayout({
   return (
     <html
       lang="es"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${quicksand.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-cream text-stone-900">
         <ServiceWorkerRegister />

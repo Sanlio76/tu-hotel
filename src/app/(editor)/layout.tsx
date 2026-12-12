@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { signOut } from "@/app/(app)/actions";
+import { BrandLogo } from "@/components/brand-logo";
 import { requireAgendaEditorPage } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 
@@ -33,8 +34,10 @@ export default async function EditorLayout({
     <div className="min-h-dvh bg-stone-50">
       <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between gap-4 bg-stone-900 px-4 text-white sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="shrink-0 text-base font-semibold tracking-tight">
-            tuhotel <span className="text-white/50">·</span> Agenda
+          <span className="flex shrink-0 items-center gap-2 text-base font-semibold tracking-tight">
+            <BrandLogo variant="dark" size="sm" />
+            <span className="text-white/50" aria-hidden="true">·</span>
+            <span>Agenda</span>
           </span>
           {organizer?.name && (
             <span className="hidden max-w-56 truncate rounded-full bg-white/10 px-2.5 py-0.5 text-xs text-white/80 md:inline">

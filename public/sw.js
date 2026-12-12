@@ -3,7 +3,7 @@
  * página sin conexión). Nunca cachea documentos ni datos del hotel/huésped:
  * las navegaciones van a red (con fallback offline) y el resto, directo a red.
  */
-const CACHE = "tuhotel-static-v1";
+const CACHE = "tuhotel-static-v2"; // v2: íconos de marca nuevos (D-172)
 const AGENDA_CACHE = "tuhotel-agenda-v1";
 const STATIC_PATHS = ["/offline", "/manifest.webmanifest", "/icons/icon-192.png"];
 

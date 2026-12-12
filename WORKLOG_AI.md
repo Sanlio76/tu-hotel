@@ -5396,3 +5396,54 @@ cambios de interfaz. Sin migraciones ni despliegue.
 D-172. Se incorporó `master` a la rama y esta decisión quedó como **D-173**.
 
 **Pendiente:** revisión y merge del PR #5. Siguiente paso: modo Páginas en el editor (A1–A2).
+
+---
+
+## 2026-12-12 — Paquete 18: identidad visual tuhotel aplicada (8.105)
+
+**Decisión del responsable:** aplicar el Paquete 18 antes de seguir con el Paquete 17 (el
+PR #5 del Paquete 17, paso 1, queda abierto en paralelo).
+
+**Hecho comprobado:**
+
+- `src/components/brand-logo.tsx`: ícono + logotipo «tuhotel» en Quicksand 700, variantes
+  `light`/`dark`, tamaños `sm`/`md`/`lg` y `showText`. Ícono con `alt=""` y conjunto con
+  `aria-label="tuhotel"`.
+- Logo en portada (`lg`), login (flecha + logo, nombre accesible «Volver a tuhotel»), barra del
+  panel (`bg-brand-900`, variante oscura), admin global (variante oscura; badge «Administración
+  global» en `#E0B65C` con tinta, contraste 8,2:1) y portal de Agenda (logo + «· Agenda»).
+- `layout.tsx`: `Quicksand` con `next/font/google` (700, `swap`, variable `--font-quicksand`);
+  `globals.css`: token `--font-brand`, acento 300/500/600/700, `arena` y `tinta`.
+  El favicon `.ico` lo agrega Next por convención (`app/favicon.ico`); `icon.svg` se declara en
+  `metadata.icons` junto al de iOS, porque con `icons` definido Next no agregaba su link
+  (comprobado en el `<head>` con `next dev`).
+- `scripts/brand-icons.ts` (sharp + armado de .ico propio) regeneró `favicon.ico`, `icon.svg`,
+  `icon-192/512.png`, `apple-touch-icon.png` e `icon-maskable-512.png`. Manifest: fondo
+  `#f6f3ec`, color `#134e48` y entrada maskable. Caché estática del SW a `v2`.
+- E2E: `agenda-editor.spec.ts` busca el logo por rol en la barra en lugar del texto
+  «tuhotel · Agenda»; prueba nueva en `panel.spec.ts` para favicon, `icon.svg`, íconos del
+  manifest, apple-touch y SVG de marca.
+
+**Verificación:** `tsc --noEmit` OK, `eslint` OK, `npm run test:unit` **36 archivos / 264
+pruebas** OK (5 nuevas). Revisión visual local con `next dev` de portada y login (logo, Quicksand cargada, links de íconos); las barras con sesión quedan cubiertas por las E2E. **E2E en la PC del
+responsable** (staging, `npm run test:e2e`, build de producción incluido): **38 OK y 1 omitida
+(9,1 min)**. Pasaron la prueba nueva de identidad (favicon, `icon.svg`, íconos del manifest),
+la de PWA y la del portal de Agenda con el logo en la barra. La omitida es la de recepción en
+`panel.spec.ts`, que se salta por diseño si no están `E2E_RECEPTION_*` (no tiene relación con
+este cambio). Sin migraciones ni despliegue.
+
+**Pendiente:** revisión y merge del PR. Al mergear este PR y el #5, resolver el orden de las
+filas nuevas en los registros (E.102/E.103, A-32/A-33, 8.104/8.105).
+
+---
+
+## 2026-12-12 — Merge de los PR #6 y #5 a `master` (8.106)
+
+**Decisión del responsable:** «mergealos» (incorporar los dos PR a `master`).
+
+**Hecho comprobado:** PR #6 (Paquete 18) mergeado primero. En la rama del PR #5 se incorporó
+`master` y se resolvieron los conflictos, solo de registros, conservando las dos entradas de
+cada uno (D-173/D-172, A-32/A-33, E.102/E.103, 8.104/8.105) y unificando el traspaso. Con el
+código combinado: `tsc`, lint y unitarias en verde (**38 archivos / 286 pruebas**). Después se mergeó
+el PR #5. Sin despliegue: `tuhotel.app` sigue con la versión `e2b5205e` hasta que se pida
+publicar.
