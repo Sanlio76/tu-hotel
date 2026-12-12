@@ -5679,3 +5679,13 @@ integración OK, `npm run build` OK. Sin revisión visual con sesión; falta la 
 **Verificación:** `npm run typecheck` OK; `npm run lint` OK; `npm test` OK (317 unitarias + 250 DB, exit 0, sobre el `master` actualizado). No se corrió E2E en esta tarea acotada.
 
 **Pendiente:** revisión del PR y, antes de mergear según `CLAUDE.md`, la verificación E2E correspondiente. No publicado ni desplegado.
+
+## 2026-12-12 — Búsqueda ILIKE: conservar guion bajo escapado (8.114)
+
+**Decisión del responsable:** tarea chica acotada en la rama `muse-busqueda-guion-bajo` (worktree `plataforma-muse`): corregir `sanitizeIlike` para que `_` se conserve escapado en búsquedas ILIKE, manteniendo neutralizados `%` y `\`; sin DB, migraciones, permisos ni `.env`; PR sin publicar ni desplegar.
+
+**Cambio:** `src/lib/pagination.ts` elimina `%() ,\` y escapa `_` como `\_`; se agregaron pruebas unitarias en `tests/unit/search-select.test.ts` (`pos_sale`, `%` y `\`). Se revisaron los usos de `sanitizeIlike` en Auditoría, Agenda (admin y editor), Huéspedes, Limpieza, Reservas, Comercio, Novedades, Mantenimiento y Habitaciones: todos arman patrones `ilike('%…%')`, sin cambios de interfaz.
+
+**Verificación:** `npm run typecheck` OK; `npm run lint` OK; `npm test` OK (319 unitarias + 250 DB, exit 0, sobre el `master` actualizado). No se corrió E2E en esta tarea acotada.
+
+**Pendiente:** revisión del PR y, antes de mergear según `CLAUDE.md`, la verificación E2E correspondiente. No publicado ni desplegado.
