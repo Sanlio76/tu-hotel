@@ -5562,4 +5562,6 @@ copiado en cada render (`useLayoutEffect`), sin closures de un render anterior; 
 cerrado ya no bloquea Esc. La E2E espera la página elegida antes de Esc. tsc, lint, 297 + 250
 pruebas y build OK.
 
-**Pendiente:** E2E, revisión y merge (después del PR #8). No se publicó. Siguiente: Fase B.
+**Segunda E2E del responsable:** **41 OK, 1 omitida** (recepción, sin credenciales de ese rol), incluidas las dos nuevas (guardado automático; barrita y menú «⋯») y la de la vista Páginas del PR #8.
+
+**Pendiente:** revisión y merge (primero el PR #8, después el #11). No se publicó. Siguiente: Fase B.
