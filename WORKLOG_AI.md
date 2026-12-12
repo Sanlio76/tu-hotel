@@ -5837,3 +5837,9 @@ corrida completa: **47 OK / 1 omitida**.
 
 **Hecho comprobado:** desde `master` (`45caf73`), `npm run db:migrate` aplicó solo `0102_create_booking_messages.sql`. Al revisar las definiciones en la base, `create_booking` usa `v_room.code` y dice «ya está reservada»; `set_room_prices` dice «Habitación no encontrada»; ninguna tiene acentos rotos. No se publicó la aplicación: el sitio en línea sigue en su versión anterior, pero solo cambian los textos de error de esas funciones, con la misma firma.
 
+## 2026-12-12 — Publicación de master (8.126)
+
+**Decisión del responsable:** «Publicá master con npm run deploy:cloudflare» (12/12/2026).
+
+**Hecho comprobado:** `master` igual a `origin/master` (`d4b0d5f`); sin migraciones pendientes (la 0102 se aplicó en 8.125). `npm run deploy:cloudflare` terminó bien: compilación, chequeo y `wrangler deploy` de `plataforma-tuhotel`, versión `856b91f8-68cf-4d99-a8d9-b055035aec89`. Sube las Fases B, C y D del Paquete 19, B5, B6, H16 y H22, y lo mergeado en los PRs #14, #15 y #17. Comprobación rápida: `/`, `/login` y `/h/demo-giraldilla` responden 200. No se volvieron a correr las E2E contra producción.
+
