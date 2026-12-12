@@ -139,9 +139,13 @@ test.describe("precio propio por habitación + seña web", () => {
       expect(Number(balance)).toBe(expectedTotal - expectedDeposit);
     } finally {
       if (bookingId) {
-        await admin.from("payments").delete().eq("booking_id", bookingId);
+        // Los pagos son inmutables: la reserva con pago no se puede borrar, así
+        // que se cancela (no queda «confirmada» sin habitación).
         await admin.from("booking_rooms").delete().eq("booking_id", bookingId);
-        await admin.from("bookings").delete().eq("id", bookingId);
+        const { error: deleteError } = await admin.from("bookings").delete().eq("id", bookingId);
+        if (deleteError) {
+          await admin.from("bookings").update({ status: "cancelled" }).eq("id", bookingId);
+        }
       }
       await admin.from("guests").delete().eq("email", email);
       await admin.from("room_blocks").delete().eq("hotel_id", hotelId).eq("reason", "E2E precio propio");

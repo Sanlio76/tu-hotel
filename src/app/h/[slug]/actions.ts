@@ -4,11 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { getClientIp } from "@/lib/client-ip";
-import {
-  trustedIpHeaderName,
-  trustedIpRequired,
-  trustedIpSignatureHeaderName,
-} from "@/lib/client-ip-address";
+import { trustedIpRequired } from "@/lib/client-ip-address";
 import { expectedGuests, parseGuestFields } from "@/lib/checkin";
 import { sendEmail } from "@/lib/email";
 import { createPaymentPreference } from "@/lib/payments";
@@ -51,11 +47,14 @@ export async function submitWebBooking(formData: FormData) {
     );
   }
 
-  // La IP se reenvía como cabecera de confianza: la RPC la lee desde
-  // request.headers, nunca desde un parámetro que pueda inventar el llamador.
-  // Con HMAC configurado, además se verifica la firma del borde antes de confiar.
-  const trust = await getClientIp();
-  const ip = trust.ip;
+  if (!UUID_RE.test(hotelId) || !UUID_RE.test(categoryId)) {
+    redirect(`/h/${slug}/reservar?error=${encodeURIComponent("Solicitud inválida.")}`);
+  }
+
+  // IP verificada del borde (Cloudflare; con HMAC configurado, además firmada).
+  // Solo el servidor puede crear reservas web (D-185, migración 0104): la RPC
+  // recibe la IP como parámetro y aplica el límite por IP y hotel.
+  const { ip } = await getClientIp();
 
   if (trustedIpRequired() && !ip) {
     redirect(
@@ -63,15 +62,8 @@ export async function submitWebBooking(formData: FormData) {
     );
   }
 
-  const headerName = trustedIpHeaderName();
-  const signatureHeaderName = trustedIpSignatureHeaderName();
-  const forward: Record<string, string> = {};
-  if (headerName && ip) forward[headerName] = ip;
-  if (trust.signature) forward[signatureHeaderName] = trust.signature;
-
-  const supabase = createAnonClient(Object.keys(forward).length ? forward : undefined);
-
-  const { data: bookingId, error } = await supabase.rpc("create_web_booking", {
+  const supabase = createAnonClient();
+  const { data: bookingId, error } = await createAdminClient().rpc("create_web_booking_server", {
     p_hotel_id: hotelId,
     p_check_in: checkIn,
     p_check_out: checkOut,
@@ -81,6 +73,7 @@ export async function submitWebBooking(formData: FormData) {
     p_guest_email: guestEmail,
     p_guest_phone: guestPhone,
     p_adults: Number.isInteger(adults) && adults >= 1 ? adults : 1,
+    p_ip: ip,
   });
 
   if (error) {

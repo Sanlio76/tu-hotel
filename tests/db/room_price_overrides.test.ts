@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Client } from "pg";
 
 import {
-  asAnonCommitting,
+  asServiceCommitting,
   asUserCommitting,
   expectSqlError,
   superuserClient,
@@ -135,18 +135,18 @@ describe("precio propio por habitación (0090)", () => {
       "select id from public.room_categories where hotel_id = $1 and code = 'standard'",
       [hotelId],
     );
-    const bookingId = await asAnonCommitting(async (c) => {
-      const r = await c.query<{ create_web_booking: string }>(
-        `select public.create_web_booking(
+    const bookingId = await asServiceCommitting(async (c) => {
+      const r = await c.query<{ create_web_booking_server: string }>(
+        `select public.create_web_booking_server(
            p_hotel_id := $1::uuid, p_check_in := '2099-03-01'::date,
            p_check_out := '2099-03-03'::date, p_category_id := $2::uuid,
            p_rooms := 1, p_guest_name := 'Web Precio',
            p_guest_email := 'webprecio@demo.local', p_guest_phone := null,
            p_adults := 2
-         ) as create_web_booking`,
+         ) as create_web_booking_server`,
         [hotelId, cats[0].id],
       );
-      return r.rows[0].create_web_booking;
+      return r.rows[0].create_web_booking_server;
     });
     // (25000 base + 5000 extra propio) × 2 noches
     expect(await roomPrice(bookingId)).toBe(60000);

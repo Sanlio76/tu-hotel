@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Client } from "pg";
 
 import {
-  asAnonCommitting,
+  asServiceCommitting,
   asUser,
   asUserCommitting,
   expectSqlError,
@@ -141,9 +141,9 @@ describe("huéspedes sin duplicados por email (0067)", () => {
   });
 
   it("la reserva web reutiliza la ficha por email sin pisar sus datos", async () => {
-    const bookingId = await asAnonCommitting(async (c) => {
+    const bookingId = await asServiceCommitting(async (c) => {
       const r = await c.query<{ id: string }>(
-        `select public.create_web_booking(
+        `select public.create_web_booking_server(
            $1::uuid, '2027-10-01'::date, '2027-10-03'::date, $2::uuid, 1,
            'Nombre Distinto', 'Principal@Demo.local', '999', null
          ) as id`,

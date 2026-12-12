@@ -506,14 +506,25 @@ async function main() {
       anonWrite.error ? "rechazado" : "¡anon pudo escribir!",
     );
 
-    // La IP ya no es un parámetro: la base la lee de una cabecera confiable
-    // (por defecto x-nf-client-connection-ip cuando la GUC no está fijada).
-    const anonWithIp = createClient(url!, anonKey!, {
-      auth: { persistSession: false, autoRefreshToken: false },
-      global: { headers: { "x-nf-client-connection-ip": "203.0.113.7" } },
+    // Solo el servidor crea reservas web (0104, D-185): anon queda rechazado.
+    const anonDirect = await anon.rpc("create_web_booking", {
+      p_hotel_id: giraldilla.id,
+      p_check_in: "2027-12-10",
+      p_check_out: "2027-12-12",
+      p_category_id: dobleCat?.id,
+      p_rooms: 1,
+      p_guest_name: "QA Web",
+      p_guest_email: `qa-web-directo-${Date.now()}@demo.local`,
+      p_guest_phone: "000",
     });
+    record(
+      "Antiabuso · anon no crea reservas web directo",
+      Boolean(anonDirect.error),
+      anonDirect.error ? "rechazado" : "¡anon pudo crear la reserva!",
+    );
 
-    const webBooking = await anonWithIp.rpc("create_web_booking", {
+    // El servidor pasa la IP verificada del borde como parámetro.
+    const webBooking = await admin.rpc("create_web_booking_server", {
       p_hotel_id: giraldilla.id,
       p_check_in: "2027-12-10",
       p_check_out: "2027-12-12",
@@ -523,6 +534,7 @@ async function main() {
       p_guest_email: `qa-web-${Date.now()}@demo.local`,
       p_guest_phone: "000",
       p_notes: "QA Web",
+      p_ip: "203.0.113.7",
     });
     record(
       "Etapa 3 · solicitud web crea pendiente",

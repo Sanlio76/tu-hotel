@@ -1,7 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Client } from "pg";
 
-import { asAnonCommitting, expectSqlError, superuserClient } from "./helpers";
+import {
+  asAnonCommitting,
+  asServiceCommitting,
+  asUserCommitting,
+  expectSqlError,
+  superuserClient,
+} from "./helpers";
 
 let client: Client;
 let hotelPub: string;
@@ -10,6 +16,8 @@ let catDoble: string;
 let room101: string;
 let room102: string;
 let room103: string;
+let hotelCap: string;
+let catCap: string;
 
 beforeAll(async () => {
   client = await superuserClient();
@@ -47,6 +55,24 @@ beforeAll(async () => {
       [hotelPub, catDoble],
     )
   ).rows[0].id;
+  hotelCap = (
+    await client.query(
+      `insert into public.hotels (slug, name, status, published)
+       values ('web-cap', 'Web Tope', 'active', true) returning id`,
+    )
+  ).rows[0].id;
+  catCap = (
+    await client.query<{ id: string }>(
+      `insert into public.room_categories (hotel_id, name, code, base_price_cents)
+       values ($1, 'Simple', 'simple', 30000) returning id`,
+      [hotelCap],
+    )
+  ).rows[0].id;
+  await client.query(
+    `insert into public.rooms (hotel_id, category_id, code) values ($1, $2, '201')`,
+    [hotelCap, catCap],
+  );
+
   room103 = (
     await client.query<{ id: string }>(
       `insert into public.rooms (hotel_id, category_id, code) values ($1, $2, '103') returning id`,
@@ -58,19 +84,19 @@ beforeAll(async () => {
 afterAll(async () => {
   if (!client) return;
   await client.query("delete from public.booking_rooms where hotel_id = any($1::uuid[])", [
-    [hotelPub, hotelPriv],
+    [hotelPub, hotelPriv, hotelCap],
   ]);
   await client.query("delete from public.bookings where hotel_id = any($1::uuid[])", [
-    [hotelPub, hotelPriv],
+    [hotelPub, hotelPriv, hotelCap],
   ]);
   await client.query("delete from public.guests where hotel_id = any($1::uuid[])", [
-    [hotelPub, hotelPriv],
+    [hotelPub, hotelPriv, hotelCap],
   ]);
   await client.query("delete from public.rooms where hotel_id = any($1::uuid[])", [
-    [hotelPub, hotelPriv],
+    [hotelPub, hotelPriv, hotelCap],
   ]);
   await client.query("delete from public.room_categories where hotel_id = any($1::uuid[])", [
-    [hotelPub, hotelPriv],
+    [hotelPub, hotelPriv, hotelCap],
   ]);
   // Los hoteles no se borran: audit_log los referencia con ON DELETE RESTRICT.
   await client.end();
@@ -87,19 +113,11 @@ function webBooking(
     ip: string | null;
   }> = {},
 ) {
-  return asAnonCommitting(async (c) => {
-    const ip = overrides.ip ?? null;
-    await c.query("select set_config('request.headers', $1, true)", [
-      JSON.stringify(
-        ip
-          ? { "x-nf-client-connection-ip": ip, "x-forwarded-for": "198.51.100.77" }
-          : {},
-      ),
-    ]);
-
+  return asServiceCommitting(async (c) => {
     const r = await c.query<{ id: string }>(
-      `select public.create_web_booking(
-         $1::uuid, $2::date, $3::date, $4::uuid, $5::integer, $6::text, $7::text, $8::text, null
+      `select public.create_web_booking_server(
+         $1::uuid, $2::date, $3::date, $4::uuid, $5::integer, $6::text, $7::text, $8::text,
+         null, 1, $9::text
        ) as id`,
       [
         overrides.hotelId ?? hotelPub,
@@ -110,13 +128,14 @@ function webBooking(
         "Huésped Web",
         overrides.email ?? "web@demo.local",
         "+54 9 11 0000",
+        overrides.ip ?? null,
       ],
     );
     return r.rows[0].id;
   });
 }
 
-describe("solicitud de reserva web (anónimo)", () => {
+describe("solicitud de reserva web (desde el servidor, 0104)", () => {
   it("crea una reserva pendiente con origen web y vencimiento", async () => {
     const id = await webBooking();
 
@@ -216,10 +235,10 @@ describe("solicitud de reserva web (anónimo)", () => {
     expect(code).toBe("23514");
   });
 
-  it("ignora un X-Forwarded-For falso", async () => {
+  it("una IP inválida se guarda como desconocida", async () => {
     const id = await webBooking({
-      ip: "203.0.113.44",
-      email: "xff-falso@demo.local",
+      ip: "no-es-una-ip",
+      email: "ip-invalida@demo.local",
       checkIn: "2027-09-15",
       checkOut: "2027-09-16",
     });
@@ -228,23 +247,78 @@ describe("solicitud de reserva web (anónimo)", () => {
       "select ip_address from public.bookings where id = $1",
       [id],
     );
-    expect(r.rows[0].ip_address).toBe("203.0.113.44");
+    expect(r.rows[0].ip_address).toBeNull();
   });
 
-  it("no acepta p_ip como parámetro de la RPC", async () => {
-    const code = await expectSqlError(() =>
-      asAnonCommitting((c) =>
-        c.query(
-          `select public.create_web_booking(
-             $1::uuid, $2::date, $3::date, $4::uuid, 1,
-             'Huésped Web', 'spoof@demo.local', '+54 9 11 0000', null, '203.0.113.200'
-           )`,
-          [hotelPub, "2027-09-17", "2027-09-18", catDoble],
+  it("anónimos y usuarios no pueden usar la función del servidor", async () => {
+    const sql = `select public.create_web_booking_server(
+       $1::uuid, '2027-09-17'::date, '2027-09-18'::date, $2::uuid, 1,
+       'Huésped Web', 'directo@demo.local', '+54 9 11 0000', null, 1, '203.0.113.200'
+     )`;
+    expect(await expectSqlError(() => asAnonCommitting((c) => c.query(sql, [hotelPub, catDoble])))).toBe(
+      "42501",
+    );
+    expect(
+      await expectSqlError(() =>
+        asUserCommitting("00000000-0000-0000-0000-000000000000", (c) =>
+          c.query(sql, [hotelPub, catDoble]),
         ),
       ),
+    ).toBe("42501");
+  });
+
+  it("sin IP, tope de 10 solicitudes por hotel y hora", async () => {
+    const dias = Array.from({ length: 11 }, (_, i) => {
+      const d = new Date(Date.UTC(2028, 0, 1 + i * 2));
+      const e = new Date(Date.UTC(2028, 0, 2 + i * 2));
+      return [d.toISOString().slice(0, 10), e.toISOString().slice(0, 10)];
+    });
+    for (let i = 0; i < 10; i++) {
+      await webBooking({
+        hotelId: hotelCap,
+        categoryId: catCap,
+        email: `sin-ip-${i}@demo.local`,
+        checkIn: dias[i][0],
+        checkOut: dias[i][1],
+      });
+    }
+    const code = await expectSqlError(() =>
+      webBooking({
+        hotelId: hotelCap,
+        categoryId: catCap,
+        email: "sin-ip-extra@demo.local",
+        checkIn: dias[10][0],
+        checkOut: dias[10][1],
+      }),
     );
-    // Sin firma con p_ip: la llamada no resuelve (42883) o el valor no castea
-    // al entero esperado (22P02 según versión de Postgres). Nunca acepta la IP.
-    expect(["42883", "22P02"]).toContain(code);
+    expect(code).toBe("23514");
+
+    // Con IP conocida sigue pudiendo pedir (el tope es solo para pedidos sin IP).
+    const id = await webBooking({
+      hotelId: hotelCap,
+      categoryId: catCap,
+      ip: "198.51.100.5",
+      email: "con-ip@demo.local",
+      checkIn: "2028-03-01",
+      checkOut: "2028-03-02",
+    });
+    expect(id).toBeTruthy();
+  });
+
+  it("el límite por IP cuenta también las que ya no están pendientes", async () => {
+    const ip = "203.0.113.150";
+    for (let i = 0; i < 5; i++) {
+      const id = await webBooking({
+        ip,
+        email: `ip-cancel-${i}@demo.local`,
+        checkIn: `2027-11-${String(1 + i * 2).padStart(2, "0")}`,
+        checkOut: `2027-11-${String(2 + i * 2).padStart(2, "0")}`,
+      });
+      await client.query("update public.bookings set status = 'expired' where id = $1", [id]);
+    }
+    const code = await expectSqlError(() =>
+      webBooking({ ip, email: "ip-cancel-extra@demo.local", checkIn: "2027-11-20", checkOut: "2027-11-21" }),
+    );
+    expect(code).toBe("23514");
   });
 });
