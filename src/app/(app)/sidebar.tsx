@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 
+import { BrandLogo } from "@/components/brand-logo";
 import { can, type PermissionGrant } from "@/lib/permissions";
 import { isModuleEnabled } from "@/lib/hotel-modules";
 
@@ -376,8 +377,8 @@ export function Sidebar({
       {/* Barra superior */}
       <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between gap-4 bg-brand-900 px-4 text-white sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
-          <Link href="/dashboard" className="shrink-0 text-base font-semibold tracking-tight">
-            tuhotel
+          <Link href="/dashboard" className="shrink-0">
+            <BrandLogo variant="dark" size="sm" />
           </Link>
           <span className="hidden h-5 w-px bg-white/20 sm:block" />
           {hotels.length > 0 && (
