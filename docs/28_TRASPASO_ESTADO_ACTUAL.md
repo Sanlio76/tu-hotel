@@ -28,7 +28,7 @@ Actualizar este archivo al cerrar cada tarea grande.
 
 3. **Rediseño del editor (Paquete 19, D-174)** — Fases A–D, una rama y un PR por fase:
    `docs/paquetes/Paquete-19-rediseno-editor.md`. La **Fase A** (D-176) está publicada
-   (versión `22182e83`). Las **Fases B, C y D** (D-177, D-178, D-180) están en `master` **sin publicar**. Seguimiento del 12/12 (D-181): B1, B5 y B6 de `docs/DATOS_PARA_CLAUDE_v2.txt`.
+   (versión `22182e83`). Las **Fases B, C y D** (D-177, D-178, D-180) están **publicadas** desde el 12/12/2026 (versión `856b91f8`), junto con B5, B6, H16, H22 y los PRs #14, #15 y #17. Seguimiento del 12/12 (D-181): B1, B5 y B6 de `docs/DATOS_PARA_CLAUDE_v2.txt`.
 
 ## Pendientes menores
 
