@@ -7,7 +7,7 @@ import { legalDataComplete } from "@/lib/legal-privacy-template";
 import { SITE_FONT_VARIABLES } from "@/lib/site-font-google";
 import { publicBasePath } from "@/lib/site-domain";
 import { parseLang, T } from "@/lib/translations";
-import { contentPages, getPublicHotel } from "@/lib/website";
+import { contentPages, getPublicHotel, navItems } from "@/lib/website";
 import type { WebsiteContent } from "@/lib/website";
 
 import { LanguageSwitcher } from "./language-switcher";
@@ -98,10 +98,8 @@ export default async function HotelLayout({
         : undefined,
   } as React.CSSProperties;
 
-  const pages = contentPages(hotel.content).map((page) => ({
-    slug: page.slug,
-    title: page.title,
-  }));
+  const pages = navItems(hotel.content);
+  const homeSlug = contentPages(hotel.content)[0]?.slug;
 
   const basePath = await publicBasePath(slug);
 
@@ -115,7 +113,7 @@ export default async function HotelLayout({
           >
             {hotel.name}
           </Link>
-          {pages.length > 1 && <SiteNav basePath={basePath} pages={pages} />}
+          {pages.length > 1 && <SiteNav basePath={basePath} pages={pages} homeSlug={homeSlug} />}
           <div className="flex items-center gap-3">
             <LanguageSwitcher lang={lang} />
             <Link

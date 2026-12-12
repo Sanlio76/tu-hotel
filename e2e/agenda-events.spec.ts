@@ -25,7 +25,7 @@ async function createEvent(page: Page, title: string) {
   await page.getByLabel("Título", { exact: true }).fill(title);
   await page.getByLabel("Resumen corto").fill("Resumen de prueba E2E");
   await page.getByLabel("Descripción completa").fill("Descripción de prueba E2E.");
-  await page.getByLabel("Lugar").fill("Plaza E2E");
+  await page.getByLabel("Lugar", { exact: true }).fill("Plaza E2E");
   await page.locator('input[name="occStarts"]').fill("2099-01-10T20:00");
   await page.locator('input[name="occEnds"]').fill("2099-01-10T23:00");
   await page.getByRole("button", { name: "Crear evento" }).click();
@@ -83,7 +83,7 @@ test.describe("agenda: flujo de publicación (Parte B)", () => {
     await expect(page.getByText(/Motivo del rechazo: Falta el lugar exacto/)).toBeVisible({
       timeout: 30000,
     });
-    await page.getByLabel("Lugar").fill("Teatro E2E, Calle 9");
+    await page.getByLabel("Lugar", { exact: true }).fill("Teatro E2E, Calle 9");
     await page.getByRole("button", { name: "Guardar cambios" }).click();
     await expect(page).toHaveURL(/ok=Cambios%20guardados/, { timeout: 30000 });
     await page.getByRole("button", { name: "Enviar a revisión" }).click();

@@ -2,7 +2,12 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { buttonHref, buttonLabel } from "@/lib/site-button";
+import {
+  buttonLabel,
+  linkOpensNewTab,
+  objectHref,
+  objectLinkLabel,
+} from "@/lib/site-button";
 import { buildMobileStack } from "@/lib/site-mobile";
 import type { CanvasObject } from "@/lib/website-model";
 
@@ -80,7 +85,39 @@ export function SiteVisual({
     return Math.max(13, Math.min(48, raw));
   }
 
-  function renderObject(obj: CanvasObject) {
+  /**
+   * Capa de enlace sobre un objeto no interactivo. El ancla queda por encima
+   * del contenido (mano y foco de teclado) pero por debajo de los controles
+   * propios del carrusel, que usan z-10.
+   */
+  function linkOverlay(obj: CanvasObject): ReactNode {
+    const href = objectHref(obj, { sitePath, homeSlug });
+    if (!href || obj.type === "button" || obj.type === "booking") return null;
+    return (
+      <a
+        href={href}
+        aria-label={objectLinkLabel(obj)}
+        data-object-link={obj.id}
+        className="absolute inset-0 z-[1] cursor-pointer rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-primary)]"
+        target={linkOpensNewTab(obj.link) ? "_blank" : undefined}
+        rel={linkOpensNewTab(obj.link) ? "noopener noreferrer" : undefined}
+      />
+    );
+  }
+
+  /** Envuelve el contenido de la pila celular para que el objeto sea clicable. */
+  function withMobileLink(obj: CanvasObject, body: ReactNode): ReactNode {
+    const href = objectHref(obj, { sitePath, homeSlug });
+    if (!href || obj.type === "button" || obj.type === "booking") return body;
+    return (
+      <div key={obj.id} className="relative" style={{ width: "100%" }}>
+        {body}
+        {linkOverlay(obj)}
+      </div>
+    );
+  }
+
+  function renderObjectBody(obj: CanvasObject) {
     switch (obj.type) {
       case "text":
         return (
@@ -175,7 +212,7 @@ export function SiteVisual({
           </svg>
         );
       case "button": {
-        const href = buttonHref(obj, { sitePath, homeSlug });
+        const href = objectHref(obj, { sitePath, homeSlug });
         const style: React.CSSProperties = {
           display: "inline-flex",
           alignItems: "center",
@@ -192,7 +229,7 @@ export function SiteVisual({
           whiteSpace: "nowrap",
           boxSizing: "border-box",
         };
-        if ((obj.action ?? "reserve") === "reserve") {
+        if ((obj.link?.action ?? obj.action ?? "reserve") === "reserve") {
           return (
             <SiteReserveButton key={obj.id} style={style}>
               {buttonLabel(obj)}
@@ -204,8 +241,8 @@ export function SiteVisual({
             key={obj.id}
             href={href}
             style={style}
-            target={obj.action === "url" ? "_blank" : undefined}
-            rel={obj.action === "url" ? "noopener noreferrer" : undefined}
+            target={linkOpensNewTab({ action: obj.link?.action ?? obj.action ?? "reserve" }) ? "_blank" : undefined}
+            rel={linkOpensNewTab({ action: obj.link?.action ?? obj.action ?? "reserve" }) ? "noopener noreferrer" : undefined}
           >
             {buttonLabel(obj)}
           </a>
@@ -222,6 +259,10 @@ export function SiteVisual({
           </div>
         );
     }
+  }
+
+  function renderObject(obj: CanvasObject) {
+    return withMobileLink(obj, renderObjectBody(obj));
   }
 
   const mobileStack = buildMobileStack(objects);
@@ -378,7 +419,8 @@ export function SiteVisual({
             </svg>
           ) : obj.type === "button" ? (
             (() => {
-              const href = buttonHref(obj, { sitePath, homeSlug });
+              const href = objectHref(obj, { sitePath, homeSlug });
+              const action = obj.link?.action ?? obj.action ?? "reserve";
               const style: React.CSSProperties = {
                 display: "flex",
                 alignItems: "center",
@@ -397,7 +439,7 @@ export function SiteVisual({
                 padding: "0 6%",
                 overflow: "hidden",
               };
-              if ((obj.action ?? "reserve") === "reserve") {
+              if (action === "reserve") {
                 return (
                   <SiteReserveButton style={style}>
                     {buttonLabel(obj)}
@@ -408,8 +450,8 @@ export function SiteVisual({
                 <a
                   href={href}
                   style={style}
-                  target={obj.action === "url" ? "_blank" : undefined}
-                  rel={obj.action === "url" ? "noopener noreferrer" : undefined}
+                  target={linkOpensNewTab({ action }) ? "_blank" : undefined}
+                  rel={linkOpensNewTab({ action }) ? "noopener noreferrer" : undefined}
                 >
                   {buttonLabel(obj)}
                 </a>
@@ -420,6 +462,7 @@ export function SiteVisual({
           ) : (
             booking ?? null
           )}
+          {linkOverlay(obj)}
         </div>
       ))}
     </div>

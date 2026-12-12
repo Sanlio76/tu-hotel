@@ -27,6 +27,22 @@ export type CarouselStyle = "fade" | "slide" | "thumbnails";
 /** Acción de un botón del sitio. */
 export type ButtonAction = "reserve" | "whatsapp" | "phone" | "url" | "page";
 
+/**
+ * Enlace de cualquier objeto del lienzo. Usa las mismas acciones que un botón
+ * (`buttonHref`) y es opcional: los sitios guardados sin `link` siguen igual.
+ */
+export type SiteLink = {
+  action: ButtonAction;
+  target?: string;
+};
+
+/** Fila del menú de navegación editado en el panel de páginas. */
+export type WebsiteNavItem = {
+  pageSlug: string;
+  /** Nombre visible en el menú; si falta se usa el título de la página. */
+  label?: string;
+};
+
 /** Punto de un trazo libre, en coordenadas locales del objeto. */
 export type PathPoint = {
   x: number;
@@ -73,6 +89,8 @@ export type CanvasObject = {
   label?: string;
   action?: ButtonAction;
   target?: string;
+  /** Enlace del objeto (texto, imagen, forma, carrusel o botón). Opcional. */
+  link?: SiteLink;
   /** Bloqueado: no se puede arrastrar, redimensionar, alinear ni borrar desde el lienzo. */
   locked?: boolean;
   /** Versión celular: no mostrar este objeto en pantallas chicas. */
@@ -105,6 +123,11 @@ export type WebsiteContent = {
   siteType?: SiteType;
   canvas: Canvas;
   pages?: WebsitePage[];
+  /**
+   * Menú de navegación (solo en modo "multi"). Si falta, se muestran todas las
+   * páginas en su orden con su título: los sitios viejos no cambian.
+   */
+  nav?: WebsiteNavItem[];
 };
 
 export const DEFAULT_THEME: Theme = {
@@ -135,4 +158,40 @@ export function contentPages(content: WebsiteContent): WebsitePage[] {
 /** Busca una página por slug; `undefined` si no existe. */
 export function pageBySlug(content: WebsiteContent, slug: string): WebsitePage | undefined {
   return contentPages(content).find((page) => page.slug === slug);
+}
+
+/**
+ * Filas efectivas del menú: las páginas configuradas (orden y nombre visible)
+ * o, si el sitio no tiene menú guardado, todas las páginas en su orden.
+ * Ignora filas que apunten a páginas eliminadas.
+ */
+export function navItems(content: WebsiteContent): Array<{
+  slug: string;
+  title: string;
+  label: string;
+}> {
+  const pages = contentPages(content);
+  const bySlug = new Map(pages.map((page) => [page.slug, page]));
+
+  if (!content.nav || content.nav.length === 0) {
+    return pages.map((page) => ({
+      slug: page.slug,
+      title: page.title,
+      label: page.title,
+    }));
+  }
+
+  const seen = new Set<string>();
+  const rows: Array<{ slug: string; title: string; label: string }> = [];
+  for (const item of content.nav) {
+    const page = bySlug.get(item.pageSlug);
+    if (!page || seen.has(page.slug)) continue;
+    seen.add(page.slug);
+    rows.push({
+      slug: page.slug,
+      title: page.title,
+      label: item.label?.trim() || page.title,
+    });
+  }
+  return rows;
 }

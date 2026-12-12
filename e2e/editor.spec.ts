@@ -1,6 +1,40 @@
+import { existsSync } from "node:fs";
+
 import { expect, test, type Page } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
 
 import { DEMO, login } from "./helpers";
+
+if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+
+const DEMO_HOTEL_ID = "7e4570a2-c6b2-483f-87eb-6e2305e337b0";
+
+function serviceClient() {
+  return createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    { auth: { persistSession: false } },
+  );
+}
+
+/** Copia el borrador/publicado del sitio para no dejar la demo modificada. */
+async function snapshotWebsite() {
+  const { data, error } = await serviceClient()
+    .from("website_content")
+    .select("draft, published")
+    .eq("hotel_id", DEMO_HOTEL_ID)
+    .single();
+  if (error) throw new Error(`No se pudo guardar el sitio de la demo: ${error.message}`);
+  return data as { draft: unknown; published: unknown };
+}
+
+async function restoreWebsite(snapshot: { draft: unknown; published: unknown }) {
+  const { error } = await serviceClient()
+    .from("website_content")
+    .update({ draft: snapshot.draft, published: snapshot.published })
+    .eq("hotel_id", DEMO_HOTEL_ID);
+  if (error) throw new Error(`No se pudo restaurar el sitio de la demo: ${error.message}`);
+}
 
 const QA_TEXT = `QA Editor P1.1 ${Date.now()}`;
 
@@ -8,6 +42,7 @@ async function canvasBox(page: Page) {
   const canvas = page.getByTestId("canvas-area");
   await expect(canvas).toBeVisible();
   await canvas.scrollIntoViewIfNeeded();
+  await canvas.evaluate((el) => el.scrollIntoView({ block: "start", inline: "nearest" }));
   const box = await canvas.boundingBox();
   if (!box) throw new Error("No se pudo medir el lienzo del editor.");
   return { box, canvas };
@@ -31,7 +66,7 @@ test.describe("editor del sitio", () => {
 
     // Crear un texto nuevo en una zona vacía del lienzo.
     await page.getByRole("button", { name: "T Texto" }).click();
-    await page.mouse.click(box.x + 32, box.y + 300);
+    await page.mouse.click(box.x + 32, box.y + 80);
 
     const inlineEditor = page.getByTestId("canvas-area").locator("textarea");
     await expect(inlineEditor).toBeVisible();
@@ -65,9 +100,9 @@ test.describe("editor del sitio", () => {
     // Dibujar un trazo libre y entrar en modo nodos con doble clic.
     await page.getByRole("button", { name: "✒ Pluma" }).click();
     ({ box } = await canvasBox(page));
-    await page.mouse.click(box.x + 250, box.y + 250);
-    await page.mouse.click(box.x + 330, box.y + 300);
-    await page.mouse.click(box.x + 410, box.y + 250);
+    await page.mouse.click(box.x + 120, box.y + 60);
+    await page.mouse.click(box.x + 200, box.y + 110);
+    await page.mouse.click(box.x + 280, box.y + 60);
     await page.getByRole("button", { name: "Terminar trazo" }).click();
 
     const trazo = page.locator('[data-canvas-object="path"]').first();
@@ -129,7 +164,7 @@ test.describe("editor del sitio", () => {
 
     const { box } = await canvasBox(page);
     await page.getByRole("button", { name: "T Texto" }).click();
-    await page.mouse.click(box.x + 40, box.y + 300);
+    await page.mouse.click(box.x + 40, box.y + 80);
 
     const inlineEditor = page.getByTestId("canvas-area").locator("textarea");
     await expect(inlineEditor).toBeVisible();
@@ -166,7 +201,7 @@ test.describe("editor del sitio", () => {
     await expect(page.getByText("Editor del sitio")).toBeVisible();
 
     // Botón nuevo: acción reserve por defecto, ancla al widget de reserva.
-    await page.getByRole("button", { name: "+ Botón", exact: true }).click();
+    await page.getByRole("button", { name: "B Botón", exact: true }).click();
     await page.getByRole("button", { name: "Guardar borrador" }).click();
     await expect(page.getByText("Borrador guardado.")).toBeVisible();
     await page.getByRole("button", { name: "Publicar cambios" }).click();
@@ -192,5 +227,134 @@ test.describe("editor del sitio", () => {
       .first();
     await mobileButton.click();
     await expect(page.locator("#site-booking-mobile")).toBeInViewport();
+  });
+
+  test("tres páginas: enlaces públicos, selección por área, redimensión y copiar/pegar", async ({ page }) => {
+    const stamp = Date.now();
+    const snapshot = await snapshotWebsite();
+
+    try {
+      await login(page, DEMO.owner.email, DEMO.owner.password);
+      await page.getByRole("link", { name: "Sitio web" }).click();
+      await page.waitForURL(/\/website$/);
+      await expect(page.getByText("Editor del sitio")).toBeVisible();
+
+      // Sitio de varias páginas con menú.
+      await page.locator("select").first().selectOption("multi");
+      await expect(page.getByText("Páginas", { exact: true })).toBeVisible();
+
+      await page.getByRole("button", { name: "+ Página", exact: true }).click();
+      await page.getByRole("button", { name: "+ Página", exact: true }).click();
+      await expect(page.getByRole("button", { name: "Página 3", exact: true })).toBeVisible();
+
+      // Volver al inicio y cargar una imagen con enlace a la página 2.
+      await page.getByTitle("inicio · página de inicio").click();
+      const png = Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+        "base64",
+      );
+      await page.locator('input[type="file"][accept="image/*"]').setInputFiles({
+        name: "qa-enlace.png",
+        mimeType: "image/png",
+        buffer: png,
+      });
+      await expect(page.getByText("Imagen subida.")).toBeVisible();
+      await expect(page.locator('[data-canvas-object="image"]').filter({ visible: true }).first()).toBeVisible();
+
+      await page.locator("summary", { hasText: "Enlace" }).click();
+      const actionSelect = page.getByRole("combobox", { name: "Acción", exact: true });
+      await actionSelect.selectOption("page");
+      await page.getByRole("combobox", { name: "Página destino", exact: true }).selectOption("pagina-2");
+      await expect(page.locator("[data-object-link-indicator]")).toHaveCount(1);
+
+      // Botón a WhatsApp en la página de inicio.
+      await page.getByRole("button", { name: "B Botón", exact: true }).click();
+      await page.getByRole("combobox", { name: "Acción", exact: true }).selectOption("whatsapp");
+      await page.getByRole("textbox", { name: /Número de WhatsApp/ }).fill("5491134567890");
+
+      // Página 3: textos, selección por área, redimensión y copiar/pegar.
+      await page.getByRole("button", { name: "Página 3", exact: true }).click();
+      let { box } = await canvasBox(page);
+
+      for (const [offset, text] of [
+        [60, `QA Uno ${stamp}`],
+        [150, `QA Dos ${stamp}`],
+      ] as Array<[number, string]>) {
+        await page.getByRole("button", { name: "T Texto" }).click();
+        await page.mouse.click(box.x + 40, box.y + offset);
+        const inlineEditor = page.getByTestId("canvas-area").locator("textarea");
+        await expect(inlineEditor).toBeVisible();
+        await inlineEditor.fill(text);
+        await page.keyboard.press("Tab");
+      }
+
+      await page.getByRole("button", { name: "V Mover" }).click();
+      ({ box } = await canvasBox(page));
+      await page.mouse.move(box.x + 3, box.y + 3);
+      await page.mouse.down();
+      await page.mouse.move(
+        box.x + Math.min(box.width - 5, 500),
+        box.y + Math.min(box.height - 5, 220),
+        { steps: 8 },
+      );
+      await expect(page.getByTestId("marquee")).toBeVisible();
+      await page.mouse.up();
+      await expect(page.getByText("2 objetos seleccionados", { exact: true })).toBeVisible();
+
+      // Redimensión con el punto inferior derecho.
+      await page.mouse.click(box.x + 3, box.y + 3);
+      const textObject = page
+        .locator('[data-canvas-object="text"]')
+        .filter({ hasText: `QA Uno ${stamp}` });
+      await textObject.click();
+      const before = await textObject.boundingBox();
+      if (!before) throw new Error("No se pudo medir el texto antes de redimensionar.");
+      const handle = page.locator('[data-resize-handle="se"]');
+      await expect(handle).toBeVisible();
+      const handleBox = await handle.boundingBox();
+      if (!handleBox) throw new Error("No se pudo medir el punto de redimensión.");
+      await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + handleBox.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(handleBox.x + 50, handleBox.y + 35, { steps: 6 });
+      await page.mouse.up();
+      const after = await textObject.boundingBox();
+      if (!after) throw new Error("No se pudo medir el texto después de redimensionar.");
+      expect(after.width).toBeGreaterThan(before.width + 20);
+
+      // Copiar en la página 3 y pegar en la página 2 sin guardar antes.
+      await page.keyboard.press("Control+c");
+      await page.getByRole("button", { name: "Página 2", exact: true }).click();
+      await page.keyboard.press("Control+v");
+      await expect(
+        page.locator('[data-canvas-object="text"]').filter({ hasText: `QA Uno ${stamp}` }),
+      ).toHaveCount(1);
+
+      await page.getByRole("button", { name: "Publicar cambios" }).click();
+      await expect(
+        page.getByText(/Publicado: lo que ves en el editor|Guardado y publicado/),
+      ).toBeVisible();
+
+      // Público: menú de tres páginas, imagen enlazada y botón a WhatsApp.
+      await page.goto("/h/demo-giraldilla");
+      await expect(page.getByRole("link", { name: "Página 2", exact: true })).toBeVisible();
+
+      const imageLink = page
+        .locator("a[data-object-link]")
+        .filter({ visible: true })
+        .first();
+      await expect(imageLink).toHaveAttribute("href", "/h/demo-giraldilla/pagina-2");
+      await imageLink.click();
+      await expect(page).toHaveURL(/\/h\/demo-giraldilla\/pagina-2$/);
+
+      await page.goto("/h/demo-giraldilla");
+      const whatsapp = page
+        .locator('a[href="https://wa.me/5491134567890"]')
+        .filter({ visible: true })
+        .first();
+      await expect(whatsapp).toBeVisible();
+      await expect(whatsapp).toHaveAttribute("target", "_blank");
+    } finally {
+      await restoreWebsite(snapshot);
+    }
   });
 });
