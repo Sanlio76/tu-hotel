@@ -22,13 +22,13 @@ Actualizar este archivo al cerrar cada tarea grande.
    `b6dd70d0`). E2E 38 OK / 1 omitida. Para regenerar íconos:
    `npx tsx scripts/brand-icons.ts`.
 2. **Vista general de páginas del editor (resto del Paquete 17, E.102).** Paso 1 (datos y
-   lógica de vínculos, D-173) en `master` (PR #5). Paso 2 (modo Páginas, D-175) en la rama
-   `paquete-17-modo-paginas`. Siguiente: flechas y crear vínculos arrastrando (A3–A4). Ver
+   lógica de vínculos, D-173) en `master` (PR #5). Paso 2 (modo Páginas, D-175) también está
+   en `master` (PR #8). Siguiente: flechas y crear vínculos arrastrando (A3–A4). Ver
    `docs/paquetes/Paquete-17-editor-vista-de-paginas.md` (estado al inicio).
 
 3. **Rediseño del editor (Paquete 19, D-174)** — Fases A–D, una rama y un PR por fase:
    `docs/paquetes/Paquete-19-rediseno-editor.md`. La **Fase A** (D-176) está publicada
-   (versión `22182e83`). Las **Fases B y C** (D-177, D-178) están en `master` (sin publicar). La **Fase D** (D-180) está en la rama `paquete-19-fase-d`; con ella se completan las cuatro fases.
+   (versión `22182e83`). Las **Fases B, C y D** (D-177, D-178, D-180) están en `master` **sin publicar**. Seguimiento del 12/12 (D-181): B1, B5 y B6 de `docs/DATOS_PARA_CLAUDE_v2.txt`.
 
 ## Pendientes menores
 
