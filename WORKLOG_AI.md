@@ -5769,3 +5769,11 @@ segunda corrida completa: **46 OK / 1 omitida**.
 **Observación (no se cambió):** el radio por defecto del botón difiere: el lienzo usa `radius ?? 10` y el sitio público `radius ?? 0`. Los botones nuevos guardan `radius: 10`, así que solo afecta a botones viejos sin radio. Queda anotado como pregunta.
 
 **Verificación:** typecheck OK, lint OK, `npm test` 323 unitarias + 250 de base OK, `npm run test:e2e` **46 OK / 1 omitida**.
+
+## 2026-12-12 — Noche: B7, registros con el estado real (8.120)
+
+**Decisión del responsable:** trabajo nocturno autónomo (D-181). Rama `noche-b7-registros` desde `master` (`bb19cad`).
+
+**Hecho comprobado:** la incidencia B7 decía que BACKLOG E.104 seguía en «Fase A… pendiente de merge. Faltan Fases B–D» y que WORKLOG no registraba la Fase B. WORKLOG ya registraba las Fases B, C y D (8.111, 8.112 y 8.116). Se reescribió E.104 con el estado real: las cuatro fases en `master` (PRs #11, #13, #18 y #19), solo la A publicada (`22182e83`), con el seguimiento nocturno (E.108–E.110) y lo que queda con decisión del responsable (B2, B3, B4). E.102 y `docs/28_TRASPASO_ESTADO_ACTUAL.md` ahora dicen que el paso 2 del Paquete 17 está en `master` (PR #8). En el documento de traspaso, la Fase D figura en `master` (antes decía que estaba en la rama `paquete-19-fase-d`).
+
+**Verificación:** typecheck OK, lint OK, `npm test` 323 unitarias + 250 de base OK, `npm run test:e2e` **46 OK / 1 omitida** (cambio solo de documentación).
