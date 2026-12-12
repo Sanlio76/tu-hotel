@@ -20,6 +20,7 @@ import {
   type CanvasObject,
   type CarouselImage,
   type CarouselStyle,
+  type PageBoardPosition,
   type SiteLink,
   type SiteType,
   type WebsiteContent,
@@ -32,7 +33,9 @@ import { saveAndPublish, saveDraft, setSitePublished } from "./actions";
 import { AssistantPanel } from "./assistant-panel";
 import { CanvasEditor } from "./canvas-editor";
 import { LinkEditor } from "./link-editor";
+import { PagesBoard } from "./pages-board";
 import { PagesPanel } from "./pages-panel";
+import { movePageOnBoard } from "@/lib/website-board";
 
 const inputClass =
   "w-full rounded border border-stone-300 px-2 py-1 text-xs text-stone-800 outline-none focus:border-brand-800";
@@ -388,6 +391,8 @@ export function WebsiteEditor({
   const [viewMode, setViewMode] = useState<"desktop" | "mobile">("desktop");
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [activePage, setActivePage] = useState(0);
+  /** Vista general de páginas («Páginas») o edición de una página («Editar»). Solo en sitios multi. */
+  const [editorMode, setEditorMode] = useState<"pages" | "edit">("edit");
   const [showHelp, setShowHelp] = useState(false);
 
   // Ayuda de primer uso: se muestra una vez y se puede silenciar.
@@ -415,6 +420,7 @@ export function WebsiteEditor({
   }
 
   const isMulti = draft.siteType === "multi";
+  const boardMode = isMulti && editorMode === "pages";
   const pages = contentPages(draft);
   const activeCanvas = pages[Math.min(activePage, pages.length - 1)].canvas;
 
@@ -582,6 +588,18 @@ export function WebsiteEditor({
       const tag = t?.tagName;
       // dentro de un campo de texto manda el deshacer nativo
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || t?.isContentEditable) return;
+      // Esc sin nada seleccionado en «Editar» vuelve a la vista general de páginas.
+      if (
+        e.key === "Escape" &&
+        isMulti &&
+        editorMode === "edit" &&
+        viewMode === "desktop" &&
+        selectedIds.length === 0 &&
+        !templatesOpen
+      ) {
+        setEditorMode("pages");
+        return;
+      }
       if (!(e.ctrlKey || e.metaKey)) return;
       const key = e.key.toLowerCase();
       if (key === "z" && !e.shiftKey) {
@@ -1008,6 +1026,7 @@ export function WebsiteEditor({
     } else {
       // colapsar a una sola página conservando la activa
       applyDraft({ ...d, siteType: "single", canvas: activeCanvas, pages: undefined }, false);
+      setEditorMode("edit");
     }
     setActivePage(0);
     setSelectedIds([]);
@@ -1117,6 +1136,19 @@ export function WebsiteEditor({
     }
     setActivePage(index);
     setSelectedIds([]);
+  }
+
+  /** Entra a editar una página desde la vista general. */
+  function openPage(index: number) {
+    switchPage(index);
+    setEditorMode("edit");
+  }
+
+  /** Guarda la posición de un marco en la vista general (un paso de deshacer). */
+  function movePageFrame(slug: string, position: PageBoardPosition) {
+    const d = draftRef.current;
+    if (!d.pages) return;
+    applyDraft({ ...d, pages: movePageOnBoard(d.pages, slug, position) }, false);
   }
 
   async function handleSave() {
@@ -1308,6 +1340,43 @@ export function WebsiteEditor({
             ? "La primera página es el inicio. El orden del menú se edita en el panel izquierdo."
             : "Un sitio de una sola página que se recorre hacia abajo."}
         </span>
+        <div className="ml-auto flex items-center gap-2">
+          {isMulti ? (
+            <div className="flex rounded-lg border border-stone-300 bg-white p-0.5" role="group" aria-label="Vista del editor">
+              {(
+                [
+                  ["pages", "Páginas", "Ver todas las páginas juntas (vista general)"],
+                  ["edit", "Editar", "Editar la página seleccionada"],
+                ] as const
+              ).map(([value, label, title]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => {
+                    setEditorMode(value);
+                    if (value === "pages") setSelectedIds([]);
+                  }}
+                  aria-pressed={editorMode === value}
+                  title={title}
+                  className={`rounded-md px-2.5 py-0.5 text-[11px] font-medium ${
+                    editorMode === value ? "bg-brand-800 text-white" : "text-stone-600 hover:bg-stone-100"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setSiteType("multi")}
+              title="Pasar a un sitio con varias páginas y menú"
+              className="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-medium hover:bg-stone-100"
+            >
+              Convertir en varias páginas
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
@@ -1329,6 +1398,7 @@ export function WebsiteEditor({
               />
             </div>
           )}
+          {!boardMode && (<>
           <p className="border-b border-stone-200 px-3 py-2 text-[11px] font-semibold uppercase text-stone-400">
             Capas
           </p>
@@ -1391,6 +1461,7 @@ export function WebsiteEditor({
               </p>
             )}
           </div>
+          </>)}
         </aside>
 
         {/* Lienzo (centro) */}
@@ -1418,7 +1489,16 @@ export function WebsiteEditor({
             </div>
           )}
 
-          {viewMode === "mobile" ? (
+          {boardMode ? (
+            <PagesBoard
+              pages={pages}
+              activeIndex={activePage}
+              sitePath={`/h/${siteSlug}`}
+              onSelect={switchPage}
+              onOpen={openPage}
+              onMovePage={movePageFrame}
+            />
+          ) : viewMode === "mobile" ? (
             <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto py-2">
               <div className="mb-2 flex items-center gap-2 text-[11px] text-stone-500">
                 <span>Vista celular de «{pages[activePage]?.title}»</span>
@@ -1461,6 +1541,35 @@ export function WebsiteEditor({
         </div>
 
         {/* Propiedades / asistente (derecha) */}
+        {boardMode ? (
+          <aside className="flex w-72 shrink-0 flex-col overflow-y-auto border-l border-stone-200">
+            <p className="border-b border-stone-200 bg-white px-3 py-2 text-[11px] font-semibold uppercase text-stone-500">
+              Vista general
+            </p>
+            <div className="space-y-3 p-3 text-xs text-stone-600">
+              <p>
+                Página seleccionada:{" "}
+                <strong className="text-stone-800">{pages[activePage]?.title}</strong>
+                {activePage === 0 && <span className="text-stone-400"> (inicio)</span>}
+              </p>
+              <button
+                type="button"
+                onClick={() => openPage(activePage)}
+                className="w-full rounded-lg bg-brand-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700"
+              >
+                Editar esta página
+              </button>
+              <p className="text-[11px] text-stone-500">
+                Las posiciones de las páginas en esta vista son solo para ordenarte: no cambian el
+                sitio publicado ni el orden del menú. Esc en «Editar», sin nada seleccionado,
+                vuelve acá.
+              </p>
+            </div>
+            {message && (
+              <p className="mt-auto border-t border-stone-200 px-3 py-2 text-[11px] text-stone-600">{message}</p>
+            )}
+          </aside>
+        ) : (
         <aside className="flex w-72 shrink-0 flex-col overflow-y-auto border-l border-stone-200">
           <div className="sticky top-0 z-10 flex items-center gap-1 border-b border-stone-200 bg-white px-2 py-1.5">
             <button
@@ -2171,6 +2280,7 @@ export function WebsiteEditor({
             <p className="mt-auto border-t border-stone-200 px-3 py-2 text-[11px] text-stone-600">{message}</p>
           )}
         </aside>
+        )}
       </div>
 
       {/* Modal de plantillas */}

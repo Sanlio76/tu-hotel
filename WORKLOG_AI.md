@@ -5470,3 +5470,42 @@ dependencia empaquetada (no es código del proyecto). En la consola del navegado
 bloquea el script de Cloudflare Web Analytics (`static.cloudflareinsights.com`), que inyecta
 Cloudflare desde la zona; no afecta a la app. Decidir más adelante si se apaga esa opción en
 Cloudflare o se permite en la CSP.
+
+---
+
+## 2026-12-12 — Paquete 17, paso 2: modo Páginas del editor (8.108)
+
+**Decisión del responsable:** mergear el PR #7 y seguir con el modo Páginas.
+
+**Hecho comprobado:**
+
+- PR #7 (registro de la publicación) mergeado.
+- `editor.tsx`: estado `editorMode` (`pages`/`edit`, inicia en `edit`), selector «Páginas /
+  Editar» (`role="group"`, «Vista del editor») en sitios multi y botón «Convertir en varias
+  páginas» en sitios de una página. En «Páginas» se ocultan las capas y el panel derecho
+  muestra la página seleccionada con «Editar esta página». Esc sin selección en «Editar»
+  vuelve a «Páginas». `movePageFrame` guarda `board` con `applyDraft(…, false)` (un paso de
+  deshacer).
+- Nuevo `pages-board.tsx`: lienzo con puntitos, marcos con miniatura real (`SiteVisual`,
+  `inert`, sin eventos), nombres en px de pantalla (⌂ en inicio), contorno en la seleccionada,
+  pan (espacio + arrastre, botón del medio, rueda), zoom (Ctrl + rueda hacia el cursor y
+  − / Ajustar / +, 10–100 %), doble clic o Enter para editar, mover marcos por el nombre y
+  virtualización con más de 8 páginas.
+- `website-board.ts`: `boardFrames`, `fitBoard`, `visibleFrameSlugs`, `movePageOnBoard`,
+  `clampBoardZoom`, con 5 pruebas nuevas.
+- `pages-panel.tsx`: `aria-current="page"` en la página activa.
+- E2E: prueba nueva «vista Páginas» en `editor.spec.ts` (convertir, marcos, doble clic,
+  Esc, Enter, mover y deshacer); la de tres páginas ya no busca el texto «Páginas» (ahora
+  también es el botón del selector).
+- Guía de Next: no se usó ninguna API de Next nueva (componentes cliente y `SiteVisual`).
+
+**Verificación:** `tsc --noEmit` OK, `eslint` OK, `npm run test:unit` **38 archivos / 291
+pruebas** OK. **Sin revisión visual con sesión:** las credenciales de prueba viven en
+`.env.local` y el login va al Supabase de staging, así que no se ingresaron desde el
+asistente; la cobertura con sesión queda en la E2E, a correr en la PC del responsable.
+
+**Integración con `master`:** el PR #9 (documento del Paquete 19) usó D-174; esta decisión
+quedó como **D-175**.
+
+**Pendiente:** E2E en la PC del responsable, revisión y merge del PR. Siguiente: paso 3
+(flechas de vínculos y crear vínculos arrastrando, A3–A4).

@@ -22,7 +22,8 @@ Actualizar este archivo al cerrar cada tarea grande.
    `b6dd70d0`). E2E 38 OK / 1 omitida. Para regenerar íconos:
    `npx tsx scripts/brand-icons.ts`.
 2. **Vista general de páginas del editor (resto del Paquete 17, E.102).** Paso 1 (datos y
-   lógica de vínculos, D-173) en `master` (PR #5). Siguiente: modo Páginas (A1–A2). Ver
+   lógica de vínculos, D-173) en `master` (PR #5). Paso 2 (modo Páginas, D-175) en la rama
+   `paquete-17-modo-paginas`. Siguiente: flechas y crear vínculos arrastrando (A3–A4). Ver
    `docs/paquetes/Paquete-17-editor-vista-de-paginas.md` (estado al inicio).
 
 3. **Rediseño del editor (Paquete 19, D-174)** — después del Paquete 17. Fases A–D, una rama y
