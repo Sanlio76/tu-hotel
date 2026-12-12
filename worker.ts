@@ -69,15 +69,20 @@ const worker = {
     const url = new URL(request.url);
     const host = url.hostname.toLowerCase();
 
-    // La raíz del dominio no es una app ni un hotel: va a la plataforma.
+    // La raíz del dominio (tuhotel.app) ES la plataforma: se sirve tal cual,
+    // sin subdominio propio. Los subdominios son solo sitios de hoteles.
     const rootDomain = (env.SITE_ROOT_DOMAIN ?? "tuhotel.site").toLowerCase();
-    if (host === rootDomain) {
+    const isRoot = host === rootDomain;
+
+    // Sin subdominio «plataforma»: la app vive en la raíz; cualquier resto de
+    // ese host (DNS residual) redirige al apex conservando la ruta.
+    if (host === `plataforma.${rootDomain}`) {
       const target = new URL(request.url);
-      target.hostname = `plataforma.${rootDomain}`;
+      target.hostname = rootDomain;
       return Response.redirect(target.toString(), 301);
     }
 
-    if (host && !isAppHost(host, env.APP_HOST?.toLowerCase())) {
+    if (host && !isRoot && !isAppHost(host, env.APP_HOST?.toLowerCase())) {
       const slug = await resolveSlug(host, env);
       if (slug) {
         const rewritten = new URL(request.url);

@@ -5296,6 +5296,30 @@ kiosco; tarjeta de diseño con preview en el admin). D-160.
   «Diciembre 2026» con 31 columnas, pestañas «Todas las habitaciones»/«Una habitación»,
   «Ocupadas» y navegación a «Enero 2027» con `days=month`). Cierra E.95.
 
+---
+
+## 2026-12-12 — Dominio tuhotel.app conectado (8.101)
+
+**Hecho comprobado (D-168):**
+
+- El responsable compró **`tuhotel.app`** en Cloudflare Registrar y pidió que la plataforma se
+  llame `tuhotel.app` a secas (**sin subdominio «plataforma»**).
+- `wrangler.jsonc`: custom domain en el apex + ruta de zona comodín `*.tuhotel.app/*` (los
+  custom domains rechazan `*`: «Wildcard operators (*) are not allowed in Custom Domains») y
+  `workers_dev` explícito para no apagar la URL de transición al definir rutas. Vars:
+  `SITE_ROOT_DOMAIN=tuhotel.app`, `APP_HOST=tuhotel.app`.
+- `worker.ts`: el apex se sirve como la app (fuera el 301 apex→plataforma) y
+  `plataforma.tuhotel.app` redirige 301 al apex conservando la ruta (quedaba un DNS residual
+  del custom domain ya borrado, servido por la ruta comodín).
+- DNS: el token OAuth de wrangler no tiene permiso de DNS (403), así que el registro
+  `* AAAA 100::` proxiuado se cargó en el panel de Cloudflare (con asistencia sobre la PC del
+  responsable). Subdominio `demo-giraldilla.tuhotel.app` registrado en `hotel_domains`
+  (verificado, como lo hace Ajustes → Dominios).
+- **Verificado en producción** (Version `fd230d9b-…`): `tuhotel.app/login` 200 con sesión real
+  y calendario del mes; `tuhotel.app/` 200 sin redirect; `demo-giraldilla.tuhotel.app` 200 con
+  título «Hotel Demo Giraldilla»; `plataforma.tuhotel.app/login` 301 → `tuhotel.app/login`;
+  `…workers.dev/login` 200 (transición). Cierra E.60 y la parte de dominio de E.49.
+
 
 
 
