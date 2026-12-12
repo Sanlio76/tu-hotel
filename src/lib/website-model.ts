@@ -70,6 +70,8 @@ export type CanvasObject = {
   // imagen
   url?: string;
   alt?: string;
+  /** Recorte de la imagen: «cover» (llenar, por defecto) o «contain» (entera). */
+  fit?: "cover" | "contain";
   // carrusel
   images?: CarouselImage[];
   carouselStyle?: CarouselStyle;
@@ -89,6 +91,8 @@ export type CanvasObject = {
   label?: string;
   action?: ButtonAction;
   target?: string;
+  /** Aspecto del botón: lleno (por defecto), solo borde o solo texto. */
+  variant?: "filled" | "outline" | "text";
   /** Enlace del objeto (texto, imagen, forma, carrusel o botón). Opcional. */
   link?: SiteLink;
   /** Bloqueado: no se puede arrastrar, redimensionar, alinear ni borrar desde el lienzo. */

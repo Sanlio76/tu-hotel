@@ -1,5 +1,6 @@
 "use client";
 
+import { buttonPaint, imageFit } from "@/lib/site-object-style";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import {
@@ -147,8 +148,9 @@ export function SiteVisual({
             style={{
               width: "100%",
               aspectRatio: `${obj.w} / ${obj.h}`,
-              objectFit: "cover",
-              borderRadius: 12,
+              objectFit: imageFit(obj),
+              // Sin esquinas elegidas, la pila celular mantiene su redondeo suave.
+              borderRadius: obj.radius ?? 12,
             }}
           />
         ) : null;
@@ -219,13 +221,11 @@ export function SiteVisual({
           justifyContent: "center",
           width: "100%",
           padding: "12px 20px",
-          background: obj.fill && obj.fill !== "none" ? obj.fill : "var(--site-primary)",
-          color: obj.color || "#ffffff",
+          ...buttonPaint(obj, "var(--site-primary)"),
           fontWeight: obj.bold ? 700 : 500,
           fontSize: Math.max(13, Math.min(20, compactFontPx(obj))),
           borderRadius: (obj.radius ?? 0) * scale,
           textAlign: "center",
-          textDecoration: "none",
           whiteSpace: "nowrap",
           boxSizing: "border-box",
         };
@@ -361,7 +361,12 @@ export function SiteVisual({
               <img
                 src={obj.url}
                 alt={obj.alt ?? ""}
-                style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  objectFit: imageFit(obj),
+                  borderRadius: obj.radius ? `${(obj.radius / w) * 100}cqw` : undefined,
+                }}
               />
             ) : null
           ) : obj.type === "carousel" ? (
@@ -427,13 +432,11 @@ export function SiteVisual({
                 justifyContent: "center",
                 width: "100%",
                 height: "100%",
-                background: obj.fill && obj.fill !== "none" ? obj.fill : "var(--site-primary)",
-                color: obj.color || "#ffffff",
+                ...buttonPaint(obj, "var(--site-primary)"),
                 fontWeight: obj.bold ? 700 : 500,
                 fontSize: `${((obj.fontSize ?? 18) / w) * 100}cqw`,
                 borderRadius: obj.radius ?? 0,
                 textAlign: "center",
-                textDecoration: "none",
                 whiteSpace: "nowrap",
                 boxSizing: "border-box",
                 padding: "0 6%",

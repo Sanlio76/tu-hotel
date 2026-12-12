@@ -54,6 +54,7 @@ const objectSchema = z
     fontFamily: cssValue.optional(),
     url: imageUrl.optional(),
     alt: z.string().max(500).optional(),
+    fit: z.enum(["cover", "contain"]).optional(),
     images: z.array(carouselImageSchema).min(1).max(12).optional(),
     carouselStyle: z.enum(["fade", "slide", "thumbnails"]).optional(),
     shape: z.enum(["rect", "ellipse", "line"]).optional(),
@@ -64,6 +65,7 @@ const objectSchema = z
     // Botón
     label: z.string().max(200).optional(),
     action: z.enum(["reserve", "whatsapp", "phone", "url", "page"]).optional(),
+    variant: z.enum(["filled", "outline", "text"]).optional(),
     // El destino se valida según la acción al renderizar; acá solo se acota
     // tamaño y caracteres de control para no romper HTML ni inyectar URL raras.
     target: z

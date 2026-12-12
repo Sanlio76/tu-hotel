@@ -27,6 +27,7 @@ import {
   type PageBoardPosition,
   type SiteLink,
   type SiteType,
+  type Theme,
   type WebsiteContent,
   type WebsiteNavItem,
   type WebsitePage,
@@ -40,6 +41,17 @@ import { LinkEditor } from "./link-editor";
 import { PagesBoard } from "./pages-board";
 import { PagesPanel } from "./pages-panel";
 import { movePageOnBoard } from "@/lib/website-board";
+import {
+  BUTTON_VARIANTS,
+  IMAGE_CORNERS,
+  TEXT_STYLES,
+  activeTextStyle,
+  imageCorner,
+  imageFit,
+  imagesMissingAlt,
+  missingAltMessage,
+  textStylePatch,
+} from "@/lib/site-object-style";
 
 const inputClass =
   "w-full rounded border border-stone-300 px-2 py-1 text-xs text-stone-800 outline-none focus:border-brand-800";
@@ -109,6 +121,98 @@ function NumField({
       />
       {hint && <span className="text-[10px] font-normal tabular-nums text-stone-400">{hint}</span>}
     </label>
+  );
+}
+
+/** Colores del tema a un toque + selector libre (Paquete 19, Fase B). */
+function ThemeColorPicker({
+  label,
+  value,
+  theme,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  theme: Theme;
+  onChange: (v: string) => void;
+}) {
+  const swatches: Array<[string, string]> = [
+    ["Principal", theme.primary],
+    ["Acento", theme.accent],
+    ["Texto", theme.text],
+    ["Fondo", theme.background],
+    ["Blanco", "#ffffff"],
+  ];
+  const current = value.toLowerCase();
+  return (
+    <div>
+      <p className="mb-1 text-[11px] font-medium text-stone-500">{label}</p>
+      <div className="flex items-center gap-1.5">
+        {swatches.map(([name, color]) => {
+          const pressed = current === color.toLowerCase();
+          return (
+            <button
+              key={name}
+              type="button"
+              onClick={() => onChange(color)}
+              aria-label={`${label}: ${name}`}
+              aria-pressed={pressed}
+              title={`${name} del tema`}
+              className={`h-6 w-6 rounded-full border border-stone-300 ${
+                pressed ? "ring-2 ring-brand-800 ring-offset-1" : ""
+              }`}
+              style={{ background: color }}
+            />
+          );
+        })}
+        <label className="ml-1 flex items-center gap-1 text-[10px] text-stone-500" title="Otro color">
+          <input
+            type="color"
+            aria-label={`${label}: otro color`}
+            value={/^#[0-9a-f]{6}$/i.test(value) ? value : "#000000"}
+            onChange={(e) => onChange(e.target.value)}
+            className="h-6 w-7 cursor-pointer rounded border border-stone-300 bg-white p-0"
+          />
+          Otro
+        </label>
+      </div>
+    </div>
+  );
+}
+
+/** Grupo de opciones a un toque (estilos, recorte, esquinas, aspecto). */
+function ChoiceRow<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: ReadonlyArray<{ id: T; label: string }>;
+  value: T | null;
+  onChange: (id: T) => void;
+}) {
+  return (
+    <div>
+      <p className="mb-1 text-[11px] font-medium text-stone-500">{label}</p>
+      <div role="group" aria-label={label} className="flex flex-wrap gap-1">
+        {options.map((option) => (
+          <button
+            key={option.id}
+            type="button"
+            onClick={() => onChange(option.id)}
+            aria-pressed={value === option.id}
+            className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium ${
+              value === option.id
+                ? "border-brand-800 bg-brand-800 text-white"
+                : "border-stone-300 text-stone-700 hover:bg-stone-100"
+            }`}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -408,6 +512,7 @@ export function WebsiteEditor({
   /** Popover de enlace de la barrita sobre la selección (id del objeto). */
   const [linkPopoverFor, setLinkPopoverFor] = useState<string | null>(null);
   const selectionFileRef = useRef<HTMLInputElement>(null);
+  const imagePanelFileRef = useRef<HTMLInputElement>(null);
   const [activePage, setActivePage] = useState(0);
   /** Vista general de páginas («Páginas») o edición de una página («Editar»). Solo en sitios multi. */
   const [editorMode, setEditorMode] = useState<"pages" | "edit">("edit");
@@ -1407,6 +1512,17 @@ export function WebsiteEditor({
   }
 
   async function handlePublish() {
+    // Toda foto necesita descripción antes de publicar: se lleva al usuario a la primera.
+    const missingAlt = imagesMissingAlt(draftRef.current);
+    if (missingAlt.length > 0) {
+      const first = missingAlt[0];
+      switchPage(first.pageIndex);
+      setEditorMode("edit");
+      setViewMode("desktop");
+      setSelectedIds([first.id]);
+      setMessage(missingAltMessage(missingAlt.length));
+      return;
+    }
     setSaving(true);
     setMessage("");
     // Lo pendiente del guardado automático se guarda primero (nunca queda uno viejo después).
@@ -1466,6 +1582,69 @@ export function WebsiteEditor({
     }
     setMessage(json.error ?? "No se pudo subir.");
     return null;
+  }
+
+  /** Estilo del sitio: colores del tema, tipografía y combinaciones (riel «Estilo» y lienzo sin selección). */
+  function siteStyleSection() {
+    return (
+                <section>
+                  <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">Estilo del sitio</h3>
+                  <div className="grid grid-cols-3 gap-2">
+                    <ColorField label="Principal" value={draft.theme.primary} onChange={(v) => setTheme({ primary: v })} />
+                    <ColorField label="Acento" value={draft.theme.accent} onChange={(v) => setTheme({ accent: v })} />
+                    <ColorField label="Texto" value={draft.theme.text} onChange={(v) => setTheme({ text: v })} />
+                  </div>
+                  <label className="mt-2 flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
+                    Tipografía
+                    <select
+                      value={draft.theme.font}
+                      onChange={(e) => setTheme({ font: e.target.value })}
+                      className={`${inputClass} bg-white`}
+                    >
+                      <option value="sans">Sin serif (moderna)</option>
+                      <option value="serif">Con serif (clásica)</option>
+                    </select>
+                  </label>
+
+                  <div className="mt-3">
+                    <p className="text-[11px] font-medium text-stone-500">
+                      Combinaciones sugeridas
+                    </p>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {SITE_FONT_COMBOS.map((combo) => (
+                        <button
+                          key={combo.label}
+                          type="button"
+                          title="Aplica la serif a los títulos (texto grande) y la sans al resto de esta página"
+                          onClick={() => {
+                            setObjects(
+                              activeCanvas.objects.map((o) =>
+                                o.type === "text" && !o.locked
+                                  ? {
+                                      ...o,
+                                      fontFamily:
+                                        (o.fontSize ?? 24) >= TITLE_FONT_MIN_SIZE
+                                          ? combo.title
+                                          : combo.body,
+                                    }
+                                  : o,
+                              ),
+                            );
+                            setTheme({ font: "serif" });
+                          }}
+                          className="rounded-lg border border-stone-300 px-2 py-1 text-[11px] font-medium hover:bg-stone-100"
+                          style={{ fontFamily: combo.title }}
+                        >
+                          {combo.label}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="mt-1 text-[11px] leading-relaxed text-stone-500">
+                      Aplica título + texto de una vez en esta página.
+                    </p>
+                  </div>
+                </section>
+    );
   }
 
   const railItems: Array<{ id: RailPanel; icon: string; label: string }> = [
@@ -1940,63 +2119,7 @@ export function WebsiteEditor({
 
             {railPanel === "style" && (
               <div className="space-y-4 p-3">
-              <section>
-                <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">Tema</h3>
-                <div className="grid grid-cols-3 gap-2">
-                  <ColorField label="Principal" value={draft.theme.primary} onChange={(v) => setTheme({ primary: v })} />
-                  <ColorField label="Acento" value={draft.theme.accent} onChange={(v) => setTheme({ accent: v })} />
-                  <ColorField label="Texto" value={draft.theme.text} onChange={(v) => setTheme({ text: v })} />
-                </div>
-                <label className="mt-2 flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
-                  Tipografía
-                  <select
-                    value={draft.theme.font}
-                    onChange={(e) => setTheme({ font: e.target.value })}
-                    className={`${inputClass} bg-white`}
-                  >
-                    <option value="sans">Sin serif (moderna)</option>
-                    <option value="serif">Con serif (clásica)</option>
-                  </select>
-                </label>
-
-                <div className="mt-3">
-                  <p className="text-[11px] font-medium text-stone-500">
-                    Combinaciones sugeridas
-                  </p>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {SITE_FONT_COMBOS.map((combo) => (
-                      <button
-                        key={combo.label}
-                        type="button"
-                        title="Aplica la serif a los títulos (texto grande) y la sans al resto de esta página"
-                        onClick={() => {
-                          setObjects(
-                            activeCanvas.objects.map((o) =>
-                              o.type === "text" && !o.locked
-                                ? {
-                                    ...o,
-                                    fontFamily:
-                                      (o.fontSize ?? 24) >= TITLE_FONT_MIN_SIZE
-                                        ? combo.title
-                                        : combo.body,
-                                  }
-                                : o,
-                            ),
-                          );
-                          setTheme({ font: "serif" });
-                        }}
-                        className="rounded-lg border border-stone-300 px-2 py-1 text-[11px] font-medium hover:bg-stone-100"
-                        style={{ fontFamily: combo.title }}
-                      >
-                        {combo.label}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="mt-1 text-[11px] leading-relaxed text-stone-500">
-                    Aplica título + texto de una vez en esta página.
-                  </p>
-                </div>
-              </section>
+              {siteStyleSection()}
                 <section className="border-t border-stone-200 pt-3">
                   <button
                     type="button"
@@ -2208,165 +2331,81 @@ export function WebsiteEditor({
                 <span className="text-[10px] text-stone-400">#{selected.id}</span>
               </div>
 
-              <Section title="Posición y tamaño">
-                {selected.locked && (
-                  <p className="rounded border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] text-amber-900">
-                    🔒 Bloqueado: no se mueve ni se redimensiona. Desbloquealo para editarlo.
-                  </p>
-                )}
-                <div className="grid grid-cols-2 gap-2">
-                  <NumField
-                    label="X"
-                    value={selected.x}
-                    disabled={selected.locked}
-                    hint={formatCm(selected.x)}
-                    onChange={(v) => updateObject(selected.id, { x: v })}
-                  />
-                  <NumField
-                    label="Y"
-                    value={selected.y}
-                    disabled={selected.locked}
-                    hint={formatCm(selected.y)}
-                    onChange={(v) => updateObject(selected.id, { y: v })}
-                  />
-                  <NumField
-                    label="Ancho"
-                    value={selected.w}
-                    min={24}
-                    disabled={selected.locked}
-                    hint={formatCm(selected.w)}
-                    onChange={(v) => updateObject(selected.id, { w: v })}
-                  />
-                  <NumField
-                    label="Alto"
-                    value={selected.h}
-                    min={24}
-                    disabled={selected.locked}
-                    hint={formatCm(selected.h)}
-                    onChange={(v) => updateObject(selected.id, { h: v })}
-                  />
-                </div>
-              </Section>
-
-              {alignSection()}
-
-              {selected.type !== "button" && selected.type !== "booking" && (
-                <Section title="Enlace" defaultOpen={false}>
-                  <LinkEditor
-                    link={selected.link}
-                    pages={pages}
-                    onChange={(link) => setObjectLink(selected.id, link)}
-                  />
-                </Section>
-              )}
-
-              <Section title="Celular" defaultOpen={false}>
-                <label className="flex items-center gap-2 text-xs font-medium text-stone-700">
-                  <input
-                    type="checkbox"
-                    checked={selected.mobileHidden === true}
-                    disabled={selected.locked}
-                    onChange={(e) =>
-                      updateObject(selected.id, { mobileHidden: e.target.checked })
-                    }
-                    className="accent-stone-900"
-                  />
-                  Ocultar en celular
-                </label>
-                {selected.type === "shape" &&
-                  selected.mobileHidden !== false &&
-                  selected.mobileOrder === undefined && (
-                    <p className="text-[11px] leading-relaxed text-stone-500">
-                      Las formas decorativas se ocultan en celular por defecto;
-                      desmarcá esta casilla para mostrarla.
-                    </p>
-                  )}
-                <label className="flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
-                  Orden en celular
-                  <input
-                    type="number"
-                    value={selected.mobileOrder ?? ""}
-                    disabled={selected.locked}
-                    placeholder="Automático"
-                    onChange={(e) => {
-                      const raw = e.target.value.trim();
-                      const parsed = raw === "" ? undefined : Number.parseInt(raw, 10);
-                      updateObject(selected.id, {
-                        mobileOrder:
-                          parsed !== undefined && Number.isFinite(parsed)
-                            ? parsed
-                            : undefined,
-                      });
-                    }}
-                    className={`${inputClass} bg-white`}
-                  />
-                </label>
-              </Section>
-
               {selected.type === "text" && (
-                <Section title="Texto">
-                  <textarea
-                    value={selected.text ?? ""}
-                    onChange={(e) => updateObject(selected.id, { text: e.target.value })}
-                    rows={4}
-                    className={inputClass}
-                  />
-                  <label className="mt-2 flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
-                    Fuente
-                    <select
-                      value={selected.fontFamily ?? ""}
-                      onChange={(e) => updateObject(selected.id, { fontFamily: e.target.value || undefined })}
-                      className={`${inputClass} bg-white`}
-                    >
-                      <option value="">Heredar del tema</option>
-                      {SITE_FONTS.map((f) => (
-                        <option key={f.value} value={f.value} style={{ fontFamily: f.value }}>
-                          {f.label}
-                        </option>
+                <>
+                  <Section title="Texto">
+                    <textarea
+                      aria-label="Texto"
+                      value={selected.text ?? ""}
+                      onChange={(e) => updateObject(selected.id, { text: e.target.value })}
+                      rows={4}
+                      className={inputClass}
+                    />
+                    <ChoiceRow
+                      label="Estilo"
+                      options={TEXT_STYLES}
+                      value={activeTextStyle(selected)}
+                      onChange={(id) => updateObject(selected.id, textStylePatch(id))}
+                    />
+                    <ThemeColorPicker
+                      label="Color del texto"
+                      value={selected.color ?? draft.theme.text}
+                      theme={draft.theme}
+                      onChange={(v) => updateObject(selected.id, { color: v })}
+                    />
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => updateObject(selected.id, { bold: !selected.bold })}
+                        aria-pressed={Boolean(selected.bold)}
+                        className={`rounded border px-2 py-1 text-xs font-bold ${
+                          selected.bold ? "border-brand-800 bg-brand-800 text-white" : "border-stone-300"
+                        }`}
+                        title="Negrita"
+                      >
+                        N
+                      </button>
+                      {(["left", "center", "right"] as const).map((a) => (
+                        <button
+                          key={a}
+                          type="button"
+                          onClick={() => updateObject(selected.id, { align: a })}
+                          className={`rounded border p-1 ${
+                            (selected.align ?? "left") === a
+                              ? "border-brand-800 bg-brand-800 text-white"
+                              : "border-stone-300"
+                          }`}
+                          title={a === "left" ? "Izquierda" : a === "center" ? "Centro" : "Derecha"}
+                        >
+                          <AlignIcon kind={a === "left" ? "left" : a === "center" ? "hcenter" : "right"} />
+                        </button>
                       ))}
-                    </select>
-                  </label>
-                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    </div>
+                  </Section>
+                  <Section title="Fuente y tamaño" defaultOpen={false}>
+                    <label className="flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
+                      Fuente
+                      <select
+                        value={selected.fontFamily ?? ""}
+                        onChange={(e) => updateObject(selected.id, { fontFamily: e.target.value || undefined })}
+                        className={`${inputClass} bg-white`}
+                      >
+                        <option value="">Heredar del tema</option>
+                        {SITE_FONTS.map((f) => (
+                          <option key={f.value} value={f.value} style={{ fontFamily: f.value }}>
+                            {f.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                     <NumField
                       label="Tamaño"
                       value={selected.fontSize ?? 24}
                       min={8}
                       onChange={(v) => updateObject(selected.id, { fontSize: v })}
                     />
-                    <ColorField
-                      label="Color"
-                      value={selected.color ?? "#22302c"}
-                      onChange={(v) => updateObject(selected.id, { color: v })}
-                    />
-                  </div>
-                  <div className="mt-2 flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => updateObject(selected.id, { bold: !selected.bold })}
-                      className={`rounded border px-2 py-1 text-xs font-bold ${
-                        selected.bold ? "border-brand-800 bg-brand-800 text-white" : "border-stone-300"
-                      }`}
-                      title="Negrita"
-                    >
-                      N
-                    </button>
-                    {(["left", "center", "right"] as const).map((a) => (
-                      <button
-                        key={a}
-                        type="button"
-                        onClick={() => updateObject(selected.id, { align: a })}
-                        className={`rounded border p-1 ${
-                          (selected.align ?? "left") === a
-                            ? "border-brand-800 bg-brand-800 text-white"
-                            : "border-stone-300"
-                        }`}
-                        title={a === "left" ? "Izquierda" : a === "center" ? "Centro" : "Derecha"}
-                      >
-                        <AlignIcon kind={a === "left" ? "left" : a === "center" ? "hcenter" : "right"} />
-                      </button>
-                    ))}
-                  </div>
-                </Section>
+                  </Section>
+                </>
               )}
 
               {selected.type === "shape" && (
@@ -2446,24 +2485,91 @@ export function WebsiteEditor({
               )}
 
               {selected.type === "image" && (
-                <Section title="Imagen">
-                  <label className="flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
-                    Dirección (URL)
+                <>
+                  <Section title="Imagen">
+                    <div className="overflow-hidden rounded-lg border border-stone-200 bg-stone-100">
+                      {selected.url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={selected.url}
+                          alt=""
+                          className="h-28 w-full"
+                          style={{ objectFit: imageFit(selected) }}
+                        />
+                      ) : (
+                        <div className="flex h-28 items-center justify-center text-[11px] text-stone-400">
+                          Sin foto
+                        </div>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => imagePanelFileRef.current?.click()}
+                      className="w-full rounded-lg border border-stone-300 px-2 py-1.5 text-xs font-medium hover:bg-stone-100"
+                    >
+                      Cambiar foto
+                    </button>
                     <input
-                      value={selected.url ?? ""}
-                      onChange={(e) => updateObject(selected.id, { url: e.target.value })}
-                      className={inputClass}
+                      ref={imagePanelFileRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      aria-hidden="true"
+                      tabIndex={-1}
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (!file) return;
+                        const url = await uploadFile(file);
+                        if (url) updateObject(selected.id, { url });
+                      }}
                     />
-                  </label>
-                  <label className="mt-2 flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
-                    Texto alternativo
-                    <input
-                      value={selected.alt ?? ""}
-                      onChange={(e) => updateObject(selected.id, { alt: e.target.value })}
-                      className={inputClass}
+                    <ChoiceRow
+                      label="Recorte"
+                      options={[
+                        { id: "cover", label: "Llenar" },
+                        { id: "contain", label: "Entera" },
+                      ]}
+                      value={imageFit(selected)}
+                      onChange={(id) => updateObject(selected.id, { fit: id === "contain" ? "contain" : undefined })}
                     />
-                  </label>
-                </Section>
+                    <ChoiceRow
+                      label="Esquinas"
+                      options={IMAGE_CORNERS}
+                      value={imageCorner(selected.radius)}
+                      onChange={(id) =>
+                        updateObject(selected.id, {
+                          radius: IMAGE_CORNERS.find((c) => c.id === id)?.radius || undefined,
+                        })
+                      }
+                    />
+                    <label className="flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
+                      Descripción (obligatoria para publicar)
+                      <input
+                        value={selected.alt ?? ""}
+                        onChange={(e) => updateObject(selected.id, { alt: e.target.value })}
+                        placeholder="Ej.: Habitación doble con vista a la laguna"
+                        aria-invalid={!selected.alt?.trim()}
+                        className={`${inputClass} ${
+                          selected.alt?.trim() ? "" : "border-red-300 bg-red-50/50"
+                        }`}
+                      />
+                      <span className="text-[10px] font-normal text-stone-400">
+                        Contá qué se ve: la leen los buscadores y quienes usan lector de pantalla.
+                      </span>
+                    </label>
+                  </Section>
+                  <Section title="Dirección de la imagen" defaultOpen={false}>
+                    <label className="flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
+                      Dirección (URL)
+                      <input
+                        value={selected.url ?? ""}
+                        onChange={(e) => updateObject(selected.id, { url: e.target.value })}
+                        className={inputClass}
+                      />
+                    </label>
+                  </Section>
+                </>
               )}
 
               {selected.type === "carousel" && (
@@ -2566,62 +2672,170 @@ export function WebsiteEditor({
               )}
 
               {selected.type === "button" && (
-                <Section title="Botón">
-                  <label className="flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
-                    Texto
-                    <input
-                      value={selected.label ?? ""}
-                      onChange={(e) => updateObject(selected.id, { label: e.target.value })}
-                      className={inputClass}
-                      placeholder="Reservar"
+                <>
+                  <Section title="Botón">
+                    <label className="flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
+                      Texto del botón
+                      <input
+                        value={selected.label ?? ""}
+                        onChange={(e) => updateObject(selected.id, { label: e.target.value })}
+                        className={inputClass}
+                        placeholder="Reservar"
+                      />
+                    </label>
+                    <div>
+                      <p className="mb-1 text-[11px] font-medium text-stone-500">Al tocarlo…</p>
+                      <LinkEditor
+                        link={selectedLinkValue(selected)}
+                        isButton
+                        pages={pages}
+                        onChange={(link) => setObjectLink(selected.id, link)}
+                      />
+                    </div>
+                    <ChoiceRow
+                      label="Aspecto"
+                      options={BUTTON_VARIANTS}
+                      value={selected.variant ?? "filled"}
+                      onChange={(id) => updateObject(selected.id, { variant: id === "filled" ? undefined : id })}
                     />
-                  </label>
-                  <div className="mt-2">
-                    <p className="mb-1 text-[11px] font-medium text-stone-500">Enlace del botón</p>
-                    <LinkEditor
-                      link={selectedLinkValue(selected)}
-                      isButton
-                      pages={pages}
-                      onChange={(link) => setObjectLink(selected.id, link)}
-                    />
-                  </div>
-                  <div className="mt-2 grid grid-cols-2 gap-2">
-                    <ColorField
-                      label="Fondo"
-                      value={selected.fill ?? "#134e48"}
+                    <ThemeColorPicker
+                      label={(selected.variant ?? "filled") === "filled" ? "Color del botón" : "Color del borde y la letra"}
+                      value={selected.fill && selected.fill !== "none" ? selected.fill : draft.theme.primary}
+                      theme={draft.theme}
                       onChange={(v) => updateObject(selected.id, { fill: v })}
                     />
-                    <ColorField
-                      label="Texto"
-                      value={selected.color ?? "#ffffff"}
-                      onChange={(v) => updateObject(selected.id, { color: v })}
-                    />
-                  </div>
-                  <div className="mt-2 grid grid-cols-2 gap-2">
-                    <NumField
-                      label="Tamaño"
-                      value={selected.fontSize ?? 18}
-                      min={8}
-                      onChange={(v) => updateObject(selected.id, { fontSize: v })}
-                    />
-                    <NumField
-                      label="Radio"
-                      value={selected.radius ?? 10}
-                      min={0}
-                      onChange={(v) => updateObject(selected.id, { radius: v })}
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => updateObject(selected.id, { bold: !selected.bold })}
-                    className={`mt-2 rounded border px-2 py-1 text-xs font-bold ${
-                      selected.bold ? "border-brand-800 bg-brand-800 text-white" : "border-stone-300"
-                    }`}
-                  >
-                    Negrita
-                  </button>
+                  </Section>
+                  <Section title="Letra y bordes" defaultOpen={false}>
+                    <div className="grid grid-cols-2 gap-2">
+                      <ColorField
+                        label="Color de la letra"
+                        value={selected.color ?? "#ffffff"}
+                        onChange={(v) => updateObject(selected.id, { color: v })}
+                      />
+                      <NumField
+                        label="Tamaño"
+                        value={selected.fontSize ?? 18}
+                        min={8}
+                        onChange={(v) => updateObject(selected.id, { fontSize: v })}
+                      />
+                      <NumField
+                        label="Radio"
+                        value={selected.radius ?? 10}
+                        min={0}
+                        onChange={(v) => updateObject(selected.id, { radius: v })}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => updateObject(selected.id, { bold: !selected.bold })}
+                      aria-pressed={Boolean(selected.bold)}
+                      className={`rounded border px-2 py-1 text-xs font-bold ${
+                        selected.bold ? "border-brand-800 bg-brand-800 text-white" : "border-stone-300"
+                      }`}
+                    >
+                      Negrita
+                    </button>
+                  </Section>
+                </>
+              )}
+
+              <Section
+                title="Posición y tamaño"
+                defaultOpen={!["text", "image", "button"].includes(selected.type)}
+              >
+                {selected.locked && (
+                  <p className="rounded border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] text-amber-900">
+                    🔒 Bloqueado: no se mueve ni se redimensiona. Desbloquealo para editarlo.
+                  </p>
+                )}
+                <div className="grid grid-cols-2 gap-2">
+                  <NumField
+                    label="X"
+                    value={selected.x}
+                    disabled={selected.locked}
+                    hint={formatCm(selected.x)}
+                    onChange={(v) => updateObject(selected.id, { x: v })}
+                  />
+                  <NumField
+                    label="Y"
+                    value={selected.y}
+                    disabled={selected.locked}
+                    hint={formatCm(selected.y)}
+                    onChange={(v) => updateObject(selected.id, { y: v })}
+                  />
+                  <NumField
+                    label="Ancho"
+                    value={selected.w}
+                    min={24}
+                    disabled={selected.locked}
+                    hint={formatCm(selected.w)}
+                    onChange={(v) => updateObject(selected.id, { w: v })}
+                  />
+                  <NumField
+                    label="Alto"
+                    value={selected.h}
+                    min={24}
+                    disabled={selected.locked}
+                    hint={formatCm(selected.h)}
+                    onChange={(v) => updateObject(selected.id, { h: v })}
+                  />
+                </div>
+              </Section>
+
+              {alignSection()}
+
+              {selected.type !== "button" && selected.type !== "booking" && (
+                <Section title="Enlace" defaultOpen={false}>
+                  <LinkEditor
+                    link={selected.link}
+                    pages={pages}
+                    onChange={(link) => setObjectLink(selected.id, link)}
+                  />
                 </Section>
               )}
+
+              <Section title="Celular" defaultOpen={false}>
+                <label className="flex items-center gap-2 text-xs font-medium text-stone-700">
+                  <input
+                    type="checkbox"
+                    checked={selected.mobileHidden === true}
+                    disabled={selected.locked}
+                    onChange={(e) =>
+                      updateObject(selected.id, { mobileHidden: e.target.checked })
+                    }
+                    className="accent-stone-900"
+                  />
+                  Ocultar en celular
+                </label>
+                {selected.type === "shape" &&
+                  selected.mobileHidden !== false &&
+                  selected.mobileOrder === undefined && (
+                    <p className="text-[11px] leading-relaxed text-stone-500">
+                      Las formas decorativas se ocultan en celular por defecto;
+                      desmarcá esta casilla para mostrarla.
+                    </p>
+                  )}
+                <label className="flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
+                  Orden en celular
+                  <input
+                    type="number"
+                    value={selected.mobileOrder ?? ""}
+                    disabled={selected.locked}
+                    placeholder="Automático"
+                    onChange={(e) => {
+                      const raw = e.target.value.trim();
+                      const parsed = raw === "" ? undefined : Number.parseInt(raw, 10);
+                      updateObject(selected.id, {
+                        mobileOrder:
+                          parsed !== undefined && Number.isFinite(parsed)
+                            ? parsed
+                            : undefined,
+                      });
+                    }}
+                    className={`${inputClass} bg-white`}
+                  />
+                </label>
+              </Section>
 
               <Section title="Capa" defaultOpen={false}>
                 <div className="flex gap-1.5">
@@ -2703,6 +2917,7 @@ export function WebsiteEditor({
                 </div>
               </section>
 
+              <div className="border-t border-stone-200 pt-3">{siteStyleSection()}</div>
 
               <section className="border-t border-stone-200 pt-3">
                 <button

@@ -276,6 +276,8 @@ test.describe("editor del sitio", () => {
         buffer: png,
       });
       await expect(page.getByText("Imagen subida.")).toBeVisible();
+      // La descripción es obligatoria para publicar (Paquete 19, Fase B).
+      await page.getByPlaceholder("Ej.: Habitación doble con vista a la laguna").fill("Foto de prueba enlazada");
       await expect(page.locator('[data-canvas-object="image"]').filter({ visible: true }).first()).toBeVisible();
 
       await page.locator("summary", { hasText: "Enlace" }).click();
