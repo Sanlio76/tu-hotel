@@ -237,3 +237,15 @@ describe("navItems (menú de navegación)", () => {
     expect(rows[0]?.label).toBe("Inicio");
   });
 });
+
+describe("linkHref · destino de página", () => {
+  const opts = { sitePath: "/h/demo", homeSlug: "inicio" };
+  it("rechaza destinos que no son un slug de página", () => {
+    expect(linkHref({ action: "page", target: "../admin" }, opts)).toBeNull();
+    expect(linkHref({ action: "page", target: "a/b" }, opts)).toBeNull();
+    expect(linkHref({ action: "page", target: "Habitaciones" }, opts)).toBeNull();
+  });
+  it("acepta slugs válidos", () => {
+    expect(linkHref({ action: "page", target: "pagina-2" }, opts)).toBe("/h/demo/pagina-2");
+  });
+});

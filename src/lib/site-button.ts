@@ -44,6 +44,8 @@ export function linkHref(
     if (opts?.sitePath === undefined) return null;
     const root = (opts.sitePath.trim() || "/").replace(/\/+$/, "") || "/";
     if (!target) return root;
+    // Mismo patrón que el slug de página del esquema: evita `../` u otras rutas.
+    if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(target)) return null;
     if (opts?.homeSlug && target === opts.homeSlug) return root;
     return `${root}/${target}`;
   }
