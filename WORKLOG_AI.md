@@ -5610,4 +5610,14 @@ desde `master` (`28cbd7f`).
 integración OK, `npm run build` OK. Sin revisión visual con sesión; falta la E2E del
 responsable.
 
+**Primera E2E del responsable:** 5 fallas.
+- «Bloqueado» quedó dentro de «Posición y tamaño», ahora plegada: el aviso pasa arriba del panel.
+- La prueba nueva buscaba «Título» sin `exact` y también encontraba «Subtítulo».
+- **Error previo, ahora visible:** en sitios de varias páginas, la propuesta del asistente
+  cambiaba `canvas` pero no la página activa, así que no se veía. Ahora se vuelca a la página.
+- Las dos del sitio público fallan porque la demo de staging ya no tiene el contenido de la
+  semilla (es un sitio multi de una página con la plantilla «Clásico»). Las tres primeras E2E
+  del editor no restauraban la demo; ahora guardan y restauran el sitio como las demás.
+  Recuperar la demo: `npm run seed:demo` (datos ficticios de staging), a cargo del responsable.
+
 **Pendiente:** E2E, revisión y merge. No se publicó. Siguiente: Fase C.

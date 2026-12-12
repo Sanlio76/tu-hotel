@@ -2139,7 +2139,18 @@ export function WebsiteEditor({
                 selected={selected}
                 aiMode={aiMode}
                 onApply={(next) => {
-                  applyDraft(next, false);
+                  // El asistente trabaja sobre `canvas` (espejo de la página activa):
+                  // en sitios de varias páginas hay que volcarlo a esa página.
+                  const synced =
+                    next.siteType === "multi" && next.pages?.length
+                      ? {
+                          ...next,
+                          pages: next.pages.map((page, index) =>
+                            index === activePage ? { ...page, canvas: next.canvas } : page,
+                          ),
+                        }
+                      : next;
+                  applyDraft(synced, false);
                   setMessage(
                     "Propuesta del asistente aplicada. Deshacela con Ctrl+Z si no te convence.",
                   );
@@ -2330,6 +2341,11 @@ export function WebsiteEditor({
                 </span>
                 <span className="text-[10px] text-stone-400">#{selected.id}</span>
               </div>
+              {selected.locked && (
+                <p className="rounded border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] text-amber-900">
+                  🔒 Bloqueado: no se mueve ni se redimensiona. Desbloquealo para editarlo.
+                </p>
+              )}
 
               {selected.type === "text" && (
                 <>
@@ -2743,11 +2759,6 @@ export function WebsiteEditor({
                 title="Posición y tamaño"
                 defaultOpen={!["text", "image", "button"].includes(selected.type)}
               >
-                {selected.locked && (
-                  <p className="rounded border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] text-amber-900">
-                    🔒 Bloqueado: no se mueve ni se redimensiona. Desbloquealo para editarlo.
-                  </p>
-                )}
                 <div className="grid grid-cols-2 gap-2">
                   <NumField
                     label="X"
