@@ -9,7 +9,7 @@
     "cpu_ms": 60000
   },
   "preview_urls": false,
-  "workers_dev": true,
+  "workers_dev": false,
   // Dominios públicos (tuhotel.app comprado en Cloudflare Registrar):
   "routes": [
     { "pattern": "tuhotel.app", "custom_domain": true },

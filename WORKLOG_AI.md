@@ -5318,7 +5318,9 @@ kiosco; tarjeta de diseño con preview en el admin). D-160.
 - **Verificado en producción** (Version `fd230d9b-…`): `tuhotel.app/login` 200 con sesión real
   y calendario del mes; `tuhotel.app/` 200 sin redirect; `demo-giraldilla.tuhotel.app` 200 con
   título «Hotel Demo Giraldilla»; `plataforma.tuhotel.app/login` 301 → `tuhotel.app/login`;
-  `…workers.dev/login` 200 (transición). Cierra E.60 y la parte de dominio de E.49.
+  `…workers.dev/login` 200 (transición). Cierra E.60 y la parte de dominio de E.49. Ese mismo
+  día, a pedido del responsable, se apagó `workers_dev`: la URL provisoria responde 404 y todo
+  el trabajo continúa en `tuhotel.app`.
 
 
 
