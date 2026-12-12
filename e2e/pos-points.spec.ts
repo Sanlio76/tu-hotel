@@ -116,8 +116,8 @@ test.describe("comercio: puntos de venta por usuario", () => {
       await expect(page.getByRole("button", { name: nameB, exact: true })).toBeHidden();
       await page.locator("#pos-point-select").fill("Punto Restringido A");
       await page.getByRole("button", { name: nameA, exact: true }).click();
-      await expect(page.getByRole("button", { name: `Agregar ${prodA}` })).toBeVisible();
-      await expect(page.getByRole("button", { name: `Agregar ${prodB}` })).toBeHidden();
+      await expect(page.getByRole("button", { name: `Agregar uno de ${prodA}` })).toBeVisible();
+      await expect(page.getByRole("button", { name: `Agregar uno de ${prodB}` })).toBeHidden();
 
       // La dueña cambia la asignación desde Equipo: solo punto B.
       await login(page, OWNER_EMAIL);
@@ -133,8 +133,8 @@ test.describe("comercio: puntos de venta por usuario", () => {
       await login(page, cafeEmail);
       await page.goto(`/dashboard/${hotelId}/comercio`);
       await expect(page.getByRole("heading", { name: "Comercio" })).toBeVisible({ timeout: 30000 });
-      await expect(page.getByRole("button", { name: `Agregar ${prodB}` })).toBeVisible({ timeout: 30000 });
-      await expect(page.getByRole("button", { name: `Agregar ${prodA}` })).toBeHidden();
+      await expect(page.getByRole("button", { name: `Agregar uno de ${prodB}` })).toBeVisible({ timeout: 30000 });
+      await expect(page.getByRole("button", { name: `Agregar uno de ${prodA}` })).toBeHidden();
     } finally {
       await admin.from("pos_products").delete().in("point_id", [pointA!.id, pointB!.id]);
       await admin.from("pos_points").delete().in("id", [pointA!.id, pointB!.id]);

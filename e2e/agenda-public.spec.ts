@@ -115,19 +115,27 @@ test.describe("agenda: público, kiosco y panel (Parte C)", () => {
       await expect(page.getByRole("link", { name: /Agregar a mi calendario/ })).toBeVisible();
 
       // Kiosco: carrusel y vuelta al inicio a los 60 s sin uso (espera real).
+      // El orden depende de los eventos que ya hay en staging: no se asume que
+      // los de la prueba salgan primeros.
       await page.goto(`/h/${hotel!.slug}/agenda/kiosco`);
-      await expect(page.getByRole("heading", { name: titleA })).toBeVisible({
-        timeout: 30000,
-      });
-      // Avanzamos al segundo evento y luego 62 s sin tocar nada: vuelve al primero.
-      await page.getByRole("button", { name: "Siguiente evento" }).click();
-      await expect(page.getByRole("heading", { name: titleB })).toBeVisible({
-        timeout: 30000,
-      });
+      const slideTitle = page.getByRole("heading", { level: 2 }).first();
+      await expect(slideTitle).toBeVisible({ timeout: 30000 });
+      const firstTitle = (await slideTitle.textContent())?.trim() ?? "";
+      const next = page.getByRole("button", { name: "Siguiente evento" });
+      let found = false;
+      for (let i = 0; i < 40; i++) {
+        if ((await slideTitle.textContent())?.trim() === titleA) {
+          found = true;
+          break;
+        }
+        await next.click();
+      }
+      expect(found, `el kiosco muestra ${titleA}`).toBe(true);
+      // Avanzamos y luego 62 s sin tocar nada: vuelve al primero de la lista.
+      await next.click();
+      await expect(slideTitle).not.toHaveText(titleA, { timeout: 30000 });
       await page.waitForTimeout(62_000);
-      await expect(page.getByRole("heading", { name: titleA })).toBeVisible({
-        timeout: 30000,
-      });
+      await expect(slideTitle).toHaveText(firstTitle, { timeout: 30000 });
 
       // Panel del hotel: se ve la agenda y se puede destacar.
       await loginHotel(page);

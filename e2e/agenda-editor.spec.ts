@@ -24,7 +24,7 @@ test.describe("agenda: portal del editor (Parte A)", () => {
 
     await loginAsEditor(page);
     await expect(page).toHaveURL(/\/editor\/eventos/, { timeout: 30000 });
-    await expect(page.getByText("tuhotel")).toBeVisible();
+    await expect(page.getByText("tuhotel · Agenda")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Mis eventos" })).toBeVisible();
 
     // /dashboard y /admin dan 404 para un editor.
