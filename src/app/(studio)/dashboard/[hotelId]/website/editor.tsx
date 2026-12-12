@@ -2689,6 +2689,7 @@ export function WebsiteEditor({
               controllerRef={canvasRef}
               onScaleChange={setCanvasScale}
               renderSelectionToolbar={selectionToolbarContent}
+              primaryColor={draft.theme.primary}
             />
           )}
         </main>
