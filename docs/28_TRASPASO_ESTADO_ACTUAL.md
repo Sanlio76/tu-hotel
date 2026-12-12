@@ -26,8 +26,9 @@ Actualizar este archivo al cerrar cada tarea grande.
    `paquete-17-modo-paginas`. Siguiente: flechas y crear vínculos arrastrando (A3–A4). Ver
    `docs/paquetes/Paquete-17-editor-vista-de-paginas.md` (estado al inicio).
 
-3. **Rediseño del editor (Paquete 19, D-174)** — después del Paquete 17. Fases A–D, una rama y
-   un PR por fase: `docs/paquetes/Paquete-19-rediseno-editor.md`.
+3. **Rediseño del editor (Paquete 19, D-174)** — Fases A–D, una rama y un PR por fase:
+   `docs/paquetes/Paquete-19-rediseno-editor.md`. La **Fase A** (D-176) se adelantó por pedido
+   del responsable y está en la rama `paquete-19-fase-a` (incluye el PR #8). Siguiente: Fase B.
 
 ## Pendientes menores
 
