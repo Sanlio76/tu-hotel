@@ -5666,4 +5666,6 @@ desde `master` (`cd1eb0c`).
 **Verificación:** `npm run typecheck` OK, `npm run lint` OK, `npm test` 317 unitarias + 250 de
 integración OK, `npm run build` OK. Sin revisión visual con sesión; falta la E2E del responsable.
 
-**Pendiente:** E2E, revisión y merge. No se publicó. Siguiente: Fase D.
+**E2E del responsable** (rama `paquete-19-fase-c`): **43 OK, 1 omitida** (recepción), incluida la nueva de primer arranque y secciones.
+
+**Pendiente:** revisión y merge. No se publicó. Siguiente: Fase D.
