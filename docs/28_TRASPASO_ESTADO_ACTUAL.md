@@ -17,13 +17,10 @@ Actualizar este archivo al cerrar cada tarea grande.
 
 ## Próximos pasos (en orden)
 
-1. **Identidad visual de tuhotel (Paquete 18, pendiente de decisión).** Hay tres direcciones de
-   logo y paleta: **A · Arco** (verde laguna #134E48 + dorado #C8932F, continuidad con el panel
-   actual), **B · Llave** (azul noche #1B2A4A + coral #E8664A) y **C · Techo** (terracota
-   #D2693C + carbón #24201D). Tipografía propuesta: Outfit para logo/títulos. Falta que el
-   responsable elija. Después: logo, favicon, íconos PWA (`public/icons`), colores del panel en
-   `globals.css` (`--color-brand-*`, `--color-accent-*`). La marca tuhotel vive en el panel; el
-   sitio de cada hotel usa sus propios colores.
+1. **Identidad visual de tuhotel — decidida (D-172), falta aplicarla.** Paleta A (laguna
+   #134E48 + dorado #C8932F + arena #F6F3EC), ícono techo con sonrisa y Quicksand 700 para el
+   logotipo. Archivos en `public/brand/`. Instrucciones completas en
+   `docs/paquetes/Paquete-18-identidad-visual.md`.
 2. **Vista general de páginas del editor (resto del Paquete 17).** Ver
    `docs/paquetes/Paquete-17-editor-vista-de-paginas.md` (estado al inicio del archivo).
 
