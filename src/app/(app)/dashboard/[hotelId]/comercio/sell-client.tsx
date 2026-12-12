@@ -257,27 +257,41 @@ export function SellPanel({
                 {items.map((p) => {
                   const draft = draftQty[p.id] ?? 0;
                   const inOrder = cart[p.id] ?? 0;
-                  return (
-                    <div
-                      key={p.id}
-                      onClick={addMode === "tap" ? () => bump(p.id, 1) : undefined}
-                      className={`min-h-[120px] rounded-2xl border p-3 ${
-                        addMode === "tap" ? "cursor-pointer select-none active:scale-[0.99]" : ""
-                      } ${
-                        draft > 0 || inOrder > 0
-                          ? "border-brand-700 bg-brand-50"
-                          : "border-stone-200 bg-white"
-                      }`}
-                    >
-                      <p className="text-base font-medium">{p.name}</p>
-                      <p className="mt-1 text-lg font-bold text-brand-900">
+                  const cardClass = `min-h-[120px] rounded-2xl border p-3 ${
+                    draft > 0 || inOrder > 0
+                      ? "border-brand-700 bg-brand-50"
+                      : "border-stone-200 bg-white"
+                  }`;
+                  const cardBody = (
+                    <>
+                      <span className="block text-base font-medium">{p.name}</span>
+                      <span className="mt-1 block text-lg font-bold text-brand-900">
                         {pesos(p.price_cents)}
-                      </p>
+                      </span>
                       {inOrder > 0 && (
-                        <p className="mt-0.5 text-xs font-medium text-brand-800">
+                        <span className="mt-0.5 block text-xs font-medium text-brand-800">
                           En el pedido: {inOrder}
-                        </p>
+                        </span>
                       )}
+                    </>
+                  );
+                  // Modo «tocar suma 1»: la tarjeta es un botón real (teclado y lectores de pantalla).
+                  if (addMode === "tap") {
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        aria-label={`Agregar ${p.name} al pedido`}
+                        onClick={() => bump(p.id, 1)}
+                        className={`${cardClass} w-full cursor-pointer select-none text-left active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700`}
+                      >
+                        {cardBody}
+                      </button>
+                    );
+                  }
+                  return (
+                    <div key={p.id} className={cardClass}>
+                      {cardBody}
                       {addMode === "bulk" && (
                         <div className="mt-2 flex flex-wrap items-center gap-2">
                           <button
