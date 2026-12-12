@@ -5507,5 +5507,11 @@ asistente; la cobertura con sesión queda en la E2E, a correr en la PC del respo
 **Integración con `master`:** el PR #9 (documento del Paquete 19) usó D-174; esta decisión
 quedó como **D-175**.
 
+**Corrección tras la primera E2E del responsable:** 1 falla en la prueba nueva («mover un
+marco»): el primer tamaño medido del lienzo de páginas era provisorio (el cartel de ayuda
+aparece un instante después) y «Ajustar» dejaba los nombres de los marcos fuera de la vista.
+Ahora la vista se reajusta al cambiar el tamaño del visor hasta que el usuario mueve o hace
+zoom, y la prueba compara la posición guardada del marco en lugar de su lugar en pantalla.
+
 **Pendiente:** E2E en la PC del responsable, revisión y merge del PR. Siguiente: paso 3
 (flechas de vínculos y crear vínculos arrastrando, A3–A4).
