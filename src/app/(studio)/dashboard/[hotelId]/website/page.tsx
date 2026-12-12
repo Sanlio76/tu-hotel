@@ -21,19 +21,29 @@ export default async function WebsitePage({
   const supabase = await createClient();
   const { data: hotelRow } = await supabase
     .from("hotels")
-    .select("published, slug")
+    .select("published, slug, contact, settings")
     .eq("id", hotelId)
     .single();
 
   const sitePublished = hotelRow?.published ?? false;
   const siteSlug = hotelRow?.slug ?? "";
   const hasChanges = JSON.stringify(draft) !== JSON.stringify(published);
+  // Datos de Ajustes para el primer arranque y las secciones listas (solo lectura).
+  const contact = (hotelRow?.contact ?? {}) as { email?: string | null; whatsapp?: string | null };
+  const settings = (hotelRow?.settings ?? {}) as { legal_address?: string | null };
+  const hotelData = {
+    name: hotel.hotelName,
+    whatsapp: contact.whatsapp ?? "",
+    address: settings.legal_address ?? "",
+    email: contact.email ?? "",
+  };
 
   return (
     <div className={`${SITE_FONT_VARIABLES} h-full`}>
       <WebsiteEditor
         hotelId={hotelId}
         hotelName={hotel.hotelName}
+        hotelData={hotelData}
         siteSlug={siteSlug}
         initialDraft={draft}
         sitePublished={sitePublished}

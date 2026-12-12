@@ -506,6 +506,67 @@ test.describe("editor del sitio", () => {
     }
   });
 
+  test("primer arranque con plantilla y datos del hotel; secciones listas con clic y arrastrando", async ({ page }) => {
+    test.setTimeout(90_000);
+    const snapshot = await snapshotWebsite();
+    try {
+      // Sitio vacío: el editor ofrece el primer arranque.
+      const blank = {
+        theme: { primary: "#134e48", accent: "#b98a2e", background: "#f8f4eb", text: "#22302c", font: "sans" },
+        canvas: { width: 1000, height: 1600, background: "#f8f4eb", objects: [] },
+      };
+      const { error } = await serviceClient().from("website_content").update({ draft: blank }).eq("hotel_id", DEMO_HOTEL_ID);
+      if (error) throw new Error(error.message);
+
+      await login(page, DEMO.owner.email, DEMO.owner.password);
+      await page.getByRole("link", { name: "Sitio web" }).click();
+      await page.waitForURL(/\/website$/);
+      const dialogo = page.getByRole("dialog", { name: "¿Cómo querés que arranque tu sitio?" });
+      await expect(dialogo).toBeVisible();
+      await expect(dialogo.getByRole("radio", { name: /Empezar en blanco/ })).toBeVisible();
+      await dialogo.getByRole("radio", { name: /Clásico laguna/ }).click();
+      await dialogo.getByRole("radio", { name: /Varias páginas/ }).click();
+      await dialogo.getByRole("button", { name: "Siguiente" }).click();
+
+      // Paso 2: datos precargados desde Ajustes; se pueden cambiar.
+      const datos = page.getByRole("dialog", { name: "Datos de tu hotel" });
+      await expect(datos.getByLabel("Nombre del hotel")).toHaveValue("Hotel Demo Giraldilla");
+      await datos.getByLabel("Nombre del hotel").fill("Posada QA");
+      await datos.getByRole("button", { name: "Crear mi sitio" }).click();
+      await expect(datos).toHaveCount(0);
+
+      // La plantilla quedó con el nombre del hotel, en un sitio de varias páginas.
+      const lienzo = page.getByTestId("canvas-area");
+      await expect(lienzo.getByText("Posada QA junto a la laguna")).toBeVisible();
+      await expect(page.getByLabel("Página que se edita")).toBeVisible();
+      await expect(page.getByTestId("save-status")).toHaveText(/Guardado/, { timeout: 15_000 });
+
+      // Sección con clic: al final de la página.
+      const agregar = await openRail(page, "Agregar");
+      await agregar.getByRole("listitem", { name: "Agregar sección Galería" }).click();
+      await expect(page.getByText(/Sección «Galería» agregada/)).toBeVisible();
+      await expect(lienzo.getByText("Conocé el lugar")).toBeAttached();
+
+      // Sección arrastrada arriba de todo: queda antes que la galería.
+      await canvasBox(page);
+      await agregar.getByRole("listitem", { name: "Agregar sección Opiniones de huéspedes" }).dragTo(lienzo, {
+        targetPosition: { x: 60, y: 20 },
+      });
+      await expect(page.getByText(/Sección «Opiniones de huéspedes» agregada/)).toBeVisible();
+      const opiniones = await lienzo.getByText("Lo que dicen nuestros huéspedes").boundingBox();
+      const galeria = await lienzo.getByText("Conocé el lugar").boundingBox();
+      if (!opiniones || !galeria) throw new Error("No se pudieron medir las secciones.");
+      expect(opiniones.y).toBeLessThan(galeria.y);
+
+      // Una sección es un solo paso de deshacer.
+      await page.getByTitle("Deshacer (Ctrl+Z)").click();
+      await expect(lienzo.getByText("Lo que dicen nuestros huéspedes")).toHaveCount(0);
+      await expect(lienzo.getByText("Conocé el lugar")).toBeAttached();
+    } finally {
+      await restoreWebsite(snapshot);
+    }
+  });
+
   test("barrita sobre la selección y menú ⋯", async ({ page }) => {
     const snapshot = await snapshotWebsite();
     try {

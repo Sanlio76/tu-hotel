@@ -5634,3 +5634,36 @@ desde otra rama (`muse-busqueda-guion-bajo`, creada fuera de esta sesión) y no 
 **Confirmación:** la prueba de guardado automático, sola, pasa (24 s). Con la corrida anterior, todas las E2E quedan en verde (42 OK / 1 omitida).
 
 **Pendiente:** revisión y merge. No se publicó. Siguiente: Fase C.
+
+## 2026-12-12 — Paquete 19, Fase C: primer arranque y secciones listas (8.112)
+
+**Decisión del responsable:** «Vamos con la fase C del paquete 19». Rama `paquete-19-fase-c`
+desde `master` (`cd1eb0c`).
+
+**Hecho comprobado:**
+
+- `src/lib/site-onboarding.ts`: `isBlankSite`, `personalizeText` / `personalizeCanvas`
+  (reemplazan «Tu hotel», el teléfono, el email y la dirección ficticios de las plantillas y
+  quitan «datos ficticios de demostración»; el logo va arriba a la izquierda) y
+  `buildStartContent` (plantilla o en blanco, una o varias páginas).
+- `src/lib/site-sections.ts`: 8 secciones listas (portada con foto, habitaciones con precio,
+  servicios con íconos, galería, ubicación y contacto, reserva destacada, opiniones de
+  huéspedes, pie con redes) hechas con objetos existentes, colores del tema, escaladas al ancho
+  del lienzo y con `groupId` común. `insertSection` las pone al final o donde se sueltan y corre
+  hacia abajo lo de debajo; el lienzo crece. Opiniones: lugares para **opiniones reales** que
+  carga el hotel (no se inventan reseñas). Precios: «Precio por noche: completalo» (no se
+  inventan valores).
+- Editor: con el sitio vacío aparece «¿Cómo querés que arranque tu sitio?» (4 plantillas +
+  «Empezar en blanco», Una página / Varias páginas, «Ahora no») y el paso 2 «Datos de tu hotel»
+  (nombre, WhatsApp, dirección y email precargados desde Ajustes; logo opcional). **No se
+  escribe nada en Ajustes.** En «Agregar», «Secciones listas»: clic → al final; arrastrar al
+  lienzo → donde se suelta (`clientToCanvas` del controlador). Cada sección es un paso de deshacer.
+- `page.tsx` lee `contact` y `settings.legal_address` del hotel (solo lectura).
+- Pruebas: 11 unitarias nuevas (las 8 secciones y los 8 arranques pasan el esquema; fotos con
+  descripción; desplazamiento; datos volcados) y una E2E (primer arranque con plantilla, varias
+  páginas y nombre cambiado; sección con clic; sección arrastrada arriba; deshacer).
+
+**Verificación:** `npm run typecheck` OK, `npm run lint` OK, `npm test` 317 unitarias + 250 de
+integración OK, `npm run build` OK. Sin revisión visual con sesión; falta la E2E del responsable.
+
+**Pendiente:** E2E, revisión y merge. No se publicó. Siguiente: Fase D.

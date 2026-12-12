@@ -41,6 +41,14 @@ import { LinkEditor } from "./link-editor";
 import { PagesBoard } from "./pages-board";
 import { PagesPanel } from "./pages-panel";
 import { movePageOnBoard } from "@/lib/website-board";
+import { buildStartContent, isBlankSite } from "@/lib/site-onboarding";
+import {
+  SECTION_KINDS,
+  buildSection,
+  insertSection,
+  type HotelSiteData,
+  type SectionKind,
+} from "@/lib/site-sections";
 import {
   BUTTON_VARIANTS,
   IMAGE_CORNERS,
@@ -60,6 +68,9 @@ const inputClass =
  * Reloj del historial. Vive fuera del componente porque solo se usa desde
  * manejadores de eventos (nunca durante el render).
  */
+/** Tipo de dato al arrastrar una sección lista al lienzo. */
+const SECTION_DRAG_TYPE = "application/x-tuhotel-section";
+
 /** Paneles del riel izquierdo del editor. */
 type RailPanel = "add" | "layers" | "pages" | "style" | "assistant";
 
@@ -473,6 +484,7 @@ function TemplatePreview({ tpl }: { tpl: SiteTemplate }) {
 export function WebsiteEditor({
   hotelId,
   hotelName,
+  hotelData,
   siteSlug,
   initialDraft,
   sitePublished: initialSitePublished,
@@ -483,6 +495,8 @@ export function WebsiteEditor({
   hotelId: string;
   /** Nombre del hotel para la barra superior. */
   hotelName: string;
+  /** Datos de Ajustes (nombre, WhatsApp, dirección, email) para el primer arranque y las secciones. */
+  hotelData: HotelSiteData;
   /** Slug público del hotel para abrir el sitio real (`/h/{slug}`). */
   siteSlug: string;
   initialDraft: WebsiteContent;
@@ -503,6 +517,12 @@ export function WebsiteEditor({
   /** Referencia elegida a mano para alinear; si no sigue en la selección se usa el último seleccionado. */
   const [referenceId, setReferenceId] = useState<string | null>(null);
   const [templatesOpen, setTemplatesOpen] = useState(false);
+  /** Primer arranque (sitio vacío): 1 = elegir plantilla, 2 = datos del hotel. */
+  const [startStep, setStartStep] = useState<null | 1 | 2>(() => (isBlankSite(initialDraft) ? 1 : null));
+  const [startTemplate, setStartTemplate] = useState<string>(SITE_TEMPLATES[0]?.id ?? "blank");
+  const [startSiteType, setStartSiteType] = useState<SiteType>("single");
+  const [startData, setStartData] = useState<HotelSiteData>(hotelData);
+  const [startLogo, setStartLogo] = useState<string | undefined>(undefined);
   const [viewMode, setViewMode] = useState<"desktop" | "mobile">("desktop");
   const [railPanel, setRailPanel] = useState<RailPanel | null>("add");
   const [zoomMenuOpen, setZoomMenuOpen] = useState(false);
@@ -845,6 +865,7 @@ export function WebsiteEditor({
       viewMode === "desktop" &&
       selectedIds.length === 0 &&
       !templatesOpen &&
+      startStep === null &&
       !zoomMenuOpen &&
       !moreMenuOpen &&
       !showHelp &&
@@ -1346,6 +1367,44 @@ export function WebsiteEditor({
         </div>
       </Section>
     );
+  }
+
+  /** Primer arranque: arma el sitio con la plantilla (o en blanco) y los datos del hotel. */
+  function finishStart() {
+    const template = SITE_TEMPLATES.find((tpl) => tpl.id === startTemplate) ?? null;
+    const content = buildStartContent({
+      template,
+      siteType: startSiteType,
+      data: startData,
+      logoUrl: startLogo,
+      newId: newObjectId,
+    });
+    applyDraft(content, false);
+    setActivePage(0);
+    setEditorMode("edit");
+    setSelectedIds([]);
+    setStartStep(null);
+    setMessage(
+      template
+        ? `Listo: tu sitio arrancó con «${template.name}». Se guarda solo; publicalo cuando quieras.`
+        : "Listo: arrancaste en blanco. Sumá secciones desde «Agregar».",
+    );
+  }
+
+  /** Agrega una sección lista al final de la página o en `atY` (px del lienzo). */
+  function addSection(kind: SectionKind, atY?: number) {
+    if (!canvasMounted) {
+      setEditorMode("edit");
+      setViewMode("desktop");
+      setMessage("Volvé a tocar la sección para agregarla a la página.");
+      return;
+    }
+    const built = buildSection(kind, draftRef.current.theme, activeCanvas.width, hotelData, newObjectId);
+    const next = insertSection(activeCanvas, built, atY);
+    applyDraft(commitActive({ height: next.height, objects: next.objects }), false);
+    setSelectedIds(built.objects.map((o) => o.id));
+    const label = SECTION_KINDS.find((k) => k.id === kind)?.label ?? "Sección";
+    setMessage(`Sección «${label}» agregada. Deshacela con Ctrl+Z si no te convence.`);
   }
 
   function applyTemplate(tpl: SiteTemplate) {
@@ -1999,6 +2058,30 @@ export function WebsiteEditor({
                     </button>
                   ))}
                 </div>
+                <h2 className="mb-1 mt-5 text-[11px] font-semibold uppercase text-stone-500">Secciones listas</h2>
+                <p className="mb-2 text-[10px] leading-snug text-stone-400">
+                  Tocá para sumarla al final, o arrastrala al lugar del lienzo donde la quieras.
+                </p>
+                <div className="flex flex-col gap-1.5" role="list" aria-label="Secciones listas">
+                  {SECTION_KINDS.map((kind) => (
+                    <button
+                      key={kind.id}
+                      type="button"
+                      role="listitem"
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData(SECTION_DRAG_TYPE, kind.id);
+                        e.dataTransfer.effectAllowed = "copy";
+                      }}
+                      onClick={() => addSection(kind.id)}
+                      aria-label={`Agregar sección ${kind.label}`}
+                      className="rounded-lg border border-stone-200 px-2.5 py-2 text-left hover:border-brand-600 hover:bg-brand-50"
+                    >
+                      <span className="block text-xs font-medium text-stone-800">{kind.label}</span>
+                      <span className="block text-[10px] text-stone-500">{kind.hint}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 
@@ -2161,7 +2244,22 @@ export function WebsiteEditor({
         )}
 
         {/* Lienzo (centro) */}
-        <main className="flex min-w-0 flex-1 flex-col gap-2 bg-stone-200/60 p-3">
+        <main
+          className="flex min-w-0 flex-1 flex-col gap-2 bg-stone-200/60 p-3"
+          onDragOver={(e) => {
+            if (canvasMounted && e.dataTransfer.types.includes(SECTION_DRAG_TYPE)) {
+              e.preventDefault();
+              e.dataTransfer.dropEffect = "copy";
+            }
+          }}
+          onDrop={(e) => {
+            const kind = e.dataTransfer.getData(SECTION_DRAG_TYPE) as SectionKind;
+            if (!kind || !SECTION_KINDS.some((k) => k.id === kind)) return;
+            e.preventDefault();
+            const point = canvasRef.current?.clientToCanvas(e.clientX, e.clientY);
+            addSection(kind, point ? point.y : undefined);
+          }}
+        >
           {boardMode ? (
             <PagesBoard
               pages={pages}
@@ -2948,6 +3046,163 @@ export function WebsiteEditor({
         </aside>
         )}
       </div>
+
+      {/* Primer arranque (sitio vacío) */}
+      {startStep !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/50 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="start-title"
+            className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl"
+          >
+            {startStep === 1 ? (
+              <>
+                <h2 id="start-title" className="text-lg font-semibold text-stone-800">
+                  ¿Cómo querés que arranque tu sitio?
+                </h2>
+                <p className="mt-0.5 text-xs text-stone-500">
+                  Elegí un diseño para empezar; después cambiás todo lo que quieras.
+                </p>
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-5" role="radiogroup" aria-label="Plantilla de inicio">
+                  {[...SITE_TEMPLATES.map((tpl) => ({ id: tpl.id, name: tpl.name, tpl })), { id: "blank", name: "Empezar en blanco", tpl: null }].map(
+                    (option) => (
+                      <button
+                        key={option.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={startTemplate === option.id}
+                        onClick={() => setStartTemplate(option.id)}
+                        className={`flex flex-col rounded-xl border p-2 text-left ${
+                          startTemplate === option.id
+                            ? "border-brand-800 ring-2 ring-brand-800"
+                            : "border-stone-200 hover:border-stone-400"
+                        }`}
+                      >
+                        <span className="flex h-32 items-center justify-center overflow-hidden rounded-lg bg-stone-100 p-1.5">
+                          {option.tpl ? (
+                            <TemplatePreview tpl={option.tpl} />
+                          ) : (
+                            <span className="text-2xl text-stone-300" aria-hidden="true">＋</span>
+                          )}
+                        </span>
+                        <span className="mt-1.5 text-xs font-semibold text-stone-800">{option.name}</span>
+                      </button>
+                    ),
+                  )}
+                </div>
+                <div className="mt-4 flex flex-wrap items-center gap-3" role="radiogroup" aria-label="Tipo de sitio inicial">
+                  {(
+                    [
+                      ["single", "Una página", "Todo en una página que se recorre hacia abajo"],
+                      ["multi", "Varias páginas", "Con menú: inicio, habitaciones, contacto…"],
+                    ] as const
+                  ).map(([value, label, hint]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      role="radio"
+                      aria-checked={startSiteType === value}
+                      onClick={() => setStartSiteType(value)}
+                      className={`rounded-lg border px-3 py-2 text-left ${
+                        startSiteType === value ? "border-brand-800 bg-brand-50" : "border-stone-200 hover:bg-stone-50"
+                      }`}
+                    >
+                      <span className="block text-xs font-semibold text-stone-800">{label}</span>
+                      <span className="block text-[10px] text-stone-500">{hint}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-5 flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => setStartStep(null)}
+                    className="text-xs text-stone-500 underline hover:text-stone-700"
+                  >
+                    Ahora no
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStartStep(2)}
+                    className="rounded-lg bg-brand-800 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700"
+                  >
+                    Siguiente
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <h2 id="start-title" className="text-lg font-semibold text-stone-800">
+                  Datos de tu hotel
+                </h2>
+                <p className="mt-0.5 text-xs text-stone-500">
+                  Los traemos de Ajustes y los ponemos en los textos del sitio. Cambiarlos acá no modifica Ajustes.
+                </p>
+                <div className="mt-4 grid max-w-xl grid-cols-1 gap-3 sm:grid-cols-2">
+                  {(
+                    [
+                      ["name", "Nombre del hotel", "Hotel…"],
+                      ["whatsapp", "WhatsApp", "+54 9 …"],
+                      ["address", "Dirección", "Calle y número, ciudad"],
+                      ["email", "Email de contacto", "reservas@…"],
+                    ] as const
+                  ).map(([key, label, placeholder]) => (
+                    <label key={key} className="flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
+                      {label}
+                      <input
+                        value={startData[key]}
+                        placeholder={placeholder}
+                        onChange={(e) => setStartData((current) => ({ ...current, [key]: e.target.value }))}
+                        className={inputClass}
+                      />
+                    </label>
+                  ))}
+                  <div className="flex flex-col gap-1 text-[11px] font-medium text-stone-500">
+                    Logo (opcional)
+                    <div className="flex items-center gap-2">
+                      {startLogo && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={startLogo} alt="" className="h-10 w-10 rounded border border-stone-200 object-contain" />
+                      )}
+                      <label className="cursor-pointer rounded-lg border border-stone-300 px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-stone-100">
+                        {startLogo ? "Cambiar logo" : "Subir logo"}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="sr-only"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = "";
+                            if (!file) return;
+                            const url = await uploadFile(file);
+                            if (url) setStartLogo(url);
+                          }}
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-5 flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => setStartStep(1)}
+                    className="rounded-lg border border-stone-300 px-3 py-2 text-xs font-medium hover:bg-stone-100"
+                  >
+                    Volver
+                  </button>
+                  <button
+                    type="button"
+                    onClick={finishStart}
+                    className="rounded-lg bg-brand-800 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700"
+                  >
+                    Crear mi sitio
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Modal de plantillas */}
       {templatesOpen && (
