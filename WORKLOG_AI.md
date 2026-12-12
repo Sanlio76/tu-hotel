@@ -5554,4 +5554,12 @@ de integración OK, `npm run build` OK. **Sin revisión visual con sesión** (cr
 staging en `.env.local`, no se ingresan desde el asistente). Falta la E2E en la PC del
 responsable.
 
+**Primera E2E del responsable:** 39 OK, 1 omitida, 2 fallas, las dos con Esc:
+(1) con el foco en el botón «⋯», Esc no cerraba el menú (el filtro de «tocar afuera» también
+descartaba el teclado); (2) Esc después de entrar con Enter no volvía a «Páginas». Arreglo:
+Esc siempre cierra los menús, y «Esc → Páginas» usa un solo listener que lee el estado
+copiado en cada render (`useLayoutEffect`), sin closures de un render anterior; un selector
+cerrado ya no bloquea Esc. La E2E espera la página elegida antes de Esc. tsc, lint, 297 + 250
+pruebas y build OK.
+
 **Pendiente:** E2E, revisión y merge (después del PR #8). No se publicó. Siguiente: Fase B.

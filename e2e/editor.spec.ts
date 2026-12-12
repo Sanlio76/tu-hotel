@@ -506,6 +506,7 @@ test.describe("editor del sitio", () => {
       await tablero.locator('[data-board-page="pagina-3"]').focus();
       await page.keyboard.press("Enter");
       await expect(page.getByTestId("canvas-area")).toBeVisible();
+      await expect(page.getByLabel("Página que se edita")).toHaveValue("2");
       await page.keyboard.press("Escape");
       await expect(tablero).toBeVisible();
 

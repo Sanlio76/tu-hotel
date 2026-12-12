@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { SITE_TEMPLATES, type SiteTemplate } from "@/lib/site-templates";
 import { BrandLogo } from "@/components/brand-logo";
@@ -519,8 +519,11 @@ export function WebsiteEditor({
   useEffect(() => {
     if (!zoomMenuOpen && !moreMenuOpen && !showHelp) return;
     function close(event: Event) {
-      if (event instanceof KeyboardEvent && event.key !== "Escape") return;
-      if (event.target instanceof Element && event.target.closest("[data-menu-root]")) return;
+      if (event instanceof KeyboardEvent) {
+        if (event.key !== "Escape") return;
+      } else if (event.target instanceof Element && event.target.closest("[data-menu-root]")) {
+        return;
+      }
       setZoomMenuOpen(false);
       setMoreMenuOpen(false);
       setShowHelp(false);
@@ -685,22 +688,6 @@ export function WebsiteEditor({
       const tag = t?.tagName;
       // dentro de un campo de texto manda el deshacer nativo
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || t?.isContentEditable) return;
-      // Esc sin nada seleccionado en «Editar» vuelve a la vista general de páginas.
-      if (
-        e.key === "Escape" &&
-        isMulti &&
-        editorMode === "edit" &&
-        viewMode === "desktop" &&
-        selectedIds.length === 0 &&
-        !templatesOpen &&
-        !zoomMenuOpen &&
-        !moreMenuOpen &&
-        !showHelp &&
-        linkPopoverFor === null
-      ) {
-        setEditorMode("pages");
-        return;
-      }
       if (!(e.ctrlKey || e.metaKey)) return;
       const key = e.key.toLowerCase();
       if (key === "z" && !e.shiftKey) {
@@ -741,6 +728,36 @@ export function WebsiteEditor({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   });
+
+  // Esc sin nada seleccionado en «Editar» vuelve a la vista general de páginas.
+  // El estado se copia al confirmar cada render (layout effect) y el listener es
+  // uno solo: así Esc nunca usa el estado de un render anterior.
+  const escapeToPages = useRef(false);
+  useLayoutEffect(() => {
+    escapeToPages.current =
+      isMulti &&
+      editorMode === "edit" &&
+      viewMode === "desktop" &&
+      selectedIds.length === 0 &&
+      !templatesOpen &&
+      !zoomMenuOpen &&
+      !moreMenuOpen &&
+      !showHelp &&
+      linkPopoverFor === null;
+  });
+  useEffect(() => {
+    function onEscape(e: KeyboardEvent) {
+      if (e.key !== "Escape" || !escapeToPages.current) return;
+      const t = e.target as HTMLElement | null;
+      const tag = t?.tagName;
+      // un selector cerrado no usa Esc; los campos de texto sí
+      if (tag === "INPUT" || tag === "TEXTAREA" || t?.isContentEditable) return;
+      escapeToPages.current = false;
+      setEditorMode("pages");
+    }
+    window.addEventListener("keydown", onEscape);
+    return () => window.removeEventListener("keydown", onEscape);
+  }, []);
 
   function setTheme(patch: Partial<WebsiteContent["theme"]>) {
     applyDraft({ ...draftRef.current, theme: { ...draftRef.current.theme, ...patch } });
