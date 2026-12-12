@@ -8,17 +8,18 @@ Actualizar este archivo al cerrar cada tarea grande.
 
 - **Plataforma:** tuhotel, en producción en `tuhotel.app` (Cloudflare Workers, D-168). Sitios de
   hotel por subdominio (`{slug}.tuhotel.app`). Hotel demo: `demo-giraldilla`.
-- **Último publicado:** merge del PR #1 (`6a29e01`), versión Worker `e2b5205e`. Incluye
-  enlaces en cualquier objeto del editor, menú editable, panel de páginas, lienzo tipo Figma
-  (D-169), acentos del admin (D-170) y tarjeta de producto accesible en Comercio (D-171).
-- **Verificación vigente:** tsc, lint, 259 unitarias y E2E en staging OK.
+- **Último publicado:** `master` en `ff40955` (PR #6 y #5), versión Worker `b6dd70d0`.
+  Incluye la identidad visual tuhotel (D-172) y la base de la vista de páginas del editor
+  (D-173, sin interfaz todavía), sobre lo anterior: enlaces en objetos, menú editable, lienzo
+  tipo Figma (D-169), acentos del admin (D-170) y tarjeta accesible en Comercio (D-171).
+- **Verificación vigente:** tsc, lint, 286 unitarias y E2E en staging (38 OK, 1 omitida) OK.
 - **Forma de trabajo:** el responsable decide y aprueba; el asistente programa, prueba, sube con
   rama + pull request y publica cuando se le pide (`npm run deploy:cloudflare` desde `master`).
 
 ## Próximos pasos (en orden)
 
-1. **Identidad visual de tuhotel (D-172, E.103) — aplicada y en `master` (PR #6).** E2E 38 OK /
-   1 omitida. Falta publicar cuando el responsable lo pida. Para regenerar íconos:
+1. **Identidad visual de tuhotel (D-172, E.103) — aplicada y publicada** (PR #6, versión
+   `b6dd70d0`). E2E 38 OK / 1 omitida. Para regenerar íconos:
    `npx tsx scripts/brand-icons.ts`.
 2. **Vista general de páginas del editor (resto del Paquete 17, E.102).** Paso 1 (datos y
    lógica de vínculos, D-173) en `master` (PR #5). Siguiente: modo Páginas (A1–A2). Ver
