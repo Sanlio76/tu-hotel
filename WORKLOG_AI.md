@@ -5565,3 +5565,72 @@ pruebas y build OK.
 **Segunda E2E del responsable:** **41 OK, 1 omitida** (recepción, sin credenciales de ese rol), incluidas las dos nuevas (guardado automático; barrita y menú «⋯») y la de la vista Páginas del PR #8.
 
 **Pendiente:** revisión y merge (primero el PR #8, después el #11). No se publicó. Siguiente: Fase B.
+
+## 2026-12-12 — Publicación de Paquete 17 paso 2 y Paquete 19 Fase A (8.110)
+
+**Decisión del responsable:** mergear los PR #8 y #11 y publicar. El responsable ejecutó la
+publicación en su PC.
+
+**Hecho comprobado:** `master` en `28cbd7f` (PR #11; el #8 lo mergeó el responsable). Sin
+migraciones nuevas desde la publicación anterior. `npm run deploy:cloudflare`: versión del
+Worker **`22182e83`** en `tuhotel.app` y `*.tuhotel.app` (salida pegada por el responsable).
+Avisos conocidos sin cambios: clave duplicada `axisIndex` en una dependencia y
+`DEP0190` de Node.
+
+**Sin verificar desde el asistente:** las comprobaciones en producción (health, demo, editor)
+quedan a cargo del responsable.
+
+
+## 2026-12-12 — Paquete 19, Fase B: panel de propiedades por tipo (8.111)
+
+**Decisión del responsable:** «Vamos con la fase B del paquete 19». Rama `paquete-19-fase-b`
+desde `master` (`28cbd7f`).
+
+**Hecho comprobado:**
+
+- `src/lib/site-object-style.ts` (9 pruebas): estilos de texto Título / Subtítulo / Párrafo /
+  Detalle (tamaño + negrita; la fuente sigue al tema), recorte de imagen, esquinas Rectas /
+  Suaves / Redondas (radio 0 / 12 / 32), aspecto de botón Lleno / Borde / Texto, lista de fotos
+  sin descripción y su mensaje.
+- Modelo y esquema: campos opcionales `fit` (`cover`/`contain`) en imágenes y `variant`
+  (`filled`/`outline`/`text`) en botones. Datos viejos sin cambios.
+- Panel por tipo: **texto** (texto, estilo, colores del tema a un toque + «Otro», negrita y
+  alineación; plegado: fuente y tamaño), **imagen** (vista previa, «Cambiar foto», Llenar /
+  Entera, esquinas, descripción obligatoria; plegado: URL), **botón** (texto, «Al tocarlo…»,
+  aspecto, color; plegado: letra y bordes). Posición, enlace y celular quedan plegados en esos
+  tres tipos. Con el lienzo sin selección se ve «Estilo del sitio» (lo que era «Tema»), igual
+  que en el riel «Estilo».
+- Sitio público y lienzo respetan recorte, esquinas y aspecto del botón.
+- Publicar se frena si hay fotos sin descripción: el editor selecciona la primera y avisa; el
+  servidor (`saveAndPublish`) también lo rechaza. Las plantillas ya cumplen (prueba).
+- E2E: nueva «panel por tipo» (estilo Título, color del tema, botón Borde → WhatsApp, freno por
+  descripción y publicación); la de tres páginas completa la descripción de la foto que sube.
+
+**Verificación:** `npm run typecheck` OK, `npm run lint` OK, `npm test` 306 unitarias + 250 de
+integración OK, `npm run build` OK. Sin revisión visual con sesión; falta la E2E del
+responsable.
+
+**Primera E2E del responsable:** 5 fallas.
+- «Bloqueado» quedó dentro de «Posición y tamaño», ahora plegada: el aviso pasa arriba del panel.
+- La prueba nueva buscaba «Título» sin `exact` y también encontraba «Subtítulo».
+- **Error previo, ahora visible:** en sitios de varias páginas, la propuesta del asistente
+  cambiaba `canvas` pero no la página activa, así que no se veía. Ahora se vuelca a la página.
+- Las dos del sitio público fallan porque la demo de staging ya no tiene el contenido de la
+  semilla (es un sitio multi de una página con la plantilla «Clásico»). Las tres primeras E2E
+  del editor no restauraban la demo; ahora guardan y restauran el sitio como las demás.
+  Recuperar la demo: `npm run seed:demo` (datos ficticios de staging), a cargo del responsable.
+
+**Segunda E2E del responsable** (después de `npm run seed:demo`): 40 OK, 1 omitida, 2 fallas,
+las dos de `public.spec.ts`. Todas las del editor pasan. Esas dos esperaban «Conocé nuestros
+espacios», un diseño hecho a mano en el editor de staging que la semilla no recrea (la semilla
+publica un sitio simple). Ahora verifican el hotel (enlace del encabezado), que el lienzo tenga
+fotos y el widget de reserva («Enviar solicitud»), sin depender del diseño publicado.
+
+**Tercera E2E del responsable** (rama `paquete-19-fase-b`): 41 OK, 1 omitida, 1 falla: la de
+guardado automático agotó los 30 s por prueba mientras publicaba (paso final). Se le da 90 s
+con `test.setTimeout`; no hubo error de la aplicación. Antes, una corrida se hizo por error
+desde otra rama (`muse-busqueda-guion-bajo`, creada fuera de esta sesión) y no cuenta.
+
+**Confirmación:** la prueba de guardado automático, sola, pasa (24 s). Con la corrida anterior, todas las E2E quedan en verde (42 OK / 1 omitida).
+
+**Pendiente:** revisión y merge. No se publicó. Siguiente: Fase C.

@@ -39,12 +39,13 @@ test.describe("sitio público", () => {
   test("renderiza el hotel por slug", async ({ page }) => {
     await page.goto("/h/demo-giraldilla");
 
-    // Texto vigente del sitio demo publicado (rediseño en el editor).
-    // El lienzo renderiza escritorio y celular (CSS): se espera el visible.
+    // No depende del diseño publicado (lo cambian el editor y sus E2E): se
+    // verifica el hotel, que el lienzo tenga contenido y el widget de reserva.
+    await expect(page.getByRole("link", { name: "Hotel Demo Giraldilla" }).first()).toBeVisible();
+    await expect(page.locator("main img").filter({ visible: true }).first()).toBeVisible();
     await expect(
-      page.getByText("Conocé nuestros espacios").filter({ visible: true }),
+      page.getByRole("button", { name: "Enviar solicitud" }).filter({ visible: true }).first(),
     ).toBeVisible();
-    await expect(page.getByText("Habitaciones").filter({ visible: true })).toBeVisible();
   });
 
   test("un hotel no publicado no es accesible", async ({ page }) => {    await page.goto("/h/demo-otro-hotel");
@@ -80,9 +81,7 @@ test.describe("sitio público en celular", () => {
   test("sin scroll horizontal y con la reserva visible", async ({ page }) => {
     await page.goto("/h/demo-giraldilla");
 
-    await expect(
-      page.getByText("Conocé nuestros espacios").filter({ visible: true }),
-    ).toBeVisible();
+    await expect(page.getByRole("link", { name: "Hotel Demo Giraldilla" }).first()).toBeVisible();
 
     const sinScrollHorizontal = await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -90,7 +89,6 @@ test.describe("sitio público en celular", () => {
     expect(sinScrollHorizontal).toBe(true);
 
     // El widget de reserva queda en el flujo apilado y es usable.
-    await expect(page.getByText("Reservá tu estadía").filter({ visible: true })).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Enviar solicitud" }),
     ).toBeVisible();

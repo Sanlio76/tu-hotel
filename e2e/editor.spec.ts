@@ -82,170 +82,188 @@ async function canvasBox(page: Page) {
 
 test.describe("editor del sitio", () => {
   test("guarda, publica, deshace, bloquea y renderiza el lienzo editado", async ({ page }) => {
-    const { enrolledMfa } = await login(
-      page,
-      DEMO.owner.email,
-      DEMO.owner.password,
-    );
-    // Contenido no es administrador: no se le exige 2FA.
-    expect(enrolledMfa).toBe(false);
+    // La demo vuelve a como estaba, pase lo que pase.
+    const snapshot = await snapshotWebsite();
+    try {
+      const { enrolledMfa } = await login(
+        page,
+        DEMO.owner.email,
+        DEMO.owner.password,
+      );
+      // Contenido no es administrador: no se le exige 2FA.
+      expect(enrolledMfa).toBe(false);
 
-    await openEditor(page);
+      await openEditor(page);
 
-    let { box } = await canvasBox(page);
+      let { box } = await canvasBox(page);
 
-    // Crear un texto nuevo en una zona vacía del lienzo (herramienta de la barra flotante).
-    await tool(page, "Texto").click();
-    await page.mouse.click(box.x + 32, box.y + 80);
+      // Crear un texto nuevo en una zona vacía del lienzo (herramienta de la barra flotante).
+      await tool(page, "Texto").click();
+      await page.mouse.click(box.x + 32, box.y + 80);
 
-    const inlineEditor = page.getByTestId("canvas-area").locator("textarea");
-    await expect(inlineEditor).toBeVisible();
-    await inlineEditor.fill(QA_TEXT);
-    await page.keyboard.press("Tab");
+      const inlineEditor = page.getByTestId("canvas-area").locator("textarea");
+      await expect(inlineEditor).toBeVisible();
+      await inlineEditor.fill(QA_TEXT);
+      await page.keyboard.press("Tab");
 
-    await expect(page.getByText("Sin publicar")).toBeVisible();
-    await openRail(page, "Capas");
-    const capa = page.getByRole("button", { name: `T ${QA_TEXT}`, exact: true });
-    await expect(capa).toBeVisible();
+      await expect(page.getByText("Sin publicar")).toBeVisible();
+      await openRail(page, "Capas");
+      const capa = page.getByRole("button", { name: `T ${QA_TEXT}`, exact: true });
+      await expect(capa).toBeVisible();
 
-    // Deshacer revierte el texto; rehacer lo recupera.
-    await page.getByTitle("Deshacer (Ctrl+Z)").click();
-    await expect(page.getByText(QA_TEXT)).toHaveCount(0);
-    await page.getByTitle("Rehacer (Ctrl+Shift+Z)").click();
-    await expect(page.getByText(QA_TEXT).first()).toBeVisible();
+      // Deshacer revierte el texto; rehacer lo recupera.
+      await page.getByTitle("Deshacer (Ctrl+Z)").click();
+      await expect(page.getByText(QA_TEXT)).toHaveCount(0);
+      await page.getByTitle("Rehacer (Ctrl+Shift+Z)").click();
+      await expect(page.getByText(QA_TEXT).first()).toBeVisible();
 
-    // Bloquear evita que Supr borre el objeto; desbloquear lo libera.
-    await capa.click();
-    await page.getByRole("button", { name: `Bloquear ${QA_TEXT}` }).click();
-    await expect(page.getByText(/Bloqueado: no se mueve ni se redimensiona/)).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: `Desbloquear ${QA_TEXT}` }),
-    ).toBeVisible();
+      // Bloquear evita que Supr borre el objeto; desbloquear lo libera.
+      await capa.click();
+      await page.getByRole("button", { name: `Bloquear ${QA_TEXT}` }).click();
+      await expect(page.getByText(/Bloqueado: no se mueve ni se redimensiona/)).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: `Desbloquear ${QA_TEXT}` }),
+      ).toBeVisible();
 
-    await page.keyboard.press("Delete");
-    await expect(capa).toBeVisible();
+      await page.keyboard.press("Delete");
+      await expect(capa).toBeVisible();
 
-    await page.getByRole("button", { name: `Desbloquear ${QA_TEXT}` }).click();
-    await expect(page.getByRole("button", { name: `Bloquear ${QA_TEXT}` })).toBeVisible();
+      await page.getByRole("button", { name: `Desbloquear ${QA_TEXT}` }).click();
+      await expect(page.getByRole("button", { name: `Bloquear ${QA_TEXT}` })).toBeVisible();
 
-    // Dibujar un trazo libre y entrar en modo nodos con doble clic.
-    await tool(page, "Pluma").click();
-    ({ box } = await canvasBox(page));
-    await page.mouse.click(box.x + 120, box.y + 60);
-    await page.mouse.click(box.x + 200, box.y + 110);
-    await page.mouse.click(box.x + 280, box.y + 60);
-    await page.getByRole("button", { name: "Terminar trazo" }).click();
+      // Dibujar un trazo libre y entrar en modo nodos con doble clic.
+      await tool(page, "Pluma").click();
+      ({ box } = await canvasBox(page));
+      await page.mouse.click(box.x + 120, box.y + 60);
+      await page.mouse.click(box.x + 200, box.y + 110);
+      await page.mouse.click(box.x + 280, box.y + 60);
+      await page.getByRole("button", { name: "Terminar trazo" }).click();
 
-    const trazo = page.locator('[data-canvas-object="path"]').first();
-    await expect(trazo).toBeVisible();
-    await trazo.dblclick();
+      const trazo = page.locator('[data-canvas-object="path"]').first();
+      await expect(trazo).toBeVisible();
+      await trazo.dblclick();
 
-    await expect(page.getByText(/Editando nodos/)).toBeVisible();
-    await expect(page.getByText("3 nodos", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Listo" }).click();
+      await expect(page.getByText(/Editando nodos/)).toBeVisible();
+      await expect(page.getByText("3 nodos", { exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "Listo" }).click();
 
-    // El carrusel se agrega como objeto opcional y permite sumar fotos.
-    await addFromRail(page, "Carrusel");
-    await openRail(page, "Capas");
-    await expect(page.getByText("Carrusel · 3 fotos", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "+ Agregar foto" }).click();
-    await expect(page.getByText("Carrusel · 4 fotos", { exact: true })).toBeVisible();
+      // El carrusel se agrega como objeto opcional y permite sumar fotos.
+      await addFromRail(page, "Carrusel");
+      await openRail(page, "Capas");
+      await expect(page.getByText("Carrusel · 3 fotos", { exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "+ Agregar foto" }).click();
+      await expect(page.getByText("Carrusel · 4 fotos", { exact: true })).toBeVisible();
 
-    // La pestaña de vista previa se abre sin guardar y recibe el borrador en vivo.
-    await page.getByLabel("Estilo del carrusel").selectOption("slide");
-    const previewPromise = page.waitForEvent("popup");
-    await page.getByRole("button", { name: "Vista previa" }).click();
-    const preview = await previewPromise;
-    await expect(preview.getByText("En vivo", { exact: true })).toBeVisible();
-    await expect(preview.getByText(QA_TEXT, { exact: true }).filter({ visible: true })).toBeVisible();
-    await expect(preview.locator('[data-carousel-variant="slide"]').filter({ visible: true })).toBeVisible();
+      // La pestaña de vista previa se abre sin guardar y recibe el borrador en vivo.
+      await page.getByLabel("Estilo del carrusel").selectOption("slide");
+      const previewPromise = page.waitForEvent("popup");
+      await page.getByRole("button", { name: "Vista previa" }).click();
+      const preview = await previewPromise;
+      await expect(preview.getByText("En vivo", { exact: true })).toBeVisible();
+      await expect(preview.getByText(QA_TEXT, { exact: true }).filter({ visible: true })).toBeVisible();
+      await expect(preview.locator('[data-carousel-variant="slide"]').filter({ visible: true })).toBeVisible();
 
-    // Los cambios posteriores también viajan al preview sin guardar.
-    await page.getByLabel("Estilo del carrusel").selectOption("fade");
-    await expect(preview.locator('[data-carousel-variant="fade"]').filter({ visible: true })).toBeVisible();
-    await page.getByLabel("Estilo del carrusel").selectOption("thumbnails");
-    await expect(preview.locator('[data-carousel-variant="thumbnails"]').filter({ visible: true })).toBeVisible();
-    await page.getByLabel("Estilo del carrusel").selectOption("slide");
-    await expect(preview.locator('[data-carousel-variant="slide"]').filter({ visible: true })).toBeVisible();
-    await preview.close();
+      // Los cambios posteriores también viajan al preview sin guardar.
+      await page.getByLabel("Estilo del carrusel").selectOption("fade");
+      await expect(preview.locator('[data-carousel-variant="fade"]').filter({ visible: true })).toBeVisible();
+      await page.getByLabel("Estilo del carrusel").selectOption("thumbnails");
+      await expect(preview.locator('[data-carousel-variant="thumbnails"]').filter({ visible: true })).toBeVisible();
+      await page.getByLabel("Estilo del carrusel").selectOption("slide");
+      await expect(preview.locator('[data-carousel-variant="slide"]').filter({ visible: true })).toBeVisible();
+      await preview.close();
 
-    // El borrador se guarda solo; publicar sube exactamente lo que se ve en el editor.
-    await expect(page.getByTestId("save-status")).toHaveText(/Guardado/, { timeout: 15_000 });
-    await publish(page);
-    await expect(page.getByText("Publicado", { exact: true })).toBeVisible();
+      // El borrador se guarda solo; publicar sube exactamente lo que se ve en el editor.
+      await expect(page.getByTestId("save-status")).toHaveText(/Guardado/, { timeout: 15_000 });
+      await publish(page);
+      await expect(page.getByText("Publicado", { exact: true })).toBeVisible();
 
-    // El render público usa la versión publicada del lienzo.
-    await page.goto("/h/demo-giraldilla");
-    await expect(page.getByText(QA_TEXT, { exact: true }).filter({ visible: true })).toBeVisible();
-    await expect(
-      page.getByRole("region", { name: "Galería de fotos" }).filter({ visible: true }),
-    ).toHaveAttribute("data-carousel-variant", "slide");
+      // El render público usa la versión publicada del lienzo.
+      await page.goto("/h/demo-giraldilla");
+      await expect(page.getByText(QA_TEXT, { exact: true }).filter({ visible: true })).toBeVisible();
+      await expect(
+        page.getByRole("region", { name: "Galería de fotos" }).filter({ visible: true }),
+      ).toHaveAttribute("data-carousel-variant", "slide");
+    } finally {
+      await restoreWebsite(snapshot);
+    }
   });
 
   test("el asistente local propone una mejora y se deshace", async ({ page }) => {
-    await login(page, DEMO.owner.email, DEMO.owner.password);
+    // La demo vuelve a como estaba, pase lo que pase.
+    const snapshot = await snapshotWebsite();
+    try {
+      await login(page, DEMO.owner.email, DEMO.owner.password);
 
-    await openEditor(page);
+      await openEditor(page);
 
-    const { box } = await canvasBox(page);
-    await tool(page, "Texto").click();
-    await page.mouse.click(box.x + 40, box.y + 80);
+      const { box } = await canvasBox(page);
+      await tool(page, "Texto").click();
+      await page.mouse.click(box.x + 40, box.y + 80);
 
-    const inlineEditor = page.getByTestId("canvas-area").locator("textarea");
-    await expect(inlineEditor).toBeVisible();
-    await inlineEditor.fill("  nuestras   habitaciones , con vista  ");
-    await page.keyboard.press("Tab");
+      const inlineEditor = page.getByTestId("canvas-area").locator("textarea");
+      await expect(inlineEditor).toBeVisible();
+      await inlineEditor.fill("  nuestras   habitaciones , con vista  ");
+      await page.keyboard.press("Tab");
 
-    await openRail(page, "Asistente");
-    await expect(page.getByText("Asistente local · sin conexión")).toBeVisible();
+      await openRail(page, "Asistente");
+      await expect(page.getByText("Asistente local · sin conexión")).toBeVisible();
 
-    await page.getByRole("button", { name: "Mejorar redacción" }).click();
-    const propuesta = page.getByRole("region", { name: "Propuesta del asistente" });
-    await expect(propuesta).toBeVisible();
-    await expect(propuesta.getByText("Nuestras habitaciones, con vista.")).toBeVisible();
+      await page.getByRole("button", { name: "Mejorar redacción" }).click();
+      const propuesta = page.getByRole("region", { name: "Propuesta del asistente" });
+      await expect(propuesta).toBeVisible();
+      await expect(propuesta.getByText("Nuestras habitaciones, con vista.")).toBeVisible();
 
-    await propuesta.getByRole("button", { name: "Aplicar propuesta" }).click();
-    await expect(page.getByText(/Propuesta del asistente aplicada/)).toBeVisible();
-    await openRail(page, "Capas");
-    await expect(
-      page.getByRole("button", { name: "T Nuestras habitaciones, con vista.", exact: true }),
-    ).toBeVisible();
+      await propuesta.getByRole("button", { name: "Aplicar propuesta" }).click();
+      await expect(page.getByText(/Propuesta del asistente aplicada/)).toBeVisible();
+      await openRail(page, "Capas");
+      await expect(
+        page.getByRole("button", { name: "T Nuestras habitaciones, con vista.", exact: true }),
+      ).toBeVisible();
 
-    // La propuesta entra al historial como un solo paso.
-    await page.keyboard.press("Control+z");
-    await expect(
-      page.getByRole("button", { name: "T Nuestras habitaciones, con vista.", exact: true }),
-    ).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /T nuestras\s+habitaciones/ })).toBeVisible();
+      // La propuesta entra al historial como un solo paso.
+      await page.keyboard.press("Control+z");
+      await expect(
+        page.getByRole("button", { name: "T Nuestras habitaciones, con vista.", exact: true }),
+      ).toHaveCount(0);
+      await expect(page.getByRole("button", { name: /T nuestras\s+habitaciones/ })).toBeVisible();
+    } finally {
+      await restoreWebsite(snapshot);
+    }
   });
 
   test("el botón Reservar lleva al formulario en escritorio y en celular", async ({ page }) => {
-    await login(page, DEMO.owner.email, DEMO.owner.password);
+    // La demo vuelve a como estaba, pase lo que pase.
+    const snapshot = await snapshotWebsite();
+    try {
+      await login(page, DEMO.owner.email, DEMO.owner.password);
 
-    await openEditor(page);
+      await openEditor(page);
 
-    // Botón nuevo: acción reserve por defecto, ancla al widget de reserva.
-    await addFromRail(page, "Botón");
-    await publish(page);
+      // Botón nuevo: acción reserve por defecto, ancla al widget de reserva.
+      await addFromRail(page, "Botón");
+      await publish(page);
 
-    // Escritorio: el clic scrollea el widget visible a la pantalla.
-    await page.goto("/h/demo-giraldilla");
-    const desktopButton = page
-      .locator('a[href="#site-booking"]')
-      .filter({ visible: true })
-      .first();
-    await desktopButton.click();
-    await expect(page.locator("#site-booking-desktop")).toBeInViewport();
+      // Escritorio: el clic scrollea el widget visible a la pantalla.
+      await page.goto("/h/demo-giraldilla");
+      const desktopButton = page
+        .locator('a[href="#site-booking"]')
+        .filter({ visible: true })
+        .first();
+      await desktopButton.click();
+      await expect(page.locator("#site-booking-desktop")).toBeInViewport();
 
-    // Celular 390 px: mismo clic, pero contra la rama móvil (ids únicos).
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/h/demo-giraldilla");
-    const mobileButton = page
-      .locator('a[href="#site-booking"]')
-      .filter({ visible: true })
-      .first();
-    await mobileButton.click();
-    await expect(page.locator("#site-booking-mobile")).toBeInViewport();
+      // Celular 390 px: mismo clic, pero contra la rama móvil (ids únicos).
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto("/h/demo-giraldilla");
+      const mobileButton = page
+        .locator('a[href="#site-booking"]')
+        .filter({ visible: true })
+        .first();
+      await mobileButton.click();
+      await expect(page.locator("#site-booking-mobile")).toBeInViewport();
+    } finally {
+      await restoreWebsite(snapshot);
+    }
   });
 
   test("tres páginas: enlaces públicos, selección por área, redimensión y copiar/pegar", async ({ page }) => {
@@ -276,6 +294,8 @@ test.describe("editor del sitio", () => {
         buffer: png,
       });
       await expect(page.getByText("Imagen subida.")).toBeVisible();
+      // La descripción es obligatoria para publicar (Paquete 19, Fase B).
+      await page.getByPlaceholder("Ej.: Habitación doble con vista a la laguna").fill("Foto de prueba enlazada");
       await expect(page.locator('[data-canvas-object="image"]').filter({ visible: true }).first()).toBeVisible();
 
       await page.locator("summary", { hasText: "Enlace" }).click();
@@ -373,6 +393,8 @@ test.describe("editor del sitio", () => {
   });
 
   test("guardado automático: estados, sin conexión, reintento, recarga y publicar", async ({ page, context }) => {
+    // Espera el reintento sin conexión, una recarga y una publicación: más que los 30 s por defecto.
+    test.setTimeout(90_000);
     const snapshot = await snapshotWebsite();
     const texto = `QA Autoguardado ${Date.now()}`;
     const estado = page.getByTestId("save-status");
@@ -417,6 +439,69 @@ test.describe("editor del sitio", () => {
       await expect(page.getByText(texto, { exact: true }).filter({ visible: true })).toBeVisible();
     } finally {
       await context.setOffline(false);
+      await restoreWebsite(snapshot);
+    }
+  });
+
+  test("panel por tipo: estilos de texto, aspecto y acción del botón, descripción obligatoria", async ({ page }) => {
+    const snapshot = await snapshotWebsite();
+    const stamp = Date.now();
+    try {
+      await login(page, DEMO.owner.email, DEMO.owner.password);
+      await openEditor(page);
+      // Sin selección, el panel muestra el estilo del sitio.
+      await expect(page.getByText("Estilo del sitio", { exact: true }).first()).toBeVisible();
+
+      // Texto: estilo «Título» y color del tema a un toque.
+      const { box } = await canvasBox(page);
+      await tool(page, "Texto").click();
+      await page.mouse.click(box.x + 40, box.y + 110);
+      const inlineEditor = page.getByTestId("canvas-area").locator("textarea");
+      await inlineEditor.fill(`QA Estilos ${stamp}`);
+      await page.keyboard.press("Tab");
+      await openRail(page, "Capas");
+      await page.getByRole("button", { name: `T QA Estilos ${stamp}`, exact: true }).click();
+      const estilo = page.getByRole("group", { name: "Estilo", exact: true });
+      await estilo.getByRole("button", { name: "Título", exact: true }).click();
+      await expect(estilo.getByRole("button", { name: "Título", exact: true })).toHaveAttribute("aria-pressed", "true");
+      await expect(page.getByLabel("Tamaño", { exact: true })).toHaveValue("48");
+      await page.getByRole("button", { name: "Color del texto: Acento" }).click();
+      await expect(page.getByRole("button", { name: "Color del texto: Acento" })).toHaveAttribute("aria-pressed", "true");
+
+      // Botón: aspecto «Borde» y «Al tocarlo…» → WhatsApp.
+      await addFromRail(page, "Botón");
+      const aspecto = page.getByRole("group", { name: "Aspecto", exact: true });
+      await aspecto.getByRole("button", { name: "Borde" }).click();
+      await expect(aspecto.getByRole("button", { name: "Borde" })).toHaveAttribute("aria-pressed", "true");
+      await page.getByRole("combobox", { name: "Acción", exact: true }).selectOption("whatsapp");
+      await page.getByRole("textbox", { name: /Número de WhatsApp/ }).fill("5491100000000");
+
+      // Imagen sin descripción: publicar se frena y lleva a la foto.
+      const png = Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+        "base64",
+      );
+      await page.locator('input[type="file"][accept="image/*"]').first().setInputFiles({
+        name: "qa-sin-descripcion.png",
+        mimeType: "image/png",
+        buffer: png,
+      });
+      await expect(page.getByText("Imagen subida.")).toBeVisible();
+      await page.getByRole("button", { name: "Publicar", exact: true }).click();
+      await expect(page.getByText(/Falta la descripción de 1 imagen/)).toBeVisible();
+      const descripcion = page.getByPlaceholder("Ej.: Habitación doble con vista a la laguna");
+      await expect(descripcion).toBeVisible();
+      await expect(page.getByText("Publicado", { exact: true })).toHaveCount(0);
+
+      // Con descripción, se publica; el botón sale con borde y fondo transparente.
+      await descripcion.fill("Foto de prueba");
+      await publish(page);
+      await page.goto("/h/demo-giraldilla");
+      const whatsapp = page.locator('a[href="https://wa.me/5491100000000"]').filter({ visible: true }).first();
+      await expect(whatsapp).toBeVisible();
+      await expect(whatsapp).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(whatsapp).toHaveCSS("border-top-style", "solid");
+    } finally {
       await restoreWebsite(snapshot);
     }
   });

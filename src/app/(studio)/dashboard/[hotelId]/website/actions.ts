@@ -1,5 +1,6 @@
 "use server";
 
+import { imagesMissingAlt, missingAltMessage } from "@/lib/site-object-style";
 import { requirePermission } from "@/lib/auth/session";
 import { isAppError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/server";
@@ -57,6 +58,11 @@ export async function saveAndPublish(
   const parsed = websiteContentSchema.safeParse(draft);
   if (!parsed.success) {
     return { ok: false, error: invalidDraftMessage() };
+  }
+  // Toda foto publicada necesita descripción (accesibilidad y buscadores).
+  const missingAlt = imagesMissingAlt(parsed.data);
+  if (missingAlt.length > 0) {
+    return { ok: false, error: missingAltMessage(missingAlt.length) };
   }
 
   const supabase = await createClient();

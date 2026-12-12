@@ -1,5 +1,6 @@
 "use client";
 
+import { buttonPaint, imageFit } from "@/lib/site-object-style";
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 
 import { cloneObjects, newObjectId } from "@/lib/canvas-objects";
@@ -1805,12 +1806,10 @@ export function CanvasEditor({
                         style={{
                           width: "100%",
                           height: "100%",
-                          background: obj.fill && obj.fill !== "none" ? obj.fill : "#134e48",
-                          color: obj.color ?? "#ffffff",
+                          ...buttonPaint(obj, "#134e48"),
                           fontSize: obj.fontSize ?? 18,
                           fontWeight: obj.bold ? 700 : 500,
                           textAlign: "center",
-                          border: "none",
                           outline: "1px dashed #b98a2e",
                           resize: "none",
                           borderRadius: obj.radius ?? 10,
@@ -1828,8 +1827,7 @@ export function CanvasEditor({
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "center",
-                          background: obj.fill && obj.fill !== "none" ? obj.fill : "#134e48",
-                          color: obj.color ?? "#ffffff",
+                          ...buttonPaint(obj, "#134e48"),
                           fontSize: obj.fontSize ?? 18,
                           fontWeight: obj.bold ? 700 : 500,
                           borderRadius: obj.radius ?? 10,
@@ -1849,7 +1847,13 @@ export function CanvasEditor({
                       src={obj.url}
                       alt={obj.alt ?? ""}
                       draggable={false}
-                      style={{ width: "100%", height: "100%", objectFit: "cover", pointerEvents: "none" }}
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                        objectFit: imageFit(obj),
+                        borderRadius: obj.radius ?? 0,
+                        pointerEvents: "none",
+                      }}
                     />
                   ) : null}
 
