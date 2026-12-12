@@ -5620,4 +5620,10 @@ responsable.
   del editor no restauraban la demo; ahora guardan y restauran el sitio como las demás.
   Recuperar la demo: `npm run seed:demo` (datos ficticios de staging), a cargo del responsable.
 
+**Segunda E2E del responsable** (después de `npm run seed:demo`): 40 OK, 1 omitida, 2 fallas,
+las dos de `public.spec.ts`. Todas las del editor pasan. Esas dos esperaban «Conocé nuestros
+espacios», un diseño hecho a mano en el editor de staging que la semilla no recrea (la semilla
+publica un sitio simple). Ahora verifican el hotel (enlace del encabezado), que el lienzo tenga
+fotos y el widget de reserva («Enviar solicitud»), sin depender del diseño publicado.
+
 **Pendiente:** E2E, revisión y merge. No se publicó. Siguiente: Fase C.
