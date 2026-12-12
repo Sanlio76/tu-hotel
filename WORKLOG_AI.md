@@ -5447,3 +5447,26 @@ cada uno (D-173/D-172, A-32/A-33, E.102/E.103, 8.104/8.105) y unificando el tras
 código combinado: `tsc`, lint y unitarias en verde (**38 archivos / 286 pruebas**). Después se mergeó
 el PR #5. Sin despliegue: `tuhotel.app` sigue con la versión `e2b5205e` hasta que se pida
 publicar.
+
+---
+
+## 2026-12-12 — Publicación de identidad visual y Paquete 17 paso 1 (8.107)
+
+**Decisión del responsable:** «Publicar».
+
+**Hecho comprobado:** `npm run deploy:cloudflare` desde `master` actualizado (`ff40955`, PR #6
+y #5). Sin migraciones nuevas desde la publicación anterior (`supabase/` sin cambios desde
+`6a29e01`). Build saneado y `check:cloudflare` OK; versión del Worker **`b6dd70d0`** en
+`tuhotel.app` y `*.tuhotel.app`.
+
+**Verificación en producción:** `/api/health`, `/`, `/login` y `demo-giraldilla.tuhotel.app`
+responden 200. `favicon.ico`, `icon.svg`, `icon-maskable-512.png`, `apple-touch-icon.png` y
+`brand/tuhotel-icon-inverse.svg` responden 200 con el tipo correcto; el manifest trae fondo
+`#f6f3ec` y la entrada maskable; `sw.js` usa la caché `tuhotel-static-v2`. La portada muestra
+el logo nuevo (revisión en el navegador).
+
+**Observaciones (sin cambios):** wrangler avisa una clave duplicada `axisIndex` dentro de una
+dependencia empaquetada (no es código del proyecto). En la consola del navegador, la CSP
+bloquea el script de Cloudflare Web Analytics (`static.cloudflareinsights.com`), que inyecta
+Cloudflare desde la zona; no afecta a la app. Decidir más adelante si se apaga esa opción en
+Cloudflare o se permite en la CSP.
