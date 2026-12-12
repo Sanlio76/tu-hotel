@@ -131,8 +131,9 @@ test.describe("comercio: QR dinámico de Mercado Pago", () => {
         .neq("id", pendingSale!.id);
       expect(stuck?.length ?? 0).toBe(0);
     } finally {
+      // Los ítems se borran en cascada con sus ventas. Nunca filtrar por hotel:
+      // antes se borraban los ítems de TODAS las ventas del hotel demo.
       await admin.from("pos_sales").delete().eq("point_id", point!.id);
-      await admin.from("pos_sale_items").delete().eq("hotel_id", hotelId);
       await admin.from("pos_products").delete().eq("point_id", point!.id);
       await admin.from("pos_payment_accounts").delete().eq("point_id", point!.id);
       await admin.from("pos_points").delete().eq("id", point!.id);

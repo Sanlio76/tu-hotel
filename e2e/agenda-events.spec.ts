@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 
 import { expect, test, type Page } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
 
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
@@ -12,6 +13,20 @@ const PRIVADO_EMAIL =
 const PLATFORM_EMAIL =
   process.env.E2E_PLATFORM_ADMIN_EMAIL ?? "e2e-platform@lagiraldilla.local";
 
+// Eventos creados por la corrida: se borran al terminar cada prueba, pase o falle,
+// para no dejar «Fiesta E2E» / «Show E2E» en la Agenda pública demo.
+const createdTitles: string[] = [];
+
+test.afterEach(async () => {
+  if (createdTitles.length === 0) return;
+  const admin = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    { auth: { persistSession: false } },
+  );
+  await admin.from("agenda_events").delete().in("title", createdTitles.splice(0));
+});
+
 async function login(page: Page, email: string) {
   await page.goto("/login");
   await page.fill("#email", email);
@@ -21,6 +36,7 @@ async function login(page: Page, email: string) {
 }
 
 async function createEvent(page: Page, title: string) {
+  createdTitles.push(title);
   await page.goto("/editor/eventos/nuevo");
   await page.getByLabel("Título", { exact: true }).fill(title);
   await page.getByLabel("Resumen corto").fill("Resumen de prueba E2E");

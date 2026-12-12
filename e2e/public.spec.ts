@@ -59,14 +59,45 @@ test.describe("sitio público", () => {
   test("solicitud de reserva web crea una pendiente", async ({ page }) => {
     await page.goto("/h/demo-giraldilla");
 
-    await page.fill('input[name="guestName"]', "QA E2E");
-    await page.fill('input[name="guestEmail"]', `qa-e2e-${Date.now()}@demo.local`);
-    await page.selectOption('select[name="categoryId"]', { label: "Habitación Doble" });
-    await page.fill('input[name="checkIn"]', "2028-06-10");
-    await page.fill('input[name="checkOut"]', "2028-06-12");
-    await page.getByRole("button", { name: "Enviar solicitud" }).click();
+    // Fecha lejana al azar por corrida (antes era fija y saturaba la categoría, C3).
+    const email = `qa-e2e-${Date.now()}@demo.local`;
+    const start = new Date(Date.UTC(2040 + Math.floor(Math.random() * 20), Math.floor(Math.random() * 12), 1 + Math.floor(Math.random() * 25)));
+    const iso = (d: Date) => d.toISOString().slice(0, 10);
+    const checkIn = iso(start);
+    const checkOut = iso(new Date(start.getTime() + 2 * 86_400_000));
 
-    await expect(page.getByText("Solicitud recibida")).toBeVisible();
+    try {
+      await page.fill('input[name="guestName"]', "QA E2E");
+      await page.fill('input[name="guestEmail"]', email);
+      await page.selectOption('select[name="categoryId"]', { label: "Habitación Doble" });
+      await page.fill('input[name="checkIn"]', checkIn);
+      await page.fill('input[name="checkOut"]', checkOut);
+      await page.getByRole("button", { name: "Enviar solicitud" }).click();
+
+      await expect(page.getByText("Solicitud recibida")).toBeVisible();
+    } finally {
+      // Limpieza propia: reserva, líneas, aviso y ficha de la solicitud de prueba.
+      const admin = serviceClient();
+      const { data: guests } = await admin.from("guests").select("id").eq("email", email);
+      const guestIds = (guests ?? []).map((g) => g.id as string);
+      if (guestIds.length > 0) {
+        const { data: bookings } = await admin
+          .from("bookings")
+          .select("id, code, hotel_id")
+          .in("guest_id", guestIds);
+        for (const b of bookings ?? []) {
+          await admin
+            .from("notifications")
+            .delete()
+            .eq("hotel_id", b.hotel_id)
+            .eq("type", "web_booking")
+            .ilike("body", `%${b.code}%`);
+          await admin.from("booking_rooms").delete().eq("booking_id", b.id);
+          await admin.from("bookings").delete().eq("id", b.id);
+        }
+        await admin.from("guests").delete().in("id", guestIds);
+      }
+    }
   });
 
   test("entrar con #site-booking scrollea al widget (escritorio)", async ({ page }) => {

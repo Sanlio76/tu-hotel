@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 // Se carga antes de leer las constantes de entorno.
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
@@ -343,8 +343,13 @@ export default async function globalSetup() {
     }
   }
 
+  // Red de seguridad: lo que dejó una corrida cortada (prueba interrumpida antes
+  // de su limpieza) se neutraliza sin borrar historial. Solo datos con marca de
+  // prueba del hotel demo o de los organizadores E2E (D-192).
+  const leftovers = await neutralizeLeftovers(admin, hotel.id as string);
+
   console.log(
-    `E2E: hotel demo OK; limpiadas ${guestIds.length} solicitud(es) QA E2E previas.`,
+    `E2E: hotel demo OK; limpiadas ${guestIds.length} solicitud(es) QA E2E previas; restos neutralizados: ${leftovers}.`,
   );
 
   return async () => {
@@ -374,3 +379,54 @@ export default async function globalSetup() {
     console.log("E2E: contenido del sitio demo restaurado.");
   };
 }
+
+type AdminClient = SupabaseClient;
+
+/** Cancela reservas QA activas, borra bloqueos QA, archiva eventos E2E y apaga puntos E2E. */
+async function neutralizeLeftovers(admin: AdminClient, hotelId: string): Promise<string> {
+  const { data: active } = await admin
+    .from("bookings")
+    .select("id")
+    .eq("hotel_id", hotelId)
+    .like("code", "QA-%")
+    .in("status", ["pending", "confirmed", "checked_in"]);
+  const ids = (active ?? []).map((b) => (b as { id: string }).id);
+  if (ids.length > 0) {
+    await admin.from("booking_rooms").update({ status: "cancelled" }).in("booking_id", ids);
+    await admin.from("bookings").update({ status: "cancelled" }).in("id", ids);
+  }
+
+  const { data: blocks } = await admin
+    .from("room_blocks")
+    .delete()
+    .eq("hotel_id", hotelId)
+    .like("reason", "QA H16 %")
+    .select("id");
+
+  const { data: organizers } = await admin
+    .from("agenda_organizers")
+    .select("id")
+    .in("name", ["E2E Municipalidad", "E2E Privado SA"]);
+  const orgIds = (organizers ?? []).map((o) => (o as { id: string }).id);
+  let archived = 0;
+  if (orgIds.length > 0) {
+    const { data: events } = await admin
+      .from("agenda_events")
+      .update({ status: "archived" })
+      .in("organizer_id", orgIds)
+      .in("status", ["published", "approved_unpaid", "in_review", "draft"])
+      .select("id");
+    archived = events?.length ?? 0;
+  }
+
+  const { data: points } = await admin
+    .from("pos_points")
+    .update({ active: false })
+    .eq("hotel_id", hotelId)
+    .like("name", "Punto QR E2E %")
+    .eq("active", true)
+    .select("id");
+
+  return `${ids.length} reserva(s) QA, ${blocks?.length ?? 0} bloqueo(s), ${archived} evento(s) E2E, ${points?.length ?? 0} punto(s) E2E`;
+}
+
