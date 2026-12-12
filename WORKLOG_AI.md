@@ -5960,3 +5960,16 @@ Las 11 pruebas tocadas pasan, sin restos después.
 **Hallazgo en `room-price-web`, anterior a este cambio:** su limpieza intentaba borrar una reserva con pago. Los pagos son inmutables, el borrado fallaba sin avisar y la reserva quedaba «confirmada» sin habitación. Ahora, si no se puede borrar, se cancela. Quedan 3 confirmadas sin habitación de corridas anteriores (RG-000437, RG-000442, RG-000447), que no se tocaron.
 
 **Verificación final:** typecheck OK, lint OK, `npm test` 332 unitarias + 257 de base OK, `npm run test:e2e` **48 OK / 1 omitida**.
+
+## 2026-12-12 — Paso 2b: publicación y cierre de la función pública vieja (8.133)
+
+**Decisión del responsable:** «Sí, publicá y aplicá».
+
+- **Publicado** `master` (`82421c7`) con `npm run deploy:cloudflare`: versión `a9313c97-83df-40a5-8530-9b60b71c1206`.
+- **Migración `0105_web_booking_close_public.sql`:** `create_web_booking` deja de ejecutarse por anon, authenticated y service_role (queda solo para postgres). **Aplicada** en la base compartida después de publicar.
+- **Comprobado en producción, sin crear datos:**
+  - anon con la función vieja: 42501;
+  - anon con la nueva: 42501;
+  - el servidor con la nueva llega a la validación: «Fechas inválidas», a propósito, para no escribir.
+- **No se envió** una solicitud real por el formulario de producción para ver la IP guardada. Necesita el permiso del responsable.
+- **Prueba de base nueva:** la función vieja rechaza a anon, usuario y service_role.
