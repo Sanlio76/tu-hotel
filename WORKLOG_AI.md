@@ -5822,3 +5822,11 @@ corrida completa: **47 OK / 1 omitida**.
 **Hecho comprobado:** en `reception/escanear/[sessionId]` (celular) se agregó, debajo de la cámara, el formulario «¿No anda la cámara? Escribí el código de la reserva» con «Enviar código a la computadora». Usa la misma acción `submitScan` (exige `reception.operate`, verifica la sesión y su vencimiento y busca la reserva en el hotel de la sesión). El código se pasa a mayúsculas. Si la cámara no abre, el mensaje dice «escribí el código abajo». E2E `e2e/scan-manual.spec.ts`: reserva ficticia, la PC crea la sesión, una segunda pestaña a 390 px escribe el código en minúsculas, ve la confirmación y la PC abre la reserva sola. Limpia la reserva, el huésped y la sesión.
 
 **Verificación:** typecheck OK, lint OK, `npm test` 328 unitarias + 253 de base OK, `npm run test:e2e` **48 OK / 1 omitida**.
+
+## 2026-12-12 — Noche: informe final (8.124)
+
+**Decisión del responsable:** trabajo nocturno autónomo (D-181). Rama `noche-informe` desde `master` (`c75289a`).
+
+**Hecho comprobado:** `docs/INFORME_NOCTURNO_12-12.md` con lo hecho (B1, B5, B6, B7, H3, H16 y H22 mergeados en los PRs #20 a #26; C2, H13 parte 1 y H24 ya estaban en `master`), la migración nueva 0102 sin aplicar en remoto, el estado de las pruebas, los hechos operativos (cambio de rama externo a las 07:22 y escritura externa en el borrador del demo), los supuestos y las preguntas abiertas. No se publicó ni se aplicó ninguna migración remota.
+
+**Verificación:** typecheck, lint y `npm test` (328 + 253) OK. Solo documentación: no se repitió la E2E; la última corrida completa (rama de H22, mismo código) dio 48 OK / 1 omitida.
