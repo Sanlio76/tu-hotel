@@ -5879,3 +5879,11 @@ Antes, las mismas pruebas habían dado 32 vistas y 10 de 10 llamadas directas ac
 
 Entre la aplicación de 0103 y esta publicación (unos 45 minutos), el sitio en línea no sumó estadísticas de la Agenda.
 
+## 2026-12-12 — Decisiones pendientes cerradas con el responsable (8.129)
+
+**Decisión del responsable:** respondió las preguntas abiertas del informe nocturno y de `DATOS_PARA_CLAUDE_v2` (I6 y las preguntas siguientes), y propuso el alta de hotel con primer ingreso guiado.
+
+**Hecho:** D-184 a D-192 en `DECISIONS.md`, A-41 y A-42 en `ASSUMPTIONS.md`, y el plan en `BACKLOG.md` (E.116 a E.125), en el orden sugerido y aceptado. El alta de hotel (E.119) se ubicó tercera como **propuesta**, a confirmar. Sin cambios de código. Sobre quién más usa el demo, el responsable no sabe de nadie: queda como hecho sin explicar.
+
+**Próximo paso:** E.116, la lista de datos E2E/QA para el OK del responsable; después E.117.
+

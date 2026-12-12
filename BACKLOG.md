@@ -268,6 +268,16 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.113 | **H16 — Nueva reserva: habitaciones ocupadas o bloqueadas** | P1 | Con fechas elegidas, las habitaciones ocupadas o bloqueadas seguían seleccionables y el rechazo llegaba recién al guardar (`DATOS_PARA_CLAUDE_v2` H16) | **Hecho en rama `noche-h16-disponibilidad`** (8.122): se deshabilitan con el motivo, se destildan al cambiar las fechas; la base sigue validando al guardar. Mantenimiento fuera de servicio (H14) queda para cuando exista. |
 | E.114 | **H22 — Código a mano en la pantalla de escaneo** | P2 | La sesión de escaneo PC↔celular solo ofrecía la cámara; si fallaba no había respaldo en esa pantalla (`DATOS_PARA_CLAUDE_v2` H22) | **Hecho en rama `noche-h22-codigo-manual`** (8.123): formulario «¿No anda la cámara? Escribí el código de la reserva» que envía el código a la PC por la misma sesión. |
 | E.115 | **Anti-spam de estadísticas de Agenda** | P1 | En producción el límite en memoria no se compartía entre instancias (200 visitas en paralelo de un dispositivo sumaron 32 vistas) y `record_agenda_stat` aceptaba llamadas directas con la clave pública, sin límite. La IP salía de `x-forwarded-for` | **Hecho y publicado** (8.127, D-183, PR #30): migración 0103 aplicada en la base compartida, endpoint nuevo y E2E 48 OK. |
+| E.116 | **Plan 12/12, paso 0 — Limpieza de datos E2E/QA** | P2 | Restos de pruebas ensucian Agenda pública, Recepción, Reportes y Mantenimiento (H8, H14, H15, C3) | Pendiente: listar → OK del responsable → cancelar/dar de baja; las pruebas limpian siempre lo suyo (D-192). |
+| E.117 | **Plan 12/12, paso 1 — Editor y CSP** | P2 | B2, B4, radio de botones viejos, C4 | Pendiente (D-184). |
+| E.118 | **Plan 12/12, paso 2 — Pendientes web: vencimiento y límite** | P1 | Pendientes sin seña retienen habitaciones; formulario público sin freno (I2.1) | Pendiente (D-185). |
+| E.119 | **Plan 12/12, paso 3 — Alta de hotel y primer ingreso del dueño** | P1 | El alta no pide ubicación ni contacto y el dueño entra a un panel vacío | Pendiente (D-191). Posición en el orden propuesta, a confirmar. |
+| E.120 | **Plan 12/12, paso 4 — Mantenimiento fuera de servicio** | P1 | H14 | Pendiente (D-187). |
+| E.121 | **Plan 12/12, paso 5 — Pase de check-in con QR, PDF y envío** | P1 | C1, D, H1, H6 | Pendiente (D-186). Email real bloqueado por E.62. |
+| E.122 | **Plan 12/12, paso 6 — Traslado por tramos** | P1 | H18, H21 | Pendiente (D-188). |
+| E.123 | **Plan 12/12, paso 7 — Cargos primera etapa y apellido** | P1 | H11, H17, H19, H7 | Pendiente (D-189). |
+| E.124 | **Plan 12/12, paso 8 — Recepción: no-show, limpieza, daños** | P2 | H20 | Pendiente (D-190). |
+| E.125 | **Plan 12/12, paso 9 — Portal del editor de Agenda** | P3 | H23 | Pendiente (D-192). API oficial de WhatsApp: más adelante (D-186). |
 
 Correcciones del editor:
 
