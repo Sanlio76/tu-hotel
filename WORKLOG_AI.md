@@ -5669,3 +5669,13 @@ integración OK, `npm run build` OK. Sin revisión visual con sesión; falta la 
 **E2E del responsable** (rama `paquete-19-fase-c`): **43 OK, 1 omitida** (recepción), incluida la nueva de primer arranque y secciones.
 
 **Pendiente:** revisión y merge. No se publicó. Siguiente: Fase D.
+
+## 2026-12-12 — Rótulo “Habitaciones” en el widget de reserva pública (8.113)
+
+**Decisión del responsable:** tarea chica acotada en la rama `muse-rotulo-habitaciones`: agregar etiqueta visible y `aria-label` al `<select name="rooms">` del widget de la home, sin cambiar otros campos, DB, migraciones, permisos ni `.env`; PR sin publicar ni desplegar.
+
+**Cambio:** `src/app/h/[slug]/site-block.tsx` envuelve el selector de cantidad de habitaciones en un `<label>` visible «Habitaciones» y agrega `aria-label="Cantidad de habitaciones"`. Sin cambios de lógica ni de diseño general.
+
+**Verificación:** `npm run typecheck` OK; `npm run lint` OK; `npm test` OK (317 unitarias + 250 DB, exit 0, sobre el `master` actualizado). No se corrió E2E en esta tarea acotada.
+
+**Pendiente:** revisión del PR y, antes de mergear según `CLAUDE.md`, la verificación E2E correspondiente. No publicado ni desplegado.
