@@ -329,7 +329,7 @@ describe("agenda: pagos de anunciantes (0080)", () => {
     // Cambiar el video de un privado publicado -> in_review.
     await rpcAs(
       EDITOR,
-      "select public.update_agenda_event_kiosk($1::uuid, 'fondo_completo', 'overlay', 'org/bg.jpg', 'org/logo.png', 'https://example.com/video.mp4', '#7C3AED')",
+      "select public.update_agenda_event_kiosk($1::uuid, 'fondo_completo', 'overlay', 'org/bg.jpg', 'org/logo.png', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', '#7C3AED')",
       [publishedEventId],
     );
     ({ rows } = await client.query<{ status: string; kiosk_layout: string }>(

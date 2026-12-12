@@ -16,11 +16,36 @@ import { carouselStyleLabel } from "@/lib/carousel-styles";
 import type { CanvasObject, PathPoint, ShapeKind } from "@/lib/website";
 
 type Guide = { axis: "x" | "y"; pos: number };
-type Tool = "select" | "text" | "shape" | "pen";
+type Tool =
+  | "select"
+  | "text"
+  | "shape"
+  | "pen"
+  | "image"
+  | "button"
+  | "booking";
 type PenPoint = PathPoint;
 
+/** Puntos de redimensión (esquinas y lados) y su cursor. */
+type ResizeHandle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
+const RESIZE_HANDLES: Array<{
+  handle: ResizeHandle;
+  left: string;
+  top: string;
+  cursor: string;
+}> = [
+  { handle: "nw", left: "-5px", top: "-5px", cursor: "nwse-resize" },
+  { handle: "n", left: "50%", top: "-5px", cursor: "ns-resize" },
+  { handle: "ne", left: "calc(100% - 5px)", top: "-5px", cursor: "nesw-resize" },
+  { handle: "e", left: "calc(100% - 5px)", top: "50%", cursor: "ew-resize" },
+  { handle: "se", left: "calc(100% - 5px)", top: "calc(100% - 5px)", cursor: "nwse-resize" },
+  { handle: "s", left: "50%", top: "calc(100% - 5px)", cursor: "ns-resize" },
+  { handle: "sw", left: "-5px", top: "calc(100% - 5px)", cursor: "nesw-resize" },
+  { handle: "w", left: "-5px", top: "50%", cursor: "ew-resize" },
+];
+
 const RULER = 24;
-const SNAP = 5;
+const SNAP = 6;
 const GRID = 20;
 
 /** Desplazamiento de la selección con las flechas (1 px; con Shift, 10 px). */
@@ -128,6 +153,12 @@ function computeGuides(
   checkX(width / 2);
   checkY(height / 2);
 
+  // bordes del lienzo
+  checkX(0);
+  checkX(width);
+  checkY(0);
+  checkY(height);
+
   // guías manuales (arrastradas desde las reglas)
   for (const gx of extra.xs) checkX(gx);
   for (const gy of extra.ys) checkY(gy);
@@ -180,11 +211,20 @@ export function CanvasEditor({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [resize, setResize] = useState<{
     id: string;
+    handle: ResizeHandle;
     startX: number;
     startY: number;
-    origW: number;
-    origH: number;
+    orig: { x: number; y: number; w: number; h: number };
   } | null>(null);
+  const [marquee, setMarquee] = useState<{
+    x0: number;
+    y0: number;
+    x1: number;
+    y1: number;
+    additive: boolean;
+    base: string[];
+  } | null>(null);
+  const [spaceHeld, setSpaceHeld] = useState(false);
   const [snapGrid, setSnapGrid] = useState(false);
   const [scale, setScale] = useState(1);
   const [tool, setTool] = useState<Tool>("select");
@@ -220,6 +260,10 @@ export function CanvasEditor({
   const svgRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
+  const spaceRef = useRef(false);
+  /** Punto del lienzo donde se soltará la imagen pedida con la herramienta I. */
+  const imagePointRef = useRef<{ x: number; y: number } | null>(null);
+  const panRef = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
 
   const fitWidth = useCallback(() => {
     const el = scrollRef.current;
@@ -245,6 +289,45 @@ export function CanvasEditor({
   useEffect(() => {
     fitWidth();
   }, [fitWidth]);
+
+  // Zoom con Ctrl + rueda sobre el lienzo (sin hacer zoom a la página).
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    function onWheel(event: WheelEvent) {
+      if (!event.ctrlKey) return;
+      event.preventDefault();
+      const factor = event.deltaY < 0 ? 1.12 : 1 / 1.12;
+      setScale((current) => clamp(current * factor));
+    }
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
+
+  // Espacio sostenido: el lienzo se mueve arrastrando, como en Figma.
+  useEffect(() => {
+    function isField(target: EventTarget | null) {
+      const tag = (target as HTMLElement | null)?.tagName;
+      return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+    }
+    function onDown(event: KeyboardEvent) {
+      if (event.code !== "Space" || isField(event.target)) return;
+      event.preventDefault();
+      spaceRef.current = true;
+      setSpaceHeld(true);
+    }
+    function onUp(event: KeyboardEvent) {
+      if (event.code !== "Space") return;
+      spaceRef.current = false;
+      setSpaceHeld(false);
+    }
+    window.addEventListener("keydown", onDown);
+    window.addEventListener("keyup", onUp);
+    return () => {
+      window.removeEventListener("keydown", onDown);
+      window.removeEventListener("keyup", onUp);
+    };
+  }, []);
 
   function zoomBy(factor: number) {
     setScale((s) => clamp(s * factor));
@@ -324,30 +407,49 @@ export function CanvasEditor({
     }
   }
 
-  async function addImage(file: File) {
+  function addImage(file: File, at?: { x: number; y: number }) {
+    return addImageWithFile(file, at);
+  }
+
+  async function addImageWithFile(file: File, at?: { x: number; y: number }) {
     const url = await onUpload(file);
     if (!url) return;
     const w = 320;
     const h = 220;
-    const c = viewportCenter(w, h);
+    const c = at
+      ? {
+          x: Math.max(0, Math.min(width - w, at.x - w / 2)),
+          y: Math.max(0, Math.min(height - h, at.y - h / 2)),
+        }
+      : viewportCenter(w, h);
     const obj: CanvasObject = { id: newObjectId(), type: "image", x: c.x, y: c.y, w, h, url, alt: "" };
     onChange([...objects, obj]);
     onSelect([obj.id]);
   }
 
-  function addBooking() {
+  function addBookingAt(at?: { x: number; y: number }) {
     const w = 420;
     const h = 320;
-    const c = viewportCenter(w, h);
+    const c = at
+      ? {
+          x: Math.max(0, Math.min(width - w, at.x - w / 2)),
+          y: Math.max(0, Math.min(height - h, at.y - h / 2)),
+        }
+      : viewportCenter(w, h);
     const obj: CanvasObject = { id: newObjectId(), type: "booking", x: c.x, y: c.y, w, h };
     onChange([...objects, obj]);
     onSelect([obj.id]);
   }
 
-  function addButton() {
+  function addButtonAt(at?: { x: number; y: number }) {
     const w = 240;
     const h = 56;
-    const c = viewportCenter(w, h);
+    const c = at
+      ? {
+          x: Math.max(0, Math.min(width - w, at.x - w / 2)),
+          y: Math.max(0, Math.min(height - h, at.y - h / 2)),
+        }
+      : viewportCenter(w, h);
     const obj: CanvasObject = {
       id: newObjectId(),
       type: "button",
@@ -456,12 +558,49 @@ export function CanvasEditor({
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
+      const target = e.target as HTMLElement | null;
+      const typing =
+        target?.tagName === "INPUT" ||
+        target?.tagName === "TEXTAREA" ||
+        target?.tagName === "SELECT" ||
+        target?.isContentEditable === true;
+
+      // Atajos de herramienta y "Ajustar a pantalla" (fuera de campos de texto).
+      if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (e.shiftKey && e.code === "Digit1") {
+          e.preventDefault();
+          fitAll();
+          return;
+        }
+        if (!e.shiftKey) {
+          const shortcuts: Record<string, Tool> = {
+            v: "select",
+            t: "text",
+            r: "shape",
+            i: "image",
+            b: "button",
+            p: "booking",
+          };
+          const nextTool = shortcuts[e.key.toLowerCase()];
+          if (nextTool) {
+            e.preventDefault();
+            if (nextTool === "shape") setShapeKind("rect");
+            setTool(nextTool);
+            setPenPoints([]);
+            setPenDrag(null);
+            setPenCursor(null);
+            return;
+          }
+        }
+      }
+
       if (e.key === "Escape") {
         if (nodeEditId) {
           exitNodeEdit();
         } else {
           cancelTool();
         }
+        setMarquee(null);
         return;
       }
       if (e.key === "Enter" && tool === "pen") {
@@ -633,19 +772,79 @@ export function CanvasEditor({
     }
   }
 
-  function startResize(e: React.PointerEvent, obj: CanvasObject) {
+  function startResize(e: React.PointerEvent, obj: CanvasObject, handle: ResizeHandle) {
     e.preventDefault();
     e.stopPropagation();
     onSelect([obj.id]);
-    setResize({ id: obj.id, startX: e.clientX, startY: e.clientY, origW: obj.w, origH: obj.h });
+    setResize({
+      id: obj.id,
+      handle,
+      startX: e.clientX,
+      startY: e.clientY,
+      orig: { x: obj.x, y: obj.y, w: obj.w, h: obj.h },
+    });
     capturePointer(e.currentTarget as Element, e.pointerId);
   }
 
   function moveResize(e: React.PointerEvent) {
     if (!resize) return;
-    const nw = Math.max(24, resize.origW + (e.clientX - resize.startX) / scale);
-    const nh = Math.max(24, resize.origH + (e.clientY - resize.startY) / scale);
-    update(resize.id, { w: nw, h: nh });
+    const dx = (e.clientX - resize.startX) / scale;
+    const dy = (e.clientY - resize.startY) / scale;
+    const { orig, handle } = resize;
+    let left = orig.x;
+    let right = orig.x + orig.w;
+    let top = orig.y;
+    let bottom = orig.y + orig.h;
+
+    if (handle.includes("w")) left = orig.x + dx;
+    if (handle.includes("e")) right = orig.x + orig.w + dx;
+    if (handle.startsWith("n")) top = orig.y + dy;
+    if (handle.startsWith("s")) bottom = orig.y + orig.h + dy;
+
+    const MIN = 24;
+    if (right - left < MIN) {
+      if (handle.includes("w")) left = right - MIN;
+      else right = left + MIN;
+    }
+    if (bottom - top < MIN) {
+      if (handle.startsWith("n")) top = bottom - MIN;
+      else bottom = top + MIN;
+    }
+
+    // Mayús en esquinas: conserva la proporción original.
+    if (e.shiftKey && handle.length === 2) {
+      const ratio = orig.w / orig.h;
+      const w = right - left;
+      const h = bottom - top;
+      if (w / orig.w >= h / orig.h) {
+        const nh = w / ratio;
+        if (handle.startsWith("n")) top = bottom - nh;
+        else bottom = top + nh;
+      } else {
+        const nw = h * ratio;
+        if (handle.includes("w")) left = right - nw;
+        else right = left + nw;
+      }
+    }
+
+    // Alt: redimensiona desde el centro.
+    if (e.altKey) {
+      const cx = orig.x + orig.w / 2;
+      const cy = orig.y + orig.h / 2;
+      const w = right - left;
+      const h = bottom - top;
+      left = cx - w / 2;
+      right = cx + w / 2;
+      top = cy - h / 2;
+      bottom = cy + h / 2;
+    }
+
+    update(resize.id, {
+      x: left,
+      y: top,
+      w: Math.max(MIN, right - left),
+      h: Math.max(MIN, bottom - top),
+    });
   }
 
   function endResize() {
@@ -961,9 +1160,34 @@ export function CanvasEditor({
   }
 
   function canvasPointerDown(e: React.PointerEvent) {
+    // Espacio + arrastrar (o botón central): desplazar el lienzo.
+    if (spaceRef.current || e.button === 1) {
+      e.preventDefault();
+      const el = scrollRef.current;
+      if (el) {
+        panRef.current = {
+          x: e.clientX,
+          y: e.clientY,
+          left: el.scrollLeft,
+          top: el.scrollTop,
+        };
+        capturePointer(e.currentTarget as Element, e.pointerId);
+      }
+      return;
+    }
     if (tool === "select") {
       exitNodeEdit();
-      onSelect([]);
+      const p = toCanvas(e);
+      setMarquee({
+        x0: p.x,
+        y0: p.y,
+        x1: p.x,
+        y1: p.y,
+        additive: e.shiftKey,
+        base: [...selectedIds],
+      });
+      if (!e.shiftKey) onSelect([]);
+      capturePointer(e.currentTarget as Element, e.pointerId);
       return;
     }
     if (tool === "pen") {
@@ -984,12 +1208,60 @@ export function CanvasEditor({
       return;
     }
     const p = toCanvas(e);
+    // Herramienta Imagen: el clic abre el selector y la foto aparece ahí.
+    if (tool === "image") {
+      imagePointRef.current = p;
+      fileRef.current?.click();
+      return;
+    }
+    // Reserva y botón se crean con un clic (tamaño estándar).
+    if (tool === "button") {
+      addButtonAt(p);
+      setTool("select");
+      return;
+    }
+    if (tool === "booking") {
+      addBookingAt(p);
+      setTool("select");
+      return;
+    }
     setCreating({ x: p.x, y: p.y, w: 0, h: 0 });
     capturePointer(e.currentTarget as Element, e.pointerId);
   }
 
   function canvasPointerMove(e: React.PointerEvent) {
+    if (panRef.current) {
+      const el = scrollRef.current;
+      if (el) {
+        el.scrollLeft = panRef.current.left - (e.clientX - panRef.current.x);
+        el.scrollTop = panRef.current.top - (e.clientY - panRef.current.y);
+      }
+      return;
+    }
     setCursor(toCanvas(e));
+    if (marquee) {
+      const p = toCanvas(e);
+      const next = { ...marquee, x1: p.x, y1: p.y };
+      setMarquee(next);
+      const left = Math.min(next.x0, next.x1);
+      const top = Math.min(next.y0, next.y1);
+      const right = Math.max(next.x0, next.x1);
+      const bottom = Math.max(next.y0, next.y1);
+      const hits = objects
+        .filter(
+          (o) =>
+            !o.locked &&
+            o.x < right &&
+            o.x + o.w > left &&
+            o.y < bottom &&
+            o.y + o.h > top,
+        )
+        .map((o) => o.id);
+      onSelect(
+        next.additive ? Array.from(new Set([...next.base, ...hits])) : hits,
+      );
+      return;
+    }
     if (tool === "pen") {
       const p = toCanvas(e);
       setPenCursor(p);
@@ -1019,6 +1291,14 @@ export function CanvasEditor({
   }
 
   function canvasPointerUp() {
+    if (panRef.current) {
+      panRef.current = null;
+      return;
+    }
+    if (marquee) {
+      setMarquee(null);
+      return;
+    }
     if (tool === "pen") {
       setPenDrag(null);
       return;
@@ -1059,11 +1339,22 @@ export function CanvasEditor({
 
         <button
           type="button"
+          onClick={() => setTool("select")}
+          title="Mover y seleccionar (V)"
+          className={`rounded-lg border px-2.5 py-1 text-xs font-medium ${
+            tool === "select" ? "border-brand-800 bg-brand-800 text-white" : "border-stone-300 hover:bg-stone-100"
+          }`}
+        >
+          V Mover
+        </button>
+
+        <button
+          type="button"
           onClick={() => setTool("text")}
           className={`rounded-lg border px-2.5 py-1 text-xs font-medium ${
             tool === "text" ? "border-brand-800 bg-brand-800 text-white" : "border-stone-300 hover:bg-stone-100"
           }`}
-          title="Texto: clic o arrastrá en el lienzo"
+          title="Texto: clic o arrastrá en el lienzo (T)"
         >
           T Texto
         </button>
@@ -1115,8 +1406,9 @@ export function CanvasEditor({
           type="button"
           onClick={() => fileRef.current?.click()}
           className="rounded-lg border border-stone-300 px-2.5 py-1 text-xs font-medium hover:bg-stone-100"
+          title="Imagen: elegí un archivo (I)"
         >
-          + Imagen
+          I Imagen
         </button>
         <input
           ref={fileRef}
@@ -1125,7 +1417,11 @@ export function CanvasEditor({
           className="hidden"
           onChange={(e) => {
             const f = e.target.files?.[0];
-            if (f) addImage(f);
+            if (f) {
+              const at = imagePointRef.current ?? undefined;
+              imagePointRef.current = null;
+              addImage(f, at);
+            }
             e.target.value = "";
           }}
         />
@@ -1144,24 +1440,29 @@ export function CanvasEditor({
           className="hidden"
           onChange={(e) => {
             const f = e.target.files?.[0];
-            if (f) addImage(f);
+            if (f) {
+              const at = imagePointRef.current ?? undefined;
+              imagePointRef.current = null;
+              addImage(f, at);
+            }
             e.target.value = "";
           }}
         />
         <button
           type="button"
-          onClick={addBooking}
+          onClick={() => addBookingAt()}
           className="rounded-lg border border-stone-300 px-2.5 py-1 text-xs font-medium hover:bg-stone-100"
+          title="Widget de reserva: disponibilidad y formulario (P)"
         >
           + Reserva
         </button>
         <button
           type="button"
-          onClick={addButton}
+          onClick={() => addButtonAt()}
           className="rounded-lg border border-stone-300 px-2.5 py-1 text-xs font-medium hover:bg-stone-100"
-          title="Botón clicable: reservar, WhatsApp, llamar o enlace"
+          title="Botón clicable: reservar, WhatsApp, llamar o enlace (B)"
         >
-          + Botón
+          B Botón
         </button>
         <button
           type="button"
@@ -1408,7 +1709,7 @@ export function CanvasEditor({
                 backgroundColor: background,
                 backgroundImage: "radial-gradient(circle, #00000010 1px, transparent 1px)",
                 backgroundSize: "20px 20px",
-                cursor: tool === "select" ? "default" : "crosshair",
+                cursor: spaceHeld ? "grab" : tool === "select" ? "default" : "crosshair",
                 touchAction: "none",
               }}
             >
@@ -1750,26 +2051,74 @@ export function CanvasEditor({
                   )}
 
                   {selectedIds.length === 1 && selectedIds[0] === obj.id && !obj.locked && nodeEditId !== obj.id && (
-                    <div
-                      onPointerDown={(e) => startResize(e, obj)}
-                      onPointerMove={moveResize}
-                      onPointerUp={endResize}
+                    <>
+                      {RESIZE_HANDLES.map((h) => (
+                        <div
+                          key={h.handle}
+                          data-resize-handle={h.handle}
+                          onPointerDown={(e) => startResize(e, obj, h.handle)}
+                          onPointerMove={moveResize}
+                          onPointerUp={endResize}
+                          style={{
+                            position: "absolute",
+                            left: h.left,
+                            top: h.top,
+                            width: 10,
+                            height: 10,
+                            background: "#fff",
+                            border: "1px solid #b98a2e",
+                            borderRadius: 2,
+                            cursor: h.cursor,
+                            zIndex: 5,
+                            touchAction: "none",
+                          }}
+                        />
+                      ))}
+                    </>
+                  )}
+
+                  {obj.link && (
+                    <span
+                      data-object-link-indicator={obj.id}
+                      title={`Tiene enlace: ${obj.link.action}`}
                       style={{
                         position: "absolute",
-                        right: -5,
-                        bottom: -5,
-                        width: 12,
-                        height: 12,
-                        background: "#fff",
-                        border: "1px solid #b98a2e",
-                        borderRadius: 2,
-                        cursor: "nwse-resize",
-                        zIndex: 5,
+                        top: -9,
+                        right: -9,
+                        width: 18,
+                        height: 18,
+                        borderRadius: 9,
+                        background: "#0ea5e9",
+                        color: "#fff",
+                        fontSize: 10,
+                        lineHeight: "18px",
+                        textAlign: "center",
+                        pointerEvents: "none",
+                        zIndex: 6,
                       }}
-                    />
+                    >
+                      🔗
+                    </span>
                   )}
                 </div>
               ))}
+
+              {/* vista previa de selección por área */}
+              {marquee && (
+                <div
+                  data-testid="marquee"
+                  style={{
+                    position: "absolute",
+                    left: Math.min(marquee.x0, marquee.x1),
+                    top: Math.min(marquee.y0, marquee.y1),
+                    width: Math.abs(marquee.x1 - marquee.x0),
+                    height: Math.abs(marquee.y1 - marquee.y0),
+                    border: "1px solid #0ea5e9",
+                    background: "rgba(14,165,233,0.10)",
+                    pointerEvents: "none",
+                  }}
+                />
+              )}
 
               {/* vista previa al crear (arrastre) */}
               {creating && (

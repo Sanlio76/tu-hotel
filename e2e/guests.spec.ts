@@ -32,6 +32,8 @@ test.describe("huéspedes: expediente e historial", () => {
   });
 
   test("alta, expediente con pestañas y duplicado por email bloqueado", async ({ page }) => {
+    // Recorrido largo (alta, expediente, reserva y pop-up): 30 s no alcanzan contra staging.
+    test.setTimeout(90_000);
     const admin = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.SUPABASE_SERVICE_ROLE_KEY!,

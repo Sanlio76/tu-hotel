@@ -81,6 +81,18 @@ const objectSchema = z
     baseH: positiveNumber.optional(),
     closed: z.boolean().optional(),
     pts: z.array(pathPointSchema).max(500).optional(),
+    // Enlace opcional de cualquier objeto (aditivo: el contenido viejo no lo trae).
+    link: z
+      .object({
+        action: z.enum(["reserve", "whatsapp", "phone", "url", "page"]),
+        target: z
+          .string()
+          .max(2048)
+          .refine((v) => !/[\r\n<>]/.test(v), "Carácter no permitido")
+          .optional(),
+      })
+      .passthrough()
+      .optional(),
     locked: z.boolean().optional(),
     // Versión celular (aditivo: el contenido viejo no los trae)
     mobileHidden: z.boolean().optional(),
@@ -126,6 +138,18 @@ export const websiteContentSchema = z
     siteType: z.enum(["single", "multi"]).optional(),
     canvas: canvasSchema,
     pages: z.array(pageSchema).min(1).max(20).optional(),
+    // Menú de navegación opcional: orden y nombre visible de las páginas.
+    nav: z
+      .array(
+        z
+          .object({
+            pageSlug,
+            label: z.string().max(120).optional(),
+          })
+          .passthrough(),
+      )
+      .max(20)
+      .optional(),
   })
   .passthrough();
 

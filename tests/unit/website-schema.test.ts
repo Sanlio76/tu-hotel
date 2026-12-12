@@ -200,6 +200,79 @@ describe("websiteContentSchema", () => {
     ).toBe(false);
   });
 
+  it("acepta un enlace opcional en cualquier objeto", () => {
+    expect(
+      websiteContentSchema.safeParse(
+        contenido({
+          ...basico,
+          type: "image",
+          url: "/fotos/fachada.jpg",
+          link: { action: "page", target: "habitaciones" },
+        }),
+      ).success,
+    ).toBe(true);
+  });
+
+  it("rechaza un enlace con acción desconocida", () => {
+    expect(
+      websiteContentSchema.safeParse(
+        contenido({
+          ...basico,
+          type: "image",
+          url: "/fotos/fachada.jpg",
+          link: { action: "mailto", target: "x@y.com" },
+        }),
+      ).success,
+    ).toBe(false);
+  });
+
+  it("rechaza un destino de enlace con caracteres de control", () => {
+    expect(
+      websiteContentSchema.safeParse(
+        contenido({
+          ...basico,
+          type: "image",
+          url: "/fotos/fachada.jpg",
+          link: { action: "url", target: "https://x.com/<script>" },
+        }),
+      ).success,
+    ).toBe(false);
+  });
+
+  it("acepta un menú de navegación con orden y nombre visible", () => {
+    const pagina = {
+      slug: "inicio",
+      title: "Inicio",
+      canvas: { width: 1000, height: 1600, background: "#f8f4eb", objects: [] },
+    };
+    expect(
+      websiteContentSchema.safeParse({
+        theme: { primary: "#134e48", accent: "#b98a2e", background: "#f8f4eb", text: "#22302c", font: "sans" },
+        siteType: "multi",
+        canvas: pagina.canvas,
+        pages: [pagina],
+        nav: [{ pageSlug: "inicio", label: "Portada" }],
+      }).success,
+    ).toBe(true);
+  });
+
+  it("rechaza un menú de navegación con slug inválido", () => {
+    const pagina = {
+      slug: "inicio",
+      title: "Inicio",
+      canvas: { width: 1000, height: 1600, background: "#f8f4eb", objects: [] },
+    };
+    expect(
+      websiteContentSchema.safeParse({
+        theme: { primary: "#134e48", accent: "#b98a2e", background: "#f8f4eb", text: "#22302c", font: "sans" },
+        siteType: "multi",
+        canvas: pagina.canvas,
+        pages: [pagina],
+        nav: [{ pageSlug: "Inicio!" }],
+      }).success,
+    ).toBe(false);
+  });
+
   it("rechaza tipo de objeto desconocido", () => {
     expect(websiteContentSchema.safeParse(contenido({ ...basico, type: "script" })).success).toBe(false);
   });

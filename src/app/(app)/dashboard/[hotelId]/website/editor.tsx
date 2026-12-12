@@ -16,13 +16,14 @@ import { CAROUSEL_STYLES } from "@/lib/carousel-styles";
 import {
   DEFAULT_CANVAS,
   contentPages,
-  type ButtonAction,
   type Canvas,
   type CanvasObject,
   type CarouselImage,
   type CarouselStyle,
+  type SiteLink,
   type SiteType,
   type WebsiteContent,
+  type WebsiteNavItem,
   type WebsitePage,
 } from "@/lib/website-model";
 import { previewChannelName, type PreviewMessage } from "@/lib/site-preview";
@@ -30,6 +31,8 @@ import { previewChannelName, type PreviewMessage } from "@/lib/site-preview";
 import { saveAndPublish, saveDraft, setSitePublished } from "./actions";
 import { AssistantPanel } from "./assistant-panel";
 import { CanvasEditor } from "./canvas-editor";
+import { LinkEditor } from "./link-editor";
+import { PagesPanel } from "./pages-panel";
 
 const inputClass =
   "w-full rounded border border-stone-300 px-2 py-1 text-xs text-stone-800 outline-none focus:border-brand-800";
@@ -40,6 +43,32 @@ const inputClass =
  */
 function nowMs(): number {
   return Date.now();
+}
+
+/** Sección plegable del panel de propiedades (abierta por defecto). */
+function Section({
+  title,
+  children,
+  defaultOpen = true,
+}: {
+  title: string;
+  children: React.ReactNode;
+  defaultOpen?: boolean;
+}) {
+  return (
+    <details
+      open={defaultOpen}
+      className="group border-t border-stone-200 pt-2 first:border-t-0 first:pt-0"
+    >
+      <summary className="flex cursor-pointer list-none items-center justify-between py-0.5 text-[11px] font-semibold uppercase text-stone-500 [&::-webkit-details-marker]:hidden">
+        {title}
+        <span className="text-[10px] text-stone-400 transition-transform group-open:rotate-180">
+          ▾
+        </span>
+      </summary>
+      <div className="mt-1.5 space-y-2">{children}</div>
+    </details>
+  );
 }
 
 function NumField({
@@ -356,9 +385,34 @@ export function WebsiteEditor({
   /** Referencia elegida a mano para alinear; si no sigue en la selección se usa el último seleccionado. */
   const [referenceId, setReferenceId] = useState<string | null>(null);
   const [templatesOpen, setTemplatesOpen] = useState(false);
-  const [mobilePreviewOpen, setMobilePreviewOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<"desktop" | "mobile">("desktop");
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [activePage, setActivePage] = useState(0);
+  const [showHelp, setShowHelp] = useState(false);
+
+  // Ayuda de primer uso: se muestra una vez y se puede silenciar.
+  useEffect(() => {
+    let mustShow = true;
+    try {
+      mustShow = window.localStorage.getItem("tuhotel.editor.help.v1") !== "off";
+    } catch {
+      mustShow = true;
+    }
+    if (!mustShow) return;
+    // En un frame aparte: el servidor no conoce el almacenamiento del navegador.
+    const raf = window.requestAnimationFrame(() => setShowHelp(true));
+    return () => window.cancelAnimationFrame(raf);
+  }, []);
+
+  function dismissHelp(forever: boolean) {
+    setShowHelp(false);
+    if (!forever) return;
+    try {
+      window.localStorage.setItem("tuhotel.editor.help.v1", "off");
+    } catch {
+      // sin almacenamiento: la ayuda vuelve en la próxima visita
+    }
+  }
 
   const isMulti = draft.siteType === "multi";
   const pages = contentPages(draft);
@@ -487,7 +541,7 @@ export function WebsiteEditor({
 
   function addCopies(copies: CanvasObject[]) {
     const d = draftRef.current;
-    applyDraft({ ...d, canvas: { ...d.canvas, objects: [...d.canvas.objects, ...copies] } }, false);
+    applyDraft(commitActive({ objects: [...d.canvas.objects, ...copies] }), false);
     setSelectedIds(copies.map((c) => c.id));
   }
 
@@ -502,6 +556,17 @@ export function WebsiteEditor({
     if (objs.length === 0) return;
     clipboard.current = objs.map((o) => JSON.parse(JSON.stringify(o)) as CanvasObject);
     setMessage(objs.length === 1 ? "Objeto copiado." : `${objs.length} objetos copiados.`);
+  }
+
+  /** Cortar: copia al portapapeles interno y borra (el pegado funciona en otra página). */
+  function cutSelected() {
+    const objs = draftRef.current.canvas.objects.filter((o) => selectedIds.includes(o.id) && !o.locked);
+    if (objs.length === 0) return;
+    clipboard.current = objs.map((o) => JSON.parse(JSON.stringify(o)) as CanvasObject);
+    const ids = new Set(objs.map((o) => o.id));
+    setObjects(draftRef.current.canvas.objects.filter((o) => !ids.has(o.id)));
+    setSelectedIds([]);
+    setMessage(objs.length === 1 ? "Objeto cortado." : `${objs.length} objetos cortados.`);
   }
 
   function pasteClipboard() {
@@ -531,6 +596,9 @@ export function WebsiteEditor({
       } else if (key === "c") {
         e.preventDefault();
         copySelected();
+      } else if (key === "x") {
+        e.preventDefault();
+        cutSelected();
       } else if (key === "v") {
         e.preventDefault();
         pasteClipboard();
@@ -582,6 +650,28 @@ export function WebsiteEditor({
     setObjects(activeCanvas.objects.map((o) => (o.id === id ? { ...o, ...patch } : o)));
   }
 
+  /** Enlace efectivo del objeto para el panel (botones: acción heredada). */
+  function selectedLinkValue(o: CanvasObject): SiteLink | undefined {
+    if (o.link) return o.link;
+    if (o.type === "button") return { action: o.action ?? "reserve", target: o.target };
+    return undefined;
+  }
+
+  /** Guarda el enlace: los botones siguen usando su acción propia (compatible). */
+  function setObjectLink(id: string, link: SiteLink | undefined) {
+    const obj = activeCanvas.objects.find((o) => o.id === id);
+    if (!obj) return;
+    if (obj.type === "button") {
+      updateObject(id, {
+        link: undefined,
+        action: link?.action ?? "reserve",
+        target: link?.target,
+      });
+      return;
+    }
+    updateObject(id, { link });
+  }
+
   function updateCarouselImage(id: string, index: number, patch: Partial<CarouselImage>) {
     const obj = activeCanvas.objects.find((o) => o.id === id);
     const images = [...(obj?.images ?? [])];
@@ -624,13 +714,9 @@ export function WebsiteEditor({
   function toggleLock(ids: string[], locked: boolean) {
     const d = draftRef.current;
     applyDraft(
-      {
-        ...d,
-        canvas: {
-          ...d.canvas,
-          objects: d.canvas.objects.map((o) => (ids.includes(o.id) ? { ...o, locked } : o)),
-        },
-      },
+      commitActive({
+        objects: d.canvas.objects.map((o) => (ids.includes(o.id) ? { ...o, locked } : o)),
+      }),
       false,
     );
   }
@@ -641,15 +727,11 @@ export function WebsiteEditor({
     const gid = newObjectId();
     const d = draftRef.current;
     applyDraft(
-      {
-        ...d,
-        canvas: {
-          ...d.canvas,
-          objects: d.canvas.objects.map((o) =>
-            selectedIds.includes(o.id) ? { ...o, groupId: gid } : o,
-          ),
-        },
-      },
+      commitActive({
+        objects: d.canvas.objects.map((o) =>
+          selectedIds.includes(o.id) ? { ...o, groupId: gid } : o,
+        ),
+      }),
       false,
     );
   }
@@ -660,15 +742,11 @@ export function WebsiteEditor({
     const conGrupo = d.canvas.objects.filter((o) => selectedIds.includes(o.id) && o.groupId);
     if (conGrupo.length === 0) return;
     applyDraft(
-      {
-        ...d,
-        canvas: {
-          ...d.canvas,
-          objects: d.canvas.objects.map((o) =>
-            conGrupo.some((g) => g.id === o.id) ? { ...o, groupId: undefined } : o,
-          ),
-        },
-      },
+      commitActive({
+        objects: d.canvas.objects.map((o) =>
+          conGrupo.some((g) => g.id === o.id) ? { ...o, groupId: undefined } : o,
+        ),
+      }),
       false,
     );
   }
@@ -861,8 +939,7 @@ export function WebsiteEditor({
   /** Botones de alineación (sirven para un objeto o para el grupo seleccionado). */
   function alignSection() {
     return (
-      <section>
-        <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">Alinear al lienzo</h3>
+      <Section title="Alinear al lienzo" defaultOpen={false}>
         <div className="flex items-center gap-1">
           {(["left", "hcenter", "right"] as AlignKind[]).map((k) => (
             <button
@@ -876,7 +953,7 @@ export function WebsiteEditor({
             </button>
           ))}
         </div>
-        <div className="mt-1 flex items-center gap-1">
+        <div className="flex items-center gap-1">
           {(["top", "vcenter", "bottom"] as AlignKind[]).map((k) => (
             <button
               key={k}
@@ -889,7 +966,7 @@ export function WebsiteEditor({
             </button>
           ))}
         </div>
-      </section>
+      </Section>
     );
   }
 
@@ -951,8 +1028,52 @@ export function WebsiteEditor({
       canvas: { ...DEFAULT_CANVAS, background: d.canvas.background },
     };
     const pages = [...list, page];
-    applyDraft({ ...d, siteType: "multi", canvas: page.canvas, pages }, false);
+    const nav = d.nav ? [...d.nav, { pageSlug: slug }] : d.nav;
+    applyDraft({ ...d, siteType: "multi", canvas: page.canvas, pages, nav }, false);
     setActivePage(pages.length - 1);
+    setSelectedIds([]);
+  }
+
+  /** Duplica una página con objetos nuevos y un slug único, justo después. */
+  function duplicatePage(index: number) {
+    const d = draftRef.current;
+    const list = d.pages ?? [];
+    const source = list[index];
+    if (!source || list.length >= 20) return;
+    const title = `${source.title} copia`;
+    const slug = uniquePageSlug(d, title, list.length);
+    const canvas: Canvas = {
+      ...source.canvas,
+      objects: cloneObjects(source.canvas.objects, 0, 0),
+    };
+    const pages = [...list];
+    pages.splice(index + 1, 0, { slug, title, canvas });
+    let nav = d.nav;
+    if (d.nav) {
+      const next = [...d.nav];
+      const at = next.findIndex((item) => item.pageSlug === source.slug);
+      const row = { pageSlug: slug, label: `${source.title} copia` };
+      if (at >= 0) next.splice(at + 1, 0, row);
+      else next.push(row);
+      nav = next;
+    }
+    applyDraft({ ...d, canvas: canvas, pages, nav }, false);
+    setActivePage(index + 1);
+    setSelectedIds([]);
+  }
+
+  /** Mueve una página (arrastre) sin perder el borrador ni la página activa. */
+  function movePage(from: number, to: number) {
+    const d = draftRef.current;
+    const list = d.pages ?? [];
+    if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return;
+    const activeSlug = list[activePage]?.slug;
+    const pages = [...list];
+    const [page] = pages.splice(from, 1);
+    pages.splice(to, 0, page);
+    const nextActive = pages.findIndex((item) => item.slug === activeSlug);
+    applyDraft({ ...d, pages }, false);
+    setActivePage(nextActive >= 0 ? nextActive : Math.min(activePage, pages.length - 1));
     setSelectedIds([]);
   }
 
@@ -960,9 +1081,13 @@ export function WebsiteEditor({
     const d = draftRef.current;
     const list = d.pages ?? [];
     if (list.length <= 1) return;
+    const removed = list[index];
     const pages = list.filter((_, i) => i !== index);
     const nextActive = Math.min(index, pages.length - 1);
-    applyDraft({ ...d, canvas: pages[nextActive].canvas, pages }, false);
+    const nav = removed
+      ? d.nav?.filter((item) => item.pageSlug !== removed.slug)
+      : d.nav;
+    applyDraft({ ...d, canvas: pages[nextActive].canvas, pages, nav }, false);
     setActivePage(nextActive);
     setSelectedIds([]);
   }
@@ -974,14 +1099,10 @@ export function WebsiteEditor({
     applyDraft({ ...d, pages }, false);
   }
 
-  function reorderPage(index: number, dir: -1 | 1) {
+  /** Cambia el orden y los nombres visibles del menú de navegación. */
+  function setNav(nav: WebsiteNavItem[]) {
     const d = draftRef.current;
-    if (!d.pages) return;
-    const j = index + dir;
-    if (j < 0 || j >= d.pages.length) return;
-    const pages = [...d.pages];
-    [pages[index], pages[j]] = [pages[j], pages[index]];
-    applyDraft({ ...d, pages }, false);
+    applyDraft({ ...d, nav }, false);
   }
 
   function switchPage(index: number) {
@@ -1085,14 +1206,33 @@ export function WebsiteEditor({
         >
           Vista previa
         </button>
-        <button
-          type="button"
-          onClick={() => setMobilePreviewOpen(true)}
-          title="Ver cómo se apila el sitio en un celular (390 px)"
-          className="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium hover:bg-stone-100"
-        >
-          Vista celular
-        </button>
+        <div className="flex rounded-lg border border-stone-300 bg-white p-0.5">
+          {(
+            [
+              ["desktop", "Escritorio"],
+              ["mobile", "Celular"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setViewMode(value)}
+              aria-pressed={viewMode === value}
+              title={
+                value === "mobile"
+                  ? "Ver la pila celular dentro del editor"
+                  : "Volver al lienzo de escritorio"
+              }
+              className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${
+                viewMode === value
+                  ? "bg-brand-800 text-white"
+                  : "text-stone-600 hover:bg-stone-100"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         {sitePublished && siteSlug ? (
           <a
             href={`/h/${siteSlug}`}
@@ -1163,84 +1303,32 @@ export function WebsiteEditor({
           <option value="single">Una página (scroll)</option>
           <option value="multi">Varias páginas (con menú)</option>
         </select>
-
-        {isMulti && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            {pages.map((page, index) => (
-              <div
-                key={page.slug}
-                className={`flex items-center gap-1 rounded-lg border px-1.5 py-1 ${
-                  index === activePage
-                    ? "border-brand-800 bg-brand-800 text-white"
-                    : "border-stone-300 text-stone-700"
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => switchPage(index)}
-                  className="max-w-40 truncate px-1 text-xs font-medium"
-                  title={page.slug}
-                >
-                  {page.title}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const value = window.prompt("Nombre de la página", page.title);
-                    if (value && value.trim()) renamePage(index, value.trim());
-                  }}
-                  title="Renombrar"
-                  className="text-[11px] leading-none opacity-70 hover:opacity-100"
-                >
-                  ✎
-                </button>
-                <button
-                  type="button"
-                  onClick={() => reorderPage(index, -1)}
-                  disabled={index === 0}
-                  title="Mover antes"
-                  className="text-[11px] leading-none opacity-70 hover:opacity-100 disabled:opacity-25"
-                >
-                  ◀
-                </button>
-                <button
-                  type="button"
-                  onClick={() => reorderPage(index, 1)}
-                  disabled={index === pages.length - 1}
-                  title="Mover después"
-                  className="text-[11px] leading-none opacity-70 hover:opacity-100 disabled:opacity-25"
-                >
-                  ▶
-                </button>
-                <button
-                  type="button"
-                  onClick={() => removePage(index)}
-                  disabled={pages.length <= 1}
-                  title="Eliminar página"
-                  className="text-[11px] leading-none text-red-600 opacity-70 hover:opacity-100 disabled:opacity-25"
-                >
-                  ✕
-                </button>
-              </div>
-            ))}
-            <button
-              type="button"
-              onClick={addPage}
-              disabled={pages.length >= 20}
-              className="rounded-lg border border-dashed border-stone-300 px-2 py-1 text-xs font-medium text-stone-600 hover:bg-stone-50 disabled:opacity-40"
-            >
-              + Página
-            </button>
-            <span className="text-[10px] text-stone-400">
-              La primera página es el inicio.
-            </span>
-          </div>
-        )}
+        <span className="text-[10px] text-stone-400">
+          {isMulti
+            ? "La primera página es el inicio. El orden del menú se edita en el panel izquierdo."
+            : "Un sitio de una sola página que se recorre hacia abajo."}
+        </span>
       </div>
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        {/* Capas (izquierda) */}
-        <aside className="flex w-44 shrink-0 flex-col border-r border-stone-200 bg-stone-50/60">
+        {/* Páginas y capas (izquierda) */}
+        <aside className="flex w-52 shrink-0 flex-col border-r border-stone-200 bg-stone-50/60">
+          {isMulti && (
+            <div className="shrink-0 border-b border-stone-200">
+              <PagesPanel
+                pages={pages}
+                activeIndex={activePage}
+                nav={draft.nav}
+                onSwitch={switchPage}
+                onAdd={addPage}
+                onDuplicate={duplicatePage}
+                onRename={renamePage}
+                onReorder={movePage}
+                onRemove={removePage}
+                onChangeNav={setNav}
+              />
+            </div>
+          )}
           <p className="border-b border-stone-200 px-3 py-2 text-[11px] font-semibold uppercase text-stone-400">
             Capas
           </p>
@@ -1306,21 +1394,70 @@ export function WebsiteEditor({
         </aside>
 
         {/* Lienzo (centro) */}
-        <div className="flex min-w-0 flex-1 flex-col bg-stone-200/60 p-4">
-          <CanvasEditor
-            width={activeCanvas.width}
-            height={activeCanvas.height}
-            background={activeCanvas.background}
-            objects={activeCanvas.objects}
-            selectedIds={selectedIds}
-            onSelect={setSelectedIds}
-            onChange={setObjects}
-            onUpload={uploadFile}
-            canUndo={historyState.canUndo}
-            canRedo={historyState.canRedo}
-            onUndo={undo}
-            onRedo={redo}
-          />
+        <div className="flex min-w-0 flex-1 flex-col gap-2 bg-stone-200/60 p-4">
+          {showHelp && (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-[11px] text-sky-900">
+              <span>
+                Arrastrá para mover, tirá de los puntos para cambiar el tamaño. Seleccioná varios
+                objetos arrastrando un recuadro sobre el fondo; Mayús suma o quita.
+              </span>
+              <button
+                type="button"
+                onClick={() => dismissHelp(false)}
+                className="ml-auto rounded border border-sky-300 px-2 py-0.5 hover:bg-sky-100"
+              >
+                Entendido
+              </button>
+              <button
+                type="button"
+                onClick={() => dismissHelp(true)}
+                className="rounded border border-sky-300 px-2 py-0.5 hover:bg-sky-100"
+              >
+                No mostrar más
+              </button>
+            </div>
+          )}
+
+          {viewMode === "mobile" ? (
+            <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto py-2">
+              <div className="mb-2 flex items-center gap-2 text-[11px] text-stone-500">
+                <span>Vista celular de «{pages[activePage]?.title}»</span>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("desktop")}
+                  className="rounded border border-stone-300 bg-white px-2 py-0.5 text-[11px] font-medium hover:bg-stone-100"
+                >
+                  Volver a editar
+                </button>
+              </div>
+              <div className="w-[390px] max-w-full overflow-hidden rounded-[2rem] border-[10px] border-stone-900 bg-white shadow-2xl">
+                <SiteVisual
+                  forceMobile
+                  width={activeCanvas.width}
+                  height={activeCanvas.height}
+                  background={activeCanvas.background}
+                  objects={activeCanvas.objects}
+                  sitePath={`/h/${siteSlug}`}
+                  homeSlug={pages[0]?.slug}
+                />
+              </div>
+            </div>
+          ) : (
+            <CanvasEditor
+              width={activeCanvas.width}
+              height={activeCanvas.height}
+              background={activeCanvas.background}
+              objects={activeCanvas.objects}
+              selectedIds={selectedIds}
+              onSelect={setSelectedIds}
+              onChange={setObjects}
+              onUpload={uploadFile}
+              canUndo={historyState.canUndo}
+              canRedo={historyState.canRedo}
+              onUndo={undo}
+              onRedo={redo}
+            />
+          )}
         </div>
 
         {/* Propiedades / asistente (derecha) */}
@@ -1465,10 +1602,9 @@ export function WebsiteEditor({
                 <span className="text-[10px] text-stone-400">#{selected.id}</span>
               </div>
 
-              <section>
-                <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">Posición y tamaño</h3>
+              <Section title="Posición y tamaño">
                 {selected.locked && (
-                  <p className="mb-2 rounded border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] text-amber-900">
+                  <p className="rounded border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] text-amber-900">
                     🔒 Bloqueado: no se mueve ni se redimensiona. Desbloquealo para editarlo.
                   </p>
                 )}
@@ -1504,14 +1640,21 @@ export function WebsiteEditor({
                     onChange={(v) => updateObject(selected.id, { h: v })}
                   />
                 </div>
-              </section>
+              </Section>
 
               {alignSection()}
 
-              <section>
-                <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">
-                  Celular
-                </h3>
+              {selected.type !== "button" && selected.type !== "booking" && (
+                <Section title="Enlace" defaultOpen={false}>
+                  <LinkEditor
+                    link={selected.link}
+                    pages={pages}
+                    onChange={(link) => setObjectLink(selected.id, link)}
+                  />
+                </Section>
+              )}
+
+              <Section title="Celular" defaultOpen={false}>
                 <label className="flex items-center gap-2 text-xs font-medium text-stone-700">
                   <input
                     type="checkbox"
@@ -1527,12 +1670,12 @@ export function WebsiteEditor({
                 {selected.type === "shape" &&
                   selected.mobileHidden !== false &&
                   selected.mobileOrder === undefined && (
-                    <p className="mt-1 text-[11px] leading-relaxed text-stone-500">
+                    <p className="text-[11px] leading-relaxed text-stone-500">
                       Las formas decorativas se ocultan en celular por defecto;
                       desmarcá esta casilla para mostrarla.
                     </p>
                   )}
-                <label className="mt-2 flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
+                <label className="flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
                   Orden en celular
                   <input
                     type="number"
@@ -1552,11 +1695,10 @@ export function WebsiteEditor({
                     className={`${inputClass} bg-white`}
                   />
                 </label>
-              </section>
+              </Section>
 
               {selected.type === "text" && (
-                <section>
-                  <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">Tipografía</h3>
+                <Section title="Texto">
                   <textarea
                     value={selected.text ?? ""}
                     onChange={(e) => updateObject(selected.id, { text: e.target.value })}
@@ -1618,12 +1760,11 @@ export function WebsiteEditor({
                       </button>
                     ))}
                   </div>
-                </section>
+                </Section>
               )}
 
               {selected.type === "shape" && (
-                <section>
-                  <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">Forma</h3>
+                <Section title="Forma">
                   <label className="flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
                     Tipo
                     <select
@@ -1666,12 +1807,11 @@ export function WebsiteEditor({
                       />
                     )}
                   </div>
-                </section>
+                </Section>
               )}
 
               {selected.type === "path" && (
-                <section>
-                  <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">Trazo libre</h3>
+                <Section title="Trazo libre">
                   <div className="grid grid-cols-2 gap-2">
                     <PaintField
                       label="Relleno"
@@ -1696,12 +1836,11 @@ export function WebsiteEditor({
                     Doble clic sobre el trazo en el lienzo para editar sus nodos: arrastrá un punto,
                     clic sobre la línea para agregar y Supr para borrar.
                   </p>
-                </section>
+                </Section>
               )}
 
               {selected.type === "image" && (
-                <section>
-                  <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">Imagen</h3>
+                <Section title="Imagen">
                   <label className="flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
                     Dirección (URL)
                     <input
@@ -1718,15 +1857,12 @@ export function WebsiteEditor({
                       className={inputClass}
                     />
                   </label>
-                </section>
+                </Section>
               )}
 
               {selected.type === "carousel" && (
-                <section>
-                  <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">
-                    Fotos del carrusel
-                  </h3>
-                  <p className="mb-2 text-[11px] leading-snug text-stone-500">
+                <Section title="Carrusel">
+                  <p className="text-[11px] leading-snug text-stone-500">
                     Se muestran de a una. Podés usar JPG, PNG, WebP o GIF animado; máximo 5 MB por
                     archivo.
                   </p>
@@ -1813,7 +1949,7 @@ export function WebsiteEditor({
                   >
                     + Agregar foto
                   </button>
-                </section>
+                </Section>
               )}
 
               {selected.type === "booking" && (
@@ -1824,8 +1960,7 @@ export function WebsiteEditor({
               )}
 
               {selected.type === "button" && (
-                <section>
-                  <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">Botón</h3>
+                <Section title="Botón">
                   <label className="flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
                     Texto
                     <input
@@ -1835,59 +1970,15 @@ export function WebsiteEditor({
                       placeholder="Reservar"
                     />
                   </label>
-                  <label className="mt-2 flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
-                    Acción
-                    <select
-                      value={selected.action ?? "reserve"}
-                      onChange={(e) => updateObject(selected.id, { action: e.target.value as ButtonAction })}
-                      className={`${inputClass} bg-white`}
-                    >
-                      <option value="reserve">Bajar al formulario de reserva</option>
-                      <option value="whatsapp">WhatsApp</option>
-                      <option value="phone">Llamar (teléfono)</option>
-                      <option value="url">Enlace (URL)</option>
-                      {isMulti && <option value="page">Ir a otra página</option>}
-                    </select>
-                  </label>
-                  {selected.action === "page" ? (
-                    <label className="mt-2 flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
-                      Página destino
-                      <select
-                        value={selected.target ?? pages[0]?.slug ?? ""}
-                        onChange={(e) => updateObject(selected.id, { target: e.target.value })}
-                        className={`${inputClass} bg-white`}
-                      >
-                        {pages.map((page) => (
-                          <option key={page.slug} value={page.slug}>
-                            {page.title}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  ) : selected.action && selected.action !== "reserve" ? (
-                    <label className="mt-2 flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
-                      {selected.action === "whatsapp"
-                        ? "Número de WhatsApp"
-                        : selected.action === "phone"
-                          ? "Número de teléfono"
-                          : "Dirección (URL)"}
-                      <input
-                        value={selected.target ?? ""}
-                        onChange={(e) => updateObject(selected.id, { target: e.target.value })}
-                        className={inputClass}
-                        placeholder={
-                          selected.action === "whatsapp" || selected.action === "phone"
-                            ? "5491134567890"
-                            : "https://…"
-                        }
-                      />
-                      {selected.action === "whatsapp" && (
-                        <span className="text-[10px] font-normal text-stone-400">
-                          Con código de país, sin espacios ni signos.
-                        </span>
-                      )}
-                    </label>
-                  ) : null}
+                  <div className="mt-2">
+                    <p className="mb-1 text-[11px] font-medium text-stone-500">Enlace del botón</p>
+                    <LinkEditor
+                      link={selectedLinkValue(selected)}
+                      isButton
+                      pages={pages}
+                      onChange={(link) => setObjectLink(selected.id, link)}
+                    />
+                  </div>
                   <div className="mt-2 grid grid-cols-2 gap-2">
                     <ColorField
                       label="Fondo"
@@ -1923,11 +2014,10 @@ export function WebsiteEditor({
                   >
                     Negrita
                   </button>
-                </section>
+                </Section>
               )}
 
-              <section className="border-t border-stone-200 pt-3">
-                <h3 className="mb-1.5 text-[11px] font-semibold uppercase text-stone-500">Capa</h3>
+              <Section title="Capa" defaultOpen={false}>
                 <div className="flex gap-1.5">
                   <button
                     type="button"
@@ -1976,7 +2066,7 @@ export function WebsiteEditor({
                 >
                   Eliminar objeto
                 </button>
-              </section>
+              </Section>
             </div>
           ) : (
             <div className="space-y-4 p-3">
@@ -2082,47 +2172,6 @@ export function WebsiteEditor({
           )}
         </aside>
       </div>
-
-      {/* Vista celular: pila móvil del lienzo actual (ancho 390 px) */}
-      {mobilePreviewOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/40 p-4"
-          onClick={() => setMobilePreviewOpen(false)}
-        >
-          <div
-            className="max-h-[90vh] w-[390px] max-w-full overflow-y-auto rounded-xl bg-white p-4 shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-3 flex items-start justify-between">
-              <div>
-                <h2 className="text-base font-semibold text-stone-800">
-                  Vista celular
-                </h2>
-                <p className="text-xs text-stone-500">
-                  Así se apila tu sitio en un celular (390 px).
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setMobilePreviewOpen(false)}
-                className="rounded border border-stone-300 px-2 py-1 text-xs hover:bg-stone-100"
-              >
-                Cerrar
-              </button>
-            </div>
-            <div className="overflow-hidden rounded-lg border border-stone-200">
-              <SiteVisual
-                forceMobile
-                width={activeCanvas.width}
-                height={activeCanvas.height}
-                background={activeCanvas.background}
-                objects={activeCanvas.objects}
-                sitePath={`/h/${siteSlug}`}
-              />
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Modal de plantillas */}
       {templatesOpen && (
