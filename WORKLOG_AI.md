@@ -5952,3 +5952,11 @@ Las 11 pruebas tocadas pasan, sin restos después.
 1. Aplicar 0104.
 2. Publicar.
 3. Aplicar 0105, que quita la función vieja a anon y authenticated (PR aparte).
+
+**Migración 0104 aplicada** en la base compartida («Sí, aplicala», 12/12). Se comprobó que la función nueva solo la ejecutan postgres y service_role, y que la vieja sigue igual.
+
+**E2E:** la primera corrida dio 47 OK y 1 falla. La prueba del calendario se cortó por tiempo, y la causa no quedó confirmada. Al repetirla se vio un efecto: el corte dejó una ficha con el mismo nombre, y el aviso de homónimo trababa el formulario. Se borró ese resto y la prueba ahora usa nombres únicos por corrida (pasó 4 de 4).
+
+**Hallazgo en `room-price-web`, anterior a este cambio:** su limpieza intentaba borrar una reserva con pago. Los pagos son inmutables, el borrado fallaba sin avisar y la reserva quedaba «confirmada» sin habitación. Ahora, si no se puede borrar, se cancela. Quedan 3 confirmadas sin habitación de corridas anteriores (RG-000437, RG-000442, RG-000447), que no se tocaron.
+
+**Verificación final:** typecheck OK, lint OK, `npm test` 332 unitarias + 257 de base OK, `npm run test:e2e` **48 OK / 1 omitida**.

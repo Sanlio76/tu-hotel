@@ -49,8 +49,13 @@ test.describe("calendario", () => {
     const webOut = plusDays(today, 12);
     const panelIn = plusDays(today, 30);
     const panelOut = plusDays(today, 32);
-    const webEmail = `qa-cal-web-${Date.now()}@demo.local`;
-    const panelEmail = `qa-cal-panel-${Date.now()}@demo.local`;
+    // Nombres únicos por corrida: un resto de una corrida cortada con el mismo
+    // nombre dispara el aviso de «posible huésped ya registrado».
+    const stamp = Date.now();
+    const webEmail = `qa-cal-web-${stamp}@demo.local`;
+    const panelEmail = `qa-cal-panel-${stamp}@demo.local`;
+    const webName = `QA Calendario Web ${stamp}`;
+    const panelName = `QA Calendario Panel ${stamp}`;
 
     let webBookingId: string | null = null;
     let panelBookingId: string | null = null;
@@ -63,7 +68,7 @@ test.describe("calendario", () => {
         p_check_out: webOut,
         p_category_id: room!.category_id,
         p_rooms: 1,
-        p_guest_name: "QA Calendario Web",
+        p_guest_name: webName,
         p_guest_email: webEmail,
         p_guest_phone: "",
         p_adults: 1,
@@ -84,13 +89,13 @@ test.describe("calendario", () => {
       await expect(
         page.getByRole("heading", { name: "Nueva reserva" }),
       ).toBeVisible();
-      await page.fill('input[name="guestName"]', "QA Calendario Panel");
+      await page.fill('input[name="guestName"]', panelName);
       await page.fill('input[name="guestEmail"]', panelEmail);
       await page.fill('input[name="checkIn"]', panelIn);
       await page.fill('input[name="checkOut"]', panelOut);
       await page.check(`input[name="roomId"][value="${room!.id}"]`);
       await page.getByRole("button", { name: "Crear reserva" }).click();
-      await expect(page.getByText("QA Calendario Panel").first()).toBeVisible();
+      await expect(page.getByText(panelName).first()).toBeVisible();
 
       const { data: panelBooking } = await admin
         .from("bookings")
@@ -109,10 +114,10 @@ test.describe("calendario", () => {
         page.getByRole("heading", { name: "Calendario" }),
       ).toBeVisible();
       await expect(
-        page.getByText("QA Calendario Web").filter({ visible: true }).first(),
+        page.getByText(webName).filter({ visible: true }).first(),
       ).toBeVisible();
       await expect(
-        page.getByText("QA Calendario Panel").filter({ visible: true }).first(),
+        page.getByText(panelName).filter({ visible: true }).first(),
       ).toBeVisible();
 
       // Vista por habitación: cada reserva en la lista de su mes.
@@ -120,14 +125,14 @@ test.describe("calendario", () => {
         `/dashboard/${hotel!.id}/calendar?view=room&room=${room!.id}&month=${webIn.slice(0, 7)}`,
       );
       await expect(
-        page.getByText("QA Calendario Web").filter({ visible: true }).first(),
+        page.getByText(webName).filter({ visible: true }).first(),
       ).toBeVisible();
 
       await page.goto(
         `/dashboard/${hotel!.id}/calendar?view=room&room=${room!.id}&month=${panelIn.slice(0, 7)}`,
       );
       await expect(
-        page.getByText("QA Calendario Panel").filter({ visible: true }).first(),
+        page.getByText(panelName).filter({ visible: true }).first(),
       ).toBeVisible();
     } finally {
       for (const id of [webBookingId, panelBookingId]) {
