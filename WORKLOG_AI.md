@@ -5843,3 +5843,20 @@ corrida completa: **47 OK / 1 omitida**.
 
 **Hecho comprobado:** `master` igual a `origin/master` (`d4b0d5f`); sin migraciones pendientes (la 0102 se aplicó en 8.125). `npm run deploy:cloudflare` terminó bien: compilación, chequeo y `wrangler deploy` de `plataforma-tuhotel`, versión `856b91f8-68cf-4d99-a8d9-b055035aec89`. Sube las Fases B, C y D del Paquete 19, B5, B6, H16 y H22, y lo mergeado en los PRs #14, #15 y #17. Comprobación rápida: `/`, `/login` y `/h/demo-giraldilla` responden 200. No se volvieron a correr las E2E contra producción.
 
+## 2026-12-12 — Anti-spam de estadísticas de Agenda en la base (8.127)
+
+**Decisión del responsable:** «Sí, implementalo» (D-183). Rama `agenda-antispam` desde `master` (`07a56f0`).
+
+**Hecho comprobado (diagnóstico en producción, con eventos ficticios borrados al terminar):** 40 visitas seguidas de un dispositivo → 1 vista y bloqueo desde la 31; 200 en tandas paralelas de 50 → **32 vistas**; 10 llamadas directas a `record_agenda_stat` con la clave pública → **10 aceptadas**. Causas: límite y deduplicación en memoria por instancia; función abierta a anon; IP desde `x-forwarded-for`.
+
+**Cambios:**
+
+- Migración `0103_agenda_stats_antispam.sql`: `record_agenda_stats_guarded` (solo `service_role`) con límite de 30/min por hash de IP y deduplicación de 10 min por hash de dispositivo+evento+acción, ambos atómicos en la base; sal secreta en `agenda_stat_secret`; tablas sin acceso para anon/authenticated y purga ocasional. `record_agenda_stat` queda solo para `service_role`.
+- `/api/agenda/track`: IP por `getClientIp()` (cabecera de confianza), lote de hasta 100 eventos, cliente de servicio, 429 cuando la base limita.
+- Páginas públicas de la Agenda (lista y detalle): ya no cuentan en el servidor; `AgendaStatTracker` cuenta desde el navegador.
+- Pruebas de base: anon y usuarios reciben 42501; deduplicación, límite, borradores en el lote, IP distinta, sin IP y que solo se guarden hashes. E2E: `agenda-track` manda una IP de documentación en `cf-connecting-ip` (Playwright define `TRUSTED_IP_HEADER` como en Cloudflare); `agenda-public` comprueba que la lista suma 1 vista y el detalle 1 apertura, y que recargar no vuelve a sumar.
+
+**Verificación:** typecheck OK, lint OK, `npm test` 328 unitarias + 255 de base OK (con 0103 en la base local efímera), build OK. **E2E sin correr:** la base compartida todavía no tiene 0103 y la cuenta del dueño de `.env.local` ya no existe (8.126). PR abierto, sin mergear.
+
+**Pendiente:** aplicar 0103 en la base compartida y publicar enseguida. En el medio, el sitio en línea no suma estadísticas de Agenda: el código viejo llama a la función que se cierra. No se rompe ninguna página.
+
