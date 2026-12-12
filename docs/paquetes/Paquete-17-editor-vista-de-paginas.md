@@ -9,7 +9,7 @@
 > Al implementar, reutilizar lo existente: los vínculos ahora pueden salir de **cualquier objeto
 > con `link`**, no solo de botones.
 >
-> **Paso 1 hecho (D-172, 8.104):** A7 (`board` en modelo y esquema) y la lógica pura de A6
+> **Paso 1 hecho (D-173, 8.104):** A7 (`board` en modelo y esquema) y la lógica pura de A6
 > (`website-links.ts`) más la fila automática (`website-board.ts`), con pruebas. Faltan A1–A5,
 > la interfaz de A6 y las E2E de A8.
 

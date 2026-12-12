@@ -5392,4 +5392,7 @@ lógica pura, sin interfaz).
 pruebas** OK. Cobertura del conjunto: 100 % de líneas, 94,5 % de ramas. Sin E2E: no hay
 cambios de interfaz. Sin migraciones ni despliegue.
 
-**Pendiente:** revisión y merge del PR. Siguiente paso: modo Páginas en el editor (A1–A2).
+**Integración con `master`:** mientras se trabajaba entró el PR #4 (identidad visual), que usó
+D-172. Se incorporó `master` a la rama y esta decisión quedó como **D-173**.
+
+**Pendiente:** revisión y merge del PR #5. Siguiente paso: modo Páginas en el editor (A1–A2).
