@@ -3,7 +3,7 @@ import type { Client } from "pg";
 
 import {
   asAnon,
-  asAnonCommitting,
+  asServiceCommitting,
   asUser,
   asUserCommitting,
   expectSqlError,
@@ -96,9 +96,9 @@ async function portal(token: string): Promise<PortalInfo> {
 
 describe("portal del huésped + seña (0075)", () => {
   it("la reserva web guarda la seña esperada (30% del total)", async () => {
-    const bookingId = await asAnonCommitting(async (c) => {
+    const bookingId = await asServiceCommitting(async (c) => {
       const r = await c.query<{ id: string }>(
-        `select public.create_web_booking(
+        `select public.create_web_booking_server(
            $1::uuid, '2027-03-01'::date, '2027-03-03'::date, $2::uuid, 1,
            'Huésped Portal', 'portal@demo.local', '', null
          ) as id`,

@@ -5930,3 +5930,25 @@ Las 11 pruebas tocadas pasan, sin restos después.
 **Pruebas nuevas:** unitarias de carrusel sin descripción, «Rectas» = 0, radio por defecto de botones y CSP con Cloudflare Insights.
 
 **Verificación:** typecheck OK, lint OK, `npm test` 332 unitarias + 255 de base OK, `npm run test:e2e` **48 OK / 1 omitida**. Sin migraciones. Falta publicar (solo cuando lo pida el responsable).
+
+## 2026-12-12 — Paso 2: reservas web, vencimiento y límite por IP (8.132)
+
+**Decisión del responsable:** D-185 («Sí, seguí» para el paso 2). Rama `paso2-vencimiento-web` desde `master` (`b912694`).
+
+**Hecho comprobado (base compartida, solo lectura):**
+
+- **El vencimiento ya funciona.** El job `expire-pending-bookings` (0044) está activo y corrió 1.440 veces en el último día sin fallas. No hay pendientes vencidas sin liberar. Usa `web_booking_ttl_hours` (24 h en el demo).
+- **El límite por IP nunca se aplicaba.** Ninguna reserva web de los últimos 30 días guardó IP: la función lee la IP de una cabecera cuyo nombre sale de `app.trusted_ip_header`, sin configurar en la base (toma el de Netlify). Además, `create_web_booking` se podía ejecutar con la clave pública por anon y authenticated, saltando el servidor.
+
+**Cambios:**
+
+- **Migración `0104_web_booking_server_only.sql`:** nueva `create_web_booking_server`, con el mismo cuerpo que la 0091 pero con la IP como parámetro. La ejecuta solo service_role. Límite: 5 por IP y hotel en 1 hora, en cualquier estado, y tope de 10 por hotel y hora sin IP. Tiene candado para pedidos en paralelo (A-43). No toca la función vieja, para que el sitio publicado siga andando.
+- `src/app/h/[slug]/actions.ts`: el formulario llama a la función nueva con el cliente de servicio y la IP de `getClientIp()` (Cloudflare). Valida que hotel y categoría sean UUID.
+- **Pruebas de base:** helper `asServiceCommitting`, pruebas de IP inválida, rechazo a anon y usuario, tope sin IP y límite que cuenta también las vencidas. Se adaptaron las que creaban reservas web como anon.
+- `e2e/calendar.spec.ts` y `scripts/verify-staging.ts` usan la función nueva. `verify-staging` además comprueba que anon no crea reservas directo.
+
+**Orden de puesta en marcha:**
+
+1. Aplicar 0104.
+2. Publicar.
+3. Aplicar 0105, que quita la función vieja a anon y authenticated (PR aparte).

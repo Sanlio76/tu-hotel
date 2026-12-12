@@ -28,11 +28,6 @@ test.describe("calendario", () => {
       process.env.SUPABASE_SERVICE_ROLE_KEY!,
       { auth: { persistSession: false } },
     );
-    const anon = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      { auth: { persistSession: false } },
-    );
 
     const { data: hotel } = await admin
       .from("hotels")
@@ -61,8 +56,8 @@ test.describe("calendario", () => {
     let panelBookingId: string | null = null;
 
     try {
-      // Reserva online (misma RPC pública que el sitio).
-      const created = await anon.rpc("create_web_booking", {
+      // Reserva online (misma RPC que usa el servidor del sitio, 0104).
+      const created = await admin.rpc("create_web_booking_server", {
         p_hotel_id: hotel!.id,
         p_check_in: webIn,
         p_check_out: webOut,
@@ -72,6 +67,7 @@ test.describe("calendario", () => {
         p_guest_email: webEmail,
         p_guest_phone: "",
         p_adults: 1,
+        p_ip: null,
       });
       expect(created.error).toBeNull();
       webBookingId = created.data as string;

@@ -121,3 +121,28 @@ export async function asAnonCommitting<T>(
     await client.end();
   }
 }
+
+/**
+ * Como `asAnonCommitting`, pero con el rol service_role (lo que usa el servidor
+ * con la clave de servicio): para RPC solo del servidor, como
+ * create_web_booking_server.
+ */
+export async function asServiceCommitting<T>(
+  fn: (client: Client) => Promise<T>,
+): Promise<T> {
+  const client = new Client({ connectionString });
+  await client.connect();
+
+  try {
+    await client.query("begin");
+    await client.query("set local role service_role");
+    const result = await fn(client);
+    await client.query("commit");
+    return result;
+  } catch (error) {
+    await client.query("rollback");
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
