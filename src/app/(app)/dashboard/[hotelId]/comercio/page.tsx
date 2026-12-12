@@ -24,6 +24,7 @@ import {
   createPoint,
   createProduct,
   deleteCategory,
+  setPosPaymentAccount,
   toggleProduct,
   updateProduct,
   voidSale,
@@ -100,6 +101,7 @@ export default async function ComercioPage({
     screen: "comercio",
   });
   const canSell = can(hotel.permissions, "pos", "sell");
+  const canSettingsManage = can(hotel.permissions, "settings", "manage");
   const canManage = can(hotel.permissions, "pos", "manage");
   const canVoid = can(hotel.permissions, "pos", "void");
   const activeTab = tab === "productos" ? "productos" : "vender";
@@ -127,6 +129,25 @@ export default async function ComercioPage({
   // Puntos donde este usuario puede vender (restricción por membresía).
   const sellablePoints = points.filter(
     (p) => p.active && canSellAtPoint(hotel, p.id),
+  );
+  const { data: pointAccountsData } = canSettingsManage
+    ? await supabase
+        .from("pos_payment_accounts")
+        .select(
+          "point_id, sandbox, enabled, access_token_secret_id, webhook_secret_secret_id, access_token, webhook_secret",
+        )
+        .eq("hotel_id", hotelId)
+    : { data: [] as never[] };
+  const pointAccountByPoint = new Map(
+    ((pointAccountsData ?? []) as Array<{
+      point_id: string;
+      sandbox: boolean;
+      enabled: boolean;
+      access_token_secret_id: string | null;
+      webhook_secret_secret_id: string | null;
+      access_token: string;
+      webhook_secret: string | null;
+    }>).map((a) => [a.point_id, a]),
   );
 
   const safeProductQ = sanitizeIlike(q ?? "");
@@ -496,6 +517,95 @@ export default async function ComercioPage({
             </ul>
           )}
 
+          {canSettingsManage && points.length > 0 && (
+            <section className="space-y-3 rounded-2xl border border-stone-200 bg-white p-6">
+              <h3 className="text-base font-semibold text-stone-900">
+                Cuentas de Mercado Pago por punto (QR dinámico)
+              </h3>
+              <p className="text-sm text-stone-600">
+                Una concesión puede cobrar con su propia cuenta: cargala acá y
+                las ventas QR de ese punto van ahí. Sin cuenta propia, el QR usa
+                la cuenta del hotel (Configuración → Cobros). Dejar los secretos
+                vacíos conserva los actuales.
+              </p>
+              <ul className="divide-y divide-stone-200">
+                {points.map((point) => {
+                  const account = pointAccountByPoint.get(point.id);
+                  const hasToken = Boolean(
+                    account &&
+                      (account.access_token_secret_id ||
+                        account.access_token.trim() !== ""),
+                  );
+                  return (
+                    <li key={point.id} className="py-3">
+                      <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                        {point.name}
+                        {account?.enabled && hasToken ? (
+                          <Badge tone="success">QR activo (cuenta propia)</Badge>
+                        ) : (
+                          <Badge tone="neutral">Sin cuenta propia (usa la del hotel)</Badge>
+                        )}
+                      </p>
+                      <details className="mt-2">
+                        <summary className="cursor-pointer text-xs font-medium text-brand-800 underline">
+                          Configurar cuenta de este punto
+                        </summary>
+                        <form
+                          action={setPosPaymentAccount}
+                          className="mt-3 grid max-w-xl gap-3 sm:grid-cols-2"
+                        >
+                          <input type="hidden" name="hotelId" value={hotelId} />
+                          <input type="hidden" name="pointId" value={point.id} />
+                          <Field label="Access token de Mercado Pago">
+                            <input
+                              name="accessToken"
+                              type="password"
+                              autoComplete="off"
+                              placeholder={hasToken ? "•••••• (conservar)" : "TEST-… / APP_USR-…"}
+                              className={inputClass}
+                            />
+                          </Field>
+                          <Field label="Clave del webhook (x-signature)">
+                            <input
+                              name="webhookSecret"
+                              type="password"
+                              autoComplete="off"
+                              placeholder={account?.webhook_secret_secret_id || account?.webhook_secret ? "•••••• (conservar)" : "Obligatoria en producción"}
+                              className={inputClass}
+                            />
+                          </Field>
+                          <label className="flex items-center gap-2 text-sm">
+                            <input
+                              type="checkbox"
+                              name="sandbox"
+                              defaultChecked={account?.sandbox ?? true}
+                              className="h-4 w-4 accent-brand-800"
+                            />
+                            Modo prueba (sandbox)
+                          </label>
+                          <label className="flex items-center gap-2 text-sm">
+                            <input
+                              type="checkbox"
+                              name="enabled"
+                              defaultChecked={account?.enabled ?? false}
+                              className="h-4 w-4 accent-brand-800"
+                            />
+                            Cobrar QR con esta cuenta
+                          </label>
+                          <div className="sm:col-span-2">
+                            <Button type="submit" size="sm">
+                              Guardar cuenta del punto
+                            </Button>
+                          </div>
+                        </form>
+                      </details>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+
           <ListToolbar
             params={comercioParams}
             total={productTotal}
@@ -641,6 +751,8 @@ export default async function ComercioPage({
                   </span>{" "}
                   {s.status === "voided" ? (
                     <Badge tone="danger">Anulada</Badge>
+                  ) : s.status === "pending_payment" ? (
+                    <Badge tone="warning">Pendiente de pago (QR)</Badge>
                   ) : s.status === "paid" ? (
                     <Badge tone="success">
                       Pagada · {METHOD_LABEL[s.payment_method ?? ""] ?? s.payment_method}

@@ -2,11 +2,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { requirePermission } from "@/lib/auth/session";
+import { qrDataURL } from "@/lib/qr";
 import { createClient } from "@/lib/supabase/server";
 import { pesos } from "@/lib/reports";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { PrintButton } from "@/components/ui/print-button";
+
+import { QrPoller } from "./qr-poller";
 
 const METHOD_LABEL: Record<string, string> = {
   cash: "Efectivo",
@@ -35,7 +38,7 @@ export default async function TicketPage({
   const { data: sale } = await supabase
     .from("pos_sales")
     .select(
-      "id, number, status, payment_method, total_cents, created_at, void_reason, booking_id, booking_code, room_code, guest_last_name, pos_points(name), pos_sale_items(name, unit_price_cents, quantity)",
+      "id, number, status, payment_method, total_cents, created_at, void_reason, booking_id, booking_code, room_code, guest_last_name, mp_init_point, pos_points(name), pos_sale_items(name, unit_price_cents, quantity)",
     )
     .eq("id", saleId)
     .eq("hotel_id", hotelId)
@@ -103,6 +106,11 @@ export default async function TicketPage({
       .join(", ");
   const bookingCode = snapshot.booking_code || booking?.code || null;
 
+  const qrInitPoint = (sale as { mp_init_point?: string | null }).mp_init_point ?? null;
+  const qrImage = await (sale.status === "pending_payment" && qrInitPoint
+    ? qrDataURL(qrInitPoint)
+    : Promise.resolve(""));
+
   const when = new Intl.DateTimeFormat("es-AR", {
     timeZone: hotel.timezone,
     day: "2-digit",
@@ -147,6 +155,11 @@ export default async function TicketPage({
             <Badge tone="danger">ANULADA</Badge>
           </p>
         )}
+        {sale.status === "pending_payment" && (
+          <p className="mt-2 text-center">
+            <Badge tone="warning">PENDIENTE DE PAGO (QR)</Badge>
+          </p>
+        )}
 
         <div className="my-3 border-t border-dashed border-stone-400" />
         <ul className="space-y-1">
@@ -187,6 +200,19 @@ export default async function TicketPage({
             Medio de pago:{" "}
             {METHOD_LABEL[(sale.payment_method as string) ?? ""] ??
               (sale.payment_method as string)}
+          </p>
+        )}
+        {sale.status === "pending_payment" && qrImage && (
+          <div className="mt-3">
+            <p className="text-center font-bold">Escaneá para pagar</p>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={qrImage} alt="QR de Mercado Pago" className="mx-auto mt-2 h-44 w-44" />
+            <QrPoller saleId={saleId} />
+          </div>
+        )}
+        {sale.status === "pending_payment" && !qrImage && (
+          <p className="mt-2 text-center">
+            Esperando la generación del QR… recargá en unos segundos.
           </p>
         )}
         {sale.status === "voided" && (

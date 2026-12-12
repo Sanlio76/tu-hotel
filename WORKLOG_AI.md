@@ -5154,6 +5154,18 @@ menor precio efectivo. Verificado: DB (nueva `room_price_overrides`: manual/web 
 extra propio, permisos y negativos) + suite completa 235, despliegue `f359b458-…` y producción
 (badge y edición visibles en Habitación 101; override temporal revertido). D-163.
 
+**Cobro QR dinámico (pedido del responsable, pensando en teléfono/tablet)**: mig. 0092–0094.
+Cuenta MP **por punto** (`pos_payment_accounts`, Vault, `settings.manage`) con fallback a la del
+hotel; venta QR nace `pending_payment` (trigger en `pos_sales` + constraint de método ajustada),
+preferencia Checkout Pro con referencia `pos:{venta}`, QR en el ticket con polling de estado, y
+webhook propio `/api/pos/payments/webhook` (firma, API de MP, monto exacto, confirmación
+idempotente). Sin cuenta resoluble no se crea la venta; si MP falla al generar, la pendiente se
+anula sola. Extra: la 0094 corrige las guardas `session_user` a JWT `service_role` (patrón 0056)
+también en la confirmación de Agenda, que tenía el mismo problema latente. Verificado: DB 240
+(nueva `pos_qr_payments`), E2E `pos-qr` (401 sin firma; token falso avisa sin dejar pendientes),
+despliegue `c8e1a271-…` y producción (webhook 401; sección de cuenta por punto visible). El
+pago sandbox completo espera credenciales de prueba de MP (criterio E.61). D-164.
+
 **Ajuste mapa con hotel + foto expandible (pedido del responsable)**: mig. 0087 suma
 `hotels.latitude/longitude` (backfill demo en Chascomús) y `getPublicHotel` los expone. El modal
 de mapa interno ahora marca **evento + hotel + tu ubicación** (geolocalización del dispositivo,

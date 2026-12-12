@@ -1,10 +1,16 @@
 "use server";
 
+import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { chargePinFailureMessage } from "@/lib/charge-pin";
 import { requirePermission } from "@/lib/auth/session";
+import {
+  createPosQrPreference,
+  resolvePosMpAccount,
+} from "@/lib/pos/qr-payments";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 function fail(hotelId: string, message: string): never {
@@ -47,6 +53,18 @@ export async function createSale(formData: FormData) {
     fail(hotelId, "Agregá al menos un producto al pedido.");
   }
 
+  const isQr = mode === "paid" && paymentMethod === "qr";
+  // Resolver la cuenta ANTES de crear la venta: con QR, sin cuenta de MP
+  // (del punto o del hotel) no se crea ninguna venta pendiente huérfana.
+  const admin = isQr ? createAdminClient() : null;
+  const qrAccount = isQr ? await resolvePosMpAccount(admin!, pointId, hotelId) : null;
+  if (isQr && !qrAccount) {
+    fail(
+      hotelId,
+      "Este punto no tiene cuenta de Mercado Pago para cobrar con QR. Cargala en Productos (cuenta del punto) o en Configuración → Cobros (cuenta del hotel).",
+    );
+  }
+
   const supabase = await createClient();
   const { data: saleId, error } = await supabase.rpc("create_pos_sale", {
     p_hotel_id: hotelId,
@@ -64,8 +82,83 @@ export async function createSale(formData: FormData) {
   const pinFailure = chargePinFailureMessage(saleId);
   if (pinFailure) fail(hotelId, pinFailure);
 
+  if (isQr && qrAccount) {
+    // La venta quedó pending_payment: crear la preferencia y adjuntarla.
+    // Si Mercado Pago falla, se anula la pendiente (compensación) y se avisa.
+    const saleIdStr = String(saleId);
+    const { data: saleRow } = await supabase
+      .from("pos_sales")
+      .select("total_cents, pos_points(name)")
+      .eq("id", saleIdStr)
+      .maybeSingle();
+    const pointRel = saleRow?.pos_points as
+      | { name: string }
+      | { name: string }[]
+      | null
+      | undefined;
+    const pointName = Array.isArray(pointRel)
+      ? (pointRel[0]?.name ?? "Punto de venta")
+      : (pointRel?.name ?? "Punto de venta");
+
+    try {
+      const hdrs = await headers();
+      const host = hdrs.get("host") ?? "";
+      const proto = host.includes("localhost") || host.includes("127.0.0.1") ? "http" : "https";
+      const preference = await createPosQrPreference(qrAccount, {
+        saleId: saleIdStr,
+        totalCents: Number(saleRow?.total_cents ?? 0),
+        pointName,
+        origin: `${proto}://${host}`,
+        hotelId,
+      });
+      const { error: attachError } = await supabase.rpc(
+        "attach_pos_sale_preference",
+        {
+          p_sale_id: saleIdStr,
+          p_preference_id: preference.id,
+          p_init_point: preference.initPoint,
+        },
+      );
+      if (attachError) throw new Error(attachError.message);
+    } catch (error) {
+      await admin!
+        .from("pos_sales")
+        .update({
+          status: "voided",
+          voided_at: new Date().toISOString(),
+          void_reason: "QR no generado",
+        })
+        .eq("id", saleIdStr);
+      fail(
+        hotelId,
+        `Mercado Pago no generó el QR: ${error instanceof Error ? error.message : "error desconocido"}`,
+      );
+    }
+  }
+
   revalidatePath(`/dashboard/${hotelId}/comercio`);
   okTicket(hotelId, String(saleId));
+}
+
+/** Configura la cuenta de Mercado Pago de un punto (concesión). settings.manage. */
+export async function setPosPaymentAccount(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "settings", "manage", { screen: "comercio" });
+
+  const pointId = String(formData.get("pointId") ?? "");
+  if (!pointId) fail(hotelId, "Punto de venta inválido.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_pos_payment_account", {
+    p_point_id: pointId,
+    p_access_token: String(formData.get("accessToken") ?? "").trim() || null,
+    p_webhook_secret: String(formData.get("webhookSecret") ?? "").trim() || null,
+    p_sandbox: String(formData.get("sandbox") ?? "") === "on",
+    p_enabled: String(formData.get("enabled") ?? "") === "on",
+  });
+  if (error) fail(hotelId, error.message);
+
+  ok(hotelId, "Cuenta de Mercado Pago del punto actualizada");
 }
 
 /** Anula una venta con motivo (si fue cargo, también anula el consumo). */
