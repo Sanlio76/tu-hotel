@@ -223,6 +223,13 @@ export async function saveHotelPosConfig(formData: FormData) {
   });
 
   if (error) fail(hotelId, error.message);
+
+  const addModeRaw = String(formData.get("posAddMode") ?? "tap").trim();
+  const { error: addModeError } = await supabase.rpc("set_hotel_pos_add_mode", {
+    p_hotel_id: hotelId,
+    p_add_mode: addModeRaw === "bulk" ? "bulk" : "tap",
+  });
+  if (addModeError) fail(hotelId, addModeError.message);
   ok(hotelId, "Configuración de Comercio guardada");
 }
 

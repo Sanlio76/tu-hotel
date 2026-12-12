@@ -5,6 +5,7 @@ import { requirePermission } from "@/lib/auth/session";
 import { accountSummary } from "@/lib/booking-account";
 import { receptionBookingPath } from "@/lib/checkin";
 import { hotelToday } from "@/lib/hotel-today";
+import { titleCaseName } from "@/lib/format";
 import { formatStayRange } from "@/lib/date-format";
 import { can } from "@/lib/permissions";
 import { qrDataURL } from "@/lib/qr";
@@ -135,7 +136,7 @@ function GuestList({
                   href={checkinPath}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-stone-700"
+                  className="rounded-lg bg-brand-800 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-brand-700"
                 >
                   Completar datos
                 </Link>
@@ -177,7 +178,7 @@ function GuestList({
             className="flex flex-wrap items-center justify-between gap-2 text-sm"
           >
             <span className={guest.arrived_at ? "text-emerald-800" : "text-stone-700"}>
-              {guest.full_name}
+              {titleCaseName(guest.full_name)}
               {guest.document_number ? (
                 <span className="ml-1 text-xs text-stone-500">
                   ({guest.document_type?.toUpperCase() ?? "Doc."}{" "}
@@ -360,7 +361,11 @@ export default async function ReceptionPage({
   const departures = bookings.filter(
     (b) => b.status === "checked_in" && b.check_out === today,
   );
-  const inHouse = bookings.filter((b) => b.status === "checked_in");
+  // En casa = check-in hecho y la estadía incluye hoy (coherente con Ocupación).
+  const inHouse = bookings.filter(
+    (b) =>
+      b.status === "checked_in" && b.check_in <= today && today < b.check_out,
+  );
 
   // Ocupación de hoy: habitaciones activas con huéspedes en casa.
   const { data: activeRooms } = await supabase
@@ -425,7 +430,7 @@ export default async function ReceptionPage({
                 .join(", ")}
             </p>
             <p className="mt-0.5 text-sm font-medium">
-              {booking.guests?.full_name ?? "—"}
+              {titleCaseName(booking.guests?.full_name) || "—"}
             </p>
             <p className="text-xs text-stone-500">
               {people} {people === 1 ? "persona" : "personas"} ·{" "}
@@ -437,7 +442,10 @@ export default async function ReceptionPage({
           </div>
           <div className="flex items-start gap-3">
             <div className="text-right">
-              <p className="text-sm font-medium">{pesos(booking.total_cents)}</p>
+              <p className="text-sm font-medium">
+                Total {pesos(booking.total_cents)}
+                {balance > 0 && <> · Pendiente {pesos(balance)}</>}
+              </p>
               <div className="mt-1 flex flex-wrap justify-end gap-1">
                 <PaymentBadge balance={balance} />
                 {isRecurrent(booking) && <Badge tone="info">Recurrente</Badge>}
@@ -448,6 +456,7 @@ export default async function ReceptionPage({
               <p className="mt-1 text-xs text-stone-500">
                 {STATUS_LABELS[booking.status] ?? booking.status}
               </p>
+              {children && <div className="mt-2 flex justify-end">{children}</div>}
             </div>
             {showQr && (
               // eslint-disable-next-line @next/next/no-img-element
@@ -470,8 +479,11 @@ export default async function ReceptionPage({
           tab={activeTab}
         />
 
-        <div className="mt-3 space-y-1 rounded-lg border border-stone-200 bg-stone-50 p-3 text-sm">
-          <p className="font-semibold text-stone-900">Cuenta</p>
+        <details className="mt-3 rounded-lg border border-stone-200 bg-stone-50 p-3 text-sm">
+          <summary className="cursor-pointer font-semibold text-stone-900">
+            Cuenta · Saldo {pesos(balance)}
+          </summary>
+          <div className="mt-2 space-y-1">
           <p className="flex items-center justify-between">
             <span className="text-stone-600">Alojamiento</span>
             <span>{pesos(booking.total_cents)}</span>
@@ -521,7 +533,10 @@ export default async function ReceptionPage({
           ))}
           <p className="flex items-center justify-between">
             <span className="text-stone-600">Pagos</span>
-            <span>−{pesos(accountSummary(booking).paymentsCents)}</span>
+            <span>
+              {accountSummary(booking).paymentsCents > 0 ? "−" : ""}
+              {pesos(accountSummary(booking).paymentsCents)}
+            </span>
           </p>
           <p className="flex items-center justify-between border-t border-stone-200 pt-1 font-semibold">
             <span>Saldo</span>
@@ -600,8 +615,8 @@ export default async function ReceptionPage({
               </Button>
             </form>
           )}
-        </div>
-        {children}
+          </div>
+        </details>
       </li>
     );
   }
@@ -690,26 +705,17 @@ export default async function ReceptionPage({
       {/* Refresco automático: llegadas y check-ins nuevos sin recargar a mano. */}
       <AutoRefresh />
       <PageHeader
-        breadcrumb={
-          <>
-            <Link href="/dashboard" className="hover:text-stone-900">
-              Panel
-            </Link>
-            {" · "}
-            <span className="text-stone-700">{hotel.hotelName}</span>
-          </>
-        }
         title="Recepción"
         description="Llegadas, salidas y huéspedes en casa."
         actions={
-          <div className="flex items-start gap-2">
+          <div className="flex items-center gap-2">
           {canOperate && <ScanSessionLauncher hotelId={hotelId} />}
           <Link
             href={`/dashboard/${hotelId}/reception/movil`}
             target="_blank"
             rel="noopener noreferrer"
             title="Pantalla liviana para el celular: escanear el pase y validar llegadas"
-            className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium transition-colors hover:bg-stone-100"
+            className="inline-flex h-11 items-center rounded-lg border border-stone-300 bg-white px-3 text-sm font-medium transition-colors hover:bg-stone-100"
           >
             Recepción móvil
           </Link>
@@ -726,9 +732,9 @@ export default async function ReceptionPage({
               name="code"
               defaultValue={searchCode}
               placeholder="RG-000123"
-              className="w-36 rounded-lg border border-stone-300 px-3 py-2 font-mono text-sm outline-none focus:border-stone-900"
+              className="h-11 w-36 rounded-lg border border-stone-300 bg-white px-3 font-mono text-sm outline-none focus:border-stone-900"
             />
-            <Button type="submit" size="sm">
+            <Button type="submit" size="sm" className="h-11">
               Buscar
             </Button>
             {searchCode && (
@@ -846,14 +852,38 @@ export default async function ReceptionPage({
       )}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Llegadas hoy" value={String(arrivals.length)} />
-        <StatCard label="Salidas hoy" value={String(departures.length)} />
-        <StatCard label="En casa" value={String(inHouse.length)} />
-        <StatCard
-          label="Ocupación"
-          value={`${occupancyPct}%`}
-          hint={`${occupiedRooms} de ${totalRooms} habitaciones hoy`}
-        />
+        <Link
+          href={`/dashboard/${hotelId}/reception?tab=llegadas${searchCode ? `&code=${encodeURIComponent(searchCode)}` : ""}`}
+          className="transition-transform hover:-translate-y-0.5"
+          title="Ver llegadas de hoy"
+        >
+          <StatCard label="Llegadas hoy" value={String(arrivals.length)} />
+        </Link>
+        <Link
+          href={`/dashboard/${hotelId}/reception?tab=salidas${searchCode ? `&code=${encodeURIComponent(searchCode)}` : ""}`}
+          className="transition-transform hover:-translate-y-0.5"
+          title="Ver salidas de hoy"
+        >
+          <StatCard label="Salidas hoy" value={String(departures.length)} />
+        </Link>
+        <Link
+          href={`/dashboard/${hotelId}/reception?tab=en-casa${searchCode ? `&code=${encodeURIComponent(searchCode)}` : ""}`}
+          className="transition-transform hover:-translate-y-0.5"
+          title="Ver huéspedes en casa"
+        >
+          <StatCard label="En casa" value={String(inHouse.length)} />
+        </Link>
+        <Link
+          href={`/dashboard/${hotelId}/reception?tab=en-casa${searchCode ? `&code=${encodeURIComponent(searchCode)}` : ""}`}
+          className="transition-transform hover:-translate-y-0.5"
+          title="Ver huéspedes en casa"
+        >
+          <StatCard
+            label="Ocupación"
+            value={`${occupancyPct}%`}
+            hint={`${occupiedRooms} de ${totalRooms} habitaciones hoy`}
+          />
+        </Link>
       </div>
 
       {searchCode && (
@@ -903,9 +933,6 @@ export default async function ReceptionPage({
 
       {activeTab === "llegadas" && (
       <section className="space-y-3">
-        <h2 className="text-base font-semibold text-stone-900">
-          Llegadas de hoy ({arrivals.length})
-        </h2>
         {arrivals.length === 0 ? (
           <EmptyState title="Todavía no hay llegadas" description="No hay llegadas para hoy." />
         ) : (
@@ -924,9 +951,6 @@ export default async function ReceptionPage({
 
       {activeTab === "salidas" && (
       <section className="space-y-3">
-        <h2 className="text-base font-semibold text-stone-900">
-          Salidas de hoy ({departures.length})
-        </h2>
         {departures.length === 0 ? (
           <EmptyState title="Sin salidas hoy" description="Ninguna estadía termina hoy." />
         ) : (
@@ -943,9 +967,6 @@ export default async function ReceptionPage({
 
       {activeTab === "en-casa" && (
       <section className="space-y-3">
-        <h2 className="text-base font-semibold text-stone-900">
-          En casa ({inHouse.length})
-        </h2>
         {inHouse.length === 0 ? (
           <EmptyState title="Todavía no hay huéspedes en casa" description="Cuando hagas un check-in, aparece acá." />
         ) : (

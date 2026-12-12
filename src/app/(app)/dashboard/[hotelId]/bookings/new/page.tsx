@@ -128,13 +128,6 @@ export default async function NewBookingPage({
   return (
     <div className="space-y-8">
       <header className="space-y-1">
-        <p className="text-sm text-stone-500">
-          <Link href="/dashboard" className="hover:text-stone-900">
-            Panel
-          </Link>
-          {" · "}
-          <span className="text-stone-700">{hotel.hotelName}</span>
-        </p>
         <h1 className="text-2xl font-semibold tracking-tight">Nueva reserva</h1>
       </header>
 

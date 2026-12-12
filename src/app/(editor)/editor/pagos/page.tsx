@@ -1,4 +1,5 @@
 import { requireAgendaEditorPage } from "@/lib/auth/session";
+import { formatMoney } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -36,10 +37,7 @@ function statusTone(status: string): "neutral" | "success" | "warning" | "info" 
 }
 
 function pesos(cents: number): string {
-  return (cents / 100).toLocaleString("es-AR", {
-    style: "currency",
-    currency: "ARS",
-  });
+  return formatMoney(cents);
 }
 
 /** Pagos del editor: órdenes propias, pago pendiente y comprobantes no fiscales. */

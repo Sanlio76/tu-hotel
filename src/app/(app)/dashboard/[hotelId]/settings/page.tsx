@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { requirePermission } from "@/lib/auth/session";
 import { can } from "@/lib/permissions";
 import { siteRootDomain } from "@/lib/site-domain";
@@ -45,6 +43,7 @@ type HotelSettings = {
   checkin_document_required?: boolean | null;
   checkin_document_label?: string | null;
   pos_charge_requires_adult?: boolean | null;
+  pos_add_mode?: string | null;
   pos_charge_requires_pin?: boolean | null;
   wifi_ssid?: string | null;
   wifi_password?: string | null;
@@ -217,15 +216,6 @@ export default async function SettingsPage({
   return (
     <div className="space-y-8">
       <PageHeader
-        breadcrumb={
-          <>
-            <Link href="/dashboard" className="hover:text-stone-900">
-              Panel
-            </Link>
-            {" · "}
-            <span className="text-stone-700">{hotel.hotelName}</span>
-          </>
-        }
         title="Configuración · Reglas de estadía y facturación"
         description="Definí la estadía mínima/máxima, los días de ingreso y salida, y la tarifa mensual. Si una categoría deja un campo vacío, hereda el valor del hotel."
       />
@@ -604,6 +594,18 @@ export default async function SettingsPage({
                 apellido. El cobro en el momento no cambia.
               </span>
             </span>
+          </label>
+          <label className="block text-sm text-stone-700">
+            Al tocar un producto en la pantalla de venta
+            <select
+              name="posAddMode"
+              defaultValue={settings.pos_add_mode ?? "tap"}
+              disabled={!canManage}
+              className="mt-1 block rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
+            >
+              <option value="tap">Sumar 1 al pedido (tocar el producto)</option>
+              <option value="bulk">Elegir cantidad y tocar «Agregar»</option>
+            </select>
           </label>
           {canManage && (
             <button

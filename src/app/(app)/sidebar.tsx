@@ -286,6 +286,33 @@ export function Sidebar({
   const [expandedOverride, setExpandedOverride] = useState<boolean | null>(null);
   const expanded = expandedOverride ?? storedExpanded;
 
+  // Grupos plegables (persistidos): ayudan cuando el menú tiene muchos ítems.
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => {
+    try {
+      const raw = window.localStorage.getItem("sidebar-collapsed-groups");
+      return new Set(raw ? (JSON.parse(raw) as string[]) : []);
+    } catch {
+      return new Set();
+    }
+  });
+
+  function toggleGroup(label: string) {
+    setCollapsedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(label)) next.delete(label);
+      else next.add(label);
+      try {
+        window.localStorage.setItem(
+          "sidebar-collapsed-groups",
+          JSON.stringify([...next]),
+        );
+      } catch {
+        // Sin persistencia: el estado vive solo en esta sesión.
+      }
+      return next;
+    });
+  }
+
   function toggleExpanded() {
     const next = !expanded;
     setExpandedOverride(next);
@@ -381,7 +408,8 @@ export function Sidebar({
           <Link
             href="/dashboard/notifications"
             className="relative rounded-lg p-2 text-white/80 transition-colors hover:bg-white/10 hover:text-white"
-            aria-label="Notificaciones"
+            aria-label={unread > 0 ? `Notificaciones (${unread} sin leer)` : "Notificaciones"}
+            title={unread > 0 ? `Notificaciones (${unread} sin leer)` : "Notificaciones"}
           >
             <SvgIcon className="h-5 w-5">{bellIcon}</SvgIcon>
             {unread > 0 && (
@@ -395,6 +423,7 @@ export function Sidebar({
               href="/admin"
               className="rounded-lg p-2 text-white/80 transition-colors hover:bg-white/10 hover:text-white"
               aria-label="Administración global"
+              title="Administración global"
             >
               <SvgIcon className="h-5 w-5">{shieldIcon}</SvgIcon>
             </Link>
@@ -422,7 +451,7 @@ export function Sidebar({
       </header>
 
       {/* Menú lateral (auto-ocultable: se expande al pasar el mouse) */}
-      <aside className="group fixed bottom-0 left-0 top-14 z-30 hidden w-16 flex-col overflow-y-auto overflow-x-hidden border-r border-stone-200 bg-white transition-all duration-150 hover:w-64 hover:shadow-lg lg:flex">
+      <aside className="group fixed bottom-0 left-0 top-14 z-30 hidden w-16 flex-col overflow-y-auto overflow-x-hidden border-r border-stone-200 bg-white transition-all duration-150 [scrollbar-color:#d6d3d1_transparent] [scrollbar-width:thin] hover:w-64 hover:shadow-lg lg:flex">
         <nav className="flex-1 px-2 py-4">
           {hotel ? (
             GROUPS.map((group) => {
@@ -432,18 +461,39 @@ export function Sidebar({
                   isModuleEnabled(hotel, item.key),
               );
               if (items.length === 0) return null;
+              const groupCollapsed = collapsedGroups.has(group.label);
               return (
                 <div key={group.label} className="mb-5">
-                  <p
-                    className={`px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-stone-400 ${
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(group.label)}
+                    aria-expanded={!groupCollapsed}
+                    title={groupCollapsed ? `Desplegar ${group.label}` : `Plegar ${group.label}`}
+                    className={`w-full px-3 pb-2 text-left text-[11px] font-semibold uppercase tracking-wider text-stone-400 transition-colors hover:text-stone-600 ${
                       expanded ? "block whitespace-nowrap" : "hidden whitespace-nowrap group-hover:block"
                     }`}
                   >
-                    {group.label}
-                  </p>
-                  <ul className="space-y-1">
-                    {items.map((item) => renderItem(item, moduleKey === item.key))}
-                  </ul>
+                    <span className="inline-flex items-center gap-1">
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={2}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className={`h-3 w-3 transition-transform ${groupCollapsed ? "" : "rotate-90"}`}
+                        aria-hidden="true"
+                      >
+                        <path d="m9 6 6 6-6 6" />
+                      </svg>
+                      {group.label}
+                    </span>
+                  </button>
+                  {!(groupCollapsed && expanded) && (
+                    <ul className="space-y-1">
+                      {items.map((item) => renderItem(item, moduleKey === item.key))}
+                    </ul>
+                  )}
                 </div>
               );
             })

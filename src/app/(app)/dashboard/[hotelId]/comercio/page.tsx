@@ -300,15 +300,6 @@ export default async function ComercioPage({
   return (
     <div className="space-y-8">
       <PageHeader
-        breadcrumb={
-          <>
-            <Link href="/dashboard" className="hover:text-stone-900">
-              Panel
-            </Link>
-            {" · "}
-            <span className="text-stone-700">{hotel.hotelName}</span>
-          </>
-        }
         title="Comercio"
         description="Punto de venta: cobrá en el momento o cargá el consumo a la habitación."
       />
@@ -366,6 +357,11 @@ export default async function ComercioPage({
           ) : (
             <SellPanel
               hotelId={hotelId}
+              addMode={
+                (((hotelSettingsRow?.settings ?? {}) as { pos_add_mode?: string }).pos_add_mode === "bulk"
+                  ? "bulk"
+                  : "tap") as "tap" | "bulk"
+              }
               points={sellablePoints}
               products={products.filter((p) => p.active)}
               categories={allCategoryNames}

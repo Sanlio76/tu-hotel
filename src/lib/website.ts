@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import { formatMoney } from "@/lib/format";
 import type { LegalData } from "@/lib/legal-privacy-template";
 import { createAnonClient } from "@/lib/supabase/anon";
 import { createClient } from "@/lib/supabase/server";
@@ -199,8 +200,5 @@ export async function getAvailability(
 }
 
 export function pesos(cents: number): string {
-  return (cents / 100).toLocaleString("es-AR", {
-    style: "currency",
-    currency: "ARS",
-  });
+  return formatMoney(cents);
 }

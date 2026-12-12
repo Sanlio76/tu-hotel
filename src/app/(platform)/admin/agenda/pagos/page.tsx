@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { requirePlatformAdminPage } from "@/lib/auth/session";
+import { formatMoney } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -37,10 +38,7 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 function pesos(cents: number): string {
-  return (cents / 100).toLocaleString("es-AR", {
-    style: "currency",
-    currency: "ARS",
-  });
+  return formatMoney(cents);
 }
 
 /** Pagos de anunciantes: precios, órdenes, totales del mes y factura externa. */

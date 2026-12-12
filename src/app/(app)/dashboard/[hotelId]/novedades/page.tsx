@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { requirePermission } from "@/lib/auth/session";
 import { can } from "@/lib/permissions";
 import { hotelToday } from "@/lib/hotel-today";
@@ -160,15 +158,6 @@ export default async function ShiftNotesPage({
   return (
     <div className="space-y-8">
       <PageHeader
-        breadcrumb={
-          <>
-            <Link href="/dashboard" className="hover:text-stone-900">
-              Panel
-            </Link>
-            {" · "}
-            <span className="text-stone-700">{hotel.hotelName}</span>
-          </>
-        }
         title="Novedades"
         description={`Libro de novedades entre turnos · ${pendingCount} pendiente${pendingCount === 1 ? "" : "s"}`}
       />

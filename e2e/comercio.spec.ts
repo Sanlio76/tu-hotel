@@ -74,17 +74,37 @@ test.describe("comercio (POS)", () => {
         })
         .eq("id", hotelId);
 
-      // Limpieza de residuos de corridas anteriores con el mismo nombre.
+      // Limpieza de residuos de corridas anteriores con el mismo nombre
+      // (incluidas sus ventas/cargos, que si no bloquean el borrado del punto).
+      const { data: stalePoints } = await admin
+        .from("pos_points")
+        .select("id")
+        .eq("hotel_id", hotelId)
+        .eq("name", "Cafetería E2E");
+      for (const stale of stalePoints ?? []) {
+        const { data: staleSales } = await admin
+          .from("pos_sales")
+          .select("id, booking_id")
+          .eq("point_id", stale.id);
+        for (const s of staleSales ?? []) {
+          await admin.from("booking_charges").delete().eq("pos_sale_id", s.id);
+          await admin.from("pos_sale_items").delete().eq("sale_id", s.id);
+          if (s.booking_id) {
+            await admin.from("booking_charges").delete().eq("booking_id", s.booking_id);
+            await admin.from("payments").delete().eq("booking_id", s.booking_id);
+            await admin.from("booking_rooms").delete().eq("booking_id", s.booking_id);
+            await admin.from("bookings").delete().eq("id", s.booking_id);
+          }
+        }
+        await admin.from("pos_sales").delete().eq("point_id", stale.id);
+        await admin.from("pos_products").delete().eq("point_id", stale.id);
+        await admin.from("pos_points").delete().eq("id", stale.id);
+      }
       await admin
         .from("pos_products")
         .delete()
         .eq("hotel_id", hotelId)
         .in("name", ["Café E2E", "Medialuna E2E"]);
-      await admin
-        .from("pos_points")
-        .delete()
-        .eq("hotel_id", hotelId)
-        .eq("name", "Cafetería E2E");
 
       const pointInsert = await admin
         .from("pos_points")
@@ -187,34 +207,24 @@ test.describe("comercio (POS)", () => {
       // Filtro por categoría (SearchSelect): solo quedan los productos de esa categoría.
       await page.locator("#pos-category-select").fill("Café");
       await page.getByRole("button", { name: "Café", exact: true }).click();
-      await expect(
-        page.getByRole("button", { name: "Agregar Medialuna E2E" }),
-      ).toBeHidden();
+      await expect(page.getByText("Medialuna E2E", { exact: true })).toBeHidden();
       await page.locator("#pos-category-select").fill("Todas");
       await page.getByRole("button", { name: "Todas", exact: true }).click();
 
       // Búsqueda de productos por nombre (sin distinguir mayúsculas).
       await page.getByLabel("Buscar producto").fill("medialuna");
+      await expect(page.getByText("Café E2E", { exact: true })).toBeHidden();
       await expect(
-        page.getByRole("button", { name: "Agregar Café E2E" }),
-      ).toBeHidden();
-      await expect(
-        page.getByRole("button", { name: "Agregar Medialuna E2E" }),
+        page.getByText("Medialuna E2E", { exact: true }),
       ).toBeVisible();
       await page.getByRole("button", { name: "Limpiar búsqueda" }).click();
-      await expect(
-        page.getByRole("button", { name: "Agregar Café E2E" }),
-      ).toBeVisible();
+      await expect(page.getByText("Café E2E", { exact: true })).toBeVisible();
 
-      // Cantidad en la tarjeta + «Añadir»: recién ahí el producto entra al pedido.
-      await page.getByRole("button", { name: "Agregar Café E2E" }).click();
-      await page.getByRole("button", { name: "Añadir Café E2E al pedido" }).click();
+      // Tocar el producto suma 1 al pedido (modo toque, el nuevo default).
+      await page.getByText("Café E2E", { exact: true }).first().click();
       for (let i = 0; i < 3; i++) {
-        await page.getByRole("button", { name: "Agregar Medialuna E2E" }).click();
+        await page.getByText("Medialuna E2E", { exact: true }).first().click();
       }
-      await page
-        .getByRole("button", { name: "Añadir Medialuna E2E al pedido" })
-        .click();
       await expect(page.getByText("$ 1.400")).toBeVisible();
 
       // La lista del pedido permite eliminar una línea por error y volver a agregarla.
@@ -223,11 +233,8 @@ test.describe("comercio (POS)", () => {
         .click();
       await expect(page.getByText("$ 500").last()).toBeVisible();
       for (let i = 0; i < 3; i++) {
-        await page.getByRole("button", { name: "Agregar Medialuna E2E" }).click();
+        await page.getByText("Medialuna E2E", { exact: true }).first().click();
       }
-      await page
-        .getByRole("button", { name: "Añadir Medialuna E2E al pedido" })
-        .click();
       await expect(page.getByText("$ 1.400")).toBeVisible();
 
       await page.getByRole("button", { name: "Cargar a habitación" }).click();
@@ -294,15 +301,21 @@ test.describe("comercio (POS)", () => {
       });
 
       // Cobrar el saldo completo y hacer check-out con N° de comprobante.
-      const enCasa = page.locator("section", { hasText: "En casa (" });
-      const card = enCasa.locator("li", { hasText: code }).first();
+      // La tarjeta de En casa es la que trae el formulario de check-out.
+      const card = page
+        .locator("li", { hasText: code })
+        .filter({ has: page.locator('input[name="invoiceNumber"]') })
+        .first();
       await card.getByRole("spinbutton", { name: "Cobrar ($)" }).fill("4400");
       await card.getByRole("button", { name: "Cobrar", exact: true }).click();
       await expect(page.getByText("Pago registrado")).toBeVisible({
         timeout: 20000,
       });
 
-      const cardAfterPay = enCasa.locator("li", { hasText: code }).first();
+      const cardAfterPay = page
+        .locator("li", { hasText: code })
+        .filter({ has: page.locator('input[name="invoiceNumber"]') })
+        .first();
       await cardAfterPay.locator('input[name="invoiceNumber"]').fill("B 0003-00001234");
       await cardAfterPay.getByRole("button", { name: "Check-out" }).click();
       await expect(page.getByText("Check-out registrado")).toBeVisible({

@@ -24,6 +24,7 @@ export function LocationMapButton({
   hotel,
   variant = "outline",
   allowGeolocation = true,
+  size = "md",
 }: {
   label?: string;
   venueName?: string | null;
@@ -35,6 +36,8 @@ export function LocationMapButton({
   variant?: "primary" | "outline";
   /** Pedir GPS solo tras un clic explícito; false en el kiosco. */
   allowGeolocation?: boolean;
+  /** lg = botones grandes de pantalla táctil (mín. 56 px de alto). */
+  size?: "md" | "lg";
 }) {
   const [open, setOpen] = useState(false);
   const eventCoords =
@@ -107,10 +110,14 @@ export function LocationMapButton({
     : `https://www.google.com/maps/dir/?api=1&destination=${destination}`;
   const searchUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 
+  const sizeClass =
+    size === "lg"
+      ? "min-h-14 px-6 py-3.5 text-base"
+      : "px-4 py-2 text-sm";
   const btnClass =
     variant === "primary"
-      ? "inline-flex items-center gap-2 rounded-full bg-[var(--site-primary)] px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
-      : "inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-100";
+      ? `inline-flex items-center justify-center gap-2 rounded-full bg-[var(--site-primary)] font-medium text-white transition-opacity hover:opacity-90 ${sizeClass}`
+      : `inline-flex items-center justify-center gap-2 rounded-full border border-stone-300 bg-white font-medium text-stone-700 transition-colors hover:bg-stone-100 ${sizeClass}`;
 
   return (
     <>

@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { requirePermission } from "@/lib/auth/session";
 import { can } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
@@ -121,15 +119,6 @@ export default async function MaintenancePage({
   return (
     <div className="space-y-8">
       <PageHeader
-        breadcrumb={
-          <>
-            <Link href="/dashboard" className="hover:text-stone-900">
-              Panel
-            </Link>
-            {" · "}
-            <span className="text-stone-700">{hotel.hotelName}</span>
-          </>
-        }
         title="Mantenimiento"
         description="Incidencias a reparar en el establecimiento."
       />

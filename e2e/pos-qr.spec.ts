@@ -117,8 +117,7 @@ test.describe("comercio: QR dinámico de Mercado Pago", () => {
       await expect(page.getByRole("heading", { name: "Comercio" })).toBeVisible({ timeout: 30000 });
       await page.locator("#pos-point-select").fill(pointName);
       await page.getByRole("button", { name: pointName, exact: true }).click();
-      await page.getByRole("button", { name: `Agregar ${productName}` }).click();
-      await page.getByRole("button", { name: `Añadir ${productName} al pedido` }).click();
+      await page.getByText(productName, { exact: true }).click();
       await page.locator('select:has(option[value="qr"])').selectOption("qr");
       await page.getByRole("button", { name: "Confirmar cobro" }).click();
       await expect(page.getByText(/Mercado Pago no generó el QR/)).toBeVisible({ timeout: 30000 });

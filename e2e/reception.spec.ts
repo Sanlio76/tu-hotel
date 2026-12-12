@@ -101,17 +101,16 @@ test.describe("recepción: llegadas", () => {
       });
 
       // Pestañas: se muestra una lista por vez y la búsqueda queda visible.
-      await page.getByRole("link", { name: /Salidas hoy/ }).click();
-      await expect(
-        page.getByRole("heading", { name: /Salidas de hoy/ }),
-      ).toBeVisible({ timeout: 20000 });
-      await expect(
-        page.getByRole("heading", { name: /Llegadas de hoy/ }),
-      ).toHaveCount(0);
-      await page.getByRole("link", { name: /Llegadas hoy/ }).click();
-      await expect(
-        page.getByRole("heading", { name: /Llegadas de hoy/ }),
-      ).toBeVisible({ timeout: 20000 });
+      await page
+        .getByRole("navigation", { name: "Secciones" })
+        .getByRole("link", { name: /Salidas hoy/ })
+        .click();
+      await expect(page).toHaveURL(/tab=salidas/, { timeout: 20000 });
+      await page
+        .getByRole("navigation", { name: "Secciones" })
+        .getByRole("link", { name: /Llegadas hoy/ })
+        .click();
+      await expect(page).toHaveURL(/tab=llegadas/, { timeout: 20000 });
       await expect(card.getByText("0 de 3 llegaron")).toBeVisible({
         timeout: 20000,
       });

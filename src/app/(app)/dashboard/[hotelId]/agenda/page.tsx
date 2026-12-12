@@ -128,14 +128,6 @@ export default async function HotelAgendaPage({
   return (
     <div className="space-y-8">
       <PageHeader
-        breadcrumb={
-          <>
-            <Link href="/dashboard" className="hover:text-stone-900">
-              Panel
-            </Link>{" "}
-            / Agenda
-          </>
-        }
         title="Agenda de eventos"
         description={
           city

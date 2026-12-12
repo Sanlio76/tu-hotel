@@ -188,7 +188,7 @@ export default async function ReservarPage({
           </label>
           <button
             type="submit"
-            className="self-end rounded-lg bg-stone-900 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-stone-700"
+            className="self-end rounded-lg bg-brand-800 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-700"
           >
             {t.consultar}
           </button>

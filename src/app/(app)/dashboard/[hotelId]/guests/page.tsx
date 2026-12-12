@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { requirePermission } from "@/lib/auth/session";
+import { formatMoney, titleCaseName } from "@/lib/format";
 import { can } from "@/lib/permissions";
 import { findPossibleDuplicates } from "@/lib/guest-duplicate";
 import { hotelToday } from "@/lib/hotel-today";
@@ -86,10 +87,7 @@ function nightsBetween(checkIn: string, checkOut: string): number {
 }
 
 function pesos(cents: number): string {
-  return (cents / 100).toLocaleString("es-AR", {
-    style: "currency",
-    currency: "ARS",
-  });
+  return formatMoney(cents);
 }
 
 function roomCodes(booking: BookingHistoryRow): string {
@@ -206,16 +204,6 @@ export default async function GuestsPage({
   const selected = guest ? guests.find((g) => g.id === guest) : undefined;
   const activeTab = tab === "historial" ? "historial" : "datos";
 
-  const breadcrumb = (
-    <>
-      <Link href="/dashboard" className="hover:text-stone-900">
-        Panel
-      </Link>
-      {" · "}
-      <span className="text-stone-700">{hotel.hotelName}</span>
-    </>
-  );
-
   // ---------------------------------------------------------------------------
   // Expediente del huésped: Datos | Historial de estadías (pestañas separadas)
   // ---------------------------------------------------------------------------
@@ -260,7 +248,7 @@ export default async function GuestsPage({
     return (
       <div className="space-y-6">
         <PageHeader
-          breadcrumb={breadcrumb}
+          
           title={selected.full_name}
           description={[
             selected.email,
@@ -539,7 +527,7 @@ export default async function GuestsPage({
   return (
     <div className="space-y-8">
       <PageHeader
-        breadcrumb={breadcrumb}
+        
         title="Huéspedes"
         description="Fichas de los huéspedes del establecimiento. Un huésped por email: las reservas nuevas reutilizan la ficha existente."
       />
@@ -640,7 +628,9 @@ export default async function GuestsPage({
               {
                 key: "name",
                 label: "Huésped",
-                render: (g) => <span className="font-medium">{g.full_name}</span>,
+                render: (g) => (
+                  <span className="font-medium">{titleCaseName(g.full_name)}</span>
+                ),
               },
               {
                 key: "contact",

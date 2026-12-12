@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 export type KioskSlideData = {
   title: string;
@@ -100,6 +100,7 @@ export function KioskSlide({
   /** Tocar la foto/video (kiosco: expandir). Sin esto, el slide no es interactivo. */
   onMediaClick?: () => void;
 }) {
+  const [descExpanded, setDescExpanded] = useState(false);
   const mediaProps = onMediaClick
     ? {
         onClick: (e: React.MouseEvent) => {
@@ -144,7 +145,7 @@ export function KioskSlide({
     <img
       src={event.logoUrl}
       alt="Logo del evento"
-      className={`absolute top-4 z-10 h-16 w-auto max-w-[45%] rounded-xl bg-white/85 object-contain p-1.5 ${
+      className={`absolute top-4 z-10 h-[72px] w-auto max-w-[60%] rounded-xl bg-white/85 object-contain p-1.5 ${
         event.layout === "centrado" ? "left-1/2 -translate-x-1/2" : "left-4"
       }`}
     />
@@ -162,7 +163,27 @@ export function KioskSlide({
         {event.address ? ` · ${event.address}` : ""}
       </p>
       {showDescription && (
-        <p className="line-clamp-3 max-w-2xl text-base text-stone-300">{event.description}</p>
+        <div className="max-w-2xl">
+          <p
+            className={`text-xl leading-snug text-stone-200 ${
+              descExpanded ? "" : "line-clamp-3"
+            }`}
+          >
+            {event.description}
+          </p>
+          {(event.description?.length ?? 0) > 180 && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setDescExpanded((v) => !v);
+              }}
+              className="mt-1 text-base font-medium text-white underline underline-offset-4"
+            >
+              {descExpanded ? "Ver menos" : "Ver más"}
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
@@ -179,7 +200,7 @@ export function KioskSlide({
             <img src={bgImage} alt="" className="absolute inset-0 h-full w-full object-cover" />
           ) : null}
         </div>
-        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/20" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/55 to-black/25" />
         {logo}
         <div
           className={`absolute inset-x-0 bottom-0 p-8 sm:p-12 ${

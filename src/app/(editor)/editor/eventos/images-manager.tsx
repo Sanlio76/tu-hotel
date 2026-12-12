@@ -27,6 +27,25 @@ export function AgendaImageUpload({
     setBusy(true);
     setError("");
     try {
+      // Guía del kiosco: fotos horizontales de al menos 1920×1080.
+      const dims = await new Promise<{ w: number; h: number } | null>((resolve) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          resolve({ w: img.naturalWidth, h: img.naturalHeight });
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          resolve(null);
+        };
+        img.src = url;
+      });
+      if (dims && (dims.w < 1920 || dims.h < 1080 || dims.w <= dims.h)) {
+        throw new Error(
+          `La foto es ${dims.w}×${dims.h}: para el kiosco se recomienda horizontal de al menos 1920×1080. Subí una más grande.`,
+        );
+      }
       const fd = new FormData();
       fd.set("bucket", "agenda");
       fd.set("file", file);
@@ -72,7 +91,9 @@ export function AgendaImageUpload({
           Elegir foto…
         </label>
         <span className="text-xs text-stone-500">
-          {busy ? "Subiendo…" : "PNG, JPG, WebP o GIF · hasta 6 fotos"}
+          {busy
+            ? "Subiendo…"
+            : "Horizontal, mínimo 1920×1080 · PNG, JPG, WebP o GIF · hasta 6 fotos"}
         </span>
       </div>
       {error && <p className="text-xs text-red-700">{error}</p>}

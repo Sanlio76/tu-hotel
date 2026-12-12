@@ -1,4 +1,5 @@
 import { AppError } from "@/lib/errors";
+import { formatMoney } from "@/lib/format";
 import { validateReportRange } from "@/lib/report-range";
 import { createClient } from "@/lib/supabase/server";
 
@@ -75,8 +76,5 @@ export async function fetchReportData(
 }
 
 export function pesos(cents: number): string {
-  return (cents / 100).toLocaleString("es-AR", {
-    style: "currency",
-    currency: "ARS",
-  });
+  return formatMoney(cents);
 }

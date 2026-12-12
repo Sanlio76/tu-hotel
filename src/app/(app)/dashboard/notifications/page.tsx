@@ -2,6 +2,8 @@ import Link from "next/link";
 
 import { requireSession } from "@/lib/auth/session";
 import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { titleCaseName } from "@/lib/format";
 import { getImportantNotes, getNotifications } from "@/lib/notifications";
 
 import { markAllRead, markRead } from "./actions";
@@ -14,6 +16,26 @@ export default async function NotificationsPage() {
     session.hotels.map((h) => h.hotelId),
   );
   const unread = notifications.filter((n) => !n.read).length;
+
+  // Agrupadas por tipo, con contador por grupo.
+  const TYPE_LABEL: Record<string, string> = {
+    web_booking: "Solicitudes web",
+  };
+  const groups: Array<{ type: string; label: string; items: typeof notifications; unread: number }> = [];
+  for (const n of notifications) {
+    let group = groups.find((g) => g.type === n.type);
+    if (!group) {
+      group = {
+        type: n.type,
+        label: TYPE_LABEL[n.type] ?? titleCaseName(n.type.replace(/_/g, " ")),
+        items: [],
+        unread: 0,
+      };
+      groups.push(group);
+    }
+    group.items.push(n);
+    if (!n.read) group.unread += 1;
+  }
 
   return (
     <div className="space-y-8">
@@ -75,8 +97,18 @@ export default async function NotificationsPage() {
           web, va a aparecer acá.
         </p>
       ) : (
-        <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
-          {notifications.map((notification) => (
+        groups.map((group) => (
+          <section key={group.type} className="space-y-2">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-stone-800">
+              {group.label}
+              <Badge tone={group.unread > 0 ? "warning" : "neutral"}>
+                {group.unread > 0
+                  ? `${group.unread} sin leer · ${group.items.length}`
+                  : `${group.items.length}`}
+              </Badge>
+            </h2>
+            <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
+              {group.items.map((notification) => (
             <li
               key={notification.id}
               className={`flex items-start justify-between gap-3 px-5 py-4 ${
@@ -104,8 +136,10 @@ export default async function NotificationsPage() {
                 </form>
               )}
             </li>
-          ))}
-        </ul>
+              ))}
+            </ul>
+          </section>
+        ))
       )}
     </div>
   );

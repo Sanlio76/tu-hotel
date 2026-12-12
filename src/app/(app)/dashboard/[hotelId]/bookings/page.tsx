@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { requirePermission } from "@/lib/auth/session";
+import { formatMoney, titleCaseName } from "@/lib/format";
 import { accountSummary } from "@/lib/booking-account";
 import { formatStayRange } from "@/lib/date-format";
 import { can } from "@/lib/permissions";
@@ -81,10 +82,7 @@ type BookingRow = {
 };
 
 function pesos(cents: number): string {
-  return (cents / 100).toLocaleString("es-AR", {
-    style: "currency",
-    currency: "ARS",
-  });
+  return formatMoney(cents);
 }
 
 export default async function BookingsPage({
@@ -202,15 +200,6 @@ export default async function BookingsPage({
   return (
     <div className="space-y-8">
       <PageHeader
-        breadcrumb={
-          <>
-            <Link href="/dashboard" className="hover:text-stone-900">
-              Panel
-            </Link>
-            {" · "}
-            <span className="text-stone-700">{hotel.hotelName}</span>
-          </>
-        }
         title="Reservas"
         actions={
           <>
@@ -281,7 +270,7 @@ export default async function BookingsPage({
                 <div>
                   <p className="font-mono text-sm font-medium">{booking.code}</p>
                   <p className="mt-1 flex flex-wrap items-center gap-2 text-sm font-medium">
-                    {booking.guests?.full_name ?? "—"}
+                    {titleCaseName(booking.guests?.full_name) || "—"}
                     {isRecurrent(booking) && <Badge tone="info">Recurrente</Badge>}
                   </p>
                   <p className="text-sm text-stone-500">

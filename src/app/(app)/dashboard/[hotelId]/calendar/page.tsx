@@ -4,11 +4,14 @@ import { requirePermission } from "@/lib/auth/session";
 import { hotelToday } from "@/lib/hotel-today";
 import { can } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
+import { PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
 import { SearchSelect } from "@/components/ui/search-select";
 
 import { createBlock, deleteBlock } from "./actions";
+import { CalendarFilters } from "./calendar-filters";
 import { CalendarDragProvider, FreeCellLink } from "./free-cell";
+import { CalendarHover } from "./hover-wrap";
 
 const WEEKDAYS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
 const MONTHS = [
@@ -55,6 +58,15 @@ function monthStart(month: string | undefined, today: Date): Date {
   return new Date(today.getFullYear(), today.getMonth(), 1);
 }
 
+/** "11 dic – 24 dic 2026" (con año en ambos extremos si cambian de año). */
+function formatRangeLabel(start: Date, end: Date): string {
+  const fmt = (d: Date) =>
+    `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`;
+  return start.getFullYear() === end.getFullYear()
+    ? `${fmt(start)} – ${fmt(end)} ${end.getFullYear()}`
+    : `${fmt(start)} ${start.getFullYear()} – ${fmt(end)} ${end.getFullYear()}`;
+}
+
 function monthISO(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
@@ -98,9 +110,11 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 function statusBarClass(status: string): string {
-  if (status === "checked_in") return "bg-brand-900 text-white";
+  // Confirmada celeste (sky) vs En casa verde esmeralda + ✓: se distinguen
+  // por tono y luminosidad (contraste AA y apto para daltonismo).
+  if (status === "checked_in") return "bg-emerald-700 text-white";
   if (status === "pending") return "text-amber-950";
-  return "bg-brand-600 text-white";
+  return "bg-sky-600 text-white";
 }
 
 const PENDING_PATTERN = {
@@ -339,12 +353,16 @@ export default async function CalendarPage({
     const isFirstVisible = index === 0 || day === b.checkIn;
     const nextDay = toISO(addDays(parseISO(day), 1));
     const isLastVisible = index === total - 1 || b.checkOut === nextDay;
+    const startsMidCell = day === b.checkIn && index > 0;
     const className = `flex h-6 items-center overflow-hidden px-1 text-[11px] font-medium ${
       isFirstVisible ? "rounded-l-md" : ""
-    } ${isLastVisible ? "rounded-r-md" : ""} ${statusBarClass(b.status)}`;
+    } ${isLastVisible ? "rounded-r-md" : ""} ${startsMidCell ? "ml-[50%]" : ""} ${statusBarClass(b.status)}`;
     const style = b.status === "pending" ? PENDING_PATTERN : undefined;
     const label = isFirstVisible ? (
-      <span className="truncate">{segmentLabel(b)}</span>
+      <span className="truncate">
+        {b.status === "checked_in" ? "✓ " : ""}
+        {segmentLabel(b)}
+      </span>
     ) : null;
 
     if (canViewBookings && b.code) {
@@ -406,23 +424,68 @@ export default async function CalendarPage({
   return (
     <CalendarDragProvider hotelId={hotelId}>
     <div className="space-y-8">
-      <header className="space-y-1">
-        <p className="text-sm text-stone-500">
-          <Link href="/dashboard" className="hover:text-stone-900">
-            Panel
-          </Link>
-          {" · "}
-          <span className="text-stone-700">{hotel.hotelName}</span>
-        </p>
-        <h1 className="text-2xl font-semibold tracking-tight">Calendario</h1>
-        <p className="text-sm text-stone-600">
-          Disponibilidad por habitación y bloqueos.
-          {canCreateBooking && (
-            <> Tocá una celda libre (o arrastrá sobre varias de una misma
-            habitación) para crear la reserva con esas fechas.</>
-          )}
-        </p>
-      </header>
+      <PageHeader
+        title="Calendario"
+        description={`Disponibilidad por habitación y bloqueos.${
+          canCreateBooking
+            ? " Tocá una celda libre (o arrastrá sobre varias de una misma habitación) para crear la reserva con esas fechas."
+            : ""
+        }`}
+        actions={
+          canEdit ? (
+            <details className="relative">
+              <summary className="cursor-pointer list-none rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700 [&::-webkit-details-marker]:hidden">
+                Nuevo bloqueo
+              </summary>
+              <form
+                action={createBlock}
+                className="absolute right-0 top-full z-30 mt-2 grid w-[min(760px,92vw)] gap-3 rounded-2xl border border-stone-200 bg-white p-5 shadow-xl sm:grid-cols-5"
+              >
+                <input type="hidden" name="hotelId" value={hotelId} />
+                <SearchSelect
+                  name="roomId"
+                  placeholder="Todo el hotel"
+                  emptyLabel="Todo el hotel"
+                  allowEmpty
+                  aria-label="Habitación del bloqueo"
+                  options={rooms.map((room) => ({
+                    value: room.id,
+                    label: `Habitación ${room.code}`,
+                    description: room.room_categories?.name ?? undefined,
+                    keywords: `${room.code} ${room.room_categories?.name ?? ""}`,
+                  }))}
+                />
+                <input
+                  name="reason"
+                  placeholder="Motivo (ej. mantenimiento)"
+                  required
+                  className="rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+                />
+                <input
+                  name="checkIn"
+                  type="date"
+                  required
+                  defaultValue={todayIso}
+                  className="rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+                />
+                <input
+                  name="checkOut"
+                  type="date"
+                  required
+                  defaultValue={toISO(addDays(today, 1))}
+                  className="rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+                />
+                <button
+                  type="submit"
+                  className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+                >
+                  Bloquear
+                </button>
+              </form>
+            </details>
+          ) : undefined
+        }
+      />
 
       {error && (
         <p
@@ -452,64 +515,11 @@ export default async function CalendarPage({
         ]}
       />
 
-      {canEdit && (
-        <details className="rounded-xl border border-stone-200 bg-white p-5">
-          <summary className="cursor-pointer text-sm font-semibold text-brand-800">
-            Nuevo bloqueo
-          </summary>
-          <form
-            action={createBlock}
-            className="mt-4 grid gap-3 sm:grid-cols-5"
-          >
-            <input type="hidden" name="hotelId" value={hotelId} />
-            <SearchSelect
-              name="roomId"
-              placeholder="Todo el hotel"
-              emptyLabel="Todo el hotel"
-              allowEmpty
-              aria-label="Habitación del bloqueo"
-              options={rooms.map((room) => ({
-                value: room.id,
-                label: `Habitación ${room.code}`,
-                description: room.room_categories?.name ?? undefined,
-                keywords: `${room.code} ${room.room_categories?.name ?? ""}`,
-              }))}
-            />
-            <input
-              name="reason"
-              placeholder="Motivo (ej. mantenimiento)"
-              required
-              className="rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
-            />
-            <input
-              name="checkIn"
-              type="date"
-              required
-              defaultValue={todayIso}
-              className="rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
-            />
-            <input
-              name="checkOut"
-              type="date"
-              required
-              defaultValue={toISO(addDays(today, 1))}
-              className="rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
-            />
-            <button
-              type="submit"
-              className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
-            >
-              Bloquear
-            </button>
-          </form>
-        </details>
-      )}
-
       {/* ===== Vista general (timeline) ===== */}
       <section className={roomView ? "hidden" : "hidden space-y-3 sm:block"}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-semibold text-stone-900">
-            {toISO(startDate)} — {toISO(addDays(startDate, rangeDays - 1))}
+            {formatRangeLabel(startDate, addDays(startDate, rangeDays - 1))}
           </h2>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <div className="flex overflow-hidden rounded-lg border border-stone-300">
@@ -549,54 +559,18 @@ export default async function CalendarPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <form method="get" className="flex items-center gap-2">
-            <input type="hidden" name="view" value="general" />
-            <input type="hidden" name="start" value={toISO(startDate)} />
-            <input type="hidden" name="days" value={String(rangeDays)} />
-            <label className="text-xs text-stone-600">
-              Categoría
-              <select
-                name="category"
-                defaultValue={selectedCategory}
-                className="ml-2 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm outline-none focus:border-stone-900"
-              >
-                <option value="">Todas</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="text-xs text-stone-600">
-              Habitación
-              <input
-                name="roomq"
-                defaultValue={roomq ?? ""}
-                placeholder="Código, categoría o huésped…"
-                className="ml-2 w-48 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm outline-none focus:border-stone-900"
-              />
-            </label>
-            <label className="flex items-center gap-2 text-xs text-stone-600">
-              <input
-                type="checkbox"
-                name="available"
-                value="1"
-                defaultChecked={available === "1"}
-                className="accent-stone-900"
-              />
-              Solo disponibles en este rango
-            </label>
-            <button
-              type="submit"
-              className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-stone-100"
-            >
-              Filtrar
-            </button>
-          </form>
+          <CalendarFilters
+            hotelId={hotelId}
+            start={toISO(startDate)}
+            days={rangeDays}
+            categories={categories}
+            initialCategory={selectedCategory}
+            initialRoomq={roomq ?? ""}
+            initialAvailable={available === "1"}
+          />
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-600">
             <span className="inline-flex items-center gap-1">
-              <span className="inline-block h-3 w-4 rounded bg-brand-600" /> Confirmada
+              <span className="inline-block h-3 w-4 rounded bg-sky-600" /> Confirmada
             </span>
             <span className="inline-flex items-center gap-1">
               <span
@@ -606,7 +580,7 @@ export default async function CalendarPage({
               Pendiente de pago
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="inline-block h-3 w-4 rounded bg-brand-900" /> En casa
+              <span className="inline-block h-3 w-4 rounded bg-emerald-700" /> ✓ En casa
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="inline-block h-3 w-4 rounded" style={BLOCK_PATTERN} />{" "}
@@ -633,19 +607,20 @@ export default async function CalendarPage({
             .
           </p>
         ) : (
-          <div className="max-h-[70vh] overflow-auto rounded-xl border border-stone-200 bg-white">
+          <CalendarHover>
             <table className="w-full min-w-max border-separate border-spacing-0 text-sm">
               <thead>
                 <tr>
                   <th className="sticky left-0 top-0 z-20 min-w-36 border-b border-r border-stone-200 bg-brand-50 px-4 py-2 text-left font-medium text-stone-600">
                     Habitación
                   </th>
-                  {dayStrings.map((day) => {
+                  {dayStrings.map((day, i) => {
                     const d = parseISO(day);
                     const weekend = d.getDay() === 0 || d.getDay() === 6;
                     return (
                       <th
                         key={day}
+                        data-col={i + 1}
                         className={`sticky top-0 z-10 min-w-20 border-b border-stone-200 px-2 py-2 text-center font-medium ${
                           day === todayIso
                             ? "bg-brand-100 text-brand-900"
@@ -677,7 +652,10 @@ export default async function CalendarPage({
                         </td>
                       </tr>
                     ) : null,
-                    <tr key={room.id} className="border-b border-stone-100">
+                    <tr
+                      key={room.id}
+                      className={`cal-row border-b border-stone-100 ${roomIndex % 2 === 1 ? "bg-stone-50/60" : ""}`}
+                    >
                       <td className="sticky left-0 z-[5] border-r border-stone-100 bg-white px-4 py-2 font-medium">
                         {room.code}
                       </td>
@@ -686,10 +664,14 @@ export default async function CalendarPage({
                         const weekend = d.getDay() === 0 || d.getDay() === 6;
                         const booking = bookingOn(room.id, day);
                         const block = roomBlockOn(room.id, day);
+                        const ending = bookings.find(
+                          (b) => b.roomId === room.id && b.checkOut === day && b.checkIn < day,
+                        );
                         return (
                           <td
                             key={day}
-                            className={`px-0 py-1.5 ${
+                            data-col={i + 1}
+                            className={`border-b border-stone-100 px-0 py-1.5 ${
                               hotelBlockedDay(day)
                                 ? "bg-stone-200/60"
                                 : weekend
@@ -705,6 +687,12 @@ export default async function CalendarPage({
                                 title={`Bloqueo: ${block.reason} · ${block.check_in} → ${block.check_out}`}
                                 className="block h-6 w-full"
                                 style={BLOCK_PATTERN}
+                              />
+                            ) : ending ? (
+                              <div
+                                title={bookingTitle(ending)}
+                                className={`h-6 w-1/2 ${statusBarClass(ending.status)}`}
+                                style={ending.status === "pending" ? PENDING_PATTERN : undefined}
                               />
                             ) : canCreateBooking ? (
                               <FreeCellLink
@@ -724,7 +712,7 @@ export default async function CalendarPage({
                 })}
               </tbody>
             </table>
-          </div>
+          </CalendarHover>
         )}
 
         <section id="bloqueos" className="scroll-mt-24 space-y-3">

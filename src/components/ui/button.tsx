@@ -5,11 +5,15 @@ type Variant = "primary" | "secondary" | "ghost" | "danger";
 type Size = "sm" | "md";
 
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-brand-800 text-white hover:bg-brand-700",
-  secondary: "border border-stone-300 bg-white text-stone-800 hover:bg-stone-100",
-  ghost: "text-stone-700 hover:bg-stone-100",
+  // Único color de botón principal: brand-800. Deshabilitado = marca apagada.
+  primary:
+    "bg-brand-800 text-white hover:bg-brand-700 disabled:bg-brand-800/40 disabled:text-white/80 disabled:cursor-not-allowed",
+  secondary:
+    "border border-stone-300 bg-white text-stone-800 hover:bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed",
+  ghost:
+    "text-stone-700 hover:bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed",
   danger:
-    "border border-red-300 bg-white text-red-700 hover:bg-red-50",
+    "border border-red-300 bg-white text-red-700 hover:bg-red-50 disabled:opacity-40 disabled:cursor-not-allowed",
 };
 
 const SIZES: Record<Size, string> = {
@@ -44,11 +48,11 @@ export function Button({
   title?: string;
   children: ReactNode;
 }) {
-  const cls = `inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${SIZES[size]} ${VARIANTS[variant]} ${className}`;
+  const cls = `inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors ${SIZES[size]} ${VARIANTS[variant]} ${className}`;
   const content = loading ? loadingLabel : children;
 
   if (href && !formAction) {
-    const cls = `inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${SIZES[size]} ${VARIANTS[variant]} ${className}`;
+    const cls = `inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors ${SIZES[size]} ${VARIANTS[variant]} ${className}`;
     // Las rutas API (descargas) van con <a> plano: Link haría navegación cliente.
     return href.startsWith("/api/") ? (
       <a href={href} className={cls} title={title}>

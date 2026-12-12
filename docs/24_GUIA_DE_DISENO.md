@@ -61,6 +61,39 @@ Siempre legibles en español (`src/lib/date-format.ts`), nunca ISO:
   medio de pago, tipo de documento, prioridad, método de cobro/seña, ancho de
   ticket, tipografías y demás controles del editor con entre 2 y 10 opciones.
 
+## Pulido visual (Paquete 15)
+
+- **Botón principal único**: `brand-800` en todo el sistema (sin botones
+  negros sueltos). Deshabilitado = marca apagada (`brand-800/40` en primary,
+  `opacity-40` en el resto), definido una sola vez en `ui/button`.
+- **Dinero**: usar `formatMoney` de `src/lib/format` — sin decimales cuando el
+  monto es entero (`,00` se omite) y el cero sin signo (`$ 0`). Nombres al
+  mostrar: `titleCaseName` (Capitalización de Título), sin tocar el dato guardado.
+- **Texto «Agregar»** (nunca «Añadir») en toda la interfaz.
+- **Venta (POS)**: modo de cobro como selector **segmentado**; por defecto
+  **tocar un producto suma 1** al pedido (el modo cantidad+Agregar se conserva
+  como opción `pos_add_mode` en Configuración → Cobros). Tarjetas de producto
+  ≥120 px de alto con precio destacado; filtros alineados con `Field`.
+- **Kiosco**: QR ≥180 px con leyenda ≥18 px; botones ≥56 px del mismo estilo;
+  descripción ≥20 px con degradé inferior fuerte y «Ver más» tras 3 líneas;
+  logo del organizador ≥72 px; paginación con blancos táctiles ≥16 px y barra
+  de progreso fina; tocar pausa el carrusel ~60 s; deslizar cambia de evento.
+  Fotos de evento horizontales, mínimo 1920×1080 (guía del portal del editor).
+- **Recepción**: encabezado con alturas parejas y buscador con estilo de entrada
+  normal; acción principal de la tarjeta arriba a la derecha; «Cuenta» plegada
+  con el saldo en el título y «Total $X · Pendiente $Y» en el encabezado;
+  indicadores clicables a su pestaña; «En casa» = check-in hecho y estadía que
+  incluye hoy (coherente con Ocupación).
+- **Calendario**: rango en formato «11 dic – 24 dic 2026»; «Nuevo bloqueo» como
+  botón de esquina en el encabezado; filtros automáticos (debounce 300 ms, sin
+  botón Filtrar); Confirmada celeste vs En casa verde con ✓ (contraste AA y
+  diferencia para daltonismo); líneas finas, zebreado suave y resaltado de
+  fila/columna al pasar el mouse; barras que empiezan/terminan a mitad de las
+  celdas de entrada/salida.
+- **Sidebar**: barra de scroll fina (`scrollbar-width: thin`); grupos plegables
+  persistidos cuando el menú crece. Encabezado con tooltips/`aria-label` en
+  íconos y notificaciones agrupadas por tipo con contador.
+
 ## Plataforma
 
 - Título de pestaña, encabezado del panel, portada, login y metadatos: `tuhotel`.

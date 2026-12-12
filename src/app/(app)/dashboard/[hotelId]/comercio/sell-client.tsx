@@ -2,6 +2,9 @@
 
 import { useMemo, useState } from "react";
 
+import { formatMoney } from "@/lib/format";
+
+import { Field, inputClass } from "@/components/ui/field";
 import { SearchSelect } from "@/components/ui/search-select";
 
 import { createSale } from "./actions";
@@ -38,10 +41,7 @@ const METHODS = [
 ];
 
 function pesos(cents: number): string {
-  return (cents / 100).toLocaleString("es-AR", {
-    style: "currency",
-    currency: "ARS",
-  });
+  return formatMoney(cents);
 }
 
 export function SellPanel({
@@ -52,6 +52,7 @@ export function SellPanel({
   inHouse,
   chargeRequiresAdult = false,
   chargeRequiresPin = false,
+  addMode = "tap",
 }: {
   hotelId: string;
   points: Point[];
@@ -60,6 +61,8 @@ export function SellPanel({
   inHouse: InHouse[];
   chargeRequiresAdult?: boolean;
   chargeRequiresPin?: boolean;
+  /** tap: tocar el producto suma 1 al pedido. bulk: cantidad elegida + Agregar. */
+  addMode?: "tap" | "bulk";
 }) {
   const [pointId, setPointId] = useState(points[0]?.id ?? "");
   const [categoryFilter, setCategoryFilter] = useState("Todas");
@@ -213,17 +216,16 @@ export function SellPanel({
             ...categories.map((c) => ({ value: c, label: c, keywords: c })),
           ]}
         />
-        <label className="flex flex-col gap-1 text-sm font-medium text-stone-700">
-          Buscar producto
+        <Field label="Buscar producto">
           <input
             id="pos-product-search"
             value={productQuery}
             onChange={(e) => setProductQuery(e.target.value)}
             placeholder="Escribí el nombre…"
             autoComplete="off"
-            className="rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-base outline-none focus:border-stone-900"
+            className={inputClass}
           />
-        </label>
+        </Field>
         </div>
 
         {productQuery.trim() !== "" && (
@@ -258,50 +260,57 @@ export function SellPanel({
                   return (
                     <div
                       key={p.id}
-                      className={`rounded-2xl border p-3 ${
-                        draft > 0
+                      onClick={addMode === "tap" ? () => bump(p.id, 1) : undefined}
+                      className={`min-h-[120px] rounded-2xl border p-3 ${
+                        addMode === "tap" ? "cursor-pointer select-none active:scale-[0.99]" : ""
+                      } ${
+                        draft > 0 || inOrder > 0
                           ? "border-brand-700 bg-brand-50"
                           : "border-stone-200 bg-white"
                       }`}
                     >
-                      <p className="min-h-10 text-sm font-medium">{p.name}</p>
-                      <p className="text-sm text-stone-600">{pesos(p.price_cents)}</p>
+                      <p className="text-base font-medium">{p.name}</p>
+                      <p className="mt-1 text-lg font-bold text-brand-900">
+                        {pesos(p.price_cents)}
+                      </p>
                       {inOrder > 0 && (
                         <p className="mt-0.5 text-xs font-medium text-brand-800">
                           En el pedido: {inOrder}
                         </p>
                       )}
-                      <div className="mt-2 flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          aria-label={`Quitar uno de ${p.name}`}
-                          onClick={() => bumpDraft(p.id, -1)}
-                          disabled={draft === 0}
-                          className="flex h-11 w-11 items-center justify-center rounded-lg border border-stone-300 bg-white text-lg font-semibold disabled:opacity-40"
-                        >
-                          −
-                        </button>
-                        <span className="min-w-8 text-center text-base font-semibold">
-                          {draft}
-                        </span>
-                        <button
-                          type="button"
-                          aria-label={`Agregar ${p.name}`}
-                          onClick={() => bumpDraft(p.id, 1)}
-                          className="flex h-11 w-11 items-center justify-center rounded-lg bg-brand-800 text-lg font-semibold text-white"
-                        >
-                          +
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`Añadir ${p.name} al pedido`}
-                          onClick={() => addToOrder(p.id)}
-                          disabled={draft === 0}
-                          className="min-h-11 rounded-lg bg-stone-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-stone-700 disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          Añadir{draft > 0 ? ` (${draft})` : ""}
-                        </button>
-                      </div>
+                      {addMode === "bulk" && (
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            aria-label={`Quitar uno de ${p.name}`}
+                            onClick={() => bumpDraft(p.id, -1)}
+                            disabled={draft === 0}
+                            className="flex h-11 w-11 items-center justify-center rounded-lg border border-stone-300 bg-white text-lg font-semibold disabled:opacity-40"
+                          >
+                            −
+                          </button>
+                          <span className="min-w-8 text-center text-base font-semibold">
+                            {draft}
+                          </span>
+                          <button
+                            type="button"
+                            aria-label={`Sumar uno de ${p.name}`}
+                            onClick={() => bumpDraft(p.id, 1)}
+                            className="flex h-11 w-11 items-center justify-center rounded-lg bg-brand-800 text-lg font-semibold text-white"
+                          >
+                            +
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Agregar ${p.name} al pedido`}
+                            onClick={() => addToOrder(p.id)}
+                            disabled={draft === 0}
+                            className="min-h-11 rounded-lg bg-brand-800 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-brand-800/40"
+                          >
+                            Agregar{draft > 0 ? ` (${draft})` : ""}
+                          </button>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -336,8 +345,10 @@ export function SellPanel({
         <h3 className="text-base font-semibold text-stone-900">Pedido</h3>
         {entries.length === 0 ? (
           <p className="mt-2 text-sm text-stone-500">
-            Todavía no agregaste productos. Elegí la cantidad en cada producto y
-            tocá «Añadir».
+            Todavía no agregaste productos.{" "}
+            {addMode === "tap"
+              ? "Tocá un producto para sumarlo al pedido."
+              : "Elegí la cantidad en cada producto y tocá «Agregar»."}
           </p>
         ) : (
           <>
@@ -398,15 +409,19 @@ export function SellPanel({
           <span>{pesos(total)}</span>
         </p>
 
-        <div className="mt-4 grid grid-cols-2 gap-2">
+        <div
+          className="mt-4 flex rounded-full bg-stone-100 p-1"
+          role="group"
+          aria-label="Modo de cobro"
+        >
           <button
             type="button"
             onClick={() => setMode("paid")}
             aria-pressed={mode === "paid"}
-            className={`min-h-12 rounded-xl px-3 text-sm font-semibold ${
+            className={`min-h-12 flex-1 rounded-full px-3 text-sm font-semibold transition-colors ${
               mode === "paid"
-                ? "bg-brand-800 text-white"
-                : "border border-stone-300 bg-white hover:bg-stone-100"
+                ? "bg-brand-800 text-white shadow-sm"
+                : "text-stone-600 hover:text-stone-900"
             }`}
           >
             Cobrar ahora
@@ -415,10 +430,10 @@ export function SellPanel({
             type="button"
             onClick={() => setMode("charge")}
             aria-pressed={mode === "charge"}
-            className={`min-h-12 rounded-xl px-3 text-sm font-semibold ${
+            className={`min-h-12 flex-1 rounded-full px-3 text-sm font-semibold transition-colors ${
               mode === "charge"
-                ? "bg-brand-800 text-white"
-                : "border border-stone-300 bg-white hover:bg-stone-100"
+                ? "bg-brand-800 text-white shadow-sm"
+                : "text-stone-600 hover:text-stone-900"
             }`}
           >
             Cargar a habitación

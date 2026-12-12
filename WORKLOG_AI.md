@@ -5184,6 +5184,42 @@ extra propio, permisos y negativos) + suite completa 235, despliegue `f359b458-�
   `5c0effb9-…` y producción (CSP, video diferido del bucket, bloque Contacto con wa.me armado,
   kiosco OK). El evento completo del seed quedó con contactos activos y video del bucket propio.
 
+---
+
+## 2026-12-11 — Paquete 15: pulido visual (solo presentación)
+
+**Hecho comprobado (mig. 0100 solo para el ajuste de modo de agregado; D-166):**
+
+- **Globales**: botón principal único brand-800 (fuera botones negros en venta, recepción, web,
+  check-in, imprimir y chips del cierre) con deshabilitado de marca apagada en `ui/button`;
+  sidebar con scroll fino y grupos plegables persistidos; breadcrumbs «Panel · {hotel}»
+  eliminados de todas las pantallas del panel; tooltips/aria en íconos del encabezado y
+  notificaciones agrupadas por tipo con contador; helper `src/lib/format` (`formatMoney` sin
+  decimales en ,00 y cero sin signo; `titleCaseName` solo al mostrar) aplicado en dinero y
+  nombres; «Agregar» en lugar de «Añadir» en toda la interfaz.
+- **Comercio/Vender**: cobro como segmentado; **tocar un producto suma 1** (el modo cantidad +
+  Agregar queda como opción `pos_add_mode` en Configuración → Cobros, mig. 0100); tarjetas
+  ≥120 px con precio destacado; filtros alineados con `Field`.
+- **Kiosco**: QR ≥180 px y leyenda ≥18 px; botones ≥56 px unificados; descripción ≥20 px con
+  degradé inferior más fuerte y «Ver más» tras 3 líneas; logo ≥72 px; puntos táctiles ≥16 px +
+  barra de progreso fina; tocar pausa 60 s; **deslizar cambia de evento**; guía de foto
+  horizontal 1920×1080 validada al subir en el portal del editor.
+- **Recepción**: alturas parejas y buscador con estilo normal; acción principal arriba a la
+  derecha de la tarjeta; «Cuenta» plegada con saldo en el título y «Total · Pendiente»;
+  indicadores clicables a su pestaña; «En casa» solo con check-in hecho y estadía que incluye
+  hoy (coherente con Ocupación).
+- **Calendario**: rango «11 dic – 24 dic 2026»; «Nuevo bloqueo» como botón de esquina en el
+  encabezado (desplegable); filtros automáticos con debounce de 300 ms (sin botón Filtrar);
+  Confirmada celeste vs En casa verde con ✓ (AA/daltonismo); líneas finas, zebreado suave,
+  resaltado de fila y columna, y barras que empiezan/terminan a mitad de celda.
+- Guía de diseño `docs/24` actualizada con la sección de pulido visual.
+- **Verificado**: typecheck + lint + build; unitarias **237** (nuevas de formato); DB completa
+  en verde (mig. 0100); E2E `comercio`, `reception` y `calendar` actualizados a la UI nueva en
+  verde; despliegue `c9e6d9e3-…` y producción (encabezado de calendario sin Filtrar y con
+  «Nuevo bloqueo», indicadores de Recepción, kiosco con swipe tango→Festival). Nota: el módulo
+  Agenda del demo quedó reactivado (una restauración de specs lo había dejado afuera) y la
+  agenda simulada regenerada.
+
 **Cobro QR dinámico (pedido del responsable, pensando en teléfono/tablet)**: mig. 0092–0094.
 Cuenta MP **por punto** (`pos_payment_accounts`, Vault, `settings.manage`) con fallback a la del
 hotel; venta QR nace `pending_payment` (trigger en `pos_sales` + constraint de método ajustada),

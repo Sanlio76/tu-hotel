@@ -270,7 +270,7 @@ export default async function CheckinPage({
             )}
             <button
               type="submit"
-              className="w-full rounded-lg bg-stone-900 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-stone-700"
+              className="w-full rounded-lg bg-brand-800 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-700"
             >
               Guardar datos y generar QR
             </button>

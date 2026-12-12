@@ -1,6 +1,5 @@
-import Link from "next/link";
-
 import { requirePermission } from "@/lib/auth/session";
+import { formatMoney } from "@/lib/format";
 import { can } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { Alert } from "@/components/ui/alert";
@@ -52,10 +51,7 @@ type RoomRow = {
 };
 
 function pesos(cents: number): string {
-  return (cents / 100).toLocaleString("es-AR", {
-    style: "currency",
-    currency: "ARS",
-  });
+  return formatMoney(cents);
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -115,15 +111,6 @@ export default async function RoomsPage({
   return (
     <div className="space-y-8">
       <PageHeader
-        breadcrumb={
-          <>
-            <Link href="/dashboard" className="hover:text-stone-900">
-              Panel
-            </Link>
-            {" · "}
-            <span className="text-stone-700">{hotel.hotelName}</span>
-          </>
-        }
         title="Habitaciones"
         description="Categorías y habitaciones físicas de este establecimiento."
       />

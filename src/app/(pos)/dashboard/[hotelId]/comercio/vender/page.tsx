@@ -149,6 +149,11 @@ export default async function PosSellPage({
       ) : (
         <SellPanel
           hotelId={hotelId}
+          addMode={
+            (((hotelSettingsRow?.settings ?? {}) as { pos_add_mode?: string }).pos_add_mode === "bulk"
+              ? "bulk"
+              : "tap") as "tap" | "bulk"
+          }
           points={sellablePoints}
           products={products.filter((p) => p.active)}
           categories={allCategoryNames}

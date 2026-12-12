@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { requirePermission } from "@/lib/auth/session";
 import { hotelToday } from "@/lib/hotel-today";
 import { isModuleEnabled } from "@/lib/hotel-modules";
@@ -147,15 +145,6 @@ export default async function ReportsPage({
   return (
     <div className="space-y-8">
       <PageHeader
-        breadcrumb={
-          <>
-            <Link href="/dashboard" className="hover:text-stone-900">
-              Panel
-            </Link>
-            {" · "}
-            <span className="text-stone-700">{hotel.hotelName}</span>
-          </>
-        }
         title="Reportes"
       />
 

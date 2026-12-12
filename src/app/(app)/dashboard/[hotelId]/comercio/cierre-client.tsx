@@ -2,13 +2,11 @@
 
 import { useMemo, useState } from "react";
 
+import { formatMoney } from "@/lib/format";
 import { PrintButton } from "@/components/ui/print-button";
 
 function pesos(cents: number): string {
-  return (cents / 100).toLocaleString("es-AR", {
-    style: "currency",
-    currency: "ARS",
-  });
+  return formatMoney(cents);
 }
 
 export type CierreRow = { key: string; label: string; cents: number };
@@ -50,7 +48,7 @@ export function CierreDia({
   const chipClass = (active: boolean) =>
     `rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
       active
-        ? "border-stone-900 bg-stone-900 text-white"
+        ? "border-brand-800 bg-brand-800 text-white"
         : "border-stone-300 bg-white text-stone-500 hover:border-stone-400 hover:text-stone-800"
     }`;
 
