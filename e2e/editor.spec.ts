@@ -393,6 +393,8 @@ test.describe("editor del sitio", () => {
   });
 
   test("guardado automático: estados, sin conexión, reintento, recarga y publicar", async ({ page, context }) => {
+    // Espera el reintento sin conexión, una recarga y una publicación: más que los 30 s por defecto.
+    test.setTimeout(90_000);
     const snapshot = await snapshotWebsite();
     const texto = `QA Autoguardado ${Date.now()}`;
     const estado = page.getByTestId("save-status");

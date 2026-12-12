@@ -5626,4 +5626,9 @@ espacios», un diseño hecho a mano en el editor de staging que la semilla no re
 publica un sitio simple). Ahora verifican el hotel (enlace del encabezado), que el lienzo tenga
 fotos y el widget de reserva («Enviar solicitud»), sin depender del diseño publicado.
 
+**Tercera E2E del responsable** (rama `paquete-19-fase-b`): 41 OK, 1 omitida, 1 falla: la de
+guardado automático agotó los 30 s por prueba mientras publicaba (paso final). Se le da 90 s
+con `test.setTimeout`; no hubo error de la aplicación. Antes, una corrida se hizo por error
+desde otra rama (`muse-busqueda-guion-bajo`, creada fuera de esta sesión) y no cuenta.
+
 **Pendiente:** E2E, revisión y merge. No se publicó. Siguiente: Fase C.
