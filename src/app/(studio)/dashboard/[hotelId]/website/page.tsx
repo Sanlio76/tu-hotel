@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { requirePermission } from "@/lib/auth/session";
 import { aiAssistantMode, aiAssistantReady } from "@/lib/env";
 import { SITE_FONT_VARIABLES } from "@/lib/site-font-google";
@@ -32,24 +30,10 @@ export default async function WebsitePage({
   const hasChanges = JSON.stringify(draft) !== JSON.stringify(published);
 
   return (
-    <div className={`${SITE_FONT_VARIABLES} space-y-6`}>
-      <header className="space-y-1">
-        <p className="text-sm text-stone-500">
-          <Link href="/dashboard" className="hover:text-stone-900">
-            Panel
-          </Link>
-          {" · "}
-          <span className="text-stone-700">{hotel.hotelName}</span>
-        </p>
-        <h1 className="text-2xl font-semibold tracking-tight">Sitio web</h1>
-        <p className="text-sm text-stone-600">
-          Diseñá tu sitio en un lienzo libre: agregá textos, imágenes y el widget
-          de reserva, y movelos donde quieras. Guardá el borrador y publicalo.
-        </p>
-      </header>
-
+    <div className={`${SITE_FONT_VARIABLES} h-full`}>
       <WebsiteEditor
         hotelId={hotelId}
+        hotelName={hotel.hotelName}
         siteSlug={siteSlug}
         initialDraft={draft}
         sitePublished={sitePublished}
