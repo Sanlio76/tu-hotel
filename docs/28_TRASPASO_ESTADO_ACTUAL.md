@@ -25,6 +25,9 @@ Actualizar este archivo al cerrar cada tarea grande.
    lógica de vínculos, D-173) en `master` (PR #5). Siguiente: modo Páginas (A1–A2). Ver
    `docs/paquetes/Paquete-17-editor-vista-de-paginas.md` (estado al inicio).
 
+3. **Rediseño del editor (Paquete 19, D-174)** — después del Paquete 17. Fases A–D, una rama y
+   un PR por fase: `docs/paquetes/Paquete-19-rediseno-editor.md`.
+
 ## Pendientes menores
 
 - Rama vieja `wip-opencode` en GitHub: se puede borrar (ya está mergeada).
