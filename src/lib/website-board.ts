@@ -52,3 +52,86 @@ export function nextBoardPosition(pages: WebsitePage[]): PageBoardPosition {
   }
   return best;
 }
+
+/** Rectángulo en px del lienzo de páginas. */
+export type BoardRect = { x: number; y: number; w: number; h: number };
+
+/** Rectángulo que ocupa cada página en la vista general. */
+export function boardFrames(pages: WebsitePage[]): Map<string, BoardRect> {
+  const positions = boardPositions(pages);
+  const frames = new Map<string, BoardRect>();
+  for (const page of pages) {
+    const pos = positions.get(page.slug)!;
+    frames.set(page.slug, { x: pos.x, y: pos.y, w: page.canvas.width, h: page.canvas.height });
+  }
+  return frames;
+}
+
+/** Zoom mínimo y máximo de la vista general (10 % a 100 %). */
+export const BOARD_MIN_ZOOM = 0.1;
+export const BOARD_MAX_ZOOM = 1;
+
+export function clampBoardZoom(zoom: number): number {
+  if (!Number.isFinite(zoom)) return BOARD_MIN_ZOOM;
+  return Math.min(BOARD_MAX_ZOOM, Math.max(BOARD_MIN_ZOOM, zoom));
+}
+
+/**
+ * Zoom y desplazamiento para que todas las páginas entren en el visor,
+ * centradas y con un margen. `x`/`y` es dónde queda el origen del lienzo de
+ * páginas dentro del visor (en px de pantalla).
+ */
+export function fitBoard(
+  frames: BoardRect[],
+  viewport: { w: number; h: number },
+  padding = 48,
+): { zoom: number; x: number; y: number } {
+  if (frames.length === 0 || viewport.w <= 0 || viewport.h <= 0) {
+    return { zoom: BOARD_MAX_ZOOM, x: padding, y: padding };
+  }
+  const minX = Math.min(...frames.map((f) => f.x));
+  const minY = Math.min(...frames.map((f) => f.y));
+  const maxX = Math.max(...frames.map((f) => f.x + f.w));
+  const maxY = Math.max(...frames.map((f) => f.y + f.h));
+  const availW = Math.max(1, viewport.w - padding * 2);
+  const availH = Math.max(1, viewport.h - padding * 2);
+  const zoom = clampBoardZoom(Math.min(availW / (maxX - minX), availH / (maxY - minY)));
+  return {
+    zoom,
+    x: (viewport.w - (maxX - minX) * zoom) / 2 - minX * zoom,
+    y: (viewport.h - (maxY - minY) * zoom) / 2 - minY * zoom,
+  };
+}
+
+/**
+ * Páginas cuyo marco se ve (aunque sea en parte) dentro del visor, con un
+ * margen extra para que no aparezcan de golpe al mover el lienzo.
+ */
+export function visibleFrameSlugs(
+  frames: Map<string, BoardRect>,
+  view: { zoom: number; x: number; y: number },
+  viewport: { w: number; h: number },
+  margin = 200,
+): Set<string> {
+  const left = (-view.x - margin) / view.zoom;
+  const top = (-view.y - margin) / view.zoom;
+  const right = (viewport.w - view.x + margin) / view.zoom;
+  const bottom = (viewport.h - view.y + margin) / view.zoom;
+  const visible = new Set<string>();
+  for (const [slug, f] of frames) {
+    if (f.x < right && f.x + f.w > left && f.y < bottom && f.y + f.h > top) visible.add(slug);
+  }
+  return visible;
+}
+
+/** Devuelve las páginas con la posición de una de ellas cambiada (inmutable). */
+export function movePageOnBoard(
+  pages: WebsitePage[],
+  slug: string,
+  position: PageBoardPosition,
+): WebsitePage[] {
+  const clamp = (v: number) => Math.round(Math.min(20000, Math.max(-20000, v)));
+  return pages.map((page) =>
+    page.slug === slug ? { ...page, board: { x: clamp(position.x), y: clamp(position.y) } } : page,
+  );
+}
