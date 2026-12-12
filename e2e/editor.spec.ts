@@ -36,6 +36,40 @@ async function restoreWebsite(snapshot: { draft: unknown; published: unknown }) 
   if (error) throw new Error(`No se pudo restaurar el sitio de la demo: ${error.message}`);
 }
 
+/** Sitio de prueba fijo: tres textos y un botón, para no depender de la demo. */
+function fixtureSite() {
+  const text = (id: string, y: number, label: string) => ({
+    id,
+    type: "text",
+    x: 80,
+    y,
+    w: 600,
+    h: 60,
+    text: label,
+    fontSize: 28,
+    color: "#22302c",
+  });
+  return {
+    theme: { primary: "#134e48", accent: "#b98a2e", background: "#f8f4eb", text: "#22302c", font: "sans" },
+    canvas: {
+      width: 1000,
+      height: 1600,
+      background: "#f8f4eb",
+      objects: [
+        text("qa-a", 80, "QA A"),
+        text("qa-b", 220, "QA B"),
+        text("qa-c", 360, "QA C"),
+        { id: "qa-btn", type: "button", x: 80, y: 500, w: 240, h: 56, label: "Reservar", action: "reserve" },
+      ],
+    },
+  };
+}
+
+async function setDraft(draft: unknown) {
+  const { error } = await serviceClient().from("website_content").update({ draft }).eq("hotel_id", DEMO_HOTEL_ID);
+  if (error) throw new Error(`No se pudo preparar el sitio de prueba: ${error.message}`);
+}
+
 const QA_TEXT = `QA Editor P1.1 ${Date.now()}`;
 
 /** Entra al editor a pantalla completa desde el menú del panel. */
@@ -562,6 +596,82 @@ test.describe("editor del sitio", () => {
       await page.getByTitle("Deshacer (Ctrl+Z)").click();
       await expect(lienzo.getByText("Lo que dicen nuestros huéspedes")).toHaveCount(0);
       await expect(lienzo.getByText("Conocé el lugar")).toBeAttached();
+    } finally {
+      await restoreWebsite(snapshot);
+    }
+  });
+
+  test("versión celular: ordenar arrastrando o con flechas, ocultar solo en celular y deshacer", async ({ page }) => {
+    const snapshot = await snapshotWebsite();
+    try {
+      await setDraft(fixtureSite());
+      await login(page, DEMO.owner.email, DEMO.owner.password);
+      await openEditor(page);
+      await page.getByRole("group", { name: "Escritorio o celular" }).getByRole("button", { name: "Celular" }).click();
+
+      const panel = page.getByRole("complementary", { name: "Orden en celular" });
+      await expect(panel).toBeVisible();
+      const orden = () => panel.locator("[data-mobile-entry]").evaluateAll((els) => els.map((el) => el.getAttribute("data-mobile-entry")));
+      await expect.poll(orden).toEqual(["qa-a", "qa-b", "qa-c", "qa-btn"]);
+
+      // Flechas: bajar A.
+      await panel.getByRole("button", { name: "Bajar QA A" }).click();
+      await expect.poll(orden).toEqual(["qa-b", "qa-a", "qa-c", "qa-btn"]);
+
+      // Ojo: C se oculta solo en celular.
+      await panel.getByRole("button", { name: "Ocultar en celular: QA C" }).click();
+      await expect.poll(orden).toEqual(["qa-b", "qa-a", "qa-btn"]);
+      await expect(panel.getByRole("button", { name: "Mostrar en celular: QA C" })).toBeVisible();
+      const vista = page.getByTestId("mobile-preview");
+      await expect(vista).not.toContainText("QA C");
+      const texto = await vista.innerText();
+      expect(texto.indexOf("QA B")).toBeLessThan(texto.indexOf("QA A"));
+
+      // Arrastrar A arriba de todo.
+      await panel.locator('[data-mobile-entry="qa-a"]').dragTo(panel.locator('[data-mobile-entry="qa-b"]'));
+      await expect.poll(orden).toEqual(["qa-a", "qa-b", "qa-btn"]);
+
+      // Cada cambio es un paso de deshacer.
+      await page.getByTitle("Deshacer (Ctrl+Z)").click();
+      await expect.poll(orden).toEqual(["qa-b", "qa-a", "qa-btn"]);
+    } finally {
+      await restoreWebsite(snapshot);
+    }
+  });
+
+  test("editor en el teléfono (390 px): tocar un texto abre la hoja, se cambia y se guarda solo", async ({ page }) => {
+    test.setTimeout(60_000);
+    const snapshot = await snapshotWebsite();
+    try {
+      await setDraft(fixtureSite());
+      await page.setViewportSize({ width: 390, height: 844 });
+      await login(page, DEMO.owner.email, DEMO.owner.password);
+      await page.goto(`/dashboard/${DEMO_HOTEL_ID}/website`);
+
+      await expect(page.getByRole("note")).toHaveText(/El diseño fino se hace en la compu/);
+      // Sin lienzo: no se mueve ni se redimensiona desde el teléfono.
+      await expect(page.getByTestId("canvas-area")).toHaveCount(0);
+
+      await page.getByRole("button", { name: "Editar QA B" }).click();
+      const hoja = page.getByRole("dialog", { name: "Editar QA B" });
+      await expect(hoja).toBeVisible();
+      await hoja.getByRole("textbox", { name: "Texto", exact: true }).fill("QA B desde el teléfono");
+      await hoja.getByRole("button", { name: "Color del texto: Acento" }).click();
+      await hoja.getByRole("button", { name: "Listo" }).click();
+      await expect(hoja).toHaveCount(0);
+
+      // El botón también se edita (texto y acción).
+      await page.getByRole("button", { name: /Editar Botón/ }).click();
+      const hojaBoton = page.getByRole("dialog", { name: /Editar Botón/ });
+      await hojaBoton.getByLabel("Texto del botón").fill("Escribinos");
+      await hojaBoton.getByRole("combobox", { name: "Acción", exact: true }).selectOption("whatsapp");
+      await hojaBoton.getByRole("textbox", { name: /Número de WhatsApp/ }).fill("5491100001111");
+      await hojaBoton.getByRole("button", { name: "Listo" }).click();
+
+      await expect(page.getByTestId("save-status")).toHaveText(/Guardado/, { timeout: 15_000 });
+      await page.reload();
+      await expect(page.getByRole("button", { name: "Editar QA B desde el teléfono" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Editar Botón · Escribinos" })).toBeVisible();
     } finally {
       await restoreWebsite(snapshot);
     }

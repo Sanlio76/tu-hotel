@@ -5699,3 +5699,40 @@ integración OK, `npm run build` OK. Sin revisión visual con sesión; falta la 
 **Verificación:** `npm run typecheck` OK; `npm run lint` OK; `npm test` OK (319 unitarias + 250 DB, exit 0, sobre el `master` actualizado). No se corrió E2E en esta tarea acotada.
 
 **Pendiente:** revisión del PR y, antes de mergear según `CLAUDE.md`, la verificación E2E correspondiente. No publicado ni desplegado.
+
+## 2026-12-12 — Paquete 19, Fase D: versión celular (8.116)
+
+**Decisión del responsable:** «Vamos con la fase D del paquete 19». Rama `paquete-19-fase-d`
+desde `master` (`72d1709`).
+
+**Hecho comprobado:**
+
+- `src/lib/site-mobile.ts`: `mobileOrderEntries` (filas en el orden de la pila celular, con los
+  textos que viajan sobre su fondo, y después lo oculto), `moveInList`, `applyMobileOrder`
+  (`mobileOrder` de 10 en 10) y `mobileVisibilityPatch` (las formas se muestran con
+  `mobileHidden: false`). 4 pruebas nuevas.
+- Modo Celular del editor: panel «Orden en celular» al lado del teléfono; arrastrar o ↑ / ↓
+  para ordenar, 👁 para ocultar solo en celular y «Ocultos en celular» para volver a mostrar.
+  Cada cambio es un paso de deshacer y la vista del teléfono se actualiza en el momento.
+- **Editor en el teléfono** (< 640 px, `matchMedia` con `useSyncExternalStore`): barra con
+  volver, nombre, estado del guardado y Publicar; aviso «El diseño fino se hace en la compu»;
+  selector de página; la página en orden celular; tocar un texto / foto / botón abre una hoja
+  inferior (texto y color; cambiar foto y descripción; texto, color y acción del botón; enlace).
+  No se mueve ni se redimensiona (no hay lienzo). Lo demás figura como «se edita en la compu».
+  Si publicar se frena por una descripción faltante, se abre esa foto en la hoja.
+- E2E (con un sitio de prueba fijo, sin depender de la demo): ordenar con flechas y
+  arrastrando, ocultar solo en celular y deshacer; editar desde 390 px (texto, color, botón a
+  WhatsApp), guardado automático y recarga.
+
+**Verificación:** `npm run typecheck` OK, `npm run lint` OK, `npm test` 321 unitarias + 250 de
+integración OK, `npm run build` OK. Sin revisión visual con sesión; falta la E2E del responsable.
+
+**E2E del responsable** (rama `paquete-19-fase-d`): corrida completa con 43 OK, 1 omitida y 2
+fallas. (1) La prueba nueva del teléfono buscaba «Texto» sin `exact` y también encontraba
+«Color del texto»: se corrigió la prueba. (2) Calendario «clic y arrastre»: el buscador de
+habitación quedaba vacío porque la prueba escribía «47» antes de que la página terminara de
+hidratarse; la prueba ahora reintenta escribir hasta ver «T47» (`toPass`), sin cambios en la app.
+Al volver a correrlas, las dos pasaron. **Las 46 E2E quedan en verde.**
+
+**Pendiente:** revisión y merge. No se publicó. Con esto se completan las cuatro fases
+del Paquete 19.
