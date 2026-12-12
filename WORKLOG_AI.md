@@ -5344,8 +5344,14 @@ kiosco; tarjeta de diseño con preview en el admin). D-160.
 **Verificación:** `tsc --noEmit` OK, `eslint` OK, `npm run test:unit` **35 archivos / 259
 pruebas** OK.
 
-**Pendiente:** correr `npm run test:e2e` en la PC del responsable (necesita Supabase de
-staging; no se ejecutó acá) y revisar la rama antes de pasarla a `master`. Sin despliegue.
+**E2E en la PC del responsable** (staging, `npm run test:e2e`): primera corrida 33 OK,
+4 fallas y 1 omitida. Las 4 fallas eran ajenas al editor (las 4 del editor pasaron, incluida
+la nueva de tres páginas): prueba de Agenda con texto ambiguo («tuhotel» aparecía dos veces),
+kiosco que asumía que los eventos E2E salen primeros (staging tiene eventos cargados),
+huéspedes sin tiempo suficiente (30 s → 90 s) y puntos de venta, que destapó un problema
+real: la tarjeta de producto en modo «tocar suma 1» era un `div` sin botón (D-171,
+corregido). Segunda y tercera corrida de las afectadas (+ comercio y QR): **todas OK**.
+
+**Pendiente:** revisión del responsable y merge del PR #1 a `master`. Sin despliegue.
 Siguiente paso de diseño: vista de páginas con flechas (Paquete 17, Parte A) e identidad
 visual tuhotel.
-
