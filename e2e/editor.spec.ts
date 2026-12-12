@@ -655,7 +655,7 @@ test.describe("editor del sitio", () => {
       await page.getByRole("button", { name: "Editar QA B" }).click();
       const hoja = page.getByRole("dialog", { name: "Editar QA B" });
       await expect(hoja).toBeVisible();
-      await hoja.getByRole("textbox", { name: "Texto" }).fill("QA B desde el teléfono");
+      await hoja.getByRole("textbox", { name: "Texto", exact: true }).fill("QA B desde el teléfono");
       await hoja.getByRole("button", { name: "Color del texto: Acento" }).click();
       await hoja.getByRole("button", { name: "Listo" }).click();
       await expect(hoja).toHaveCount(0);
