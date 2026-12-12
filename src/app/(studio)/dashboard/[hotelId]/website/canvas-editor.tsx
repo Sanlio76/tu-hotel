@@ -191,6 +191,8 @@ export type CanvasController = {
   fitWidth: () => void;
   fitAll: () => void;
   setZoom: (scale: number) => void;
+  /** Punto de la pantalla → px del lienzo (para soltar secciones). `null` si cae fuera. */
+  clientToCanvas: (clientX: number, clientY: number) => { x: number; y: number } | null;
 };
 
 export function CanvasEditor({
@@ -381,6 +383,12 @@ export function CanvasEditor({
     fitWidth,
     fitAll,
     setZoom: (value: number) => setScale(clamp(value)),
+    clientToCanvas: (clientX: number, clientY: number) => {
+      if (!canvasRef.current) return null;
+      const point = toCanvas({ clientX, clientY });
+      if (point.x < 0 || point.y < 0 || point.x > width || point.y > height) return null;
+      return point;
+    },
   }));
 
   function update(id: string, patch: Partial<CanvasObject>) {
