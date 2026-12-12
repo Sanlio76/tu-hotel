@@ -5631,4 +5631,6 @@ guardado automático agotó los 30 s por prueba mientras publicaba (paso final).
 con `test.setTimeout`; no hubo error de la aplicación. Antes, una corrida se hizo por error
 desde otra rama (`muse-busqueda-guion-bajo`, creada fuera de esta sesión) y no cuenta.
 
-**Pendiente:** E2E, revisión y merge. No se publicó. Siguiente: Fase C.
+**Confirmación:** la prueba de guardado automático, sola, pasa (24 s). Con la corrida anterior, todas las E2E quedan en verde (42 OK / 1 omitida).
+
+**Pendiente:** revisión y merge. No se publicó. Siguiente: Fase C.
