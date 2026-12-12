@@ -235,7 +235,11 @@ test.describe("calendario", () => {
     await page.goto(`/dashboard/${hotel!.id}/calendar?view=room&month=${start.slice(0, 7)}`);
     const roomSearch = page.getByLabel("Buscar habitación del calendario");
     await expect(roomSearch).toBeVisible();
-    await roomSearch.fill("47");
+    // Reintenta: si se escribe antes de que la página termine de hidratarse, el texto se pierde.
+    await expect(async () => {
+      await roomSearch.fill("47");
+      await expect(page.getByRole("button", { name: /T47/ })).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 30_000 });
     await page.getByRole("button", { name: /T47/ }).click();
     await page.getByRole("button", { name: "Ver", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`room=${room47!.id}`));
