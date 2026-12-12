@@ -5751,3 +5751,11 @@ un borrador del demo con dos páginas, galería y opiniones que no venía de nin
 corrida (sola y junto a la anterior pasa, y el borrador restaurado es el demo original). Se
 atribuye a una escritura externa sobre el borrador del demo en staging (sin identificar). La
 segunda corrida completa: **46 OK / 1 omitida**.
+
+## 2026-12-12 — Noche: B5, «Color de la letra» en botones Borde/Texto (8.118)
+
+**Decisión del responsable:** trabajo nocturno autónomo (D-181). Rama `noche-b5-color-letra` desde `master` (`69946d9`).
+
+**Hecho comprobado:** en el panel del botón, «Letra y bordes → Color de la letra» se muestra solo con el aspecto «Lleno». Con «Borde» o «Texto» aparece la aclaración «la letra usa el color de arriba («Color del borde y la letra»)». No cambia el modelo ni el render: `obj.color` se conserva por si se vuelve a «Lleno». La E2E «Fase B de punta a punta» verifica que el campo no está en «Texto» y sí en «Lleno».
+
+**Verificación:** typecheck OK, lint OK, `npm test` 323 unitarias + 250 de base OK, `npm run test:e2e` **46 OK / 1 omitida**.

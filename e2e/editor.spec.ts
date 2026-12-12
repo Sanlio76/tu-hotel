@@ -591,6 +591,17 @@ test.describe("editor del sitio", () => {
       await capa("▸ Botón · QA Texto").click();
       await aspecto().getByRole("button", { name: "Texto" }).click();
       await expect(aspecto().getByRole("button", { name: "Texto" })).toHaveAttribute("aria-pressed", "true");
+      // B5: en «Texto» (y «Borde») no hay color de letra propio; se aclara cuál manda.
+      const abrirLetra = async () => {
+        const det = page.locator("details", { has: page.locator("summary", { hasText: "Letra y bordes" }) });
+        if (!(await det.evaluate((el) => (el as HTMLDetailsElement).open))) await det.locator("summary").click();
+      };
+      await abrirLetra();
+      await expect(page.getByText(/Con el aspecto «Texto», la letra usa el\s+color de arriba/)).toBeVisible();
+      await expect(page.getByLabel("Color de la letra")).toHaveCount(0);
+      await capa("▸ Botón · QA Lleno").click();
+      await abrirLetra();
+      await expect(page.getByLabel("Color de la letra")).toBeVisible();
 
       await publish(page);
 
