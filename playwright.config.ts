@@ -40,6 +40,8 @@ export default defineConfig({
     env: {
       AI_ENABLED: "true",
       AI_PROVIDER: "mock",
+      // Igual que en Cloudflare: la IP sale solo de esta cabecera (anti-spam de Agenda).
+      TRUSTED_IP_HEADER: "cf-connecting-ip",
       // Webhook de Agenda: secreto ficticio solo para probar el rechazo sin firma.
       PLATFORM_MP_WEBHOOK_SECRET: "e2e-agenda-webhook-secret",
       PLATFORM_MP_ACCESS_TOKEN: "TEST-E2E-TOKEN",

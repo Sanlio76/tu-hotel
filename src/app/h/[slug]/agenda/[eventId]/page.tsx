@@ -7,11 +7,11 @@ import { EventActions } from "@/components/agenda/event-actions";
 import { EventVideoPlayer } from "@/components/agenda/event-video-player";
 import { LocationMapButton } from "@/components/agenda/location-map";
 import { SocialLinks } from "@/components/agenda/social-links";
+import { AgendaStatTracker } from "@/components/agenda/stat-tracker";
 import { Badge } from "@/components/ui/badge";
 import { agendaCategoryLabel, formatOccurrence } from "@/lib/agenda/display";
 import {
   fetchCityAgenda,
-  hotelDayString,
   type AgendaEventPublic,
 } from "@/lib/agenda/public";
 import { isModuleEnabled } from "@/lib/hotel-modules";
@@ -99,20 +99,12 @@ export default async function PublicAgendaEventPage({
   params: Promise<{ slug: string; eventId: string }>;
 }) {
   const { slug, eventId } = await params;
-  const { hotel, supabase, event } = await loadEvent(slug, eventId);
+  const { hotel, event } = await loadEvent(slug, eventId);
   if (!event) notFound();
 
   const lang = parseLang((await cookies()).get("lang")?.value);
   const locale = lang === "en" ? "en-US" : "es-AR";
   const t = T[lang];
-
-  // Apertura del detalle (contador agregado).
-  await supabase.rpc("record_agenda_stat", {
-    p_event_id: event.id,
-    p_hotel_id: hotel.id,
-    p_day: hotelDayString(hotel.timezone),
-    p_kind: "detail_opens",
-  });
 
   const title = lang === "en" && event.title_en ? event.title_en : event.title;
   const description =
@@ -129,6 +121,8 @@ export default async function PublicAgendaEventPage({
 
   return (
     <article className="mx-auto w-full max-w-3xl px-6 py-10">
+      {/* Apertura del detalle: desde el navegador, con límite y deduplicación (0103). */}
+      <AgendaStatTracker eventIds={[event.id]} hotelSlug={slug} kind="detail_opens" />
       <p className="text-sm">
         <Link href={`/h/${slug}/agenda`} className="underline opacity-70 hover:opacity-100">
           ← {t.agendaTitulo}

@@ -20,16 +20,29 @@ export function getAnonDeviceId(): string {
   }
 }
 
+export type AgendaStatKind =
+  | "views"
+  | "detail_opens"
+  | "calendar_adds"
+  | "shares"
+  | "kiosk_views";
+
+/**
+ * Envía un contador al endpoint de tracking. Acepta un evento o un lote (la
+ * lista de la agenda manda todos los eventos mostrados en una sola llamada).
+ */
 export async function trackAgendaAction(
-  eventId: string,
+  eventIds: string | string[],
   hotelSlug: string,
-  kind: "calendar_adds" | "shares" | "kiosk_views",
+  kind: AgendaStatKind,
 ): Promise<void> {
+  const ids = Array.isArray(eventIds) ? eventIds : [eventIds];
+  if (ids.length === 0) return;
   try {
     await fetch("/api/agenda/track", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ eventId, hotelSlug, kind, deviceId: getAnonDeviceId() }),
+      body: JSON.stringify({ eventIds: ids, hotelSlug, kind, deviceId: getAnonDeviceId() }),
       keepalive: true,
     });
   } catch {

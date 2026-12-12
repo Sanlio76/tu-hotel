@@ -3,13 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { EventPreviewCard } from "@/components/agenda/event-preview-card";
+import { AgendaStatTracker } from "@/components/agenda/stat-tracker";
 import { Badge } from "@/components/ui/badge";
 import { AGENDA_CATEGORIES, formatOccurrence } from "@/lib/agenda/display";
 import {
   agendaSectionOf,
   eventImageUrl,
   fetchCityAgenda,
-  hotelDayString,
   type AgendaEventPublic,
   type AgendaSection,
 } from "@/lib/agenda/public";
@@ -60,21 +60,6 @@ export default async function PublicAgendaPage({
       })
     : [];
 
-  // Contadores de vistas por evento mostrado (agregados, sin datos personales).
-  if (allEvents.length > 0) {
-    const day = hotelDayString(hotel.timezone);
-    await Promise.allSettled(
-      allEvents.map((event) =>
-        supabase.rpc("record_agenda_stat", {
-          p_event_id: event.id,
-          p_hotel_id: hotel.id,
-          p_day: day,
-          p_kind: "views",
-        }),
-      ),
-    );
-  }
-
   const events = category
     ? allEvents.filter((e) => e.category === category)
     : allEvents;
@@ -91,6 +76,12 @@ export default async function PublicAgendaPage({
 
   return (
     <div className="mx-auto w-full max-w-5xl px-6 py-10">
+      {/* Vistas por evento mostrado: desde el navegador, con límite y deduplicación (0103). */}
+      <AgendaStatTracker
+        eventIds={allEvents.map((e) => e.id)}
+        hotelSlug={slug}
+        kind="views"
+      />
       <h1 className="text-3xl font-semibold tracking-tight">{t.agendaTitulo}</h1>
       <p className="mt-1 text-sm opacity-70">
         {hotel.name} · {hotel.city ?? ""}

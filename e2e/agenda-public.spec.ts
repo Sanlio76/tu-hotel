@@ -114,6 +114,27 @@ test.describe("agenda: público, kiosco y panel (Parte C)", () => {
       ).toHaveAttribute("href", /google\.com\/maps/);
       await expect(page.getByRole("link", { name: /Agregar a mi calendario/ })).toBeVisible();
 
+      // Contadores desde el navegador (0103): la lista suma la vista y el
+      // detalle la apertura; recargar el detalle no vuelve a sumar.
+      const statsOf = async () => {
+        const { data } = await admin
+          .from("agenda_event_stats")
+          .select("views, detail_opens")
+          .eq("event_id", eventA);
+        const rows = (data ?? []) as Array<{ views: number; detail_opens: number }>;
+        return {
+          views: rows.reduce((a, r) => a + r.views, 0),
+          detail_opens: rows.reduce((a, r) => a + r.detail_opens, 0),
+        };
+      };
+      await expect.poll(statsOf, { timeout: 15000 }).toEqual({ views: 1, detail_opens: 1 });
+      await page.reload();
+      await expect(page.getByText("Descripción E2E del evento.")).toBeVisible({
+        timeout: 30000,
+      });
+      await page.waitForTimeout(2000);
+      expect(await statsOf()).toEqual({ views: 1, detail_opens: 1 });
+
       // Kiosco: carrusel y vuelta al inicio a los 60 s sin uso (espera real).
       // El orden depende de los eventos que ya hay en staging: no se asume que
       // los de la prueba salgan primeros.

@@ -42,7 +42,14 @@ test.describe("agenda: tracking anti-spam", () => {
     const eventId = event!.id as string;
 
     try {
-      const api = await request.newContext({ baseURL });
+      // IP de documentación al azar por corrida: en la build local es la
+      // cabecera de confianza (TRUSTED_IP_HEADER); en Cloudflare la plataforma
+      // la reemplaza por la IP real.
+      const fakeIp = `198.18.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250) + 1}`;
+      const api = await request.newContext({
+        baseURL,
+        extraHTTPHeaders: { "cf-connecting-ip": fakeIp },
+      });
       const deviceId = `e2e-spam-${stamp}`;
       let okCount = 0;
       const BATCH = 50;
@@ -56,7 +63,8 @@ test.describe("agenda: tracking anti-spam", () => {
         );
         okCount += results.filter((r) => r.ok()).length;
       }
-      // Límite por IP (30/min) + deduplicación: lejos de 1000.
+      // Límite por IP (30/min) en la base + deduplicación: lejos de 1000,
+      // aunque los pedidos vayan en paralelo a distintas instancias (0103).
       expect(okCount).toBeLessThan(100);
 
       const { data: stats } = await admin

@@ -3,7 +3,6 @@ import type { Client } from "pg";
 
 import {
   asAnon,
-  asAnonCommitting,
   asUser,
   asUserCommitting,
   expectSqlError,
@@ -108,21 +107,13 @@ afterAll(async () => {
 });
 
 describe("agenda pública: estadísticas y destacados (0079)", () => {
-  it("record_agenda_stat suma contadores como anon", async () => {
-    await asAnonCommitting(async (c) => {
-      await c.query(
-        "select public.record_agenda_stat($1::uuid, $2::uuid, $3::date, 'views')",
-        [publishedEventId, hotelId, "2099-01-01"],
+  it("record_agenda_stat suma contadores (solo service_role)", async () => {
+    for (const kind of ["views", "views", "shares"]) {
+      await client.query(
+        "select public.record_agenda_stat($1::uuid, $2::uuid, $3::date, $4)",
+        [publishedEventId, hotelId, "2099-01-01", kind],
       );
-      await c.query(
-        "select public.record_agenda_stat($1::uuid, $2::uuid, $3::date, 'views')",
-        [publishedEventId, hotelId, "2099-01-01"],
-      );
-      await c.query(
-        "select public.record_agenda_stat($1::uuid, $2::uuid, $3::date, 'shares')",
-        [publishedEventId, hotelId, "2099-01-01"],
-      );
-    });
+    }
     const { rows } = await client.query<{ views: number; shares: number }>(
       "select views, shares from public.agenda_event_stats where event_id = $1 and hotel_id = $2 and day = '2099-01-01'",
       [publishedEventId, hotelId],
@@ -132,38 +123,133 @@ describe("agenda pública: estadísticas y destacados (0079)", () => {
   });
 
   it("record_agenda_stat rechaza borradores, hoteles de otra ciudad y tipos inválidos", async () => {
-    const draftCode = await expectSqlError(() =>
+    const call = (eventId: string, hid: string, kind: string) =>
+      expectSqlError(() =>
+        client.query("select public.record_agenda_stat($1::uuid, $2::uuid, $3::date, $4)", [
+          eventId,
+          hid,
+          "2099-01-01",
+          kind,
+        ]),
+      );
+    expect(await call(draftEventId, hotelId, "views")).toBe("23514");
+    expect(await call(publishedEventId, hotel2Id, "views")).toBe("23514");
+    expect(await call(publishedEventId, hotelId, "bogus")).toBe("23514");
+  });
+
+  it("0103: anon y usuarios no pueden sumar contadores directo ni ver las tablas del anti-spam", async () => {
+    const direct = await expectSqlError(() =>
       asAnon((c) =>
         c.query("select public.record_agenda_stat($1::uuid, $2::uuid, $3::date, 'views')", [
-          draftEventId,
-          hotelId,
-          "2099-01-01",
-        ]),
-      ),
-    );
-    expect(draftCode).toBe("23514");
-
-    const cityCode = await expectSqlError(() =>
-      asAnon((c) =>
-        c.query("select public.record_agenda_stat($1::uuid, $2::uuid, $3::date, 'views')", [
-          publishedEventId,
-          hotel2Id,
-          "2099-01-01",
-        ]),
-      ),
-    );
-    expect(cityCode).toBe("23514");
-
-    const kindCode = await expectSqlError(() =>
-      asAnon((c) =>
-        c.query("select public.record_agenda_stat($1::uuid, $2::uuid, $3::date, 'bogus')", [
           publishedEventId,
           hotelId,
           "2099-01-01",
         ]),
       ),
     );
-    expect(kindCode).toBe("23514");
+    expect(direct).toBe("42501");
+
+    const guarded = await expectSqlError(() =>
+      asAnon((c) =>
+        c.query(
+          "select public.record_agenda_stats_guarded(array[$1::uuid], 'agenda-public-hotel', 'views', '203.0.113.9', 'x')",
+          [publishedEventId],
+        ),
+      ),
+    );
+    expect(guarded).toBe("42501");
+
+    const asUserDirect = await expectSqlError(() =>
+      asUser(HOTEL_ADMIN, (c) =>
+        c.query("select public.record_agenda_stat($1::uuid, $2::uuid, $3::date, 'views')", [
+          publishedEventId,
+          hotelId,
+          "2099-01-01",
+        ]),
+      ),
+    );
+    expect(asUserDirect).toBe("42501");
+
+    for (const table of ["agenda_stat_secret", "agenda_stat_rate", "agenda_stat_dedup"]) {
+      const code = await expectSqlError(() =>
+        asAnon((c) => c.query(`select * from public.${table}`)),
+      );
+      expect(code).toBe("42501");
+    }
+  });
+
+  it("0103: deduplica por dispositivo, limita 30 por minuto por IP y no guarda la IP en claro", async () => {
+    const slug = await client
+      .query<{ slug: string }>("select slug from public.hotels where id = $1", [hotelId])
+      .then((r) => r.rows[0].slug);
+    const viewsToday = async () =>
+      client
+        .query<{ v: number }>(
+          "select coalesce(sum(detail_opens), 0)::int as v from public.agenda_event_stats where event_id = $1 and hotel_id = $2",
+          [publishedEventId, hotelId],
+        )
+        .then((r) => r.rows[0].v);
+    const guarded = async (ip: string | null, device: string, events = [publishedEventId]) =>
+      client
+        .query<{ r: { limited: boolean; recorded: number; deduped: number; skipped: number } }>(
+          "select public.record_agenda_stats_guarded($1::uuid[], $2, 'detail_opens', $3, $4) as r",
+          [events, slug, ip, device],
+        )
+        .then((r) => r.rows[0].r);
+
+    const ip = "203.0.113.77";
+    await client.query("delete from public.agenda_stat_rate");
+    await client.query("delete from public.agenda_stat_dedup");
+    const before = await viewsToday();
+
+    // El mismo dispositivo cuenta una sola vez; otro dispositivo suma otra.
+    expect(await guarded(ip, "dev-a")).toMatchObject({ limited: false, recorded: 1 });
+    expect(await guarded(ip, "dev-a")).toMatchObject({ limited: false, recorded: 0, deduped: 1 });
+    expect(await guarded(ip, "dev-b")).toMatchObject({ recorded: 1 });
+    expect(await viewsToday()).toBe(before + 2);
+
+    // Un borrador en el lote no cuenta ni corta el resto.
+    expect(await guarded(ip, "dev-c", [draftEventId, publishedEventId])).toMatchObject({
+      recorded: 1,
+      skipped: 1,
+    });
+
+    // Límite: 30 llamadas por minuto por IP (ya van 4).
+    let limited = 0;
+    for (let i = 0; i < 30; i++) {
+      if ((await guarded(ip, `dev-spam-${i}`)).limited) limited++;
+    }
+    expect(limited).toBe(4);
+    expect(await viewsToday()).toBe(before + 3 + 26);
+
+    // Otra IP no queda afectada; sin IP solo deduplica.
+    expect(await guarded("198.51.100.4", "dev-z")).toMatchObject({ limited: false, recorded: 1 });
+    expect(await guarded(null, "dev-sin-ip")).toMatchObject({ limited: false, recorded: 1 });
+    expect(await guarded(null, "dev-sin-ip")).toMatchObject({ deduped: 1 });
+
+    // Nada de IP ni dispositivo en claro.
+    const { rows } = await client.query<{ t: string }>(
+      "select ip_hash as t from public.agenda_stat_rate union all select dedup_hash from public.agenda_stat_dedup",
+    );
+    expect(rows.length).toBeGreaterThan(0);
+    for (const r of rows) {
+      expect(r.t).toMatch(/^[0-9a-f]{64}$/);
+      expect(r.t).not.toContain("203.0.113");
+    }
+
+    const bad = await expectSqlError(() =>
+      client.query(
+        "select public.record_agenda_stats_guarded(array[$1::uuid], 'no-existe', 'views', null, 'x')",
+        [publishedEventId],
+      ),
+    );
+    expect(bad).toBe("P0002");
+
+    // Deja solo los contadores de 2099 que usan las pruebas siguientes.
+    await client.query(
+      "delete from public.agenda_event_stats where event_id = $1 and day <> '2099-01-01'",
+      [publishedEventId],
+    );
   });
 
   it("el hotel destaca su evento publicado (admin y recepción); sin permiso no", async () => {
