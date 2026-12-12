@@ -5504,5 +5504,8 @@ pruebas** OK. **Sin revisión visual con sesión:** las credenciales de prueba v
 `.env.local` y el login va al Supabase de staging, así que no se ingresaron desde el
 asistente; la cobertura con sesión queda en la E2E, a correr en la PC del responsable.
 
+**Integración con `master`:** el PR #9 (documento del Paquete 19) usó D-174; esta decisión
+quedó como **D-175**.
+
 **Pendiente:** E2E en la PC del responsable, revisión y merge del PR. Siguiente: paso 3
 (flechas de vínculos y crear vínculos arrastrando, A3–A4).
