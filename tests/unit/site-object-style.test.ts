@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   activeTextStyle,
   buttonPaint,
+  buttonRadius,
+  cornerRadius,
   imageCorner,
   imageFit,
   imagesMissingAlt,
@@ -53,6 +55,38 @@ describe("imágenes", () => {
     expect(imageCorner(7)).toBeNull();
   });
 
+  it("«Rectas» guarda radio 0 (no queda sin valor) y se reconoce de vuelta", () => {
+    expect(cornerRadius("square")).toBe(0);
+    expect(cornerRadius("soft")).toBe(12);
+    expect(cornerRadius("round")).toBe(32);
+    expect(imageCorner(cornerRadius("square"))).toBe("square");
+  });
+
+  it("las fotos de carrusel con dirección también exigen descripción", () => {
+    const carrusel: CanvasObject = {
+      id: "car",
+      type: "carousel",
+      x: 0,
+      y: 0,
+      w: 400,
+      h: 300,
+      images: [
+        { url: "/a.jpg", alt: "Pileta" },
+        { url: "/b.jpg", alt: " " },
+        { url: "", alt: "" },
+        { url: "/c.jpg" },
+      ],
+    };
+    const content: WebsiteContent = {
+      theme,
+      canvas: { width: 1000, height: 1000, background: "#fff", objects: [carrusel, imagen("x", "Ok")] },
+    };
+    expect(imagesMissingAlt(content)).toEqual([
+      { pageIndex: 0, pageTitle: expect.any(String), id: "car", imageIndex: 1 },
+      { pageIndex: 0, pageTitle: expect.any(String), id: "car", imageIndex: 3 },
+    ]);
+  });
+
   it("lista las imágenes con foto y sin descripción, en todas las páginas", () => {
     const content: WebsiteContent = {
       theme,
@@ -92,6 +126,12 @@ describe("imágenes", () => {
 });
 
 describe("botones", () => {
+  it("radio: los botones viejos sin valor usan 10 px; uno elegido se respeta (también 0)", () => {
+    expect(buttonRadius({})).toBe(10);
+    expect(buttonRadius({ radius: 0 })).toBe(0);
+    expect(buttonRadius({ radius: 24 })).toBe(24);
+  });
+
   it("lleno usa el fondo o el color principal; borde y texto quedan transparentes", () => {
     expect(buttonPaint({}, "#134e48")).toEqual({
       background: "#134e48",

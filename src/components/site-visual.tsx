@@ -1,6 +1,6 @@
 "use client";
 
-import { buttonPaint, imageFit } from "@/lib/site-object-style";
+import { buttonPaint, buttonRadius, imageFit } from "@/lib/site-object-style";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import {
@@ -224,7 +224,7 @@ export function SiteVisual({
           ...buttonPaint(obj, "var(--site-primary)"),
           fontWeight: obj.bold ? 700 : 500,
           fontSize: Math.max(13, Math.min(20, compactFontPx(obj))),
-          borderRadius: (obj.radius ?? 0) * scale,
+          borderRadius: buttonRadius(obj) * scale,
           textAlign: "center",
           whiteSpace: "nowrap",
           boxSizing: "border-box",
@@ -435,7 +435,7 @@ export function SiteVisual({
                 ...buttonPaint(obj, "var(--site-primary)"),
                 fontWeight: obj.bold ? 700 : 500,
                 fontSize: `${((obj.fontSize ?? 18) / w) * 100}cqw`,
-                borderRadius: obj.radius ?? 0,
+                borderRadius: buttonRadius(obj),
                 textAlign: "center",
                 whiteSpace: "nowrap",
                 boxSizing: "border-box",

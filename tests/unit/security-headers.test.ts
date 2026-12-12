@@ -39,6 +39,16 @@ describe("cabeceras de seguridad", () => {
     expect(csp).toContain("base-uri 'self'");
   });
 
+  it("la CSP permite el script de Web Analytics de Cloudflare y su envío (D-184)", async () => {
+    const cabeceras = (await reglas())[0]?.headers ?? [];
+    const csp = cabeceras.find((h) => h.key === "Content-Security-Policy")?.value ?? "";
+    const directiva = (nombre: string) =>
+      csp.split(";").map((d) => d.trim()).find((d) => d.startsWith(`${nombre} `)) ?? "";
+    expect(directiva("script-src")).toContain("https://static.cloudflareinsights.com");
+    expect(directiva("script-src")).not.toMatch(/(^|\s)https:(\s|$)/);
+    expect(directiva("connect-src")).toMatch(/(^|\s)https:(\s|$)/);
+  });
+
   it("la CSP permite la PWA propia y solo la cámara del propio origen", async () => {
     const cabeceras = (await reglas())[0]?.headers ?? [];
     const csp = cabeceras.find((h) => h.key === "Content-Security-Policy")?.value ?? "";
