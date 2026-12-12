@@ -5973,3 +5973,4 @@ Las 11 pruebas tocadas pasan, sin restos después.
   - el servidor con la nueva llega a la validación: «Fechas inválidas», a propósito, para no escribir.
 - **No se envió** una solicitud real por el formulario de producción para ver la IP guardada. Necesita el permiso del responsable.
 - **Prueba de base nueva:** la función vieja rechaza a anon, usuario y service_role.
+- **E2E:** la prueba del calendario se volvió a cortar por tiempo en la corrida completa, pero llegaba al último paso con la reserva en pantalla. Recorre seis pantallas y 30 s no alcanzaban, así que pasó a 90 s. Corrida completa con 0105 aplicada: **48 OK / 1 omitida**. `npm test`: 332 unitarias + 258 de base OK.
