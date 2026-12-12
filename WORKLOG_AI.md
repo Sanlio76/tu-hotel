@@ -5856,7 +5856,12 @@ corrida completa: **47 OK / 1 omitida**.
 - Páginas públicas de la Agenda (lista y detalle): ya no cuentan en el servidor; `AgendaStatTracker` cuenta desde el navegador.
 - Pruebas de base: anon y usuarios reciben 42501; deduplicación, límite, borradores en el lote, IP distinta, sin IP y que solo se guarden hashes. E2E: `agenda-track` manda una IP de documentación en `cf-connecting-ip` (Playwright define `TRUSTED_IP_HEADER` como en Cloudflare); `agenda-public` comprueba que la lista suma 1 vista y el detalle 1 apertura, y que recargar no vuelve a sumar.
 
-**Verificación:** typecheck OK, lint OK, `npm test` 328 unitarias + 255 de base OK (con 0103 en la base local efímera), build OK. **E2E sin correr:** la base compartida todavía no tiene 0103 y la cuenta del dueño de `.env.local` ya no existe (8.126). PR abierto, sin mergear.
+**Verificación:** typecheck OK, lint OK, `npm test` 328 unitarias + 255 de base OK (con 0103 en la base local efímera), build OK.
 
-**Pendiente:** aplicar 0103 en la base compartida y publicar enseguida. En el medio, el sitio en línea no suma estadísticas de Agenda: el código viejo llama a la función que se cierra. No se rompe ninguna página.
+**Después, con autorización del responsable («Sí, hacé todo», «Crea la cuenta vos»):**
+
+- **Cuenta demo del dueño recreada.** Usa el correo y la contraseña que ya estaban en `.env.local`, sin leerlos ni mostrarlos, y tiene rol `hotel_admin` en el hotel demo.
+- **Migración 0103 aplicada** en la base compartida con `npm run db:migrate`.
+- **Primera corrida E2E completa: 47 OK / 1 omitida / 1 falla** en Comercio. La causa: la reserva de prueba `QA-POS-1797096711987` quedó «en casa» en la 101, porque la corrida contra producción (8.126) cortó la prueba antes de limpiar. Se **canceló** (no se borró).
+- Después de eso, Comercio pasó 2 de 2. **Segunda corrida completa: 48 OK / 1 omitida.**
 
