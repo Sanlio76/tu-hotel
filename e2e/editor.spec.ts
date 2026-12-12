@@ -406,22 +406,22 @@ test.describe("editor del sitio", () => {
       await expect(tablero).toBeVisible();
 
       // Mover el marco de la página 3 arrastrando su nombre; deshacer lo devuelve.
+      // Se compara la posición guardada del marco (px del lienzo de páginas), no su
+      // lugar en pantalla, para no depender del zoom ni del desplazamiento.
       const marco = tablero.locator('[data-board-page="pagina-3"]');
-      const antes = await marco.boundingBox();
+      const topDelMarco = () => marco.evaluate((el) => parseFloat((el as HTMLElement).style.top));
+      const antes = await topDelMarco();
       const nombre = tablero.getByText("Página 3", { exact: true });
+      await expect(nombre).toBeInViewport();
       const caja = await nombre.boundingBox();
-      if (!antes || !caja) throw new Error("No se pudo medir el marco de la página.");
+      if (!caja) throw new Error("No se pudo medir el nombre de la página.");
       await page.mouse.move(caja.x + 10, caja.y + caja.height / 2);
       await page.mouse.down();
       await page.mouse.move(caja.x + 60, caja.y + 80, { steps: 8 });
       await page.mouse.up();
-      await expect
-        .poll(async () => Math.round((await marco.boundingBox())!.y - antes.y))
-        .toBeGreaterThan(40);
+      await expect.poll(async () => (await topDelMarco()) - antes).toBeGreaterThan(40);
       await page.keyboard.press("Control+z");
-      await expect
-        .poll(async () => Math.round(Math.abs((await marco.boundingBox())!.y - antes.y)))
-        .toBeLessThan(3);
+      await expect.poll(async () => Math.abs((await topDelMarco()) - antes)).toBeLessThan(1);
     } finally {
       await restoreWebsite(snapshot);
     }
