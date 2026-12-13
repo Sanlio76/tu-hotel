@@ -6260,3 +6260,12 @@ Rama `paso5-pase-paga-en-hotel`.
 - **Publicado** con `npm run deploy:cloudflare` desde `master` `c3356da`: versión `52836618-74f1-4a1a-ab3c-f591b7731324`. Incluye no-show con motivo y deshacer, «Por limpiar» al check-out y cargo por daño posterior (D-196). La 0113 ya estaba aplicada.
 - **Comprobado en producción sin sesión ni datos nuevos:** `/`, `/h/demo-giraldilla`, `/login` y `/api/health` responden 200; `/dashboard` redirige al login.
 - **Próximo:** E.126 (retirar el no-show de un clic, ahora que el código publicado ya no lo usa) y E.125 (paso 9, portal del editor de Agenda).
+
+## 2026-12-13 — E.126: retirar el no-show de un clic (8.148)
+
+**Decisión del responsable:** «Sí, seguí».
+
+- **Migración `0114_revoke_one_click_no_show.sql`:** quita el permiso de ejecución de `mark_no_show(uuid)` a `public`, `anon` y `authenticated`. No se borra la función: volver atrás es un `grant`. Desde la versión publicada `52836618` el panel solo usa `mark_no_show_with_reason`, así que la migración no rompe el código publicado.
+- **Pruebas:** `tests/db/bookings.test.ts` pasa a usar el no-show con motivo; `tests/db/noshow_checkout_damages.test.ts` suma que el de un clic se rechaza (42501).
+- **Verificación:** typecheck OK, lint OK, 295 de base OK. Sin cambios de pantallas, así que no hay E2E que repetir.
+- **Pendiente:** aplicar la 0114 en la base compartida (pide autorización). No hace falta publicar: el código no cambia.
