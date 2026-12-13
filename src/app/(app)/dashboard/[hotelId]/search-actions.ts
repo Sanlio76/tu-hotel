@@ -144,7 +144,7 @@ export async function globalSearch(
       return {
         id: r.id,
         title: `Habitación ${r.code}`,
-        subtitle: cat?.name ?? "Sin categoría",
+        subtitle: cat?.name ?? "Sin tipo",
         href: `/dashboard/${hotelId}/calendar?view=room&room=${r.id}`,
       };
     });

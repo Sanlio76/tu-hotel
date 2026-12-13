@@ -224,7 +224,7 @@ export default async function SettingsPage({
     <div className="space-y-8">
       <PageHeader
         title="Configuración · Reglas de estadía y facturación"
-        description="Definí la estadía mínima/máxima, los días de ingreso y salida, y la tarifa mensual. Si una categoría deja un campo vacío, hereda el valor del hotel."
+        description="Definí la estadía mínima/máxima, los días de ingreso y salida, y la tarifa mensual. Si un tipo de habitación deja un campo vacío, hereda el valor del hotel."
       />
 
       {ok && <Alert tone="ok">{ok}</Alert>}
@@ -848,14 +848,14 @@ export default async function SettingsPage({
       </section>
 
       <section className={sectionClass("reservas")}>
-        <h2 className="text-base font-medium">Por categoría</h2>
+        <h2 className="text-base font-medium">Por tipo de habitación</h2>
         <p className="mt-1 text-sm text-stone-600">
           Los campos vacíos heredan la regla general del hotel.
         </p>
 
         {categories.length === 0 ? (
           <p className="mt-4 text-sm text-stone-500">
-            Todavía no hay categorías activas.
+            Todavía no hay tipos de habitación activos.
           </p>
         ) : (
           <div className="mt-4 space-y-4">

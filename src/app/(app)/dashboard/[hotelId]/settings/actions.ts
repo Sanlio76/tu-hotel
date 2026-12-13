@@ -94,7 +94,7 @@ export async function saveCategoryRules(formData: FormData) {
   const checkinDays = parseDays(formData.getAll("checkinDays").map(String));
   const checkoutDays = parseDays(formData.getAll("checkoutDays").map(String));
 
-  if (!categoryId) fail(hotelId, "Categoría inválida.");
+  if (!categoryId) fail(hotelId, "Tipo de habitación inválido.");
   if (minStay !== null && maxStay !== null && minStay > maxStay) {
     fail(hotelId, "La estadía mínima no puede superar a la máxima.");
   }
@@ -110,7 +110,7 @@ export async function saveCategoryRules(formData: FormData) {
   });
 
   if (error) fail(hotelId, error.message);
-  ok(hotelId, "Reglas de la categoría guardadas");
+  ok(hotelId, "Reglas del tipo de habitación guardadas");
 }
 
 const SUBDOMAIN_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;

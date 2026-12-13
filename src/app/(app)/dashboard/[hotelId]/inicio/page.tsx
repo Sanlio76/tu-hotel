@@ -156,7 +156,7 @@ export default async function OnboardingPage({
             <input type="hidden" name="hotelId" value={hotelId} />
             <h2 className="text-lg font-semibold">2. Habitaciones y precios</h2>
             <p className="text-sm text-stone-600">
-              Cargá las categorías, sus precios por noche y las habitaciones en{" "}
+              Cargá los tipos de habitación, sus precios por noche y las habitaciones en{" "}
               <Link href={`/dashboard/${hotelId}/rooms`} className="font-medium text-brand-800 underline">
                 Habitaciones
               </Link>

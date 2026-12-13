@@ -6483,3 +6483,42 @@ Rama `paso5-pase-paga-en-hotel`.
 **Cambio:** el clic se hace en el botón de la fila que contiene la nota de la prueba. Solo cambia la prueba; el código de la aplicación no.
 
 **Verificación:** `reception.spec.ts` repetida 3 veces: 3 OK. Lint OK.
+
+## 2026-12-13 — Tarifa en Habitaciones y precio web por habitación (8.160, E.133)
+
+**Pedido del responsable:** «tarifa-en-habitaciones» y su ajuste del 13/12/2026. Decisiones: «Desde + la más barata» (D-204) y «Sí, aplicalas» (0121, 0122).
+
+**Cambios:**
+- **Mig. 0121:** `assign_rate` acepta rooms.edit + rates.view, además de rates.edit, y audita también los nombres de la tarifa anterior y la nueva.
+- **Mig. 0122:**
+  - `create_web_booking_server` asigna primero la habitación libre más barata para la estadía (a igual precio, el orden manual);
+  - `public_category_quotes` estima con la más barata libre.
+- **Habitaciones:**
+  - En la habitación, «Tarifa» va primero (buscador, «La de su tipo»); debajo «Precio especial para esta habitación», con el precio de la tarifa como ayuda en lugar de la palabra «Tarifa».
+  - En el tipo, el mismo selector.
+  - Un solo «Guardar cambios», que llama a `assign_rate` solo si la tarifa cambió.
+  - Línea «Hoy cobra $X por noche: tarifa Y, heredada del tipo / elegida para esta habitación / precio especial de esta habitación», con fin de semana si hoy lo es.
+- «Categoría» → «Tipo de habitación» en Habitaciones, Tarifas, Promos, Calendario, Reserva nueva, Inicio, Configuración y buscador. Comercio y Agenda no se tocan: ahí son categorías de productos y eventos.
+
+**Investigación de la web (antes de cambiar el cálculo):**
+- El «desde» y la estimación con fechas salían de la habitación más barata del tipo, libre o no.
+- La asignación iba por orden manual, así que se podía cobrar más de lo mostrado.
+
+**Pruebas:**
+- `tests/unit/room-prices.test.ts` (2).
+- `tests/db/assign_rate_rooms.test.ts` (4): permisos, auditoría, reservas hechas sin cambios.
+- `tests/db/web_cheapest_room.test.ts` (1).
+- `e2e/rooms-rate.spec.ts`: elige una tarifa al editar una habitación, ve el precio, verifica la base y la auditoría, y vuelve a «La de su tipo».
+- `e2e/calendar.spec.ts`: ahora elige una habitación con tipo. La habitación demo 102 no tiene tipo y, a igual orden, a veces era la elegida.
+
+**Verificación:**
+- typecheck, lint, 367 unitarias, 337 de base y build: OK.
+- 0121 y 0122 aplicadas en la base compartida.
+- E2E de lo tocado OK. Suite E2E completa antes de mergear: **64 OK, 1 omitida**. En la primera corrida falló la prueba nueva por una carrera: el aviso del segundo guardado es igual al del primero. Ahora espera el cambio en la línea «Hoy cobra»; repetida 3 veces de a una, 3 OK.
+
+**Diferencia con CLAUDE.md:** la suite E2E completa se corrió antes de mergear, por pedido explícito del responsable (CLAUDE.md la pide solo antes de publicar).
+
+**Pendientes:**
+- E.134 (precio escrito en un tipo; espera OK).
+- La habitación demo 102 sin tipo (avisar al responsable; no se tocó).
+- No publicado.
