@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requirePermission } from "@/lib/auth/session";
 import { hotelToday } from "@/lib/hotel-today";
 import { can } from "@/lib/permissions";
@@ -31,6 +32,7 @@ type TicketRow = {
   status: string;
   priority: string;
   created_at: string;
+  room_id: string | null;
   out_of_service: boolean;
   oos_from: string | null;
   oos_until: string | null;
@@ -107,7 +109,7 @@ export default async function MaintenancePage({
   const { data: tickets } = await applyTicketFilter(
     supabase
       .from("maintenance_tickets")
-      .select("id, description, status, priority, created_at, out_of_service, oos_from, oos_until, room_block_id, rooms(code)"),
+      .select("id, room_id, description, status, priority, created_at, out_of_service, oos_from, oos_until, room_block_id, rooms(code)"),
   )
     .order("created_at", { ascending: false })
     .range(pagination.from, pagination.to - 1);
@@ -120,6 +122,27 @@ export default async function MaintenancePage({
     .order("code", { ascending: true });
 
   const ticketList = (tickets ?? []) as unknown as TicketRow[];
+
+  // Huéspedes en casa en las habitaciones de incidencias abiertas: se ofrece trasladarlos (D-188, H21).
+  const canTransfer = can(hotel.permissions, "reception", "operate");
+  const openRoomIds = [
+    ...new Set(ticketList.filter((t) => t.status !== "done" && t.room_id).map((t) => t.room_id as string)),
+  ];
+  const occupiedLine = new Map<string, string>();
+  if (canTransfer && openRoomIds.length > 0) {
+    const { data: occupied } = await supabase
+      .from("booking_rooms")
+      .select("id, room_id, bookings!inner(status)")
+      .eq("hotel_id", hotelId)
+      .in("room_id", openRoomIds)
+      .eq("status", "confirmed")
+      .eq("bookings.status", "checked_in")
+      .lte("check_in", today)
+      .gt("check_out", today);
+    for (const row of (occupied ?? []) as { id: string; room_id: string }[]) {
+      occupiedLine.set(row.room_id, row.id);
+    }
+  }
   const roomList = (rooms ?? []) as { id: string; code: string }[];
 
   return (
@@ -254,6 +277,17 @@ export default async function MaintenancePage({
                     {ticket.rooms ? `Habitación ${ticket.rooms.code}` : "Todo el hotel"} ·{" "}
                     {PRIORITY_LABEL[ticket.priority] ?? ticket.priority}
                   </p>
+                  {ticket.status !== "done" && ticket.room_id && occupiedLine.has(ticket.room_id) && (
+                    <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-amber-900" data-testid="occupied-room">
+                      Habitación ocupada por huéspedes en casa.
+                      <Link
+                        href={`/dashboard/${hotelId}/reception/traslado/${occupiedLine.get(ticket.room_id)}?ticket=${ticket.id}`}
+                        className="rounded-lg border border-amber-400 bg-amber-50 px-2 py-1 font-medium hover:bg-amber-100"
+                      >
+                        Trasladar huéspedes
+                      </Link>
+                    </p>
+                  )}
                   {ticket.out_of_service && (
                     <p className="mt-1 text-xs font-medium text-red-800" data-testid="oos-label">
                       {ticket.status === "done"

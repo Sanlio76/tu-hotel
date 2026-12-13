@@ -4,6 +4,7 @@ import Link from "next/link";
 import { requirePermission } from "@/lib/auth/session";
 import { accountSummary } from "@/lib/booking-account";
 import { receptionBookingPath } from "@/lib/checkin";
+import { currentLines } from "@/lib/booking-lines";
 import { hotelToday } from "@/lib/hotel-today";
 import { titleCaseName } from "@/lib/format";
 import { formatStayRange } from "@/lib/date-format";
@@ -68,7 +69,14 @@ type BookingRow = {
   checkin_token: string | null;
   charge_pin_locked_at: string | null;
   guests: { full_name: string } | null;
-  booking_rooms: { room_id: string; rooms: { code: string } | null }[];
+  booking_rooms: {
+    id: string;
+    room_id: string;
+    check_in: string;
+    check_out: string;
+    status: string;
+    rooms: { code: string } | null;
+  }[];
   payments: { amount_cents: number }[];
   booking_charges: {
     id: string;
@@ -346,7 +354,7 @@ export default async function ReceptionPage({
       .pos_charge_requires_pin ?? false;
 
   const select =
-    "id, guest_id, code, check_in, check_out, status, total_cents, invoice_number, adults, children, checkin_token, charge_pin_locked_at, guests(full_name), booking_rooms(room_id, rooms(code)), payments(amount_cents), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at), booking_guests(id, position, full_name, document_type, document_number, arrived_at)";
+    "id, guest_id, code, check_in, check_out, status, total_cents, invoice_number, adults, children, checkin_token, charge_pin_locked_at, guests(full_name), booking_rooms(id, room_id, check_in, check_out, status, rooms(code)), payments(amount_cents), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at), booking_guests(id, position, full_name, document_type, document_number, arrived_at)";
 
   const { data } = await supabase
     .from("bookings")
@@ -411,7 +419,7 @@ export default async function ReceptionPage({
     .eq("status", "active");
   const totalRooms = activeRooms?.length ?? 0;
   const occupiedRooms = new Set(
-    inHouse.flatMap((b) => b.booking_rooms.map((line) => line.room_id)),
+    inHouse.flatMap((b) => currentLines(b.booking_rooms, today).map((line) => line.room_id)),
   ).size;
   const occupancyPct =
     totalRooms > 0 ? Math.round((occupiedRooms / totalRooms) * 100) : 0;
@@ -461,7 +469,7 @@ export default async function ReceptionPage({
           <div>
             <p className="font-mono text-xs text-stone-500">{booking.code}</p>
             <p className="font-mono text-xl font-semibold tracking-tight">
-              {booking.booking_rooms
+              {currentLines(booking.booking_rooms, today)
                 .map((line) => line.rooms?.code ?? "?")
                 .join(", ")}
             </p>
@@ -857,7 +865,7 @@ export default async function ReceptionPage({
           {(() => {
             const match = [...bookings, ...found].find((b) => b.code === searchCode);
             if (!match) return null;
-            const rooms = match.booking_rooms
+            const rooms = currentLines(match.booking_rooms, today)
               .map((l) => l.rooms?.code ?? "?")
               .join(", ");
             const surname = match.guests?.full_name
@@ -1009,6 +1017,21 @@ export default async function ReceptionPage({
           <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
             {inHouse.map((booking) => (
               <BookingCard key={booking.id} booking={booking}>
+                {canOperate && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {currentLines(booking.booking_rooms, today)
+                      .filter((line) => line.check_in <= today && today < line.check_out)
+                      .map((line) => (
+                        <Link
+                          key={line.id}
+                          href={`/dashboard/${hotelId}/reception/traslado/${line.id}`}
+                          className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium transition-colors hover:bg-stone-100"
+                        >
+                          Trasladar de la {line.rooms?.code ?? "habitación"}
+                        </Link>
+                      ))}
+                  </div>
+                )}
                 {canOperate && <CheckoutActions booking={booking} />}
               </BookingCard>
             ))}
