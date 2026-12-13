@@ -6017,3 +6017,29 @@ Las 11 pruebas tocadas pasan, sin restos después.
 **Orden de puesta en marcha:** aplicar 0106 antes de publicar, porque el alta nueva llama a `platform_set_hotel_profile`.
 
 **Verificación:** typecheck OK, lint OK, `npm test` 336 unitarias + 262 de base OK, `npm run test:e2e` **50 OK / 1 omitida**, incluidas las 2 nuevas.
+
+## 2026-12-12 — Paso 3b: asistente de primer ingreso y bloqueos (8.136)
+
+**Decisión del responsable:** «Seguir con 3b». Rama `paso3b-asistente`.
+
+**Cambios:**
+
+- **Migración `0107_hotel_onboarding_wizard.sql`:**
+  - `hotel_onboarding_pending`.
+  - `_onboarding_mark_step`, interna: con los 4 pasos fija `completed_at` y lo audita.
+  - `save_onboarding_basics`: nombre, zona horaria validada contra `pg_timezone_names` y contacto.
+  - `set_web_booking_ttl`: de 1 a 168 h.
+  - `complete_onboarding_step`: habitaciones (exige una activa con precio), reservas y cargos. Todas piden `settings.manage`.
+  - **Bloqueos:** `publish_website_content`, `set_site_published(true)` y `create_web_booking_server` rechazan mientras el asistente está pendiente. Solo afecta a hoteles con la marca.
+- **Pantalla `/dashboard/[hotelId]/inicio`:** 4 pasos, con «Seguir después».
+- **Aviso en el panel:** `dashboard/[hotelId]/layout.tsx` muestra «faltan N de 4 pasos», con botón para quien administra.
+- **Entrada al asistente:** `/dashboard` lleva al asistente al dueño de un solo hotel con el asistente pendiente.
+- **Estado:** `src/lib/onboarding.ts`.
+
+**Pruebas:**
+
+- **Unitarias:** estado del asistente.
+- **De base (`tests/db/hotel_onboarding.test.ts`):** bloqueos, que los hoteles existentes no cambian, permisos, validaciones y cierre con los 4 pasos.
+- **E2E (`e2e/onboarding.spec.ts`):** marca el demo temporalmente y recorre el bloqueo de reservas, la entrada, la pausa con aviso, los 4 pasos y el panel habilitado. Restaura nombre, zona horaria, contacto y configuración.
+
+**Verificación parcial:** typecheck OK, lint OK, `npm test` 341 unitarias + 267 de base OK. La primera corrida terminó con código 1 aunque todo pasó; la segunda terminó con 0. Las E2E necesitan 0106 y 0107 en la base compartida.
