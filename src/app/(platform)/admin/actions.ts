@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { requirePlatformAdminSession } from "@/lib/auth/session";
+import { generateTempPassword, MUST_CHANGE_PASSWORD_KEY } from "@/lib/auth/temp-password";
 import { isAppError } from "@/lib/errors";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -377,69 +378,156 @@ export async function setHotelModules(formData: FormData) {
   );
 }
 
-const createHotelAdminSchema = z.object({
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((v) => (v === "" ? null : v));
+
+const createHotelOwnerSchema = z.object({
   name: z.string().trim().min(2, "El nombre debe tener al menos 2 caracteres.").max(120),
   slug: z
     .string()
     .trim()
     .toLowerCase()
     .regex(/^[a-z0-9][a-z0-9-]{1,62}$/, "El slug solo puede tener letras, números y guiones."),
-  adminFullName: z.string().trim().min(2, "Indicá el nombre del administrador.").max(120),
-  adminEmail: z.email("El email del administrador no es válido.").transform((v) => v.toLowerCase()),
-  adminPassword: passwordSchema,
+  city: z.string().trim().min(2, "Indicá la ciudad.").max(60),
+  address: z.string().trim().min(3, "Indicá la dirección.").max(300),
+  latitude: optionalText(20),
+  longitude: optionalText(20),
+  contactEmail: z.email("El email de contacto no es válido.").transform((v) => v.toLowerCase()),
+  contactPhone: optionalText(40),
+  contactWhatsapp: optionalText(40),
+  adminFullName: z.string().trim().min(2, "Indicá el nombre del dueño.").max(120),
+  adminEmail: z.email("El email del dueño no es válido.").transform((v) => v.toLowerCase()),
 });
 
-/** Alta de hotel con su primer administrador (admin global). */
-export async function createHotelWithAdmin(formData: FormData) {
+export type CreateHotelState =
+  | { status: "idle" }
+  | { status: "error"; message: string }
+  | {
+      status: "created";
+      hotelId: string;
+      hotelName: string;
+      ownerEmail: string;
+      /** Se muestra una sola vez en pantalla; no se guarda ni viaja por la URL. */
+      tempPassword: string;
+      warning: string | null;
+    };
+
+function coordinate(raw: string | null, min: number, max: number): number | null {
+  if (!raw) return null;
+  const value = Number(raw.replace(",", "."));
+  return Number.isFinite(value) && value >= min && value <= max ? value : null;
+}
+
+/**
+ * Alta de hotel con ubicación, contacto y dueño (D-191). La contraseña del
+ * dueño es temporal: se genera acá, se muestra una sola vez y el dueño la tiene
+ * que cambiar al entrar. El hotel queda marcado para el asistente de primer
+ * ingreso.
+ */
+export async function createHotelWithOwner(
+  _prev: CreateHotelState,
+  formData: FormData,
+): Promise<CreateHotelState> {
   const session = await requirePlatformAdminSession();
 
-  const parsed = createHotelAdminSchema.safeParse({
-    name: formData.get("name"),
-    slug: formData.get("slug"),
-    adminFullName: formData.get("adminFullName"),
-    adminEmail: formData.get("adminEmail"),
-    adminPassword: formData.get("password"),
+  const field = (name: string) => String(formData.get(name) ?? "");
+  const parsed = createHotelOwnerSchema.safeParse({
+    name: field("name"),
+    slug: field("slug"),
+    city: field("city"),
+    address: field("address"),
+    latitude: field("latitude"),
+    longitude: field("longitude"),
+    contactEmail: field("contactEmail"),
+    contactPhone: field("contactPhone"),
+    contactWhatsapp: field("contactWhatsapp"),
+    adminFullName: field("adminFullName"),
+    adminEmail: field("adminEmail"),
   });
   if (!parsed.success) {
-    fail(parsed.error.issues[0]?.message ?? "Datos inválidos.");
+    return { status: "error", message: parsed.error.issues[0]?.message ?? "Datos inválidos." };
   }
-  const { name, slug, adminFullName, adminEmail, adminPassword } = parsed.data;
-  if (adminPassword !== String(formData.get("passwordConfirm") ?? "")) {
-    fail("Las contraseñas no coinciden.");
+  const data = parsed.data;
+
+  let latitude = coordinate(data.latitude, -90, 90);
+  let longitude = coordinate(data.longitude, -180, 180);
+  if ((data.latitude || data.longitude) && (latitude === null || longitude === null)) {
+    return { status: "error", message: "Las coordenadas del mapa no son válidas." };
   }
 
   const admin = createAdminClient();
   const supabase = await createClient();
 
   const { data: created, error: createError } = await supabase.rpc("create_hotel", {
-    p_slug: slug,
-    p_name: name,
+    p_slug: data.slug,
+    p_name: data.name,
   });
   if (createError || !created) {
-    fail(createError?.message ?? "No se pudo crear el hotel.");
+    return { status: "error", message: createError?.message ?? "No se pudo crear el hotel." };
   }
   const hotelId = created as string;
 
+  // Mapa: si no se cargaron coordenadas, se buscan a partir de la dirección.
+  let warning: string | null = null;
+  if (latitude === null) {
+    const { geocodeAddress } = await import("@/lib/geocode");
+    const coords = await geocodeAddress(`${data.address}, ${data.city}`);
+    if (coords) {
+      latitude = coords.lat;
+      longitude = coords.lng;
+    } else {
+      warning = "No se encontró la dirección en el mapa: cargá las coordenadas desde el detalle del hotel.";
+    }
+  }
+
+  const { error: profileError } = await supabase.rpc("platform_set_hotel_profile", {
+    p_hotel_id: hotelId,
+    p_city: data.city,
+    p_address: data.address,
+    p_latitude: latitude,
+    p_longitude: longitude,
+    p_email: data.contactEmail,
+    p_phone: data.contactPhone,
+    p_whatsapp: data.contactWhatsapp,
+    p_require_onboarding: true,
+  });
+  if (profileError) {
+    return {
+      status: "error",
+      message: `El hotel se creó, pero no se guardó su ubicación y contacto: ${profileError.message}`,
+    };
+  }
+
+  const tempPassword = generateTempPassword();
   const { data: userData, error: userError } = await admin.auth.admin.createUser({
-    email: adminEmail,
-    password: adminPassword,
+    email: data.adminEmail,
+    password: tempPassword,
     email_confirm: true,
+    app_metadata: { [MUST_CHANGE_PASSWORD_KEY]: true },
   });
   if (userError || !userData.user) {
-    fail(
-      `El hotel se creó, pero no se pudo crear el administrador: ${friendlyAuthError(userError?.message ?? "error desconocido")}`,
-    );
+    return {
+      status: "error",
+      message: `El hotel se creó, pero no se pudo crear el dueño: ${friendlyAuthError(userError?.message ?? "error desconocido")}`,
+    };
   }
 
   const { error: rpcError } = await supabase.rpc("admin_upsert_staff_membership", {
     p_user_id: userData.user.id,
     p_hotel_id: hotelId,
     p_role_code: "hotel_admin",
-    p_full_name: adminFullName,
+    p_full_name: data.adminFullName,
   });
   if (rpcError) {
     await admin.auth.admin.deleteUser(userData.user.id);
-    fail(`El hotel se creó, pero falló la asignación del administrador: ${rpcError.message}`);
+    return {
+      status: "error",
+      message: `El hotel se creó, pero falló la asignación del dueño: ${rpcError.message}`,
+    };
   }
 
   await admin.from("audit_log").insert({
@@ -448,12 +536,19 @@ export async function createHotelWithAdmin(formData: FormData) {
     action: "staff.user_created",
     entity: "user",
     entity_id: userData.user.id,
-    detail: { role_code: "hotel_admin", via: "new_hotel" },
+    detail: { role_code: "hotel_admin", via: "new_hotel", temporary_password: true },
   });
 
   revalidatePath("/admin/hoteles");
   revalidatePath("/admin");
-  redirect(`/admin/hoteles/${hotelId}?tab=general&ok=${encodeURIComponent("Hotel creado")}`);
+  return {
+    status: "created",
+    hotelId,
+    hotelName: data.name,
+    ownerEmail: data.adminEmail,
+    tempPassword,
+    warning,
+  };
 }
 
 /** Ciudad normalizada del hotel para la agenda (admin global). */

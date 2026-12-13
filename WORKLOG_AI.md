@@ -5986,3 +5986,34 @@ Las 11 pruebas tocadas pasan, sin restos después.
   - el aviso se marcó como leído;
   - la auditoría registra `cancel` con el motivo;
   - la ficha ficticia del huésped quedó.
+
+## 2026-12-12 — Paso 3a: alta de hotel con ubicación, contacto y contraseña temporal (8.135)
+
+**Decisión del responsable:** D-191 («Sí, seguí»). El paso 3 se dividió en dos: 3a (alta y contraseña) y 3b (asistente y bloqueo). Rama `paso3a-alta-hotel`.
+
+**Cambios:**
+
+- **Migración `0106_hotel_profile_onboarding.sql`:** columna `hotels.address` y función `platform_set_hotel_profile`.
+  - La función guarda ciudad (normalizada), dirección, coordenadas, contacto y, si se pide, `settings.onboarding.required = true`.
+  - Solo la usa el admin global, valida coordenadas y email, y queda en la auditoría.
+  - Los hoteles existentes no cambian.
+- **Alta en `/admin/hoteles`:** formulario nuevo (`create-hotel-form.tsx`, con `useActionState`) con ubicación, contacto y dueño.
+  - La acción `createHotelWithOwner` reemplaza a `createHotelWithAdmin`.
+  - Si faltan coordenadas, las busca con Nominatim (`geocodeAddress`).
+  - Genera la contraseña temporal (`src/lib/auth/temp-password.ts`), crea al dueño con `app_metadata.must_change_password = true` y muestra la contraseña una sola vez, sin URL.
+- **Cambio obligatorio:**
+  - `src/proxy.ts` redirige todo a `/account/cambiar-contrasena` mientras la marca está activa; las APIs privadas responden 403.
+  - El login va directo al cambio, porque si pasaba primero por el panel, el formulario se enviaba a una dirección vieja.
+  - La página de cambio actualiza la contraseña, quita la marca con la clave de servicio y registra `auth.temporary_password_changed`.
+
+**Pruebas:**
+
+- **Unitarias:** generador, marca y rutas permitidas.
+- **De base:** perfil del hotel (`tests/db/hotel_profile.test.ts`).
+- **E2E (`e2e/temp-password.spec.ts`):**
+  - un usuario con la marca es llevado al cambio, las APIs privadas le responden 403, se valida que las contraseñas coincidan, entra al panel y se le quita la marca;
+  - el alta valida las coordenadas antes de crear nada, así que no se crean hoteles en la base compartida (A-44).
+
+**Orden de puesta en marcha:** aplicar 0106 antes de publicar, porque el alta nueva llama a `platform_set_hotel_profile`.
+
+**Verificación:** typecheck OK, lint OK, `npm test` 336 unitarias + 262 de base OK, `npm run test:e2e` **50 OK / 1 omitida**, incluidas las 2 nuevas.

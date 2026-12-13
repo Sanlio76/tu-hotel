@@ -1,6 +1,5 @@
 import Link from "next/link";
 
-import { PasswordFields } from "@/components/password-fields";
 import { formatDateEsAr } from "@/lib/date-format";
 import { ALL_MODULE_KEYS, isModuleEnabled } from "@/lib/hotel-modules";
 import { requirePlatformAdminPage } from "@/lib/auth/session";
@@ -8,12 +7,12 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Field, inputClass } from "@/components/ui/field";
+import { inputClass } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
 import { ListToolbar } from "@/components/ui/list-toolbar";
 import { parsePagination, totalPagesFor } from "@/lib/pagination";
 
-import { createHotelWithAdmin } from "../actions";
+import { CreateHotelForm } from "./create-hotel-form";
 
 export default async function AdminHotelsPage({
   searchParams,
@@ -103,34 +102,7 @@ export default async function AdminHotelsPage({
         <summary className="cursor-pointer text-base font-semibold text-stone-900">
           Nuevo hotel
         </summary>
-        <form
-          action={createHotelWithAdmin}
-          className="mt-4 grid max-w-2xl gap-3"
-        >
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Nombre del establecimiento" required>
-              <input name="name" required placeholder="Nombre del establecimiento" className={inputClass} />
-            </Field>
-            <Field label="Slug (dirección del sitio)" required help="Letras, números y guiones. Ej.: hotel-del-mar">
-              <input name="slug" required pattern="[a-z0-9][a-z0-9-]{1,62}" placeholder="slug-del-hotel" className={inputClass} />
-            </Field>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Primer administrador: nombre" required>
-              <input name="adminFullName" required placeholder="Nombre y apellido" className={inputClass} />
-            </Field>
-            <Field label="Primer administrador: email" required>
-              <input name="adminEmail" type="email" required placeholder="admin@hotel.com" className={inputClass} />
-            </Field>
-          </div>
-          <PasswordFields />
-          <button
-            type="submit"
-            className="justify-self-start rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
-          >
-            Crear hotel
-          </button>
-        </form>
+        <CreateHotelForm />
       </details>
 
       {rows.length === 0 ? (

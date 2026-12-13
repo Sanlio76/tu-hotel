@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 
+import { CHANGE_PASSWORD_PATH, mustChangePassword } from "@/lib/auth/temp-password";
 import { createClient } from "@/lib/supabase/server";
 
 export async function signIn(formData: FormData) {
@@ -13,10 +14,16 @@ export async function signIn(formData: FormData) {
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const { data: signedIn, error } = await supabase.auth.signInWithPassword({ email, password });
 
   if (error) {
     redirect("/login?error=Credenciales%20incorrectas");
+  }
+
+  // Contraseña temporal (D-191): directo al cambio. Ir primero al panel deja la
+  // dirección vieja en el navegador y el formulario de cambio se enviaría ahí.
+  if (mustChangePassword(signedIn.user)) {
+    redirect(CHANGE_PASSWORD_PATH);
   }
 
   // Redirección según tipo de cuenta (Paquete 13): admin global → /admin,
