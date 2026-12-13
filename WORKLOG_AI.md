@@ -6227,3 +6227,11 @@ Rama `paso5-pase-paga-en-hotel`.
 - Quedan en el demo reservas QA viejas de corridas de Comercio/Recepción (QA-POS-…, QA-REC-…) y una de este paso (QA-CARGO-1797130057443, cancelada, con su huésped), de una corrida que falló por codificación del archivo de prueba. No se borraron.
 - `move_booking_room` sigue pidiendo `bookings.update` (observado en el paso 6).
 
+
+## 2026-12-13 — Publicación del paso 7 (8.145)
+
+**Decisión del responsable:** «Sí, publicá».
+
+- **Suite E2E completa sobre `master` (`c6e47ab`), según D-194:** 55 OK / 1 omitida.
+- **Publicado** con `npm run deploy:cloudflare`: versión `f5d340bf-c210-4422-8777-4f5e1d41a167`. Incluye los cargos a la habitación, primera etapa (D-195). 0111 y 0112 ya estaban aplicadas; con esta publicación vuelven a funcionar en producción los cargos a la habitación y la reemisión del PIN.
+- **Comprobado en producción sin sesión ni datos nuevos:** `/`, `/h/demo-giraldilla`, `/login` y `/api/health` responden 200; `/dashboard` redirige al login.
