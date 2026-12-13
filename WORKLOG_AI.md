@@ -6269,3 +6269,19 @@ Rama `paso5-pase-paga-en-hotel`.
 - **Pruebas:** `tests/db/bookings.test.ts` pasa a usar el no-show con motivo; `tests/db/noshow_checkout_damages.test.ts` suma que el de un clic se rechaza (42501).
 - **Verificación:** typecheck OK, lint OK, 295 de base OK. Sin cambios de pantallas, así que no hay E2E que repetir.
 - **0114 aplicada** en la base compartida («Sí, aplicala»): comprobado que `authenticated` y `anon` ya no pueden ejecutar `mark_no_show(uuid)` y que `mark_no_show_with_reason` sigue disponible. No hace falta publicar: el código no cambia.
+
+## 2026-12-13 — Paso 9: portal del editor de Agenda (8.149)
+
+**Decisión del responsable:** «Sí, seguí» y respuestas: guardado automático «Solo borradores», «Nuevo evento» que «Pide solo el título», y «Todo el portal» en formato estudio; «Sí, aplicala» (0115). Registrada como D-197; supuestos en A-51.
+
+**Cambios:**
+- **Migración `0115_agenda_incomplete_drafts.sql`** (compatible con el código publicado): en borrador y rechazado, resumen, descripción y lugar pueden quedar vacíos; `submit_agenda_event` los exige y dice qué falta («Falta completar: …»). El título sigue obligatorio y un evento publicado no puede quedar vacío. `agenda_event_missing` es interna (sin permiso para la API).
+- **Portal:** `(editor)/layout.tsx` y `editor-nav.tsx` con barra superior, riel izquierdo (pestañas en el celular) y área de contenido; el estudio del evento usa todo el ancho.
+- **Nuevo evento:** solo título → `createEditorDraft` crea el borrador y abre el estudio.
+- **Estudio (`event-form.tsx`, `[id]/page.tsx`):** barra con volver, título y estado, guardado, vista previa y acción principal; secciones plegables; tarjeta en vivo con faltantes. Guardado automático (`autosaveEditorEvent`, sin geocodificar) en borrador y rechazado; antes de agregar fecha o foto se guarda lo pendiente. `submitEditorEvent` geocodifica una vez antes de enviar.
+
+**Pruebas:** `tests/db/agenda_incomplete_drafts.test.ts` (5) y `e2e/agenda-events.spec.ts` adaptada (alta con título, guardado antes de agregar fecha, rechazado se guarda solo).
+
+**Verificación:** typecheck OK, lint OK, 348 unitarias + 300 de base OK, build OK. **0115 aplicada** en la base compartida. E2E de Agenda (eventos, pagos, estadísticas, portal, público, tracking): **7 OK**. Capturas del portal en escritorio y celular revisadas.
+
+**Pendientes:** publicar (suite completa antes).

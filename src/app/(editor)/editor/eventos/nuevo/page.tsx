@@ -1,11 +1,14 @@
 import { requireAgendaEditorPage } from "@/lib/auth/session";
 import { Alert } from "@/components/ui/alert";
-import { PageHeader } from "@/components/ui/page-header";
+import { Button } from "@/components/ui/button";
+import { Field, inputClass } from "@/components/ui/field";
 
-import { createEditorEvent } from "../actions";
-import { EventForm } from "../event-form";
+import { createEditorDraft } from "../actions";
 
-/** Alta de evento en borrador (municipal publica directo; privado va a revisión). */
+/**
+ * Alta de evento (D-197): solo el título. Crea el borrador y abre el estudio,
+ * donde lo demás se guarda solo (municipal publica directo; privado va a revisión).
+ */
 export default async function NewEditorEventPage({
   searchParams,
 }: {
@@ -15,42 +18,32 @@ export default async function NewEditorEventPage({
   const { error } = await searchParams;
 
   return (
-    <div className="space-y-8">
-      <PageHeader
-        title="Nuevo evento"
-        description="Completá los datos; podés guardar en borrador y seguir después."
-      />
+    <div className="mx-auto max-w-lg space-y-6 pt-6">
+      <div className="space-y-1">
+        <h1 className="text-xl font-semibold text-stone-900">Nuevo evento</h1>
+        <p className="text-sm text-stone-600">
+          Empezá por el nombre. Después cargás fechas, lugar, fotos y el resto en el estudio, que va
+          guardando solo.
+        </p>
+      </div>
       {error && <Alert tone="error">{error}</Alert>}
-      <EventForm
-        submitLabel="Crear evento"
-        showOccurrences
-        formAction={createEditorEvent}
-        initial={{
-          title: "",
-          summary: "",
-          description: "",
-          category: "otro",
-          venueName: "",
-          address: "",
-          latitude: "",
-          longitude: "",
-          isFree: false,
-          priceText: "",
-          ticketUrl: "",
-          social: {},
-          videoUrl: "",
-          contactName: "",
-          contactWhatsapp: "",
-          contactPhone: "",
-          contactEmail: "",
-          showWhatsapp: false,
-          showPhone: false,
-          showEmail: false,
-          titleEn: "",
-          summaryEn: "",
-          descriptionEn: "",
-        }}
-      />
+      <form
+        action={createEditorDraft}
+        className="space-y-4 rounded-xl border border-stone-200 bg-white p-5 shadow-sm"
+      >
+        <Field label="Título">
+          <input
+            name="title"
+            required
+            minLength={2}
+            maxLength={200}
+            autoFocus
+            className={inputClass}
+            placeholder="Fiesta de la patria"
+          />
+        </Field>
+        <Button type="submit">Crear borrador</Button>
+      </form>
     </div>
   );
 }
