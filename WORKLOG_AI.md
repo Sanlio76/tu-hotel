@@ -6427,3 +6427,29 @@ Rama `paso5-pase-paga-en-hotel`.
 - Después de la E2E: 0 promos y 0 fechas especiales activas, 0 tarifas con mínimo.
 
 **Pendientes:** publicar (suite completa antes; E.127 a E.131 sin publicar); E.132 (aviso por dólar: antes, comparar dos fuentes gratuitas y sin clave).
+
+## 2026-12-13 — E.132: Tarifas, etapa 4 — aviso de tarifa desactualizada por dólar (8.157)
+
+**Decisión del responsable:** D-199; fuente DolarApi (D-202), elegida tras comparar con Bluelytics; «Sí, aplicala» para la 0120.
+
+**Cambios:**
+- **Migración 0120** (`0120_rates_usd_alert.sql`):
+  - `rates.reference_usd_cents`;
+  - en `hotels`: `usd_rate_kind` (oficial por defecto), `usd_alert_margin_percent` (10), `usd_manual_cents` y `usd_manual_at`;
+  - tabla `usd_quotes`: dato público sin hotel, la leen los usuarios del panel y la escribe solo el servidor;
+  - `set_rate_reference_usd`, `set_usd_alert_settings` y `set_manual_usd_quote`, con `rates.edit` y auditadas.
+- `src/lib/usd-alert.ts`: lectura y validación de DolarApi, elección de cotización y comparación (funciones puras).
+- `src/lib/usd-quotes.ts`: refresco como mucho una vez por hora, 5 s máximo, nunca rompe la página.
+- Sección «Aviso por dólar» en Tarifas: muestra la cotización usada con fuente y fecha, el estado de cada tarifa con el sugerido, la configuración y la cotización a mano. **Nunca cambia precios.**
+
+**Pruebas:**
+- `tests/unit/usd-alert.test.ts` (5).
+- `tests/db/usd_alert.test.ts` (4).
+- `e2e/usd-alert.spec.ts`: cotización a mano + referencia → «Desactualizada: -50 %» y el precio no cambió; restaura el hotel demo.
+
+**Verificación:**
+- typecheck OK, lint OK, 365 unitarias + 332 de base OK, build OK.
+- **Aplicada la 0120 en la base compartida.** E2E (aviso por dólar, tarifas, promos): **4 OK**.
+- DolarApi leída y guardada (7 tipos). El hotel demo quedó con su configuración (oficial, 10 %, sin cotización a mano) y sin referencias en dólares.
+
+**Pendientes:** H26 completo (E.129 a E.132). Publicar: suite completa antes; E.127 a E.132 sin publicar.

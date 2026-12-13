@@ -1,0 +1,83 @@
+import { existsSync } from "node:fs";
+
+import { expect, test } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
+
+import { DEMO, login } from "./helpers";
+
+if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+
+const admin = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  { auth: { persistSession: false } },
+);
+
+let hotelId: string | null = null;
+let rateId: string | null = null;
+let original: {
+  usd_rate_kind: string;
+  usd_alert_margin_percent: number;
+  usd_manual_cents: number | null;
+  usd_manual_at: string | null;
+} | null = null;
+let originalReference: number | null = null;
+
+test.afterEach(async () => {
+  // Restaura siempre la configuración del hotel demo y la referencia de la tarifa.
+  if (hotelId && original) await admin.from("hotels").update(original).eq("id", hotelId);
+  if (rateId) await admin.from("rates").update({ reference_usd_cents: originalReference }).eq("id", rateId);
+  original = null;
+  rateId = null;
+});
+
+test.describe("aviso por dólar (D-199, E.132)", () => {
+  test("referencia en dólares y cotización a mano: avisa y sugiere sin cambiar el precio", async ({ page }) => {
+    test.setTimeout(90_000);
+    const { data: hotel } = await admin
+      .from("hotels")
+      .select("id, usd_rate_kind, usd_alert_margin_percent, usd_manual_cents, usd_manual_at")
+      .eq("slug", "demo-giraldilla")
+      .single();
+    hotelId = hotel!.id;
+    original = {
+      usd_rate_kind: hotel!.usd_rate_kind,
+      usd_alert_margin_percent: hotel!.usd_alert_margin_percent,
+      usd_manual_cents: hotel!.usd_manual_cents,
+      usd_manual_at: hotel!.usd_manual_at,
+    };
+    const { data: rate } = await admin
+      .from("rates")
+      .select("id, name, night_cents, reference_usd_cents")
+      .eq("hotel_id", hotelId)
+      .is("archived_at", null)
+      .order("name")
+      .limit(1)
+      .single();
+    rateId = rate!.id;
+    originalReference = rate!.reference_usd_cents;
+
+    await login(page, DEMO.owner.email, DEMO.owner.password);
+    await page.goto(`/dashboard/${hotelId}/rates`);
+    const section = page.getByRole("region", { name: "Aviso por dólar" });
+    await expect(section).toBeVisible();
+
+    // Cotización a mano: $1000 por dólar (más nueva que la de la fuente).
+    await section.getByLabel(/Cotización a mano/).fill("1000");
+    await section.getByRole("button", { name: "Cargar cotización" }).click();
+    await expect(page.getByText("Cotización a mano guardada")).toBeVisible();
+    await expect(page.getByTestId("usd-quote")).toContainText("cargado a mano");
+
+    // Referencia: el doble del precio actual en dólares → desactualizada (−50 %).
+    const referenceUsd = (rate!.night_cents / 100 / 1000) * 2;
+    const row = page.getByRole("listitem", { name: `Dólar ${rate!.name}` });
+    await row.getByLabel(`Referencia en dólares de ${rate!.name}`).fill(String(referenceUsd));
+    await row.getByRole("button", { name: "Guardar" }).click();
+    await expect(page.getByText("Los precios no cambiaron")).toBeVisible();
+    await expect(page.getByRole("listitem", { name: `Dólar ${rate!.name}` })).toContainText("Desactualizada: -50 %");
+
+    // El precio sigue igual.
+    const { data: after } = await admin.from("rates").select("night_cents").eq("id", rateId).single();
+    expect(after!.night_cents).toBe(rate!.night_cents);
+  });
+});

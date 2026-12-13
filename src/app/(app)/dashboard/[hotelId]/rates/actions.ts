@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import { requirePermission } from "@/lib/auth/session";
 import { asMixedStayRule } from "@/lib/stay-price";
+import { asUsdKind } from "@/lib/usd-alert";
 import { createClient } from "@/lib/supabase/server";
 
 /** Tarifas (D-199, E.129): todo pasa por funciones de la base, auditadas. */
@@ -162,4 +163,45 @@ export async function setWeekendSettings(formData: FormData) {
   });
   if (error) fail(hotelId, error.message);
   ok(hotelId, "Fin de semana guardado. Las reservas ya hechas conservan su precio.");
+}
+
+/** Aviso por dólar (D-199, E.132): nada de esto cambia precios. */
+export async function setRateReferenceUsd(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "rates", "edit");
+  const cents = parseOptionalCents(formData.get("referenceUsd"));
+  if (cents === undefined || cents === 0) fail(hotelId, "El precio en dólares no es válido.");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_rate_reference_usd", {
+    p_rate_id: String(formData.get("rateId") ?? ""),
+    p_usd_cents: cents,
+  });
+  if (error) fail(hotelId, error.message);
+  ok(hotelId, "Precio de referencia en dólares guardado. Los precios no cambiaron.");
+}
+
+export async function setUsdAlertSettings(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "rates", "edit");
+  const margin = Number(formData.get("marginPercent"));
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_usd_alert_settings", {
+    p_hotel_id: hotelId,
+    p_kind: asUsdKind(formData.get("usdKind")),
+    p_margin_percent: Number.isInteger(margin) ? margin : 0,
+  });
+  if (error) fail(hotelId, error.message);
+  ok(hotelId, "Configuración del aviso por dólar guardada");
+}
+
+export async function setManualUsdQuote(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "rates", "edit");
+  const clear = formData.get("clear") === "1";
+  const cents = clear ? null : parseOptionalCents(formData.get("manualPesos"));
+  if (!clear && !cents) fail(hotelId, "Indicá la cotización en pesos por dólar.");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_manual_usd_quote", { p_hotel_id: hotelId, p_cents: cents });
+  if (error) fail(hotelId, error.message);
+  ok(hotelId, clear ? "Cotización a mano quitada: se usa la de la fuente" : "Cotización a mano guardada");
 }
