@@ -6051,3 +6051,14 @@ Las 11 pruebas tocadas pasan, sin restos después.
 - el demo tiene el PIN desactivado, y el asistente respeta lo cargado (el «sugerido sí» es solo sin valor previo).
 
 La prueba ahora completa el email y simula un hotel sin PIN configurado. Se comprobó que el demo quedó restaurado. Corrida completa: **51 OK / 1 omitida**.
+
+## 2026-12-12 — Publicación del paso 3 (8.137)
+
+**Decisión del responsable:** «Sí, publicá».
+
+- **Publicado** `master` (`3b8152c`) con `npm run deploy:cloudflare`: versión `e4843899-c34f-4819-ba34-9cb41ec046e3`. Incluye los pasos 3a y 3b (D-191). Las migraciones 0106 y 0107 ya estaban aplicadas.
+- **Comprobado en producción sin sesión ni datos nuevos:**
+  - `/`, `/h/demo-giraldilla`, `/login` y `/api/health` responden 200;
+  - `/account/cambiar-contrasena` redirige al login;
+  - `/admin/hoteles` da 404 sin sesión, como antes.
+- **No verificado de punta a punta en producción:** el alta de un hotel real, con la contraseña temporal y el asistente. Se ve con el primer hotel que cree el responsable.
