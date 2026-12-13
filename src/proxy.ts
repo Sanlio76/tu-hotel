@@ -1,6 +1,12 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+import {
+  allowedWhilePasswordChangePending,
+  CHANGE_PASSWORD_PATH,
+  mustChangePassword,
+} from "@/lib/auth/temp-password";
+
 /**
  * Refresca la sesión de Supabase en cada request.
  * Si el entorno no está configurado, deja pasar: las páginas muestran el aviso
@@ -32,7 +38,27 @@ export default async function proxy(request: NextRequest) {
   });
 
   // No usar getSession() acá: getUser() valida el token contra el servidor.
-  await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  // Contraseña temporal (D-191): hasta cambiarla, solo se puede ir al cambio.
+  const pathname = request.nextUrl.pathname;
+  if (mustChangePassword(user) && !allowedWhilePasswordChangePending(pathname)) {
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json(
+        { error: "Tenés que cambiar la contraseña temporal antes de seguir." },
+        { status: 403 },
+      );
+    }
+    const target = request.nextUrl.clone();
+    target.pathname = CHANGE_PASSWORD_PATH;
+    target.search = "";
+    const redirect = NextResponse.redirect(target);
+    // Conserva las cookies de sesión que el refresco haya renovado.
+    response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+    return redirect;
+  }
 
   return response;
 }
