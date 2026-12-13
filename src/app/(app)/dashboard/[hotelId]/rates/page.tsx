@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { requirePermission } from "@/lib/auth/session";
 import { formatMoney } from "@/lib/format";
 import { can } from "@/lib/permissions";
@@ -109,6 +111,11 @@ export default async function RatesPage({
       <PageHeader
         title="Tarifas"
         description="Precios por noche del hotel. Cada habitación usa su tarifa, o la de su categoría; un precio propio en Habitaciones es una excepción. Cambiar una tarifa no toca las reservas ya hechas."
+        actions={
+          <Link href={`/dashboard/${hotelId}/rates/promos`} className="text-sm font-medium text-brand-800 underline">
+            Promos y estadía mínima →
+          </Link>
+        }
       />
 
       {error && <Alert tone="error">{error}</Alert>}

@@ -234,3 +234,35 @@ export async function getAvailability(
 export function pesos(cents: number): string {
   return formatMoney(cents);
 }
+
+export type StayQuote = {
+  adults: number;
+  total_cents: number;
+  normal_cents: number;
+  promo_name: string | null;
+};
+
+/**
+ * Estimación de la estadía con promo (E.131, `public_category_quotes`): por
+ * categoría, la habitación más barata, para 0 (sin persona extra) a N personas.
+ */
+export async function getPublicCategoryQuotes(
+  hotelId: string,
+  checkIn: string,
+  checkOut: string,
+  maxAdults: number,
+): Promise<Map<string, StayQuote[]>> {
+  const supabase = createAnonClient();
+  const { data } = await supabase.rpc("public_category_quotes", {
+    p_hotel_id: hotelId,
+    p_check_in: checkIn,
+    p_check_out: checkOut,
+    p_max_adults: maxAdults,
+  });
+  const out = new Map<string, StayQuote[]>();
+  for (const row of (data ?? []) as Array<StayQuote & { category_id: string }>) {
+    const { category_id, ...quote } = row;
+    out.set(category_id, [...(out.get(category_id) ?? []), quote]);
+  }
+  return out;
+}

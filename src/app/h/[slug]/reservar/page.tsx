@@ -9,6 +9,8 @@ import { categoryPhotoUrl } from "@/lib/room-category";
 import {
   getAvailability,
   getPublicCategories,
+  getPublicCategoryQuotes,
+  type StayQuote,
   getPublicHotel,
   pesos,
 } from "@/lib/website";
@@ -55,6 +57,16 @@ export default async function ReservarPage({
 
   const hasDates = Boolean(checkin && checkout);
   const nights = hasDates ? nightsBetween(checkin!, checkout!) : 0;
+  // Precio con promo calculado en la base (E.131); si falla, la estimación local.
+  const quotes =
+    nights > 0 && nights <= 60
+      ? await getPublicCategoryQuotes(
+          hotel.id,
+          checkin!,
+          checkout!,
+          Math.max(1, ...categories.map((c) => c.max_occupancy || 1)),
+        )
+      : new Map<string, StayQuote[]>();
   const availability = hasDates
     ? await getAvailability(hotel.id, checkin!, checkout!)
     : [];
@@ -210,7 +222,7 @@ export default async function ReservarPage({
               const av = byCategory.get(cat.id);
               const free = av?.available_rooms ?? 0;
               // Estimación «desde», noche por noche con fin de semana (E.130).
-              const total = stayPrice(
+              const localTotal = stayPrice(
                 {
                   weekdayNight: cat.from_price_cents,
                   weekdayExtra: cat.extra_guest_cents,
@@ -222,6 +234,8 @@ export default async function ReservarPage({
                 null,
                 cat.weekend,
               ).total;
+              const listQuote = quotes.get(cat.id)?.find((q) => q.adults === 0);
+              const total = listQuote?.total_cents ?? localTotal;
               return (
                 <div
                   key={cat.id}
@@ -256,6 +270,15 @@ export default async function ReservarPage({
                         <span className="font-semibold">
                           {t.desde} {pesos(total)}
                         </span>
+                        {listQuote?.promo_name && listQuote.normal_cents > total && (
+                          <>
+                            {" "}
+                            <span className="text-stone-400 line-through">{pesos(listQuote.normal_cents)}</span>{" "}
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
+                              {listQuote.promo_name}
+                            </span>
+                          </>
+                        )}
                       </p>
                     )}
                     {free > 0 ? (
@@ -301,6 +324,7 @@ export default async function ReservarPage({
               weekend: selectedCategory.weekend,
               max_occupancy: selectedCategory.max_occupancy,
             }}
+            quotes={quotes.get(selectedCategory.id) ?? []}
             t={t as unknown as Record<string, string>}
             depositPercent={
               typeof hotel.settings.deposit_percent === "number"
