@@ -17,6 +17,7 @@ let booking1Id: string;
 
 const ADMIN = "c1111111-1111-4111-8111-111111111111";
 const CAFE = "c2222222-2222-4222-8222-222222222222";
+const RECEP = "c3333333-3333-4333-8333-333333333333";
 
 async function createUser(id: string, email: string) {
   await client.query(
@@ -54,10 +55,12 @@ beforeAll(async () => {
   client = await superuserClient();
   await createUser(ADMIN, "move-admin@demo.local");
   await createUser(CAFE, "move-cafe@demo.local");
+  await createUser(RECEP, "move-recep@demo.local");
 
   hotelId = await createHotel(client, "move-hotel", "Hotel Mover");
   await addMember(client, hotelId, ADMIN, "hotel_admin");
   await addMember(client, hotelId, CAFE, "cafeteria");
+  await addMember(client, hotelId, RECEP, "reception");
 
   const categoryId = (
     await client.query<{ id: string }>(
@@ -135,9 +138,9 @@ afterAll(async () => {
   await client.query("delete from public.memberships where hotel_id = $1", [hotelId]);
   await client.query("delete from public.roles where hotel_id = $1", [hotelId]);
   await client.query("delete from public.profiles where id = any($1::uuid[])", [
-    [ADMIN, CAFE],
+    [ADMIN, CAFE, RECEP],
   ]);
-  await client.query("delete from auth.users where id = any($1::uuid[])", [[ADMIN, CAFE]]);
+  await client.query("delete from auth.users where id = any($1::uuid[])", [[ADMIN, CAFE, RECEP]]);
   await client.end();
 });
 
@@ -177,7 +180,12 @@ describe("move_booking_room (0101)", () => {
     expect(audit[0].detail.after).toBeTruthy();
   });
 
-  it("sin permiso bookings.update no se puede mover", async () => {
+  it("Recepción (bookings.edit) puede mover (0116)", async () => {
+    const result = await move(RECEP, line1Id, roomBId, "2099-01-20", "2099-01-22", true);
+    expect(result.new_total_cents).toBe(30000);
+  });
+
+  it("sin permiso de modificar reservas no se puede mover", async () => {
     const code = await expectSqlError(() =>
       move(CAFE, line1Id, roomAId, "2099-02-01", "2099-02-02", true),
     );

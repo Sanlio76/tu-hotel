@@ -38,7 +38,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Reserva no encontrada." }, { status: 404 });
   }
 
-  await requirePermission(hotelId, "bookings", "update", { screen: "calendar" });
+  // Modificar reservas es `bookings.edit` (0116; antes pedía un `update` inexistente).
+  await requirePermission(hotelId, "bookings", "edit", { screen: "calendar" });
 
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("move_booking_room", {
@@ -49,7 +50,12 @@ export async function POST(request: NextRequest) {
     p_accept_price_change: body?.acceptPriceChange ?? false,
   });
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    // Choque con otra persona (D-200): la base lo frena; se explica y el calendario se actualiza.
+    const message =
+      error.code === "23P01"
+        ? `${error.message}. Puede que otra persona la haya ocupado recién: actualizamos el calendario.`
+        : error.message;
+    return NextResponse.json({ error: message }, { status: error.code === "23P01" ? 409 : 400 });
   }
 
   const row = Array.isArray(data) ? data[0] : data;

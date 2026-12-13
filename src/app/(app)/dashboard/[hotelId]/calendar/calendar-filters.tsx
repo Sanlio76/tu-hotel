@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
  * 300 ms; categoría y «solo disponibles» al instante. Estado en la URL.
  */
 export function CalendarFilters({
-  hotelId,
+  basePath,
   start,
   days,
   categories,
@@ -16,7 +16,8 @@ export function CalendarFilters({
   initialRoomq,
   initialAvailable,
 }: {
-  hotelId: string;
+  /** Ruta del calendario (panel o pantalla completa). */
+  basePath: string;
   start: string;
   days: number | "month";
   categories: Array<{ id: string; name: string }>;
@@ -42,7 +43,7 @@ export function CalendarFilters({
     if (cat) params.set("category", cat);
     if (q) params.set("roomq", q);
     if (av) params.set("available", "1");
-    return `/dashboard/${hotelId}/calendar?${params.toString()}`;
+    return `${basePath}?${params.toString()}`;
   }
 
   // Texto: debounce 300 ms (se saltea el montaje).

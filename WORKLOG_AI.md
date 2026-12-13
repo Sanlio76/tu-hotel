@@ -6323,3 +6323,21 @@ Rama `paso5-pase-paga-en-hotel`.
 **Verificación:** typecheck OK, lint OK, 350 unitarias + 300 de base OK, build OK. E2E de lo tocado (contraseña propia, temporal, admin, equipo, portal de Agenda): **8 OK**; los usuarios de prueba se borran al terminar.
 
 **Pendientes:** publicar (suite completa antes). «Olvidé mi contraseña» sigue esperando a E.62.
+
+## 2026-12-13 — E.128: Calendario a pantalla completa en pestaña nueva (8.153)
+
+**Decisión del responsable:** D-200 (H27); «Seguir con E.128».
+
+**Cambios:**
+- El Calendario pasa a una vista compartida (`calendar/calendar-view.tsx`); el panel y la pestaña nueva usan los mismos datos, permiso (`rooms.view`) y aislamiento por hotel.
+- **Pestaña nueva** `/dashboard/{hotel}/calendar/completo` en el grupo `(pos)`: sin menú ni encabezado del panel, más densa (30 días por defecto), saltos −14 / −7 / −1 / Hoy / +1 / +7 / +14, «Ir a fecha», 7/14/30 días, filtros y «Volver al panel». Se llega con «Abrir en pestaña nueva» desde el Calendario.
+- **Refresco automático** (`auto-refresh.tsx`): cada minuto y solo con la pestaña visible pide de nuevo los datos al servidor sin recargar. Espera si hay un campo en uso, un menú abierto, el panel de una reserva, una confirmación, un movimiento en curso o un arrastre (marcas `calBusy*` en `booking-drag.tsx` y `free-cell.tsx`).
+- **Crear y mover reservas** igual que en el panel; desde la pestaña nueva, la reserva nueva se abre en otra pestaña.
+- **Choque entre dos personas:** la base sigue frenando la superposición; la API responde 409 con «Puede que otra persona la haya ocupado recién: actualizamos el calendario», y el calendario se actualiza.
+- **Hallazgo corregido (mig. 0116):** mover reservas pedía el permiso `bookings.update`, que no existe en el catálogo. Solo podían el administrador del hotel (`bookings.manage`) y el admin global; Recepción no. La 0116 recrea `move_booking_room` igual que la 0101 pidiendo `bookings.edit`, y la API y la página piden lo mismo. Compatible con el código publicado.
+
+**Pruebas:** `e2e/calendar-full.spec.ts`, nueva: botón de pestaña nueva, sin menú, 30/7 días, saltos, ir a fecha y refresco con reloj simulado (no se dispara con un campo en uso y sí al soltarlo, sin recargar). `tests/db/move_booking.test.ts`: Recepción puede mover.
+
+**Verificación:** typecheck OK, lint OK, 350 unitarias + 301 de base OK, build OK. E2E del calendario (completo, general, mover, disponibilidad de reserva nueva, panel): 9 OK, 1 salteada (necesita la credencial opcional de Recepción).
+
+**Pendientes:** aplicar la 0116 en la base compartida (pedir OK) y publicar (suite completa antes).
