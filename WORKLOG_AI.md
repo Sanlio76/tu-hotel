@@ -6473,3 +6473,13 @@ Rama `paso5-pase-paga-en-hotel`.
 - `reception.spec.ts` intermitente (esperar más o refrescar antes de verificar que la nota desaparece).
 - Bloqueo «Jose» en la habitación 101 del hotel demo.
 - Limpieza de reservas QA viejas (mostrar la lista antes, D-192).
+
+## 2026-12-13 — Prueba intermitente de Recepción (8.159)
+
+**Pedido del responsable:** «Sí, arreglala» (falla intermitente vista en la suite completa, 8.158).
+
+**Causa:** `e2e/reception.spec.ts` hacía clic en el primer botón «Resolver» de las novedades importantes de Recepción. Si había otra novedad importante en el hotel demo, resolvía esa y la nota de la prueba seguía visible.
+
+**Cambio:** el clic se hace en el botón de la fila que contiene la nota de la prueba. Solo cambia la prueba; el código de la aplicación no.
+
+**Verificación:** `reception.spec.ts` repetida 3 veces: 3 OK. Lint OK.
