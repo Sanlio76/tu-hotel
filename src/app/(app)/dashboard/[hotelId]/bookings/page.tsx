@@ -20,6 +20,7 @@ import {
   checkOutBooking,
   confirmBooking,
   markNoShow,
+  undoNoShow,
   requestReview,
 } from "./actions";
 
@@ -263,7 +264,7 @@ export default async function BookingsPage({
           }
         />
       ) : (
-        <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
+        <ul className="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white">
           {bookings.map((booking) => (
             <li key={booking.id} id={`booking-${booking.code}`} className="scroll-mt-24 px-5 py-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -381,17 +382,66 @@ export default async function BookingsPage({
                         Check-in
                       </button>
                     </form>
-                    <form action={markNoShow}>
+                    <details className="relative">
+                      <summary className="cursor-pointer list-none rounded-lg border border-stone-300 px-3 py-1 text-xs font-medium transition-colors hover:bg-stone-100">
+                        No show
+                      </summary>
+                      <form
+                        action={markNoShow}
+                        className="absolute right-0 z-10 mt-1 w-64 space-y-2 rounded-xl border border-stone-200 bg-white p-3 shadow-lg"
+                      >
+                        <input type="hidden" name="hotelId" value={hotelId} />
+                        <input type="hidden" name="bookingId" value={booking.id} />
+                        <p className="text-xs text-stone-600">
+                          Libera la habitación. Se puede deshacer mientras no se vuelva a vender.
+                        </p>
+                        <input
+                          name="reason"
+                          required
+                          minLength={3}
+                          maxLength={300}
+                          aria-label="Motivo del no-show"
+                          placeholder="Motivo (ej. no llegó ni avisó)"
+                          className="w-full rounded-lg border border-stone-300 px-2 py-1.5 text-xs outline-none focus:border-stone-900"
+                        />
+                        <button
+                          type="submit"
+                          className="rounded-lg bg-red-700 px-3 py-1 text-xs font-medium text-white hover:bg-red-600"
+                        >
+                          Confirmar no-show
+                        </button>
+                      </form>
+                    </details>
+                  </>
+                )}
+                {canOperate && booking.status === "no_show" && (
+                  <details className="relative">
+                    <summary className="cursor-pointer list-none rounded-lg border border-stone-300 px-3 py-1 text-xs font-medium transition-colors hover:bg-stone-100">
+                      Deshacer no-show
+                    </summary>
+                    <form
+                      action={undoNoShow}
+                      className="absolute right-0 z-10 mt-1 w-64 space-y-2 rounded-xl border border-stone-200 bg-white p-3 shadow-lg"
+                    >
                       <input type="hidden" name="hotelId" value={hotelId} />
                       <input type="hidden" name="bookingId" value={booking.id} />
+                      <input
+                        name="reason"
+                        required
+                        minLength={3}
+                        maxLength={300}
+                        aria-label="Motivo para deshacer el no-show"
+                        placeholder="Motivo (ej. llegó tarde)"
+                        className="w-full rounded-lg border border-stone-300 px-2 py-1.5 text-xs outline-none focus:border-stone-900"
+                      />
                       <button
                         type="submit"
-                        className="rounded-lg border border-stone-300 px-3 py-1 text-xs font-medium transition-colors hover:bg-stone-100"
+                        className="rounded-lg bg-brand-800 px-3 py-1 text-xs font-medium text-white hover:bg-brand-700"
                       >
-                        No show
+                        Volver a confirmada
                       </button>
                     </form>
-                  </>
+                  </details>
                 )}
                 {canOperate &&
                   booking.status === "checked_out" &&

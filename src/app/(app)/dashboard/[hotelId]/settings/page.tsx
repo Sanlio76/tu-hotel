@@ -19,6 +19,7 @@ import {
   saveHotelLegalData,
   saveHotelPayAtHotel,
   saveChargeVoidThreshold,
+  saveReceptionRules,
   saveHotelPosConfig,
   saveHotelRules,
   savePaymentAccount,
@@ -55,6 +56,8 @@ type HotelSettings = {
   deposit_min_cents?: number | null;
   pay_at_hotel_allowed?: boolean | null;
   charge_void_authorize_cents?: number | null;
+  checkout_marks_dirty?: boolean | null;
+  post_checkout_charge_days?: number | null;
   ticket_width_mm?: number | null;
   legal_name?: string | null;
   legal_cuit?: string | null;
@@ -700,6 +703,45 @@ export default async function SettingsPage({
               className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
             >
               Guardar pago en el hotel
+            </button>
+          )}
+        </form>
+
+        <form action={saveReceptionRules} className="mt-6 space-y-3 border-t border-stone-100 pt-4">
+          <input type="hidden" name="hotelId" value={hotelId} />
+          <h3 className="text-sm font-medium text-stone-900">Check-out y cargos posteriores</h3>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              name="checkoutMarksDirty"
+              defaultChecked={settings.checkout_marks_dirty !== false}
+              disabled={!canManage}
+            />
+            <span>Al hacer el check-out, la habitación queda «Por limpiar».</span>
+          </label>
+          <label className="block text-sm">
+            Días después del check-out para cargar un daño a la cuenta finalizada
+            <input
+              name="postCheckoutDays"
+              type="number"
+              min="0"
+              max="60"
+              step="1"
+              defaultValue={settings.post_checkout_charge_days ?? 7}
+              disabled={!canManage}
+              className="mt-1 block w-24 rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+            />
+          </label>
+          <p className="text-xs text-stone-500">
+            El cargo posterior lo hace un encargado (permiso «Autorizar anulaciones de cargos»), con motivo y la
+            incidencia de la habitación.
+          </p>
+          {canManage && (
+            <button
+              type="submit"
+              className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+            >
+              Guardar reglas de check-out
             </button>
           )}
         </form>

@@ -11,6 +11,7 @@ import { pesos } from "@/lib/reports";
 import { PrintButton } from "@/components/ui/print-button";
 
 import { CopyCheckinLink } from "../../../reception/copy-checkin-link";
+import { addPostCheckoutCharge } from "./account-actions";
 import { emailPass, setPayAtHotel, whatsappPass } from "./pass-actions";
 
 type PassStatus = {
@@ -70,7 +71,7 @@ export default async function BookingAccountPage({
   const { data: booking } = await supabase
     .from("bookings")
     .select(
-      "id, code, check_in, check_out, status, total_cents, invoice_number, checkin_token, pay_at_hotel, pay_at_hotel_reason, guests(full_name, email, phone), booking_rooms(rooms(code)), payments(amount_cents, created_at, method), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at, created_at)",
+      "id, code, check_in, check_out, status, total_cents, invoice_number, checkin_token, pay_at_hotel, pay_at_hotel_reason, guests(full_name, email, phone), booking_rooms(room_id, rooms(code)), payments(amount_cents, created_at, method), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at, created_at, post_checkout, maintenance_ticket_id, charge_reason)",
     )
     .eq("id", bookingId)
     .eq("hotel_id", hotelId)
@@ -98,12 +99,15 @@ export default async function BookingAccountPage({
       pos_sale_id: string | null;
       voided_at: string | null;
       created_at: string;
+      post_checkout: boolean;
+      maintenance_ticket_id: string | null;
+      charge_reason: string | null;
     }>;
     guests:
       | { full_name: string; email: string | null; phone: string | null }
       | { full_name: string; email: string | null; phone: string | null }[]
       | null;
-    booking_rooms: Array<{ rooms: { code: string } | null }>;
+    booking_rooms: Array<{ room_id: string; rooms: { code: string } | null }>;
   };
   const row = booking as unknown as Row;
   const guest = Array.isArray(row.guests) ? row.guests[0] : row.guests;
@@ -121,6 +125,31 @@ export default async function BookingAccountPage({
   const pass = passData as PassStatus | null;
   const canAuthorize = can(hotel.permissions, "bookings", "authorize");
   const open = ["pending", "confirmed", "checked_in"].includes(row.status);
+
+  // Cargo posterior al check-out (D-190): encargado, con incidencia de una habitación de la reserva.
+  const canPostCheckout = row.status === "checked_out" && can(hotel.permissions, "charges", "authorize");
+  const roomIds = [...new Set(row.booking_rooms.map((l) => l.room_id))];
+  const { data: ticketRows } = canPostCheckout && roomIds.length
+    ? await supabase
+        .from("maintenance_tickets")
+        .select("id, description, status, created_at, rooms(code)")
+        .eq("hotel_id", hotelId)
+        .in("room_id", roomIds)
+        .order("created_at", { ascending: false })
+        .limit(20)
+    : { data: [] };
+  const tickets = (ticketRows ?? []) as unknown as Array<{
+    id: string;
+    description: string;
+    status: string;
+    created_at: string;
+    rooms: { code: string } | null;
+  }>;
+  const { data: settingsRow } = canPostCheckout
+    ? await supabase.from("hotels").select("settings").eq("id", hotelId).maybeSingle()
+    : { data: null };
+  const postCheckoutDays =
+    Number((settingsRow?.settings as { post_checkout_charge_days?: number } | null)?.post_checkout_charge_days ?? 7);
 
   return (
     <div className="space-y-6">
@@ -234,6 +263,87 @@ export default async function BookingAccountPage({
         </section>
       )}
 
+      {canPostCheckout && (
+        <section
+          data-testid="post-checkout-charge"
+          className="mx-auto max-w-2xl space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-5 print:hidden"
+        >
+          <h2 className="text-base font-semibold">Cargo posterior al check-out</h2>
+          <p className="text-xs text-stone-600">
+            Para un daño descubierto después de la salida, hasta {postCheckoutDays}{" "}
+            {postCheckoutDays === 1 ? "día" : "días"} después del check-out. Necesita la incidencia de la
+            habitación y un motivo; se avisa al huésped si tiene email.
+          </p>
+          {tickets.length === 0 ? (
+            <p className="text-sm text-stone-700">
+              No hay incidencias de las habitaciones de esta reserva. Cargala primero en Mantenimiento.
+            </p>
+          ) : (
+            <form action={addPostCheckoutCharge} className="grid gap-2 sm:grid-cols-2">
+              <input type="hidden" name="hotelId" value={hotelId} />
+              <input type="hidden" name="bookingId" value={row.id} />
+              <label className="text-xs text-stone-600 sm:col-span-2">
+                Incidencia
+                <select
+                  name="ticketId"
+                  required
+                  defaultValue=""
+                  className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm"
+                >
+                  <option value="" disabled>
+                    Elegí…
+                  </option>
+                  {tickets.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      Hab. {t.rooms?.code ?? "?"} · {formatDateEsAr(t.created_at.slice(0, 10))} ·{" "}
+                      {t.description.slice(0, 60)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-xs text-stone-600">
+                Concepto
+                <input
+                  name="description"
+                  required
+                  maxLength={200}
+                  placeholder="Ej. lámpara rota"
+                  className="mt-1 block w-full rounded-lg border border-stone-300 px-2 py-1.5 text-sm"
+                />
+              </label>
+              <label className="text-xs text-stone-600">
+                Importe ($)
+                <input
+                  name="amountPesos"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  required
+                  className="mt-1 block w-full rounded-lg border border-stone-300 px-2 py-1.5 text-sm"
+                />
+              </label>
+              <label className="text-xs text-stone-600 sm:col-span-2">
+                Motivo
+                <input
+                  name="reason"
+                  required
+                  minLength={3}
+                  maxLength={300}
+                  placeholder="Ej. Limpieza la encontró rota al entrar"
+                  className="mt-1 block w-full rounded-lg border border-stone-300 px-2 py-1.5 text-sm"
+                />
+              </label>
+              <button
+                type="submit"
+                className="justify-self-start rounded-lg bg-brand-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700"
+              >
+                Cargar a la cuenta finalizada
+              </button>
+            </form>
+          )}
+        </section>
+      )}
+
       <div className="mx-auto max-w-2xl rounded-2xl border border-stone-200 bg-white p-6 print:border-0 print:shadow-none">
         <h1 className="text-center text-lg font-semibold">
           {hotel.hotelName}
@@ -259,7 +369,11 @@ export default async function BookingAccountPage({
             <li key={c.id} className="flex justify-between gap-3">
               <span className={c.voided_at ? "text-stone-400 line-through" : ""}>
                 {formatDateEsAr(c.created_at.slice(0, 10))} · {c.description}
+                {c.post_checkout ? " (posterior al check-out)" : ""}
                 {c.voided_at ? " (anulado)" : ""}
+                {c.charge_reason && (
+                  <span className="block text-xs text-stone-500">Motivo: {c.charge_reason}</span>
+                )}
                 {c.pos_sale_id && (
                   <Link
                     href={`/dashboard/${hotelId}/comercio/ticket/${c.pos_sale_id}`}

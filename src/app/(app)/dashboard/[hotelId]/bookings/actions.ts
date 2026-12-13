@@ -334,11 +334,35 @@ export async function requestReview(formData: FormData) {
   redirect(`https://wa.me/${phoneDigits}?text=${encodeURIComponent(message)}`);
 }
 
+/** No-show con confirmación y motivo (D-190); se puede deshacer si la habitación sigue libre. */
 export async function markNoShow(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");
-  await transition(
-    hotelId, "mark_no_show", "reception", "operate", formData, "No-show registrado",
+  await transitionWithReason(
+    hotelId, "mark_no_show_with_reason", formData, "No-show registrado. Se puede deshacer mientras la habitación siga libre.",
   );
+}
+
+export async function undoNoShow(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await transitionWithReason(hotelId, "undo_no_show", formData, "No-show deshecho: la reserva vuelve a estar confirmada");
+}
+
+async function transitionWithReason(
+  hotelId: string,
+  fnName: string,
+  formData: FormData,
+  successMessage: string,
+) {
+  await requirePermission(hotelId, "reception", "operate");
+  const bookingId = String(formData.get("bookingId") ?? "");
+  const reason = String(formData.get("reason") ?? "").trim();
+  if (!bookingId) failList(hotelId, "Reserva inválida.");
+  if (reason.length < 3) failList(hotelId, "Indicá el motivo.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc(fnName, { p_booking_id: bookingId, p_reason: reason });
+  if (error) failList(hotelId, error.message);
+  ok(hotelId, successMessage);
 }
 
 export type RoomAvailabilityEntry = { roomId: string; kind: "booked" | "blocked"; label: string };

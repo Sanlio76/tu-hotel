@@ -6235,3 +6235,18 @@ Rama `paso5-pase-paga-en-hotel`.
 - **Suite E2E completa sobre `master` (`c6e47ab`), según D-194:** 55 OK / 1 omitida.
 - **Publicado** con `npm run deploy:cloudflare`: versión `f5d340bf-c210-4422-8777-4f5e1d41a167`. Incluye los cargos a la habitación, primera etapa (D-195). 0111 y 0112 ya estaban aplicadas; con esta publicación vuelven a funcionar en producción los cargos a la habitación y la reemisión del PIN.
 - **Comprobado en producción sin sesión ni datos nuevos:** `/`, `/h/demo-giraldilla`, `/login` y `/api/health` responden 200; `/dashboard` redirige al login.
+
+## 2026-12-13 — Paso 8: no-show, limpieza y daños (8.146)
+
+**Decisión del responsable:** «Sí, seguí» (paso 8, D-190) y «Sí, aplicala» (0113). Registrada como D-196; supuestos en A-50.
+
+**Cambios:**
+- **Migración `0113_noshow_checkout_damages.sql`** (compatible con el código publicado): `mark_no_show_with_reason` y `undo_no_show` (con motivo; deshacer solo si las habitaciones siguen libres y la estadía no terminó); `check_out_booking` marca la habitación «Por limpiar» según `settings.checkout_marks_dirty`; `booking_charges` suma `post_checkout`, `maintenance_ticket_id` y `charge_reason`; `add_post_checkout_charge` (pide `charges.authorize`, motivo, incidencia de una habitación de la reserva y plazo `settings.post_checkout_charge_days`); `set_hotel_reception_rules`.
+- **Pantallas:** Reservas pide motivo para el no-show y ofrece «Deshacer no-show»; el detalle de cuenta finalizada tiene «Cargo posterior al check-out»; Configuración, «Check-out y cargos posteriores».
+- **Corrección encontrada por la E2E:** la lista de Reservas recortaba los desplegables (`overflow-hidden`); en la última fila el botón «Volver a confirmada» no se podía tocar.
+
+**Pruebas:** `tests/db/noshow_checkout_damages.test.ts` (4), `e2e/noshow-damages.spec.ts` nueva (limpieza en `afterEach`, para que corra aunque el test se corte por tiempo) y `e2e/comercio.spec.ts` restaura la limpieza de la habitación.
+
+**Verificación:** typecheck OK, lint OK, 348 unitarias + 294 de base OK, build OK. **0113 aplicada** en la base compartida. E2E de lo tocado (no-show/daños, Comercio, Recepción): **3 OK**. Sin restos QA del paso en el demo y configuración restaurada (se borraron a mano los de dos corridas cortadas: 4 reservas y 2 huéspedes de prueba).
+
+**Pendientes:** publicar (pide la suite completa antes); después, E.126 (retirar el no-show de un clic). Siguen las reservas QA viejas de pasos anteriores y `move_booking_room` con `bookings.update`.
