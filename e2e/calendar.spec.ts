@@ -78,6 +78,14 @@ test.describe("calendario", () => {
       });
       expect(created.error).toBeNull();
       webBookingId = created.data as string;
+      // La web asigna la primera habitación libre de la categoría: puede no ser
+      // `room` si el demo tiene esas fechas ocupadas o bloqueadas.
+      const { data: webLine } = await admin
+        .from("booking_rooms")
+        .select("room_id")
+        .eq("booking_id", webBookingId)
+        .single();
+      const webRoomId = webLine!.room_id as string;
 
       const { enrolledMfa } = await login(
         page,
@@ -124,7 +132,7 @@ test.describe("calendario", () => {
 
       // Vista por habitación: cada reserva en la lista de su mes.
       await page.goto(
-        `/dashboard/${hotel!.id}/calendar?view=room&room=${room!.id}&month=${webIn.slice(0, 7)}`,
+        `/dashboard/${hotel!.id}/calendar?view=room&room=${webRoomId}&month=${webIn.slice(0, 7)}`,
       );
       await expect(
         page.getByText(webName).filter({ visible: true }).first(),
