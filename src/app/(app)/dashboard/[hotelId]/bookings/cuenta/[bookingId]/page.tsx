@@ -4,11 +4,45 @@ import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth/session";
 import { accountSummary } from "@/lib/booking-account";
 import { formatDateEsAr, formatStayRange } from "@/lib/date-format";
+import { can } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
+import { Alert } from "@/components/ui/alert";
 import { pesos } from "@/lib/reports";
 import { PrintButton } from "@/components/ui/print-button";
 
 import { CopyCheckinLink } from "../../../reception/copy-checkin-link";
+import { emailPass, setPayAtHotel, whatsappPass } from "./pass-actions";
+
+type PassStatus = {
+  ready: boolean;
+  reason: "pending_confirmation" | "payment_missing" | "closed" | "finished" | null;
+  paid_cents: number;
+  deposit_cents: number | null;
+  pay_at_hotel: boolean;
+  hotel_pay_at_hotel: boolean;
+};
+
+function passText(pass: PassStatus): string {
+  if (pass.ready) {
+    if (pass.pay_at_hotel) return "Habilitado: la reserva está marcada «paga en el hotel».";
+    if (pass.hotel_pay_at_hotel && pass.paid_cents === 0) return "Habilitado: el hotel permite pagar al llegar.";
+    return "Habilitado: confirmada y con la seña acreditada.";
+  }
+  switch (pass.reason) {
+    case "pending_confirmation":
+      return "Sin QR: la reserva todavía no está confirmada.";
+    case "payment_missing":
+      return pass.deposit_cents
+        ? `Sin QR: falta acreditar la seña de ${pesos(pass.deposit_cents)} (pagado ${pesos(pass.paid_cents)}).`
+        : "Sin QR: falta registrar un pago (o marcar «paga en el hotel»).";
+    case "closed":
+      return "Sin pase: la reserva está cancelada, vencida o no se presentó.";
+    case "finished":
+      return "La estadía ya terminó.";
+    default:
+      return "Sin pase.";
+  }
+}
 
 const METHOD_LABEL: Record<string, string> = {
   cash: "Efectivo",
@@ -22,10 +56,13 @@ const METHOD_LABEL: Record<string, string> = {
 /** Detalle de cuenta imprimible (comprobante no fiscal) para entregar al huésped. */
 export default async function BookingAccountPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ hotelId: string; bookingId: string }>;
+  searchParams: Promise<{ ok?: string; error?: string }>;
 }) {
   const { hotelId, bookingId } = await params;
+  const { ok, error } = await searchParams;
 
   const hotel = await requirePermission(hotelId, "bookings", "view");
 
@@ -33,7 +70,7 @@ export default async function BookingAccountPage({
   const { data: booking } = await supabase
     .from("bookings")
     .select(
-      "id, code, check_in, check_out, status, total_cents, invoice_number, checkin_token, guests(full_name), booking_rooms(rooms(code)), payments(amount_cents, created_at, method), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at, created_at)",
+      "id, code, check_in, check_out, status, total_cents, invoice_number, checkin_token, pay_at_hotel, pay_at_hotel_reason, guests(full_name, email, phone), booking_rooms(rooms(code)), payments(amount_cents, created_at, method), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at, created_at)",
     )
     .eq("id", bookingId)
     .eq("hotel_id", hotelId)
@@ -50,6 +87,8 @@ export default async function BookingAccountPage({
     total_cents: number;
     invoice_number: string | null;
     checkin_token: string | null;
+    pay_at_hotel: boolean;
+    pay_at_hotel_reason: string | null;
     payments: Array<{ amount_cents: number; created_at: string; method: string }>;
     booking_charges: Array<{
       id: string;
@@ -60,7 +99,10 @@ export default async function BookingAccountPage({
       voided_at: string | null;
       created_at: string;
     }>;
-    guests: { full_name: string } | { full_name: string }[] | null;
+    guests:
+      | { full_name: string; email: string | null; phone: string | null }
+      | { full_name: string; email: string | null; phone: string | null }[]
+      | null;
     booking_rooms: Array<{ rooms: { code: string } | null }>;
   };
   const row = booking as unknown as Row;
@@ -75,6 +117,10 @@ export default async function BookingAccountPage({
   const stayPath = row.checkin_token
     ? `/h/${hotel.hotelSlug}/mi-estadia/${row.checkin_token}`
     : null;
+  const { data: passData } = await supabase.rpc("booking_pass_status", { p_booking_id: row.id });
+  const pass = passData as PassStatus | null;
+  const canAuthorize = can(hotel.permissions, "bookings", "authorize");
+  const open = ["pending", "confirmed", "checked_in"].includes(row.status);
 
   return (
     <div className="space-y-6">
@@ -106,6 +152,87 @@ export default async function BookingAccountPage({
           <PrintButton label="Imprimir detalle de cuenta" />
         </div>
       </div>
+
+      {ok && <Alert tone="ok">{ok}</Alert>}
+      {error && <Alert tone="error">{error}</Alert>}
+
+      {pass && checkinPath && (
+        <section
+          data-testid="pass-panel"
+          className="mx-auto max-w-2xl space-y-3 rounded-2xl border border-stone-200 bg-white p-5 print:hidden"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold">Pase de check-in</h2>
+            <span
+              data-testid="pass-status"
+              className={`rounded-full px-3 py-1 text-xs font-medium ${
+                pass.ready ? "bg-emerald-100 text-emerald-900" : "bg-amber-100 text-amber-900"
+              }`}
+            >
+              {pass.ready ? "QR habilitado" : "QR no habilitado"}
+            </span>
+          </div>
+          <p className="text-sm text-stone-700">{passText(pass)}</p>
+
+          {open && (
+            <div className="flex flex-wrap gap-2">
+              <form action={emailPass}>
+                <input type="hidden" name="hotelId" value={hotelId} />
+                <input type="hidden" name="bookingId" value={row.id} />
+                <button
+                  type="submit"
+                  disabled={!guest?.email}
+                  title={guest?.email ? undefined : "El huésped no tiene email cargado"}
+                  className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium hover:bg-stone-100 disabled:opacity-50"
+                >
+                  Enviar enlace por email
+                </button>
+              </form>
+              <form action={whatsappPass}>
+                <input type="hidden" name="hotelId" value={hotelId} />
+                <input type="hidden" name="bookingId" value={row.id} />
+                <button
+                  type="submit"
+                  disabled={!guest?.phone}
+                  title={guest?.phone ? undefined : "El huésped no tiene teléfono cargado"}
+                  className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium hover:bg-stone-100 disabled:opacity-50"
+                >
+                  Enviar por WhatsApp
+                </button>
+              </form>
+            </div>
+          )}
+
+          {open && canAuthorize && (
+            <form action={setPayAtHotel} className="grid gap-2 rounded-xl border border-stone-200 bg-stone-50 p-3 text-sm sm:grid-cols-[1fr_auto]">
+              <input type="hidden" name="hotelId" value={hotelId} />
+              <input type="hidden" name="bookingId" value={row.id} />
+              <input type="hidden" name="enabled" value={row.pay_at_hotel ? "false" : "true"} />
+              <label className="grid gap-1 sm:col-span-2">
+                <span className="font-medium text-stone-700">
+                  {row.pay_at_hotel
+                    ? `Marcada «paga en el hotel»${row.pay_at_hotel_reason ? ` (${row.pay_at_hotel_reason})` : ""}`
+                    : "Excepción «paga en el hotel»: habilita el QR sin seña"}
+                </span>
+                <input
+                  name="reason"
+                  required
+                  minLength={3}
+                  maxLength={200}
+                  placeholder="Motivo (queda en la auditoría)"
+                  className="rounded-lg border border-stone-300 bg-white px-3 py-2 outline-none focus:border-stone-900"
+                />
+              </label>
+              <button
+                type="submit"
+                className="justify-self-start rounded-lg bg-brand-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700"
+              >
+                {row.pay_at_hotel ? "Quitar «paga en el hotel»" : "Marcar «paga en el hotel»"}
+              </button>
+            </form>
+          )}
+        </section>
+      )}
 
       <div className="mx-auto max-w-2xl rounded-2xl border border-stone-200 bg-white p-6 print:border-0 print:shadow-none">
         <h1 className="text-center text-lg font-semibold">

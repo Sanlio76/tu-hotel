@@ -6101,3 +6101,44 @@ La prueba ahora completa el email y simula un hotel sin PIN configurado. Se comp
 - **Publicado** `master` (`65a2247`) con `npm run deploy:cloudflare`: versión `bde993a7-00c0-406c-bd92-e0aa97399aa1`. Incluye el fuera de servicio en Mantenimiento (D-187). La 0108 ya estaba aplicada.
 - **Comprobado en producción sin sesión ni datos nuevos:** `/`, `/h/demo-giraldilla`, `/login` y `/api/health` responden 200; `/dashboard` redirige al login.
 - **No verificado de punta a punta en producción:** marcar una incidencia fuera de servicio. Está cubierto por la E2E contra la base compartida.
+
+## 2026-12-12 — Paso 5: pase de check-in condicionado y «paga en el hotel» (8.140)
+
+**Decisiones del responsable (D-193):**
+- «Paga en el hotel» se marca de las dos formas: opción del hotel y excepción por reserva.
+- La seña de las reservas manuales espera el módulo de tarifas; mientras tanto, provisorio: alcanza con algún pago.
+- El paso va todo junto.
+
+Rama `paso5-pase-paga-en-hotel`.
+
+**Cambios:**
+
+- **Migración `0109_checkin_pass_pay_at_hotel.sql`:**
+  - `bookings` suma `pay_at_hotel`, con motivo, autor y fecha, legibles por `authenticated`.
+  - `_booking_pass_status` (interna) calcula si el pase está listo:
+    - confirmada o en casa;
+    - y, además, seña guardada acreditada, o algún pago si no hay seña guardada, u opción del hotel, o excepción.
+    - Si no está listo, da el motivo: pendiente, falta pago o cerrada.
+  - Funciones nuevas:
+    - `booking_pass_status`: para el panel, pide `bookings.view` del hotel.
+    - `set_booking_pay_at_hotel`: pide `bookings.authorize` y motivo; se audita.
+    - `set_hotel_pay_at_hotel`: pide `settings.manage`; se audita.
+    - `record_pass_delivery`: audita los envíos por email y WhatsApp.
+  - `web_checkin_info` suma `pass` y la seña.
+- **Pase del huésped:**
+  - el QR solo aparece si la base lo habilita; si no, dice qué falta;
+  - los datos se cargan igual;
+  - «Guardar como PDF» abre la impresión del navegador;
+  - cancelada o vencida: sin QR.
+- **Detalle de cuenta de la reserva:**
+  - panel «Pase de check-in» con el estado;
+  - «Enviar enlace por email»: simulado y lo dice;
+  - «Enviar por WhatsApp»: abre `wa.me`;
+  - marcar o quitar «paga en el hotel», con motivo, solo para encargados.
+- **Configuración y asistente:** opción «Pago en el hotel» en Configuración y en el paso 3 del asistente.
+
+**Pruebas:**
+- **De base (`tests/db/checkin_pass.test.ts`, 8):** estados, seña web, pago provisorio de manuales, canceladas, excepción con permisos y motivo, opción del hotel, pase público por token y aislamiento, y auditoría de envíos.
+- **E2E (`e2e/checkin-pass.spec.ts`):** el recorrido del huésped y del encargado; limpia lo que crea.
+
+**Verificación parcial:** typecheck OK, lint OK, `npm test` 341 unitarias + 281 de base OK. Las E2E necesitan 0109 en la base compartida.

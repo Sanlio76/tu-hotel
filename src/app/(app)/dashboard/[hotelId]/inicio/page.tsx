@@ -30,6 +30,7 @@ type Settings = {
   deposit_percent?: number | null;
   deposit_min_cents?: number | null;
   web_booking_ttl_hours?: number | null;
+  pay_at_hotel_allowed?: boolean | null;
   pos_charge_requires_pin?: boolean | null;
   pos_charge_requires_adult?: boolean | null;
 };
@@ -216,6 +217,17 @@ export default async function OnboardingPage({
                 />
               </Field>
             </div>
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                name="payAtHotel"
+                defaultChecked={settings.pay_at_hotel_allowed === true}
+              />
+              <span>
+                <strong>Paga en el hotel:</strong> las reservas confirmadas pueden pagar al llegar y su QR de
+                check-in se habilita sin seña.
+              </span>
+            </label>
             <button type="submit" className={`justify-self-start ${buttonClass}`}>
               Guardar y seguir
             </button>
