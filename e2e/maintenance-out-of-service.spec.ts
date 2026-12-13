@@ -56,7 +56,7 @@ test("mantenimiento: fuera de servicio bloquea la habitación y se libera al res
     await page.fill('input[name="oosUntil"]', until);
     await page.getByRole("button", { name: "Registrar incidencia" }).click();
 
-    await expect(page.getByRole("alert").filter({ hasText: "fuera de servicio y bloqueada" })).toBeVisible({
+    await expect(page.getByText("Habitación fuera de servicio y bloqueada en el Calendario")).toBeVisible({
       timeout: 30_000,
     });
     const row = page.locator("li", { hasText: description });
@@ -76,7 +76,7 @@ test("mantenimiento: fuera de servicio bloquea la habitación y se libera al res
       timeout: 30_000,
     });
     await page.locator("li", { hasText: description }).getByRole("button", { name: "Resolver" }).click();
-    await expect(page.getByRole("alert").filter({ hasText: "quedó liberada" })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/quedó liberada/)).toBeVisible({ timeout: 30_000 });
 
     const { data: after } = await admin.from("room_blocks").select("id").eq("id", blocks![0].id);
     expect(after).toHaveLength(0);

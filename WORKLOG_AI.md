@@ -6089,3 +6089,7 @@ La prueba ahora completa el email y simula un hotel sin PIN configurado. Se comp
 - **E2E (`e2e/maintenance-out-of-service.spec.ts`):** crea la incidencia desde la pantalla, comprueba el bloqueo, la resuelve y comprueba que se liberó. Limpia la incidencia y el bloqueo.
 
 **Verificación parcial:** typecheck OK, lint OK, `npm test` 341 unitarias + 273 de base OK. Las E2E necesitan 0108 en la base compartida.
+
+**0108 aplicada** en la base compartida («Sí, aplicala»).
+
+**E2E:** la corrida completa dio 51 OK y 1 falla, la prueba nueva. El mensaje verde se mostraba bien, pero el componente `Alert` en tono ok no tiene el rol `alert` que buscaba la prueba. La prueba ahora lo busca por texto y pasa sola. Se comprobó que no quedaron incidencias ni bloqueos de prueba. El resto de la suite no cambió.
