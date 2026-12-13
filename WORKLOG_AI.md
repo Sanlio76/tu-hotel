@@ -6294,3 +6294,15 @@ Rama `paso5-pase-paga-en-hotel`.
 - **Publicado** con `npm run deploy:cloudflare`: versión `8b6ff8bb-ccac-4b9b-a534-48ba3ed45f02`. Incluye el portal del editor de Agenda en formato estudio (D-197). La 0115 ya estaba aplicada.
 - **Comprobado en producción sin sesión ni datos nuevos:** `/`, `/h/demo-giraldilla`, `/login` y `/api/health` responden 200; `/dashboard` redirige al login; `/editor/eventos` da 404 sin sesión de editor (igual que antes).
 - **Plan del 12/12 (E.116–E.125) completo.** Quedan anotados: el bloqueo manual de la 101 en el demo, reservas QA viejas de pasos anteriores y `move_booking_room` con `bookings.update`.
+
+## 2026-12-13 — Plan: H25, H26 y H27 registrados (8.151)
+
+**Pedido del responsable:** registrar en el plan, sin implementar, tres decisiones del 12/12/2026.
+
+- **D-198 / E.127 (H25):** cambio de contraseña propio en `/account/security` y cambio obligatorio tras un reinicio hecho por un administrador. **Hecho comprobado:** el cambio obligatorio ya existe (D-191, `src/lib/auth/temp-password.ts`, `/account/cambiar-contrasena`), pero solo para el dueño al crear un hotel; los reinicios de `team/actions.ts` y `admin/actions.ts` no lo marcan. E.119 ya estaba hecha y publicada, así que H25 queda como tarea propia que reutiliza ese mecanismo.
+- **D-199 / E.129–E.132 (H26):** tarifas, fin de semana, promos y aviso por dólar, en 4 etapas. Antes de E.129 se muestra el diseño; antes de E.132 se comparan dos fuentes de cotización gratuitas y sin clave.
+- **D-200 / E.128 (H27):** Calendario a pantalla completa en pestaña nueva. E.120 ya estaba hecha, así que no hay que esperarla.
+- **Supuestos:** A-52 (contraseñas), A-53 (valores por defecto de tarifas y promos), A-54 (refresco del Calendario).
+- **Orden propuesto (a confirmar por el responsable):** E.127 → E.128 → E.129 → E.130 → E.131 → E.132.
+
+**Verificación:** solo documentación; sin código ni migraciones.
