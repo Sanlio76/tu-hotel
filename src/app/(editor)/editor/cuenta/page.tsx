@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { requireAgendaEditorPage } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { Card } from "@/components/ui/card";
@@ -28,6 +30,12 @@ export default async function EditorAccountPage() {
             <dd>{session.user.email}</dd>
           </div>
         </dl>
+        <Link
+          href="/account/security"
+          className="mt-4 inline-block text-sm font-medium text-accent-700 hover:underline"
+        >
+          Seguridad: cambiar contraseña y verificación en dos pasos →
+        </Link>
       </Card>
       <Card title="Organización">
         {organizer ? (

@@ -46,6 +46,12 @@ export default async function PlatformLayout({
           <span className="hidden max-w-44 truncate text-sm text-white/70 md:inline">
             {session.user.fullName || session.user.email}
           </span>
+          <Link
+            href="/account/security"
+            className="rounded-lg px-2 py-1.5 text-xs font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            Seguridad
+          </Link>
           <form action={signOut}>
             <button
               type="submit"

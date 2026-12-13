@@ -133,10 +133,12 @@ export async function createStaffUser(formData: FormData) {
   const admin = createAdminClient();
   const supabase = await createClient();
 
+  // La contraseña la eligió otra persona: se cambia en el primer ingreso (D-198).
   const { data, error } = await admin.auth.admin.createUser({
     email,
     password,
     email_confirm: true,
+    app_metadata: { [MUST_CHANGE_PASSWORD_KEY]: true },
   });
 
   if (error || !data.user) {
@@ -194,9 +196,14 @@ export async function resetStaffPassword(formData: FormData) {
 
   const admin = createAdminClient();
 
+  // Reinicio: la persona elige una propia al entrar (D-198).
+  const { data: target } = await admin.auth.admin.getUserById(parsed.data.userId);
   const { data, error } = await admin.auth.admin.updateUserById(
     parsed.data.userId,
-    { password: parsed.data.password },
+    {
+      password: parsed.data.password,
+      app_metadata: { ...(target.user?.app_metadata ?? {}), [MUST_CHANGE_PASSWORD_KEY]: true },
+    },
   );
 
   if (error || !data.user) {
@@ -209,11 +216,11 @@ export async function resetStaffPassword(formData: FormData) {
     action: "staff.password_reset",
     entity: "user",
     entity_id: parsed.data.userId,
-    detail: {},
+    detail: { must_change_password: true },
   });
 
   revalidatePath("/admin");
-  ok("Contraseña actualizada");
+  ok("Contraseña actualizada: la va a tener que cambiar al entrar");
 }
 
 const setMembershipStatusSchema = z.object({
@@ -628,6 +635,8 @@ export async function createAgendaEditor(formData: FormData) {
       password,
       email_confirm: true,
       user_metadata: { full_name: fullName },
+      // Contraseña temporal: el editor elige una propia al entrar (D-198).
+      app_metadata: { [MUST_CHANGE_PASSWORD_KEY]: true },
     });
     if (createError || !created.user) {
       failAgenda(friendlyAuthError(createError?.message ?? "error desconocido"));

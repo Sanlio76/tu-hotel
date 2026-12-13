@@ -2,16 +2,18 @@
 
 import { redirect } from "next/navigation";
 
-import { MUST_CHANGE_PASSWORD_KEY, mustChangePassword } from "@/lib/auth/temp-password";
+import { landingPathForSession } from "@/lib/auth/landing";
+import { MUST_CHANGE_PASSWORD_KEY, mustChangePassword, newPasswordError } from "@/lib/auth/temp-password";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 export type ChangePasswordState = { error: string | null };
 
 /**
- * Cambio obligatorio de la contraseña temporal (D-191). La nueva la elige el
- * dueño; después se quita la marca (solo el servidor puede escribirla) y queda
- * en la auditoría.
+ * Cambio obligatorio de una contraseña temporal o reiniciada por un
+ * administrador (D-191, D-198). La nueva la elige el usuario; después se quita
+ * la marca (solo el servidor puede escribirla), se cierran las demás sesiones
+ * y queda en la auditoría (nunca la contraseña).
  */
 export async function changeTemporaryPassword(
   _prev: ChangePasswordState,
@@ -25,9 +27,8 @@ export async function changeTemporaryPassword(
 
   const password = String(formData.get("password") ?? "");
   const confirm = String(formData.get("passwordConfirm") ?? "");
-  if (password.length < 12) return { error: "La contraseña debe tener al menos 12 caracteres." };
-  if (password.length > 72) return { error: "La contraseña no puede superar 72 caracteres." };
-  if (password !== confirm) return { error: "Las contraseñas no coinciden." };
+  const invalid = newPasswordError(password, confirm);
+  if (invalid) return { error: invalid };
 
   const { error: updateError } = await supabase.auth.updateUser({ password });
   if (updateError) {
@@ -58,7 +59,8 @@ export async function changeTemporaryPassword(
     });
   }
 
-  // Token nuevo sin la marca vieja.
+  // Token nuevo sin la marca vieja, y fuera las demás sesiones (otros equipos).
   await supabase.auth.refreshSession();
-  redirect("/dashboard");
+  await supabase.auth.signOut({ scope: "others" });
+  redirect(await landingPathForSession(supabase));
 }

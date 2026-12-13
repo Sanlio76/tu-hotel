@@ -5,6 +5,7 @@ import {
   CHANGE_PASSWORD_PATH,
   generateTempPassword,
   mustChangePassword,
+  newPasswordError,
 } from "@/lib/auth/temp-password";
 
 describe("contraseña temporal (D-191)", () => {
@@ -37,5 +38,14 @@ describe("contraseña temporal (D-191)", () => {
     for (const path of ["/dashboard", "/dashboard/x/bookings", "/admin", "/account/security", "/api/upload", "/api/reports/export", "/api/bookings/move", "/pos"]) {
       expect(allowedWhilePasswordChangePending(path), path).toBe(false);
     }
+  });
+});
+
+describe("newPasswordError (D-198)", () => {
+  it("exige 12 a 72 caracteres y que coincidan", () => {
+    expect(newPasswordError("corta", "corta")).toMatch(/12/);
+    expect(newPasswordError("a".repeat(73), "a".repeat(73))).toMatch(/72/);
+    expect(newPasswordError("a".repeat(12), "b".repeat(12))).toMatch(/no coinciden/);
+    expect(newPasswordError("a".repeat(12), "a".repeat(12))).toBeNull();
   });
 });
