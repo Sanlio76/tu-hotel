@@ -202,7 +202,12 @@ test.describe("recepción: llegadas", () => {
 
       await page.goto(`/dashboard/${hotelId}/reception`);
       await expect(page.getByText(noteBody)).toBeVisible({ timeout: 30000 });
-      await page.getByRole("button", { name: "Resolver" }).click();
+      // El botón de ESTA novedad: puede haber otras importantes en el hotel demo.
+      await page
+        .getByRole("listitem")
+        .filter({ hasText: noteBody })
+        .getByRole("button", { name: "Resolver" })
+        .click();
       await expect(page.getByText(noteBody)).toHaveCount(0, { timeout: 20000 });
 
       await page.goto(`/dashboard/${hotelId}/novedades`);
