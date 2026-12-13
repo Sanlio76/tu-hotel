@@ -6144,3 +6144,15 @@ Rama `paso5-pase-paga-en-hotel`.
 **Verificación parcial:** typecheck OK, lint OK, `npm test` 341 unitarias + 281 de base OK. Las E2E necesitan 0109 en la base compartida.
 
 **0109 aplicada** en la base compartida («Sí, aplicala»). E2E completas: **53 OK / 1 omitida**. Se comprobó que no quedaron reservas ni huéspedes de prueba. Además, por pedido del responsable (D-194), `CLAUDE.md` pasa a pedir en cada paso las E2E de lo tocado, y la suite completa antes de publicar.
+
+## 2026-12-12 — Publicación del paso 5 (8.141)
+
+**Decisión del responsable:** «Sí, publicá».
+
+- **Regla nueva (D-194):** el código de `master` (`ec1b3b3`) es idéntico al que pasó la suite E2E completa en la rama (53 OK / 1 omitida); solo difiere `WORKLOG_AI.md`.
+- **Publicado** con `npm run deploy:cloudflare`: versión `22ff6eab-b1c7-456f-9136-0a8fcf55384c`. La 0109 ya estaba aplicada.
+- **Comprobado en producción sin sesión ni datos nuevos:**
+  - `/`, `/h/demo-giraldilla`, `/login` y `/api/health` responden 200;
+  - `/dashboard` redirige al login;
+  - un pase con token inexistente muestra la página «no existe».
+- **Observación, no investigada:** las páginas inexistentes del sitio público responden con código 200 en vez de 404. Ya pasaba antes y no expone datos.
