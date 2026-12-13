@@ -25,6 +25,7 @@ import {
   setWeekendSettings,
   updateRate,
 } from "./actions";
+import { UsdAlertSection } from "./usd-alert-section";
 
 type RateRow = {
   id: string;
@@ -417,6 +418,8 @@ export default async function RatesPage({
           </ul>
         )}
       </section>
+
+      <UsdAlertSection hotelId={hotelId} timezone={hotel.timezone} canEdit={canEdit} />
 
       {rooms.some((r) => r.base_price_cents !== null) && (
         <p className="text-sm text-stone-600">
