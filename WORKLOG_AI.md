@@ -6453,3 +6453,23 @@ Rama `paso5-pase-paga-en-hotel`.
 - DolarApi leída y guardada (7 tipos). El hotel demo quedó con su configuración (oficial, 10 %, sin cotización a mano) y sin referencias en dólares.
 
 **Pendientes:** H26 completo (E.129 a E.132). Publicar: suite completa antes; E.127 a E.132 sin publicar.
+
+## 2026-12-13 — Publicación de E.127 a E.132 (8.158)
+
+**Decisión del responsable:** «Sí, publicá».
+
+**Antes de publicar:**
+- `master` actualizado (último merge: PR #62), build OK.
+- Suite E2E completa: **62 OK, 1 omitida, 1 falla** en `reception.spec.ts`: la nota de novedades resuelta tardó más de 20 s en desaparecer. Esa zona no se tocó en E.127–E.132 y la prueba **pasó sola al repetirla** (1 OK): se toma como intermitente.
+- Migraciones 0116 a 0120 ya estaban aplicadas en la base compartida y son compatibles.
+
+**Publicación:** `npm run deploy:cloudflare` desde `master`, versión del Worker `d681595b-3fff-4423-abef-1d0f9b1a7bde`.
+
+**Verificación en producción:**
+- `/`, `/login`, `/h/demo-giraldilla` y la reserva web con fechas responden 200; las páginas del panel sin sesión redirigen (307).
+- La estimación web de 2 noches es 2 × el precio por noche ($500 → $1.000).
+
+**Pendientes:**
+- `reception.spec.ts` intermitente (esperar más o refrescar antes de verificar que la nota desaparece).
+- Bloqueo «Jose» en la habitación 101 del hotel demo.
+- Limpieza de reservas QA viejas (mostrar la lista antes, D-192).
