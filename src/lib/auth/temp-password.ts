@@ -56,3 +56,14 @@ export function allowedWhilePasswordChangePending(pathname: string): boolean {
   if (pathname === "/sw.js" || pathname === "/manifest.webmanifest") return true;
   return PUBLIC_API_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix));
 }
+
+/**
+ * Reglas de la contraseña que elige el propio usuario (D-191, D-198):
+ * entre 12 y 72 caracteres (límite de bcrypt) y repetida igual.
+ */
+export function newPasswordError(password: string, confirm: string): string | null {
+  if (password.length < 12) return "La contraseña debe tener al menos 12 caracteres.";
+  if (password.length > 72) return "La contraseña no puede superar 72 caracteres.";
+  if (password !== confirm) return "Las contraseñas no coinciden.";
+  return null;
+}

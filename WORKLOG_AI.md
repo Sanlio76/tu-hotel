@@ -6306,3 +6306,20 @@ Rama `paso5-pase-paga-en-hotel`.
 - **Orden propuesto (a confirmar por el responsable):** E.127 → E.128 → E.129 → E.130 → E.131 → E.132.
 
 **Verificación:** solo documentación; sin código ni migraciones.
+
+## 2026-12-13 — E.127: cambio de contraseña propio y obligatorio tras reinicio (8.152)
+
+**Decisión del responsable:** D-198 (H25); «Sí, seguí».
+
+**Cambios (sin migraciones):**
+- **Cambio propio** en `/account/security` (`password-actions.ts`, `password-form.tsx`) para toda cuenta: pide la actual (verificada con un cliente aparte, que cierra solo su propia sesión), guarda la nueva con la sesión del usuario, cierra las demás sesiones y audita `auth.password_changed` sin la contraseña. Con 2FA, `requireSession` exige el mismo nivel que el resto del sistema. Enlace «Seguridad» en la barra de la plataforma y en «Mi cuenta» de Agenda; «← Volver» lleva al inicio de cada tipo de cuenta.
+- **Cambio obligatorio** (mecanismo de D-191) también en: alta y reinicio desde Equipo, alta y reinicio desde Usuarios de la plataforma, y alta de editores de Agenda. El cambio obligatorio ahora cierra las demás sesiones y lleva a cada cuenta a su inicio (antes un editor de Agenda caía en `/dashboard`, que le da 404).
+- Ayudas nuevas: `newPasswordError` (reglas compartidas) y `src/lib/auth/landing.ts` (inicio por tipo de cuenta, también usado por el login).
+
+**Hallazgo durante la prueba:** cerrar la sesión de verificación con `signOut()` (alcance global por defecto) cerraba **todas** las sesiones del usuario, incluida la abierta; se usa alcance `local`.
+
+**Pruebas:** `e2e/own-password.spec.ts` (cambio propio con actual incorrecta, otra sesión cerrada, auditoría sin contraseña, vieja rechazada y nueva aceptada; reinicio desde Equipo que obliga a cambiarla) y unitarias de `newPasswordError` y `landingPath`.
+
+**Verificación:** typecheck OK, lint OK, 350 unitarias + 300 de base OK, build OK. E2E de lo tocado (contraseña propia, temporal, admin, equipo, portal de Agenda): **8 OK**; los usuarios de prueba se borran al terminar.
+
+**Pendientes:** publicar (suite completa antes). «Olvidé mi contraseña» sigue esperando a E.62.
