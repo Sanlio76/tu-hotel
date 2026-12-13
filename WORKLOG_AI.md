@@ -6093,3 +6093,11 @@ La prueba ahora completa el email y simula un hotel sin PIN configurado. Se comp
 **0108 aplicada** en la base compartida («Sí, aplicala»).
 
 **E2E:** la corrida completa dio 51 OK y 1 falla, la prueba nueva. El mensaje verde se mostraba bien, pero el componente `Alert` en tono ok no tiene el rol `alert` que buscaba la prueba. La prueba ahora lo busca por texto y pasa sola. Se comprobó que no quedaron incidencias ni bloqueos de prueba. El resto de la suite no cambió.
+
+## 2026-12-12 — Publicación del paso 4 (8.139)
+
+**Decisión del responsable:** «Sí, publicá».
+
+- **Publicado** `master` (`65a2247`) con `npm run deploy:cloudflare`: versión `bde993a7-00c0-406c-bd92-e0aa97399aa1`. Incluye el fuera de servicio en Mantenimiento (D-187). La 0108 ya estaba aplicada.
+- **Comprobado en producción sin sesión ni datos nuevos:** `/`, `/h/demo-giraldilla`, `/login` y `/api/health` responden 200; `/dashboard` redirige al login.
+- **No verificado de punta a punta en producción:** marcar una incidencia fuera de servicio. Está cubierto por la E2E contra la base compartida.
