@@ -1,4 +1,5 @@
 import { requirePermission } from "@/lib/auth/session";
+import { hotelToday } from "@/lib/hotel-today";
 import { can } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { Alert } from "@/components/ui/alert";
@@ -30,6 +31,10 @@ type TicketRow = {
   status: string;
   priority: string;
   created_at: string;
+  out_of_service: boolean;
+  oos_from: string | null;
+  oos_until: string | null;
+  room_block_id: string | null;
   rooms: { code: string } | null;
 };
 
@@ -53,6 +58,7 @@ export default async function MaintenancePage({
   const statusFilter = maintParams.status ?? "";
 
   const hotel = await requirePermission(hotelId, "maintenance", "view");
+  const today = hotelToday(hotel.timezone);
   const canCreate = can(hotel.permissions, "maintenance", "create");
   const canManage = can(hotel.permissions, "maintenance", "manage");
 
@@ -101,7 +107,7 @@ export default async function MaintenancePage({
   const { data: tickets } = await applyTicketFilter(
     supabase
       .from("maintenance_tickets")
-      .select("id, description, status, priority, created_at, rooms(code)"),
+      .select("id, description, status, priority, created_at, out_of_service, oos_from, oos_until, room_block_id, rooms(code)"),
   )
     .order("created_at", { ascending: false })
     .range(pagination.from, pagination.to - 1);
@@ -160,6 +166,37 @@ export default async function MaintenancePage({
               <option value="normal">Normal</option>
               <option value="high">Alta</option>
             </select>
+            <fieldset className="grid gap-3 rounded-xl border border-stone-200 p-3 text-sm sm:col-span-4 sm:grid-cols-3">
+              <label className="flex items-center gap-2 sm:col-span-3">
+                <input type="checkbox" name="outOfService" />
+                <span>
+                  Deja la habitación <strong>fuera de servicio</strong> (se bloquea en el Calendario y en la web hasta
+                  resolverla)
+                </span>
+              </label>
+              <label className="grid gap-1">
+                <span className="text-stone-600">Desde</span>
+                <input
+                  type="date"
+                  name="oosFrom"
+                  defaultValue={today}
+                  min={today}
+                  className="rounded-lg border border-stone-300 px-3 py-2 outline-none focus:border-stone-900"
+                />
+              </label>
+              <label className="grid gap-1">
+                <span className="text-stone-600">Hasta (estimado)</span>
+                <input
+                  type="date"
+                  name="oosUntil"
+                  min={today}
+                  className="rounded-lg border border-stone-300 px-3 py-2 outline-none focus:border-stone-900"
+                />
+              </label>
+              <p className="self-end text-xs text-stone-500">
+                Al resolver la incidencia la habitación se libera desde ese día.
+              </p>
+            </fieldset>
             <button
               type="submit"
               className="sm:col-span-4 rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
@@ -217,6 +254,13 @@ export default async function MaintenancePage({
                     {ticket.rooms ? `Habitación ${ticket.rooms.code}` : "Todo el hotel"} ·{" "}
                     {PRIORITY_LABEL[ticket.priority] ?? ticket.priority}
                   </p>
+                  {ticket.out_of_service && (
+                    <p className="mt-1 text-xs font-medium text-red-800" data-testid="oos-label">
+                      {ticket.status === "done"
+                        ? `Estuvo fuera de servicio (estimado ${ticket.oos_from} → ${ticket.oos_until}); liberada al resolver`
+                        : `Fuera de servicio ${ticket.oos_from} → ${ticket.oos_until} (estimado)`}
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-3">

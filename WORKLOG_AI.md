@@ -6062,3 +6062,34 @@ La prueba ahora completa el email y simula un hotel sin PIN configurado. Se comp
   - `/account/cambiar-contrasena` redirige al login;
   - `/admin/hoteles` da 404 sin sesión, como antes.
 - **No verificado de punta a punta en producción:** el alta de un hotel real, con la contraseña temporal y el asistente. Se ve con el primer hotel que cree el responsable.
+
+## 2026-12-12 — Paso 4: mantenimiento «fuera de servicio» (8.138)
+
+**Decisión del responsable:** «Sí, seguí» (D-187, H14). Rama `paso4-fuera-de-servicio`.
+
+**Cambios:**
+
+- **Migración `0108_maintenance_out_of_service.sql`:**
+  - `maintenance_tickets` suma `out_of_service`, `oos_from`, `oos_until` y `room_block_id`.
+  - **Triggers:**
+    - al crear fuera de servicio, valida (habitación del hotel, desde ≥ hoy del hotel, hasta posterior y a menos de un año) y crea un bloqueo `room_blocks` «Fuera de servicio: …», con auditoría;
+    - los datos de fuera de servicio no se editan;
+    - al pasar a resuelta, libera el bloqueo: lo borra si no empezó o lo cierra hoy, con auditoría `release`.
+  - `maintenance_ticket_conflicts(ticket)` devuelve código y fechas de las reservas activas superpuestas, solo con `maintenance.view` del hotel.
+  - Como usa `room_blocks`, frena las reservas del panel y de la web y se ve en el Calendario por los caminos existentes.
+- **Pantalla Mantenimiento:**
+  - casilla «Deja la habitación fuera de servicio» con desde y hasta;
+  - mensaje con las reservas a reubicar;
+  - etiqueta del período en la lista;
+  - mensaje de liberación al resolver.
+
+**Pruebas:**
+
+- **De base (`tests/db/maintenance_out_of_service.test.ts`, 6):** bloqueo y freno de reservas, validaciones, inmutabilidad, liberación en los dos casos con auditoría, y conflictos aislados por hotel.
+- **E2E (`e2e/maintenance-out-of-service.spec.ts`):** crea la incidencia desde la pantalla, comprueba el bloqueo, la resuelve y comprueba que se liberó. Limpia la incidencia y el bloqueo.
+
+**Verificación parcial:** typecheck OK, lint OK, `npm test` 341 unitarias + 273 de base OK. Las E2E necesitan 0108 en la base compartida.
+
+**0108 aplicada** en la base compartida («Sí, aplicala»).
+
+**E2E:** la corrida completa dio 51 OK y 1 falla, la prueba nueva. El mensaje verde se mostraba bien, pero el componente `Alert` en tono ok no tiene el rol `alert` que buscaba la prueba. La prueba ahora lo busca por texto y pasa sola. Se comprobó que no quedaron incidencias ni bloqueos de prueba. El resto de la suite no cambió.
