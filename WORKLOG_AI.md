@@ -6188,3 +6188,5 @@ Rama `paso5-pase-paga-en-hotel`.
 - **E2E (`e2e/transfer-in-house.spec.ts`):** desde la incidencia hasta el traslado; restaura todo.
 
 **Verificación parcial:** typecheck OK, lint OK, `npm test` 345 unitarias + 286 de base OK. La E2E necesita 0110 en la base compartida.
+
+**0110 aplicada** en la base compartida («Sí, aplicala»). E2E de lo tocado, según D-194 (traslado, Recepción, Mantenimiento y POS): **4 OK**. Se comprobó que no quedaron reservas, huéspedes ni incidencias de prueba. La suite completa se corre antes de publicar.
