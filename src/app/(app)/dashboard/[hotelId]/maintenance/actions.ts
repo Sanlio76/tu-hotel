@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requirePermission } from "@/lib/auth/session";
+import { hotelToday } from "@/lib/hotel-today";
 import { createClient } from "@/lib/supabase/server";
 
 function fail(hotelId: string, message: string): never {
@@ -19,7 +20,8 @@ function ok(hotelId: string, message: string): never {
 
 export async function createTicket(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");
-  await requirePermission(hotelId, "maintenance", "create");
+  const hotel = await requirePermission(hotelId, "maintenance", "create");
+  const today = hotelToday(hotel.timezone);
 
   const description = String(formData.get("description") ?? "").trim();
   const roomId = String(formData.get("roomId") ?? "").trim() || null;
@@ -54,7 +56,25 @@ export async function createTicket(formData: FormData) {
     .single();
   if (error || !ticket) fail(hotelId, error?.message ?? "No se pudo registrar la incidencia.");
 
-  if (!outOfService) ok(hotelId, "Incidencia registrada");
+  // Huéspedes en casa en esa habitación: se avisa que se pueden trasladar (D-188, H21).
+  let occupiedNote = "";
+  if (roomId) {
+    const { data: occupied } = await supabase
+      .from("booking_rooms")
+      .select("id, bookings!inner(status)")
+      .eq("hotel_id", hotelId)
+      .eq("room_id", roomId)
+      .eq("status", "confirmed")
+      .eq("bookings.status", "checked_in")
+      .lte("check_in", today)
+      .gt("check_out", today)
+      .limit(1);
+    if ((occupied ?? []).length > 0) {
+      occupiedNote = " La habitación tiene huéspedes en casa: podés trasladarlos desde la incidencia.";
+    }
+  }
+
+  if (!outOfService) ok(hotelId, `Incidencia registrada.${occupiedNote}`);
 
   // Las reservas que ya estaban en esas fechas no se mueven solas: se avisa.
   const { data: conflicts } = await supabase.rpc("maintenance_ticket_conflicts", { p_ticket_id: ticket.id });
@@ -62,8 +82,8 @@ export async function createTicket(formData: FormData) {
   ok(
     hotelId,
     codes.length > 0
-      ? `Habitación fuera de servicio y bloqueada en el Calendario. Tiene reservas en esas fechas que hay que reubicar: ${codes.join(", ")}.`
-      : "Habitación fuera de servicio y bloqueada en el Calendario.",
+      ? `Habitación fuera de servicio y bloqueada en el Calendario. Tiene reservas en esas fechas que hay que reubicar: ${codes.join(", ")}.${occupiedNote}`
+      : `Habitación fuera de servicio y bloqueada en el Calendario.${occupiedNote}`,
   );
 }
 

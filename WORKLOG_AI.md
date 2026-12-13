@@ -6156,3 +6156,37 @@ Rama `paso5-pase-paga-en-hotel`.
   - `/dashboard` redirige al login;
   - un pase con token inexistente muestra la página «no existe».
 - **Observación, no investigada:** las páginas inexistentes del sitio público responden con código 200 en vez de 404. Ya pasaba antes y no expone datos.
+
+## 2026-12-12 — Paso 6: traslado de huéspedes en casa por tramos (8.142)
+
+**Decisión del responsable:** «Sí, seguí» (D-188, H18, H21). Rama `paso6-traslado-por-tramos`.
+
+**Cambios:**
+
+- **Migración `0110_transfer_in_house.sql`:** `transfer_booking_room(línea, destino, motivo, desde, incidencia)`.
+  - Requisitos: `reception.operate`, reserva en casa, motivo obligatorio y fecha desde hoy dentro del tramo.
+  - Valida que el destino esté activo, sea del hotel, distinto, libre y sin bloqueos.
+  - **Tramos:** la línea original termina en la fecha del traslado y se crea una nueva en el destino hasta la salida. Si llegó hoy, solo cambia la habitación.
+  - **Precio:** se reparte proporcional; el total de la reserva no cambia.
+  - Si el traslado es hoy, la habitación de origen queda «Por limpiar».
+  - Se audita con el motivo y la incidencia.
+- **Pantalla `/dashboard/[hotelId]/reception/traslado/[lineId]`:**
+  - destino entre las habitaciones libres hasta la salida;
+  - fecha desde;
+  - motivo, que viene completado si llega desde una incidencia.
+- **Recepción, pestaña En casa:** botón «Trasladar de la N».
+- **Mantenimiento:**
+  - las incidencias abiertas en una habitación con huéspedes en casa muestran «Trasladar huéspedes»;
+  - al crear una incidencia ahí, el mensaje lo avisa.
+- **Habitación de hoy:** `src/lib/booking-lines.ts` (`currentLines`) hace que Recepción (tarjetas, ocupación y PIN) y el POS muestren la habitación de hoy y no las dos.
+
+**Observación, no cambiada:** `move_booking_room` (0101) pide `bookings.update`, una acción que no existe en la lista de permisos. Solo pasa quien tiene `bookings.manage` o es admin de plataforma, así que Recepción no puede mover reservas desde el Calendario. Queda para revisar.
+
+**Pruebas:**
+- **De base (`tests/db/transfer_in_house.test.ts`, 5):** partición y total, llegada de hoy, destino ocupado o bloqueado o de otro hotel, motivo, permisos y estado, y enlace a la incidencia.
+- **Unitarias:** `currentLines` (4).
+- **E2E (`e2e/transfer-in-house.spec.ts`):** desde la incidencia hasta el traslado; restaura todo.
+
+**Verificación parcial:** typecheck OK, lint OK, `npm test` 345 unitarias + 286 de base OK. La E2E necesita 0110 en la base compartida.
+
+**0110 aplicada** en la base compartida («Sí, aplicala»). E2E de lo tocado, según D-194 (traslado, Recepción, Mantenimiento y POS): **4 OK**. Se comprobó que no quedaron reservas, huéspedes ni incidencias de prueba. La suite completa se corre antes de publicar.

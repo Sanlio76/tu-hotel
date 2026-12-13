@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { requirePermission } from "@/lib/auth/session";
 import { can, canSellAtPoint } from "@/lib/permissions";
+import { currentLines } from "@/lib/booking-lines";
 import { hotelToday } from "@/lib/hotel-today";
 import { createClient } from "@/lib/supabase/server";
 import { pesos } from "@/lib/reports";
@@ -239,7 +240,7 @@ export default async function ComercioPage({
 
   const { data: inHouseData } = await supabase
     .from("bookings")
-    .select("id, code, guests(full_name), booking_rooms(rooms(code))")
+    .select("id, code, guests(full_name), booking_rooms(check_in, check_out, status, rooms(code))")
     .eq("hotel_id", hotelId)
     .eq("status", "checked_in")
     .order("check_in", { ascending: true });
@@ -247,10 +248,16 @@ export default async function ComercioPage({
     id: string;
     code: string;
     guests: { full_name: string } | null;
-    booking_rooms: { rooms: { code: string } | null }[];
+    booking_rooms: {
+      check_in: string;
+      check_out: string;
+      status: string;
+      rooms: { code: string } | null;
+    }[];
   };
   const inHouse = ((inHouseData ?? []) as unknown as InHouseRow[]).map((b) => {
-    const roomCode = b.booking_rooms.map((l) => l.rooms?.code ?? "?").join(", ") || "?";
+    // Después de un traslado por tramos, la habitación de hoy (D-188).
+    const roomCode = currentLines(b.booking_rooms, today).map((l) => l.rooms?.code ?? "?").join(", ") || "?";
     const guestName = b.guests?.full_name ?? "—";
     return {
       id: b.id,
