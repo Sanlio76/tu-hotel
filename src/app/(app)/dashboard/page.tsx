@@ -2,6 +2,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { requireSession } from "@/lib/auth/session";
+import { onboardingState } from "@/lib/onboarding";
+import { can } from "@/lib/permissions";
+import { createClient } from "@/lib/supabase/server";
 import { PLATFORM_STATUS } from "@/lib/platform-status";
 
 // Panel dinámico: lee sesión y cookies por request.
@@ -11,7 +14,17 @@ export default async function DashboardPage() {
 
   // Con un solo establecimiento, entramos directo (los módulos se ven de una).
   if (session.hotels.length === 1) {
-    redirect(`/dashboard/${session.hotels[0].hotelId}/calendar`);
+    const only = session.hotels[0];
+    // Primer ingreso (D-191): con la configuración inicial pendiente, quien
+    // administra el hotel entra al asistente (puede pausarlo y seguir después).
+    if (can(only.permissions, "settings", "manage")) {
+      const supabase = await createClient();
+      const { data } = await supabase.from("hotels").select("settings").eq("id", only.hotelId).maybeSingle();
+      if (onboardingState(data?.settings).pending) {
+        redirect(`/dashboard/${only.hotelId}/inicio`);
+      }
+    }
+    redirect(`/dashboard/${only.hotelId}/calendar`);
   }
 
   return (
