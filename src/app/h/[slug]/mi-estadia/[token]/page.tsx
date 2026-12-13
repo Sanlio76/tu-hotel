@@ -5,6 +5,8 @@ import { notFound } from "next/navigation";
 import { parseLang, T } from "@/lib/translations";
 import { createAnonClient } from "@/lib/supabase/anon";
 
+import { StayPin } from "./stay-pin";
+
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -78,6 +80,8 @@ export default async function GuestPortalPage({
   const supabase = createAnonClient();
   const { data } = await supabase.rpc("guest_portal_info", { p_token: token });
   const info = (data ?? { ok: false }) as PortalInfo;
+  // Código de cargo reemitido pendiente de ver (0111): se revela con un botón, no al abrir.
+  const { data: pinPending } = await supabase.rpc("stay_pin_pending", { p_token: token });
 
   if (!info.ok || !info.hotel || !info.booking || info.hotel.slug !== slug) {
     notFound();
@@ -113,6 +117,8 @@ export default async function GuestPortalPage({
       <h1 className="text-3xl font-semibold tracking-tight text-[var(--site-primary)]">
         {t.miEstadia}
       </h1>
+
+      {pinPending === true && <StayPin token={token} lang={lang === "en" ? "en" : "es"} />}
 
       <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">

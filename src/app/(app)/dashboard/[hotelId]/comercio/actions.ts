@@ -4,7 +4,9 @@ import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { noticeChargeToGuest } from "@/lib/charge-notice";
 import { chargePinFailureMessage } from "@/lib/charge-pin";
+import { parseChargeRequest } from "@/lib/charge-request";
 import { requirePermission } from "@/lib/auth/session";
 import {
   createPosQrPreference,
@@ -19,8 +21,10 @@ function fail(hotelId: string, message: string): never {
   );
 }
 
-function okTicket(hotelId: string, saleId: string): never {
-  redirect(`/dashboard/${hotelId}/comercio/ticket/${saleId}?ok=1`);
+function okTicket(hotelId: string, saleId: string, notice?: string): never {
+  const query = new URLSearchParams({ ok: "1" });
+  if (notice) query.set("notice", notice);
+  redirect(`/dashboard/${hotelId}/comercio/ticket/${saleId}?${query.toString()}`);
 }
 
 function ok(hotelId: string, message: string): never {
@@ -42,6 +46,11 @@ export async function createSale(formData: FormData) {
   const surname = String(formData.get("guestLastName") ?? "").trim() || null;
   const adultConfirmed = String(formData.get("adultConfirmed") ?? "") === "1";
   const chargePin = String(formData.get("chargePin") ?? "").trim() || null;
+  // Quién pidió y por qué canal (D-189): obligatorios al cargar a la habitación.
+  const request = mode === "charge" ? parseChargeRequest(formData) : null;
+  if (mode === "charge" && !request) {
+    fail(hotelId, "Indicá quién pidió el consumo y por qué canal.");
+  }
 
   let items: unknown;
   try {
@@ -76,6 +85,9 @@ export async function createSale(formData: FormData) {
     p_guest_last_name: surname,
     p_adult_confirmed: adultConfirmed,
     p_charge_pin: chargePin,
+    p_requested_by: request?.requestedBy ?? null,
+    p_request_channel: request?.channel ?? null,
+    p_request_note: request?.note ?? null,
   });
   if (error) fail(hotelId, error.message);
 
@@ -136,8 +148,23 @@ export async function createSale(formData: FormData) {
     }
   }
 
+  let notice: string | undefined;
+  if (mode === "charge" && bookingId) {
+    const { data: saleRow } = await supabase
+      .from("pos_sales")
+      .select("number, total_cents")
+      .eq("id", String(saleId))
+      .maybeSingle();
+    notice = await noticeChargeToGuest(
+      supabase,
+      bookingId,
+      `consumo N° ${saleRow?.number ?? ""}`,
+      Number(saleRow?.total_cents ?? 0),
+    );
+  }
+
   revalidatePath(`/dashboard/${hotelId}/comercio`);
-  okTicket(hotelId, String(saleId));
+  okTicket(hotelId, String(saleId), notice);
 }
 
 /** Configura la cuenta de Mercado Pago de un punto (concesión). settings.manage. */

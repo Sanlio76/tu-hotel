@@ -294,6 +294,24 @@ export async function saveHotelPayAtHotel(formData: FormData) {
   ok(hotelId, "Opción «paga en el hotel» guardada");
 }
 
+/** Umbral desde el que anular un cargo exige encargado (D-189, 0111). Vacío = sin regla de monto. */
+export async function saveChargeVoidThreshold(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "settings", "manage");
+  const raw = String(formData.get("thresholdPesos") ?? "").trim();
+  const pesos = raw === "" ? null : Number(raw);
+  if (pesos !== null && (!Number.isFinite(pesos) || pesos <= 0)) {
+    fail(hotelId, "El monto tiene que ser mayor a cero, o dejalo vacío para no usar umbral.");
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_hotel_charge_void_threshold", {
+    p_hotel_id: hotelId,
+    p_cents: pesos === null ? null : Math.round(pesos * 100),
+  });
+  if (error) fail(hotelId, error.message);
+  ok(hotelId, "Umbral de anulación de cargos guardado");
+}
+
 /** Guarda el ancho del ticket térmico (58 u 80 mm) en la configuración del hotel. */
 export async function saveTicketWidth(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");

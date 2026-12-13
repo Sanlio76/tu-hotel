@@ -24,10 +24,10 @@ export default async function TicketPage({
   searchParams,
 }: {
   params: Promise<{ hotelId: string; saleId: string }>;
-  searchParams: Promise<{ ok?: string }>;
+  searchParams: Promise<{ ok?: string; notice?: string }>;
 }) {
   const { hotelId, saleId } = await params;
-  const { ok } = await searchParams;
+  const { ok, notice } = await searchParams;
 
   const hotel = await requirePermission(hotelId, "pos", "view", {
     screen: "comercio",
@@ -126,7 +126,10 @@ export default async function TicketPage({
 
       {ok && (
         <div className="print:hidden">
-          <Alert tone="ok">Venta registrada. Ya podés imprimir el ticket.</Alert>
+          <Alert tone="ok">
+            Venta registrada. Ya podés imprimir el ticket.
+            {notice ? ` ${notice.slice(0, 200)}` : ""}
+          </Alert>
         </div>
       )}
 

@@ -1,9 +1,12 @@
 "use server";
 
+import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { noticeChargeToGuest } from "@/lib/charge-notice";
 import { chargePinFailureMessage } from "@/lib/charge-pin";
+import { parseChargeRequest } from "@/lib/charge-request";
 import { requirePermission } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -151,22 +154,59 @@ export async function issueChargePin(formData: FormData) {
 
   const bookingId = String(formData.get("bookingId") ?? "");
   const bookingCode = String(formData.get("bookingCode") ?? "").trim();
+  const reason = String(formData.get("reason") ?? "").trim();
   if (!bookingId) fail(hotelId, "Reserva inválida.");
+  if (reason.length < 3) fail(hotelId, "Indicá el motivo de la reemisión del código.");
 
+  // Reemisión con motivo (0111): el PIN nuevo no vuelve a esta pantalla; el huésped
+  // lo ve una sola vez en «Mi estadía».
   const supabase = await createClient();
-  const { data: pin, error } = await supabase.rpc("issue_charge_pin", {
+  const { error } = await supabase.rpc("reissue_charge_pin", {
     p_booking_id: bookingId,
+    p_reason: reason,
   });
   if (error) fail(hotelId, error.message);
 
   revalidatePath(`/dashboard/${hotelId}/reception`);
-  const query = new URLSearchParams({ ok: "Código de cargo emitido" });
+  const query = new URLSearchParams({
+    ok: "Código de cargo reemitido: el huésped lo ve una sola vez en «Mi estadía».",
+    reissued: bookingId,
+  });
   if (String(formData.get("returnTo") ?? "") !== "movil") {
     query.set("tab", tabParam(formData) ?? "en-casa");
   }
   if (bookingCode) query.set("code", bookingCode);
-  if (typeof pin === "string" && pin) query.set("pin", pin);
   redirect(`${receptionBase(hotelId, formData)}?${query.toString()}`);
+}
+
+/** Abre WhatsApp al teléfono de la reserva con el enlace de «Mi estadía» (código reemitido). */
+export async function whatsappStayPin(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  const hotel = await requirePermission(hotelId, "reception", "operate");
+  const bookingId = String(formData.get("bookingId") ?? "");
+
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("bookings")
+    .select("code, checkin_token, guests(phone)")
+    .eq("id", bookingId)
+    .eq("hotel_id", hotelId)
+    .maybeSingle();
+  const guest = (Array.isArray(data?.guests) ? data?.guests[0] : data?.guests) as
+    | { phone: string | null }
+    | null
+    | undefined;
+  const digits = (guest?.phone ?? "").replace(/\D/g, "");
+  if (!data?.checkin_token) fail(hotelId, "La reserva no tiene enlace de «Mi estadía».");
+  if (digits.length < 8) fail(hotelId, "La reserva no tiene un teléfono válido cargado.");
+
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
+  const url = `https://${host}/h/${hotel.hotelSlug}/mi-estadia/${data.checkin_token}`;
+  const message =
+    `Hola, te reemitimos el código para cargar consumos a tu habitación (reserva ${data.code}). ` +
+    `Lo ves una sola vez en «Mi estadía»: ${url}`;
+  redirect(`https://wa.me/${digits}?text=${encodeURIComponent(message)}`);
 }
 
 export async function checkOut(formData: FormData) {
@@ -241,6 +281,8 @@ export async function addBookingCharge(formData: FormData) {
   if (!bookingId || description.length < 2 || amountCents <= 0) {
     fail(hotelId, "Completá concepto e importe del cargo.");
   }
+  const request = parseChargeRequest(formData);
+  if (!request) fail(hotelId, "Indicá quién pidió el cargo y por qué canal.");
 
   const supabase = await createClient();
   const { data: chargeId, error } = await supabase.rpc("add_booking_charge", {
@@ -249,13 +291,17 @@ export async function addBookingCharge(formData: FormData) {
     p_amount_cents: amountCents,
     p_adult_confirmed: String(formData.get("adultConfirmed") ?? "") === "1",
     p_charge_pin: String(formData.get("chargePin") ?? "").trim() || null,
+    p_requested_by: request.requestedBy,
+    p_request_channel: request.channel,
+    p_request_note: request.note,
   });
   if (error) fail(hotelId, error.message);
 
   const pinFailure = chargePinFailureMessage(chargeId);
   if (pinFailure) fail(hotelId, pinFailure);
 
-  receptionRedirect(hotelId, bookingCode, "Cargo registrado", tabParam(formData));
+  const notice = await noticeChargeToGuest(supabase, bookingId, description, amountCents);
+  receptionRedirect(hotelId, bookingCode, `Cargo registrado. ${notice}`, tabParam(formData));
 }
 
 /** Anula un cargo manual con motivo obligatorio. */

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 
+import { CHARGE_CHANNELS, CHARGE_REQUESTERS } from "@/lib/charge-request";
 import { formatMoney } from "@/lib/format";
 
 import { Field, inputClass } from "@/components/ui/field";
@@ -75,6 +76,9 @@ export function SellPanel({
   const [surname, setSurname] = useState("");
   const [adultConfirmed, setAdultConfirmed] = useState(false);
   const [chargePin, setChargePin] = useState("");
+  const [requestedBy, setRequestedBy] = useState("");
+  const [requestChannel, setRequestChannel] = useState("");
+  const [requestNote, setRequestNote] = useState("");
   const [guestQuery, setGuestQuery] = useState("");
   const [guestOpen, setGuestOpen] = useState(false);
   const [productQuery, setProductQuery] = useState("");
@@ -190,6 +194,8 @@ export function SellPanel({
     (mode === "paid" ||
       (bookingId !== "" &&
         surname.trim().length >= 2 &&
+        requestedBy !== "" &&
+        requestChannel !== "" &&
         (!chargeRequiresAdult || adultConfirmed) &&
         (!chargeRequiresPin || /^\d{6}$/.test(chargePin.trim()))));
 
@@ -355,6 +361,9 @@ export function SellPanel({
           name="chargePin"
           value={mode === "charge" ? chargePin : ""}
         />
+        <input type="hidden" name="requestedBy" value={mode === "charge" ? requestedBy : ""} />
+        <input type="hidden" name="requestChannel" value={mode === "charge" ? requestChannel : ""} />
+        <input type="hidden" name="requestNote" value={mode === "charge" ? requestNote : ""} />
 
         <h3 className="text-base font-semibold text-stone-900">Pedido</h3>
         {entries.length === 0 ? (
@@ -540,6 +549,50 @@ export function SellPanel({
                 value={surname}
                 onChange={(e) => setSurname(e.target.value)}
                 placeholder="Apellido"
+                autoComplete="off"
+                className="rounded-lg border border-stone-300 px-3 py-2.5 text-base outline-none focus:border-stone-900"
+              />
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="flex flex-col gap-1 text-sm font-medium text-stone-700">
+                Quién lo pidió
+                <select
+                  aria-label="Quién lo pidió"
+                  value={requestedBy}
+                  onChange={(e) => setRequestedBy(e.target.value)}
+                  className="rounded-lg border border-stone-300 bg-white px-2 py-2.5 text-base outline-none focus:border-stone-900"
+                >
+                  <option value="">Elegí…</option>
+                  {CHARGE_REQUESTERS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1 text-sm font-medium text-stone-700">
+                Por qué canal
+                <select
+                  aria-label="Por qué canal"
+                  value={requestChannel}
+                  onChange={(e) => setRequestChannel(e.target.value)}
+                  className="rounded-lg border border-stone-300 bg-white px-2 py-2.5 text-base outline-none focus:border-stone-900"
+                >
+                  <option value="">Elegí…</option>
+                  {CHARGE_CHANNELS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <label className="flex flex-col gap-1 text-sm font-medium text-stone-700">
+              Nota del pedido (opcional)
+              <input
+                value={requestNote}
+                onChange={(e) => setRequestNote(e.target.value.slice(0, 200))}
+                placeholder="Ej. nombre de quien llamó"
                 autoComplete="off"
                 className="rounded-lg border border-stone-300 px-3 py-2.5 text-base outline-none focus:border-stone-900"
               />

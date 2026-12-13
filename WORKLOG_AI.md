@@ -6198,3 +6198,32 @@ Rama `paso5-pase-paga-en-hotel`.
 - **Suite E2E completa sobre `master` (`1f8af7b`), según D-194:** 54 OK / 1 omitida.
 - **Publicado** con `npm run deploy:cloudflare`: versión `c9cd1acb-a35e-42e0-b6cd-43ca2ca3d8f8`. Incluye el traslado por tramos (D-188). La 0110 ya estaba aplicada.
 - **Comprobado en producción sin sesión ni datos nuevos:** `/`, `/h/demo-giraldilla`, `/login` y `/api/health` responden 200; `/dashboard` redirige al login.
+
+## 2026-12-12 — Paso 7: cargos a la habitación, primera etapa (8.144)
+
+**Decisión del responsable:** «Sí, seguí» y respuestas: encargado desde su propia cuenta, umbral puesto por el hotel, PIN nuevo en «Mi estadía» (D-195). Rama `paso7-cargos-habitacion`.
+
+**Cambios:**
+
+- **Migración `0111_room_charges_first_stage.sql`:**
+  - `booking_charges` y `pos_sales` suman `requested_by`, `request_channel` y `request_note`; `add_booking_charge` y `create_pos_sale` los exigen al cargar a la habitación.
+  - `surname_matches`: cualquier apellido del titular, sin acentos ni mayúsculas, no el nombre de pila.
+  - Permiso `charges.authorize` (Administrador) y trigger `booking_charges_void_guard`: anular lo propio o lo que llega al umbral (`settings.charge_void_authorize_cents`, RPC `set_hotel_charge_void_threshold`) exige ese permiso.
+  - PIN: `issue_charge_pin` ya no reemite; `reissue_charge_pin(reserva, motivo)` no lo devuelve y lo deja pendiente; `stay_pin_pending` y `reveal_stay_pin` (anónimas, por token) lo muestran una vez. `check_in_booking` emite solo si no hay código.
+- **Migración `0112_charge_pin_search_path.sql`:** la 0111 recreó `issue_charge_pin` con `search_path = public, pg_temp` y pisó el ajuste de la 0073 (pgcrypto vive en `extensions`): **el check-in falló en producción** entre la aplicación de 0111 y la de 0112. Lo detectó la E2E de Recepción; se corrigió con `alter function ... set search_path` en las dos funciones que generan el PIN.
+- **Pantallas:** POS y cargo manual de Recepción con «Quién lo pidió», «Por qué canal» y nota; la cuenta muestra quién y canal; el mensaje de éxito dice si el aviso fue simulado o no hubo email. Reemisión con motivo en Recepción y en la vista móvil, y botón «Enviar enlace de «Mi estadía» por WhatsApp». «Mi estadía» muestra el código con un botón «Ver mi código nuevo». Configuración: umbral de anulación.
+- Nuevos `src/lib/charge-request.ts`, `src/lib/charge-notice.ts` y `src/components/charge-request-fields.tsx`.
+
+**Pruebas:**
+- **De base:** `tests/db/room_charges_first_stage.test.ts` (4) y `tests/db/pos_charges.test.ts` adaptado a las reglas nuevas.
+- **Unitarias:** `tests/unit/charge-request.test.ts` (3).
+- **E2E:** `e2e/room-charges.spec.ts` nueva y `e2e/comercio.spec.ts` ajustada.
+
+**Verificación:** typecheck OK, lint OK, 348 unitarias + 290 de base OK, build OK. **0111 y 0112 aplicadas** en la base compartida («Sí, aplicala» / «Sí, aplicala ya»). E2E de lo tocado (cargos, Comercio, Recepción): **3 OK**; configuración del demo restaurada.
+
+**Lección:** cambiar la firma o las reglas de funciones que usa el código publicado deja producción a medias hasta publicar. Mientras este paso no se publique, en producción fallan los cargos a la habitación (piden «quién pidió») y la reemisión del PIN (pide motivo); las ventas cobradas en el momento funcionan. Próximas veces: migraciones compatibles con el código anterior o publicar junto con la migración.
+
+**Pendientes:**
+- Quedan en el demo reservas QA viejas de corridas de Comercio/Recepción (QA-POS-…, QA-REC-…) y una de este paso (QA-CARGO-1797130057443, cancelada, con su huésped), de una corrida que falló por codificación del archivo de prueba. No se borraron.
+- `move_booking_room` sigue pidiendo `bookings.update` (observado en el paso 6).
+
