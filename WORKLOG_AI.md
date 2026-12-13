@@ -6268,4 +6268,4 @@ Rama `paso5-pase-paga-en-hotel`.
 - **Migración `0114_revoke_one_click_no_show.sql`:** quita el permiso de ejecución de `mark_no_show(uuid)` a `public`, `anon` y `authenticated`. No se borra la función: volver atrás es un `grant`. Desde la versión publicada `52836618` el panel solo usa `mark_no_show_with_reason`, así que la migración no rompe el código publicado.
 - **Pruebas:** `tests/db/bookings.test.ts` pasa a usar el no-show con motivo; `tests/db/noshow_checkout_damages.test.ts` suma que el de un clic se rechaza (42501).
 - **Verificación:** typecheck OK, lint OK, 295 de base OK. Sin cambios de pantallas, así que no hay E2E que repetir.
-- **Pendiente:** aplicar la 0114 en la base compartida (pide autorización). No hace falta publicar: el código no cambia.
+- **0114 aplicada** en la base compartida («Sí, aplicala»): comprobado que `authenticated` y `anon` ya no pueden ejecutar `mark_no_show(uuid)` y que `mark_no_show_with_reason` sigue disponible. No hace falta publicar: el código no cambia.
