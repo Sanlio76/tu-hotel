@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requirePermission } from "@/lib/auth/session";
+import { can } from "@/lib/permissions";
 import { isValidPhotoUrl } from "@/lib/room-category";
 import { createClient } from "@/lib/supabase/server";
 
@@ -84,7 +85,10 @@ export async function createCategory(formData: FormData) {
 export async function updateCategory(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");
   const categoryId = String(formData.get("categoryId") ?? "").trim();
-  await requirePermission(hotelId, "rooms", "edit");
+  const hotel = await requirePermission(hotelId, "rooms", "edit");
+  // Los precios se editan acá solo si la categoría usa su tarifa automática y
+  // quien edita puede cambiar tarifas (D-199); si no, el formulario no los manda.
+  const withPrices = formData.has("basePricePesos") && can(hotel.permissions, "rates", "edit");
 
   const name = String(formData.get("name") ?? "").trim();
   const baseCents = parseCents(formData.get("basePricePesos"));
@@ -95,8 +99,10 @@ export async function updateCategory(formData: FormData) {
 
   if (!categoryId) fail(hotelId, "Categoría inválida.");
   if (!name) fail(hotelId, "Completá el nombre de la categoría.");
-  if (baseCents === null) fail(hotelId, "El precio base no es válido.");
-  if (extraCents === null) fail(hotelId, "El precio por persona extra no es válido.");
+  if (withPrices && baseCents === null) fail(hotelId, "El precio base no es válido.");
+  if (withPrices && extraCents === null) {
+    fail(hotelId, "El precio por persona extra no es válido.");
+  }
   if (defaultOccupancy === null || maxOccupancy === null || maxOccupancy < defaultOccupancy) {
     fail(hotelId, "Revisá la ocupación: el máximo debe ser mayor o igual al valor por defecto.");
   }
@@ -107,8 +113,7 @@ export async function updateCategory(formData: FormData) {
     .from("room_categories")
     .update({
       name,
-      base_price_cents: baseCents,
-      extra_guest_cents: extraCents,
+      ...(withPrices ? { base_price_cents: baseCents, extra_guest_cents: extraCents } : {}),
       default_occupancy: defaultOccupancy,
       max_occupancy: maxOccupancy,
       photo_url: photo.value,
@@ -149,7 +154,8 @@ export async function createRoom(formData: FormData) {
  */
 export async function updateRoom(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");
-  await requirePermission(hotelId, "rooms", "edit");
+  const hotel = await requirePermission(hotelId, "rooms", "edit");
+  const canEditRates = can(hotel.permissions, "rates", "edit");
 
   const roomId = String(formData.get("roomId") ?? "").trim();
   const code = String(formData.get("code") ?? "").trim();
@@ -172,12 +178,15 @@ export async function updateRoom(formData: FormData) {
     .eq("hotel_id", hotelId);
   if (error) fail(hotelId, error.message);
 
-  const { error: priceError } = await supabase.rpc("set_room_prices", {
-    p_room_id: roomId,
-    p_base_cents: baseCents,
-    p_extra_cents: extraCents,
-  });
-  if (priceError) fail(hotelId, priceError.message);
+  // El precio propio es un precio: pide rates.edit (0117).
+  if (canEditRates) {
+    const { error: priceError } = await supabase.rpc("set_room_prices", {
+      p_room_id: roomId,
+      p_base_cents: baseCents,
+      p_extra_cents: extraCents,
+    });
+    if (priceError) fail(hotelId, priceError.message);
+  }
 
   ok(hotelId, "Habitación actualizada");
 }

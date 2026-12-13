@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { requirePermission } from "@/lib/auth/session";
 import { ONBOARDING_STEPS, onboardingState } from "@/lib/onboarding";
 import { createClient } from "@/lib/supabase/server";
+import { getRoomPrices } from "@/lib/room-prices";
 
 import { confirmRoomsStep, saveBasicsStep, saveChargesStep, saveWebStep } from "./actions";
 
@@ -64,13 +65,13 @@ export default async function OnboardingPage({
 
   const { data: rooms } = await supabase
     .from("rooms")
-    .select("id, code, status, base_price_cents, room_categories(base_price_cents)")
+    .select("id")
     .eq("hotel_id", hotelId)
     .eq("status", "active");
-  const roomsWithPrice = (rooms ?? []).filter((r) => {
-    const category = r.room_categories as { base_price_cents?: number | null } | null;
-    return (r.base_price_cents ?? category?.base_price_cents ?? 0) > 0;
-  }).length;
+  const prices = await getRoomPrices(supabase, hotelId);
+  const roomsWithPrice = (rooms ?? []).filter(
+    (r) => (prices.get(r.id)?.night_cents ?? 0) > 0,
+  ).length;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">

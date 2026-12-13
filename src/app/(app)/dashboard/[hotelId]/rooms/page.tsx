@@ -33,6 +33,25 @@ type CategoryRow = {
   max_occupancy: number;
   photo_url: string | null;
   status: string;
+  rate_id: string | null;
+};
+
+type RoomPrice = {
+  room_id: string;
+  night_cents: number;
+  extra_guest_cents: number;
+  rate_id: string | null;
+  rate_name: string | null;
+  source: "room" | "room_rate" | "category_rate" | "none";
+};
+
+type RateRow = {
+  id: string;
+  name: string;
+  night_cents: number;
+  extra_guest_cents: number;
+  is_auto: boolean;
+  auto_category_id: string | null;
 };
 
 type RoomRow = {
@@ -75,6 +94,7 @@ export default async function RoomsPage({
   const hotel = await requirePermission(hotelId, "rooms", "view");
   const canCreate = can(hotel.permissions, "rooms", "create");
   const canEdit = can(hotel.permissions, "rooms", "edit");
+  const canEditRates = can(hotel.permissions, "rates", "edit");
 
   const supabase = await createClient();
 
@@ -104,6 +124,24 @@ export default async function RoomsPage({
   )
     .order("sort_order", { ascending: true })
     .range(pagination.from, pagination.to - 1);
+
+  // Precio efectivo y su origen, calculado en la base (D-199).
+  const [{ data: priceRows }, { data: rateRows }] = await Promise.all([
+    supabase.rpc("hotel_room_prices", { p_hotel_id: hotelId }),
+    supabase
+      .from("rates")
+      .select("id, name, night_cents, extra_guest_cents, is_auto, auto_category_id")
+      .eq("hotel_id", hotelId),
+  ]);
+  const priceByRoom = new Map(
+    ((priceRows ?? []) as RoomPrice[]).map((p) => [p.room_id, p]),
+  );
+  const rateById = new Map(((rateRows ?? []) as RateRow[]).map((r) => [r.id, r]));
+  /** La categoría usa su tarifa automática: sus precios se editan acá. */
+  const ownAutoRate = (category: CategoryRow) => {
+    const rate = category.rate_id ? rateById.get(category.rate_id) : undefined;
+    return Boolean(rate?.is_auto && rate.auto_category_id === category.id);
+  };
 
   const categoryList = (categories ?? []) as unknown as CategoryRow[];
   const roomList = (rooms ?? []) as unknown as RoomRow[];
@@ -275,15 +313,22 @@ export default async function RoomsPage({
                       </p>
                     </div>
                   </div>
-                  <div className="text-sm text-stone-600">
-                    {pesos(category.base_price_cents)} · {category.default_occupancy}–
-                    {category.max_occupancy} pax
-                    <p className="text-xs text-stone-500">
-                      {category.extra_guest_cents > 0
-                        ? `Persona extra: ${pesos(category.extra_guest_cents)}`
-                        : "Persona extra: igual a la noche"}
-                    </p>
-                  </div>
+                  {(() => {
+                    const rate = category.rate_id ? rateById.get(category.rate_id) : undefined;
+                    const night = rate?.night_cents ?? category.base_price_cents;
+                    const extra = rate?.extra_guest_cents ?? category.extra_guest_cents;
+                    return (
+                      <div className="text-sm text-stone-600">
+                        {pesos(night)} · {category.default_occupancy}–{category.max_occupancy} pax
+                        <p className="text-xs text-stone-500">
+                          {extra > 0
+                            ? `Persona extra: ${pesos(extra)}`
+                            : "Persona extra: igual a la noche"}
+                        </p>
+                        {rate && <p className="text-xs text-stone-500">Tarifa: {rate.name}</p>}
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {canEdit && (
@@ -303,6 +348,21 @@ export default async function RoomsPage({
                           className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
                         />
                       </label>
+                      {!(ownAutoRate(category) && canEditRates) && (
+                        <p className="text-xs text-stone-500">
+                          Precio: tarifa «
+                          {(category.rate_id && rateById.get(category.rate_id)?.name) || "—"}
+                          ». Se cambia en{" "}
+                          <a
+                            href={`/dashboard/${hotelId}/rates`}
+                            className="text-brand-800 underline"
+                          >
+                            Tarifas
+                          </a>
+                          .
+                        </p>
+                      )}
+                      {ownAutoRate(category) && canEditRates && (
                       <div className="grid grid-cols-2 gap-3">
                         <label className="text-xs text-stone-600">
                           Precio/noche ($)
@@ -331,6 +391,7 @@ export default async function RoomsPage({
                           </span>
                         </label>
                       </div>
+                      )}
                       <div className="grid grid-cols-2 gap-3">
                         <label className="text-xs text-stone-600">
                           Ocupación
@@ -417,16 +478,26 @@ export default async function RoomsPage({
                     {room.room_categories?.name ?? "Sin categoría"}
                   </p>
                   <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-stone-500">
-                    {room.base_price_cents !== null ||
-                    room.extra_guest_cents !== null ? (
-                      <Badge tone="info">Precio propio</Badge>
-                    ) : null}
-                    <span>
-                      {pesos(room.base_price_cents ?? room.room_categories?.base_price_cents ?? 0)}
-                      {" / noche"}
-                      {room.extra_guest_cents !== null &&
-                        ` · extra ${pesos(room.extra_guest_cents)}`}
-                    </span>
+                    {(() => {
+                      const price = priceByRoom.get(room.id);
+                      return (
+                        <>
+                          {price?.source === "room" ? (
+                            <Badge tone="info">Precio propio</Badge>
+                          ) : price?.source === "room_rate" ? (
+                            <Badge tone="info">Tarifa {price.rate_name}</Badge>
+                          ) : price?.rate_name ? (
+                            <span>Tarifa de la categoría ({price.rate_name}) ·</span>
+                          ) : null}
+                          <span>
+                            {pesos(price?.night_cents ?? 0)}
+                            {" / noche"}
+                            {room.extra_guest_cents !== null &&
+                              ` · extra ${pesos(room.extra_guest_cents)}`}
+                          </span>
+                        </>
+                      );
+                    })()}
                   </p>
                   {canEdit && (
                     <details className="mt-2">
@@ -473,7 +544,11 @@ export default async function RoomsPage({
                         </div>
                         <Field
                           label="Precio propio por noche ($)"
-                          help={`Vacío = categoría (${pesos(room.room_categories?.base_price_cents ?? 0)}).`}
+                          help={
+                            canEditRates
+                              ? "Excepción. Vacío = el de su tarifa."
+                              : "Solo con permiso para cambiar tarifas."
+                          }
                         >
                           <input
                             name="basePricePesos"
@@ -486,14 +561,13 @@ export default async function RoomsPage({
                                 : ""
                             }
                             className={inputClass}
-                            placeholder={String(
-                              (room.room_categories?.base_price_cents ?? 0) / 100,
-                            )}
+                            disabled={!canEditRates}
+                            placeholder="Tarifa"
                           />
                         </Field>
                         <Field
                           label="Precio propio por persona extra ($)"
-                          help={`Vacío = categoría (${pesos(room.room_categories?.extra_guest_cents ?? 0)}).`}
+                          help="Excepción. Vacío = el de su tarifa."
                         >
                           <input
                             name="extraGuestPesos"
@@ -506,9 +580,8 @@ export default async function RoomsPage({
                                 : ""
                             }
                             className={inputClass}
-                            placeholder={String(
-                              (room.room_categories?.extra_guest_cents ?? 0) / 100,
-                            )}
+                            disabled={!canEditRates}
+                            placeholder="Tarifa"
                           />
                         </Field>
                         <div className="sm:col-span-2">
