@@ -4,6 +4,7 @@ import { requirePermission } from "@/lib/auth/session";
 import { can } from "@/lib/permissions";
 import { findPossibleDuplicates } from "@/lib/guest-duplicate";
 import { createClient } from "@/lib/supabase/server";
+import { getRoomPrices } from "@/lib/room-prices";
 import { DuplicateGuestDialog } from "@/components/duplicate-guest-dialog";
 
 import { createBooking } from "../actions";
@@ -14,8 +15,7 @@ import { RoomCheckboxList } from "./room-list";
 type RoomRow = {
   id: string;
   code: string;
-  base_price_cents: number | null;
-  room_categories: { name: string; base_price_cents: number } | null;
+  room_categories: { name: string } | null;
 };
 
 export default async function NewBookingPage({
@@ -118,12 +118,13 @@ export default async function NewBookingPage({
 
   const { data: roomsData } = await supabase
     .from("rooms")
-    .select("id, code, base_price_cents, room_categories(name, base_price_cents)")
+    .select("id, code, room_categories(name)")
     .eq("hotel_id", hotelId)
     .eq("status", "active")
     .order("sort_order", { ascending: true });
 
   const rooms = (roomsData ?? []) as unknown as RoomRow[];
+  const prices = await getRoomPrices(supabase, hotelId);
 
   return (
     <div className="space-y-8">
@@ -267,19 +268,20 @@ export default async function NewBookingPage({
             <RoomCheckboxList
               hotelId={hotelId}
               rooms={rooms.map((room) => {
-                const effective =
-                  room.base_price_cents ?? room.room_categories?.base_price_cents ?? null;
-                const categoryPrice = room.room_categories?.base_price_cents ?? null;
+                const price = prices.get(room.id);
+                const amount = price
+                  ? `$${(price.night_cents / 100).toLocaleString("es-AR")} / noche`
+                  : undefined;
                 return {
                   id: room.id,
                   code: room.code,
                   categoryName: room.room_categories?.name ?? "Sin categoría",
                   priceText:
-                    effective !== null && categoryPrice !== null && effective !== categoryPrice
-                      ? `$${(effective / 100).toLocaleString("es-AR")} / noche (propio)`
-                      : effective !== null
-                        ? `$${(effective / 100).toLocaleString("es-AR")} / noche`
-                        : undefined,
+                    amount && price?.source === "room"
+                      ? `${amount} (propio)`
+                      : amount && price?.source === "room_rate"
+                        ? `${amount} (${price.rate_name})`
+                        : amount,
                 };
               })}
               selectedIds={selectedRoomIds}

@@ -4,6 +4,7 @@ import { requirePermission } from "@/lib/auth/session";
 import { hotelToday } from "@/lib/hotel-today";
 import { can } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
+import { getRoomPrices, type RoomPrice } from "@/lib/room-prices";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
 import { SearchSelect } from "@/components/ui/search-select";
@@ -405,13 +406,16 @@ export async function CalendarView({
     ];
   });
   const dragLineById = new Map(dragLines.map((l) => [l.lineId, l]));
+  // Vista previa del precio al mover: el mismo cálculo que la base (D-199).
+  const roomPrices = canUpdateBooking
+    ? await getRoomPrices(supabase, hotelId)
+    : new Map<string, RoomPrice>();
   const dragRooms = rooms.map((r) => ({
     id: r.id,
     code: r.code,
     categoryName: r.room_categories?.name ?? "Sin categoría",
-    effectiveBase: r.base_price_cents ?? r.room_categories?.base_price_cents ?? 0,
-    effectiveExtra:
-      r.extra_guest_cents ?? r.room_categories?.extra_guest_cents ?? 0,
+    effectiveBase: roomPrices.get(r.id)?.night_cents ?? 0,
+    effectiveExtra: roomPrices.get(r.id)?.extra_guest_cents ?? 0,
   }));
 
   const hotelBlockedDay = (day: string) =>

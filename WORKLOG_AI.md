@@ -6341,3 +6341,33 @@ Rama `paso5-pase-paga-en-hotel`.
 **Verificación:** typecheck OK, lint OK, 350 unitarias + 301 de base OK, build OK. E2E del calendario (completo, general, mover, disponibilidad de reserva nueva, panel): 9 OK, 1 salteada (necesita la credencial opcional de Recepción).
 
 **Pendientes:** aplicar la 0116 en la base compartida (pedir OK) y publicar (suite completa antes).
+
+## 2026-12-13 — E.129: Tarifas, etapa 1 — catálogo de tarifas (8.154)
+
+**Decisión del responsable:** diseño aprobado («Sí, aprobado», D-201 sobre D-199); «Sí, aplicala» para la 0117.
+
+**Cambios:**
+- **Migración 0117** (`0117_rates_catalog.sql`):
+  - tabla `rates` con RLS de lectura (`rates.view`);
+  - `rate_id` en categorías, habitaciones (FK compuesta con `hotel_id`) y líneas de reserva;
+  - una tarifa automática por categoría con sus precios;
+  - `room_effective_price`, única fuente del precio, usada por `create_booking`, `create_web_booking_server`, `move_booking_room` y `complete_onboarding_step`;
+  - `hotel_room_prices` (panel) y `public_category_prices` (web);
+  - `create_rate`, `update_rate`, `archive_rate` y `assign_rate`, auditadas;
+  - `set_room_prices` pasa a pedir `rates.edit`;
+  - permisos `rates.*` para todo rol con el mismo nivel en `rooms`;
+  - trigger de convivencia: una categoría nueva crea su tarifa automática y un cambio de precio de la categoría la actualiza.
+- **Pantalla Tarifas** (`rates/`), con entrada en el menú: crear, editar, archivar (solo sin uso) y asignar a categorías o a varias habitaciones.
+- **Habitaciones:** origen del precio por habitación; precio de la categoría editable solo con su tarifa automática; el precio propio pide `rates.edit`.
+- **Reserva nueva, Calendario (vista previa al mover), Inicio y web pública** leen el precio de la base (`src/lib/room-prices.ts`, `getPublicCategories`).
+
+**Hallazgo:** auditar la creación automática de la tarifa al dar de alta una categoría impedía borrar los hoteles de prueba (`audit_log` frena el borrado del hotel). Se quitó esa auditoría; los cambios de precio sí se auditan.
+
+**Pruebas:** `tests/db/rates.test.ts` (10) y `e2e/rates.spec.ts` (crear, asignar a una habitación, auditoría, precio en la reserva nueva; limpia en `afterEach`).
+
+**Verificación:**
+- typecheck OK, lint OK, 350 unitarias + 311 de base OK, build OK.
+- E2E de lo tocado (tarifas, calendario, mover, reserva nueva, asistente, sitio público, precio propio web, panel): **17 OK**, 1 salteada (credencial opcional).
+- **Aplicada la 0117 en la base compartida:** las 11 habitaciones tienen el mismo precio que antes (foto previa de solo lectura), 3 categorías con tarifa automática, 24 roles con permiso `rates`. La E2E no dejó tarifas ni asignaciones.
+
+**Pendientes:** publicar (suite completa antes); E.130 (semana y fin de semana).

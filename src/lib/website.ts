@@ -123,25 +123,30 @@ export async function getPublicCategories(
     Omit<PublicCategory, "from_price_cents">
   >;
 
-  // Precio «desde»: el menor precio efectivo entre las habitaciones activas
-  // de cada categoría (precio propio de la habitación o el de la categoría).
-  const { data: roomsData } = await supabase
-    .from("rooms")
-    .select("category_id, base_price_cents")
-    .eq("hotel_id", hotelId)
-    .eq("status", "active");
-  const roomRows = (roomsData ?? []) as Array<{
-    category_id: string | null;
-    base_price_cents: number | null;
-  }>;
+  // Precios desde la base (D-199, 0117): tarifa de la categoría y «desde», el
+  // menor precio efectivo entre sus habitaciones activas (mismo cálculo que la
+  // reserva web).
+  const { data: priceData } = await supabase.rpc("public_category_prices", {
+    p_hotel_id: hotelId,
+  });
+  const priceByCategory = new Map(
+    (
+      (priceData ?? []) as Array<{
+        category_id: string;
+        night_cents: number;
+        extra_guest_cents: number;
+        from_night_cents: number;
+      }>
+    ).map((p) => [p.category_id, p]),
+  );
   return categories.map((cat) => {
-    const prices = roomRows
-      .filter((r) => r.category_id === cat.id)
-      .map((r) => r.base_price_cents ?? cat.base_price_cents);
+    const price = priceByCategory.get(cat.id);
+    if (!price) return { ...cat, from_price_cents: cat.base_price_cents };
     return {
       ...cat,
-      from_price_cents:
-        prices.length > 0 ? Math.min(...prices) : cat.base_price_cents,
+      base_price_cents: price.night_cents,
+      extra_guest_cents: price.extra_guest_cents,
+      from_price_cents: price.from_night_cents,
     };
   });
 }
