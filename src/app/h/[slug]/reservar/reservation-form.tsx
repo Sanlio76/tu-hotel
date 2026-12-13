@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { stayPrice, type WeekendConfig } from "@/lib/stay-price";
+
 import { submitWebBooking } from "../actions";
 
 function formatPesos(cents: number): string {
@@ -32,6 +34,9 @@ export function ReservationForm({
     name: string;
     base_price_cents: number;
     extra_guest_cents: number;
+    weekend_price_cents: number;
+    weekend_extra_guest_cents: number;
+    weekend: WeekendConfig;
     max_occupancy: number;
   };
   t: Record<string, string>;
@@ -42,8 +47,22 @@ export function ReservationForm({
   // 0 = la persona extra paga lo mismo que la noche; si hay valor, se usa ese.
   const extraPrice =
     category.extra_guest_cents > 0 ? category.extra_guest_cents : category.base_price_cents;
-  const perNight = category.base_price_cents + extraPrice * Math.max(0, adults - 1);
-  const total = perNight * nights;
+  // Noche por noche, con fin de semana: misma regla que cobra la base (E.130).
+  const total =
+    nights > 0 && checkin && checkout
+      ? stayPrice(
+          {
+            weekdayNight: category.base_price_cents,
+            weekdayExtra: category.extra_guest_cents,
+            weekendNight: category.weekend_price_cents,
+            weekendExtra: category.weekend_extra_guest_cents,
+          },
+          checkin,
+          checkout,
+          adults,
+          category.weekend,
+        ).total
+      : 0;
   const maxPeople = Math.max(1, category.max_occupancy || 20);
   const depositDue =
     depositPercent && depositPercent >= 1 && depositPercent <= 99

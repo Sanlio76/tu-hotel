@@ -6371,3 +6371,30 @@ Rama `paso5-pase-paga-en-hotel`.
 - **Aplicada la 0117 en la base compartida:** las 11 habitaciones tienen el mismo precio que antes (foto previa de solo lectura), 3 categorías con tarifa automática, 24 roles con permiso `rates`. La E2E no dejó tarifas ni asignaciones.
 
 **Pendientes:** publicar (suite completa antes); E.130 (semana y fin de semana).
+
+## 2026-12-13 — E.130: Tarifas, etapa 2 — semana y fin de semana (8.155)
+
+**Decisión del responsable:** D-199 y A-53 (valores por defecto); «Seguir con E.130»; «Sí, aplicala» para la 0118.
+
+**Cambios:**
+- **Migración 0118** (`0118_rates_weekend.sql`):
+  - `rates.weekend_night_cents` y `weekend_extra_guest_cents` (vacío = igual que en semana);
+  - `hotels.weekend_nights` (por defecto viernes y sábado) y `mixed_stay_rule` (por defecto `per_night`);
+  - `room_night_prices` y `room_stay_price`: el precio de la estadía noche por noche, usado por `create_booking`, `create_web_booking_server` y `move_booking_room`;
+  - `hotel_room_prices` y `public_category_prices` devuelven también fin de semana y la configuración;
+  - `create_rate` y `update_rate` con fin de semana;
+  - `set_weekend_settings` (`rates.edit`, auditada).
+- **Tarifas:** precio de fin de semana en alta y edición; sección «Fin de semana» con noches y regla de estadía mixta.
+- **Estimaciones** de la reserva nueva (muestra «fin de semana $X»), la vista previa al mover en el Calendario y la reserva web, con `src/lib/stay-price.ts` (misma regla que la base).
+
+**Pruebas:**
+- `tests/unit/stay-price.test.ts` (8).
+- `tests/db/rates_weekend.test.ts` (6).
+- `e2e/rates.spec.ts`: suma precio de fin de semana y guardado de la configuración; restaura la del hotel demo en `afterEach`.
+
+**Verificación:**
+- typecheck OK, lint OK, 358 unitarias + 317 de base OK, build OK.
+- E2E de lo tocado (tarifas, mover en el calendario, reserva nueva, sitio público, precio propio web, asistente): **16 OK**. En la primera corrida falló un selector de la prueba («Por noche» también coincidía con «Fin de semana, por noche»); corregido.
+- **Aplicada la 0118 en la base compartida:** 2310 estadías comparadas (11 habitaciones × 14 fechas × 1 a 5 noches × sin, 1 o 3 personas) dan el mismo precio que la regla anterior; ninguna tarifa tiene aún precio de fin de semana. La E2E no dejó tarifas activas ni cambió la configuración del hotel demo.
+
+**Pendientes:** publicar (suite completa antes); E.131 (promos y combos).

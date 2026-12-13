@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requirePermission } from "@/lib/auth/session";
+import { asMixedStayRule } from "@/lib/stay-price";
 import { createClient } from "@/lib/supabase/server";
 
 /** Tarifas (D-199, E.129): todo pasa por funciones de la base, auditadas. */
@@ -27,6 +28,15 @@ function parseCents(raw: FormDataEntryValue | null, emptyIsZero: boolean): numbe
   return Math.round(value * 100);
 }
 
+/** Precio de fin de semana opcional: vacío = igual que entre semana (null). */
+function parseOptionalCents(raw: FormDataEntryValue | null): number | null | undefined {
+  const text = String(raw ?? "").trim().replace(",", ".");
+  if (!text) return null;
+  const value = Number(text);
+  if (!Number.isFinite(value) || value < 0 || value > 100_000_000) return undefined;
+  return Math.round(value * 100);
+}
+
 function ids(formData: FormData, key: string): string[] {
   return formData
     .getAll(key)
@@ -44,6 +54,11 @@ export async function createRate(formData: FormData) {
   if (name.length < 2) fail(hotelId, "Poné un nombre a la tarifa.");
   if (night === null) fail(hotelId, "El precio por noche no es válido.");
   if (extra === null) fail(hotelId, "El precio por persona extra no es válido.");
+  const weekendNight = parseOptionalCents(formData.get("weekendNightPesos"));
+  const weekendExtra = parseOptionalCents(formData.get("weekendExtraPesos"));
+  if (weekendNight === undefined || weekendExtra === undefined) {
+    fail(hotelId, "El precio de fin de semana no es válido.");
+  }
 
   const supabase = await createClient();
   const { error } = await supabase.rpc("create_rate", {
@@ -51,6 +66,8 @@ export async function createRate(formData: FormData) {
     p_name: name,
     p_night_cents: night,
     p_extra_guest_cents: extra,
+    p_weekend_night_cents: weekendNight,
+    p_weekend_extra_guest_cents: weekendExtra,
   });
   if (error) fail(hotelId, error.message);
   ok(hotelId, `Tarifa «${name}» creada`);
@@ -68,6 +85,11 @@ export async function updateRate(formData: FormData) {
   if (name.length < 2) fail(hotelId, "Poné un nombre a la tarifa.");
   if (night === null) fail(hotelId, "El precio por noche no es válido.");
   if (extra === null) fail(hotelId, "El precio por persona extra no es válido.");
+  const weekendNight = parseOptionalCents(formData.get("weekendNightPesos"));
+  const weekendExtra = parseOptionalCents(formData.get("weekendExtraPesos"));
+  if (weekendNight === undefined || weekendExtra === undefined) {
+    fail(hotelId, "El precio de fin de semana no es válido.");
+  }
 
   const supabase = await createClient();
   const { error } = await supabase.rpc("update_rate", {
@@ -75,6 +97,8 @@ export async function updateRate(formData: FormData) {
     p_name: name,
     p_night_cents: night,
     p_extra_guest_cents: extra,
+    p_weekend_night_cents: weekendNight,
+    p_weekend_extra_guest_cents: weekendExtra,
   });
   if (error) fail(hotelId, error.message);
   ok(hotelId, `Tarifa «${name}» actualizada. Las reservas ya hechas conservan su precio.`);
@@ -118,4 +142,24 @@ export async function assignRate(formData: FormData) {
       ? "Tarifa asignada"
       : "Las habitaciones elegidas vuelven a la tarifa de su categoría",
   );
+}
+
+export async function setWeekendSettings(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "rates", "edit");
+
+  const nights = formData
+    .getAll("weekendNights")
+    .map((v) => Number(v))
+    .filter((n) => Number.isInteger(n) && n >= 1 && n <= 7);
+  const rule = asMixedStayRule(formData.get("mixedStayRule"));
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_weekend_settings", {
+    p_hotel_id: hotelId,
+    p_weekend_nights: nights,
+    p_mixed_rule: rule,
+  });
+  if (error) fail(hotelId, error.message);
+  ok(hotelId, "Fin de semana guardado. Las reservas ya hechas conservan su precio.");
 }

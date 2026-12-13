@@ -16,6 +16,7 @@ const admin = createClient(
 let createdRoomId: string | null = null;
 let createdRateName: string | null = null;
 let hotelId: string | null = null;
+let originalWeekend: { weekend_nights: number[]; mixed_stay_rule: string } | null = null;
 
 test.afterEach(async () => {
   // Limpieza siempre (aunque la prueba falle o se corte por tiempo): la
@@ -31,8 +32,12 @@ test.afterEach(async () => {
       .eq("name", createdRateName)
       .is("archived_at", null);
   }
+  if (hotelId && originalWeekend) {
+    await admin.from("hotels").update(originalWeekend).eq("id", hotelId);
+  }
   createdRoomId = null;
   createdRateName = null;
+  originalWeekend = null;
 });
 
 test.describe("tarifas (D-199, E.129)", () => {
@@ -72,10 +77,14 @@ test.describe("tarifas (D-199, E.129)", () => {
     await page.getByText("Nueva tarifa", { exact: true }).click();
     const createForm = page.locator("form", { has: page.getByRole("button", { name: "Crear tarifa" }) });
     await createForm.getByLabel("Nombre").fill(name);
-    await createForm.getByLabel("Por noche ($)").fill("23456");
+    await createForm.getByLabel(/^Por noche \(\$\)/).fill("23456");
+    await createForm.getByLabel("Fin de semana, por noche ($)").fill("34567");
     await createForm.getByRole("button", { name: "Crear tarifa" }).click();
     await expect(page.getByText(`Tarifa «${name}» creada`)).toBeVisible();
     await expect(page.getByRole("listitem", { name: `Tarifa ${name}` })).toContainText("Sin uso");
+    await expect(page.getByRole("listitem", { name: `Tarifa ${name}` })).toContainText(
+      /Fin de semana: \$\s?34\.567/,
+    );
 
     // Asignar a la habitación (grupo de una).
     createdRoomId = room!.id;
@@ -103,5 +112,41 @@ test.describe("tarifas (D-199, E.129)", () => {
     await page.goto(`/dashboard/${hotelId}/bookings/new?roomId=${room!.id}`);
     await expect(page.getByText(`(${name})`).first()).toBeVisible();
     await expect(page.getByText(/23\.456/).first()).toBeVisible();
+    await expect(page.getByText(/fin de semana \$34\.567/).first()).toBeVisible();
+  });
+
+  test("fin de semana: el hotel elige las noches y la regla de estadía mixta (E.130)", async ({
+    page,
+  }) => {
+    const { data: hotel } = await admin
+      .from("hotels")
+      .select("id, weekend_nights, mixed_stay_rule")
+      .eq("slug", "demo-giraldilla")
+      .single();
+    hotelId = hotel!.id;
+    originalWeekend = {
+      weekend_nights: hotel!.weekend_nights as number[],
+      mixed_stay_rule: hotel!.mixed_stay_rule as string,
+    };
+
+    await login(page, DEMO.owner.email, DEMO.owner.password);
+    await page.goto(`/dashboard/${hotelId}/rates`);
+    const section = page.locator("section", {
+      has: page.getByRole("heading", { name: "Fin de semana" }),
+    });
+    await section.getByRole("checkbox", { name: "Domingo" }).check();
+    await section.getByRole("radio", { name: "Toda la estadía a precio de semana" }).check();
+    await section.getByRole("button", { name: "Guardar fin de semana" }).click();
+    await expect(page.getByText("Fin de semana guardado")).toBeVisible();
+    await expect(section).toContainText("domingo");
+    await expect(section).toContainText("toda la estadía a precio de semana");
+
+    const { data: after } = await admin
+      .from("hotels")
+      .select("weekend_nights, mixed_stay_rule")
+      .eq("id", hotelId)
+      .single();
+    expect(after!.weekend_nights).toContain(7);
+    expect(after!.mixed_stay_rule).toBe("all_weekday");
   });
 });
