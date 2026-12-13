@@ -21,6 +21,8 @@ import { Tabs } from "@/components/ui/tabs";
 import { StatCard } from "@/components/ui/stat-card";
 
 import { PrintButton } from "@/components/ui/print-button";
+import { ChargeRequestFields } from "@/components/charge-request-fields";
+import { chargeRequestLabel } from "@/lib/charge-request";
 
 import {
   addBookingCharge,
@@ -31,6 +33,7 @@ import {
   markGuestArrival,
   registerPayment,
   voidBookingCharge,
+  whatsappStayPin,
 } from "./actions";
 import { AutoRefresh } from "./auto-refresh";
 import { resolveShiftNote } from "../novedades/actions";
@@ -85,6 +88,8 @@ type BookingRow = {
     source: string;
     pos_sale_id: string | null;
     voided_at: string | null;
+    requested_by: string | null;
+    request_channel: string | null;
   }[];
   booking_guests: GuestRow[];
 };
@@ -324,10 +329,11 @@ export default async function ReceptionPage({
     code?: string;
     pin?: string;
     tab?: string;
+    reissued?: string;
   }>;
 }) {
   const { hotelId } = await params;
-  const { error, ok, code, pin, tab } = await searchParams;
+  const { error, ok, code, pin, tab, reissued } = await searchParams;
   const activeTab =
     tab === "salidas" || tab === "en-casa" ? tab : "llegadas";
 
@@ -354,7 +360,7 @@ export default async function ReceptionPage({
       .pos_charge_requires_pin ?? false;
 
   const select =
-    "id, guest_id, code, check_in, check_out, status, total_cents, invoice_number, adults, children, checkin_token, charge_pin_locked_at, guests(full_name), booking_rooms(id, room_id, check_in, check_out, status, rooms(code)), payments(amount_cents), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at), booking_guests(id, position, full_name, document_type, document_number, arrived_at)";
+    "id, guest_id, code, check_in, check_out, status, total_cents, invoice_number, adults, children, checkin_token, charge_pin_locked_at, guests(full_name), booking_rooms(id, room_id, check_in, check_out, status, rooms(code)), payments(amount_cents), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at, requested_by, request_channel), booking_guests(id, position, full_name, document_type, document_number, arrived_at)";
 
   const { data } = await supabase
     .from("bookings")
@@ -538,6 +544,11 @@ export default async function ReceptionPage({
                 <span className={charge.voided_at ? "text-stone-400 line-through" : ""}>
                   {charge.description}
                 </span>
+                {chargeRequestLabel(charge.requested_by, charge.request_channel) && (
+                  <span className="ml-2 text-xs text-stone-500">
+                    ({chargeRequestLabel(charge.requested_by, charge.request_channel)})
+                  </span>
+                )}
                 {charge.pos_sale_id && (
                   <Link
                     href={`/dashboard/${hotelId}/comercio/ticket/${charge.pos_sale_id}`}
@@ -617,6 +628,7 @@ export default async function ReceptionPage({
                   className="mt-1 w-24 rounded-lg border border-stone-300 px-2 py-1.5 text-sm outline-none focus:border-stone-900"
                 />
               </label>
+              <ChargeRequestFields />
               {chargeRequiresAdult && (
                 <label className="flex items-start gap-2 text-xs text-stone-600">
                   <input
@@ -649,13 +661,24 @@ export default async function ReceptionPage({
             </form>
           )}
           {chargeRequiresPin && canOperate && booking.status === "checked_in" && (
-            <form action={issueChargePin} className="pt-1">
+            <form action={issueChargePin} className="flex flex-wrap items-end gap-2 pt-1">
               <input type="hidden" name="hotelId" value={hotelId} />
               <input type="hidden" name="bookingId" value={booking.id} />
               <input type="hidden" name="bookingCode" value={booking.code} />
               <input type="hidden" name="tab" value={activeTab} />
+              <label className="min-w-44 flex-1 text-xs text-stone-600">
+                Motivo de la reemisión
+                <input
+                  name="reason"
+                  required
+                  minLength={3}
+                  maxLength={200}
+                  placeholder="Ej. perdió la tarjeta"
+                  className="mt-1 w-full rounded-lg border border-stone-300 px-2 py-1.5 text-sm outline-none focus:border-stone-900"
+                />
+              </label>
               <Button type="submit" variant="ghost" size="sm">
-                Reemitir código de cargo (tarjeta perdida)
+                Reemitir código de cargo
               </Button>
             </form>
           )}
@@ -796,6 +819,15 @@ export default async function ReceptionPage({
 
       {error && <Alert tone="error">{error}</Alert>}
       {ok && <Alert tone="ok">{ok}</Alert>}
+      {reissued && canOperate && (
+        <form action={whatsappStayPin} data-testid="pin-reissued">
+          <input type="hidden" name="hotelId" value={hotelId} />
+          <input type="hidden" name="bookingId" value={reissued} />
+          <Button type="submit" variant="secondary" size="sm">
+            Enviar enlace de «Mi estadía» por WhatsApp
+          </Button>
+        </form>
+      )}
 
       {importantNotes.length > 0 && (
         <Alert

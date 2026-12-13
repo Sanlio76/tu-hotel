@@ -18,6 +18,7 @@ import {
   saveHotelGuestPortalConfig,
   saveHotelLegalData,
   saveHotelPayAtHotel,
+  saveChargeVoidThreshold,
   saveHotelPosConfig,
   saveHotelRules,
   savePaymentAccount,
@@ -53,6 +54,7 @@ type HotelSettings = {
   deposit_percent?: number | null;
   deposit_min_cents?: number | null;
   pay_at_hotel_allowed?: boolean | null;
+  charge_void_authorize_cents?: number | null;
   ticket_width_mm?: number | null;
   legal_name?: string | null;
   legal_cuit?: string | null;
@@ -698,6 +700,40 @@ export default async function SettingsPage({
               className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
             >
               Guardar pago en el hotel
+            </button>
+          )}
+        </form>
+
+        <form action={saveChargeVoidThreshold} className="mt-6 space-y-3 border-t border-stone-100 pt-4">
+          <input type="hidden" name="hotelId" value={hotelId} />
+          <h3 className="text-sm font-medium text-stone-900">Anulación de cargos a la habitación</h3>
+          <label className="block text-sm">
+            Desde este monto, anular un cargo lo hace un encargado ($)
+            <input
+              name="thresholdPesos"
+              type="number"
+              min="0.01"
+              step="0.01"
+              defaultValue={
+                typeof settings.charge_void_authorize_cents === "number"
+                  ? settings.charge_void_authorize_cents / 100
+                  : ""
+              }
+              placeholder="Sin umbral"
+              disabled={!canManage}
+              className="mt-1 block w-40 rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+            />
+          </label>
+          <p className="text-xs text-stone-500">
+            Vacío: sin regla de monto. Siempre, quien cargó un consumo no puede anularlo: lo anula un encargado
+            (permiso «Autorizar anulaciones de cargos», de entrada el Administrador) desde su propia cuenta.
+          </p>
+          {canManage && (
+            <button
+              type="submit"
+              className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+            >
+              Guardar umbral
             </button>
           )}
         </form>

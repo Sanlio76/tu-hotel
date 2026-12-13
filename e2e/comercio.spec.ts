@@ -248,6 +248,9 @@ test.describe("comercio (POS)", () => {
         new RegExp(room!.code),
       );
       await page.getByLabel("Apellido del titular").fill("gomez");
+      // Quién pidió y por qué canal: obligatorios (D-189).
+      await page.getByLabel("Quién lo pidió").selectOption("titular");
+      await page.getByLabel("Por qué canal").selectOption("whatsapp");
       await page
         .getByRole("button", { name: "Confirmar cargo a habitación" })
         .click();
@@ -261,6 +264,8 @@ test.describe("comercio (POS)", () => {
       await expect(
         page.getByText("Comprobante no válido como factura"),
       ).toBeVisible();
+      // Sin email en la reserva no se avisa, y lo dice.
+      await expect(page.getByText(/Sin aviso al huésped/)).toBeVisible();
 
       // Ventas del día: el buscador encuentra el cargo por apellido, para anularlo si hace falta.
       await page.goto(

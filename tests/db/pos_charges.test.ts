@@ -60,7 +60,7 @@ function sale(
 ) {
   return asUserCommitting(userId, async (c) => {
     const r = await c.query<{ create_pos_sale: string }>(
-      "select public.create_pos_sale($1::uuid, $2::uuid, $3::jsonb, $4, $5, $6::uuid, $7, $8, $9) as create_pos_sale",
+      "select public.create_pos_sale($1::uuid, $2::uuid, $3::jsonb, $4, $5, $6::uuid, $7, $8, $9, $10, $11) as create_pos_sale",
       [
         args.hotelId ?? hotelA,
         args.pointId ?? pointId,
@@ -71,10 +71,25 @@ function sale(
         args.surname ?? null,
         args.adultConfirmed ?? false,
         args.chargePin ?? null,
+        // Quién pidió y canal (0111): obligatorios al cargar a la habitación.
+        args.mode === "charge" ? "titular" : null,
+        args.mode === "charge" ? "mostrador" : null,
       ],
     );
     return r.rows[0].create_pos_sale;
   });
+}
+
+/** Reemite el PIN (0111: con motivo, sin devolverlo) y lo lee como lo vería el huésped. */
+async function freshPin(bookingId: string): Promise<string> {
+  await asUserCommitting(RECEP_A, (c) =>
+    c.query("select public.reissue_charge_pin($1::uuid, 'Prueba')", [bookingId]),
+  );
+  const { rows } = await client.query<{ charge_pin_pending: string }>(
+    "select charge_pin_pending from public.bookings where id = $1",
+    [bookingId],
+  );
+  return rows[0].charge_pin_pending;
 }
 
 beforeAll(async () => {
@@ -198,7 +213,7 @@ describe("cuenta del huésped + POS (0060)", () => {
 
     const chargeId = await asUserCommitting(RECEP_A, async (c) => {
       const r = await c.query<{ add_booking_charge: string }>(
-        "select public.add_booking_charge($1::uuid, 'Lavandería', 25000) as add_booking_charge",
+        "select public.add_booking_charge($1::uuid, 'Lavandería', 25000, p_requested_by => 'titular', p_request_channel => 'mostrador') as add_booking_charge",
         [checkedBookingId],
       );
       return r.rows[0].add_booking_charge;
@@ -226,7 +241,7 @@ describe("cuenta del huésped + POS (0060)", () => {
   it("no carga consumos a una reserva que no está checked_in", async () => {
     const code = await expectSqlError(() =>
       asUserCommitting(RECEP_A, (c) =>
-        c.query("select public.add_booking_charge($1::uuid, 'Lavandería', 1000)", [
+        c.query("select public.add_booking_charge($1::uuid, 'Lavandería', 1000, p_requested_by => 'titular', p_request_channel => 'mostrador')", [
           confirmedBookingId,
         ]),
       ),
@@ -367,7 +382,7 @@ describe("cuenta del huésped + POS (0060)", () => {
       // Cargo manual sin adulto: rechazado.
       const manualNoAdult = await expectSqlError(() =>
         asUserCommitting(RECEP_A, (c) =>
-          c.query("select public.add_booking_charge($1::uuid, 'Lavandería', 1000)", [
+          c.query("select public.add_booking_charge($1::uuid, 'Lavandería', 1000, p_requested_by => 'titular', p_request_channel => 'mostrador')", [
             checkedBookingId,
           ]),
         ),
@@ -399,7 +414,7 @@ describe("cuenta del huésped + POS (0060)", () => {
       // Manual con adulto: pasa (y se anula en el acto).
       const manualId = await asUserCommitting(RECEP_A, async (c) => {
         const r = await c.query<{ add_booking_charge: string }>(
-          "select public.add_booking_charge($1::uuid, 'Lavandería', 10000, true) as add_booking_charge",
+          "select public.add_booking_charge($1::uuid, 'Lavandería', 10000, true, p_requested_by => 'titular', p_request_channel => 'mostrador') as add_booking_charge",
           [checkedBookingId],
         );
         return r.rows[0].add_booking_charge;
@@ -418,13 +433,8 @@ describe("cuenta del huésped + POS (0060)", () => {
 
   it("hotel que exige PIN: sin código o erróneo no carga; con el emitido al check-in sí (0070)", async () => {
     // Recepción emite el PIN de la estadía (devuelto una sola vez).
-    const pin = await asUserCommitting(RECEP_A, async (c) => {
-      const r = await c.query<{ issue_charge_pin: string }>(
-        "select public.issue_charge_pin($1::uuid) as issue_charge_pin",
-        [checkedBookingId],
-      );
-      return r.rows[0].issue_charge_pin;
-    });
+    // Desde 0111 el PIN se reemite con motivo y no vuelve al empleado: se lee el pendiente.
+    const pin = await freshPin(checkedBookingId);
     expect(pin).toMatch(/^\d{6}$/);
 
     // En la base queda solo el hash, nunca el PIN en claro.
@@ -475,7 +485,7 @@ describe("cuenta del huésped + POS (0060)", () => {
       // Manual sin PIN: rechazado.
       const manualNoPin = await expectSqlError(() =>
         asUserCommitting(RECEP_A, (c) =>
-          c.query("select public.add_booking_charge($1::uuid, 'Lavandería', 1000)", [
+          c.query("select public.add_booking_charge($1::uuid, 'Lavandería', 1000, p_requested_by => 'titular', p_request_channel => 'mostrador')", [
             checkedBookingId,
           ]),
         ),
@@ -499,7 +509,7 @@ describe("cuenta del huésped + POS (0060)", () => {
       // Manual con PIN: pasa (y se anula en el acto).
       const manualId = await asUserCommitting(RECEP_A, async (c) => {
         const r = await c.query<{ add_booking_charge: string }>(
-          "select public.add_booking_charge($1::uuid, 'Lavandería', 10000, false, $2) as add_booking_charge",
+          "select public.add_booking_charge($1::uuid, 'Lavandería', 10000, false, $2, 'titular', 'mostrador') as add_booking_charge",
           [checkedBookingId, pin],
         );
         return r.rows[0].add_booking_charge;
@@ -531,13 +541,7 @@ describe("cuenta del huésped + POS (0060)", () => {
       return rows[0];
     }
     async function issuePin(): Promise<string> {
-      return asUserCommitting(RECEP_A, async (c) => {
-        const r = await c.query<{ issue_charge_pin: string }>(
-          "select public.issue_charge_pin($1::uuid) as issue_charge_pin",
-          [checkedBookingId],
-        );
-        return r.rows[0].issue_charge_pin;
-      });
+      return freshPin(checkedBookingId);
     }
     async function wrongAttempt() {
       const bad = (await pinState(), null);

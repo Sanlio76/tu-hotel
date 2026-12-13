@@ -3,6 +3,7 @@ import Link from "next/link";
 import {
   checkIn,
   issueChargePin,
+  whatsappStayPin,
   markAllGuestsArrived,
   markGuestArrival,
 } from "@/app/(app)/dashboard/[hotelId]/reception/actions";
@@ -69,10 +70,10 @@ export default async function MobileReceptionPage({
   searchParams,
 }: {
   params: Promise<{ hotelId: string }>;
-  searchParams: Promise<{ error?: string; ok?: string; code?: string; pin?: string }>;
+  searchParams: Promise<{ error?: string; ok?: string; code?: string; pin?: string; reissued?: string }>;
 }) {
   const { hotelId } = await params;
-  const { error, ok, code, pin } = await searchParams;
+  const { error, ok, code, pin, reissued } = await searchParams;
 
   const hotel = await requirePermission(hotelId, "reception", "view");
   const canOperate = can(hotel.permissions, "reception", "operate");
@@ -127,6 +128,18 @@ export default async function MobileReceptionPage({
 
       {error && <Alert tone="error">{error}</Alert>}
       {ok && <Alert tone="ok">{ok}</Alert>}
+      {reissued && canOperate && (
+        <form action={whatsappStayPin}>
+          <input type="hidden" name="hotelId" value={hotelId} />
+          <input type="hidden" name="bookingId" value={reissued} />
+          <button
+            type="submit"
+            className="min-h-12 w-full rounded-xl border border-stone-300 bg-white px-4 font-semibold text-stone-800"
+          >
+            Enviar enlace de «Mi estadía» por WhatsApp
+          </button>
+        </form>
+      )}
 
       {pin && canOperate && (
         <section className="rounded-2xl border border-brand-200 bg-brand-50 p-5 text-center">
@@ -258,11 +271,20 @@ export default async function MobileReceptionPage({
               <input type="hidden" name="bookingId" value={searched.id} />
               <input type="hidden" name="bookingCode" value={searched.code} />
               <input type="hidden" name="returnTo" value="movil" />
+              <input
+                name="reason"
+                required
+                minLength={3}
+                maxLength={200}
+                aria-label="Motivo de la reemisión"
+                placeholder="Motivo (ej. perdió la tarjeta)"
+                className="mb-2 min-h-12 w-full rounded-xl border border-stone-300 px-3 text-base outline-none focus:border-stone-900"
+              />
               <button
                 type="submit"
                 className="min-h-12 w-full rounded-xl border border-stone-300 bg-white px-4 font-semibold text-stone-800"
               >
-                Reemitir código de cargo (tarjeta perdida)
+                Reemitir código de cargo
               </button>
             </form>
           )}
