@@ -10,13 +10,27 @@ import { Field, inputClass } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
 import { SearchSelect } from "@/components/ui/search-select";
 
-import { archiveRate, assignRate, createRate, updateRate } from "./actions";
+import {
+  MIXED_STAY_RULES,
+  NIGHT_LABELS,
+  asMixedStayRule,
+} from "@/lib/stay-price";
+
+import {
+  archiveRate,
+  assignRate,
+  createRate,
+  setWeekendSettings,
+  updateRate,
+} from "./actions";
 
 type RateRow = {
   id: string;
   name: string;
   night_cents: number;
   extra_guest_cents: number;
+  weekend_night_cents: number | null;
+  weekend_extra_guest_cents: number | null;
   is_auto: boolean;
   auto_category_id: string | null;
 };
@@ -52,10 +66,17 @@ export default async function RatesPage({
   const canEdit = can(hotel.permissions, "rates", "edit");
 
   const supabase = await createClient();
-  const [{ data: rateData }, { data: categoryData }, { data: roomData }] = await Promise.all([
+  const [
+    { data: rateData },
+    { data: categoryData },
+    { data: roomData },
+    { data: hotelRow },
+  ] = await Promise.all([
     supabase
       .from("rates")
-      .select("id, name, night_cents, extra_guest_cents, is_auto, auto_category_id")
+      .select(
+        "id, name, night_cents, extra_guest_cents, weekend_night_cents, weekend_extra_guest_cents, is_auto, auto_category_id",
+      )
       .eq("hotel_id", hotelId)
       .is("archived_at", null)
       .order("name", { ascending: true }),
@@ -69,7 +90,14 @@ export default async function RatesPage({
       .select("id, code, status, rate_id, category_id, base_price_cents")
       .eq("hotel_id", hotelId)
       .order("sort_order", { ascending: true }),
+    supabase.from("hotels").select("weekend_nights, mixed_stay_rule").eq("id", hotelId).single(),
   ]);
+  const weekendNights = ((hotelRow?.weekend_nights ?? [5, 6]) as number[]).map(Number);
+  const mixedRule = asMixedStayRule(hotelRow?.mixed_stay_rule);
+  const weekendLabel =
+    weekendNights.length > 0
+      ? weekendNights.map((n) => NIGHT_LABELS[n]?.toLowerCase()).join(", ")
+      : "ninguna";
 
   const rates = (rateData ?? []) as RateRow[];
   const categories = (categoryData ?? []) as CategoryRow[];
@@ -104,6 +132,13 @@ export default async function RatesPage({
               </Field>
               <Field label="Persona extra ($)" help="0 = igual que la noche.">
                 <input name="extraPesos" type="number" min="0" step="0.01" defaultValue="0" className={inputClass} />
+              </Field>
+              <div />
+              <Field label="Fin de semana, por noche ($)" help="Vacío = igual que entre semana.">
+                <input name="weekendNightPesos" type="number" min="0" step="0.01" className={inputClass} />
+              </Field>
+              <Field label="Fin de semana, persona extra ($)" help="Vacío = la de semana.">
+                <input name="weekendExtraPesos" type="number" min="0" step="0.01" className={inputClass} />
               </Field>
               <div className="flex items-end">
                 <Button type="submit">Crear tarifa</Button>
@@ -177,6 +212,64 @@ export default async function RatesPage({
         </section>
       )}
 
+      <section
+        aria-labelledby="fin-de-semana"
+        className="space-y-3 rounded-xl border border-stone-200 bg-white p-5"
+      >
+        <h2 id="fin-de-semana" className="text-base font-semibold text-stone-900">
+          Fin de semana
+        </h2>
+        <p className="text-sm text-stone-600">
+          Noches de fin de semana: {weekendLabel}. Estadía mixta:{" "}
+          {MIXED_STAY_RULES.find((r) => r.value === mixedRule)?.label.toLowerCase()}. Una
+          tarifa sin precio de fin de semana cuesta lo mismo todas las noches.
+        </p>
+        {canEdit && (
+          <form action={setWeekendSettings} className="space-y-3">
+            <input type="hidden" name="hotelId" value={hotelId} />
+            <fieldset>
+              <legend className="text-sm font-medium text-stone-700">
+                ¿Qué noches son de fin de semana? (la noche que empieza ese día)
+              </legend>
+              <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+                  <label key={n} className="inline-flex items-center gap-1.5 text-sm">
+                    <input
+                      type="checkbox"
+                      name="weekendNights"
+                      value={n}
+                      defaultChecked={weekendNights.includes(n)}
+                    />
+                    {NIGHT_LABELS[n]}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend className="text-sm font-medium text-stone-700">
+                Si la estadía tiene noches de semana y de fin de semana
+              </legend>
+              <div className="mt-1 space-y-1">
+                {MIXED_STAY_RULES.map((r) => (
+                  <label key={r.value} className="flex items-center gap-1.5 text-sm">
+                    <input
+                      type="radio"
+                      name="mixedStayRule"
+                      value={r.value}
+                      defaultChecked={mixedRule === r.value}
+                    />
+                    {r.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <Button type="submit" size="sm">
+              Guardar fin de semana
+            </Button>
+          </form>
+        )}
+      </section>
+
       <section className="space-y-3">
         <h2 className="text-base font-semibold text-stone-900">Tarifas ({rates.length})</h2>
         {rates.length === 0 ? (
@@ -206,6 +299,13 @@ export default async function RatesPage({
                       <p className="text-sm text-stone-600">
                         {formatMoney(rate.night_cents)} por noche · {extraLabel(rate.extra_guest_cents)}
                       </p>
+                      {rate.weekend_night_cents !== null || rate.weekend_extra_guest_cents !== null ? (
+                        <p className="text-sm text-stone-600">
+                          Fin de semana:{" "}
+                          {formatMoney(rate.weekend_night_cents ?? rate.night_cents)} por noche ·{" "}
+                          {extraLabel(rate.weekend_extra_guest_cents ?? rate.extra_guest_cents)}
+                        </p>
+                      ) : null}
                       <p className="text-xs text-stone-500">
                         {usedByCategories.length > 0
                           ? `Categorías: ${usedByCategories.map((c) => c.name).join(", ")}`
@@ -264,6 +364,35 @@ export default async function RatesPage({
                             min="0"
                             step="0.01"
                             defaultValue={rate.extra_guest_cents / 100}
+                            className={inputClass}
+                          />
+                        </Field>
+                        <div className="sm:col-span-2" />
+                        <Field label="Fin de semana, noche ($)">
+                          <input
+                            name="weekendNightPesos"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            placeholder="Igual"
+                            defaultValue={
+                              rate.weekend_night_cents !== null ? rate.weekend_night_cents / 100 : ""
+                            }
+                            className={inputClass}
+                          />
+                        </Field>
+                        <Field label="Fin de semana, extra ($)">
+                          <input
+                            name="weekendExtraPesos"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            placeholder="Igual"
+                            defaultValue={
+                              rate.weekend_extra_guest_cents !== null
+                                ? rate.weekend_extra_guest_cents / 100
+                                : ""
+                            }
                             className={inputClass}
                           />
                         </Field>

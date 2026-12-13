@@ -4,7 +4,7 @@ import { requirePermission } from "@/lib/auth/session";
 import { hotelToday } from "@/lib/hotel-today";
 import { can } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
-import { getRoomPrices, type RoomPrice } from "@/lib/room-prices";
+import { getRoomPrices, getWeekendConfig, type RoomPrice } from "@/lib/room-prices";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
 import { SearchSelect } from "@/components/ui/search-select";
@@ -416,7 +416,10 @@ export async function CalendarView({
     categoryName: r.room_categories?.name ?? "Sin categoría",
     effectiveBase: roomPrices.get(r.id)?.night_cents ?? 0,
     effectiveExtra: roomPrices.get(r.id)?.extra_guest_cents ?? 0,
+    weekendBase: roomPrices.get(r.id)?.weekend_night_cents ?? 0,
+    weekendExtra: roomPrices.get(r.id)?.weekend_extra_cents ?? 0,
   }));
+  const weekendConfig = await getWeekendConfig(supabase, hotelId);
 
   const hotelBlockedDay = (day: string) =>
     blocks.some(
@@ -578,6 +581,7 @@ export async function CalendarView({
       lines={dragLines}
       rooms={dragRooms}
       blocks={blocks.map((b) => ({ roomId: b.room_id, checkIn: b.check_in, checkOut: b.check_out }))}
+      weekend={weekendConfig}
       canUpdate={canUpdateBooking}
       canOperate={canOperateReception}
       canCancel={canCancelBooking}

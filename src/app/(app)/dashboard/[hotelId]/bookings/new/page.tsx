@@ -269,8 +269,12 @@ export default async function NewBookingPage({
               hotelId={hotelId}
               rooms={rooms.map((room) => {
                 const price = prices.get(room.id);
+                const pesos = (c: number) => `$${(c / 100).toLocaleString("es-AR")}`;
                 const amount = price
-                  ? `$${(price.night_cents / 100).toLocaleString("es-AR")} / noche`
+                  ? `${pesos(price.night_cents)} / noche` +
+                    (price.weekend_night_cents !== price.night_cents
+                      ? ` · fin de semana ${pesos(price.weekend_night_cents)}`
+                      : "")
                   : undefined;
                 return {
                   id: room.id,

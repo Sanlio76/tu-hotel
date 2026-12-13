@@ -1,5 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import {
+  DEFAULT_WEEKEND_NIGHTS,
+  asMixedStayRule,
+  type WeekendConfig,
+} from "@/lib/stay-price";
+
 /**
  * Precio efectivo de cada habitación, calculado en la base (D-199, 0117):
  * precio propio → tarifa de la habitación → tarifa de la categoría. Es el mismo
@@ -9,10 +15,28 @@ export type RoomPrice = {
   room_id: string;
   night_cents: number;
   extra_guest_cents: number;
+  weekend_night_cents: number;
+  weekend_extra_cents: number;
   rate_id: string | null;
   rate_name: string | null;
   source: "room" | "room_rate" | "category_rate" | "none";
 };
+
+/** Noches de fin de semana y regla de estadía mixta del hotel (E.130). */
+export async function getWeekendConfig(
+  supabase: SupabaseClient,
+  hotelId: string,
+): Promise<WeekendConfig> {
+  const { data } = await supabase
+    .from("hotels")
+    .select("weekend_nights, mixed_stay_rule")
+    .eq("id", hotelId)
+    .maybeSingle();
+  return {
+    weekendNights: ((data?.weekend_nights as number[] | null) ?? DEFAULT_WEEKEND_NIGHTS).map(Number),
+    rule: asMixedStayRule(data?.mixed_stay_rule),
+  };
+}
 
 export async function getRoomPrices(
   supabase: SupabaseClient,

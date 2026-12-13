@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { stayPrice } from "@/lib/stay-price";
 import Link from "next/link";
 
 import { hotelToday } from "@/lib/hotel-today";
@@ -208,7 +209,19 @@ export default async function ReservarPage({
             {categories.map((cat) => {
               const av = byCategory.get(cat.id);
               const free = av?.available_rooms ?? 0;
-              const total = nights * cat.from_price_cents;
+              // Estimación «desde», noche por noche con fin de semana (E.130).
+              const total = stayPrice(
+                {
+                  weekdayNight: cat.from_price_cents,
+                  weekdayExtra: cat.extra_guest_cents,
+                  weekendNight: cat.from_weekend_price_cents,
+                  weekendExtra: cat.weekend_extra_guest_cents,
+                },
+                checkin!,
+                checkout!,
+                null,
+                cat.weekend,
+              ).total;
               return (
                 <div
                   key={cat.id}
@@ -283,6 +296,9 @@ export default async function ReservarPage({
               // Estimación con el precio «desde» (puede haber precios propios por habitación).
               base_price_cents: selectedCategory.from_price_cents,
               extra_guest_cents: selectedCategory.extra_guest_cents,
+              weekend_price_cents: selectedCategory.from_weekend_price_cents,
+              weekend_extra_guest_cents: selectedCategory.weekend_extra_guest_cents,
+              weekend: selectedCategory.weekend,
               max_occupancy: selectedCategory.max_occupancy,
             }}
             t={t as unknown as Record<string, string>}

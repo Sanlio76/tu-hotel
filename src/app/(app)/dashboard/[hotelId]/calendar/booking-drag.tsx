@@ -13,6 +13,8 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import { stayPrice, type WeekendConfig } from "@/lib/stay-price";
+
 import { checkInBooking, cancelBooking } from "../bookings/actions";
 import { Button } from "@/components/ui/button";
 import { formatMoney, titleCaseName } from "@/lib/format";
@@ -41,7 +43,36 @@ export type DragRoom = {
   categoryName: string;
   effectiveBase: number;
   effectiveExtra: number;
+  weekendBase: number;
+  weekendExtra: number;
 };
+
+/**
+ * Vista previa del precio de una línea movida: misma regla que la base
+ * (room_stay_price); persona extra solo en reservas web (A-55).
+ */
+function previewLinePrice(
+  line: DragLine,
+  room: DragRoom | undefined,
+  checkIn: string,
+  checkOut: string,
+  weekend: WeekendConfig,
+): number {
+  if (!room) return line.linePriceCents;
+  if (checkIn >= checkOut) return 0;
+  return stayPrice(
+    {
+      weekdayNight: room.effectiveBase,
+      weekdayExtra: room.effectiveExtra,
+      weekendNight: room.weekendBase,
+      weekendExtra: room.weekendExtra,
+    },
+    checkIn,
+    checkOut,
+    line.origin === "web" ? line.adults : null,
+    weekend,
+  ).total;
+}
 
 export type DragBlock = { roomId: string | null; checkIn: string; checkOut: string };
 
@@ -95,6 +126,7 @@ export function BookingInteractionProvider({
   lines,
   rooms,
   blocks,
+  weekend,
   canUpdate,
   canOperate,
   canCancel,
@@ -104,6 +136,8 @@ export function BookingInteractionProvider({
   lines: DragLine[];
   rooms: DragRoom[];
   blocks: DragBlock[];
+  /** Noches de fin de semana y regla de estadía mixta del hotel (E.130). */
+  weekend: WeekendConfig;
   canUpdate: boolean;
   canOperate: boolean;
   canCancel: boolean;
@@ -136,17 +170,9 @@ export function BookingInteractionProvider({
   const roomById = useMemo(() => new Map(rooms.map((r) => [r.id, r])), [rooms]);
 
   const priceFor = useCallback(
-    (line: DragLine, roomId: string, checkIn: string, checkOut: string) => {
-      const room = rooms.find((r) => r.id === roomId);
-      if (!room) return line.linePriceCents;
-      const nights = Math.max(0, diffDays(checkIn, checkOut));
-      if (line.origin === "web") {
-        const extra = room.effectiveExtra > 0 ? room.effectiveExtra : room.effectiveBase;
-        return (room.effectiveBase + extra * Math.max(0, line.adults - 1)) * nights;
-      }
-      return room.effectiveBase * nights;
-    },
-    [rooms],
+    (line: DragLine, roomId: string, checkIn: string, checkOut: string) =>
+      previewLinePrice(line, rooms.find((r) => r.id === roomId), checkIn, checkOut, weekend),
+    [rooms, weekend],
   );
 
   const isValid = useCallback(
@@ -514,6 +540,7 @@ export function BookingInteractionProvider({
                 key={panelLine.lineId}
                 line={panelLine}
                 rooms={rooms}
+                weekend={weekend}
                 onMove={async (move, accept) => {
                   const ok = await doMove(move, accept, {
                     original: {
@@ -651,10 +678,12 @@ export function BookingInteractionProvider({
 function PanelMoveForm({
   line,
   rooms,
+  weekend,
   onMove,
 }: {
   line: DragLine;
   rooms: DragRoom[];
+  weekend: WeekendConfig;
   onMove: (move: DraftMove, accept: boolean) => Promise<boolean>;
 }) {
   const [roomId, setRoomId] = useState(line.roomId);
@@ -665,14 +694,7 @@ function PanelMoveForm({
 
   const room = rooms.find((r) => r.id === roomId);
   const nights = Math.max(0, diffDays(checkIn, checkOut));
-  const newPrice = room
-    ? line.origin === "web"
-      ? (room.effectiveBase +
-          (room.effectiveExtra > 0 ? room.effectiveExtra : room.effectiveBase) *
-            Math.max(0, line.adults - 1)) *
-        nights
-      : room.effectiveBase * nights
-    : line.linePriceCents;
+  const newPrice = previewLinePrice(line, room, checkIn, checkOut, weekend);
   const newTotal = line.totalCents - line.linePriceCents + newPrice;
   const priceChanged = newPrice !== line.linePriceCents;
   const needsConfirm = priceChanged && line.paymentsCents > 0;

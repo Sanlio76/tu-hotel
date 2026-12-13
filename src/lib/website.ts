@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { DEFAULT_WEEKEND_NIGHTS, asMixedStayRule, type WeekendConfig } from "@/lib/stay-price";
 
 import { formatMoney } from "@/lib/format";
 import type { LegalData } from "@/lib/legal-privacy-template";
@@ -53,6 +54,10 @@ export type PublicCategory = {
   base_price_cents: number;
   /** Precio menor entre las habitaciones activas (precio propio o de categoría). */
   from_price_cents: number;
+  /** Lo mismo para las noches de fin de semana (E.130). */
+  from_weekend_price_cents: number;
+  weekend_extra_guest_cents: number;
+  weekend: WeekendConfig;
   max_occupancy: number;
   extra_guest_cents: number;
   photo_url: string | null;
@@ -120,7 +125,10 @@ export async function getPublicCategories(
     .order("sort_order", { ascending: true });
 
   const categories = (data ?? []) as unknown as Array<
-    Omit<PublicCategory, "from_price_cents">
+    Omit<
+      PublicCategory,
+      "from_price_cents" | "from_weekend_price_cents" | "weekend_extra_guest_cents" | "weekend"
+    >
   >;
 
   // Precios desde la base (D-199, 0117): tarifa de la categoría y «desde», el
@@ -136,17 +144,36 @@ export async function getPublicCategories(
         night_cents: number;
         extra_guest_cents: number;
         from_night_cents: number;
+        weekend_night_cents: number;
+        weekend_extra_cents: number;
+        from_weekend_night_cents: number;
+        weekend_nights: number[];
+        mixed_stay_rule: string;
       }>
     ).map((p) => [p.category_id, p]),
   );
   return categories.map((cat) => {
     const price = priceByCategory.get(cat.id);
-    if (!price) return { ...cat, from_price_cents: cat.base_price_cents };
+    if (!price) {
+      return {
+        ...cat,
+        from_price_cents: cat.base_price_cents,
+        weekend_extra_guest_cents: cat.extra_guest_cents,
+        from_weekend_price_cents: cat.base_price_cents,
+        weekend: { weekendNights: DEFAULT_WEEKEND_NIGHTS, rule: "per_night" as const },
+      };
+    }
     return {
       ...cat,
       base_price_cents: price.night_cents,
       extra_guest_cents: price.extra_guest_cents,
       from_price_cents: price.from_night_cents,
+      weekend_extra_guest_cents: price.weekend_extra_cents,
+      from_weekend_price_cents: price.from_weekend_night_cents,
+      weekend: {
+        weekendNights: (price.weekend_nights ?? DEFAULT_WEEKEND_NIGHTS).map(Number),
+        rule: asMixedStayRule(price.mixed_stay_rule),
+      },
     };
   });
 }
