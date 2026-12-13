@@ -6190,3 +6190,11 @@ Rama `paso5-pase-paga-en-hotel`.
 **Verificación parcial:** typecheck OK, lint OK, `npm test` 345 unitarias + 286 de base OK. La E2E necesita 0110 en la base compartida.
 
 **0110 aplicada** en la base compartida («Sí, aplicala»). E2E de lo tocado, según D-194 (traslado, Recepción, Mantenimiento y POS): **4 OK**. Se comprobó que no quedaron reservas, huéspedes ni incidencias de prueba. La suite completa se corre antes de publicar.
+
+## 2026-12-12 — Publicación del paso 6 (8.143)
+
+**Decisión del responsable:** «Sí, publicá».
+
+- **Suite E2E completa sobre `master` (`1f8af7b`), según D-194:** 54 OK / 1 omitida.
+- **Publicado** con `npm run deploy:cloudflare`: versión `c9cd1acb-a35e-42e0-b6cd-43ca2ca3d8f8`. Incluye el traslado por tramos (D-188). La 0110 ya estaba aplicada.
+- **Comprobado en producción sin sesión ni datos nuevos:** `/`, `/h/demo-giraldilla`, `/login` y `/api/health` responden 200; `/dashboard` redirige al login.
