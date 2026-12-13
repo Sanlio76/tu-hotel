@@ -36,9 +36,12 @@ function nextDayISO(day: string): string {
  */
 export function CalendarDragProvider({
   hotelId,
+  newTab = false,
   children,
 }: {
   hotelId: string;
+  /** Pantalla completa: la reserva nueva se abre en otra pestaña. */
+  newTab?: boolean;
   children: ReactNode;
 }) {
   const router = useRouter();
@@ -92,12 +95,20 @@ export function CalendarDragProvider({
           checkIn: start,
           checkOut: nextDayISO(end),
         });
-        router.push(`/dashboard/${hotelId}/bookings/new?${qs.toString()}`);
+        const url = `/dashboard/${hotelId}/bookings/new?${qs.toString()}`;
+        if (newTab) window.open(url, "_blank", "noopener");
+        else router.push(url);
       }
     }
     window.addEventListener("mouseup", onMouseUp);
     return () => window.removeEventListener("mouseup", onMouseUp);
-  }, [hotelId, router]);
+  }, [hotelId, newTab, router]);
+
+  // Mientras se arrastra una selección, el refresco automático espera (D-200).
+  useEffect(() => {
+    if (selection) document.body.dataset.calBusySelect = "1";
+    else delete document.body.dataset.calBusySelect;
+  }, [selection]);
 
   return (
     <DragContext.Provider
@@ -115,10 +126,12 @@ export function FreeCellLink({
   day,
   className = "",
   title,
+  newTab = false,
 }: {
   hotelId: string;
   roomId: string;
   day: string;
+  newTab?: boolean;
   className?: string;
   title?: string;
 }) {
@@ -134,6 +147,8 @@ export function FreeCellLink({
     <a
       href={`/dashboard/${hotelId}/bookings/new?${qs.toString()}`}
       title={title ?? `Nueva reserva desde el ${day}`}
+      target={newTab ? "_blank" : undefined}
+      rel={newTab ? "noopener" : undefined}
       onDragStart={(e) => e.preventDefault()}
       onMouseDown={(e) => {
         if (e.button === 0) ctx?.startDrag(roomId, day);

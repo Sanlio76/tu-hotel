@@ -248,6 +248,13 @@ export function BookingInteractionProvider({
     doMoveRef.current = doMove;
   }, [doMove]);
 
+  // Con el panel de una reserva, una confirmación o un movimiento en curso, el
+  // refresco automático espera (D-200).
+  useEffect(() => {
+    if (panelLineId || draft || busy) document.body.dataset.calBusyPanel = "1";
+    else delete document.body.dataset.calBusyPanel;
+  }, [panelLineId, draft, busy]);
+
   const confirmDraft = useCallback(() => {
     if (!draft) return;
     const original: DraftMove = {
@@ -308,6 +315,7 @@ export function BookingInteractionProvider({
             return;
           }
           dragging = true;
+          document.body.dataset.calBusyDrag = "1";
         }
         const target = document.elementFromPoint(ev.clientX, ev.clientY);
         const cell = target?.closest?.<HTMLElement>("[data-room-id]");
@@ -337,6 +345,7 @@ export function BookingInteractionProvider({
         window.removeEventListener("pointerup", onUp);
         window.removeEventListener("pointercancel", onCancel);
         clearHighlights();
+        delete document.body.dataset.calBusyDrag;
       }
 
       function onUp() {
@@ -344,6 +353,7 @@ export function BookingInteractionProvider({
         window.removeEventListener("pointerup", onUp);
         window.removeEventListener("pointercancel", onCancel);
         clearHighlights();
+        delete document.body.dataset.calBusyDrag;
         if (!dragging) return;
         suppressClickRef.current = true;
         setTimeout(() => {
