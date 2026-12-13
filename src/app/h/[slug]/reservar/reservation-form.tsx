@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { stayPrice, type WeekendConfig } from "@/lib/stay-price";
+import type { StayQuote } from "@/lib/website";
 
 import { submitWebBooking } from "../actions";
 
@@ -23,6 +24,7 @@ export function ReservationForm({
   t,
   depositPercent = null,
   depositMinCents = null,
+  quotes = [],
 }: {
   slug: string;
   hotelId: string;
@@ -42,13 +44,16 @@ export function ReservationForm({
   t: Record<string, string>;
   depositPercent?: number | null;
   depositMinCents?: number | null;
+  /** Precio con promo de la base por cantidad de personas (E.131). */
+  quotes?: StayQuote[];
 }) {
   const [adults, setAdults] = useState(1);
   // 0 = la persona extra paga lo mismo que la noche; si hay valor, se usa ese.
   const extraPrice =
     category.extra_guest_cents > 0 ? category.extra_guest_cents : category.base_price_cents;
   // Noche por noche, con fin de semana: misma regla que cobra la base (E.130).
-  const total =
+  const quote = quotes.find((q) => q.adults === adults);
+  const localTotal =
     nights > 0 && checkin && checkout
       ? stayPrice(
           {
@@ -63,6 +68,7 @@ export function ReservationForm({
           category.weekend,
         ).total
       : 0;
+  const total = quote?.total_cents ?? localTotal;
   const maxPeople = Math.max(1, category.max_occupancy || 20);
   const depositDue =
     depositPercent && depositPercent >= 1 && depositPercent <= 99
@@ -123,7 +129,14 @@ export function ReservationForm({
 
       <div className="flex items-center justify-between border-t border-stone-100 pt-3">
         <span className="text-sm text-stone-600">{t.total}</span>
-        <span className="text-lg font-semibold">{formatPesos(total)}</span>
+        <span className="text-lg font-semibold">
+          {quote?.promo_name && quote.normal_cents > total && (
+            <span className="mr-2 text-sm font-normal text-stone-400 line-through">
+              {formatPesos(quote.normal_cents)}
+            </span>
+          )}
+          {formatPesos(total)}
+        </span>
       </div>
       {depositDue < total && (
         <div className="space-y-1 text-sm">

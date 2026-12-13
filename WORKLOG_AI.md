@@ -6398,3 +6398,32 @@ Rama `paso5-pase-paga-en-hotel`.
 - **Aplicada la 0118 en la base compartida:** 2310 estadías comparadas (11 habitaciones × 14 fechas × 1 a 5 noches × sin, 1 o 3 personas) dan el mismo precio que la regla anterior; ninguna tarifa tiene aún precio de fin de semana. La E2E no dejó tarifas activas ni cambió la configuración del hotel demo.
 
 **Pendientes:** publicar (suite completa antes); E.131 (promos y combos).
+
+## 2026-12-13 — E.131: Tarifas, etapa 3 — promos, combos y estadía mínima (8.156)
+
+**Decisión del responsable:** D-199 y A-53 (valores por defecto); «Seguir con E.131»; «Sí, aplicala» para la 0119.
+
+**Cambios:**
+- **Migración 0119** (`0119_promos_min_stay.sql`):
+  - `promos` y `promo_rates`: paquete o descuento, fechas opcionales, noches de más, prioridad, mínimo de noches, alcance por tarifa; con RLS por `rates.view`;
+  - `stay_restrictions` (fechas especiales con estadía mínima) y `rates.min_nights`;
+  - `booking_rooms.promo_id` como referencia;
+  - `room_stay_quote` (noche por noche + promo que gana): `room_stay_price` la usa, igual que `create_booking`, `create_web_booking_server` y `move_booking_room`;
+  - `validate_booking_rules` suma la estadía mínima de la tarifa y de las fechas especiales;
+  - `public_category_quotes` (web, anónima);
+  - `save_promo`, `archive_promo`, `set_rate_min_nights`, `create_stay_restriction` y `archive_stay_restriction`: con `rates.edit` y auditadas.
+- **Pantalla «Promos y estadía mínima»** (enlace desde Tarifas): alta y edición de promos, aviso de vencimiento, promos sin vencimiento, vencidas, estadía mínima por tarifa y fechas especiales.
+- **Reserva web:** listado y formulario con el precio de la base, con la promo y el precio normal tachado.
+
+**Pruebas:**
+- `tests/unit/promos.test.ts` (2).
+- `tests/db/promos.test.ts` (11).
+- `e2e/promos.spec.ts`: promo a 200 días, vista en la web y archivada; fecha especial creada y quitada.
+
+**Verificación:**
+- typecheck OK, lint OK, 360 unitarias + 328 de base OK, build OK.
+- **Aplicada la 0119 en la base compartida:** 1260 estadías del hotel demo comparadas antes y después dan el mismo precio.
+- E2E (promos, tarifas, sitio público, precio propio web, reserva nueva, mover en el calendario): **15 OK**. En la primera corrida falló un selector de la prueba («Descuento (%)» también es una opción del tipo); corregido.
+- Después de la E2E: 0 promos y 0 fechas especiales activas, 0 tarifas con mínimo.
+
+**Pendientes:** publicar (suite completa antes; E.127 a E.131 sin publicar); E.132 (aviso por dólar: antes, comparar dos fuentes gratuitas y sin clave).
