@@ -3,11 +3,9 @@ import { notFound } from "next/navigation";
 import { requireAgendaEditorPage } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, inputClass } from "@/components/ui/field";
-import { PageHeader } from "@/components/ui/page-header";
 import {
   AGENDA_STATUS_LABEL,
   agendaImageUrl,
@@ -20,6 +18,7 @@ import {
   addEditorImage,
   addEditorOccurrence,
   archiveEditorEvent,
+  autosaveEditorEvent,
   deleteEditorImage,
   deleteEditorOccurrence,
   duplicateEditorEvent,
@@ -28,7 +27,7 @@ import {
   updateEditorKiosk,
 } from "../actions";
 import { startAgendaPayment } from "../../pagos/actions";
-import { EventForm } from "../event-form";
+import { EventStudio } from "../event-form";
 import { AgendaImageUpload } from "../images-manager";
 
 type EventDetail = {
@@ -69,7 +68,7 @@ type EventDetail = {
 
 const EDITABLE = ["draft", "rejected", "published"];
 
-/** Edición de un evento propio: datos, fechas, fotos y envío/publicación. */
+/** Estudio de un evento propio (D-197, H23): datos, fechas, fotos, kiosco y envío/publicación. */
 export default async function EditEditorEventPage({
   params,
   searchParams,
@@ -126,21 +125,13 @@ export default async function EditEditorEventPage({
     return updateEditorEvent(formData);
   }
 
-  return (
-    <div className="space-y-8">
-      <PageHeader
-        title={event.title}
-        description="Datos, fechas y fotos del evento."
-        actions={
-          <Badge tone={agendaStatusTone(event.status)}>
-            {AGENDA_STATUS_LABEL[event.status] ?? event.status}
-          </Badge>
-        }
-      />
+  const tz = "America/Argentina/Buenos_Aires";
+  const draftLike = event.status === "draft" || event.status === "rejected";
 
+  const notices = (
+    <>
       {error && <Alert tone="error">{error}</Alert>}
       {ok && <Alert tone="ok">{ok}</Alert>}
-
       {event.status === "rejected" && event.rejection_reason && (
         <Alert tone="warning">Motivo del rechazo: {event.rejection_reason}</Alert>
       )}
@@ -158,157 +149,120 @@ export default async function EditEditorEventPage({
       {event.status === "archived" && (
         <Alert tone="warning">Este evento está archivado y ya no se muestra.</Alert>
       )}
+    </>
+  );
 
-      {editable && (
-        <EventForm
-          submitLabel="Guardar cambios"
-          showOccurrences={false}
-          formAction={updateAction}
-          initial={{
-            title: event.title,
-            summary: event.summary,
-            description: event.description,
-            category: event.category,
-            venueName: event.venue_name,
-            address: event.address ?? "",
-            latitude: event.latitude?.toString() ?? "",
-            longitude: event.longitude?.toString() ?? "",
-            isFree: event.is_free,
-            priceText: event.price_text ?? "",
-            ticketUrl: event.ticket_url ?? "",
-            social: event.social_links ?? {},
-            videoUrl: event.video_url ?? event.kiosk_video_url ?? "",
-            contactName: event.contact_name ?? "",
-            contactWhatsapp: event.contact_whatsapp ?? "",
-            contactPhone: event.contact_phone ?? "",
-            contactEmail: event.contact_email ?? "",
-            showWhatsapp: event.show_whatsapp,
-            showPhone: event.show_phone,
-            showEmail: event.show_email,
-            titleEn: event.title_en ?? "",
-            summaryEn: event.summary_en ?? "",
-            descriptionEn: event.description_en ?? "",
-          }}
-        >
-          <input type="hidden" name="eventId" value={id} />
-        </EventForm>
+  const datesSlot = (
+    <div className="space-y-3 border-t border-stone-100 pt-4">
+      <p className="text-sm font-medium text-stone-900">Fechas</p>
+      <p className="text-xs text-stone-500">Funciones o días del evento (mínimo una para enviar).</p>
+      {occurrences.length === 0 ? (
+        <p className="text-sm text-stone-600">Todavía no hay fechas cargadas.</p>
+      ) : (
+        <ul className="space-y-2">
+          {occurrences.map((occ) => (
+            <li
+              key={occ.id}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-stone-200 px-3 py-2 text-sm"
+            >
+              <span>
+                {formatOccurrence(occ.starts_at, occ.ends_at, tz, "es-AR")}
+                {occ.note && <span className="text-stone-500"> · {occ.note}</span>}
+              </span>
+              <form action={deleteEditorOccurrence}>
+                <input type="hidden" name="eventId" value={id} />
+                <input type="hidden" name="occurrenceId" value={occ.id} />
+                <Button type="submit" variant="ghost" size="sm">
+                  Quitar
+                </Button>
+              </form>
+            </li>
+          ))}
+        </ul>
       )}
-
-      {editable && (
-        <>
-          <Card title="Fechas" description="Funciones o días del evento (mínimo una para publicar).">
-            {occurrences.length === 0 ? (
-              <p className="text-sm text-stone-600">Todavía no hay fechas cargadas.</p>
-            ) : (
-              <ul className="space-y-2">
-                {occurrences.map((occ) => (
-                  <li
-                    key={occ.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-stone-200 px-3 py-2 text-sm"
-                  >
-                    <span>
-                      {formatOccurrence(occ.starts_at, occ.ends_at, "America/Argentina/Buenos_Aires", "es-AR")}
-                      {occ.note && <span className="text-stone-500"> · {occ.note}</span>}
-                    </span>
-                    <form action={deleteEditorOccurrence}>
-                      <input type="hidden" name="eventId" value={id} />
-                      <input type="hidden" name="occurrenceId" value={occ.id} />
-                      <Button type="submit" variant="ghost" size="sm">
-                        Quitar
-                      </Button>
-                    </form>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <form action={addEditorOccurrence} className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]">
-              <input type="hidden" name="eventId" value={id} />
-              <Field label="Desde">
-                <input type="datetime-local" name="startsAt" required className={inputClass} />
-              </Field>
-              <Field label="Hasta">
-                <input type="datetime-local" name="endsAt" required className={inputClass} />
-              </Field>
-              <Field label="Nota (opcional)">
-                <input name="note" className={inputClass} placeholder="Función 20 h" />
-              </Field>
-              <Button type="submit" variant="secondary" size="sm" className="self-end">
-                Agregar fecha
-              </Button>
-            </form>
-            {kind === "private" && event.status === "published" && (
-              <p className="text-xs text-stone-500">
-                Ojo: cambiar fechas o datos centrales de un evento privado publicado lo vuelve a
-                revisión. Las fotos, el texto alternativo, las redes y el link de entradas no.
-              </p>
-            )}
-          </Card>
-
-          <Card title="Fotos" description="Hasta 6. La primera es la de la tarjeta.">
-            {images.length > 0 && (
-              <ul className="grid gap-3 sm:grid-cols-3">
-                {images.map((img) => (
-                  <li key={img.id} className="space-y-2">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={agendaImageUrl(img.storage_path)}
-                      alt={img.alt_text}
-                      className="aspect-[16/9] w-full rounded-lg border border-stone-200 object-cover"
-                    />
-                    <p className="text-xs text-stone-500">{img.alt_text || "(sin texto alternativo)"}</p>
-                    <form action={deleteEditorImage}>
-                      <input type="hidden" name="eventId" value={id} />
-                      <input type="hidden" name="imageId" value={img.id} />
-                      <Button type="submit" variant="ghost" size="sm">
-                        Quitar foto
-                      </Button>
-                    </form>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <AgendaImageUpload uploadAction={addEditorImage} eventId={id} />
-          </Card>
-
-          <Card
-            title="Diseño de pantalla (kiosco)"
-            description="Cómo se ve este evento en las pantallas de los hoteles: diseño, fondo, logo, video y descripción."
-          >
-            <KioskSettingsForm
-              eventId={id}
-              formAction={updateEditorKiosk}
-              initial={{
-                layout: event.kiosk_layout,
-                descriptionPos: event.kiosk_description_pos,
-                bgPath: event.kiosk_bg_path,
-                bgUrl: event.kiosk_bg_path ? agendaImageUrl(event.kiosk_bg_path) : null,
-                logoPath: event.kiosk_logo_path,
-                logoUrl: event.kiosk_logo_path ? agendaImageUrl(event.kiosk_logo_path) : null,
-                videoUrl: event.kiosk_video_url,
-                accentColor: event.kiosk_accent_color,
-              }}
-              preview={{
-                title: event.title,
-                imageUrl: images[0] ? agendaImageUrl(images[0].storage_path) : null,
-                nextDateText: occurrences[0]
-                  ? formatOccurrence(
-                      occurrences[0].starts_at,
-                      occurrences[0].ends_at,
-                      "America/Argentina/Buenos_Aires",
-                      "es-AR",
-                    )
-                  : null,
-                venueName: event.venue_name,
-                address: event.address,
-                description: event.description,
-                isFree: event.is_free,
-                priceText: event.price_text,
-              }}
-            />
-          </Card>
-        </>
+      <form action={addEditorOccurrence} className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]">
+        <input type="hidden" name="eventId" value={id} />
+        <Field label="Desde">
+          <input type="datetime-local" name="startsAt" required className={inputClass} />
+        </Field>
+        <Field label="Hasta">
+          <input type="datetime-local" name="endsAt" required className={inputClass} />
+        </Field>
+        <Field label="Nota (opcional)">
+          <input name="note" className={inputClass} placeholder="Función 20 h" />
+        </Field>
+        <Button type="submit" variant="secondary" size="sm" className="self-end">
+          Agregar fecha
+        </Button>
+      </form>
+      {kind === "private" && event.status === "published" && (
+        <p className="text-xs text-stone-500">
+          Ojo: cambiar fechas de un evento privado publicado lo vuelve a revisión.
+        </p>
       )}
+    </div>
+  );
 
+  const photosSlot = (
+    <div className="space-y-3">
+      <p className="text-xs text-stone-500">Hasta 6 fotos.</p>
+      {images.length > 0 && (
+        <ul className="grid gap-3 sm:grid-cols-3">
+          {images.map((img) => (
+            <li key={img.id} className="space-y-2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={agendaImageUrl(img.storage_path)}
+                alt={img.alt_text}
+                className="aspect-[16/9] w-full rounded-lg border border-stone-200 object-cover"
+              />
+              <p className="text-xs text-stone-500">{img.alt_text || "(sin texto alternativo)"}</p>
+              <form action={deleteEditorImage}>
+                <input type="hidden" name="eventId" value={id} />
+                <input type="hidden" name="imageId" value={img.id} />
+                <Button type="submit" variant="ghost" size="sm">
+                  Quitar foto
+                </Button>
+              </form>
+            </li>
+          ))}
+        </ul>
+      )}
+      <AgendaImageUpload uploadAction={addEditorImage} eventId={id} />
+    </div>
+  );
+
+  const kioskSlot = (
+    <KioskSettingsForm
+      eventId={id}
+      formAction={updateEditorKiosk}
+      initial={{
+        layout: event.kiosk_layout,
+        descriptionPos: event.kiosk_description_pos,
+        bgPath: event.kiosk_bg_path,
+        bgUrl: event.kiosk_bg_path ? agendaImageUrl(event.kiosk_bg_path) : null,
+        logoPath: event.kiosk_logo_path,
+        logoUrl: event.kiosk_logo_path ? agendaImageUrl(event.kiosk_logo_path) : null,
+        videoUrl: event.kiosk_video_url,
+        accentColor: event.kiosk_accent_color,
+      }}
+      preview={{
+        title: event.title,
+        imageUrl: images[0] ? agendaImageUrl(images[0].storage_path) : null,
+        nextDateText: occurrences[0]
+          ? formatOccurrence(occurrences[0].starts_at, occurrences[0].ends_at, tz, "es-AR")
+          : null,
+        venueName: event.venue_name,
+        address: event.address,
+        description: event.description,
+        isFree: event.is_free,
+        priceText: event.price_text,
+      }}
+    />
+  );
+
+  const footerSlot = (
+    <>
       {event.status === "approved_unpaid" && (
         <Card
           title="Pago de la publicación"
@@ -341,39 +295,73 @@ export default async function EditEditorEventPage({
           </p>
         </Card>
       )}
-
-      <Card title="Acciones">
-        <div className="flex flex-wrap gap-2">
-          {(event.status === "draft" || event.status === "rejected") && (
-            <form action={submitEditorEvent}>
-              <input type="hidden" name="eventId" value={id} />
-              <Button type="submit">
-                {kind === "municipal" ? "Publicar" : "Enviar a revisión"}
-              </Button>
-            </form>
-          )}
-          <form action={duplicateEditorEvent}>
+      <div className="flex flex-wrap gap-2 border-t border-stone-200 pt-4">
+        <form action={duplicateEditorEvent}>
+          <input type="hidden" name="eventId" value={id} />
+          <Button type="submit" variant="secondary" size="sm">
+            Duplicar evento
+          </Button>
+        </form>
+        {event.status !== "archived" && (
+          <form action={archiveEditorEvent}>
             <input type="hidden" name="eventId" value={id} />
-            <Button type="submit" variant="secondary">
-              Duplicar evento
+            <Button type="submit" variant="secondary" size="sm">
+              Archivar
             </Button>
           </form>
-          {event.status !== "archived" && (
-            <form action={archiveEditorEvent}>
-              <input type="hidden" name="eventId" value={id} />
-              <Button type="submit" variant="secondary">
-                Archivar
-              </Button>
-            </form>
-          )}
-        </div>
-        {occurrences.length === 0 && (event.status === "draft" || event.status === "rejected") && (
-          <p className="text-xs text-stone-500">
-            Para {kind === "municipal" ? "publicar" : "enviar a revisión"} hace falta al menos una
-            fecha.
-          </p>
         )}
-      </Card>
-    </div>
+      </div>
+    </>
+  );
+
+  return (
+    <EventStudio
+      eventId={id}
+      statusLabel={AGENDA_STATUS_LABEL[event.status] ?? event.status}
+      statusTone={agendaStatusTone(event.status)}
+      kind={kind}
+      editable={editable}
+      autosaveOn={draftLike}
+      primaryLabel={draftLike ? (kind === "municipal" ? "Publicar" : "Enviar a revisión") : null}
+      saveAction={updateAction}
+      autosaveAction={autosaveEditorEvent}
+      submitAction={submitEditorEvent}
+      occurrenceCount={occurrences.length}
+      imageCount={images.length}
+      firstImageUrl={images[0] ? agendaImageUrl(images[0].storage_path) : null}
+      nextDateText={
+        occurrences[0] ? formatOccurrence(occurrences[0].starts_at, occurrences[0].ends_at, tz, "es-AR") : null
+      }
+      notices={notices}
+      datesSlot={editable ? datesSlot : undefined}
+      photosSlot={editable ? photosSlot : undefined}
+      kioskSlot={editable ? kioskSlot : undefined}
+      footerSlot={footerSlot}
+      initial={{
+        title: event.title,
+        summary: event.summary,
+        description: event.description,
+        category: event.category,
+        venueName: event.venue_name,
+        address: event.address ?? "",
+        latitude: event.latitude?.toString() ?? "",
+        longitude: event.longitude?.toString() ?? "",
+        isFree: event.is_free,
+        priceText: event.price_text ?? "",
+        ticketUrl: event.ticket_url ?? "",
+        social: event.social_links ?? {},
+        videoUrl: event.video_url ?? event.kiosk_video_url ?? "",
+        contactName: event.contact_name ?? "",
+        contactWhatsapp: event.contact_whatsapp ?? "",
+        contactPhone: event.contact_phone ?? "",
+        contactEmail: event.contact_email ?? "",
+        showWhatsapp: event.show_whatsapp,
+        showPhone: event.show_phone,
+        showEmail: event.show_email,
+        titleEn: event.title_en ?? "",
+        summaryEn: event.summary_en ?? "",
+        descriptionEn: event.description_en ?? "",
+      }}
+    />
   );
 }

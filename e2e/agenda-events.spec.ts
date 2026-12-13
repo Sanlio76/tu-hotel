@@ -37,15 +37,25 @@ async function login(page: Page, email: string) {
 
 async function createEvent(page: Page, title: string) {
   createdTitles.push(title);
+  // «Nuevo evento» pide solo el título; lo demás se completa en el estudio, que guarda solo (D-197).
   await page.goto("/editor/eventos/nuevo");
   await page.getByLabel("Título", { exact: true }).fill(title);
+  await page.getByRole("button", { name: "Crear borrador" }).click();
+  await expect(page).toHaveURL(/\/editor\/eventos\/[0-9a-f-]+/, { timeout: 30000 });
+  const checklist = page.getByTestId("event-checklist");
+  await expect(checklist).toContainText("Falta para enviar");
   await page.getByLabel("Resumen corto").fill("Resumen de prueba E2E");
   await page.getByLabel("Descripción completa").fill("Descripción de prueba E2E.");
   await page.getByLabel("Lugar", { exact: true }).fill("Plaza E2E");
-  await page.locator('input[name="occStarts"]').fill("2099-01-10T20:00");
-  await page.locator('input[name="occEnds"]').fill("2099-01-10T23:00");
-  await page.getByRole("button", { name: "Crear evento" }).click();
-  await expect(page).toHaveURL(/\/editor\/eventos\/[0-9a-f-]+/, { timeout: 30000 });
+  // Agregar la fecha envía otro formulario: antes se guarda lo pendiente.
+  await page.locator('input[name="startsAt"]').fill("2099-01-10T20:00");
+  await page.locator('input[name="endsAt"]').fill("2099-01-10T23:00");
+  await page.getByRole("button", { name: "Agregar fecha" }).click();
+  await expect(page.getByText("Fecha agregada")).toBeVisible({ timeout: 30000 });
+  await expect(checklist).toContainText("Listo para", { timeout: 30000 });
+  // Lo escrito antes de agregar la fecha quedó guardado.
+  await page.reload();
+  await expect(page.getByLabel("Lugar", { exact: true })).toHaveValue("Plaza E2E");
 }
 
 test.describe("agenda: flujo de publicación (Parte B)", () => {
@@ -99,9 +109,9 @@ test.describe("agenda: flujo de publicación (Parte B)", () => {
     await expect(page.getByText(/Motivo del rechazo: Falta el lugar exacto/)).toBeVisible({
       timeout: 30000,
     });
+    // Rechazado se guarda solo: sin botón de guardar.
     await page.getByLabel("Lugar", { exact: true }).fill("Teatro E2E, Calle 9");
-    await page.getByRole("button", { name: "Guardar cambios" }).click();
-    await expect(page).toHaveURL(/ok=Cambios%20guardados/, { timeout: 30000 });
+    await expect(page.getByTestId("save-status")).toContainText("Guardado", { timeout: 30000 });
     await page.getByRole("button", { name: "Enviar a revisión" }).click();
     await expect(page.getByText("En revisión").first()).toBeVisible({ timeout: 30000 });
 

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireAgendaEditorSession } from "@/lib/auth/session";
+import type { SaveOutcome } from "@/lib/autosave";
 import { isAppError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/server";
 
@@ -48,12 +49,16 @@ function socialLinks(formData: FormData): Record<string, string> {
   return out;
 }
 
-/** Contactos + video público + geocodificación al guardar (errores no bloquean el guardado principal salvo validación de la base). */
+/**
+ * Contactos + video público + geocodificación al guardar (errores no bloquean el guardado principal salvo validación de la base).
+ * El guardado automático no geocodifica (Nominatim admite pocos pedidos): la ubicación se calcula al enviar o al guardar a mano.
+ */
 async function applyContactsVideoGeocode(
   supabase: Awaited<ReturnType<typeof createClient>>,
   eventId: string,
   formData: FormData,
   venueName: string,
+  geocode = true,
 ): Promise<string | null> {
   const { error: contactsError } = await supabase.rpc(
     "update_agenda_event_contacts",
@@ -75,6 +80,7 @@ async function applyContactsVideoGeocode(
     p_video_url: text(formData, "videoUrl") || null,
   });
   if (videoError) return videoError.message;
+  if (!geocode) return null;
 
   // Geocodificar una sola vez en el servidor cuando cambia la dirección o
   // todavía no hay coordenadas. Falla silenciosa: queda para el próximo guardado.
@@ -127,19 +133,34 @@ async function rpcOrBack(
   backTo(eventId, okMessage, true);
 }
 
-/** Alta de evento (borrador) + sus fechas iniciales. */
-export async function createEditorEvent(formData: FormData) {
+/**
+ * Alta de evento (D-197): solo con el título se crea el borrador y se abre el
+ * estudio, que guarda solo lo demás mientras se escribe.
+ */
+export async function createEditorDraft(formData: FormData) {
   await requireAgendaEditorSession();
-
-  const starts = formData.getAll("occStarts").map(String);
-  const ends = formData.getAll("occEnds").map(String);
-  const notes = formData.getAll("occNotes").map(String);
+  const title = text(formData, "title");
+  if (title.length < 2) {
+    redirect(`/editor/eventos/nuevo?error=${encodeURIComponent("Escribí el título del evento.")}`);
+  }
 
   const supabase = await createClient();
   const { data: eventId, error } = await supabase.rpc("create_agenda_event", {
-    ...coreParams(formData),
-    p_ticket_url: text(formData, "ticketUrl") || null,
-    p_social_links: socialLinks(formData),
+    p_title: title,
+    p_summary: "",
+    p_description: "",
+    p_category: "otro",
+    p_venue_name: "",
+    p_address: null,
+    p_latitude: null,
+    p_longitude: null,
+    p_is_free: false,
+    p_price_text: null,
+    p_ticket_url: null,
+    p_social_links: {},
+    p_title_en: null,
+    p_summary_en: null,
+    p_description_en: null,
   });
   if (error || !eventId) {
     redirect(
@@ -147,28 +168,55 @@ export async function createEditorEvent(formData: FormData) {
     );
   }
 
-  const id = eventId as string;
-  for (let i = 0; i < starts.length; i++) {
-    if (!starts[i] || !ends[i]) continue;
-    const { error: occError } = await supabase.rpc("add_agenda_occurrence", {
-      p_event_id: id,
-      p_starts_at: new Date(starts[i]).toISOString(),
-      p_ends_at: new Date(ends[i]).toISOString(),
-      p_note: notes[i]?.trim() || null,
-    });
-    if (occError) backTo(id, occError.message);
+  revalidatePath("/editor/eventos");
+  redirect(`/editor/eventos/${eventId as string}?ok=${encodeURIComponent("Borrador creado: lo demás se guarda solo")}`);
+}
+
+/**
+ * Guardado automático del estudio (D-197): solo borradores y rechazados.
+ * No redirige ni geocodifica; devuelve el resultado para la barra superior.
+ */
+export async function autosaveEditorEvent(formData: FormData): Promise<SaveOutcome> {
+  try {
+    await requireAgendaEditorSession();
+  } catch {
+    return { ok: false, error: "Tu sesión terminó. Volvé a entrar." };
   }
+  const eventId = text(formData, "eventId");
+  if (!eventId) return { ok: false, error: "Evento inválido." };
+
+  const supabase = await createClient();
+  const { data: current } = await supabase
+    .from("agenda_events")
+    .select("status")
+    .eq("id", eventId)
+    .maybeSingle();
+  if (!current || !["draft", "rejected"].includes(current.status as string)) {
+    return { ok: false, error: "Este evento ya no se guarda solo: recargá la página." };
+  }
+
+  const { error } = await supabase.rpc("update_agenda_event", {
+    p_event_id: eventId,
+    ...coreParams(formData),
+  });
+  if (error) return { ok: false, error: error.message };
+
+  const { error: linksError } = await supabase.rpc("set_agenda_event_links", {
+    p_event_id: eventId,
+    p_ticket_url: text(formData, "ticketUrl") || null,
+    p_social_links: socialLinks(formData),
+  });
+  if (linksError) return { ok: false, error: linksError.message };
 
   const extraError = await applyContactsVideoGeocode(
     supabase,
-    id,
+    eventId,
     formData,
     text(formData, "venueName"),
+    false,
   );
-  if (extraError) backTo(id, extraError);
-
-  revalidatePath("/editor/eventos");
-  redirect(`/editor/eventos/${id}?ok=${encodeURIComponent("Evento creado en borrador")}`);
+  if (extraError) return { ok: false, error: extraError };
+  return { ok: true };
 }
 
 /** Edición de datos centrales + links/redes. */
@@ -283,6 +331,25 @@ export async function submitEditorEvent(formData: FormData) {
   if (!eventId) backTo(null, "Evento inválido.");
 
   const supabase = await createClient();
+  // El guardado automático no geocodifica: la ubicación se calcula al enviar.
+  const { data: place } = await supabase
+    .from("agenda_events")
+    .select("venue_name, address")
+    .eq("id", eventId)
+    .maybeSingle();
+  if (place?.address) {
+    const { geocodeAddress } = await import("@/lib/geocode");
+    const coords = await geocodeAddress(
+      [place.venue_name, place.address].filter(Boolean).join(", "),
+    );
+    if (coords) {
+      await supabase.rpc("set_agenda_event_coords", {
+        p_event_id: eventId,
+        p_latitude: coords.lat,
+        p_longitude: coords.lng,
+      });
+    }
+  }
   await rpcOrBack(
     eventId,
     () => supabase.rpc("submit_agenda_event", { p_event_id: eventId }),

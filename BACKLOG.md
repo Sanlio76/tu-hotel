@@ -278,7 +278,7 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.123 | **Plan 12/12, paso 7 — Cargos primera etapa y apellido** | P1 | H11, H17, H19, H7 | Hecho (D-195, 8.144): quién pidió y canal obligatorios, aviso al huésped (simulado), anulación propia o sobre el umbral con encargado (`charges.authorize`), cualquier apellido del titular, PIN reemitido con motivo y visible una vez en «Mi estadía». Mig. 0111 + 0112. Diferidos: H12 (aprobación) y firma. |
 | E.124 | **Plan 12/12, paso 8 — Recepción: no-show, limpieza, daños** | P2 | H20 | Hecho (D-196, 8.146): no-show con motivo y deshacer si la habitación sigue libre; el check-out deja «Por limpiar» (configurable); cargo por daño después del check-out con encargado, motivo e incidencia, dentro del plazo del hotel (7 días). Mig. 0113. |
 | E.126 | **Retirar el no-show de un clic** | P3 | H20 | Hecho (8.148): la 0114 quita el permiso de ejecución de `mark_no_show(uuid)`; la función queda en la base para poder volver atrás. El panel usa solo el no-show con motivo. |
-| E.125 | **Plan 12/12, paso 9 — Portal del editor de Agenda** | P3 | H23 | Pendiente (D-192). API oficial de WhatsApp: más adelante (D-186). |
+| E.125 | **Plan 12/12, paso 9 — Portal del editor de Agenda** | P3 | H23 | Hecho (D-197, 8.149): portal en formato estudio (barra superior y riel), alta con solo el título, secciones plegables con vista previa y faltantes, guardado automático en borradores. Mig. 0115. API oficial de WhatsApp: más adelante (D-186). |
 
 Correcciones del editor:
 
