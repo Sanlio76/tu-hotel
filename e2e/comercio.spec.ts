@@ -40,7 +40,7 @@ test.describe("comercio (POS)", () => {
 
     const { data: room } = await admin
       .from("rooms")
-      .select("id, code")
+      .select("id, code, clean_status")
       .eq("hotel_id", hotelId)
       .eq("status", "active")
       .order("sort_order")
@@ -370,6 +370,8 @@ test.describe("comercio (POS)", () => {
         .from("hotels")
         .update({ enabled_modules: origModules, settings: origSettings })
         .eq("id", hotelId);
+      // El check-out deja la habitación «Por limpiar» (D-190): se restaura.
+      await admin.from("rooms").update({ clean_status: room!.clean_status }).eq("id", room!.id);
     }
   });
 });

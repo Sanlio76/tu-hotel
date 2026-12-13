@@ -312,6 +312,24 @@ export async function saveChargeVoidThreshold(formData: FormData) {
   ok(hotelId, "Umbral de anulación de cargos guardado");
 }
 
+/** Reglas de Recepción (D-190): check-out deja «Por limpiar» y días para cargos posteriores. */
+export async function saveReceptionRules(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "settings", "manage");
+  const days = Number(String(formData.get("postCheckoutDays") ?? "7"));
+  if (!Number.isInteger(days) || days < 0 || days > 60) {
+    fail(hotelId, "Los días para cargos posteriores van de 0 a 60.");
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_hotel_reception_rules", {
+    p_hotel_id: hotelId,
+    p_checkout_marks_dirty: formData.get("checkoutMarksDirty") === "on",
+    p_post_checkout_days: days,
+  });
+  if (error) fail(hotelId, error.message);
+  ok(hotelId, "Reglas de Recepción guardadas");
+}
+
 /** Guarda el ancho del ticket térmico (58 u 80 mm) en la configuración del hotel. */
 export async function saveTicketWidth(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");
