@@ -6250,3 +6250,13 @@ Rama `paso5-pase-paga-en-hotel`.
 **Verificación:** typecheck OK, lint OK, 348 unitarias + 294 de base OK, build OK. **0113 aplicada** en la base compartida. E2E de lo tocado (no-show/daños, Comercio, Recepción): **3 OK**. Sin restos QA del paso en el demo y configuración restaurada (se borraron a mano los de dos corridas cortadas: 4 reservas y 2 huéspedes de prueba).
 
 **Pendientes:** publicar (pide la suite completa antes); después, E.126 (retirar el no-show de un clic). Siguen las reservas QA viejas de pasos anteriores y `move_booking_room` con `bookings.update`.
+
+
+## 2026-12-13 — Publicación del paso 8 (8.147)
+
+**Decisión del responsable:** «Sí, publicá».
+
+- **Suite E2E completa sobre `master` (`6afe99c`), según D-194:** 55 OK / 1 omitida / 1 falla en `calendar.spec.ts`. No la causaba el paso 8: el demo tiene un bloqueo manual en la 101 (24–27/12) y la reserva web del test (hoy+10) cayó en la 103, mientras el test la buscaba en la 101. Se corrigió el test para usar la habitación asignada (PR #50, `c3356da`); `calendar.spec.ts` 2 OK. El bloqueo no se tocó.
+- **Publicado** con `npm run deploy:cloudflare` desde `master` `c3356da`: versión `52836618-74f1-4a1a-ab3c-f591b7731324`. Incluye no-show con motivo y deshacer, «Por limpiar» al check-out y cargo por daño posterior (D-196). La 0113 ya estaba aplicada.
+- **Comprobado en producción sin sesión ni datos nuevos:** `/`, `/h/demo-giraldilla`, `/login` y `/api/health` responden 200; `/dashboard` redirige al login.
+- **Próximo:** E.126 (retirar el no-show de un clic, ahora que el código publicado ya no lo usa) y E.125 (paso 9, portal del editor de Agenda).
