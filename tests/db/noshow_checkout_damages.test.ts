@@ -181,4 +181,12 @@ describe("no-show, check-out y daños (0113, D-190)", () => {
       ),
     ).toBe("23514");
   });
+
+  it("el no-show de un clic ya no se puede usar (0114)", async () => {
+    const id = await booking("ND-UNCLIC", "304", "confirmed", 40, 41);
+    const code = await expectSqlError(
+      () => asUser(ADMIN, (c) => c.query("select public.mark_no_show($1)", [id])),
+    );
+    expect(code).toBe("42501");
+  });
 });

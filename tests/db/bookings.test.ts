@@ -511,6 +511,9 @@ async function runTransition(
     // El check-out con saldo exige motivo en la base (0072).
     if (fn === "check_out_booking") {
       await c.query(`select public.${fn}($1::uuid, 'Saldo de la prueba')`, [bookingId]);
+    } else if (fn === "mark_no_show") {
+      // El no-show de un clic se retiró (0114): siempre con motivo (D-196).
+      await c.query("select public.mark_no_show_with_reason($1::uuid, 'No llegó')", [bookingId]);
     } else {
       await c.query(`select public.${fn}($1::uuid)`, [bookingId]);
     }
