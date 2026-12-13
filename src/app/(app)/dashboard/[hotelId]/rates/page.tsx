@@ -111,7 +111,7 @@ export default async function RatesPage({
     <div className="space-y-8">
       <PageHeader
         title="Tarifas"
-        description="Precios por noche del hotel. Cada habitación usa su tarifa, o la de su categoría; un precio propio en Habitaciones es una excepción. Cambiar una tarifa no toca las reservas ya hechas."
+        description="Precios por noche del hotel. Cada habitación cobra su tarifa, o la de su tipo; un precio especial se carga en Habitaciones. Cambiar una tarifa no toca las reservas ya hechas."
         actions={
           <Link href={`/dashboard/${hotelId}/rates/promos`} className="text-sm font-medium text-brand-800 underline">
             Promos y estadía mínima →
@@ -162,12 +162,12 @@ export default async function RatesPage({
               <input type="hidden" name="hotelId" value={hotelId} />
               <Field
                 label="Tarifa"
-                help="«Ninguna» solo vale para habitaciones: vuelven a la tarifa de su categoría."
+                help="«Ninguna» solo vale para habitaciones: vuelven a la tarifa de su tipo."
               >
                 <SearchSelect
                   name="rateId"
                   allowEmpty
-                  emptyLabel="Ninguna (tarifa de la categoría)"
+                  emptyLabel="Ninguna (la de su tipo)"
                   placeholder="Elegí una tarifa"
                   aria-label="Tarifa a asignar"
                   options={rates.map((r) => ({
@@ -180,7 +180,7 @@ export default async function RatesPage({
               </Field>
               {categories.length > 0 && (
                 <fieldset>
-                  <legend className="text-sm font-medium text-stone-700">Categorías</legend>
+                  <legend className="text-sm font-medium text-stone-700">Tipos de habitación</legend>
                   <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
                     {categories.map((c) => (
                       <label key={c.id} className="inline-flex items-center gap-1.5 text-sm">
@@ -283,7 +283,7 @@ export default async function RatesPage({
         {rates.length === 0 ? (
           <EmptyState
             title="Todavía no hay tarifas"
-            description="Cada categoría nueva crea su tarifa automática; también podés crear una desde arriba."
+            description="Cada tipo de habitación nuevo crea su tarifa automática; también podés crear una desde arriba."
           />
         ) : (
           <ul className="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white">
@@ -299,7 +299,7 @@ export default async function RatesPage({
                         {rate.name}
                         {rate.is_auto && rate.auto_category_id ? (
                           <Badge tone="neutral">
-                            Automática de {categoryName.get(rate.auto_category_id) ?? "categoría"}
+                            Automática de {categoryName.get(rate.auto_category_id) ?? "tipo"}
                           </Badge>
                         ) : null}
                         {!inUse ? <Badge tone="warning">Sin uso</Badge> : null}
@@ -316,8 +316,8 @@ export default async function RatesPage({
                       ) : null}
                       <p className="text-xs text-stone-500">
                         {usedByCategories.length > 0
-                          ? `Categorías: ${usedByCategories.map((c) => c.name).join(", ")}`
-                          : "Ninguna categoría"}
+                          ? `Tipos: ${usedByCategories.map((c) => c.name).join(", ")}`
+                          : "Ningún tipo"}
                         {" · "}
                         {usedByRooms.length > 0
                           ? `Habitaciones: ${usedByRooms.map((r) => r.code).join(", ")}`

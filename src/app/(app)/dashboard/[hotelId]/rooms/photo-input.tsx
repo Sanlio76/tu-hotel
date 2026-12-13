@@ -46,7 +46,7 @@ export function RoomPhotoInput({
   return (
     <div className="grid gap-2">
       <label className="text-xs text-stone-600">
-        Foto de la categoría (opcional)
+        Foto del tipo (opcional)
         <input
           name="photoUrl"
           value={url}

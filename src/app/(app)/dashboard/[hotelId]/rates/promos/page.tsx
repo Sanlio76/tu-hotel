@@ -316,7 +316,7 @@ export default async function PromosPage({
         </h2>
         <p className="text-sm text-stone-600">
           Vale para reservas del panel y de la web, y al mover reservas. Se suma a la que ya tenga la
-          categoría o el hotel en Configuración: rige la mayor.
+          tipo de habitación o el hotel en Configuración: rige la mayor.
         </p>
         <div className="space-y-2">
           <h3 className="text-sm font-semibold text-stone-800">Por tarifa</h3>

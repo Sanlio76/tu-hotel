@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   DEFAULT_WEEKEND_NIGHTS,
   asMixedStayRule,
+  isoWeekday,
   type WeekendConfig,
 } from "@/lib/stay-price";
 
@@ -44,4 +45,18 @@ export async function getRoomPrices(
 ): Promise<Map<string, RoomPrice>> {
   const { data } = await supabase.rpc("hotel_room_prices", { p_hotel_id: hotelId });
   return new Map(((data ?? []) as RoomPrice[]).map((p) => [p.room_id, p]));
+}
+
+/**
+ * Precio que se cobra esta noche (D-203): el de fin de semana si hoy es una
+ * noche de fin de semana del hotel, si no el de semana. Sin promos.
+ */
+export function chargedTonight(
+  prices: { night_cents: number; weekend_night_cents?: number | null },
+  weekendNights: readonly number[],
+  todayIso: string,
+): { cents: number; weekend: boolean } {
+  const weekend = weekendNights.includes(isoWeekday(todayIso));
+  const weekendCents = prices.weekend_night_cents ?? prices.night_cents;
+  return { cents: weekend ? weekendCents : prices.night_cents, weekend };
 }

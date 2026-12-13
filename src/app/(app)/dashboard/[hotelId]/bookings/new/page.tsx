@@ -279,7 +279,7 @@ export default async function NewBookingPage({
                 return {
                   id: room.id,
                   code: room.code,
-                  categoryName: room.room_categories?.name ?? "Sin categoría",
+                  categoryName: room.room_categories?.name ?? "Sin tipo",
                   priceText:
                     amount && price?.source === "room"
                       ? `${amount} (propio)`

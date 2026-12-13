@@ -126,7 +126,7 @@ export async function assignRate(formData: FormData) {
   const categoryIds = ids(formData, "categoryIds");
   const roomIds = ids(formData, "roomIds");
   if (categoryIds.length === 0 && roomIds.length === 0) {
-    fail(hotelId, "Elegí al menos una categoría o habitación.");
+    fail(hotelId, "Elegí al menos un tipo de habitación o una habitación.");
   }
 
   const supabase = await createClient();
@@ -141,7 +141,7 @@ export async function assignRate(formData: FormData) {
     hotelId,
     rateId
       ? "Tarifa asignada"
-      : "Las habitaciones elegidas vuelven a la tarifa de su categoría",
+      : "Las habitaciones elegidas vuelven a la tarifa de su tipo",
   );
 }
 

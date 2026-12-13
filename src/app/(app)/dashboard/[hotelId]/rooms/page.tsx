@@ -1,4 +1,6 @@
 import { requirePermission } from "@/lib/auth/session";
+import { hotelToday } from "@/lib/hotel-today";
+import { chargedTonight, getWeekendConfig } from "@/lib/room-prices";
 import { formatMoney } from "@/lib/format";
 import { can } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
@@ -9,7 +11,6 @@ import { SearchSelect } from "@/components/ui/search-select";
 import { ListToolbar } from "@/components/ui/list-toolbar";
 import { parsePagination, sanitizeIlike, totalPagesFor } from "@/lib/pagination";
 
-import { Badge } from "@/components/ui/badge";
 import { Field, inputClass } from "@/components/ui/field";
 
 import {
@@ -40,6 +41,7 @@ type RoomPrice = {
   room_id: string;
   night_cents: number;
   extra_guest_cents: number;
+  weekend_night_cents: number;
   rate_id: string | null;
   rate_name: string | null;
   source: "room" | "room_rate" | "category_rate" | "none";
@@ -50,6 +52,8 @@ type RateRow = {
   name: string;
   night_cents: number;
   extra_guest_cents: number;
+  weekend_night_cents: number | null;
+  archived_at: string | null;
   is_auto: boolean;
   auto_category_id: string | null;
 };
@@ -57,6 +61,7 @@ type RateRow = {
 type RoomRow = {
   id: string;
   code: string;
+  rate_id: string | null;
   floor: string | null;
   status: string;
   category_id: string | null;
@@ -95,6 +100,8 @@ export default async function RoomsPage({
   const canCreate = can(hotel.permissions, "rooms", "create");
   const canEdit = can(hotel.permissions, "rooms", "edit");
   const canEditRates = can(hotel.permissions, "rates", "edit");
+  // Elegir una tarifa ya creada: editar habitaciones + ver tarifas (D-203).
+  const canPickRate = canEdit && can(hotel.permissions, "rates", "view");
 
   const supabase = await createClient();
 
@@ -126,17 +133,33 @@ export default async function RoomsPage({
     .range(pagination.from, pagination.to - 1);
 
   // Precio efectivo y su origen, calculado en la base (D-199).
-  const [{ data: priceRows }, { data: rateRows }] = await Promise.all([
+  const [{ data: priceRows }, { data: rateRows }, weekend] = await Promise.all([
     supabase.rpc("hotel_room_prices", { p_hotel_id: hotelId }),
     supabase
       .from("rates")
-      .select("id, name, night_cents, extra_guest_cents, is_auto, auto_category_id")
-      .eq("hotel_id", hotelId),
+      .select("id, name, night_cents, extra_guest_cents, weekend_night_cents, archived_at, is_auto, auto_category_id")
+      .eq("hotel_id", hotelId)
+      .order("name", { ascending: true }),
+    getWeekendConfig(supabase, hotelId),
   ]);
+  const today = hotelToday(hotel.timezone);
   const priceByRoom = new Map(
     ((priceRows ?? []) as RoomPrice[]).map((p) => [p.room_id, p]),
   );
   const rateById = new Map(((rateRows ?? []) as RateRow[]).map((r) => [r.id, r]));
+  const rateOptions = ((rateRows ?? []) as RateRow[])
+    .filter((r) => !r.archived_at)
+    .map((r) => ({
+      value: r.id,
+      label: r.name,
+      description: `${pesos(r.night_cents)} por noche`,
+      keywords: r.name,
+    }));
+  /** «Hoy cobra $X por noche, tarifa Y» (fin de semana si hoy lo es). */
+  const tonight = (prices: { night_cents: number; weekend_night_cents?: number | null }) => {
+    const t = chargedTonight(prices, weekend.weekendNights, today);
+    return `Hoy cobra ${pesos(t.cents)} por noche${t.weekend ? " (fin de semana)" : ""}`;
+  };
   /** La categoría usa su tarifa automática: sus precios se editan acá. */
   const ownAutoRate = (category: CategoryRow) => {
     const rate = category.rate_id ? rateById.get(category.rate_id) : undefined;
@@ -144,13 +167,30 @@ export default async function RoomsPage({
   };
 
   const categoryList = (categories ?? []) as unknown as CategoryRow[];
+  const categoryById = new Map(categoryList.map((c) => [c.id, c]));
+  /** Tarifa de la habitación sin precio especial: la suya o la de su tipo. */
+  const roomRate = (room: { rate_id: string | null; category_id: string | null }) => {
+    const id = room.rate_id ?? (room.category_id ? categoryById.get(room.category_id)?.rate_id : null);
+    return id ? rateById.get(id) : undefined;
+  };
+  const roomRateText = (room: { rate_id: string | null; category_id: string | null }) => {
+    const rate = roomRate(room);
+    return rate ? `${pesos(rate.night_cents)} por noche, tarifa ${rate.name}` : "sin tarifa";
+  };
+  const roomExtraText = (room: { rate_id: string | null; category_id: string | null }) => {
+    const rate = roomRate(room);
+    if (!rate) return "sin tarifa";
+    return rate.extra_guest_cents > 0
+      ? `${pesos(rate.extra_guest_cents)}, tarifa ${rate.name}`
+      : `igual a la noche, tarifa ${rate.name}`;
+  };
   const roomList = (rooms ?? []) as unknown as RoomRow[];
 
   return (
     <div className="space-y-8">
       <PageHeader
         title="Habitaciones"
-        description="Categorías y habitaciones físicas de este establecimiento."
+        description="Tipos de habitación y habitaciones físicas de este establecimiento. Cada habitación cobra su tarifa, o la de su tipo."
       />
 
       {error && <Alert tone="error">{error}</Alert>}
@@ -160,7 +200,7 @@ export default async function RoomsPage({
         <section className="grid gap-4 lg:grid-cols-2">
           <details className="rounded-xl border border-stone-200 bg-white p-5">
             <summary className="cursor-pointer text-base font-semibold text-stone-900">
-              Nueva categoría
+              Nuevo tipo de habitación
             </summary>
             <form action={createCategory} className="mt-4 grid gap-3">
               <input type="hidden" name="hotelId" value={hotelId} />
@@ -231,7 +271,7 @@ export default async function RoomsPage({
                 type="submit"
                 className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
               >
-                Crear categoría
+                Crear tipo
               </button>
             </form>
           </details>
@@ -251,9 +291,9 @@ export default async function RoomsPage({
               <SearchSelect
                 name="categoryId"
                 allowEmpty
-                emptyLabel="Sin categoría"
-                placeholder="Sin categoría"
-                aria-label="Categoría de la habitación"
+                emptyLabel="Sin tipo"
+                placeholder="Sin tipo"
+                aria-label="Tipo de la habitación"
                 options={categoryList
                   .filter((category) => category.status === "active")
                   .map((category) => ({
@@ -280,12 +320,12 @@ export default async function RoomsPage({
 
       <section className="space-y-3">
         <h2 className="text-base font-semibold text-stone-900">
-          Categorías ({categoryList.length})
+          Tipos de habitación ({categoryList.length})
         </h2>
 
         {categoryList.length === 0 ? (
           <EmptyState
-            title="Todavía no hay categorías"
+            title="Todavía no hay tipos de habitación"
             description="Creá la primera desde el formulario de arriba."
           />
         ) : (
@@ -325,7 +365,10 @@ export default async function RoomsPage({
                             ? `Persona extra: ${pesos(extra)}`
                             : "Persona extra: igual a la noche"}
                         </p>
-                        {rate && <p className="text-xs text-stone-500">Tarifa: {rate.name}</p>}
+                        <p className="text-xs font-medium text-stone-700" data-testid="category-charge">
+                          {tonight(rate ?? { night_cents: night })}
+                          {rate ? `: tarifa ${rate.name}` : ""}
+                        </p>
                       </div>
                     );
                   })()}
@@ -334,7 +377,7 @@ export default async function RoomsPage({
                 {canEdit && (
                   <details className="mt-3">
                     <summary className="cursor-pointer text-xs font-medium text-brand-800">
-                      Editar categoría
+                      Editar tipo
                     </summary>
                     <form action={updateCategory} className="mt-3 grid gap-3">
                       <input type="hidden" name="hotelId" value={hotelId} />
@@ -348,7 +391,18 @@ export default async function RoomsPage({
                           className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
                         />
                       </label>
-                      {!(ownAutoRate(category) && canEditRates) && (
+                      {canPickRate && (
+                        <Field label="Tarifa" help="Un tipo siempre tiene tarifa. Las reservas ya hechas conservan su precio.">
+                          <SearchSelect
+                            name="rateId"
+                            defaultValue={category.rate_id ?? ""}
+                            placeholder="Elegí una tarifa"
+                            aria-label={`Tarifa del tipo ${category.name}`}
+                            options={rateOptions}
+                          />
+                        </Field>
+                      )}
+                      {!canPickRate && !(ownAutoRate(category) && canEditRates) && (
                         <p className="text-xs text-stone-500">
                           Precio: tarifa «
                           {(category.rate_id && rateById.get(category.rate_id)?.name) || "—"}
@@ -475,26 +529,25 @@ export default async function RoomsPage({
                     ) : null}
                   </p>
                   <p className="text-sm text-stone-500">
-                    {room.room_categories?.name ?? "Sin categoría"}
+                    {room.room_categories?.name ?? "Sin tipo"}
                   </p>
                   <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-stone-500">
                     {(() => {
                       const price = priceByRoom.get(room.id);
+                      if (!price || price.source === "none") return <span>Sin precio</span>;
                       return (
                         <>
-                          {price?.source === "room" ? (
-                            <Badge tone="info">Precio propio</Badge>
-                          ) : price?.source === "room_rate" ? (
-                            <Badge tone="info">Tarifa {price.rate_name}</Badge>
-                          ) : price?.rate_name ? (
-                            <span>Tarifa de la categoría ({price.rate_name}) ·</span>
-                          ) : null}
-                          <span>
-                            {pesos(price?.night_cents ?? 0)}
-                            {" / noche"}
-                            {room.extra_guest_cents !== null &&
-                              ` · extra ${pesos(room.extra_guest_cents)}`}
+                          <span className="font-medium text-stone-700" data-testid="room-charge">
+                            {tonight(price)}:{" "}
+                            {price.source === "room"
+                              ? "precio especial de esta habitación"
+                              : price.source === "room_rate"
+                                ? `tarifa ${price.rate_name}, elegida para esta habitación`
+                                : `tarifa ${price.rate_name}, heredada del tipo`}
                           </span>
+                          {room.extra_guest_cents !== null && (
+                            <span>· persona extra especial {pesos(room.extra_guest_cents)}</span>
+                          )}
                         </>
                       );
                     })()}
@@ -510,6 +563,65 @@ export default async function RoomsPage({
                       >
                         <input type="hidden" name="hotelId" value={hotelId} />
                         <input type="hidden" name="roomId" value={room.id} />
+                        <div className="sm:col-span-2">
+                          {canPickRate ? (
+                            <Field label="Tarifa" help="Las reservas ya hechas conservan su precio.">
+                              <SearchSelect
+                                name="rateId"
+                                allowEmpty
+                                emptyLabel="La de su tipo"
+                                placeholder="La de su tipo"
+                                defaultValue={room.rate_id ?? ""}
+                                aria-label={`Tarifa de la habitación ${room.code}`}
+                                options={rateOptions}
+                              />
+                            </Field>
+                          ) : (
+                            <p className="text-xs text-stone-600">Tarifa: {roomRateText(room)}.</p>
+                          )}
+                        </div>
+                        <Field
+                          label="Precio especial para esta habitación, por noche ($)"
+                          help={
+                            canEditRates
+                              ? `Vacío = ${roomRateText(room)}.`
+                              : `Solo con permiso para cambiar tarifas. Vacío = ${roomRateText(room)}.`
+                          }
+                        >
+                          <input
+                            name="basePricePesos"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            defaultValue={
+                              room.base_price_cents !== null
+                                ? room.base_price_cents / 100
+                                : ""
+                            }
+                            className={inputClass}
+                            disabled={!canEditRates}
+                            placeholder={roomRate(room) ? String(roomRate(room)!.night_cents / 100) : ""}
+                          />
+                        </Field>
+                        <Field
+                          label="Precio especial para esta habitación, persona extra ($)"
+                          help={`Vacío = ${roomExtraText(room)}.`}
+                        >
+                          <input
+                            name="extraGuestPesos"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            defaultValue={
+                              room.extra_guest_cents !== null
+                                ? room.extra_guest_cents / 100
+                                : ""
+                            }
+                            className={inputClass}
+                            disabled={!canEditRates}
+                            placeholder={roomRate(room) ? String(roomRate(room)!.extra_guest_cents / 100) : ""}
+                          />
+                        </Field>
                         <Field label="Código / nombre">
                           <input
                             name="code"
@@ -526,14 +638,14 @@ export default async function RoomsPage({
                           />
                         </Field>
                         <div className="sm:col-span-2">
-                          <Field label="Categoría">
+                          <Field label="Tipo de habitación">
                             <SearchSelect
                               name="categoryId"
                               allowEmpty
-                              emptyLabel="Sin categoría"
-                              placeholder="Sin categoría"
+                              emptyLabel="Sin tipo"
+                              placeholder="Sin tipo"
                               defaultValue={room.category_id ?? ""}
-                              aria-label={`Categoría de la habitación ${room.code}`}
+                              aria-label={`Tipo de la habitación ${room.code}`}
                               options={categoryList.map((c) => ({
                                 value: c.id,
                                 label: c.name,
@@ -542,48 +654,6 @@ export default async function RoomsPage({
                             />
                           </Field>
                         </div>
-                        <Field
-                          label="Precio propio por noche ($)"
-                          help={
-                            canEditRates
-                              ? "Excepción. Vacío = el de su tarifa."
-                              : "Solo con permiso para cambiar tarifas."
-                          }
-                        >
-                          <input
-                            name="basePricePesos"
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            defaultValue={
-                              room.base_price_cents !== null
-                                ? room.base_price_cents / 100
-                                : ""
-                            }
-                            className={inputClass}
-                            disabled={!canEditRates}
-                            placeholder="Tarifa"
-                          />
-                        </Field>
-                        <Field
-                          label="Precio propio por persona extra ($)"
-                          help="Excepción. Vacío = el de su tarifa."
-                        >
-                          <input
-                            name="extraGuestPesos"
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            defaultValue={
-                              room.extra_guest_cents !== null
-                                ? room.extra_guest_cents / 100
-                                : ""
-                            }
-                            className={inputClass}
-                            disabled={!canEditRates}
-                            placeholder="Tarifa"
-                          />
-                        </Field>
                         <div className="sm:col-span-2">
                           <button
                             type="submit"

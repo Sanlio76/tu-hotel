@@ -23,7 +23,7 @@ function parseCents(raw: FormDataEntryValue | null): number | null {
   return Math.round(value * 100);
 }
 
-/** Precio propio opcional: vacío = hereda de la categoría (null). */
+/** Precio especial opcional: vacío = el de su tarifa (null). */
 function parseOptionalCents(raw: FormDataEntryValue | null): number | null | undefined {
   const text = String(raw ?? "").trim().replace(",", ".");
   if (!text) return null;
@@ -36,6 +36,32 @@ function parseOccupancy(raw: FormDataEntryValue | null): number | null {
   const value = Number(String(raw ?? ""));
   if (!Number.isInteger(value) || value < 1) return null;
   return value;
+}
+
+/**
+ * Tarifa elegida en Habitaciones (D-203): usa la misma función auditada de
+ * Tarifas (`assign_rate`), que vuelve a verificar el permiso (rooms.edit +
+ * rates.view) y deja registro de la tarifa anterior y la nueva. Solo llama si
+ * el formulario trae el campo y la tarifa cambió. Las reservas hechas no cambian.
+ */
+async function applyRateIfChanged(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  hotelId: string,
+  formData: FormData,
+  target: { categoryId?: string; roomId?: string },
+  currentRateId: string | null,
+): Promise<boolean> {
+  if (!formData.has("rateId")) return false;
+  const rateId = String(formData.get("rateId") ?? "").trim() || null;
+  if (rateId === currentRateId) return false;
+  const { error } = await supabase.rpc("assign_rate", {
+    p_hotel_id: hotelId,
+    p_rate_id: rateId,
+    p_category_ids: target.categoryId ? [target.categoryId] : [],
+    p_room_ids: target.roomId ? [target.roomId] : [],
+  });
+  if (error) fail(hotelId, error.message);
+  return true;
 }
 
 /** URL de foto: vacía = null; inválida = error. */
@@ -58,7 +84,7 @@ export async function createCategory(formData: FormData) {
   const maxOccupancy = parseOccupancy(formData.get("maxOccupancy"));
   const photo = parsePhotoUrl(formData.get("photoUrl"));
 
-  if (!name || !code) fail(hotelId, "Completá el nombre y el código de la categoría.");
+  if (!name || !code) fail(hotelId, "Completá el nombre y el código del tipo de habitación.");
   if (baseCents === null) fail(hotelId, "El precio base no es válido.");
   if (extraCents === null) fail(hotelId, "El precio por persona extra no es válido.");
   if (defaultOccupancy === null || maxOccupancy === null || maxOccupancy < defaultOccupancy) {
@@ -79,7 +105,7 @@ export async function createCategory(formData: FormData) {
   });
 
   if (error) fail(hotelId, error.message);
-  ok(hotelId, "Categoría creada");
+  ok(hotelId, "Tipo de habitación creado");
 }
 
 export async function updateCategory(formData: FormData) {
@@ -97,8 +123,8 @@ export async function updateCategory(formData: FormData) {
   const maxOccupancy = parseOccupancy(formData.get("maxOccupancy"));
   const photo = parsePhotoUrl(formData.get("photoUrl"));
 
-  if (!categoryId) fail(hotelId, "Categoría inválida.");
-  if (!name) fail(hotelId, "Completá el nombre de la categoría.");
+  if (!categoryId) fail(hotelId, "Tipo de habitación inválido.");
+  if (!name) fail(hotelId, "Completá el nombre del tipo de habitación.");
   if (withPrices && baseCents === null) fail(hotelId, "El precio base no es válido.");
   if (withPrices && extraCents === null) {
     fail(hotelId, "El precio por persona extra no es válido.");
@@ -109,6 +135,12 @@ export async function updateCategory(formData: FormData) {
   if (!photo.ok) fail(hotelId, "La URL de la foto no es válida (http/https, hasta 500 caracteres).");
 
   const supabase = await createClient();
+  const { data: current } = await supabase
+    .from("room_categories")
+    .select("rate_id")
+    .eq("id", categoryId)
+    .eq("hotel_id", hotelId)
+    .maybeSingle();
   const { error } = await supabase
     .from("room_categories")
     .update({
@@ -122,7 +154,15 @@ export async function updateCategory(formData: FormData) {
     .eq("hotel_id", hotelId);
 
   if (error) fail(hotelId, error.message);
-  ok(hotelId, "Categoría actualizada");
+  const rateChanged = can(hotel.permissions, "rates", "view")
+    ? await applyRateIfChanged(supabase, hotelId, formData, { categoryId }, (current?.rate_id as string | null) ?? null)
+    : false;
+  ok(
+    hotelId,
+    rateChanged
+      ? "Tipo de habitación actualizado, con su nueva tarifa. Las reservas ya hechas conservan su precio."
+      : "Tipo de habitación actualizado",
+  );
 }
 
 export async function createRoom(formData: FormData) {
@@ -148,9 +188,9 @@ export async function createRoom(formData: FormData) {
 }
 
 /**
- * Edita una habitación puntual: código, categoría, piso y precios propios
- * (opcionales; vacíos = hereda de la categoría). Los precios van por la RPC
- * auditada set_room_prices.
+ * Edita una habitación: tarifa (D-203), precio especial (opcional; vacío = el
+ * de su tarifa; RPC auditada set_room_prices, pide rates.edit), código, tipo y
+ * piso.
  */
 export async function updateRoom(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");
@@ -165,12 +205,18 @@ export async function updateRoom(formData: FormData) {
   const extraCents = parseOptionalCents(formData.get("extraGuestPesos"));
 
   if (!roomId || !code) fail(hotelId, "Completá el código de la habitación.");
-  if (baseCents === undefined) fail(hotelId, "El precio propio por noche no es válido.");
+  if (baseCents === undefined) fail(hotelId, "El precio especial por noche no es válido.");
   if (extraCents === undefined) {
-    fail(hotelId, "El precio propio por persona extra no es válido.");
+    fail(hotelId, "El precio especial por persona extra no es válido.");
   }
 
   const supabase = await createClient();
+  const { data: current } = await supabase
+    .from("rooms")
+    .select("rate_id")
+    .eq("id", roomId)
+    .eq("hotel_id", hotelId)
+    .maybeSingle();
   const { error } = await supabase
     .from("rooms")
     .update({ code, category_id: categoryId, floor })
@@ -188,7 +234,15 @@ export async function updateRoom(formData: FormData) {
     if (priceError) fail(hotelId, priceError.message);
   }
 
-  ok(hotelId, "Habitación actualizada");
+  const rateChanged = can(hotel.permissions, "rates", "view")
+    ? await applyRateIfChanged(supabase, hotelId, formData, { roomId }, (current?.rate_id as string | null) ?? null)
+    : false;
+  ok(
+    hotelId,
+    rateChanged
+      ? "Habitación actualizada, con su nueva tarifa. Las reservas ya hechas conservan su precio."
+      : "Habitación actualizada",
+  );
 }
 
 export async function setRoomStatus(formData: FormData) {

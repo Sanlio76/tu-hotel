@@ -413,7 +413,7 @@ export async function CalendarView({
   const dragRooms = rooms.map((r) => ({
     id: r.id,
     code: r.code,
-    categoryName: r.room_categories?.name ?? "Sin categoría",
+    categoryName: r.room_categories?.name ?? "Sin tipo",
     effectiveBase: roomPrices.get(r.id)?.night_cents ?? 0,
     effectiveExtra: roomPrices.get(r.id)?.extra_guest_cents ?? 0,
     weekendBase: roomPrices.get(r.id)?.weekend_night_cents ?? 0,

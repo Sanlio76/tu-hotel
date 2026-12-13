@@ -41,6 +41,8 @@ test.describe("calendario", () => {
       .select("id, code, category_id")
       .eq("hotel_id", hotel!.id)
       .eq("status", "active")
+      // Con tipo de habitación: la reserva web lo pide.
+      .not("category_id", "is", null)
       .order("sort_order")
       .limit(1)
       .single();
@@ -171,6 +173,8 @@ test.describe("calendario", () => {
       .select("id, code, category_id")
       .eq("hotel_id", hotel!.id)
       .eq("status", "active")
+      // Con tipo de habitación: la reserva web lo pide.
+      .not("category_id", "is", null)
       .order("sort_order")
       .limit(1)
       .single();
