@@ -281,6 +281,19 @@ export async function saveHotelDepositConfig(formData: FormData) {
   ok(hotelId, "Seña al reservar guardada");
 }
 
+/** Opción del hotel «paga en el hotel»: habilita el pase de las confirmadas sin seña (D-186). */
+export async function saveHotelPayAtHotel(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "settings", "manage");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_hotel_pay_at_hotel", {
+    p_hotel_id: hotelId,
+    p_allowed: formData.get("payAtHotel") === "on",
+  });
+  if (error) fail(hotelId, error.message);
+  ok(hotelId, "Opción «paga en el hotel» guardada");
+}
+
 /** Guarda el ancho del ticket térmico (58 u 80 mm) en la configuración del hotel. */
 export async function saveTicketWidth(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");

@@ -82,6 +82,11 @@ export async function saveWebStep(formData: FormData) {
   if (depositError) back(hotelId, 3, depositError.message);
   const { error: ttlError } = await supabase.rpc("set_web_booking_ttl", { p_hotel_id: hotelId, p_hours: ttl });
   if (ttlError) back(hotelId, 3, ttlError.message);
+  const { error: payError } = await supabase.rpc("set_hotel_pay_at_hotel", {
+    p_hotel_id: hotelId,
+    p_allowed: formData.get("payAtHotel") === "on",
+  });
+  if (payError) back(hotelId, 3, payError.message);
   const { data, error } = await supabase.rpc("complete_onboarding_step", { p_hotel_id: hotelId, p_step: "reservas" });
   if (error) back(hotelId, 3, error.message);
   next(hotelId, data as Onboarding, 4);

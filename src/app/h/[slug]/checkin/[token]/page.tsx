@@ -6,7 +6,8 @@ import { receptionBookingPath } from "@/lib/checkin";
 import { legalDataComplete } from "@/lib/legal-privacy-template";
 import { qrDataURL } from "@/lib/qr";
 import { createAnonClient } from "@/lib/supabase/anon";
-import { getPublicHotel } from "@/lib/website";
+import { getPublicHotel, pesos } from "@/lib/website";
+import { PrintButton } from "@/components/ui/print-button";
 
 import { submitWebCheckin } from "../../actions";
 
@@ -24,7 +25,14 @@ type Info = {
     children: number;
     status: string;
     total_cents: number;
+    deposit_cents?: number | null;
     completed: boolean;
+  };
+  pass?: {
+    ready: boolean;
+    reason: "pending_confirmation" | "payment_missing" | "closed" | "finished" | null;
+    paid_cents: number;
+    deposit_cents: number | null;
   };
   document?: { required: boolean; label: string };
   guests?: {
@@ -85,6 +93,8 @@ export default async function CheckinPage({
   const booking = info.booking;
   const document = info.document ?? { required: false, label: "DNI" };
   const guests = info.guests ?? [];
+  const pass = info.pass ?? { ready: false, reason: null, paid_cents: 0, deposit_cents: null };
+  const showQr = booking.completed && pass.ready;
   const byPosition = new Map(guests.map((guest) => [guest.position, guest]));
   const expected = Math.min(20, Math.max(1, booking.adults + booking.children));
   const editable = ["pending", "confirmed", "checked_in"].includes(booking.status);
@@ -100,7 +110,18 @@ export default async function CheckinPage({
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
   const origin = host ? `https://${host}` : "";
-  const qrImage = await qrDataURL(`${origin}${receptionBookingPath(hotel.id, booking.code)}`);
+  // El QR solo se genera si la base habilita el pase (D-186).
+  const qrImage = showQr ? await qrDataURL(`${origin}${receptionBookingPath(hotel.id, booking.code)}`) : null;
+  const waiting =
+    pass.reason === "pending_confirmation"
+      ? "El QR se habilita cuando el hotel confirme la reserva y se acredite la seña."
+      : pass.reason === "payment_missing"
+        ? pass.deposit_cents
+          ? `El QR se habilita cuando se acredite la seña de ${pesos(pass.deposit_cents)}.`
+          : "El QR se habilita cuando el hotel registre el pago de la seña."
+        : pass.reason === "closed"
+          ? "Esta reserva está cancelada o vencida: no tiene pase de check-in."
+          : null;
 
   return (
     <div className="mx-auto w-full max-w-2xl px-6 py-10">
@@ -146,9 +167,10 @@ export default async function CheckinPage({
         </p>
       )}
       {ok && (
-        <p className="mt-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800">
-          Datos guardados. Este es tu pase de check-in: mostralo en recepción al
-          llegar.
+        <p className="mt-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800 print:hidden">
+          {showQr
+            ? "Datos guardados. Este es tu pase de check-in: mostralo en recepción al llegar."
+            : "Datos guardados."}
         </p>
       )}
       {error && (
@@ -157,8 +179,21 @@ export default async function CheckinPage({
         </p>
       )}
 
-      {booking.completed && (
-        <div className="mt-4 rounded-2xl border border-emerald-300 bg-white p-5 text-center shadow-sm">
+      {waiting && (
+        <p
+          data-testid="pass-waiting"
+          className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+        >
+          {waiting}
+          {booking.completed || pass.reason === "closed" ? "" : " Mientras tanto podés cargar los datos de las personas."}
+        </p>
+      )}
+
+      {showQr && qrImage && (
+        <div
+          data-testid="pass-qr"
+          className="mt-4 rounded-2xl border border-emerald-300 bg-white p-5 text-center shadow-sm"
+        >
           <h2 className="text-lg font-semibold">Tu QR de check-in</h2>
           <p className="mt-1 text-sm text-stone-600">
             Mostralo en recepción: con el código <strong>{booking.code}</strong>{" "}
@@ -175,17 +210,23 @@ export default async function CheckinPage({
           <p className="mt-2 text-xs text-stone-500">
             También podés presentarte con el número de reserva.
           </p>
+          <div className="mt-3 flex justify-center print:hidden">
+            <PrintButton label="Guardar como PDF" />
+          </div>
+          <p className="mt-1 text-xs text-stone-500 print:hidden">
+            En la ventana de impresión elegí «Guardar como PDF».
+          </p>
         </div>
       )}
 
       {!editable ? (
-        <p className="mt-4 rounded-lg border border-stone-300 bg-stone-50 p-4 text-sm text-stone-700">
+        <p className="mt-4 rounded-lg border border-stone-300 bg-stone-50 p-4 text-sm text-stone-700 print:hidden">
           Esta reserva ya no admite cambios. Si necesitás modificar algo,
           contactá al hotel.
         </p>
       ) : (
         <details
-          className="mt-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm"
+          className="mt-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm print:hidden"
           open={!booking.completed || Boolean(ok || error)}
         >
           <summary className="cursor-pointer text-sm font-semibold">
@@ -272,7 +313,7 @@ export default async function CheckinPage({
               type="submit"
               className="w-full rounded-lg bg-brand-800 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-700"
             >
-              Guardar datos y generar QR
+              Guardar datos
             </button>
           </form>
         </details>

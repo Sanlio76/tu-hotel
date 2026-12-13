@@ -17,6 +17,7 @@ import {
   saveHotelDepositConfig,
   saveHotelGuestPortalConfig,
   saveHotelLegalData,
+  saveHotelPayAtHotel,
   saveHotelPosConfig,
   saveHotelRules,
   savePaymentAccount,
@@ -51,6 +52,7 @@ type HotelSettings = {
   review_url?: string | null;
   deposit_percent?: number | null;
   deposit_min_cents?: number | null;
+  pay_at_hotel_allowed?: boolean | null;
   ticket_width_mm?: number | null;
   legal_name?: string | null;
   legal_cuit?: string | null;
@@ -668,6 +670,34 @@ export default async function SettingsPage({
               className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
             >
               Guardar seña al reservar
+            </button>
+          )}
+        </form>
+
+        <form action={saveHotelPayAtHotel} className="mt-6 space-y-3 border-t border-stone-100 pt-4">
+          <input type="hidden" name="hotelId" value={hotelId} />
+          <h3 className="text-sm font-medium text-stone-900">Pago en el hotel</h3>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              name="payAtHotel"
+              defaultChecked={settings.pay_at_hotel_allowed === true}
+              disabled={!canManage}
+            />
+            <span>
+              Las reservas confirmadas pueden pagar al llegar: su pase de check-in (QR) se habilita sin seña.
+            </span>
+          </label>
+          <p className="text-xs text-stone-500">
+            Si está desactivado, el QR pide la seña acreditada. Un encargado puede igual marcar una reserva puntual
+            como «paga en el hotel» desde su detalle de cuenta.
+          </p>
+          {canManage && (
+            <button
+              type="submit"
+              className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+            >
+              Guardar pago en el hotel
             </button>
           )}
         </form>
