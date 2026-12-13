@@ -6142,3 +6142,5 @@ Rama `paso5-pase-paga-en-hotel`.
 - **E2E (`e2e/checkin-pass.spec.ts`):** el recorrido del huésped y del encargado; limpia lo que crea.
 
 **Verificación parcial:** typecheck OK, lint OK, `npm test` 341 unitarias + 281 de base OK. Las E2E necesitan 0109 en la base compartida.
+
+**0109 aplicada** en la base compartida («Sí, aplicala»). E2E completas: **53 OK / 1 omitida**. Se comprobó que no quedaron reservas ni huéspedes de prueba. Además, por pedido del responsable (D-194), `CLAUDE.md` pasa a pedir en cada paso las E2E de lo tocado, y la suite completa antes de publicar.
