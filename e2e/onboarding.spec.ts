@@ -33,9 +33,12 @@ test.describe("asistente de primer ingreso (D-191)", () => {
       .single();
 
     // El demo simula ser un hotel recién creado: la marca se quita al final.
+    // Sin PIN configurado, como un hotel nuevo (el asistente lo sugiere marcado).
+    const { pos_charge_requires_pin: _pin, ...sinPin } = original.settings as Record<string, unknown>;
+    void _pin;
     await admin
       .from("hotels")
-      .update({ settings: { ...(original.settings as object), onboarding: { required: true } } })
+      .update({ settings: { ...sinPin, onboarding: { required: true } } })
       .eq("id", hotelId);
 
     try {
@@ -66,6 +69,7 @@ test.describe("asistente de primer ingreso (D-191)", () => {
 
       // Paso 1.
       await expect(page.getByRole("heading", { name: "1. Datos, contacto y zona horaria" })).toBeVisible();
+      await page.fill('input[name="contactEmail"]', "reservas-asistente@demo.local");
       await page.getByRole("button", { name: "Guardar y seguir" }).click();
       // Paso 2: el demo ya tiene habitaciones con precio.
       await expect(page.getByRole("heading", { name: "2. Habitaciones y precios" })).toBeVisible();

@@ -6043,3 +6043,11 @@ Las 11 pruebas tocadas pasan, sin restos después.
 - **E2E (`e2e/onboarding.spec.ts`):** marca el demo temporalmente y recorre el bloqueo de reservas, la entrada, la pausa con aviso, los 4 pasos y el panel habilitado. Restaura nombre, zona horaria, contacto y configuración.
 
 **Verificación parcial:** typecheck OK, lint OK, `npm test` 341 unitarias + 267 de base OK. La primera corrida terminó con código 1 aunque todo pasó; la segunda terminó con 0. Las E2E necesitan 0106 y 0107 en la base compartida.
+
+**Migraciones 0106 y 0107 aplicadas** en la base compartida («Sí, aplicalas»). Se comprobó que ningún hotel existente quedó pendiente.
+
+**E2E:** la primera corrida dio 50 OK y 1 falla, la prueba nueva, por dos razones:
+- el demo no tiene email de contacto y el campo es obligatorio;
+- el demo tiene el PIN desactivado, y el asistente respeta lo cargado (el «sugerido sí» es solo sin valor previo).
+
+La prueba ahora completa el email y simula un hotel sin PIN configurado. Se comprobó que el demo quedó restaurado. Corrida completa: **51 OK / 1 omitida**.
