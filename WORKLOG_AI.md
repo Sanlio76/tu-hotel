@@ -6285,3 +6285,12 @@ Rama `paso5-pase-paga-en-hotel`.
 **Verificación:** typecheck OK, lint OK, 348 unitarias + 300 de base OK, build OK. **0115 aplicada** en la base compartida. E2E de Agenda (eventos, pagos, estadísticas, portal, público, tracking): **7 OK**. Capturas del portal en escritorio y celular revisadas.
 
 **Pendientes:** publicar (suite completa antes).
+
+## 2026-12-13 — Publicación del paso 9 (8.150)
+
+**Decisión del responsable:** «Sí, publicá».
+
+- **Suite E2E completa sobre `master` (`4e5f23c`), según D-194:** 56 OK / 1 omitida.
+- **Publicado** con `npm run deploy:cloudflare`: versión `8b6ff8bb-ccac-4b9b-a534-48ba3ed45f02`. Incluye el portal del editor de Agenda en formato estudio (D-197). La 0115 ya estaba aplicada.
+- **Comprobado en producción sin sesión ni datos nuevos:** `/`, `/h/demo-giraldilla`, `/login` y `/api/health` responden 200; `/dashboard` redirige al login; `/editor/eventos` da 404 sin sesión de editor (igual que antes).
+- **Plan del 12/12 (E.116–E.125) completo.** Quedan anotados: el bloqueo manual de la 101 en el demo, reservas QA viejas de pasos anteriores y `move_booking_room` con `bookings.update`.
