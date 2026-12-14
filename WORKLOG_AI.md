@@ -7579,3 +7579,14 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Capturas** en `docs/paquetes/Paquete-21/capturas/` (sin versionar): panel en escritorio, en celular y con reducir movimiento, y web del hotel.
 
 **Pendiente:** no publicado. Por D-224 es una publicación chica (no tiene migración ni toca login, permisos, cobros o reservas), aunque el layout raíz afecta todas las páginas.
+
+## 2026-12-14 — Publicación del Paquete 21 (8.217)
+
+**Pedido del responsable:** «Mergeá y publicá».
+- **PR #120 unido:** `master` queda en `573acf4`.
+- **Sin suite completa:** es una publicación chica por D-224 (sin migraciones; no toca login, permisos, cobros ni reservas). Se publicó con `typecheck`, `lint`, `npm test` y las E2E puntuales de 8.216.
+- **Deploy:** Worker `357d9a2f-fbc4-4487-a079-047c08e57922`.
+- **Comprobación:**
+  - `/login` responde 200, `/dashboard` 307 y `/h/demo-giraldilla` 200;
+  - los archivos `tuhotel-carga-entrada.webp` y `tuhotel-carga-quieto.png` responden 200;
+  - el HTML trae las dos precargas, con prioridad baja (la del logo quieto, solo con reducir movimiento).
