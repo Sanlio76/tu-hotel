@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import { requirePermission } from "@/lib/auth/session";
 import { findPossibleDuplicates } from "@/lib/guest-duplicate";
+import { parseAges } from "@/lib/occupancy";
 import { can } from "@/lib/permissions";
 import { isValidStayRange, unavailableRooms } from "@/lib/room-availability";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -39,7 +40,9 @@ export async function createBooking(formData: FormData) {
   const guestPhone = String(formData.get("guestPhone") ?? "").trim();
   const guestDocument = String(formData.get("guestDocument") ?? "").trim();
   const adults = Number(formData.get("adults") ?? "1");
-  const children = Number(formData.get("children") ?? "0");
+  const childAges = parseAges(formData.getAll("childAge").map(String));
+  const childrenRaw = Number(formData.get("children") ?? "0");
+  const children = childAges && childAges.length > 0 ? childAges.length : childrenRaw;
   const origin = String(formData.get("origin") ?? "phone");
   const notes = String(formData.get("notes") ?? "").trim();
   const status = String(formData.get("status") ?? "confirmed");
@@ -49,6 +52,8 @@ export async function createBooking(formData: FormData) {
   if (checkIn >= checkOut) failNew(hotelId, "La salida debe ser posterior al ingreso.");
   if (roomIds.length === 0) failNew(hotelId, "Seleccioná al menos una habitación.");
   if (!["confirmed", "pending"].includes(status)) failNew(hotelId, "Estado inválido.");
+  if (!Number.isInteger(adults) || adults < 1 || adults > 20) failNew(hotelId, "Revisá la cantidad de adultos.");
+  if (childAges === null) failNew(hotelId, "La edad de cada menor va de 0 a 17 años.");
 
   const supabase = await createClient();
   const normalizedEmail = guestEmail.trim().toLowerCase();
@@ -109,6 +114,7 @@ export async function createBooking(formData: FormData) {
         checkOut,
         adults: String(adults),
         children: String(children),
+        childAge: (childAges ?? []).join(","),
         origin,
         status,
         notes,
@@ -130,6 +136,7 @@ export async function createBooking(formData: FormData) {
     p_guest_phone: effectiveGuestId ? null : guestPhone || null,
     p_adults: adults,
     p_children: children,
+    p_children_ages: childAges && childAges.length > 0 ? childAges : null,
     p_origin: origin,
     p_status: status,
     p_notes: notes || null,
@@ -425,4 +432,62 @@ export async function getRoomAvailability(
     })),
   );
   return [...map.entries()].map(([roomId, info]) => ({ roomId, ...info }));
+}
+
+export type NewBookingQuote =
+  | {
+      ok: true;
+      totalCents: number;
+      byGuests: boolean;
+      rooms: Array<{ code: string; totalCents: number | null; normalCents: number | null; promoName: string | null }>;
+    }
+  | { ok: false; message: string };
+
+/**
+ * Precio en vivo de «Nueva reserva» (Paquete 23): lo calcula la base con la
+ * misma función que cobra (`panel_booking_quote`), así lo mostrado es lo cobrado.
+ */
+export async function quoteNewBooking(input: {
+  hotelId: string;
+  checkIn: string;
+  checkOut: string;
+  roomIds: string[];
+  adults: number;
+  childAges: number[];
+}): Promise<NewBookingQuote> {
+  await requirePermission(input.hotelId, "bookings", "create");
+  if (!isValidStayRange(input.checkIn, input.checkOut) || input.roomIds.length === 0) {
+    return { ok: false, message: "" };
+  }
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("panel_booking_quote", {
+    p_hotel_id: input.hotelId,
+    p_room_ids: input.roomIds,
+    p_check_in: input.checkIn,
+    p_check_out: input.checkOut,
+    p_adults: Math.max(1, Math.trunc(input.adults) || 1),
+    p_children_ages: input.childAges.length > 0 ? input.childAges : null,
+  });
+  if (error) return { ok: false, message: error.message };
+  const rows = (data ?? []) as Array<{
+    room_code: string;
+    total_cents: number | null;
+    normal_cents: number | null;
+    promo_name: string | null;
+    by_guests: boolean;
+  }>;
+  if (rows.some((r) => r.total_cents === null)) {
+    return { ok: false, message: "La tarifa no tiene precio para esa cantidad de personas." };
+  }
+  return {
+    ok: true,
+    totalCents: rows.reduce((sum, r) => sum + (r.total_cents ?? 0), 0),
+    byGuests: rows[0]?.by_guests ?? false,
+    rooms: rows.map((r) => ({
+      code: r.room_code,
+      totalCents: r.total_cents,
+      normalCents: r.normal_cents,
+      promoName: r.promo_name,
+    })),
+  };
 }

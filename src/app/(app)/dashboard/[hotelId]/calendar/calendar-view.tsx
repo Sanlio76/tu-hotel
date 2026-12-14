@@ -4,6 +4,7 @@ import { requirePermission } from "@/lib/auth/session";
 import { hotelToday } from "@/lib/hotel-today";
 import { can } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
+import { childEffects, type ChildAgeBand } from "@/lib/occupancy";
 import { getRoomPrices, getWeekendConfig, type RoomPrice } from "@/lib/room-prices";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { PageHeader } from "@/components/ui/page-header";
@@ -279,6 +280,8 @@ export async function CalendarView({
     {
       origin: string;
       adults: number;
+      pricedByGuests: boolean;
+      childAges: number[];
       totalCents: number;
       depositCents: number | null;
       paymentsCents: number;
@@ -290,7 +293,7 @@ export async function CalendarView({
     const { data } = await supabase
       .from("booking_rooms")
       .select(
-        "id, room_id, check_in, check_out, status, price_cents, bookings(id, code, status, origin, adults, total_cents, deposit_cents, guests(full_name), payments(amount_cents), booking_charges(amount_cents, voided_at))",
+        "id, room_id, check_in, check_out, status, price_cents, bookings(id, code, status, origin, adults, children_ages, priced_by_guests, total_cents, deposit_cents, guests(full_name), payments(amount_cents), booking_charges(amount_cents, voided_at))",
       )
       .eq("hotel_id", hotelId)
       .in("status", ["pending", "confirmed"])
@@ -311,6 +314,8 @@ export async function CalendarView({
         status: string;
         origin: string;
         adults: number;
+        children_ages: number[] | null;
+        priced_by_guests: boolean;
         total_cents: number;
         deposit_cents: number | null;
         guests: { full_name: string } | null;
@@ -338,6 +343,8 @@ export async function CalendarView({
           {
             origin: line.bookings!.origin,
             adults: line.bookings!.adults,
+            pricedByGuests: line.bookings!.priced_by_guests,
+            childAges: line.bookings!.children_ages ?? [],
             totalCents: line.bookings!.total_cents,
             depositCents: line.bookings!.deposit_cents,
             paymentsCents: (line.bookings!.payments ?? []).reduce(
@@ -382,6 +389,21 @@ export async function CalendarView({
   const canUpdateBooking = can(hotel.permissions, "bookings", "edit");
   const canCancelBooking = can(hotel.permissions, "bookings", "cancel");
   const canOperateReception = can(hotel.permissions, "reception", "operate");
+  // Menores por edad (Paquete 23): mismo efecto en el precio que en la base.
+  const { data: childBandData } = canUpdateBooking
+    ? await supabase
+        .from("child_age_bands")
+        .select("min_age, max_age, charge, night_cents")
+        .eq("hotel_id", hotelId)
+        .is("archived_at", null)
+    : { data: [] };
+  const childBands = (childBandData ?? []) as ChildAgeBand[];
+  const childPricing = (ages: number[]) => {
+    const effect = childEffects(childBands, ages);
+    return "error" in effect
+      ? { childAsAdult: 0, childFixedCents: 0 }
+      : { childAsAdult: effect.asAdult, childFixedCents: effect.fixedCents };
+  };
   const dragLines: DragLine[] = bookings.flatMap((b) => {
     if (!b.lineId || !b.bookingId) return [];
     const extra = dragExtras.get(b.lineId);
@@ -398,6 +420,8 @@ export async function CalendarView({
         status: b.status,
         origin: extra.origin,
         adults: extra.adults,
+        pricedByGuests: extra.pricedByGuests,
+        ...childPricing(extra.childAges),
         linePriceCents: extra.linePriceCents,
         totalCents: extra.totalCents,
         depositCents: extra.depositCents,
@@ -419,6 +443,7 @@ export async function CalendarView({
     effectiveExtra: roomPrices.get(r.id)?.extra_guest_cents ?? 0,
     weekendBase: roomPrices.get(r.id)?.weekend_night_cents ?? 0,
     weekendExtra: roomPrices.get(r.id)?.weekend_extra_cents ?? 0,
+    occupancy: roomPrices.get(r.id)?.occupancy ?? null,
   }));
   const weekendConfig = await getWeekendConfig(supabase, hotelId);
 

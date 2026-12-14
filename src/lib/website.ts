@@ -3,6 +3,7 @@ import { DEFAULT_WEEKEND_NIGHTS, asMixedStayRule, type WeekendConfig } from "@/l
 
 import { formatMoney } from "@/lib/format";
 import type { LegalData } from "@/lib/legal-privacy-template";
+import type { OccupancyTier } from "@/lib/occupancy";
 import { groupRoomPhotos } from "@/lib/room-category";
 import { createAnonClient } from "@/lib/supabase/anon";
 import { createClient } from "@/lib/supabase/server";
@@ -67,6 +68,8 @@ export type PublicCategory = {
    * del tipo, hasta `MAX_ROOM_PHOTOS` (`room-category.ts`). El huésped reserva un tipo, no una habitación.
    */
   room_photos: string[];
+  /** Tramos por cantidad de personas de su tarifa (Paquete 23); vacío = persona extra. */
+  occupancy: OccupancyTier[];
 };
 
 /**
@@ -133,7 +136,7 @@ export async function getPublicCategories(
   const categories = (data ?? []) as unknown as Array<
     Omit<
       PublicCategory,
-      "from_price_cents" | "from_weekend_price_cents" | "weekend_extra_guest_cents" | "weekend" | "room_photos"
+      "from_price_cents" | "from_weekend_price_cents" | "weekend_extra_guest_cents" | "weekend" | "room_photos" | "occupancy"
     >
   >;
 
@@ -173,13 +176,22 @@ export async function getPublicCategories(
       }>
     ).map((p) => [p.category_id, p]),
   );
+  // Tramos por cantidad de personas (Paquete 23): precios públicos de la tarifa del tipo.
+  const { data: occupancyData } = await supabase.rpc("public_category_occupancy", { p_hotel_id: hotelId });
+  const occupancyByCategory = new Map<string, OccupancyTier[]>();
+  for (const row of (occupancyData ?? []) as Array<OccupancyTier & { category_id: string }>) {
+    const { category_id, ...tier } = row;
+    occupancyByCategory.set(category_id, [...(occupancyByCategory.get(category_id) ?? []), tier]);
+  }
   return categories.map((cat) => {
     const price = priceByCategory.get(cat.id);
     const room_photos = roomPhotos.get(cat.id) ?? [];
+    const occupancy = occupancyByCategory.get(cat.id) ?? [];
     if (!price) {
       return {
         ...cat,
         room_photos,
+        occupancy,
         from_price_cents: cat.base_price_cents,
         weekend_extra_guest_cents: cat.extra_guest_cents,
         from_weekend_price_cents: cat.base_price_cents,
@@ -189,6 +201,7 @@ export async function getPublicCategories(
     return {
       ...cat,
       room_photos,
+      occupancy,
       base_price_cents: price.night_cents,
       extra_guest_cents: price.extra_guest_cents,
       from_price_cents: price.from_night_cents,
@@ -261,8 +274,9 @@ export function pesos(cents: number): string {
 
 export type StayQuote = {
   adults: number;
-  total_cents: number;
-  normal_cents: number;
+  /** null = la tarifa no tiene precio para esa cantidad de personas (Paquete 23). */
+  total_cents: number | null;
+  normal_cents: number | null;
   promo_name: string | null;
 };
 

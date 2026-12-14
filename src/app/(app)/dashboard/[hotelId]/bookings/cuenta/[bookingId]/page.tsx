@@ -11,7 +11,7 @@ import { pesos } from "@/lib/reports";
 import { PrintButton } from "@/components/ui/print-button";
 
 import { CopyCheckinLink } from "../../../reception/copy-checkin-link";
-import { addPostCheckoutCharge } from "./account-actions";
+import { addPostCheckoutCharge, changeBookingGuests } from "./account-actions";
 import { emailPass, setPayAtHotel, whatsappPass } from "./pass-actions";
 
 type PassStatus = {
@@ -60,10 +60,17 @@ export default async function BookingAccountPage({
   searchParams,
 }: {
   params: Promise<{ hotelId: string; bookingId: string }>;
-  searchParams: Promise<{ ok?: string; error?: string }>;
+  searchParams: Promise<{
+    ok?: string;
+    error?: string;
+    personas?: string;
+    edades?: string;
+    antes?: string;
+    nuevo?: string;
+  }>;
 }) {
   const { hotelId, bookingId } = await params;
-  const { ok, error } = await searchParams;
+  const { ok, error, personas, edades, antes, nuevo } = await searchParams;
 
   const hotel = await requirePermission(hotelId, "bookings", "view");
 
@@ -71,7 +78,7 @@ export default async function BookingAccountPage({
   const { data: booking } = await supabase
     .from("bookings")
     .select(
-      "id, code, check_in, check_out, status, total_cents, invoice_number, checkin_token, pay_at_hotel, pay_at_hotel_reason, guests(full_name, email, phone), booking_rooms(room_id, rooms(code)), payments(amount_cents, created_at, method), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at, created_at, post_checkout, maintenance_ticket_id, charge_reason)",
+      "id, code, check_in, check_out, status, total_cents, invoice_number, adults, children, children_ages, checkin_token, pay_at_hotel, pay_at_hotel_reason, guests(full_name, email, phone), booking_rooms(room_id, rooms(code)), payments(amount_cents, created_at, method), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at, created_at, post_checkout, maintenance_ticket_id, charge_reason)",
     )
     .eq("id", bookingId)
     .eq("hotel_id", hotelId)
@@ -87,6 +94,9 @@ export default async function BookingAccountPage({
     status: string;
     total_cents: number;
     invoice_number: string | null;
+    adults: number;
+    children: number;
+    children_ages: number[] | null;
     checkin_token: string | null;
     pay_at_hotel: boolean;
     pay_at_hotel_reason: string | null;
@@ -125,6 +135,11 @@ export default async function BookingAccountPage({
   const pass = passData as PassStatus | null;
   const canAuthorize = can(hotel.permissions, "bookings", "authorize");
   const open = ["pending", "confirmed", "checked_in"].includes(row.status);
+  // Personas (Paquete 23): se cambian mientras la reserva no empezó.
+  const canChangeGuests =
+    ["pending", "confirmed"].includes(row.status) && can(hotel.permissions, "bookings", "edit");
+  const agesText = (row.children_ages ?? []).join(", ");
+  const confirmingGuests = canChangeGuests && personas !== undefined && nuevo !== undefined;
 
   // Cargo posterior al check-out (D-190): encargado, con incidencia de una habitación de la reserva.
   const canPostCheckout = row.status === "checked_out" && can(hotel.permissions, "charges", "authorize");
@@ -184,6 +199,89 @@ export default async function BookingAccountPage({
 
       {ok && <Alert tone="ok">{ok}</Alert>}
       {error && <Alert tone="error">{error}</Alert>}
+
+      <section
+        id="personas"
+        aria-labelledby="personas-titulo"
+        className="space-y-3 rounded-xl border border-stone-200 bg-white p-5 print:hidden"
+      >
+        <h2 id="personas-titulo" className="text-base font-semibold">
+          Personas
+        </h2>
+        <p className="text-sm text-stone-600">
+          {row.adults} {row.adults === 1 ? "adulto" : "adultos"}
+          {row.children > 0 &&
+            ` · ${row.children} ${row.children === 1 ? "menor" : "menores"}${agesText ? ` (${agesText} años)` : ""}`}
+        </p>
+        {confirmingGuests ? (
+          <form action={changeBookingGuests} className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-3">
+            <input type="hidden" name="hotelId" value={hotelId} />
+            <input type="hidden" name="bookingId" value={row.id} />
+            <input type="hidden" name="adults" value={personas} />
+            <input type="hidden" name="childAges" value={edades ?? ""} />
+            <input type="hidden" name="confirm" value="1" />
+            <p role="alert" className="text-sm text-amber-900">
+              Con {personas} {personas === "1" ? "adulto" : "adultos"}
+              {edades ? ` y menores de ${edades.split(",").join(", ")} años` : ""} el total pasa de{" "}
+              <strong>{pesos(Number(antes ?? row.total_cents))}</strong> a <strong>{pesos(Number(nuevo))}</strong>. Lo
+              ya pagado no cambia.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="submit"
+                className="inline-flex min-h-11 items-center rounded-lg bg-stone-900 px-4 text-sm font-medium text-white hover:bg-stone-700"
+              >
+                Confirmar el cambio
+              </button>
+              <Link
+                href={`/dashboard/${hotelId}/bookings/cuenta/${row.id}`}
+                className="inline-flex min-h-11 items-center rounded-lg px-4 text-sm text-stone-600 hover:bg-stone-100"
+              >
+                Cancelar
+              </Link>
+            </div>
+          </form>
+        ) : (
+          canChangeGuests && (
+            <form action={changeBookingGuests} className="flex flex-wrap items-end gap-3">
+              <input type="hidden" name="hotelId" value={hotelId} />
+              <input type="hidden" name="bookingId" value={row.id} />
+              <label className="text-xs text-stone-600">
+                Adultos
+                <input
+                  name="adults"
+                  type="number"
+                  min="1"
+                  max="20"
+                  defaultValue={row.adults}
+                  className="mt-1 block w-20 rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+                />
+              </label>
+              <label className="text-xs text-stone-600">
+                Edad de cada menor (separadas por coma)
+                <input
+                  name="childAges"
+                  inputMode="numeric"
+                  placeholder="Ej.: 5, 14"
+                  defaultValue={agesText}
+                  className="mt-1 block w-48 rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+                />
+              </label>
+              <button
+                type="submit"
+                className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 px-4 text-sm font-medium hover:bg-stone-100"
+              >
+                Cambiar personas
+              </button>
+            </form>
+          )
+        )}
+        {canChangeGuests && !confirmingGuests && (
+          <p className="text-xs text-stone-500">
+            Con una sola habitación el precio se recalcula y te mostramos el nuevo total antes de guardarlo.
+          </p>
+        )}
+      </section>
 
       {pass && checkinPath && (
         <section

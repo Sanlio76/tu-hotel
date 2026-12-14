@@ -1,0 +1,208 @@
+import { existsSync } from "node:fs";
+
+import { expect, test, type Page } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
+
+import { DEMO, login } from "./helpers";
+
+if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+
+/**
+ * Tarifas por cantidad de personas (Paquete 23, 0127): se crea una tarifa
+ * «1-2 pers. $500 · 3 $650 · 4 $750» desde la pantalla, se aplica a una
+ * habitación del demo y se reserva en el Panel y en la web con 2, 3 y 4
+ * personas: lo mostrado es lo cobrado. Todo se deshace al terminar.
+ */
+
+const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+  auth: { persistSession: false },
+});
+
+const PER_NIGHT: Record<number, number> = { 2: 50000, 3: 65000, 4: 75000 };
+const BLOCK_REASON = "E2E tarifas por personas";
+
+/** Lunes a miércoles, lejos de hoy: dos noches de semana. */
+function weekdayStay(): { checkIn: string; checkOut: string } {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() + 60);
+  while (d.getUTCDay() !== 1) d.setUTCDate(d.getUTCDate() + 1);
+  const checkIn = d.toISOString().slice(0, 10);
+  d.setUTCDate(d.getUTCDate() + 2);
+  return { checkIn, checkOut: d.toISOString().slice(0, 10) };
+}
+
+const money = (cents: number) => new RegExp((cents / 100).toLocaleString("es-AR").replace(".", "\\."));
+
+let hotelId = "";
+let rateName: string | null = null;
+let roomId: string | null = null;
+const bookingIds: string[] = [];
+const emails: string[] = [];
+
+async function removeBookings() {
+  for (const id of bookingIds.splice(0)) {
+    await admin.from("booking_rooms").delete().eq("booking_id", id);
+    const { error } = await admin.from("bookings").delete().eq("id", id);
+    if (error) await admin.from("bookings").update({ status: "cancelled" }).eq("id", id);
+  }
+}
+
+test.afterEach(async () => {
+  await removeBookings();
+  if (roomId) await admin.from("rooms").update({ rate_id: null }).eq("id", roomId);
+  if (hotelId) await admin.from("room_blocks").delete().eq("hotel_id", hotelId).eq("reason", BLOCK_REASON);
+  if (hotelId && rateName) {
+    await admin
+      .from("rates")
+      .update({ archived_at: new Date().toISOString() })
+      .eq("hotel_id", hotelId)
+      .eq("name", rateName)
+      .is("archived_at", null);
+  }
+  for (const email of emails.splice(0)) await admin.from("guests").delete().eq("email", email);
+  roomId = null;
+  rateName = null;
+});
+
+async function createOccupancyRate(page: Page, name: string) {
+  await page.goto(`/dashboard/${hotelId}/rooms?tab=tarifas`);
+  await page.getByRole("link", { name: "+ Nueva tarifa" }).click();
+  const panel = page.getByRole("dialog", { name: "Nueva tarifa" });
+  await panel.getByLabel("Nombre").fill(name);
+  await panel.getByRole("radio", { name: "Precio según cantidad de personas" }).check();
+  await panel.getByLabel("Tramo 1, desde (personas)").fill("1");
+  await panel.getByLabel("Tramo 1, hasta (personas)").fill("2");
+  await panel.getByLabel("Tramo 1, entre semana ($)").fill("500");
+  await panel.getByRole("button", { name: "+ Agregar tramo" }).click();
+  await panel.getByLabel("Tramo 2, entre semana ($)").fill("650");
+  // Un hueco se avisa antes de guardar.
+  await panel.getByLabel("Tramo 2, desde (personas)").fill("4");
+  await expect(panel.getByRole("alert")).toContainText("Falta un tramo para 3 personas");
+  await panel.getByLabel("Tramo 2, desde (personas)").fill("3");
+  await panel.getByLabel("Tramo 2, hasta (personas)").fill("3");
+  await expect(panel.getByRole("alert")).toHaveCount(0);
+  await panel.getByRole("button", { name: "+ Agregar tramo" }).click();
+  await panel.getByLabel("Tramo 3, entre semana ($)").fill("750");
+  await panel.getByRole("button", { name: "Crear tarifa" }).click();
+  await expect(page.getByText(`Tarifa «${name}» creada`)).toBeVisible({ timeout: 30_000 });
+  const row = page.getByRole("row").filter({ has: page.getByRole("link", { name, exact: true }) });
+  await expect(row).toContainText("1-2 pers. $500 · 3 $650 · 4 $750");
+}
+
+test.describe("tarifas por cantidad de personas (Paquete 23)", () => {
+  test("Panel y web cobran el tramo de 2, 3 y 4 personas; lo mostrado es lo cobrado", async ({ page }) => {
+    test.setTimeout(300_000);
+    const { data: hotel } = await admin.from("hotels").select("id").eq("slug", "demo-giraldilla").single();
+    hotelId = hotel!.id as string;
+
+    // Una habitación activa sin precio propio ni tarifa propia, en un tipo con lugar para 4.
+    const { data: room } = await admin
+      .from("rooms")
+      .select("id, code, category_id, room_categories!inner(max_occupancy)")
+      .eq("hotel_id", hotelId)
+      .eq("status", "active")
+      .is("base_price_cents", null)
+      .is("extra_guest_cents", null)
+      .is("rate_id", null)
+      .gte("room_categories.max_occupancy", 4)
+      .order("sort_order")
+      .limit(1)
+      .single();
+    test.skip(!room, "El demo no tiene un tipo con lugar para 4 personas.");
+    const { checkIn, checkOut } = weekdayStay();
+
+    // Sin promos vigentes para esas fechas, el total es el del tramo.
+    const { data: promos } = await admin
+      .from("promos")
+      .select("id")
+      .eq("hotel_id", hotelId)
+      .is("archived_at", null);
+    const exact = (promos ?? []).length === 0;
+
+    await login(page, DEMO.owner.email, DEMO.owner.password);
+    rateName = `QA Por personas ${Date.now()}`;
+    await createOccupancyRate(page, rateName);
+    const { data: rate } = await admin
+      .from("rates")
+      .select("id, pricing_mode, night_cents")
+      .eq("hotel_id", hotelId)
+      .eq("name", rateName)
+      .is("archived_at", null)
+      .single();
+    expect(rate).toMatchObject({ pricing_mode: "by_occupancy", night_cents: 50000 });
+    roomId = room!.id as string;
+    await admin.from("rooms").update({ rate_id: rate!.id }).eq("id", roomId);
+
+    // Panel: «Nueva reserva» con 2, 3 y 4 adultos.
+    for (const adults of [2, 3, 4]) {
+      const email = `occ-panel-${adults}-${Date.now()}@demo.local`;
+      emails.push(email);
+      await page.goto(`/dashboard/${hotelId}/bookings/new?roomId=${roomId}&checkIn=${checkIn}&checkOut=${checkOut}`);
+      await page.locator('input[name="guestName"]').fill(`QA Personas ${adults}`);
+      await page.locator('input[name="guestEmail"]').fill(email);
+      await page.getByLabel("Adultos").fill(String(adults));
+      const shown = page.getByTestId("new-booking-total");
+      if (exact) await expect(shown).toHaveText(money(2 * PER_NIGHT[adults]), { timeout: 20_000 });
+      const shownText = (await shown.innerText()).trim();
+      await page.getByRole("button", { name: "Crear reserva" }).click();
+      await expect(page.getByText("Reserva creada")).toBeVisible({ timeout: 30_000 });
+      const { data: booking } = await admin
+        .from("bookings")
+        .select("id, total_cents, priced_by_guests, guests!inner(email)")
+        .eq("hotel_id", hotelId)
+        .eq("guests.email", email)
+        .single();
+      bookingIds.push(booking!.id as string);
+      expect(shownText).toMatch(money(booking!.total_cents as number));
+      expect(booking!.priced_by_guests).toBe(true);
+      if (exact) expect(booking!.total_cents).toBe(2 * PER_NIGHT[adults]);
+      await removeBookings();
+    }
+
+    // Web: las demás habitaciones del tipo bloqueadas, así se asigna esta.
+    const { data: others } = await admin
+      .from("rooms")
+      .select("id")
+      .eq("hotel_id", hotelId)
+      .eq("category_id", room!.category_id)
+      .eq("status", "active")
+      .neq("id", roomId);
+    if ((others ?? []).length > 0) {
+      await admin.from("room_blocks").insert(
+        (others ?? []).map((r) => ({
+          hotel_id: hotelId,
+          room_id: (r as { id: string }).id,
+          check_in: checkIn,
+          check_out: checkOut,
+          reason: BLOCK_REASON,
+        })),
+      );
+    }
+    for (const adults of [2, 3, 4]) {
+      const email = `occ-web-${adults}-${Date.now()}@demo.local`;
+      emails.push(email);
+      await page.goto(
+        `/h/demo-giraldilla/reservar?checkin=${checkIn}&checkout=${checkOut}&category=${room!.category_id}`,
+      );
+      await expect(page.getByText("Por noche según personas: 1-2 pers. $500 · 3 $650 · 4 $750")).toBeVisible();
+      await page.fill('input[name="guestName"]', `QA Web ${adults}`);
+      await page.fill('input[name="guestEmail"]', email);
+      await page.fill('input[name="adults"]', String(adults));
+      const shown = page.getByTestId("web-booking-total");
+      if (exact) await expect(shown).toHaveText(money(2 * PER_NIGHT[adults]));
+      const shownText = (await shown.innerText()).trim();
+      await page.getByRole("button", { name: "Enviar solicitud" }).click();
+      await expect(page.getByText("Solicitud recibida")).toBeVisible({ timeout: 30_000 });
+      const { data: booking } = await admin
+        .from("bookings")
+        .select("id, total_cents, guests!inner(email)")
+        .eq("hotel_id", hotelId)
+        .eq("guests.email", email)
+        .single();
+      bookingIds.push(booking!.id as string);
+      expect(shownText).toMatch(money(booking!.total_cents as number));
+      if (exact) expect(booking!.total_cents).toBe(2 * PER_NIGHT[adults]);
+      await removeBookings();
+    }
+  });
+});

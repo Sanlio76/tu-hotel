@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { getClientIp } from "@/lib/client-ip";
 import { trustedIpRequired } from "@/lib/client-ip-address";
 import { expectedGuests, parseGuestFields } from "@/lib/checkin";
+import { parseAges } from "@/lib/occupancy";
 import { sendEmail } from "@/lib/email";
 import { createPaymentPreference } from "@/lib/payments";
 import { isValidSlug } from "@/lib/slug";
@@ -37,6 +38,7 @@ export async function submitWebBooking(formData: FormData) {
   const categoryId = String(formData.get("categoryId") ?? "");
   const rooms = Number(formData.get("rooms") ?? "1");
   const adults = Number(formData.get("adults") ?? "1");
+  const childAges = parseAges(formData.getAll("childAge").map(String));
   const guestName = String(formData.get("guestName") ?? "").trim();
   const guestEmail = String(formData.get("guestEmail") ?? "").trim();
   const guestPhone = String(formData.get("guestPhone") ?? "").trim();
@@ -45,6 +47,10 @@ export async function submitWebBooking(formData: FormData) {
     redirect(
       `/h/${slug}/reservar?error=${encodeURIComponent("Completá los campos obligatorios.")}`,
     );
+  }
+
+  if (childAges === null) {
+    redirect(`/h/${slug}/reservar?error=${encodeURIComponent("La edad de cada menor va de 0 a 17 años.")}`);
   }
 
   if (!UUID_RE.test(hotelId) || !UUID_RE.test(categoryId)) {
@@ -74,6 +80,7 @@ export async function submitWebBooking(formData: FormData) {
     p_guest_phone: guestPhone,
     p_adults: Number.isInteger(adults) && adults >= 1 ? adults : 1,
     p_ip: ip,
+    p_children_ages: childAges.length > 0 ? childAges : null,
   });
 
   if (error) {
@@ -302,4 +309,38 @@ export async function initiateWebPayment(formData: FormData) {
   // Fuera del try/catch: `redirect()` de Next se implementa lanzando una
   // excepción; si se llama dentro del try, el catch la confunde con un fallo.
   redirect(initPoint);
+}
+
+export type WebStayQuote =
+  | { ok: true; totalCents: number; normalCents: number; promoName: string | null }
+  | { ok: false; message: string };
+
+/**
+ * Precio exacto de la reserva web con menores (Paquete 23): lo calcula la base
+ * con la misma función que cobra, para la habitación que se asignaría.
+ */
+export async function quoteWebStay(input: {
+  hotelId: string;
+  categoryId: string;
+  checkIn: string;
+  checkOut: string;
+  adults: number;
+  childAges: number[];
+}): Promise<WebStayQuote> {
+  if (!UUID_RE.test(input.hotelId) || !UUID_RE.test(input.categoryId)) return { ok: false, message: "" };
+  const ages = parseAges(input.childAges.map(String));
+  if (ages === null || ages.length > 20) return { ok: false, message: "" };
+  const { data, error } = await createAnonClient().rpc("public_category_quote", {
+    p_hotel_id: input.hotelId,
+    p_category_id: input.categoryId,
+    p_check_in: input.checkIn,
+    p_check_out: input.checkOut,
+    p_adults: Math.min(20, Math.max(1, Math.trunc(input.adults) || 1)),
+    p_children_ages: ages.length > 0 ? ages : null,
+  });
+  if (error) return { ok: false, message: error.message };
+  const row = ((data ?? []) as Array<{ total_cents: number | null; normal_cents: number | null; promo_name: string | null }>)[0];
+  if (!row) return { ok: false, message: "" };
+  if (row.total_cents === null) return { ok: false, message: "no-price" };
+  return { ok: true, totalCents: row.total_cents, normalCents: row.normal_cents ?? row.total_cents, promoName: row.promo_name };
 }

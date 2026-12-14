@@ -13,6 +13,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import type { OccupancyTier } from "@/lib/occupancy";
 import { stayPrice, type WeekendConfig } from "@/lib/stay-price";
 
 import { checkInBooking, cancelBooking } from "../bookings/actions";
@@ -31,6 +32,11 @@ export type DragLine = {
   status: string;
   origin: string;
   adults: number;
+  /** Se cobró por personas (web siempre; Panel desde el Paquete 23 con una habitación). */
+  pricedByGuests: boolean;
+  /** Efecto de los menores en el precio (tramos de edad del hotel). */
+  childAsAdult: number;
+  childFixedCents: number;
   linePriceCents: number;
   totalCents: number;
   depositCents: number | null;
@@ -46,11 +52,13 @@ export type DragRoom = {
   effectiveExtra: number;
   weekendBase: number;
   weekendExtra: number;
+  /** Tramos por cantidad de personas (Paquete 23); null = persona extra. */
+  occupancy: OccupancyTier[] | null;
 };
 
 /**
  * Vista previa del precio de una línea movida: misma regla que la base
- * (room_stay_price); persona extra solo en reservas web (A-55).
+ * (room_stay_quote_people); personas según cómo se cobró la reserva.
  */
 function previewLinePrice(
   line: DragLine,
@@ -67,11 +75,13 @@ function previewLinePrice(
       weekdayExtra: room.effectiveExtra,
       weekendNight: room.weekendBase,
       weekendExtra: room.weekendExtra,
+      occupancy: room.occupancy,
     },
     checkIn,
     checkOut,
-    line.origin === "web" ? line.adults : null,
+    line.pricedByGuests ? line.adults : null,
     weekend,
+    line.pricedByGuests ? { asAdult: line.childAsAdult, fixedCents: line.childFixedCents } : undefined,
   ).total;
 }
 

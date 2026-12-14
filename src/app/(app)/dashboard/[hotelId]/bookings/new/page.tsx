@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requirePermission } from "@/lib/auth/session";
 import { can } from "@/lib/permissions";
 import { findPossibleDuplicates } from "@/lib/guest-duplicate";
+import { parseAges, tiersSummary } from "@/lib/occupancy";
 import { createClient } from "@/lib/supabase/server";
 import { getRoomPrices } from "@/lib/room-prices";
 import { DuplicateGuestDialog } from "@/components/duplicate-guest-dialog";
@@ -10,6 +11,7 @@ import { PageHeader } from "@/components/ui/page-header";
 
 import { createBooking } from "../actions";
 import { GuestFields } from "./guest-fields";
+import { GuestsAndPrice } from "./guests-and-price";
 import { RoomCheckboxList } from "./room-list";
 
 
@@ -34,6 +36,7 @@ export default async function NewBookingPage({
     checkOut?: string;
     adults?: string;
     children?: string;
+    childAge?: string;
     origin?: string;
     status?: string;
     notes?: string;
@@ -52,6 +55,7 @@ export default async function NewBookingPage({
     checkOut,
     adults,
     children,
+    childAge,
     origin,
     status,
     notes,
@@ -79,6 +83,7 @@ export default async function NewBookingPage({
     checkOut: checkOut ?? "",
     adults: adults ?? "1",
     children: children ?? "0",
+    childAge: childAge ?? "",
     origin: origin ?? "phone",
     status: status ?? "confirmed",
     notes: notes ?? "",
@@ -126,6 +131,12 @@ export default async function NewBookingPage({
 
   const rooms = (roomsData ?? []) as unknown as RoomRow[];
   const prices = await getRoomPrices(supabase, hotelId);
+  const { count: childBandCount } = await supabase
+    .from("child_age_bands")
+    .select("id", { count: "exact", head: true })
+    .eq("hotel_id", hotelId)
+    .is("archived_at", null);
+  const initialAges = parseAges(childAge ? [childAge] : []) ?? [];
 
   return (
     <div className="space-y-8">
@@ -186,27 +197,14 @@ export default async function NewBookingPage({
             </label>
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
-            <label className="text-xs text-stone-600">
-              Adultos
-              <input
-                name="adults"
-                type="number"
-                min="1"
-                defaultValue={adults ?? "1"}
-                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
-              />
-            </label>
-            <label className="text-xs text-stone-600">
-              Menores
-              <input
-                name="children"
-                type="number"
-                min="0"
-                defaultValue={children ?? "0"}
-                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
-              />
-            </label>
+          <GuestsAndPrice
+            hotelId={hotelId}
+            initialAdults={Math.max(1, Number(adults ?? "1") || 1)}
+            initialAges={initialAges}
+            initialChildren={Math.max(0, Number(children ?? "0") || 0)}
+            hasChildBands={(childBandCount ?? 0) > 0}
+          />
+          <div className="grid grid-cols-1 gap-3">
             <label className="text-xs text-stone-600">
               Origen
               <select
@@ -269,7 +267,9 @@ export default async function NewBookingPage({
               rooms={rooms.map((room) => {
                 const price = prices.get(room.id);
                 const pesos = (c: number) => `$${(c / 100).toLocaleString("es-AR")}`;
-                const amount = price
+                const amount = price?.occupancy && price.occupancy.length > 0
+                  ? `${tiersSummary(price.occupancy)} / noche`
+                  : price
                   ? `${pesos(price.night_cents)} / noche` +
                     (price.weekend_night_cents !== price.night_cents
                       ? ` · fin de semana ${pesos(price.weekend_night_cents)}`

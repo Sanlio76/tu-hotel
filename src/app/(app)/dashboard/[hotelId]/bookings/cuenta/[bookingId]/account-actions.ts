@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 
 import { requirePermission } from "@/lib/auth/session";
 import { noticeChargeToGuest } from "@/lib/charge-notice";
+import { formatMoney } from "@/lib/format";
+import { parseAges } from "@/lib/occupancy";
 import { createClient } from "@/lib/supabase/server";
 
 function back(hotelId: string, bookingId: string, key: "ok" | "error", message: string): never {
@@ -40,4 +42,63 @@ export async function addPostCheckoutCharge(formData: FormData) {
 
   const notice = await noticeChargeToGuest(supabase, bookingId, description, amountCents);
   back(hotelId, bookingId, "ok", `Cargo posterior registrado. ${notice}`);
+}
+
+/**
+ * Cambiar las personas de una reserva (Paquete 23). Con una sola habitación
+ * recalcula el precio: si cambia, primero se muestra el nuevo total y se pide
+ * confirmar. Los pagos no se tocan: el saldo sale del nuevo total.
+ */
+export async function changeBookingGuests(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  const bookingId = String(formData.get("bookingId") ?? "");
+  await requirePermission(hotelId, "bookings", "edit");
+
+  const adults = Number(formData.get("adults") ?? "1");
+  const ages = parseAges([String(formData.get("childAges") ?? "")]);
+  const confirmed = String(formData.get("confirm") ?? "") === "1";
+  if (!Number.isInteger(adults) || adults < 1 || adults > 20) {
+    back(hotelId, bookingId, "error", "Revisá la cantidad de adultos (1 a 20).");
+  }
+  if (ages === null) back(hotelId, bookingId, "error", "La edad de cada menor va de 0 a 17 años, separadas por coma.");
+
+  const supabase = await createClient();
+  if (!confirmed) {
+    const { data, error } = await supabase.rpc("booking_guests_quote", {
+      p_booking_id: bookingId,
+      p_adults: adults,
+      p_children_ages: ages.length > 0 ? ages : null,
+    });
+    if (error) back(hotelId, bookingId, "error", error.message);
+    const q = ((data ?? []) as Array<{ old_total_cents: number; new_total_cents: number | null; repriced: boolean }>)[0];
+    if (q?.repriced && q.new_total_cents === null) {
+      back(hotelId, bookingId, "error", "La tarifa de esta habitación no tiene precio para esa cantidad de personas.");
+    }
+    if (q?.repriced && q.new_total_cents !== q.old_total_cents) {
+      const params = new URLSearchParams({
+        personas: String(adults),
+        edades: ages.join(","),
+        antes: String(q.old_total_cents),
+        nuevo: String(q.new_total_cents),
+      });
+      redirect(`/dashboard/${hotelId}/bookings/cuenta/${bookingId}?${params.toString()}#personas`);
+    }
+  }
+
+  const { data, error } = await supabase.rpc("set_booking_guests", {
+    p_booking_id: bookingId,
+    p_adults: adults,
+    p_children_ages: ages.length > 0 ? ages : null,
+    p_accept_price_change: true,
+  });
+  if (error) back(hotelId, bookingId, "error", error.message);
+  const result = ((data ?? []) as Array<{ old_total_cents: number; new_total_cents: number }>)[0];
+  back(
+    hotelId,
+    bookingId,
+    "ok",
+    result && result.new_total_cents !== result.old_total_cents
+      ? `Personas actualizadas. Nuevo total: ${formatMoney(result.new_total_cents)}. Los pagos no cambian.`
+      : "Personas actualizadas.",
+  );
 }
