@@ -39,7 +39,7 @@ describe("stayPrice (D-199, E.130)", () => {
 
   it("cada noche con su precio: jueves a lunes = 2 de semana + 2 de fin de semana", () => {
     const r = stayPrice(PRICES, "2099-01-01", "2099-01-05", null, FRI_SAT);
-    expect(r).toEqual({ total: 10000 * 2 + 15000 * 2, nights: 4, weekendNights: 2 });
+    expect(r).toEqual({ total: 10000 * 2 + 15000 * 2, nights: 4, weekendNights: 2, missingTier: false });
   });
 
   it("persona extra 0 en fin de semana = igual a la noche de fin de semana", () => {

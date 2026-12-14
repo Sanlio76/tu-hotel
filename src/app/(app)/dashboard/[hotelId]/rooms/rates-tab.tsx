@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import type { HotelAccess } from "@/lib/auth/session";
 import { formatMoney } from "@/lib/format";
+import { childBandsSummary, tiersSummary } from "@/lib/occupancy";
 import { can } from "@/lib/permissions";
 import { MIXED_STAY_RULES, NIGHT_LABELS } from "@/lib/stay-price";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
@@ -15,12 +16,15 @@ import {
   archiveRate,
   assignRate,
   createRate,
+  setChildAgeBands,
   setRateReferenceUsd,
   setWeekendSettings,
   updateRate,
 } from "../rates/actions";
+import { ChildBandsFields } from "./child-bands-fields";
 import { loadLodgingBase, type RateRow } from "./lodging-data";
 import { lodgingHref, nightsText, type LodgingParams } from "./lodging-url";
+import { RatePricingFields } from "./rate-pricing-fields";
 import { UsdAlertSection } from "./usd-alert-section";
 
 type RoomPrice = { room_id: string; rate_id: string | null; source: string };
@@ -29,77 +33,33 @@ type RoomRow = { id: string; code: string; status: string; base_price_cents: num
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
- * Campos de una tarifa (alta y edición), los mismos de siempre de
- * `createRate` / `updateRate`.
+ * Campos de una tarifa (alta y edición): nombre y «Cómo cobra» con sus
+ * precios (Paquete 23), para `createRate` / `updateRate`.
  */
-function RateFields({ rate, weekendText }: { rate?: RateRow; weekendText: string }) {
+function RateFields({
+  rate,
+  weekendText,
+  maxOccupancy,
+}: {
+  rate?: RateRow;
+  weekendText: string;
+  maxOccupancy: number | null;
+}) {
   return (
     <>
       <Field label="Nombre" required>
         <input name="name" required minLength={2} maxLength={80} defaultValue={rate?.name} className={inputClass} />
       </Field>
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium text-stone-700">Entre semana</legend>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="text-xs text-stone-600">
-            Por noche ($)
-            <input
-              name="nightPesos"
-              aria-label="Entre semana, por noche ($)"
-              type="number"
-              min="0"
-              step="0.01"
-              required
-              defaultValue={rate ? rate.night_cents / 100 : undefined}
-              className={`${inputClass} mt-1`}
-            />
-          </label>
-          <label className="text-xs text-stone-600">
-            Persona extra ($)
-            <input
-              name="extraPesos"
-              aria-label="Entre semana, persona extra ($)"
-              type="number"
-              min="0"
-              step="0.01"
-              defaultValue={rate ? rate.extra_guest_cents / 100 : 0}
-              className={`${inputClass} mt-1`}
-            />
-          </label>
-        </div>
-      </fieldset>
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium text-stone-700">Fin de semana ({weekendText})</legend>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="text-xs text-stone-600">
-            Por noche ($)
-            <input
-              name="weekendNightPesos"
-              aria-label="Fin de semana, por noche ($)"
-              type="number"
-              min="0"
-              step="0.01"
-              placeholder="Igual que entre semana"
-              defaultValue={rate?.weekend_night_cents != null ? rate.weekend_night_cents / 100 : ""}
-              className={`${inputClass} mt-1`}
-            />
-          </label>
-          <label className="text-xs text-stone-600">
-            Persona extra ($)
-            <input
-              name="weekendExtraPesos"
-              aria-label="Fin de semana, persona extra ($)"
-              type="number"
-              min="0"
-              step="0.01"
-              placeholder="Igual que entre semana"
-              defaultValue={rate?.weekend_extra_guest_cents != null ? rate.weekend_extra_guest_cents / 100 : ""}
-              className={`${inputClass} mt-1`}
-            />
-          </label>
-        </div>
-      </fieldset>
-      <p className="text-xs text-stone-500">Persona extra en 0 = paga lo mismo que la noche.</p>
+      <RatePricingFields
+        initialMode={rate?.pricing_mode}
+        initialTiers={rate?.occupancy}
+        nightCents={rate?.night_cents}
+        extraCents={rate?.extra_guest_cents}
+        weekendNightCents={rate?.weekend_night_cents}
+        weekendExtraCents={rate?.weekend_extra_guest_cents}
+        weekendText={weekendText}
+        maxOccupancy={maxOccupancy}
+      />
     </>
   );
 }
@@ -113,7 +73,7 @@ export async function RatesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
   const hotelId = hotel.hotelId;
   const canEdit = can(hotel.permissions, "rates", "edit");
 
-  const { supabase, categories, rates, weekend } = await loadLodgingBase(hotel);
+  const { supabase, categories, rates, weekend, childBands } = await loadLodgingBase(hotel);
   const [{ data: roomData }, { data: priceRows }, { data: usdData }] = await Promise.all([
     supabase
       .from("rooms")
@@ -151,6 +111,13 @@ export async function RatesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
   const closeHref = lodgingHref(hotelId, { tab: "tarifas" });
   const editing = query.edit ? rates.find((r) => r.id === query.edit) : undefined;
   const changingWeekend = query.cambiar === "finde" && canEdit;
+  const changingChildren = query.cambiar === "menores" && canEdit;
+  const byOccupancy = (rate: RateRow) => rate.pricing_mode === "by_occupancy" && rate.occupancy.length > 0;
+  /** Capacidad máxima de los tipos que usan la tarifa (aviso si los tramos no llegan). */
+  const maxOccupancyOf = (rate?: RateRow) => {
+    const caps = categories.filter((c) => rate && c.rate_id === rate.id).map((c) => c.max_occupancy);
+    return caps.length > 0 ? Math.max(...caps) : null;
+  };
   const ownPriceRooms = rooms.filter((r) => r.base_price_cents !== null);
 
   return (
@@ -166,12 +133,22 @@ export async function RatesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
             label: "Tarifa",
             render: (rate) => <span className="font-semibold text-[#1C2624]">{rate.name}</span>,
           },
-          { key: "weekday", label: capitalize(weekdayText), render: (rate) => formatMoney(rate.night_cents) },
+          {
+            key: "weekday",
+            label: capitalize(weekdayText),
+            render: (rate) => (byOccupancy(rate) ? tiersSummary(rate.occupancy) : formatMoney(rate.night_cents)),
+          },
           {
             key: "weekend",
             label: capitalize(weekendText),
             render: (rate) =>
-              rate.weekend_night_cents != null ? (
+              byOccupancy(rate) ? (
+                rate.occupancy.some((t) => t.weekend_night_cents != null) ? (
+                  tiersSummary(rate.occupancy, true)
+                ) : (
+                  <span className="text-stone-400">igual</span>
+                )
+              ) : rate.weekend_night_cents != null ? (
                 formatMoney(rate.weekend_night_cents)
               ) : (
                 <span className="text-stone-400">{formatMoney(rate.night_cents)} · igual</span>
@@ -274,6 +251,49 @@ export async function RatesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
         )}
       </section>
 
+      <section aria-labelledby="menores" className="rounded-2xl border border-stone-200 bg-white p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
+            <h2 id="menores" className="text-base font-semibold text-stone-900">
+              Menores por edad
+            </h2>
+            <p className="text-sm text-stone-600">
+              {childBands.length > 0
+                ? childBandsSummary(childBands)
+                : "Sin tramos cargados: los menores no cambian el precio."}
+            </p>
+            <p className="text-xs text-stone-500">Para todo el hotel. Las reservas ya hechas conservan su precio.</p>
+          </div>
+          {canEdit && !changingChildren && (
+            <Link
+              href={lodgingHref(hotelId, { tab: "tarifas", cambiar: "menores" })}
+              scroll={false}
+              className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 px-4 text-sm font-medium hover:bg-stone-100"
+            >
+              Cambiar
+            </Link>
+          )}
+        </div>
+        {changingChildren && (
+          <form action={setChildAgeBands} className="mt-4 space-y-4">
+            <input type="hidden" name="hotelId" value={hotelId} />
+            <ChildBandsFields initial={childBands} />
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" className={primaryActionClass}>
+                Guardar tramos de edad
+              </button>
+              <Link
+                href={closeHref}
+                scroll={false}
+                className="inline-flex min-h-11 items-center rounded-lg px-4 text-sm text-stone-600 hover:bg-stone-100"
+              >
+                Cancelar
+              </Link>
+            </div>
+          </form>
+        )}
+      </section>
+
       <UsdAlertSection hotelId={hotelId} timezone={hotel.timezone} canEdit={canEdit} />
 
       {query.nuevo && canEdit && (
@@ -281,7 +301,7 @@ export async function RatesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
           <form id="rate-new" action={createRate} className="space-y-6">
             <input type="hidden" name="hotelId" value={hotelId} />
             <PanelGroup title="Precios">
-              <RateFields weekendText={weekendText} />
+              <RateFields weekendText={weekendText} maxOccupancy={null} />
             </PanelGroup>
           </form>
         </SidePanel>
@@ -313,7 +333,7 @@ export async function RatesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
             <input type="hidden" name="hotelId" value={hotelId} />
             <input type="hidden" name="rateId" value={editing.id} />
             <PanelGroup title="Precios">
-              <RateFields rate={editing} weekendText={weekendText} />
+              <RateFields rate={editing} weekendText={weekendText} maxOccupancy={maxOccupancyOf(editing)} />
               <p className="text-xs text-stone-500">
                 Cambia el precio de todo lo que usa esta tarifa. Las reservas ya hechas conservan su precio.
               </p>

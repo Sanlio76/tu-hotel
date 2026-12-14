@@ -4,6 +4,15 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requirePermission } from "@/lib/auth/session";
+import {
+  asPricingMode,
+  validateChildBands,
+  validateTiers,
+  type ChildAgeBand,
+  type ChildCharge,
+  type OccupancyTier,
+  type PricingMode,
+} from "@/lib/occupancy";
 import { asMixedStayRule } from "@/lib/stay-price";
 import { asUsdKind } from "@/lib/usd-alert";
 import { createClient } from "@/lib/supabase/server";
@@ -38,6 +47,55 @@ function parseOptionalCents(raw: FormDataEntryValue | null): number | null | und
   return Math.round(value * 100);
 }
 
+/**
+ * Modo de cobro y tramos del formulario (Paquete 23). En modo por personas la
+ * noche de la tarifa es la del primer tramo, para «desde» y los listados.
+ */
+type Pricing =
+  | { mode: "extra_person" }
+  | { mode: "by_occupancy"; tiers: OccupancyTier[] };
+
+function parsePricing(formData: FormData): Pricing | string {
+  const mode: PricingMode = asPricingMode(formData.get("pricingMode"));
+  if (mode === "extra_person") return { mode };
+  const mins = formData.getAll("tierMin").map(String);
+  const maxs = formData.getAll("tierMax").map(String);
+  const nights = formData.getAll("tierNight");
+  const weekends = formData.getAll("tierWeekend");
+  const tiers: OccupancyTier[] = [];
+  for (let i = 0; i < mins.length; i++) {
+    const night = parseCents(nights[i] ?? null, false);
+    const weekend = parseOptionalCents(weekends[i] ?? null);
+    if (night === null) return `Poné el precio entre semana del tramo ${i + 1}.`;
+    if (weekend === undefined) return `El precio de fin de semana del tramo ${i + 1} no es válido.`;
+    tiers.push({
+      min_guests: Number(mins[i]),
+      max_guests: Number(maxs[i]),
+      night_cents: night,
+      weekend_night_cents: weekend,
+    });
+  }
+  const problem = validateTiers(tiers);
+  if (problem) return problem;
+  return { mode, tiers: tiers.sort((a, b) => a.min_guests - b.min_guests) };
+}
+
+/** Precios de noche + persona extra del formulario, o los del primer tramo. */
+function parseNightPrices(formData: FormData, pricing: Pricing) {
+  if (pricing.mode === "by_occupancy") {
+    const first = pricing.tiers[0];
+    return { night: first.night_cents, extra: 0, weekendNight: first.weekend_night_cents, weekendExtra: null };
+  }
+  const night = parseCents(formData.get("nightPesos"), false);
+  const extra = parseCents(formData.get("extraPesos"), true);
+  if (night === null) return "El precio por noche no es válido.";
+  if (extra === null) return "El precio por persona extra no es válido.";
+  const weekendNight = parseOptionalCents(formData.get("weekendNightPesos"));
+  const weekendExtra = parseOptionalCents(formData.get("weekendExtraPesos"));
+  if (weekendNight === undefined || weekendExtra === undefined) return "El precio de fin de semana no es válido.";
+  return { night, extra, weekendNight, weekendExtra };
+}
+
 function ids(formData: FormData, key: string): string[] {
   return formData
     .getAll(key)
@@ -50,27 +108,30 @@ export async function createRate(formData: FormData) {
   await requirePermission(hotelId, "rates", "edit");
 
   const name = String(formData.get("name") ?? "").trim();
-  const night = parseCents(formData.get("nightPesos"), false);
-  const extra = parseCents(formData.get("extraPesos"), true);
   if (name.length < 2) fail(hotelId, "Poné un nombre a la tarifa.");
-  if (night === null) fail(hotelId, "El precio por noche no es válido.");
-  if (extra === null) fail(hotelId, "El precio por persona extra no es válido.");
-  const weekendNight = parseOptionalCents(formData.get("weekendNightPesos"));
-  const weekendExtra = parseOptionalCents(formData.get("weekendExtraPesos"));
-  if (weekendNight === undefined || weekendExtra === undefined) {
-    fail(hotelId, "El precio de fin de semana no es válido.");
-  }
+  const pricing = parsePricing(formData);
+  if (typeof pricing === "string") fail(hotelId, pricing);
+  const prices = parseNightPrices(formData, pricing);
+  if (typeof prices === "string") fail(hotelId, prices);
 
   const supabase = await createClient();
-  const { error } = await supabase.rpc("create_rate", {
+  const { data: rateId, error } = await supabase.rpc("create_rate", {
     p_hotel_id: hotelId,
     p_name: name,
-    p_night_cents: night,
-    p_extra_guest_cents: extra,
-    p_weekend_night_cents: weekendNight,
-    p_weekend_extra_guest_cents: weekendExtra,
+    p_night_cents: prices.night,
+    p_extra_guest_cents: prices.extra,
+    p_weekend_night_cents: prices.weekendNight,
+    p_weekend_extra_guest_cents: prices.weekendExtra,
   });
   if (error) fail(hotelId, error.message);
+  if (pricing.mode === "by_occupancy") {
+    const { error: pricingError } = await supabase.rpc("set_rate_pricing", {
+      p_rate_id: rateId as string,
+      p_mode: pricing.mode,
+      p_tiers: pricing.tiers,
+    });
+    if (pricingError) fail(hotelId, `La tarifa se creó, pero sin los tramos: ${pricingError.message}`);
+  }
   ok(hotelId, `Tarifa «${name}» creada`);
 }
 
@@ -80,28 +141,29 @@ export async function updateRate(formData: FormData) {
 
   const rateId = String(formData.get("rateId") ?? "");
   const name = String(formData.get("name") ?? "").trim();
-  const night = parseCents(formData.get("nightPesos"), false);
-  const extra = parseCents(formData.get("extraPesos"), true);
   if (!rateId) fail(hotelId, "Tarifa inválida.");
   if (name.length < 2) fail(hotelId, "Poné un nombre a la tarifa.");
-  if (night === null) fail(hotelId, "El precio por noche no es válido.");
-  if (extra === null) fail(hotelId, "El precio por persona extra no es válido.");
-  const weekendNight = parseOptionalCents(formData.get("weekendNightPesos"));
-  const weekendExtra = parseOptionalCents(formData.get("weekendExtraPesos"));
-  if (weekendNight === undefined || weekendExtra === undefined) {
-    fail(hotelId, "El precio de fin de semana no es válido.");
-  }
+  const pricing = parsePricing(formData);
+  if (typeof pricing === "string") fail(hotelId, pricing);
+  const prices = parseNightPrices(formData, pricing);
+  if (typeof prices === "string") fail(hotelId, prices);
 
   const supabase = await createClient();
   const { error } = await supabase.rpc("update_rate", {
     p_rate_id: rateId,
     p_name: name,
-    p_night_cents: night,
-    p_extra_guest_cents: extra,
-    p_weekend_night_cents: weekendNight,
-    p_weekend_extra_guest_cents: weekendExtra,
+    p_night_cents: prices.night,
+    p_extra_guest_cents: prices.extra,
+    p_weekend_night_cents: prices.weekendNight,
+    p_weekend_extra_guest_cents: prices.weekendExtra,
   });
   if (error) fail(hotelId, error.message);
+  const { error: pricingError } = await supabase.rpc("set_rate_pricing", {
+    p_rate_id: rateId,
+    p_mode: pricing.mode,
+    p_tiers: pricing.mode === "by_occupancy" ? pricing.tiers : [],
+  });
+  if (pricingError) fail(hotelId, pricingError.message);
   ok(hotelId, `Tarifa «${name}» actualizada. Las reservas ya hechas conservan su precio.`);
 }
 
@@ -204,4 +266,38 @@ export async function setManualUsdQuote(formData: FormData) {
   const { error } = await supabase.rpc("set_manual_usd_quote", { p_hotel_id: hotelId, p_cents: cents });
   if (error) fail(hotelId, error.message);
   ok(hotelId, clear ? "Cotización a mano quitada: se usa la de la fuente" : "Cotización a mano guardada");
+}
+
+/**
+ * Menores por edad (Paquete 23): tramos del hotel con su cobro. Vacío = los
+ * menores no cambian el precio. Valores a confirmar por el hotel (A-74).
+ */
+export async function setChildAgeBands(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "rates", "edit");
+
+  const mins = formData.getAll("bandMin").map(String);
+  const maxs = formData.getAll("bandMax").map(String);
+  const charges = formData.getAll("bandCharge").map(String);
+  const amounts = formData.getAll("bandNight");
+  const bands: ChildAgeBand[] = [];
+  for (let i = 0; i < mins.length; i++) {
+    if (!mins[i].trim() && !maxs[i].trim()) continue;
+    const charge = (["free", "fixed", "as_adult"].includes(charges[i]) ? charges[i] : "free") as ChildCharge;
+    const amount = charge === "fixed" ? parseCents(amounts[i] ?? null, false) : null;
+    if (charge === "fixed" && amount === null) fail(hotelId, `Poné el monto por noche del tramo ${i + 1}.`);
+    bands.push({ min_age: Number(mins[i]), max_age: Number(maxs[i]), charge, night_cents: amount });
+  }
+  const problem = validateChildBands(bands);
+  if (problem) fail(hotelId, problem);
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_child_age_bands", { p_hotel_id: hotelId, p_bands: bands });
+  if (error) fail(hotelId, error.message);
+  ok(
+    hotelId,
+    bands.length === 0
+      ? "Sin tramos de edad: los menores no cambian el precio."
+      : "Tramos de edad guardados. Las reservas ya hechas conservan su precio.",
+  );
 }

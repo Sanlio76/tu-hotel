@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import type { OccupancyTier, PricingMode } from "@/lib/occupancy";
 import {
   DEFAULT_WEEKEND_NIGHTS,
   asMixedStayRule,
@@ -21,6 +22,9 @@ export type RoomPrice = {
   rate_id: string | null;
   rate_name: string | null;
   source: "room" | "room_rate" | "category_rate" | "none";
+  /** Cómo cobra (Paquete 23); una habitación con precio propio, siempre persona extra. */
+  pricing_mode?: PricingMode;
+  occupancy?: OccupancyTier[] | null;
 };
 
 /** Noches de fin de semana y regla de estadía mixta del hotel (E.130). */

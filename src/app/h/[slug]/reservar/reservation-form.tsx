@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { MAX_CHILD_AGE, maxTierGuests, tiersSummary, type OccupancyTier } from "@/lib/occupancy";
 import { stayPrice, type WeekendConfig } from "@/lib/stay-price";
 import type { StayQuote } from "@/lib/website";
 
-import { submitWebBooking } from "../actions";
+import { quoteWebStay, submitWebBooking, type WebStayQuote } from "../actions";
 
 function formatPesos(cents: number): string {
   return (cents / 100).toLocaleString("es-AR", {
@@ -40,6 +41,8 @@ export function ReservationForm({
     weekend_extra_guest_cents: number;
     weekend: WeekendConfig;
     max_occupancy: number;
+    /** Tramos por cantidad de personas (Paquete 23); vacío = persona extra. */
+    occupancy?: OccupancyTier[];
   };
   t: Record<string, string>;
   depositPercent?: number | null;
@@ -48,12 +51,47 @@ export function ReservationForm({
   quotes?: StayQuote[];
 }) {
   const [adults, setAdults] = useState(1);
+  const [ages, setAges] = useState<string[]>([]);
+  const [childResult, setChildResult] = useState<{ key: string; quote: WebStayQuote } | null>(null);
+  const requestRef = useRef(0);
+  const occupancy = category.occupancy ?? [];
+  const byOccupancy = occupancy.length > 0;
   // 0 = la persona extra paga lo mismo que la noche; si hay valor, se usa ese.
   const extraPrice =
     category.extra_guest_cents > 0 ? category.extra_guest_cents : category.base_price_cents;
+  const maxPeople = Math.max(
+    1,
+    Math.min(category.max_occupancy || 20, byOccupancy ? maxTierGuests(occupancy) : 20),
+  );
+  const childAges = ages.map((a) => a.trim()).filter((a) => a !== "").map(Number);
+  const agesComplete = childAges.length === ages.length;
+  const agesKey = childAges.join(",");
+  const quoteKey = `${adults}|${agesKey}`;
+  // Solo vale la respuesta de la combinación que se ve en pantalla.
+  const childQuote = childResult?.key === quoteKey ? childResult.quote : null;
+
+  // Con menores, el precio exacto lo da la base (tramos de edad del hotel).
+  useEffect(() => {
+    if (ages.length === 0 || !agesComplete || nights <= 0) return;
+    const id = ++requestRef.current;
+    const timer = setTimeout(() => {
+      void quoteWebStay({
+        hotelId,
+        categoryId: category.id,
+        checkIn: checkin,
+        checkOut: checkout,
+        adults,
+        childAges: agesKey.split(",").map(Number),
+      }).then((result) => {
+        if (id === requestRef.current) setChildResult({ key: `${adults}|${agesKey}`, quote: result });
+      });
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [adults, agesKey, ages.length, agesComplete, nights, hotelId, category.id, checkin, checkout]);
+
   // Noche por noche, con fin de semana: misma regla que cobra la base (E.130).
   const quote = quotes.find((q) => q.adults === adults);
-  const localTotal =
+  const local =
     nights > 0 && checkin && checkout
       ? stayPrice(
           {
@@ -61,15 +99,31 @@ export function ReservationForm({
             weekdayExtra: category.extra_guest_cents,
             weekendNight: category.weekend_price_cents,
             weekendExtra: category.weekend_extra_guest_cents,
+            occupancy,
           },
           checkin,
           checkout,
           adults,
           category.weekend,
-        ).total
-      : 0;
-  const total = quote?.total_cents ?? localTotal;
-  const maxPeople = Math.max(1, category.max_occupancy || 20);
+        )
+      : null;
+  const withChildren = ages.length > 0;
+  const childReady = withChildren && agesComplete && childQuote !== null;
+  const noPrice = withChildren
+    ? childReady && childQuote.ok === false && childQuote.message === "no-price"
+    : quote
+      ? quote.total_cents === null
+      : Boolean(local?.missingTier);
+  const total = withChildren
+    ? childReady && childQuote.ok
+      ? childQuote.totalCents
+      : 0
+    : (quote?.total_cents ?? local?.total ?? 0);
+  const normal = withChildren ? (childReady && childQuote.ok ? childQuote.normalCents : null) : (quote?.normal_cents ?? null);
+  const promoName = withChildren ? (childReady && childQuote.ok ? childQuote.promoName : null) : (quote?.promo_name ?? null);
+  const priceReady = !withChildren || (childReady && childQuote.ok);
+  const setChildren = (count: number) =>
+    setAges((current) => Array.from({ length: Math.max(0, count) }, (_, i) => current[i] ?? ""));
   const depositDue =
     depositPercent && depositPercent >= 1 && depositPercent <= 99
       ? Math.min(
@@ -120,25 +174,71 @@ export function ReservationForm({
           min={1}
           max={maxPeople}
           value={adults}
-          onChange={(e) =>
-            setAdults(Math.min(maxPeople, Math.max(1, Number(e.target.value) || 1)))
-          }
+          onChange={(e) => {
+            const next = Math.min(maxPeople, Math.max(1, Number(e.target.value) || 1));
+            setAdults(next);
+            if (next + ages.length > maxPeople) setChildren(maxPeople - next);
+          }}
           className="w-16 rounded-lg border border-stone-300 px-2 py-1 text-center text-sm outline-none focus:border-stone-900"
         />
       </label>
+      {maxPeople > 1 && (
+        <label className="flex items-center justify-between gap-3 rounded-lg border border-stone-300 px-3 py-2.5">
+          <span className="text-sm text-stone-700">{t.menores}</span>
+          <input
+            type="number"
+            min={0}
+            max={Math.max(0, maxPeople - adults)}
+            value={ages.length}
+            onChange={(e) => setChildren(Math.min(maxPeople - adults, Math.max(0, Number(e.target.value) || 0)))}
+            aria-label={t.menores}
+            className="w-16 rounded-lg border border-stone-300 px-2 py-1 text-center text-sm outline-none focus:border-stone-900"
+          />
+        </label>
+      )}
+      {ages.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {ages.map((age, i) => (
+            <input
+              key={i}
+              type="number"
+              name="childAge"
+              required
+              min={0}
+              max={MAX_CHILD_AGE}
+              value={age}
+              placeholder={t.edadMenor}
+              aria-label={`${t.edadMenor} ${i + 1}`}
+              onChange={(e) => setAges((current) => current.map((a, j) => (j === i ? e.target.value : a)))}
+              className="w-28 rounded-lg border border-stone-300 px-2 py-1.5 text-center text-sm outline-none focus:border-stone-900"
+            />
+          ))}
+        </div>
+      )}
 
       <div className="flex items-center justify-between border-t border-stone-100 pt-3">
         <span className="text-sm text-stone-600">{t.total}</span>
-        <span className="text-lg font-semibold">
-          {quote?.promo_name && quote.normal_cents > total && (
-            <span className="mr-2 text-sm font-normal text-stone-400 line-through">
-              {formatPesos(quote.normal_cents)}
-            </span>
+        <span className="text-lg font-semibold" data-testid="web-booking-total">
+          {noPrice ? (
+            "—"
+          ) : !priceReady ? (
+            <span className="text-sm font-normal text-stone-500">{t.calculando}</span>
+          ) : (
+            <>
+              {promoName && normal != null && normal > total && (
+                <span className="mr-2 text-sm font-normal text-stone-400 line-through">{formatPesos(normal)}</span>
+              )}
+              {formatPesos(total)}
+            </>
           )}
-          {formatPesos(total)}
         </span>
       </div>
-      {depositDue < total && (
+      {noPrice && (
+        <p role="alert" className="text-sm text-red-700">
+          {t.sinPrecioPersonas}
+        </p>
+      )}
+      {priceReady && !noPrice && depositDue < total && (
         <div className="space-y-1 text-sm">
           <p className="flex items-center justify-between">
             <span className="text-stone-600">{t.pagasAhora}</span>
@@ -150,15 +250,22 @@ export function ReservationForm({
           </p>
         </div>
       )}
-      {maxPeople > 1 && (
+      {byOccupancy ? (
         <p className="text-xs text-stone-500">
-          {t.porPersonaExtra} {formatPesos(extraPrice)} / {t.noche}
+          {t.porNocheSegunPersonas} {tiersSummary(occupancy)}
         </p>
+      ) : (
+        maxPeople > 1 && (
+          <p className="text-xs text-stone-500">
+            {t.porPersonaExtra} {formatPesos(extraPrice)} / {t.noche}
+          </p>
+        )
       )}
 
       <button
         type="submit"
-        className="w-full rounded-lg bg-[var(--site-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--site-text)] transition-transform hover:-translate-y-0.5"
+        disabled={noPrice}
+        className="w-full disabled:cursor-not-allowed disabled:opacity-50 rounded-lg bg-[var(--site-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--site-text)] transition-transform hover:-translate-y-0.5"
       >
         {t.enviarSolicitud}
       </button>

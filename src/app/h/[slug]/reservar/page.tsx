@@ -229,6 +229,7 @@ export default async function ReservarPage({
                   weekdayExtra: cat.extra_guest_cents,
                   weekendNight: cat.from_weekend_price_cents,
                   weekendExtra: cat.weekend_extra_guest_cents,
+                  occupancy: cat.occupancy,
                 },
                 checkin!,
                 checkout!,
@@ -280,7 +281,7 @@ export default async function ReservarPage({
                         <span className="font-semibold">
                           {t.desde} {pesos(total)}
                         </span>
-                        {listQuote?.promo_name && listQuote.normal_cents > total && (
+                        {listQuote?.promo_name && listQuote.normal_cents != null && listQuote.normal_cents > total && (
                           <>
                             {" "}
                             <span className="text-stone-400 line-through">{pesos(listQuote.normal_cents)}</span>{" "}
@@ -333,6 +334,7 @@ export default async function ReservarPage({
               weekend_extra_guest_cents: selectedCategory.weekend_extra_guest_cents,
               weekend: selectedCategory.weekend,
               max_occupancy: selectedCategory.max_occupancy,
+              occupancy: selectedCategory.occupancy,
             }}
             quotes={quotes.get(selectedCategory.id) ?? []}
             t={t as unknown as Record<string, string>}

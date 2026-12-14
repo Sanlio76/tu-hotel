@@ -59,7 +59,7 @@ No son políticas aprobadas. Todos deben poder cambiarse por configuración, sin
 | A-52 | Contraseñas (D-198) | Hasta tener emails (E.62) no hay «Olvidé mi contraseña»: quien la olvida pide a un administrador que la reinicie, y el reinicio obliga a cambiarla al entrar. Al cambiarla se cierran las demás sesiones, no la actual. Un reinicio hecho por un administrador marca el cambio obligatorio pero no cierra las sesiones abiertas de esa persona (lo hace ella al elegir la nueva). También las altas con contraseña elegida por un administrador (Equipo, Usuarios, editores de Agenda) quedan con cambio obligatorio | Cuentas |
 | A-53 | Tarifas (D-199) | Valores por defecto mientras el hotel no elija: **estadía mixta**, cada noche con su precio; **fechas de promo**, por las fechas de la estadía; **noches de más sobre un paquete**, paquete + noches extra a tarifa normal; **tipo de promo**, precio fijo; **fin de semana**, viernes y sábado | Tarifas |
 | A-54 | Calendario en pestaña nueva (D-200) | Refresco cada 60 s; si al volver a la pestaña pasó más de un minuto, se refresca al momento. Con un formulario abierto o un arrastre en curso el refresco espera a que termine (también con un campo en uso, el panel de una reserva abierto o una confirmación pendiente; se reintenta cada 5 s). Muestra 30 días desde la fecha elegida, sin modo Mes ni vista por habitación, y no gestiona bloqueos (se ven en la grilla; se crean y borran desde el panel). Crear una reserva desde una celda libre la abre en otra pestaña, para no perder la pantalla completa | Calendario |
-| A-55 | Tarifas, etapa 1 (D-201) | «Grupo de habitaciones» = la misma tarifa asignada a varias habitaciones, sin grupos con nombre. La persona extra sigue como hoy: las reservas del panel no la cobran y las web sí (unificarlo es una decisión aparte). La tarifa automática de una categoría se crea con el nombre «Tarifa {categoría}» y su creación no se audita aparte (es parte del alta de la categoría); los cambios de precio sí. El precio de la categoría se edita en Habitaciones solo mientras usa su tarifa automática | Tarifas |
+| A-55 | Tarifas, etapa 1 (D-201) | «Grupo de habitaciones» = la misma tarifa asignada a varias habitaciones, sin grupos con nombre. La persona extra sigue como hoy: las reservas del panel no la cobran y las web sí (unificarlo es una decisión aparte). **Actualizado en el Paquete 23 (D-228):** desde la 0127 el Panel también cobra por personas en reservas de una habitación; las reservas anteriores conservan su regla. La tarifa automática de una categoría se crea con el nombre «Tarifa {categoría}» y su creación no se audita aparte (es parte del alta de la categoría); los cambios de precio sí. El precio de la categoría se edita en Habitaciones solo mientras usa su tarifa automática | Tarifas |
 | A-56 | Fin de semana (E.130) | La noche cuenta como de fin de semana según el día en que empieza. El precio propio de una habitación (excepción) vale para todas las noches. Las estimaciones del panel y la web usan una copia en TypeScript de la regla de la base (`src/lib/stay-price.ts`); el monto que se cobra lo calcula siempre la base. «Toda a semana» o «toda a fin de semana» solo aplican si la estadía mezcla los dos tipos de noche | Tarifas |
 | A-57 | Promos y estadía mínima (E.131) | El aviso de vencimiento aparece 7 días antes. El precio de un paquete es por habitación y la persona extra se cobra aparte, noche por noche. Una habitación con precio propio solo recibe promos para todas las tarifas. La estadía mínima de fechas especiales vale si alguna noche cae en el rango; entre categoría, hotel, tarifa y fechas especiales rige la mayor. Al mover una reserva, las promos por día de reserva usan el día en que se hizo la reserva. La web muestra la estimación de la habitación más barata de la categoría. La vista previa al mover en el Calendario no incluye promos (el precio final lo calcula la base) | Tarifas |
 | A-58 | Aviso por dólar (E.132) | Por defecto: dólar oficial, valor de venta, margen 10 %. Se compara solo la noche entre semana con la referencia; el sugerido se redondea a $100. Se usa la cotización más nueva entre DolarApi y la cargada a mano. La sección aparece solo en hoteles con moneda ARS. DolarApi se consulta como mucho una vez por hora al abrir Tarifas (5 s máximo); si está caída se reintenta en cada apertura | Tarifas |
@@ -119,3 +119,26 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Forma correcta en `FilterTable`:** cada celda lleva su propio enlace en bloque con el mismo `href`; solo la primera celda es alcanzable por teclado y lleva el nombre accesible, y las demás llevan `tabIndex={-1}` y `aria-hidden`.
 - **Límite:** el contenido de una celda de una fila clicable no puede tener enlaces ni botones propios, porque quedaría anidado dentro del enlace de la celda. Hoy ningún consumidor de `FilterTable` lo hace.
 - **Impacto si cambia:** si una pantalla necesita una acción distinta dentro de la fila, hay que decidir un control separado fuera del enlace o aceptar que esa fila no sea clicable entera.
+## A-74 — Menores por edad (Paquete 23, D-228)
+
+- **Supuesto configurable, sin confirmar por el hotel:** no se precargan tramos ni montos.
+- **Sin tramos:** los menores no cambian el precio, como siempre, y el Panel lo avisa al cargar edades.
+- **Con tramos:**
+  - tienen que cubrir de 0 a 17 años; 18 o más es adulto;
+  - cada tramo es gratis, un monto fijo por noche (el mismo entre semana y fin de semana) o cuenta como adulto.
+- **En un paquete de promo:** el monto de los menores se cobra aparte, como la persona extra.
+- **Impacto si cambia:** un monto distinto en fin de semana o por tarifa pide otra columna en `child_age_bands` y ajustar `room_stay_quote_people`.
+
+## A-75 — Reservas del Panel con varias habitaciones (Paquete 23)
+
+- **Supuesto:** con dos o más habitaciones en una reserva, el precio no suma personas: cada habitación cobra la noche o el primer tramo, y la pantalla lo avisa. Para cobrar por personas se hace una reserva por habitación.
+- **Impacto si cambia:** repartir personas entre habitaciones pide decidir cómo se cargan (personas por habitación) y cambiar `create_booking`.
+
+## A-76 — Detalles del cobro por personas (Paquete 23)
+
+- **Precio propio:** una habitación con precio propio cobra siempre noche + persona extra, aunque su tipo use tramos.
+- **Noche de la tarifa:** con tramos, queda igual al primer tramo, para «desde» y los listados.
+- **Paquete de promo:** la habitación vale el primer tramo y la diferencia hasta el tramo de la cantidad de personas se cobra aparte.
+- **Volver a persona extra:** los tramos quedan guardados, sin usarse, por si se vuelve al modo por personas.
+- **Guardado en dos pasos:** al crear o editar se guardan primero el nombre y los precios y después el modo y los tramos. Si el segundo paso falla, la pantalla lo dice.
+- **Impacto si cambia:** cualquiera de estos criterios se ajusta en `room_stay_quote_people` y `set_rate_pricing`.

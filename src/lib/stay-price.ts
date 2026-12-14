@@ -4,7 +4,10 @@
  * Es la misma regla que `room_stay_price` en la base (0118), que es la que
  * cobra. Acá se usa solo para mostrar estimaciones antes de confirmar
  * (reserva web, mover en el Calendario); el monto final lo calcula la base.
+ * Desde el Paquete 23 suma tarifas por cantidad de personas y menores por edad.
  */
+
+import { tierFor, type OccupancyTier } from "@/lib/occupancy";
 
 export type MixedStayRule = "per_night" | "all_weekday" | "all_weekend";
 
@@ -33,7 +36,12 @@ export type NightPrices = {
   weekdayExtra: number;
   weekendNight: number;
   weekendExtra: number;
+  /** Tramos por cantidad de personas (tarifa `by_occupancy`); sin tramos, persona extra. */
+  occupancy?: readonly OccupancyTier[] | null;
 };
+
+/** Efecto de los menores (`childEffects`): cuentan como adulto o suman por noche. */
+export type ChildPricing = { asAdult: number; fixedCents: number };
 
 export type WeekendConfig = {
   weekendNights: readonly number[];
@@ -62,9 +70,14 @@ export function stayNights(checkIn: string, checkOut: string): string[] {
 }
 
 /**
- * Total de la estadía. `adults` null = sin persona extra (reservas del panel);
- * con valor, cada persona después de la primera paga la persona extra de esa
- * noche (0 = igual a la noche).
+ * Total de la estadía. `adults` null = sin personas (listado, varias
+ * habitaciones): solo la noche o el primer tramo. Con valor:
+ * - persona extra: cada persona después de la primera paga la persona extra
+ *   de esa noche (0 = igual a la noche);
+ * - por cantidad de personas: el tramo de esa cantidad; sin tramo,
+ *   `missingTier` y total 0 (la base no lo cobra).
+ * Los menores que cuentan como adulto suman personas; los de monto fijo suman
+ * por noche.
  */
 export function stayPrice(
   prices: NightPrices,
@@ -72,8 +85,18 @@ export function stayPrice(
   checkOut: string,
   adults: number | null,
   config: WeekendConfig,
-): { total: number; nights: number; weekendNights: number } {
+  children: ChildPricing = { asAdult: 0, fixedCents: 0 },
+): { total: number; nights: number; weekendNights: number; missingTier: boolean } {
   const nights = stayNights(checkIn, checkOut);
+  const guests = adults === null ? null : adults + children.asAdult;
+  const childFixed = adults === null ? 0 : children.fixedCents;
+  const tiers = prices.occupancy && prices.occupancy.length > 0
+    ? [...prices.occupancy].sort((a, b) => a.min_guests - b.min_guests)
+    : null;
+  const tier = tiers ? (guests === null ? tiers[0] : tierFor(tiers, guests)) : null;
+  if (tiers && !tier) {
+    return { total: 0, nights: nights.length, weekendNights: 0, missingTier: true };
+  }
   const isWeekend = nights.map((d) => config.weekendNights.includes(isoWeekday(d)));
   const weekendCount = isWeekend.filter(Boolean).length;
   const mixed = weekendCount > 0 && weekendCount < nights.length;
@@ -83,12 +106,16 @@ export function stayPrice(
     let weekend = isWeekend[i];
     if (mixed && config.rule === "all_weekday") weekend = false;
     if (mixed && config.rule === "all_weekend") weekend = true;
+    if (tier) {
+      total += (weekend ? (tier.weekend_night_cents ?? tier.night_cents) : tier.night_cents) + childFixed;
+      return;
+    }
     const night = weekend ? prices.weekendNight : prices.weekdayNight;
     const extra = weekend ? prices.weekendExtra : prices.weekdayExtra;
     total += night;
-    if (adults !== null) total += (extra > 0 ? extra : night) * Math.max(0, adults - 1);
+    if (guests !== null) total += (extra > 0 ? extra : night) * Math.max(0, guests - 1) + childFixed;
   });
-  return { total, nights: nights.length, weekendNights: weekendCount };
+  return { total, nights: nights.length, weekendNights: weekendCount, missingTier: false };
 }
 
 export function asMixedStayRule(value: unknown): MixedStayRule {

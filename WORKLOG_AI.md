@@ -7658,3 +7658,88 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - Publicado desde `master` actualizado con `npm run deploy:cloudflare`. Worker `70b8d073`.
 - **Comprobación en producción:** `/login` 200, `/dashboard` 307, `/h/demo-giraldilla` 200 y `/h/demo-giraldilla/reservar` 200.
 - **Suite E2E completa:** no se corrió. Antes del merge: `typecheck`, `lint`, `npm test` (411 + 356), E2E nueva `iphone-filas` en WebKit/iPhone 14 y las puntuales `lodging`, `promos` y `team`, todas OK. CI del PR #124 en verde.
+## 2026-12-14 — Paquete 23: tarifas por cantidad de personas y menores por edad (8.222)
+
+**Pedido del responsable:** hacer el Paquete 23 completo, en rama nueva y con pull request. No publicar. Avisar antes de aplicar la migración en cualquier entorno remoto. **Rama:** `paquete-23-tarifas-por-personas`.
+
+**Base (migración nueva `0127_rates_by_occupancy.sql`, sin aplicar en ningún entorno remoto):**
+- `rates.pricing_mode`: `extra_person` (por defecto) o `by_occupancy`.
+- `rate_occupancy_prices`:
+  - columnas: `hotel_id`, tramo de personas, entre semana y fin de semana;
+  - exclusión contra superposiciones;
+  - RLS con `rates.view`; baja lógica.
+- `child_age_bands`: de 0 a 17 años, gratis, monto fijo o como adulto. RLS para miembros del hotel; baja lógica.
+- `bookings.children_ages` y `bookings.priced_by_guests`. Las reservas web existentes quedan marcadas: siguen igual al moverlas.
+- **Cálculo único `room_stay_quote_people`:** fin de semana, modo de la tarifa, menores y promo. Total null cuando la cantidad no tiene tramo. `room_stay_quote` y `room_stay_price` quedan como atajos con el mismo resultado de siempre.
+- **Configuración** (`rates.edit`, auditada con antes/después): `set_rate_pricing` y `set_child_age_bands`. Validan huecos y superposiciones.
+- **Cotizaciones:**
+  - `panel_booking_quote` (`bookings.create`);
+  - `public_category_quote` (web, anon);
+  - `booking_guests_quote`;
+  - `public_category_occupancy` (tramos públicos).
+- **Cambiar personas:** `set_booking_guests` (`bookings.edit`) pide confirmar si cambia el precio, no toca pagos y queda auditado.
+- **Funciones que cobran** (copiadas de la 0119/0122 con cambios puntuales):
+  - `create_booking` suma `p_children_ages`; cobra por personas con una habitación.
+  - `create_web_booking_server` suma `p_children_ages`.
+  - `move_booking_room` sigue `priced_by_guests`.
+  - `hotel_room_prices` suma modo y tramos.
+
+**Aplicación:**
+- **`src/lib/occupancy.ts`:** validaciones, efecto de los menores y textos («1-2 pers. $500 · 3 $650 · 4 $750»).
+- **`stayPrice`:** suma tramos y menores, con la misma regla que la base.
+- **Tarifas:**
+  - selector «Cómo cobra» y tabla «Personas · Entre semana · Fin de semana» con «+ Agregar tramo» y aviso de huecos o superposición;
+  - resumen en la lista;
+  - sección «Menores por edad».
+- **Nueva reserva:** menores con edad y precio en vivo calculado por la base.
+- **Cuenta de la reserva:** sección «Personas», que muestra el nuevo total y pide confirmación.
+- **Web «Reservar»:**
+  - menores con edad y precio exacto calculado por la base;
+  - tramos visibles;
+  - sin precio para esa cantidad, el envío queda deshabilitado.
+- **Calendario:** la estimación al mover usa tramos, menores y `priced_by_guests`.
+
+**Verificación:**
+- `typecheck` y `lint` sin errores. `build` OK.
+- `npm test`: 418 unitarias (7 nuevas) y 369 de base (13 nuevas en `tests/db/rates_occupancy.test.ts`), todas bien.
+- **Las pruebas de base cubren:**
+  - regresión de persona extra;
+  - tramos 1-2/3/4 con fin de semana y estadía mixta;
+  - 5 personas rechazadas;
+  - huecos y superposición rechazados;
+  - permisos (Recepción y otro hotel);
+  - aislamiento por hotel;
+  - Panel con una y con varias habitaciones;
+  - web 2/3/4 con cotización igual a lo cobrado;
+  - menores gratis, fijo y como adulto;
+  - cambio de personas con confirmación y pagos intactos;
+  - reserva vieja que conserva su regla al moverla;
+  - auditoría.
+- **E2E nueva `e2e/rates-occupancy.spec.ts`: escrita, sin correr.** Necesita la 0127 en la base compartida con producción. Lo mismo las capturas 1440/1024/390.
+
+**Pendiente:**
+- Autorización para aplicar la 0127.
+- Después: E2E puntual y capturas.
+- Antes de publicar: suite completa (publicación grande, D-224).
+- Tramos de menores a confirmar por el hotel (A-74).
+
+## 2026-12-14 — Paquete 23: migración 0127 aplicada, E2E y capturas (8.223)
+
+**Pedido del responsable:** «Sí, aplicala». Antes de aplicarla se le aclaró que, hasta publicar, las reservas nuevas del Panel con una sola habitación cobran por personas aunque el Panel publicado no muestre el precio en vivo. Respondió «si».
+- **Aplicación:** `npm run db:migrate` aplicó `0127_rates_by_occupancy.sql` en la base compartida con producción.
+- **Comprobación en la base:**
+  - están las 9 funciones nuevas;
+  - `create_booking` tiene 15 parámetros y `create_web_booking_server` 12;
+  - RLS activo en `rate_occupancy_prices` y `child_age_bands`;
+  - anon no puede usar `_child_price_effects` y sí `public_category_quote`;
+  - las 73 tarifas siguen en persona extra;
+  - las 75 reservas web quedaron con `priced_by_guests`.
+- **Producción:** sin código nuevo; `/login` 200, `/dashboard` 307, `/h/demo-giraldilla/reservar` 200.
+- **E2E `rates-occupancy`: 1 de 1 OK.**
+  - Crea la tarifa desde la pantalla y ve el aviso de hueco.
+  - Reserva en el Panel y en la web con 2, 3 y 4 personas: lo mostrado es lo cobrado y es exactamente el tramo (el demo no tiene promos).
+  - Todo quedó limpio (comprobado).
+  - Se ajustaron dos expectativas de la prueba; el código no cambió.
+- **E2E del área:** `rates` y `room-price-web`, OK.
+- **Capturas** en `docs/paquetes/Paquete-23-capturas/` (sin versionar): lista, panel, aviso de hueco y menores, en 1440, 1024 y 390 px, sin scroll horizontal. En 390 px las casillas de personas se veían recortadas; se pasaron a una grilla de ancho fijo.
+- **Pendiente:** suite completa una vez sobre `master` actualizado antes de publicar (publicación grande, D-224). Mergear y publicar solo cuando lo pida el responsable.
