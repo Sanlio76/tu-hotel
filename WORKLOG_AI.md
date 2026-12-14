@@ -6690,3 +6690,26 @@ La fila 1.10 (monitoreo de errores) seguía diciendo «Pendiente: no se conectó
 **Decisión del responsable:** «Ya lo vi en Sentry, marcalas como hechas».
 
 El responsable confirmó que el error de prueba enviado desde `/admin` (evento `1072ebcb…`) llegó a su panel de Sentry. En el BACKLOG quedan **hechas** la fila 1.10 (monitoreo de errores) y E.63. En E.53 se quita el pendiente de la prueba de error. Solo cambia documentación.
+
+## 2026-12-14 — Paquete 20, Fase A: «Alojamiento y tarifas» (8.170, E.135, D-209)
+
+**Pedido del responsable:** «Hacé solo la Fase A, en una rama nueva y con pull request. No publiques ni toques otros módulos.» Especificación en `docs/paquetes/Paquete-20-orden-visual-alojamiento-y-tarifas.md`.
+
+**Qué cambió (solo interfaz):**
+- `rooms/page.tsx`: pantalla única con título, frase, botón principal por pestaña y pestañas con contador en la URL. Una pestaña por archivo: `rooms-tab.tsx`, `types-tab.tsx`, `rates-tab.tsx`, `promos-tab.tsx`.
+- Paneles laterales abiertos por la URL (`edit`, `nuevo`), con pie fijo de acciones y un solo «Guardar cambios».
+- `room-price-mode.tsx`: las tres opciones de precio de la habitación se traducen a los campos de siempre de `updateRoom`.
+- `rates/page.tsx` y `rates/promos/page.tsx`: redirigen a su pestaña y conservan el aviso. `usd-alert-section.tsx` pasa a `rooms/` como opción avanzada plegada; la referencia en dólares se carga en el panel de la tarifa.
+- Menú lateral: un ítem «Alojamiento y tarifas» en lugar de Habitaciones y Tarifas.
+- Componentes genéricos nuevos: `page-template`, `side-panel`, `filter-table`, `confirm-submit`. `Tabs` suma contador y tono (Configuración no cambia).
+- `rooms/actions.ts`: las acciones de Tipos vuelven a la pestaña Tipos (solo el destino del aviso).
+
+**Verificación:**
+- `npm run typecheck`, `npm run lint`: OK. `npm test`: unitarias 378 OK (con `tests/unit/lodging-url.test.ts` nuevo) y de base 341 OK. `npm run build`: OK.
+- E2E de lo tocado: `lodging.spec.ts` (nuevo: pestañas, URL, recarga, menú, rutas viejas, crear/editar/dar de baja, caso Doble $100.000/$130.000 con la 102 a precio propio y reservas hechas sin cambios), `rates`, `rooms-rate`, `usd-alert`, `sidebar`: **10 OK**.
+- `promos.spec.ts` falla en un paso ajeno al cambio: la web pública del hotel demo da 404 porque el hotel está despublicado (`hotels.published = false`). Lo demás del spec se comprobó con una copia temporal sin ese paso: OK.
+- Capturas de las cuatro pestañas y los paneles, en escritorio y celular, en la carpeta temporal de la sesión.
+
+**Pendiente:** foto de habitación (E.136, necesita migración); «Cargar varias a la vez» (E.137); Fases B y C del Paquete 20; republicar la web del hotel demo, si corresponde (decisión del responsable).
+
+**Estado:** sin migraciones. No publicado.

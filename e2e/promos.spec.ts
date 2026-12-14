@@ -49,12 +49,13 @@ test.describe("promos y estadía mínima (D-199, E.131)", () => {
     const endsOn = isoPlus(203);
 
     await login(page, DEMO.owner.email, DEMO.owner.password);
-    await page.goto(`/dashboard/${hotelId}/rates`);
-    await page.getByRole("link", { name: /Promos y estadía mínima/ }).click();
-    await expect(page.getByRole("heading", { name: "Promos y estadía mínima" })).toBeVisible();
+    // La ruta vieja lleva a la pestaña Promos.
+    await page.goto(`/dashboard/${hotelId}/rates/promos`);
+    await expect(page).toHaveURL(/\/rooms\?tab=promos/);
+    await expect(page.getByRole("link", { name: /^Promos/ })).toHaveAttribute("aria-current", "page");
 
-    await page.getByText("Nueva promo").click();
-    const form = page.locator("form").filter({ has: page.getByRole("button", { name: "Crear promo" }) });
+    await page.getByRole("link", { name: "+ Nueva promo" }).click();
+    const form = page.getByRole("dialog", { name: "Nueva promo" });
     await form.getByLabel(/^Nombre/).fill(PROMO);
     await form.getByLabel("Tipo").selectOption("discount");
     // La etiqueta del tipo incluye la opción «Descuento (%)»: se busca el campo numérico.
@@ -63,9 +64,10 @@ test.describe("promos y estadía mínima (D-199, E.131)", () => {
     await form.getByLabel(/^Hasta/).fill(endsOn);
     await form.getByRole("button", { name: "Crear promo" }).click();
     await expect(page.getByText(`Promo «${PROMO}» guardada`)).toBeVisible();
-    const item = page.getByRole("listitem", { name: `Promo ${PROMO}` });
+    const promoLink = page.getByRole("link", { name: `Promo ${PROMO}`, exact: true });
+    const item = page.getByRole("row").filter({ has: promoLink });
     await expect(item).toContainText("10 % de descuento");
-    await expect(item).toContainText("Empieza en");
+    await expect(item).toContainText("Próxima");
 
     const { data: saved } = await admin
       .from("promos")
@@ -81,7 +83,7 @@ test.describe("promos y estadía mínima (D-199, E.131)", () => {
     await expect(page.getByText(PROMO).first()).toBeVisible();
 
     // Fecha especial con estadía mínima.
-    await page.goto(`/dashboard/${hotelId}/rates/promos`);
+    await page.goto(`/dashboard/${hotelId}/rooms?tab=promos`);
     await page.getByLabel("Nombre (p. ej. Fin de año)").fill(SPECIAL);
     await page.getByLabel("Primera noche").fill(isoPlus(300));
     await page.getByLabel("Última noche").fill(isoPlus(301));
@@ -93,8 +95,11 @@ test.describe("promos y estadía mínima (D-199, E.131)", () => {
     await special.getByRole("button", { name: "Quitar" }).click();
     await expect(page.getByText("Fecha especial quitada")).toBeVisible();
 
-    // Archivar la promo: vuelve la tarifa normal.
-    await page.getByRole("listitem", { name: `Promo ${PROMO}` }).getByRole("button", { name: "Archivar" }).click();
+    // Archivar la promo desde su panel (con confirmación): vuelve la tarifa normal.
+    await promoLink.click();
+    const panel = page.getByRole("dialog", { name: PROMO });
+    await panel.getByRole("button", { name: "Archivar esta promo" }).click();
+    await panel.getByRole("button", { name: "Sí, archivar" }).click();
     await expect(page.getByText("Promo archivada")).toBeVisible();
     const { count } = await admin
       .from("promos")
