@@ -82,3 +82,9 @@ existentes · precio mensual del servicio · contrato, términos y capacitación
 frente a la Municipalidad.
 
 Ninguna de estas preguntas bloquea la Etapa 1.
+
+## A-69 — Firma del aviso de Mercado Pago con OAuth (E.148)
+
+- **Supuesto:** con «Conectar con Mercado Pago», el aviso de pago de un hotel conectado llega firmado con la clave secreta de la **aplicación de la plataforma**, según la documentación de Mercado Pago. No se pudo verificar en la Fase 2b (8.197).
+- **Supuesto:** el pago de prueba falló porque la aplicación es de una cuenta real y el vendedor y el comprador son de prueba.
+- **Impacto si cambia:** si la firma no valida con esa clave, el webhook OAuth valida el pago consultándolo a la API de Mercado Pago, como ya hace hoy en sandbox, y la firma pasa a ser un control adicional. Se revisa en la Fase 3.

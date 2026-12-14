@@ -13,7 +13,8 @@
  *   no sensibles (id de usuario, permisos, vigencias, prefijos). Al terminar, los tokens se
  *   descartan.
  *
- * Fase 2b (con `--cobro`):
+ * Fase 2b (con `--cobro` o `--cobro-usr`). El endpoint de diagnóstico se RETIRÓ (8.197): para
+ * retomarla hay que volver a publicarlo, con autorización. Resultados en el plan, §2.2.
  * - renueva también con `test_token: true`, para ver si conserva el modo prueba;
  * - con el token conectado crea un cobro de prueba de $10. Su aviso va al endpoint temporal
  *   `/api/payments/mp/oauth/diagnostic?run=…` (tiene que estar publicado) y el script
@@ -29,7 +30,12 @@ const CLIENT_ID = process.env.MP_OAUTH_CLIENT_ID?.trim();
 const CLIENT_SECRET = process.env.MP_OAUTH_CLIENT_SECRET?.trim();
 const REDIRECT_URI = process.env.MP_OAUTH_REDIRECT_URI?.trim();
 const USE_PKCE = process.env.MP_OAUTH_PKCE?.trim() !== "false";
-const WITH_CHARGE = process.argv.includes("--cobro");
+// --cobro-usr: el cobro se crea con las credenciales APP_USR del VENDEDOR DE PRUEBA (las que
+// devuelve la renovación sin test_token) y se paga en el checkout normal con el comprador de
+// prueba. Es lo que Mercado Pago indica para probar con usuarios de prueba; no mueve dinero
+// real. Antes de crear el cobro se verifica que el token sea de un usuario de prueba.
+const WITH_USR = process.argv.includes("--cobro-usr");
+const WITH_CHARGE = WITH_USR || process.argv.includes("--cobro");
 const DIAG_URL = "https://tuhotel.app/api/payments/mp/oauth/diagnostic";
 
 type TokenResponse = {
@@ -160,6 +166,8 @@ async function main() {
   const firstRefresh = exchange.data.refresh_token;
   // El refresh_token más reciente que devolvió Mercado Pago (para la Fase 2b).
   let latestRefresh: string | undefined = firstRefresh;
+  // Token de la última renovación SIN test_token (APP_USR), para --cobro-usr.
+  let lastPlainAccess: string | undefined;
   if (exchange.data.access_token) {
     // ¿A quién pertenece el token? Solo el id y si es usuario de prueba.
     const me = await fetch("https://api.mercadopago.com/users/me", {
@@ -198,13 +206,30 @@ async function main() {
       refresh_token: firstRefresh,
     });
     if (oldAgain.data.refresh_token) latestRefresh = oldAgain.data.refresh_token;
+    lastPlainAccess = oldAgain.data.access_token;
     results.refresh_viejo_reusado = { http: oldAgain.status, error: oldAgain.data.error ?? null };
   } else {
     results.renovacion = "sin refresh_token: revisar el permiso offline_access de la aplicación";
   }
 
   let chargeLink: string | null = null;
-  if (WITH_CHARGE) {
+  let latestTestAccess: string | undefined;
+  let usrAccess: string | undefined;
+  if (WITH_USR) {
+    // La última renovación (sin test_token) es la vigente: su token es APP_USR.
+    const candidate = lastPlainAccess;
+    if (candidate) {
+      const me = await fetch("https://api.mercadopago.com/users/me", {
+        headers: { Authorization: `Bearer ${candidate}` },
+      });
+      const meData = (await me.json().catch(() => ({}))) as { id?: number; tags?: string[] };
+      const isTest = Array.isArray(meData.tags) && meData.tags.includes("test_user");
+      results.token_app_usr = { http: me.status, id: meData.id ?? null, es_usuario_de_prueba: isTest };
+      if (isTest) usrAccess = candidate;
+      else results.cobro_de_prueba = "NO se creó: el token APP_USR no es de un usuario de prueba";
+    }
+  }
+  if (WITH_CHARGE && !WITH_USR) {
     // Renovación pidiendo explícitamente el modo prueba, con el refresh más reciente.
     if (latestRefresh) {
       const testRefresh = await postToken({
@@ -214,6 +239,7 @@ async function main() {
         refresh_token: latestRefresh,
         test_token: true,
       });
+      if (testRefresh.data.access_token) latestTestAccess = testRefresh.data.access_token;
       results.renovacion_con_test_token = {
         http: testRefresh.status,
         error: testRefresh.data.error ?? null,
@@ -222,8 +248,11 @@ async function main() {
       };
     }
 
-    // Cobro de prueba con el token del vendedor conectado (el del canje, en modo prueba).
-    const sellerToken = exchange.data.access_token;
+  }
+  if (WITH_CHARGE) {
+    // Cobro de prueba con el ÚLTIMO token: cada renovación anula el anterior
+    // (verificado: el del canje dio 401 «invalid access token» después de renovar).
+    const sellerToken = WITH_USR ? usrAccess : latestTestAccess;
     if (sellerToken) {
       const run = base64url(randomBytes(9));
       const pref = await fetch("https://api.mercadopago.com/checkout/preferences", {
@@ -246,7 +275,9 @@ async function main() {
         error: pref.ok ? null : (prefData.message ?? "sin detalle"),
         run,
       };
-      chargeLink = prefData.sandbox_init_point ?? prefData.init_point ?? null;
+      chargeLink = WITH_USR
+        ? (prefData.init_point ?? null)
+        : (prefData.sandbox_init_point ?? prefData.init_point ?? null);
     }
   }
 

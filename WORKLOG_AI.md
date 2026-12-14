@@ -7189,3 +7189,27 @@ Sin cambios de lógica ni de base. Plan E.148 y BACKLOG corregidos.
   1. configurar el webhook de su aplicación hacia el endpoint;
   2. cargar `MP_OAUTH_WEBHOOK_SECRET` con `wrangler secret put`;
   3. correr `scripts/mp-oauth-poc.ts --cobro` y pagar $10 con el comprador de prueba.
+
+## 2026-12-14 — E.148 Fase 2b: resultados, pausa y retiro del diagnóstico (8.197)
+
+**Pedido del responsable:** «Pausar y registrar».
+
+**Lo que pasó:**
+- El cobro con `--cobro` dio primero 401: usaba el token del canje, que la renovación había anulado. Se corrigió para usar el último token.
+- Después el cobro se creó (201) con `TEST-…` y también con `--cobro-usr`, con `APP_USR-…` de un usuario de prueba verificado.
+- El checkout de Mercado Pago falló siempre al pagar con el comprador de prueba. No llegó ningún aviso.
+
+**Hechos comprobados** (detalle en el plan, §2.2):
+- `test_token` funciona al renovar.
+- Cada renovación anula el access token anterior.
+- Con el permiso conectado se pueden crear cobros.
+
+**Sin verificar:** la clave con que llega firmado el aviso (A-69), si se pueden pedir menos permisos y el aviso de desautorización.
+
+**Cambios:**
+- Se retira el endpoint `/api/payments/mp/oauth/diagnostic` y su prueba.
+- El script queda con `--cobro` y `--cobro-usr` y una nota de que el endpoint ya no está.
+- En la auditoría quedan 2 anotaciones de humo de `mp_oauth_diagnostic`, sin datos sensibles. La auditoría no se borra.
+- El secreto `MP_OAUTH_WEBHOOK_SECRET` queda en el Worker para la Fase 3. Si no se usa, el responsable lo puede borrar con `wrangler secret delete`.
+
+**Para retomar:** una aplicación de Mercado Pago creada por un usuario de prueba («integrador»), y volver a publicar el diagnóstico con autorización.

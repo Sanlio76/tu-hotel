@@ -55,6 +55,19 @@ Prueba local corrida por el responsable con un vendedor de prueba. El script no 
 | `refresh_token` viejo reusado | **Siguió sirviendo** (HTTP 200), al menos un rato después de renovar. | Resuelve la contradicción de la documentación: no es de un solo uso inmediato. Igual se guarda siempre el último. |
 | **Permisos otorgados** | Muy amplios: cobros y preferencias, **devoluciones (`refunds`), cancelaciones, contracargos**, tarjetas y clientes guardados, suscripciones, punto de venta (instore) y `urn:global:admin:oauth`. **No** aparece ningún permiso de transferencias de dinero ni de saldo. | Afecta la cláusula de `docs/17` §6 (ver la nota del anexo técnico). **[verificar en 2b]** si la aplicación puede pedir menos permisos. |
 
+### 2.2 Resultados de la Fase 2b (14/12/2026, sandbox; pausada por decisión del responsable)
+
+Endpoint temporal de diagnóstico publicado (8.196) y retirado (8.197). El script se corrió con `--cobro` y `--cobro-usr`.
+
+| Qué se probó | Resultado | Consecuencia para el diseño |
+|---|---|---|
+| Renovar con `test_token: true` | **Hecho comprobado:** devuelve `TEST-…` (HTTP 200). | La renovación manda siempre el modo de la conexión y verifica lo que vuelve (§2.1). |
+| Token del canje después de renovar | **Hecho comprobado:** da HTTP 401 «invalid access token». **Cada renovación anula el access token anterior.** | Guardar el token nuevo en la misma operación de la renovación; si falla al guardar, la cuenta queda en «Reconectar». No usar un token viejo en reintentos. |
+| Crear un cobro con el permiso del vendedor conectado | **Hecho comprobado:** HTTP 201, con `TEST-…` y con `APP_USR-…` (antes se comprobó que el token es de un usuario de prueba). | El cobro por hotel conectado funciona. |
+| Pagar el cobro con el comprador de prueba | **Falló** en el checkout de Mercado Pago («Oh, no, algo anduvo mal»), en sandbox y en el checkout normal, con y sin sesión iniciada. No llegó ningún aviso. | **Supuesto:** Mercado Pago no permite mezclar cuentas reales y de prueba; la aplicación está creada con la cuenta real del responsable. Para probar pagos de punta a punta hace falta una **aplicación creada por un usuario de prueba** («integrador»). |
+| Con qué clave llega firmado el aviso | **Sin verificar.** Según la documentación de Mercado Pago, es la clave secreta **de la aplicación**. | Fase 3 valida la firma con la clave de la aplicación de la plataforma. Se verifica con el primer cobro de prueba completo, o el primero real con autorización. Si no valida, se valida consultando el pago a la API (como ya hace el webhook) y se registra. |
+| Pedir menos permisos · aviso de desautorización | **Sin verificar.** | Quedan para la Fase 3. |
+
 ## 3. Diseño propuesto
 
 ### 3.1 Flujo
@@ -118,7 +131,7 @@ Prueba local corrida por el responsable con un vendedor de prueba. El script no 
 |---|---|---|---|
 | **0** | **Hecha (8.192), con el diagnóstico corregido.** La clave del webhook es obligatoria solo en **modo real**: sin ella, el guardado ya impide activar los cobros (y lo valida la base). En **sandbox** el aviso se acepta sin clave y el pago se verifica contra la API. El texto «(opcional)» era ambiguo, no falso. Ahora dice «obligatoria para cobrar en modo real» y el estado lo avisa en sandbox. | — | No |
 | **1** | Terminar E.61 con la carga manual: el pago de prueba completo en sandbox. | Usuario de prueba y clave del webhook cargada (los pasos que ya te pasé) | No |
-| **2** | **2a hecha (8.194):** conexión, canje, uso único, renovación y permisos, en §2.1. **2b pendiente:** con el token conectado, crear un cobro de prueba y ver con qué clave llega firmado el webhook; confirmar `test_token` al renovar, si se pueden pedir menos permisos y el aviso de autorizar o desautorizar. | Para 2b: autorizar un despliegue de diagnóstico, o un endpoint temporal de registro de encabezados (sin secretos) | No |
+| **2** | **2a hecha (8.194)**, en §2.1. **2b pausada (8.197)**, en §2.2: `test_token` al renovar, renovación que anula el token anterior y cobro con el permiso conectado, comprobados; la firma del aviso, menos permisos y la desautorización quedan sin verificar. | Para retomar: una aplicación creada por un usuario de prueba | No |
 | **3** | Implementación: migración, `begin`/`complete`/`disconnect`, callback y pantalla de Cobros. Pruebas de base (aislamiento por hotel, `state` de un solo uso y vencido, sin secretos en `authenticated`) y E2E con Mercado Pago simulado. | Revisar el PR; aplicar la migración (aviso antes) | Sí (0126) |
 | **4** | Renovación automática y estado «Reconectar». | Autorizar el trabajo programado | Puede |
 | **5** | Piloto: La Giraldilla conecta su cuenta real. **Activa cobros reales:** autorización explícita aparte, después de los términos y la privacidad (E.74). | Decisión de pasar a modo real | No |
