@@ -6684,3 +6684,9 @@ Sin migraciones. No publicado.
 **Pedido del responsable:** «Sí, corregila».
 
 La fila 1.10 (monitoreo de errores) seguía diciendo «Pendiente: no se conectó proveedor externo». Sentry ya está conectado desde E.53 (D-105), y el error de prueba se envió en E.63 (D-117). Ahora la fila lo dice, con lo único pendiente: la confirmación visual del responsable en su panel de Sentry. Solo cambia documentación.
+
+## 2026-12-14 — Sentry confirmado por el responsable (8.169)
+
+**Decisión del responsable:** «Ya lo vi en Sentry, marcalas como hechas».
+
+El responsable confirmó que el error de prueba enviado desde `/admin` (evento `1072ebcb…`) llegó a su panel de Sentry. En el BACKLOG quedan **hechas** la fila 1.10 (monitoreo de errores) y E.63. En E.53 se quita el pendiente de la prueba de error. Solo cambia documentación.
