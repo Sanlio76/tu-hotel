@@ -74,14 +74,31 @@ test.describe("recepción: no-show, check-out y daños (D-190)", () => {
       .single();
     const hotelId = hotel!.id;
     const origSettings = hotel!.settings;
+    // Habitaciones libres en las fechas de la prueba. Antes se tomaban «las dos
+    // últimas», pero en el demo todas tienen el mismo orden: a veces tocaba una
+    // ocupada (p. ej. con un huésped en casa), la línea no se creaba y el
+    // check-out no tenía habitación que marcar (fallo intermitente, E.147).
     const { data: roomList } = await db
       .from("rooms")
       .select("id, code, clean_status")
       .eq("hotel_id", hotelId)
       .eq("status", "active")
-      .order("sort_order", { ascending: false })
-      .limit(2);
-    const [roomA, roomB] = roomList!;
+      .order("code", { ascending: true });
+    const { data: busyLines } = await db
+      .from("booking_rooms")
+      .select("room_id, check_in, check_out")
+      .eq("hotel_id", hotelId)
+      .in("status", ["pending", "confirmed"])
+      .lte("check_in", plus(302))
+      .gte("check_out", plus(-1));
+    const freeBetween = (roomId: string, from: number, to: number) =>
+      !(busyLines ?? []).some(
+        (l) => l.room_id === roomId && l.check_in < plus(to) && l.check_out > plus(from),
+      );
+    const roomB = roomList!.find((r) => freeBetween(r.id, -1, 0))!;
+    const roomA = roomList!.find((r) => r.id !== roomB?.id && freeBetween(r.id, 300, 302))!;
+    expect(roomB, "ninguna habitación libre de ayer a hoy").toBeTruthy();
+    expect(roomA, "ninguna habitación libre en +300 días").toBeTruthy();
 
     const stamp = Date.now();
     const codeNs = `QA-NS-${stamp}`;
@@ -121,7 +138,7 @@ test.describe("recepción: no-show, check-out y daños (D-190)", () => {
         .single();
       expect(error).toBeNull();
       c.bookingIds.push(data!.id);
-      await db.from("booking_rooms").insert({
+      const { error: lineError } = await db.from("booking_rooms").insert({
         booking_id: data!.id,
         hotel_id: hotelId,
         room_id: roomId,
@@ -130,6 +147,8 @@ test.describe("recepción: no-show, check-out y daños (D-190)", () => {
         price_cents: 0,
         status: "confirmed",
       });
+      // Sin línea, el check-out no tiene habitación que marcar «Por limpiar».
+      expect(lineError).toBeNull();
       return data!.id as string;
     }
 
