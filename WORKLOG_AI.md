@@ -7630,6 +7630,34 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Comprobación en producción:** `/login` 200, `/dashboard` 307, `/h/demo-giraldilla/reservar` 200. Con fechas, la página muestra los tipos. No aparece galería porque ningún hotel tiene fotos de habitación cargadas, como se esperaba.
 - **Suite E2E completa:** no se corrió. Es una publicación chica según D-224: sin migración ni componentes compartidos. Antes se corrieron las E2E puntuales de la web pública (10 OK).
 
+## 2026-12-14 — Filas clicables en iPhone (8.220)
+
+**Pedido del responsable:** corregir las filas clicables que en iPhone abrían una habitación al tocar cualquier parte, incluida la pestaña «Tarifas». **Rama:** `muse-filas-iphone`, en el worktree `plataforma-muse` (D-179).
+
+**Hecho comprobado:**
+- `FilterTable` usaba `relative` en `<tr>` y un enlace de la primera celda con `after:absolute after:inset-0`. En Safari ese truco no queda contenido por la fila y el área invisible cubre la pantalla.
+- La búsqueda en todo `src` por `after:absolute`, `after:inset-0` y `relative` en `<tr>` encontró un solo uso: `src/components/ui/filter-table.tsx`. No quedaron otros componentes con el mismo truco.
+
+**Cambios:**
+- **`src/components/ui/filter-table.tsx`:** se quitó el enlace estirado y el `relative` de la fila. Cuando la fila tiene `rowHref`, cada celda lleva su propio enlace en bloque (`block`, mismo relleno `px-4 py-3`, mínimo 44 px) con el mismo `href`. Solo el enlace de la primera celda conserva `aria-label`, foco por teclado y subrayado al enfocar; el resto lleva `tabIndex={-1}` y `aria-hidden`. Se mantiene el hover de fila en escritorio.
+- **Pantallas cubiertas por el arreglo central:** Habitaciones, Tarifas y Promos (Alojamiento y tarifas) y Personas en Equipo, que son los únicos consumidores actuales de `FilterTable` con `rowHref`.
+- **`e2e/iphone-filas.spec.ts`:** E2E con WebKit y perfil `devices['iPhone 14']`. En Habitaciones, tocar la pestaña «Tarifas» cambia de pestaña sin abrir ninguna habitación; después, tocar la tercera celda de la segunda habitación abre esa habitación y no la primera.
+- Sin cambios en base de datos, permisos ni reglas de negocio.
+
+**Verificación:**
+- `npm run typecheck`, `npm run lint` y `npm test` sin errores (411 unitarias + 356 de base).
+- E2E nueva `iphone-filas`: 1 OK en WebKit/iPhone 14.
+- E2E puntuales del área: `lodging` y `team` OK; `promos` falló una vez por la página en carga al archivar y pasó al repetirlo aislado.
+
+**Pendiente:** queda en rama/PR, sin publicar ni desplegar.
+
+## 2026-12-14 — Publicación de E.155 (8.221)
+
+**Pedido del responsable:** «Mergeá y publicá».
+- PR #124 mergeado (`a59da1d`). Sin migraciones nuevas en el merge.
+- Publicado desde `master` actualizado con `npm run deploy:cloudflare`. Worker `70b8d073`.
+- **Comprobación en producción:** `/login` 200, `/dashboard` 307, `/h/demo-giraldilla` 200 y `/h/demo-giraldilla/reservar` 200.
+- **Suite E2E completa:** no se corrió. Antes del merge: `typecheck`, `lint`, `npm test` (411 + 356), E2E nueva `iphone-filas` en WebKit/iPhone 14 y las puntuales `lodging`, `promos` y `team`, todas OK. CI del PR #124 en verde.
 ## 2026-12-14 — Paquete 23: tarifas por cantidad de personas y menores por edad (8.222)
 
 **Pedido del responsable:** hacer el Paquete 23 completo, en rama nueva y con pull request. No publicar. Avisar antes de aplicar la migración en cualquier entorno remoto. **Rama:** `paquete-23-tarifas-por-personas`.

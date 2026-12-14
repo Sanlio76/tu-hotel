@@ -113,6 +113,12 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Barra fina:** aparece solo al tocar enlaces internos que cambian de página. No aparece en navegaciones hechas por código (cerrar un panel, redirecciones después de guardar). Se oculta sola a los 15 s.
 - **Impacto si cambia:** si se quiere la barra también en esas navegaciones, hay que avisarle desde cada lugar que navega por código.
 
+## A-73 — Filas clicables: nada de enlace estirado sobre `<tr>`
+
+- **Regla:** no usar `position: relative` en un `<tr>` con un enlace estirado (`after:absolute after:inset-0` o equivalente). En Safari/iPhone la fila no lo contiene y el área clicable termina cubriendo la pantalla (tocar la pestaña «Tarifas» abría una habitación).
+- **Forma correcta en `FilterTable`:** cada celda lleva su propio enlace en bloque con el mismo `href`; solo la primera celda es alcanzable por teclado y lleva el nombre accesible, y las demás llevan `tabIndex={-1}` y `aria-hidden`.
+- **Límite:** el contenido de una celda de una fila clicable no puede tener enlaces ni botones propios, porque quedaría anidado dentro del enlace de la celda. Hoy ningún consumidor de `FilterTable` lo hace.
+- **Impacto si cambia:** si una pantalla necesita una acción distinta dentro de la fila, hay que decidir un control separado fuera del enlace o aceptar que esa fila no sea clicable entera.
 ## A-74 — Menores por edad (Paquete 23, D-228)
 
 - **Supuesto configurable, sin confirmar por el hotel:** no se precargan tramos ni montos.
