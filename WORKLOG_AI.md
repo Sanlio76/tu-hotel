@@ -6765,3 +6765,22 @@ En `e2e/rates.spec.ts`, la prueba de fin de semana espera hasta 30 s el aviso «
 **Fuera de la fase** (D-210): la cancelación del Calendario, los avisos de «cambios sin guardar», el detalle de cuenta imprimible, el calendario de pantalla completa y las pantallas de error.
 
 **Estado:** sin migraciones. No publicado.
+
+## 2026-12-14 — Paquete 20, Fase C: Equipo en pestañas (8.175, E.139, D-211)
+
+**Pedido del responsable:** «Arrancar la Fase C». Una rama por módulo: primero Equipo.
+
+**Qué cambió (solo interfaz):**
+- `team/page.tsx`: pestañas Personas · Roles con contador, en la URL.
+- **Personas:** filas con buscador. La fila abre un panel lateral con roles, puntos de venta, contraseña, desactivar acceso y eliminar con confirmación. «+ Nuevo usuario» abre el panel de alta.
+- **Roles:** de solo lectura, con qué puede hacer cada rol y cuántas personas lo tienen.
+- Las acciones de servidor no cambian.
+
+**Verificación:**
+- `npm run typecheck`, `npm run lint`: OK. `npm test`: unitarias 378 OK y de base 341 OK. `npm run build`: OK.
+- E2E: `team` (2, uno nuevo con pestañas, alta, roles y eliminar con confirmación), `pos-points` y `own-password` (actualizados al panel), `panel`: OK. Las cuentas de prueba se borran al terminar (verificado: 0 restos).
+- Capturas en escritorio y celular, en la carpeta temporal de la sesión.
+
+**Observación:** en el equipo del hotel demo quedan dos usuarios «E2E Temporal» de corridas anteriores (no de esta tarea).
+
+**Estado:** sin migraciones. No publicado.

@@ -121,8 +121,10 @@ test.describe("comercio: puntos de venta por usuario", () => {
 
       // La dueña cambia la asignación desde Equipo: solo punto B.
       await login(page, OWNER_EMAIL);
-      await page.goto(`/dashboard/${hotelId}/team`);
-      const row = page.locator("li", { hasText: cafeEmail });
+      // Equipo (Paquete 20, Fase C): la fila de la persona abre su panel.
+      await page.goto(`/dashboard/${hotelId}/team?q=${encodeURIComponent(cafeEmail)}`);
+      await page.getByRole("link", { name: "Persona E2E Cafetería Restringida", exact: true }).click();
+      const row = page.getByRole("dialog", { name: "E2E Cafetería Restringida" });
       await expect(row).toBeVisible({ timeout: 30000 });
       await row.locator('input[value="' + pointA!.id + '"]').uncheck();
       await row.locator('input[value="' + pointB!.id + '"]').check();

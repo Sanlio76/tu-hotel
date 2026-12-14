@@ -135,8 +135,10 @@ test.describe("contraseñas (D-198, H25)", () => {
         .insert({ hotel_id: hotel!.id, user_id: userId, role_id: role!.id, status: "active" });
 
       await login(page, DEMO.owner.email, DEMO.owner.password);
-      await page.goto(`/dashboard/${hotel!.id}/team`);
-      const card = page.locator("li", { hasText: email }).first();
+      // Equipo (Paquete 20, Fase C): la fila de la persona abre su panel.
+      await page.goto(`/dashboard/${hotel!.id}/team?q=${encodeURIComponent(email)}`);
+      await page.getByRole("link", { name: "Persona E2E Reinicio", exact: true }).click();
+      const card = page.getByRole("dialog", { name: "E2E Reinicio" });
       await card.getByText("Restablecer contraseña").click();
       await card.locator('input[name="password"]').fill(reiniciada);
       await card.locator('input[name="passwordConfirm"]').fill(reiniciada);
