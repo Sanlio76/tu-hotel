@@ -14,6 +14,8 @@ export type LodgingParams = {
   tab?: string;
   edit?: string;
   nuevo?: string;
+  /** Panel «Cargar varias a la vez» (E.137). */
+  varias?: string;
   q?: string;
   tipo?: string;
   page?: string;

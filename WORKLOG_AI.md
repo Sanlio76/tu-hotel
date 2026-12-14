@@ -6953,3 +6953,26 @@ En `e2e/rates.spec.ts`, la prueba de fin de semana espera hasta 30 s el aviso «
 - Una corrida intermedia fallida dejó `QA-POS-1797231738493`, sin pago. Se borró con su huésped de prueba.
 
 **Pendiente:** nada de E.146. Los restos existentes quedan como están (A-66).
+
+## 2026-12-14 — E.137: «Cargar varias a la vez» habitaciones (8.185, D-219, A-67)
+
+**Pedido del responsable:** «Seguí con E.137».
+
+**Cambios:**
+- `src/lib/room-range.ts`: `roomCodeRange(desde, hasta)` arma los códigos. Solo enteros, «Hasta» ≥ «Desde», máximo 50, respeta los ceros a la izquierda.
+- `rooms/actions.ts`: `createRoomRange`.
+  - Pide `rooms.create`.
+  - Busca los códigos que ya existen en el hotel y, si hay alguno, avisa cuál y no crea ninguno.
+  - Si no, inserta todas en un solo insert.
+- `rooms/rooms-tab.tsx`: enlace «Cargar varias a la vez» debajo de la tabla y panel «Cargar varias habitaciones» (`?varias=1`), con Desde, Hasta, piso y tipo.
+- `rooms/lodging-url.ts`: parámetro `varias`.
+
+**Verificación:**
+- Unitarias `room-range` (4).
+- `npm test`: 385 unitarias y 342 de base, OK. typecheck, lint y build: OK.
+- E2E nueva `rooms-range` y además `lodging` y `rooms-rate`: 6 OK.
+  - La nueva crea 9901–9903 con su piso.
+  - Con el rango 9903–9905 avisa «Ya existe la habitación 9903» y no crea las otras.
+- Después de las pruebas no quedan habitaciones 990x en la base.
+
+**Sin migración.** Publicar queda para cuando el responsable lo pida.

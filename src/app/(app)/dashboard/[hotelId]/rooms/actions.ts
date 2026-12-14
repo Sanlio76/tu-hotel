@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { requirePermission } from "@/lib/auth/session";
 import { can } from "@/lib/permissions";
 import { isValidPhotoUrl } from "@/lib/room-category";
+import { roomCodeRange } from "@/lib/room-range";
 import { createClient } from "@/lib/supabase/server";
 
 // `tab`: pestaña de «Alojamiento y tarifas» a la que se vuelve (Paquete 20);
@@ -211,6 +212,46 @@ export async function createRoom(formData: FormData) {
 
   if (error) fail(hotelId, error.message);
   ok(hotelId, "Habitación creada");
+}
+
+/**
+ * «Cargar varias a la vez» (E.137): crea las habitaciones de un rango numérico
+ * (ej. 101 a 110), con el mismo piso y tipo. Todas o ninguna: un solo insert.
+ * Si algún código ya existe en el hotel (activa o dada de baja), avisa cuál.
+ */
+export async function createRoomRange(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "rooms", "create");
+
+  const range = roomCodeRange(String(formData.get("from") ?? ""), String(formData.get("to") ?? ""));
+  if (!range.ok) fail(hotelId, range.error);
+  const codes = range.codes;
+  const categoryId = String(formData.get("categoryId") ?? "").trim() || null;
+  const floor = String(formData.get("floor") ?? "").trim() || null;
+
+  const supabase = await createClient();
+  const { data: existing, error: lookupError } = await supabase
+    .from("rooms")
+    .select("code")
+    .eq("hotel_id", hotelId)
+    .in("code", codes);
+  if (lookupError) fail(hotelId, lookupError.message);
+  const taken = (existing ?? []).map((r) => (r as { code: string }).code);
+  if (taken.length > 0) {
+    const list = taken.sort((a, b) => a.localeCompare(b, "es", { numeric: true })).join(", ");
+    fail(
+      hotelId,
+      taken.length === 1
+        ? `Ya existe la habitación ${list}. No se creó ninguna.`
+        : `Ya existen las habitaciones ${list}. No se creó ninguna.`,
+    );
+  }
+
+  const { error } = await supabase
+    .from("rooms")
+    .insert(codes.map((code) => ({ hotel_id: hotelId, code, category_id: categoryId, floor })));
+  if (error) fail(hotelId, error.message);
+  ok(hotelId, codes.length === 1 ? "Habitación creada" : `${codes.length} habitaciones creadas (${codes[0]} a ${codes[codes.length - 1]})`);
 }
 
 /**
