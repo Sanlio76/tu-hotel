@@ -7,6 +7,7 @@ import {
   pageLinkTarget,
   pageLinks,
   retargetPageLinks,
+  setPageLink,
   unreachablePages,
 } from "@/lib/website-links";
 import {
@@ -187,3 +188,55 @@ describe("retargetPageLinks", () => {
     expect(retargetPageLinks(single, "inicio", "x")).toBe(single);
   });
 });
+
+describe("setPageLink (crear vínculo arrastrando)", () => {
+  const base = () =>
+    sitio([
+      pagina("inicio", [
+        objeto("btn", { type: "button", label: "Ver", action: "reserve" }),
+        objeto("btn-link", { type: "button", link: { action: "url", target: "https://x.test" } }),
+        objeto("foto", { type: "image" }),
+      ]),
+      pagina("habitaciones", []),
+      pagina("contacto", []),
+    ]);
+
+  it("un botón sin link pasa a ir a la página con action/target, sin tocar el original", () => {
+    const content = base();
+    const next = setPageLink(content, "inicio", "btn", "habitaciones");
+    const btn = next.pages![0].canvas.objects[0];
+    expect(btn).toMatchObject({ action: "page", target: "habitaciones" });
+    expect(btn.link).toBeUndefined();
+    expect(content.pages![0].canvas.objects[0].action).toBe("reserve");
+    expect(next.pages![1]).toBe(content.pages![1]);
+    expect(pageLinks(next)).toContainEqual({
+      fromSlug: "inicio",
+      objectId: "btn",
+      toSlug: "habitaciones",
+      broken: false,
+    });
+  });
+
+  it("un objeto con link cambia el link; uno sin link ni botón recibe un link", () => {
+    const next = setPageLink(base(), "inicio", "btn-link", "contacto");
+    expect(next.pages![0].canvas.objects[1].link).toEqual({ action: "page", target: "contacto" });
+    const foto = setPageLink(base(), "inicio", "foto", "contacto").pages![0].canvas.objects[2];
+    expect(foto.link).toEqual({ action: "page", target: "contacto" });
+  });
+
+  it("sin cambios devuelve el mismo contenido", () => {
+    const content = base();
+    const once = setPageLink(content, "inicio", "btn", "habitaciones");
+    expect(setPageLink(once, "inicio", "btn", "habitaciones")).toBe(once);
+    expect(setPageLink(content, "inicio", "no-existe", "contacto")).toBe(content);
+    expect(setPageLink(content, "no-existe", "btn", "contacto")).toBe(content);
+  });
+
+  it("en un sitio de una página cambia el lienzo principal", () => {
+    const unica = pagina("inicio", [objeto("btn", { type: "button", action: "reserve" })]);
+    const content: WebsiteContent = { theme: DEFAULT_THEME, siteType: "single", canvas: unica.canvas };
+    const next = setPageLink(content, "inicio", "btn", "otra");
+    expect(next.canvas.objects[0]).toMatchObject({ action: "page", target: "otra" });
+  });
+});
+

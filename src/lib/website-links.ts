@@ -141,3 +141,44 @@ export function retargetPageLinks(
     canvas: { ...content.canvas, objects: content.canvas.objects.map(retarget) },
   };
 }
+
+/**
+ * Devuelve el contenido con un objeto llevando a otra página (crear un vínculo
+ * arrastrando, Paquete 17 A4). Usa el mismo dato que el panel Propiedades: si
+ * el objeto tiene `link`, cambia `link`; si es un botón sin `link` (sitios
+ * viejos), cambia `action`/`target`. No modifica el contenido recibido y, si el
+ * objeto ya llevaba a esa página o no existe, devuelve el mismo contenido.
+ */
+export function setPageLink(
+  content: WebsiteContent,
+  fromSlug: string,
+  objectId: string,
+  toSlug: string,
+): WebsiteContent {
+  const pages = contentPages(content);
+  const homeSlug = pages[0]?.slug ?? "";
+  const page = pages.find((p) => p.slug === fromSlug);
+  const obj = page?.canvas.objects.find((o) => o.id === objectId);
+  if (!page || !obj || pageLinkTarget(obj, homeSlug) === toSlug) return content;
+
+  const relink = (o: CanvasObject): CanvasObject => {
+    if (o.id !== objectId) return o;
+    if (o.link || o.type !== "button") return { ...o, link: { action: "page", target: toSlug } };
+    return { ...o, action: "page", target: toSlug };
+  };
+
+  if (content.siteType === "multi" && content.pages && content.pages.length > 0) {
+    return {
+      ...content,
+      pages: content.pages.map((p) =>
+        p.slug === fromSlug
+          ? { ...p, canvas: { ...p.canvas, objects: p.canvas.objects.map(relink) } }
+          : p,
+      ),
+    };
+  }
+  return {
+    ...content,
+    canvas: { ...content.canvas, objects: content.canvas.objects.map(relink) },
+  };
+}

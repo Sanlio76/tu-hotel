@@ -41,6 +41,7 @@ import { LinkEditor } from "./link-editor";
 import { PagesBoard } from "./pages-board";
 import { PagesPanel } from "./pages-panel";
 import { movePageOnBoard } from "@/lib/website-board";
+import { pageLinks, setPageLink } from "@/lib/website-links";
 import { buildStartContent, isBlankSite } from "@/lib/site-onboarding";
 import {
   applyMobileOrder,
@@ -1946,6 +1947,16 @@ export function WebsiteEditor({
     applyDraft({ ...d, pages: movePageOnBoard(d.pages, slug, position) }, false);
   }
 
+  /** Vínculo creado arrastrando en la vista general (un paso de deshacer). */
+  function linkObjectToPage(fromSlug: string, objectId: string, toSlug: string) {
+    const d = draftRef.current;
+    const next = setPageLink(d, fromSlug, objectId, toSlug);
+    if (next === d) return;
+    applyDraft(next, false);
+    const title = (d.pages ?? []).find((p) => p.slug === toSlug)?.title ?? toSlug;
+    setMessage(`Vínculo creado: el botón lleva a «${title}». Ctrl + Z lo deshace.`);
+  }
+
   async function handlePublish() {
     // Toda foto necesita descripción antes de publicar: se lleva al usuario a la primera.
     const missingAlt = imagesMissingAlt(draftRef.current);
@@ -2652,6 +2663,8 @@ export function WebsiteEditor({
               onSelect={switchPage}
               onOpen={openPage}
               onMovePage={movePageFrame}
+              links={pageLinks(draft)}
+              onLinkObject={linkObjectToPage}
             />
           ) : viewMode === "mobile" ? (
             <div className="flex min-h-0 flex-1 gap-4 overflow-hidden">

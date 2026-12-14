@@ -6,6 +6,8 @@ import {
   boardPositions,
   clampBoardZoom,
   fitBoard,
+  frameAtPoint,
+  linkArrowPoints,
   movePageOnBoard,
   nextBoardPosition,
   visibleFrameSlugs,
@@ -107,3 +109,40 @@ describe("movePageOnBoard", () => {
     expect(pages[1].board).toBeUndefined();
   });
 });
+
+describe("linkArrowPoints (flechas de vínculos)", () => {
+  const destino = { x: 1100, y: 0, w: 1000, h: 1600 };
+
+  it("hacia la derecha: sale del borde derecho del objeto y entra al borde izquierdo del marco", () => {
+    expect(linkArrowPoints({ x: 80, y: 480, w: 240, h: 40 }, destino)).toEqual([
+      { x: 320, y: 500 },
+      { x: 1100, y: 500 },
+    ]);
+  });
+
+  it("hacia la izquierda y con codo: altura acotada dentro del marco destino", () => {
+    const origen = { x: 2500, y: 3000, w: 200, h: 40 };
+    expect(linkArrowPoints(origen, destino)).toEqual([
+      { x: 2500, y: 3020 },
+      { x: 2300, y: 3020 },
+      { x: 2300, y: 1576 },
+      { x: 2100, y: 1576 },
+    ]);
+    const arriba = linkArrowPoints({ x: 0, y: -500, w: 100, h: 20 }, destino);
+    expect(arriba[arriba.length - 1]).toEqual({ x: 1100, y: 24 });
+  });
+});
+
+describe("frameAtPoint", () => {
+  const frames = new Map([
+    ["a", { x: 0, y: 0, w: 100, h: 100 }],
+    ["b", { x: 50, y: 50, w: 100, h: 100 }],
+  ]);
+
+  it("devuelve el marco bajo el punto, el de más arriba si se superponen, o null", () => {
+    expect(frameAtPoint(frames, { x: 10, y: 10 })).toBe("a");
+    expect(frameAtPoint(frames, { x: 75, y: 75 })).toBe("b");
+    expect(frameAtPoint(frames, { x: 500, y: 500 })).toBeNull();
+  });
+});
+

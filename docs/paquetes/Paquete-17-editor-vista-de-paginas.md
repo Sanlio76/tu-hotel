@@ -15,6 +15,9 @@
 >
 > **Paso 2 hecho (D-175, 8.108):** A1–A2 (selector Páginas/Editar y lienzo de páginas con
 > miniaturas, pan/zoom y mover marcos). Faltan A3–A5, la interfaz de A6 y el resto de A8.
+>
+> **Paso 3 hecho (D-206, 8.164):** A3 (flechas y botón «Vínculos») y A4 (crear vínculos arrastrando
+> el punto azul, con deshacer), con su E2E. Faltan A5, la interfaz de A6 y el resto de A8.
 
 Repo: `tu-hotel`. Seguir AGENTS.md (DECISIONS/BACKLOG/WORKLOG al cerrar). Sin cambios de permisos ni de base salvo lo indicado. La identidad visual (logo/paleta) va en el Paquete 18, cuando el responsable elija la dirección.
 

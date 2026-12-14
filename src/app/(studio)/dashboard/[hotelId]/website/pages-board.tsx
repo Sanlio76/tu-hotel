@@ -7,8 +7,13 @@ import {
   boardFrames,
   clampBoardZoom,
   fitBoard,
+  frameAtPoint,
+  linkArrowPoints,
   visibleFrameSlugs,
+  type BoardPoint,
+  type BoardRect,
 } from "@/lib/website-board";
+import type { PageLink } from "@/lib/website-links";
 import type { PageBoardPosition, WebsitePage } from "@/lib/website-model";
 
 /**
@@ -16,7 +21,11 @@ import type { PageBoardPosition, WebsitePage } from "@/lib/website-model";
  * del sitio en un lienzo infinito, como en Figma. Cada página es un marco con
  * su nombre arriba y su contenido real en miniatura (el mismo `SiteVisual` del
  * sitio público, sin interacción). Solo presenta y avisa: los cambios de datos
- * (mover un marco) los guarda el editor, que es dueño del historial.
+ * (mover un marco, crear un vínculo) los guarda el editor, que es dueño del historial.
+ *
+ * A3–A4: flechas de los vínculos entre páginas (gris punteado; azul y continua
+ * las de la página seleccionada o del botón señalado) y, al señalar un botón,
+ * un punto azul que se arrastra hasta otra página para que el botón lleve a ella.
  */
 
 /** Con más páginas que esto, solo se dibujan en miniatura las que están en pantalla. */
@@ -36,6 +45,17 @@ type FrameDrag = {
 
 type PanDrag = { pointerId: number; startX: number; startY: number; origin: View };
 
+/** Arrastre del punto azul de un botón para crear un vínculo. */
+type LinkDrag = { fromSlug: string; objectId: string; pointerId: number; point: BoardPoint };
+
+const LINK_GRAY = "#a8a29e";
+const LINK_BLUE = "#2563eb";
+
+/** Vértices de una ruta en ángulo recto como atributo `d` de SVG. */
+function pathData(points: BoardPoint[]): string {
+  return points.map((p, i) => `${i === 0 ? "M" : "L"}${p.x} ${p.y}`).join(" ");
+}
+
 /** Marcador del widget de reserva dentro de la miniatura (el real no se monta acá). */
 const BOOKING_PLACEHOLDER = (
   <div className="flex h-full w-full items-center justify-center rounded-xl border-2 border-dashed border-stone-300 bg-white/80 text-2xl font-medium text-stone-400">
@@ -50,6 +70,8 @@ export function PagesBoard({
   onSelect,
   onOpen,
   onMovePage,
+  links,
+  onLinkObject,
 }: {
   pages: WebsitePage[];
   /** Página seleccionada en la vista general (la misma que se edita). */
@@ -60,6 +82,10 @@ export function PagesBoard({
   onOpen: (index: number) => void;
   /** Guardar la nueva posición de un marco (un paso de deshacer). */
   onMovePage: (slug: string, position: PageBoardPosition) => void;
+  /** Vínculos entre páginas del sitio (`pageLinks`). */
+  links: PageLink[];
+  /** Hacer que un objeto lleve a otra página (un paso de deshacer). */
+  onLinkObject: (fromSlug: string, objectId: string, toSlug: string) => void;
 }) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -71,6 +97,10 @@ export function PagesBoard({
   /** El usuario movió o hizo zoom: desde ahí no se vuelve a ajustar solo. */
   const userMovedView = useRef(false);
   const panDrag = useRef<PanDrag | null>(null);
+  const [showLinks, setShowLinks] = useState(true);
+  /** Botón señalado con el mouse (muestra su punto azul y resalta sus flechas). */
+  const [hovered, setHovered] = useState<{ slug: string; objectId: string } | null>(null);
+  const [linkDrag, setLinkDrag] = useState<LinkDrag | null>(null);
 
   const homeSlug = pages[0]?.slug;
   const frames = useMemo(() => boardFrames(pages), [pages]);
@@ -130,6 +160,19 @@ export function PagesBoard({
     };
   }, []);
 
+  // Esc cancela el arrastre de un vínculo sin cambiar nada.
+  useEffect(() => {
+    if (!linkDrag) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      setLinkDrag(null);
+    }
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [linkDrag]);
+
   // Rueda: desplaza; con Ctrl (o pellizco en el touchpad) hace zoom hacia el cursor.
   useEffect(() => {
     const el = viewportRef.current;
@@ -185,7 +228,18 @@ export function PagesBoard({
     setPanning(true);
   }
 
+  /** Punto de pantalla → px del lienzo de páginas. */
+  function toBoard(clientX: number, clientY: number): BoardPoint {
+    const rect = viewportRef.current!.getBoundingClientRect();
+    const v = view ?? { zoom: 0.25, x: 48, y: 48 };
+    return { x: (clientX - rect.left - v.x) / v.zoom, y: (clientY - rect.top - v.y) / v.zoom };
+  }
+
   function onViewportPointerMove(event: React.PointerEvent<HTMLDivElement>) {
+    if (linkDrag && linkDrag.pointerId === event.pointerId) {
+      setLinkDrag({ ...linkDrag, point: toBoard(event.clientX, event.clientY) });
+      return;
+    }
     const pan = panDrag.current;
     if (pan && pan.pointerId === event.pointerId) {
       setView({
@@ -206,6 +260,19 @@ export function PagesBoard({
   }
 
   function onViewportPointerUp(event: React.PointerEvent<HTMLDivElement>) {
+    if (linkDrag && linkDrag.pointerId === event.pointerId) {
+      // Soltar sobre otra página crea el vínculo; en el vacío o en la misma, nada.
+      const target =
+        event.type === "pointerup"
+          ? frameAtPoint(frames, toBoard(event.clientX, event.clientY))
+          : null;
+      if (target && target !== linkDrag.fromSlug) {
+        onLinkObject(linkDrag.fromSlug, linkDrag.objectId, target);
+      }
+      setLinkDrag(null);
+      setHovered(null);
+      return;
+    }
     if (panDrag.current?.pointerId === event.pointerId) {
       panDrag.current = null;
       setPanning(false);
@@ -239,17 +306,62 @@ export function PagesBoard({
     };
   }
 
+  // --- Crear un vínculo arrastrando el punto azul de un botón ------------------
+  function onHandlePointerDown(
+    event: React.PointerEvent<HTMLElement>,
+    slug: string,
+    objectId: string,
+  ) {
+    if (event.button !== 0 || spaceHeld) return;
+    event.stopPropagation();
+    event.preventDefault();
+    viewportRef.current?.setPointerCapture(event.pointerId);
+    setLinkDrag({ fromSlug: slug, objectId, pointerId: event.pointerId, point: toBoard(event.clientX, event.clientY) });
+  }
+
   const current = view ?? { zoom: 0.25, x: 48, y: 48 };
   const visible =
     pages.length > VIRTUALIZE_AFTER && view
       ? visibleFrameSlugs(frames, current, size)
       : null;
 
-  function frameRect(slug: string) {
+  function frameRect(slug: string): BoardRect {
     const f = frames.get(slug)!;
     if (drag?.slug === slug) return { ...f, x: drag.position.x, y: drag.position.y };
     return f;
   }
+
+  const activeSlug = pages[activeIndex]?.slug;
+  const pageBySlug = new Map(pages.map((page) => [page.slug, page]));
+
+  /** Rectángulo de un objeto dentro de su marco, en px del lienzo de páginas. */
+  function objectRect(slug: string, objectId: string): BoardRect | null {
+    const obj = pageBySlug.get(slug)?.canvas.objects.find((o) => o.id === objectId);
+    if (!obj) return null;
+    const f = frameRect(slug);
+    return { x: f.x + obj.x, y: f.y + obj.y, w: obj.w, h: obj.h };
+  }
+
+  // Flechas: solo vínculos a otra página que existe.
+  const arrows = showLinks
+    ? links.flatMap((link) => {
+        if (link.broken || link.fromSlug === link.toSlug || !frames.has(link.toSlug)) return [];
+        const source = objectRect(link.fromSlug, link.objectId);
+        if (!source) return [];
+        const active =
+          link.fromSlug === activeSlug ||
+          (hovered?.slug === link.fromSlug && hovered.objectId === link.objectId) ||
+          (linkDrag?.fromSlug === link.fromSlug && linkDrag.objectId === link.objectId);
+        return [{ link, active, points: linkArrowPoints(source, frameRect(link.toSlug)) }];
+      })
+    : [];
+  // Las activas se dibujan al final, encima de las grises.
+  arrows.sort((a, b) => Number(a.active) - Number(b.active));
+
+  const dragSource = linkDrag ? objectRect(linkDrag.fromSlug, linkDrag.objectId) : null;
+  const dropSlug = linkDrag ? frameAtPoint(frames, linkDrag.point) : null;
+  const dropTarget = dropSlug && dropSlug !== linkDrag?.fromSlug ? dropSlug : null;
+  const stroke = 2 / current.zoom;
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-stone-300 bg-stone-100">
@@ -303,9 +415,12 @@ export function PagesBoard({
                   top: f.y,
                   width: f.w,
                   height: f.h,
-                  boxShadow: selected
-                    ? `0 0 0 ${3 / current.zoom}px #1d685c`
-                    : undefined,
+                  boxShadow:
+                    dropTarget === page.slug
+                      ? `0 0 0 ${4 / current.zoom}px ${LINK_BLUE}`
+                      : selected
+                        ? `0 0 0 ${3 / current.zoom}px #1d685c`
+                        : undefined,
                 }}
               >
                 {showContent ? (
@@ -335,6 +450,114 @@ export function PagesBoard({
                 )}
               </div>
             );
+          })}
+
+          {/* Flechas de vínculos, encima de los marcos (sin recibir el mouse). */}
+          <svg
+            data-testid="board-links"
+            className="pointer-events-none absolute left-0 top-0 overflow-visible"
+            width={1}
+            height={1}
+            aria-hidden="true"
+          >
+            <defs>
+              {[
+                ["flecha-gris", LINK_GRAY],
+                ["flecha-azul", LINK_BLUE],
+              ].map(([id, color]) => (
+                <marker
+                  key={id}
+                  id={id}
+                  viewBox="0 0 10 10"
+                  refX="9"
+                  refY="5"
+                  markerWidth="5"
+                  markerHeight="5"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M0 0 L10 5 L0 10 z" fill={color} />
+                </marker>
+              ))}
+            </defs>
+            {arrows.map(({ link, active, points }) => (
+              <path
+                key={`${link.fromSlug}:${link.objectId}`}
+                data-link-from={link.fromSlug}
+                data-link-to={link.toSlug}
+                data-link-object={link.objectId}
+                data-link-active={active ? "true" : "false"}
+                d={pathData(points)}
+                fill="none"
+                stroke={active ? LINK_BLUE : LINK_GRAY}
+                strokeWidth={stroke}
+                strokeDasharray={active ? undefined : `${6 / current.zoom} ${5 / current.zoom}`}
+                markerEnd={`url(#${active ? "flecha-azul" : "flecha-gris"})`}
+              />
+            ))}
+            {linkDrag && dragSource && (
+              <path
+                data-testid="link-drag-line"
+                d={pathData([
+                  { x: dragSource.x + dragSource.w, y: dragSource.y + dragSource.h / 2 },
+                  linkDrag.point,
+                ])}
+                fill="none"
+                stroke={LINK_BLUE}
+                strokeWidth={stroke}
+                markerEnd="url(#flecha-azul)"
+              />
+            )}
+          </svg>
+
+          {/* Botones de las miniaturas: al señalarlos aparece el punto azul para vincular. */}
+          {pages.map((page, index) => {
+            if (visible && !visible.has(page.slug)) return null;
+            const f = frameRect(page.slug);
+            const handleSize = 14 / current.zoom;
+            const gap = 6 / current.zoom;
+            return page.canvas.objects
+              .filter((obj) => obj.type === "button")
+              .map((obj) => {
+                const isHovered = hovered?.slug === page.slug && hovered.objectId === obj.id;
+                const isDragging = linkDrag?.fromSlug === page.slug && linkDrag.objectId === obj.id;
+                return (
+                  <div
+                    key={`${page.slug}:${obj.id}`}
+                    data-board-button={`${page.slug}:${obj.id}`}
+                    className="absolute"
+                    style={{
+                      left: f.x + obj.x,
+                      top: f.y + obj.y,
+                      width: obj.w + gap + handleSize,
+                      height: obj.h,
+                    }}
+                    onPointerEnter={() => setHovered({ slug: page.slug, objectId: obj.id })}
+                    onPointerLeave={() => {
+                      if (!linkDrag) setHovered(null);
+                    }}
+                    onClick={() => onSelect(index)}
+                    onDoubleClick={() => onOpen(index)}
+                  >
+                    {(isHovered || isDragging) && (
+                      <span
+                        role="button"
+                        aria-label={`Arrastrá para que «${obj.label ?? "Botón"}» lleve a otra página`}
+                        title="Arrastrá hasta otra página para vincular"
+                        data-testid="link-handle"
+                        onPointerDown={(event) => onHandlePointerDown(event, page.slug, obj.id)}
+                        className="absolute cursor-crosshair rounded-full border-white bg-blue-600 shadow"
+                        style={{
+                          left: obj.w + gap,
+                          top: obj.h / 2 - handleSize / 2,
+                          width: handleSize,
+                          height: handleSize,
+                          borderWidth: 2 / current.zoom,
+                        }}
+                      />
+                    )}
+                  </div>
+                );
+              });
           })}
         </div>
 
@@ -372,10 +595,24 @@ export function PagesBoard({
       {/* Ayuda y zoom */}
       <div className="flex items-center gap-2 border-t border-stone-300 bg-white px-3 py-1.5 text-[11px] text-stone-500">
         <span className="min-w-0 truncate">
-          Doble clic o Enter para editar una página · arrastrá su nombre para moverla · Espacio +
-          arrastrar o la rueda para desplazarte · Ctrl + rueda para el zoom
+          Doble clic o Enter para editar una página · arrastrá su nombre para moverla · arrastrá
+          el punto azul de un botón hasta otra página para vincularlos · Espacio + arrastrar o la
+          rueda para desplazarte · Ctrl + rueda para el zoom
         </span>
         <div className="ml-auto flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setShowLinks((v) => !v)}
+            aria-pressed={showLinks}
+            className={`mr-2 rounded border px-1.5 text-xs ${
+              showLinks
+                ? "border-blue-300 bg-blue-50 text-blue-700"
+                : "border-stone-300 hover:bg-stone-100"
+            }`}
+            title="Mostrar u ocultar las flechas de los vínculos entre páginas"
+          >
+            Vínculos
+          </button>
           <button
             type="button"
             onClick={() => zoomAroundCenter(1 / 1.25)}
