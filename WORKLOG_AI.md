@@ -7213,3 +7213,14 @@ Sin cambios de lógica ni de base. Plan E.148 y BACKLOG corregidos.
 - El secreto `MP_OAUTH_WEBHOOK_SECRET` queda en el Worker para la Fase 3. Si no se usa, el responsable lo puede borrar con `wrangler secret delete`.
 
 **Para retomar:** una aplicación de Mercado Pago creada por un usuario de prueba («integrador»), y volver a publicar el diagnóstico con autorización.
+
+## 2026-12-14 — Publicación del retiro del diagnóstico (8.198)
+
+- **Suite completa sobre `master` `f8b06a1`:** 76 OK, 1 omitida y 1 fallida. Volvió a fallar `usd-alert`, igual que en 8.196.
+  - Dos fallas seguidas en la suite completa, y pasa sola: no parece al azar, sino que depende de lo que corre antes (E.149).
+  - El cambio publicado solo retira un endpoint, así que se publicó igual, con la misma excepción que en 8.196.
+- **Deploy:** Worker `76fb9525-635e-4e06-9a19-2ec7d068d127`.
+- **Comprobación:**
+  - `/login` responde 200 y `/dashboard` responde 307;
+  - el POST al diagnóstico ahora da 404 (retirado);
+  - el webhook de pagos sigue respondiendo (400 sin datos, lo esperado).
