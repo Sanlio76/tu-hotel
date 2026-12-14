@@ -7071,3 +7071,24 @@ En `e2e/rates.spec.ts`, la prueba de fin de semana espera hasta 30 s el aviso «
 - **Plan E.148:** preguntas de comisión y cuentas resueltas. Queda pendiente a nombre de quién se registra la aplicación de la plataforma.
 
 **Supuesto evitado:** no se afirmó qué permisos técnicos tiene la credencial de Mercado Pago más allá de los que usa el sistema. Se verifica en la Fase 2.
+
+## 2026-12-14 — E.148 Fase 0: texto de la clave del webhook, y corrección de un diagnóstico (8.192)
+
+**Pedido del responsable:** «Sí, Fase 0».
+
+**Corrección (hecho comprobado al leer `src/app/api/payments/webhook/route.ts`):** en 8.190 y en lo que se le dijo al responsable figuraba que el demo, sin clave del webhook, no confirmaría la reserva. **Era incorrecto.**
+- La clave es obligatoria solo para cuentas en **modo real** (`!account.sandbox`).
+- En sandbox el aviso se acepta sin clave y el pago se verifica igual consultando la API de Mercado Pago con el token del hotel.
+- `savePaymentAccount` y `set_payment_account` ya impiden activar el modo real sin clave (`tests/db/payment_secrets.test.ts`).
+- Para la prueba E.61 en el demo (sandbox) **no hace falta** cargar la clave. Tampoco configurar la URL en el panel: cada cobro ya lleva su `notification_url`. Alcanza con el usuario comprador de prueba.
+
+**Cambio (`settings/page.tsx`):**
+- el rótulo pasa de «(opcional)» a «(obligatoria para cobrar en modo real)»;
+- el texto de ayuda explica la diferencia entre sandbox y modo real;
+- el estado de una cuenta en sandbox sin clave dice «sin clave de webhook (hace falta para el modo real)».
+
+Sin cambios de lógica ni de base. Plan E.148 y BACKLOG corregidos.
+
+**Verificación:**
+- typecheck, lint y build: OK.
+- E2E `settings` (ahora verifica el rótulo nuevo) y `panel`: OK.

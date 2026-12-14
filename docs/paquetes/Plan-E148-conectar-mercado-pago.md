@@ -101,7 +101,7 @@ implementarlo.
 
 | Fase | Qué | Necesita del responsable | Migración |
 |---|---|---|---|
-| **0** | Arreglo independiente. Hoy «Clave secreta del webhook (opcional)» engaña: en producción, sin clave, el webhook rechaza el aviso y la reserva no se confirma. Hay que marcarla obligatoria y avisar en el estado «sin clave de webhook». **Se puede hacer ya, sin esperar este plan.** | Aprobación del cambio de texto | No |
+| **0** | **Hecha (8.192), con el diagnóstico corregido.** La clave del webhook es obligatoria solo en **modo real**: sin ella, el guardado ya impide activar los cobros (y lo valida la base). En **sandbox** el aviso se acepta sin clave y el pago se verifica contra la API. El texto «(opcional)» era ambiguo, no falso. Ahora dice «obligatoria para cobrar en modo real» y el estado lo avisa en sandbox. | — | No |
 | **1** | Terminar E.61 con la carga manual: el pago de prueba completo en sandbox. | Usuario de prueba y clave del webhook cargada (los pasos que ya te pasé) | No |
 | **2** | Prueba de concepto de OAuth **en sandbox**: registrar la URL de retorno, conectar un vendedor de prueba, confirmar los puntos **[verificar]** (firma del webhook, `test_token`, avisos de autorización) y documentar las respuestas. | Habilitar OAuth en tu aplicación: URL de retorno, `client_id`/`client_secret` como secretos del Worker y PKCE. Autorizar la integración. | No |
 | **3** | Implementación: migración, `begin`/`complete`/`disconnect`, callback y pantalla de Cobros. Pruebas de base (aislamiento por hotel, `state` de un solo uso y vencido, sin secretos en `authenticated`) y E2E con Mercado Pago simulado. | Revisar el PR; aplicar la migración (aviso antes) | Sí (0126) |
