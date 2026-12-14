@@ -7119,3 +7119,32 @@ Sin cambios de lógica ni de base. Plan E.148 y BACKLOG corregidos.
 **Observación (propuesta, sin cambiar):** el pago web se guarda con `method = 'other'`. En el detalle por medio de pago figura como «Otro» y no como Mercado Pago, aunque la nota lo dice. Sumar un medio propio pide migración y es decisión del responsable.
 
 **E.50:** su flujo de pago quedó verificado de punta a punta en sandbox. Pasar a cobros reales sigue pendiente de autorización aparte (E.148, Fase 5).
+
+## 2026-12-14 — E.148 Fase 2a: conexión OAuth de prueba verificada (8.194)
+
+**Pedido del responsable:** «Sí, Fase 2».
+
+**Qué se hizo:**
+- **Script local** `scripts/mp-oauth-poc.ts`:
+  - genera el enlace de autorización con `state` y PKCE;
+  - canjea el código con `test_token`, prueba reusar el código, consulta `users/me`, renueva y reusa el `refresh_token` viejo;
+  - **no imprime tokens ni secretos** y no guarda nada.
+- **`.env.example`** suma los nombres `MP_OAUTH_*`, sin valores.
+- **Lo hizo el responsable:**
+  - registró `https://tuhotel.app/` como URL de retorno en su aplicación;
+  - activó las credenciales de producción de la aplicación, necesarias para el Client ID y el Client Secret (no habilitan cobros reales);
+  - cargó los valores en su `.env.local`;
+  - corrió el script en su terminal, autorizando con el vendedor de prueba.
+
+**Resultados (hecho comprobado; detalle en el plan §2.1):**
+- La conexión funciona con PKCE y el código es de uso único (`invalid_grant`).
+- El token es del vendedor de prueba (MLA, `test_user`), vale 180 días y trae `refresh_token`.
+- **Al renovar sin `test_token`, Mercado Pago devolvió credenciales `APP_USR-` con `live_mode: true`.** El diseño tiene que conservar el modo al renovar y verificarlo.
+- El `refresh_token` viejo **siguió sirviendo** después de renovar.
+- **Permisos amplios:** incluyen devoluciones, cancelaciones, contracargos, tarjetas, suscripciones y punto de venta. No incluyen transferencias ni saldo.
+  - Se anotó en el plan y en el anexo técnico de `docs/17`, para la asesoría legal.
+  - La cláusula sigue siendo verdadera porque describe el uso, no el alcance técnico.
+
+**Pendiente (2b):** la firma del webhook de un vendedor conectado, el `test_token` al renovar, si se pueden pedir menos permisos y el aviso de autorizar o desautorizar. Para eso hace falta crear un cobro de prueba con el token conectado y ver el aviso, lo que pide un despliegue de diagnóstico o una herramienta temporal, con autorización.
+
+**Sugerencia al responsable:** desautorizar la aplicación desde el vendedor de prueba, opcional.
