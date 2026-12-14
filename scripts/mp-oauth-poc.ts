@@ -12,6 +12,12 @@
  * - NO guarda nada en la base ni en archivos, y NO imprime tokens ni secretos: solo datos
  *   no sensibles (id de usuario, permisos, vigencias, prefijos). Al terminar, los tokens se
  *   descartan.
+ *
+ * Fase 2b (con `--cobro`):
+ * - renueva también con `test_token: true`, para ver si conserva el modo prueba;
+ * - con el token conectado crea un cobro de prueba de $10. Su aviso va al endpoint temporal
+ *   `/api/payments/mp/oauth/diagnostic?run=…` (tiene que estar publicado) y el script
+ *   muestra el enlace para pagarlo con el COMPRADOR DE PRUEBA.
  */
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -23,6 +29,8 @@ const CLIENT_ID = process.env.MP_OAUTH_CLIENT_ID?.trim();
 const CLIENT_SECRET = process.env.MP_OAUTH_CLIENT_SECRET?.trim();
 const REDIRECT_URI = process.env.MP_OAUTH_REDIRECT_URI?.trim();
 const USE_PKCE = process.env.MP_OAUTH_PKCE?.trim() !== "false";
+const WITH_CHARGE = process.argv.includes("--cobro");
+const DIAG_URL = "https://tuhotel.app/api/payments/mp/oauth/diagnostic";
 
 type TokenResponse = {
   access_token?: string;
@@ -150,6 +158,8 @@ async function main() {
   results.codigo_reusado = { http: reuse.status, error: reuse.data.error ?? null };
 
   const firstRefresh = exchange.data.refresh_token;
+  // El refresh_token más reciente que devolvió Mercado Pago (para la Fase 2b).
+  let latestRefresh: string | undefined = firstRefresh;
   if (exchange.data.access_token) {
     // ¿A quién pertenece el token? Solo el id y si es usuario de prueba.
     const me = await fetch("https://api.mercadopago.com/users/me", {
@@ -171,6 +181,7 @@ async function main() {
       grant_type: "refresh_token",
       refresh_token: firstRefresh,
     });
+    if (refreshed.data.refresh_token) latestRefresh = refreshed.data.refresh_token;
     results.renovacion = {
       http: refreshed.status,
       ...summary(refreshed.data),
@@ -186,13 +197,66 @@ async function main() {
       grant_type: "refresh_token",
       refresh_token: firstRefresh,
     });
+    if (oldAgain.data.refresh_token) latestRefresh = oldAgain.data.refresh_token;
     results.refresh_viejo_reusado = { http: oldAgain.status, error: oldAgain.data.error ?? null };
   } else {
     results.renovacion = "sin refresh_token: revisar el permiso offline_access de la aplicación";
   }
 
+  let chargeLink: string | null = null;
+  if (WITH_CHARGE) {
+    // Renovación pidiendo explícitamente el modo prueba, con el refresh más reciente.
+    if (latestRefresh) {
+      const testRefresh = await postToken({
+        client_id: CLIENT_ID,
+        client_secret: CLIENT_SECRET,
+        grant_type: "refresh_token",
+        refresh_token: latestRefresh,
+        test_token: true,
+      });
+      results.renovacion_con_test_token = {
+        http: testRefresh.status,
+        error: testRefresh.data.error ?? null,
+        live_mode: testRefresh.data.live_mode ?? null,
+        access_token: prefix(testRefresh.data.access_token),
+      };
+    }
+
+    // Cobro de prueba con el token del vendedor conectado (el del canje, en modo prueba).
+    const sellerToken = exchange.data.access_token;
+    if (sellerToken) {
+      const run = base64url(randomBytes(9));
+      const pref = await fetch("https://api.mercadopago.com/checkout/preferences", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${sellerToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: [{ title: "Prueba E.148 Fase 2b", quantity: 1, unit_price: 10, currency_id: "ARS" }],
+          external_reference: `E148-2B-${run}`,
+          notification_url: `${DIAG_URL}?run=${run}`,
+        }),
+      });
+      const prefData = (await pref.json().catch(() => ({}))) as {
+        id?: string;
+        init_point?: string;
+        sandbox_init_point?: string;
+        message?: string;
+      };
+      results.cobro_de_prueba = {
+        http: pref.status,
+        error: pref.ok ? null : (prefData.message ?? "sin detalle"),
+        run,
+      };
+      chargeLink = prefData.sandbox_init_point ?? prefData.init_point ?? null;
+    }
+  }
+
   console.log("\nResultado (sin tokens ni secretos; podés compartirlo):\n");
   console.log(JSON.stringify(results, null, 2));
+  if (chargeLink) {
+    console.log("\n4) Pagá este cobro de prueba ($10) en una ventana PRIVADA, con el COMPRADOR DE PRUEBA");
+    console.log("   y una tarjeta de prueba (titular APRO). Después avisale al asistente el valor de «run»:\n");
+    console.log(chargeLink);
+  }
   console.log("\nLos tokens obtenidos se descartan al terminar. Podés desautorizar la aplicación desde el vendedor de prueba.");
 }
 

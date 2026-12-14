@@ -7148,3 +7148,25 @@ Sin cambios de lógica ni de base. Plan E.148 y BACKLOG corregidos.
 **Pendiente (2b):** la firma del webhook de un vendedor conectado, el `test_token` al renovar, si se pueden pedir menos permisos y el aviso de autorizar o desautorizar. Para eso hace falta crear un cobro de prueba con el token conectado y ver el aviso, lo que pide un despliegue de diagnóstico o una herramienta temporal, con autorización.
 
 **Sugerencia al responsable:** desautorizar la aplicación desde el vendedor de prueba, opcional.
+
+## 2026-12-14 — E.148 Fase 2b: diagnóstico preparado, sin publicar (8.195)
+
+**Pedido del responsable:** «Sí, preparala».
+
+**Cambios (rama `e148-fase2b-diagnostico`; PR abierto, sin mergear ni publicar):**
+- **Endpoint temporal `POST /api/payments/mp/oauth/diagnostic`.** Recibe avisos de Mercado Pago de un vendedor conectado.
+  - Anota en `audit_log` (`mp_oauth_diagnostic`, sin hotel) solo datos no sensibles: tipo, acción, id, usuario vendedor, `live_mode`, si trae firma y si valida con `MP_OAUTH_WEBHOOK_SECRET`, que es secreto del Worker.
+  - No guarda la firma, la clave, tokens ni el cuerpo.
+  - Como la auditoría no se borra, anota como máximo 20 avisos por día.
+  - No confirma reservas y responde siempre 200. **Se retira al terminar.**
+- **`scripts/mp-oauth-poc.ts --cobro`:** renueva también con `test_token: true` y crea un cobro de prueba de $10 con el token conectado, con el aviso al endpoint. Muestra el enlace para pagarlo con el comprador de prueba.
+- **`tests/unit/mp-oauth-diagnostic.test.ts`** (4 casos): firma válida y firma con otra clave; sin clave configurada; tope diario; y que no guarde la firma ni la clave.
+
+**Verificación:** `npm test` (389 unitarias y 345 de base), typecheck, lint y build: OK.
+
+**Para seguir (con autorización del responsable):**
+1. Publicar: suite completa, merge y deploy.
+2. El responsable configura el webhook de su aplicación apuntando al endpoint y carga la clave con `wrangler secret put MP_OAUTH_WEBHOOK_SECRET`.
+3. Corre `npx tsx scripts/mp-oauth-poc.ts --cobro` y paga el cobro de $10 con el comprador de prueba.
+4. Se leen los resultados en la auditoría.
+5. Se retira el endpoint y se publica de nuevo.
