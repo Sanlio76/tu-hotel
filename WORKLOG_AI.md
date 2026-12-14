@@ -6549,3 +6549,14 @@ Rama `paso5-pase-paga-en-hotel`.
 - Suite E2E completa antes de mergear (pedido del responsable): **65 OK, 1 omitida**. En la primera corrida falló `calendar-move.spec.ts`: eligió la habitación demo 102, que no tiene tipo. Ahora elige habitaciones con tipo; repetida, 2 OK.
 
 **Pendientes:** la habitación demo 102 sin tipo (avisado, no tocada). No publicado.
+
+## 2026-12-13 — Habitación demo 102 con su tipo (8.162)
+
+**Decisión del responsable:** «Sí, asignale uno».
+
+**Cambio (solo datos del hotel demo `demo-giraldilla`, ficticios):**
+- La habitación 102 estaba sin tipo, sin historial en la auditoría de cuándo lo perdió.
+- `scripts/seed-demo.ts` la define como Doble (101, 102 y 103), así que se le asignó «Habitación Doble».
+- Quedó registrado en `audit_log` (`room`, `update`, de sin tipo a Habitación Doble).
+
+**Verificación:** `room_effective_price` da $500 por noche, origen `category_rate`. Las pruebas E2E que ahora eligen habitaciones con tipo (`calendar`, `calendar-move`) siguen siendo válidas.
