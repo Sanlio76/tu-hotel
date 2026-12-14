@@ -1,6 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Quicksand } from "next/font/google";
 
+import { Suspense } from "react";
+import { preload } from "react-dom";
+
+import { BarraDeNavegacion } from "@/components/brand/barra-de-navegacion";
+import { CARGA } from "@/components/brand/carga.config";
+import { PrecargaDeCarga } from "@/components/brand/pantalla-de-carga";
 import { ServiceWorkerRegister } from "@/components/service-worker-register";
 
 import "./globals.css";
@@ -58,6 +64,11 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  // Pantalla de carga (Paquete 21): la entrada del logo se descarga de antemano, con baja
+  // prioridad, para que aparezca al instante si una página tarda.
+  preload(CARGA.entrada, { as: "fetch", crossOrigin: "anonymous", fetchPriority: "low" });
+  // Con «reducir movimiento» se muestra el logo quieto: se precarga solo en ese caso.
+  preload(CARGA.quieto, { as: "image", fetchPriority: "low", media: "(prefers-reduced-motion: reduce)" });
   return (
     <html
       lang="es"
@@ -65,6 +76,11 @@ export default function RootLayout({
     >
       <body className="min-h-full bg-cream text-stone-900">
         <ServiceWorkerRegister />
+        <PrecargaDeCarga />
+        {/* useSearchParams necesita su propio Suspense para no frenar el render de la página. */}
+        <Suspense fallback={null}>
+          <BarraDeNavegacion />
+        </Suspense>
         {children}
       </body>
     </html>
