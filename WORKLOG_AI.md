@@ -6918,3 +6918,16 @@ En `e2e/rates.spec.ts`, la prueba de fin de semana espera hasta 30 s el aviso «
 **Hallazgo (E.146):** el hotel demo tiene 77 reservas de prueba «QA-POS-…» finalizadas, de $3.000 cada una y sin líneas de habitación. Inflan «Ingresos» en Reportes del demo. No se borraron: pide confirmación.
 
 **Estado:** PR abierto, **sin mergear y sin aplicar** la migración. Falta la confirmación del responsable.
+
+## 2026-12-14 — E.143: migración 0124 aplicada (8.183, D-217)
+
+**Pedido del responsable:** «Sí, aplicala».
+
+- **Antes de aplicar:** en la base compartida, la única migración pendiente era `0124_owner_metrics_room_nights.sql`.
+- **Aplicada** con `npm run db:migrate`, que la registra en `schema_migrations`.
+- **Comprobado después:**
+  - semana 8–14/12 del demo: 10 noches (igual a la suma por día), ocupación 23,81 %, tarifa por noche ocupada $23.445;
+  - permisos sin cambios (`owner_metrics_period` sin acceso directo; `owner_metrics` para `authenticated`).
+- **E2E contra la base ya migrada:** `reports` y `panel`: 4 OK, 1 omitida.
+- **Código publicado:** no cambia. La pantalla usa `owner_metrics` desde la Fase C, así que el arreglo ya se ve en producción sin redeploy.
+- **Sigue pendiente:** E.146 (reservas de prueba «QA-POS-…» sobrantes en el demo; borrarlas pide confirmación).
