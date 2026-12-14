@@ -6713,3 +6713,13 @@ El responsable confirmó que el error de prueba enviado desde `/admin` (evento `
 **Pendiente:** foto de habitación (E.136, necesita migración); «Cargar varias a la vez» (E.137); Fases B y C del Paquete 20; republicar la web del hotel demo, si corresponde (decisión del responsable).
 
 **Estado:** sin migraciones. No publicado.
+
+## 2026-12-14 — Web pública del hotel demo republicada (8.171)
+
+**Decisión del responsable:** «Sí, republicala».
+
+**Qué pasó:** la web pública del hotel demo daba 404 (en `tuhotel.app` y en local) porque el hotel estaba despublicado (`hotels.published = false`). No hay registro en la auditoría de quién lo cambió. El global-setup de las E2E restaura el valor que encuentra al empezar, así que no lo corregía.
+
+**Qué se hizo:** solo en `demo-giraldilla`, `published = true`, en una transacción con su registro en `audit_log` (`maintenance.republish_site`, antes y después). No se tocaron `demo-otro-hotel` ni `lagiraldilla`, ni el código.
+
+**Verificación:** `tuhotel.app/h/demo-giraldilla` y `/reservar` responden 200. `e2e/promos.spec.ts` completo: OK (antes fallaba en el paso de la web pública). Después de la corrida, el hotel sigue publicado.
