@@ -7371,3 +7371,14 @@ Sin cambios de lógica ni de base. Plan E.148 y BACKLOG corregidos.
 - Fase 4: renovación automática;
 - usar la conexión en un cobro web de prueba de ese hotel;
 - Fase 5: modo real, con autorización aparte.
+
+## 2026-12-14 — Desconexión de la cuenta real del responsable (8.206)
+
+- **El responsable confirmó** que la cuenta terminada en 4480 era su cuenta real de Mercado Pago. La conexión fue en modo prueba (`TEST-`) y no podía cobrar dinero real.
+- **La desconectó** desde Cobros con «Desconectar Mercado Pago».
+- **Verificado:**
+  - el hotel de prueba ya no tiene cuenta de cobro;
+  - en Vault quedan 0 secretos de ese hotel (access y refresh borrados);
+  - la auditoría registra `mp_connect` y `delete` (`connection: oauth`), sin valores.
+- **Recomendado al responsable:** quitar también el permiso desde su cuenta de Mercado Pago, y en las próximas pruebas conectar solo con el vendedor de prueba.
+- **El desconectar de punta a punta quedó probado en producción.**
