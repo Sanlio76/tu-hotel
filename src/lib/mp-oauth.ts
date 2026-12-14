@@ -151,3 +151,64 @@ export async function exchangeCode(input: {
 export function maskedMpUser(mpUserId: string | null | undefined): string {
   return mpUserId ? `···${mpUserId.slice(-4)}` : "";
 }
+
+export type RefreshResult =
+  | { ok: true; accessToken: string; refreshToken: string; expiresIn: number }
+  | { ok: false; permanent: boolean; reason: string };
+
+/**
+ * Renueva el permiso de un hotel conectado, en el MISMO modo de la conexión (Fase 2a: sin
+ * `test_token`, una conexión de prueba volvió con credenciales de producción). `permanent` indica
+ * que Mercado Pago rechazó la renovación (permiso revocado o vencido): hay que reconectar.
+ */
+export async function refreshAccessToken(input: {
+  config: Pick<MpOAuthConfig, "clientId" | "clientSecret">;
+  refreshToken: string;
+  sandbox: boolean;
+  fetchImpl?: typeof fetch;
+}): Promise<RefreshResult> {
+  const doFetch = input.fetchImpl ?? fetch;
+  let response: Response;
+  try {
+    response = await doFetch(MP_TOKEN_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        client_id: input.config.clientId,
+        client_secret: input.config.clientSecret,
+        grant_type: "refresh_token",
+        refresh_token: input.refreshToken,
+        ...(input.sandbox ? { test_token: true } : {}),
+      }),
+    });
+  } catch {
+    return { ok: false, permanent: false, reason: "No se pudo contactar a Mercado Pago" };
+  }
+
+  const data = (await response.json().catch(() => ({}))) as {
+    access_token?: unknown;
+    refresh_token?: unknown;
+    expires_in?: unknown;
+  };
+
+  if (!response.ok) {
+    // 400/401/403: el permiso ya no sirve. 429/5xx: problema pasajero, se reintenta otro día.
+    const permanent = response.status >= 400 && response.status < 500 && response.status !== 429;
+    return {
+      ok: false,
+      permanent,
+      reason: permanent ? "Mercado Pago no renovó el permiso (revocado o vencido)" : "Mercado Pago no respondió",
+    };
+  }
+
+  const accessToken = typeof data.access_token === "string" ? data.access_token : "";
+  const refreshToken = typeof data.refresh_token === "string" ? data.refresh_token : "";
+  const expiresIn = typeof data.expires_in === "number" ? Math.floor(data.expires_in) : 0;
+  if (!accessToken || !refreshToken || expiresIn <= 0) {
+    return { ok: false, permanent: false, reason: "Mercado Pago devolvió una renovación incompleta" };
+  }
+  if (!accessToken.startsWith(input.sandbox ? "TEST-" : "APP_USR-")) {
+    return { ok: false, permanent: true, reason: "Mercado Pago devolvió credenciales de otro modo" };
+  }
+  return { ok: true, accessToken, refreshToken, expiresIn };
+}

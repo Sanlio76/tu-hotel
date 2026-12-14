@@ -225,10 +225,18 @@ export async function initiateWebPayment(formData: FormData) {
 
   const { data: account } = await admin
     .from("hotel_payment_accounts")
-    .select("sandbox")
+    .select("sandbox, connection, reconnect_reason")
     .eq("hotel_id", booking.hotel_id)
     .eq("enabled", true)
     .maybeSingle();
+
+  // Conexión de Mercado Pago que dejó de servir (E.148, Fase 4): no se ofrece pagar online; la
+  // reserva queda pendiente y el hotel la confirma por WhatsApp o email.
+  if (account?.reconnect_reason) {
+    redirect(
+      `/h/${slug}/reservar?error=${encodeURIComponent("El pago online no está disponible en este momento. Tu reserva quedó registrada: el hotel se va a comunicar con vos.")}`,
+    );
+  }
 
   // El token vive cifrado en Vault: se lee solo con service_role vía RPC.
   const { data: secretsData, error: secretsError } = await admin.rpc(
@@ -277,10 +285,15 @@ export async function initiateWebPayment(formData: FormData) {
     );
     initPoint = result.initPoint;
   } catch (error) {
-    console.error(
-      "No se pudo crear la preferencia de pago:",
-      error instanceof Error ? error.message : error,
-    );
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("No se pudo crear la preferencia de pago:", message);
+    // Permiso de una cuenta conectada revocado desde Mercado Pago: «Hay que reconectar».
+    if (account.connection === "oauth" && /\((401|403)\)/.test(message)) {
+      await admin.rpc("mark_mp_reconnect", {
+        p_hotel_id: booking.hotel_id,
+        p_reason: "Mercado Pago rechazó el permiso al crear un cobro",
+      });
+    }
     redirect(
       `/h/${slug}/reservar?error=${encodeURIComponent("No se pudo iniciar el pago. Intentalo de nuevo.")}`,
     );

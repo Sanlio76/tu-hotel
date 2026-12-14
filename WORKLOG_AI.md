@@ -7382,3 +7382,35 @@ Sin cambios de lógica ni de base. Plan E.148 y BACKLOG corregidos.
   - la auditoría registra `mp_connect` y `delete` (`connection: oauth`), sin valores.
 - **Recomendado al responsable:** quitar también el permiso desde su cuenta de Mercado Pago, y en las próximas pruebas conectar solo con el vendedor de prueba.
 - **El desconectar de punta a punta quedó probado en producción.**
+
+## 2026-12-14 — E.148 Fase 4: renovación automática y «Reconectar» (8.207)
+
+**Pedido del responsable:** «Sí, Fase 4».
+
+**Cambios (rama `e148-fase4-renovacion`; sin publicar; el trabajo diario NO está activado):**
+- **`refreshAccessToken`** (`src/lib/mp-oauth.ts`):
+  - renueva en el mismo modo de la conexión (`test_token` en prueba) y verifica el prefijo del token;
+  - distingue el rechazo de Mercado Pago (400, 401 o 403: hay que reconectar) de un problema pasajero (429, 5xx o red: se reintenta).
+- **`runMpTokenRefresh`** (`src/lib/mp-oauth-refresh.ts`):
+  - revisa las cuentas `oauth` sin «Reconectar» que vencen en menos de 30 días;
+  - si renueva bien, guarda el par nuevo con `store_mp_refreshed_tokens`;
+  - si Mercado Pago rechaza, devuelve otro modo, el permiso ya venció o no se pudo guardar, marca `mark_mp_reconnect`;
+  - devuelve solo cantidades.
+- **Ruta `POST /api/internal/mp-token-refresh`:**
+  - exige `Authorization: Bearer` con `MP_REFRESH_CRON_SECRET`, comparado en tiempo constante;
+  - sin el secreto configurado responde 503 y no hace nada.
+- **`worker.ts`:** handler `scheduled` que llama a esa ruta. Solo corre si hay un disparador en `wrangler.jsonc`, que **no se agregó**, y el secreto.
+- **Web pública:**
+  - si la cuenta tiene «Reconectar», no se inicia el pago online. El huésped ve «El pago online no está disponible en este momento. Tu reserva quedó registrada: el hotel se va a comunicar con vos.»;
+  - si crear el cobro da 401 o 403 con una cuenta `oauth`, se marca «Reconectar».
+- **Webhook:** si verificar el pago da 401 o 403 con una cuenta `oauth`, se marca «Reconectar». La reserva queda pendiente.
+
+**Pruebas:** unitarias de renovación (6 casos) y de la ruta (3 casos).
+
+**Verificación:** `npm test` (408 unitarias y 356 de base), typecheck, lint y build OK; E2E `mp-connect`, `public` y `settings`: 12 OK.
+- No hay E2E del bloqueo del pago web con «Reconectar»: en local los pagos están apagados (`PAYMENTS_ENABLED`).
+
+**Para activar (con autorización del responsable):**
+1. Cargar `MP_REFRESH_CRON_SECRET` con `wrangler secret put`.
+2. Agregar `"triggers": { "crons": ["0 9 * * *"] }` (06:00 de Argentina) a `wrangler.jsonc`.
+3. Publicar.
