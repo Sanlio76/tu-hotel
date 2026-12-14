@@ -7535,3 +7535,10 @@ Reservas y Configuración no usan este panel.
 Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la herramienta `supabase`.
 
 **Estado:** propuesta, sin aprobar. No se cambió nada en la base ni en la configuración.
+
+## 2026-12-14 — E.153 descartada: menos E2E, sin otro entorno (8.214)
+
+**Decisión del responsable (D-223):** «que no creemos otro entorno por lo de supabase. Solo no hagamos tantos test E2E. A menos que sean muy necesarios».
+- **Trabajo a medio hacer:** había empezado la Fase 1 de E.153 (cargador `.env.e2e`, freno contra producción, `build:e2e`). Por error estaba sin commitear sobre `master`. Quedó guardado en la rama local `e153-pausada`, sin unir y sin subir; `master` quedó limpio.
+- **`CLAUDE.md`:** la verificación de cada rama pasa a `typecheck`, `lint` y `npm test`. Las E2E se corren solo los specs del área tocada, cuando el cambio afecta un flujo de pantalla, una vez y sin repetir.
+- **Pregunta abierta:** si la suite completa antes de cada publicación (decisión del 12/12) se mantiene o pasa a correrse solo en publicaciones grandes.

@@ -101,5 +101,5 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 ## A-71 — Aviso de uso de disco de Supabase (E.153)
 
 - **Supuesto:** el aviso del 14/12 lo causó la carga de las pruebas E2E contra la base compartida con producción, no el uso real de la app (la base es chica y lee todo desde la memoria).
-- **Supuesto operativo:** mientras no se separe la base, la suite completa corre solo antes de publicar y no se repite el mismo día sin necesidad; durante el desarrollo se corren solo las pruebas de pantalla de lo que se tocó.
+- **Regla (D-223):** no se crea otro entorno; las E2E se corren solo cuando son muy necesarias (ver `CLAUDE.md`).
 - **Impacto si cambia:** si el gráfico de Disk IO muestra picos fuera de las horas de prueba, hay que buscar la causa en Supabase (archivos temporales, copias de seguridad) o subir el tamaño de la instancia, que tiene costo y necesita autorización.
