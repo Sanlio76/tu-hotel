@@ -7335,3 +7335,21 @@ Sin cambios de lógica ni de base. Plan E.148 y BACKLOG corregidos.
 - se borraron las 80 que habían quedado (0 reservas). La demo vuelve a tener 7.
 
 **Verificación:** calendar, rooms-rate y team: 6 de 6 OK, dos veces seguidas; lint OK. No cambia código de la aplicación.
+
+## 2026-12-14 — Publicación de «Conectar con Mercado Pago», modo prueba (8.204)
+
+**Pedido del responsable:** «Sí, configuremos».
+- El responsable registró la URL de regreso en su aplicación de Mercado Pago.
+- Cargó `MP_OAUTH_CLIENT_ID` y `MP_OAUTH_CLIENT_SECRET` como secretos del Worker; se verificaron solo los nombres.
+
+**Suite completa sobre `master` `7bf659e`:** 79 OK, 1 omitida y 1 fallida.
+- Falló `promos`: la página no llegó a cargar (URL vacía). Sola pasó 2 de 2 veces y no tiene relación con Cobros.
+- **Se publicó con esa excepción**, que queda registrada. Antes, con `565464c`, habían fallado calendar, rooms-rate y team: se corrigieron en E.150.
+
+**Deploy:** Worker `6672131d-df8a-4fc2-9d7c-eddc85c4635a`.
+
+**Comprobación:**
+- `/login` responde 200 y `/dashboard` responde 307;
+- la ruta de regreso, sin un intento propio, redirige a `/dashboard` sin conectar nada.
+
+**Sigue:** el responsable crea un hotel de prueba con su usuario dueño, con datos ficticios, y prueba «Conectar» con el vendedor de prueba.
