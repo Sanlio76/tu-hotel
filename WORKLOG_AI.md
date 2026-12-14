@@ -7170,3 +7170,22 @@ Sin cambios de lógica ni de base. Plan E.148 y BACKLOG corregidos.
 3. Corre `npx tsx scripts/mp-oauth-poc.ts --cobro` y paga el cobro de $10 con el comprador de prueba.
 4. Se leen los resultados en la auditoría.
 5. Se retira el endpoint y se publica de nuevo.
+
+## 2026-12-14 — Publicación del diagnóstico temporal de la Fase 2b (8.196)
+
+**Pedido del responsable:** «Sí, publicalo».
+
+- **PR #98** mergeado en `master` (`57de8c0`).
+- **Suite completa:** 76 OK, 1 omitida y 1 fallida, `usd-alert` («Los precios no cambiaron» no apareció en 10 s).
+  - Sola pasó 2 de 2 veces.
+  - Está en Tarifas, sin relación con el cambio publicado, que es un endpoint nuevo y aislado. Queda como E.149.
+  - **Diferencia con la regla:** se publicó con esa prueba fallida en la suite, porque es intermitente y ajena al cambio. Queda registrado.
+- **Deploy:** Worker `386e9500-5c78-44da-9806-08154709c120`.
+- **Comprobación:**
+  - `/login` responde 200 y `/dashboard` responde 307.
+  - El endpoint de diagnóstico responde 200 a POST. Las dos llamadas de humo quedaron en la auditoría (`run: smoke` y una sin `run`), sin datos sensibles.
+  - Un GET al endpoint sin parámetros devolvió 404 desde la caché. Con parámetros devuelve 405, lo esperado para un endpoint que solo acepta POST. Mercado Pago usa POST, así que no lo afecta.
+- **Sigue (lo hace el responsable):**
+  1. configurar el webhook de su aplicación hacia el endpoint;
+  2. cargar `MP_OAUTH_WEBHOOK_SECRET` con `wrangler secret put`;
+  3. correr `scripts/mp-oauth-poc.ts --cobro` y pagar $10 con el comprador de prueba.
