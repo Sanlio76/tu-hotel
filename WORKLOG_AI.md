@@ -7024,3 +7024,14 @@ En `e2e/rates.spec.ts`, la prueba de fin de semana espera hasta 30 s el aviso «
 - verifica que la línea se cree.
 
 **Verificación:** la prueba pasó 5 veces seguidas (3 antes de elegir habitaciones libres, 2 después). typecheck y lint: OK. Solo cambia la prueba.
+
+## 2026-12-14 — Publicación de E.136, E.137 y E.143 (8.189)
+
+**Pedido del responsable:** «Sí, suite y publicar».
+
+- **Suite completa** sobre `master` `4033400`: 76 OK, 1 omitida, 1 fallida (`noshow-damages`, intermitente por la prueba, no por la aplicación). Se corrigió en E.147 (8.188, PR #91); la prueba pasó 5 veces seguidas.
+- **Qué se publicó:** desde `master` `4dd8412`, que solo difiere de `4033400` en esa prueba y en los registros. El código de la aplicación es el mismo que corrió la suite.
+- **Deploy:** `npm run deploy:cloudflare`, Worker versión `2b88e8b1-826d-4efd-97fb-7be9831a508c`.
+- **Migraciones:** ninguna nueva. 0124 y 0125 ya estaban aplicadas.
+- **Comprobación en producción:** `/`, `/login` y `/favicon.ico` responden 200; `/dashboard` responde 307 a `/login`.
+- **Qué entra:** «Cargar varias a la vez» (E.137) y la foto de habitación (E.136). El arreglo de noches de E.143 ya estaba activo por la migración.
