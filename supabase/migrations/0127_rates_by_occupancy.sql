@@ -1,4 +1,4 @@
--- 0127 — Tarifas por cantidad de personas y niños por edad (Paquete 23, E.155, D-227).
+-- 0127 — Tarifas por cantidad de personas y niños por edad (Paquete 23, E.156, D-228).
 --
 -- * Cada tarifa elige cómo cobra (`rates.pricing_mode`):
 --   - `extra_person` (por defecto, lo de siempre): noche + persona extra;
@@ -9,7 +9,7 @@
 -- * Niños por edad (`child_age_bands`, por hotel): cada tramo de edad es
 --   gratis, un monto fijo por noche o cuenta como adulto. Sin tramos cargados,
 --   los niños no cambian el precio (lo de siempre). Valores a confirmar por el
---   hotel (supuesto configurable, A-73): no se precarga nada.
+--   hotel (supuesto configurable, A-74): no se precarga nada.
 -- * Un solo cálculo: `room_stay_quote_people` (noche por noche, fin de semana,
 --   personas, niños y promo). `room_stay_quote` y `room_stay_price` quedan como
 --   atajos con el mismo resultado de siempre para las tarifas por persona extra.
@@ -570,7 +570,7 @@ grant execute on function public.set_child_age_bands(uuid, jsonb) to authenticat
 -- Cotizaciones para pantallas (lo que se muestra es lo que se cobra)
 -- ---------------------------------------------------------------------------
 -- Panel, «Nueva reserva»: precio de cada habitación elegida. Con una sola
--- habitación se cobra por personas; con varias, sin personas (A-74).
+-- habitación se cobra por personas; con varias, sin personas (A-75).
 create or replace function public.panel_booking_quote(
   p_hotel_id      uuid,
   p_room_ids      uuid[],
@@ -975,7 +975,7 @@ begin
   perform public.validate_booking_rules(p_hotel_id, p_check_in, p_check_out, v_room_ids);
 
   -- Personas (Paquete 23): con una sola habitación el precio suma personas y
-  -- menores, igual que la web; con varias, sin personas (A-74).
+  -- menores, igual que la web; con varias, sin personas (A-75).
   if coalesce(p_adults, 1) < 1 or coalesce(p_adults, 1) > 20 then
     raise exception 'Cantidad de adultos inválida' using errcode = 'check_violation';
   end if;

@@ -270,7 +270,7 @@ export async function setManualUsdQuote(formData: FormData) {
 
 /**
  * Menores por edad (Paquete 23): tramos del hotel con su cobro. Vacío = los
- * menores no cambian el precio. Valores a confirmar por el hotel (A-73).
+ * menores no cambian el precio. Valores a confirmar por el hotel (A-74).
  */
 export async function setChildAgeBands(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");
