@@ -954,17 +954,19 @@ export default async function ReceptionPage({
           className="transition-transform hover:-translate-y-0.5"
           title="Ver huéspedes en casa"
         >
+          {/* «Ocupación hoy» (Paquete 20, Fase C): la foto de hoy, con huéspedes
+              en casa; la ocupación de un período está en Reportes. */}
           <StatCard
-            label="Ocupación"
+            label="Ocupación hoy"
             value={`${occupancyPct}%`}
-            hint={`${occupiedRooms} de ${totalRooms} habitaciones hoy`}
+            hint={`${occupiedRooms} de ${totalRooms} habitaciones con huéspedes en casa`}
           />
         </Link>
       </div>
 
       {searchCode && (
         <section className="space-y-3">
-          <h2 className="text-base font-semibold text-stone-900">
+          <h2 className="font-brand text-lg font-semibold text-[#1C2624]">
             Resultado de la búsqueda ({found.length})
           </h2>
           {found.length === 0 ? (
@@ -987,21 +989,26 @@ export default async function ReceptionPage({
       )}
 
       <Tabs
+        tone="accent"
+        label="Listas de recepción"
         activeId={activeTab}
         tabs={[
           {
             id: "llegadas",
-            label: `Llegadas hoy (${arrivals.length})`,
+            label: "Llegadas hoy",
+            count: arrivals.length,
             href: `/dashboard/${hotelId}/reception?tab=llegadas${searchCode ? `&code=${encodeURIComponent(searchCode)}` : ""}`,
           },
           {
             id: "salidas",
-            label: `Salidas hoy (${departures.length})`,
+            label: "Salidas hoy",
+            count: departures.length,
             href: `/dashboard/${hotelId}/reception?tab=salidas${searchCode ? `&code=${encodeURIComponent(searchCode)}` : ""}`,
           },
           {
             id: "en-casa",
-            label: `En casa (${inHouse.length})`,
+            label: "En casa",
+            count: inHouse.length,
             href: `/dashboard/${hotelId}/reception?tab=en-casa${searchCode ? `&code=${encodeURIComponent(searchCode)}` : ""}`,
           },
         ]}

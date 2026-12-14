@@ -102,15 +102,22 @@ test.describe("recepción: llegadas", () => {
 
       // Pestañas: se muestra una lista por vez y la búsqueda queda visible.
       await page
-        .getByRole("navigation", { name: "Secciones" })
+        .getByRole("navigation", { name: "Listas de recepción" })
         .getByRole("link", { name: /Salidas hoy/ })
         .click();
       await expect(page).toHaveURL(/tab=salidas/, { timeout: 20000 });
       await page
-        .getByRole("navigation", { name: "Secciones" })
+        .getByRole("navigation", { name: "Listas de recepción" })
         .getByRole("link", { name: /Llegadas hoy/ })
         .click();
       await expect(page).toHaveURL(/tab=llegadas/, { timeout: 20000 });
+      // Paquete 20, Fase C: pestañas con contador y «Ocupación hoy» (no la del período).
+      await expect(
+        page
+          .getByRole("navigation", { name: "Listas de recepción" })
+          .getByRole("link", { name: /^Llegadas hoy \d+$/ }),
+      ).toHaveAttribute("aria-current", "page");
+      await expect(page.getByText("Ocupación hoy", { exact: true })).toBeVisible();
       await expect(card.getByText("0 de 3 llegaron")).toBeVisible({
         timeout: 20000,
       });
