@@ -5,6 +5,7 @@ import { hotelToday } from "@/lib/hotel-today";
 import { can } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { getRoomPrices, getWeekendConfig, type RoomPrice } from "@/lib/room-prices";
+import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
 import { SearchSelect } from "@/components/ui/search-select";
@@ -589,7 +590,7 @@ export async function CalendarView({
     <div className={full ? "space-y-2 p-3" : "space-y-8"}>
       {full ? (
         <header className="flex flex-wrap items-center gap-2 text-sm">
-          <h1 className="mr-1 text-base font-semibold text-stone-900">
+          <h1 className="mr-1 font-brand text-lg font-bold tracking-tight text-[#1C2624]">
             Calendario · {formatRangeLabel(startDate, addDays(startDate, rangeDays - 1))}
           </h1>
           <nav aria-label="Saltos rápidos" className="flex flex-wrap items-center gap-1">
@@ -1054,12 +1055,12 @@ export async function CalendarView({
                     <form action={deleteBlock}>
                       <input type="hidden" name="hotelId" value={hotelId} />
                       <input type="hidden" name="blockId" value={block.id} />
-                      <button
-                        type="submit"
-                        className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-medium text-red-700 transition-colors hover:bg-red-50"
-                      >
-                        Eliminar
-                      </button>
+                      <ConfirmSubmit
+                        look="button"
+                        label="Eliminar bloqueo"
+                        question={`¿Eliminar el bloqueo «${block.reason}» (${block.check_in} → ${block.check_out})? Las fechas vuelven a quedar libres.`}
+                        confirmLabel="Sí, eliminar"
+                      />
                     </form>
                   )}
                 </li>
@@ -1259,12 +1260,12 @@ export async function CalendarView({
                         <form action={deleteBlock}>
                           <input type="hidden" name="hotelId" value={hotelId} />
                           <input type="hidden" name="blockId" value={block.id} />
-                          <button
-                            type="submit"
-                            className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-medium text-red-700 transition-colors hover:bg-red-50"
-                          >
-                            Eliminar
-                          </button>
+                          <ConfirmSubmit
+                            look="button"
+                            label="Eliminar bloqueo"
+                            question={`¿Eliminar el bloqueo «${block.reason}» (${block.check_in} → ${block.check_out})? Las fechas vuelven a quedar libres.`}
+                            confirmLabel="Sí, eliminar"
+                          />
                         </form>
                       )}
                     </li>

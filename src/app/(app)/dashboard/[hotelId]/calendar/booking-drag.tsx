@@ -17,6 +17,7 @@ import { stayPrice, type WeekendConfig } from "@/lib/stay-price";
 
 import { checkInBooking, cancelBooking } from "../bookings/actions";
 import { Button } from "@/components/ui/button";
+import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { formatMoney, titleCaseName } from "@/lib/format";
 
 export type DragLine = {
@@ -520,17 +521,17 @@ export function BookingInteractionProvider({
                 </form>
               )}
               {canCancel && panelLine.status !== "checked_in" && (
-                <form
-                  action={cancelBooking}
-                  onSubmit={(e) => {
-                    if (!window.confirm("¿Cancelar esta reserva?")) e.preventDefault();
-                  }}
-                >
+                // Confirmación única (Paquete 20): pregunta en el mismo panel. Con el
+                // panel abierto el refresco automático espera (A-54).
+                <form action={cancelBooking} className="basis-full">
                   <input type="hidden" name="hotelId" value={hotelId} />
                   <input type="hidden" name="bookingId" value={panelLine.bookingId} />
-                  <Button type="submit" size="sm" variant="danger">
-                    Cancelar
-                  </Button>
+                  <ConfirmSubmit
+                    look="link"
+                    label="Cancelar reserva"
+                    question={`¿Cancelar la reserva ${panelLine.code}? Libera la habitación.`}
+                    confirmLabel="Sí, cancelar reserva"
+                  />
                 </form>
               )}
             </div>

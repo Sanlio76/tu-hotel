@@ -6848,3 +6848,22 @@ En `e2e/rates.spec.ts`, la prueba de fin de semana espera hasta 30 s el aviso «
 - Capturas en escritorio y celular, en la carpeta temporal de la sesión.
 
 **Estado:** no publicado.
+
+## 2026-12-14 — Paquete 20, Fase C: Calendario, confirmación única (8.179, E.144, D-215)
+
+**Pedido del responsable:** «Seguí con Calendario».
+
+**Qué cambió (solo interfaz):**
+- `calendar/booking-drag.tsx`: cancelar desde el panel de la reserva usa `ConfirmSubmit`, en lugar de `window.confirm`.
+- `calendar/calendar-view.tsx`:
+  - «Eliminar bloqueo», en la lista de bloqueos y en la vista por habitación, pide confirmación. Antes borraba en un clic;
+  - el título de la pantalla completa toma el estilo de marca.
+
+**Hecho comprobado:** el refresco automático ya espera mientras el panel de la reserva está abierto (`calBusyPanel`). Por eso la confirmación no se pierde, y la duda de la Fase B (A-54) no aplica.
+
+**Verificación:**
+- `npm run typecheck`, `npm run lint`: OK. `npm test`: unitarias 381 OK y de base 341 OK. `npm run build`: OK.
+- E2E: `calendar-confirm` (nuevo: «Cancelar» no cancela; «Sí» cancela y lo comprueba en la base; lo mismo con el bloqueo; limpia al terminar, verificado 0 restos), `calendar` y `calendar-full`: 5 OK.
+- Captura del panel con la pregunta, en la carpeta temporal de la sesión.
+
+**Estado:** sin migraciones. No publicado.
