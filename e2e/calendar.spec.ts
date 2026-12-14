@@ -156,8 +156,14 @@ test.describe("calendario", () => {
     }
   });
 
+  let cleanupRooms: (() => Promise<void>) | null = null;
+  test.afterEach(async () => {
+    if (cleanupRooms) await cleanupRooms();
+    cleanupRooms = null;
+  });
+
   test("clic y arrastre en celdas libres precargan la reserva nueva", async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(180_000);
     const admin = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.SUPABASE_SERVICE_ROLE_KEY!,
@@ -190,6 +196,10 @@ test.describe("calendario", () => {
       `T${String(i + 1).padStart(2, "0")}`,
     );
     await admin.from("rooms").delete().in("code", testCodes);
+    // Se borran al final AUNQUE la prueba falle (E.150): si quedaban, rompían otras pruebas.
+    cleanupRooms = async () => {
+      await admin.from("rooms").delete().eq("hotel_id", hotel!.id).in("code", testCodes);
+    };
     await admin.from("rooms").insert(
       testCodes.map((code, i) => ({
         hotel_id: hotel!.id,
@@ -222,27 +232,31 @@ test.describe("calendario", () => {
     ).toBeChecked();
 
     // Arrastre sobre celdas libres de la misma habitación: rango completo precargado.
+    // Reintenta en la MISMA página (E.150): si se arrastra antes de que termine de hidratarse, el
+    // arrastre no se registra; el reintento llega cuando ya está lista.
     await page.goto(`/dashboard/${hotel!.id}/calendar?start=${start}&days=14`);
-    const cellA = page.locator(
-      `a[href*="/bookings/new"][href*="roomId=${room!.id}"][href*="checkIn=${dayA}"]`,
-    ).first();
-    const cellB = page.locator(
-      `a[href*="/bookings/new"][href*="roomId=${room!.id}"][href*="checkIn=${dayB}"]`,
-    ).first();
-    await expect(cellA).toBeVisible();
-    await expect(cellB).toBeVisible();
-    const boxA = await cellA.boundingBox();
-    const boxB = await cellB.boundingBox();
-    expect(boxA && boxB).toBeTruthy();
-    await page.mouse.move(boxA!.x + boxA!.width / 2, boxA!.y + boxA!.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(boxB!.x + boxB!.width / 2, boxB!.y + boxB!.height / 2, {
-      steps: 12,
-    });
-    await page.mouse.up();
-    await expect(page.getByRole("heading", { name: "Nueva reserva" })).toBeVisible({
-      timeout: 20000,
-    });
+    await expect(async () => {
+      const cellA = page.locator(
+        `a[href*="/bookings/new"][href*="roomId=${room!.id}"][href*="checkIn=${dayA}"]`,
+      ).first();
+      const cellB = page.locator(
+        `a[href*="/bookings/new"][href*="roomId=${room!.id}"][href*="checkIn=${dayB}"]`,
+      ).first();
+      await expect(cellA).toBeVisible();
+      await expect(cellB).toBeVisible();
+      const boxA = await cellA.boundingBox();
+      const boxB = await cellB.boundingBox();
+      expect(boxA && boxB).toBeTruthy();
+      await page.mouse.move(boxA!.x + boxA!.width / 2, boxA!.y + boxA!.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(boxB!.x + boxB!.width / 2, boxB!.y + boxB!.height / 2, {
+        steps: 12,
+      });
+      await page.mouse.up();
+      await expect(page.getByRole("heading", { name: "Nueva reserva" })).toBeVisible({
+        timeout: 10_000,
+      });
+    }).toPass({ timeout: 60_000 });
     await expect(page.locator('input[name="checkIn"]')).toHaveValue(dayA);
     await expect(page.locator('input[name="checkOut"]')).toHaveValue(plusDays(today, 95));
 
@@ -265,7 +279,5 @@ test.describe("calendario", () => {
     await page.getByLabel("Buscar habitación").fill("47");
     await expect(page.locator("li", { hasText: "T47" })).toBeVisible();
     await expect(page.locator("li", { hasText: "Habitación 101" })).toBeHidden();
-
-    await admin.from("rooms").delete().in("code", testCodes);
   });
 });

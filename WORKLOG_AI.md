@@ -7319,3 +7319,19 @@ Sin cambios de lógica ni de base. Plan E.148 y BACKLOG corregidos.
 3. Publicar.
 
 **Pendiente:** la renovación automática (Fase 4) y usar la conexión en el webhook (D-112: el pago se sigue validando contra la API).
+
+## 2026-12-14 — E.150: calendario en la suite completa (8.203)
+
+**Contexto:** la suite completa antes de publicar el panel «Conectar» (master `565464c`) dio 77 OK y 3 fallidas: calendar, rooms-rate y team.
+
+**Causa (hecho comprobado):**
+- `calendar.spec` arrastraba sobre el calendario antes de que la página terminara de hidratarse, y el arrastre no se registraba. Con una espera de 4 s, el mismo arrastre abre la reserva nueva con las fechas correctas.
+- Esa prueba crea 80 habitaciones (T01–T80) en la demo y las borraba solo al final: al fallar, quedaron. Con ellas falló `rooms-rate`, que elige la habitación por orden.
+- `team` fue una falla aislada: sola pasa.
+
+**Cambios:**
+- el arrastre se reintenta en la misma página hasta 60 s;
+- las habitaciones se borran en `afterEach`, aunque la prueba falle;
+- se borraron las 80 que habían quedado (0 reservas). La demo vuelve a tener 7.
+
+**Verificación:** calendar, rooms-rate y team: 6 de 6 OK, dos veces seguidas; lint OK. No cambia código de la aplicación.
