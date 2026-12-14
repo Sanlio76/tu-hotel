@@ -6867,3 +6867,23 @@ En `e2e/rates.spec.ts`, la prueba de fin de semana espera hasta 30 s el aviso «
 - Captura del panel con la pregunta, en la carpeta temporal de la sesión.
 
 **Estado:** sin migraciones. No publicado.
+
+## 2026-12-14 — Paquete 20, Fase C: Recepción, ajustes menores; Fase C completa (8.180, E.145, D-216)
+
+**Pedido del responsable:** «Seguí con Recepción».
+
+**Qué cambió (solo interfaz):**
+- `reception/page.tsx`:
+  - «Ocupación» pasa a «Ocupación hoy», con la explicación «con huéspedes en casa». Así no se confunde con la ocupación del período de Reportes;
+  - pestañas con el estilo del panel y contador;
+  - el título de la búsqueda toma el estilo de marca.
+- «Anular» un cargo queda como estaba: pide motivo y es un movimiento compensatorio auditado.
+
+**Verificación:**
+- `npm run typecheck`, `npm run lint`: OK. `npm test`: unitarias 381 OK y de base 341 OK. `npm run build`: OK.
+- E2E: `reception` (actualizado: pestañas y «Ocupación hoy»), `checkin-pass`, `noshow-damages`: OK.
+- Capturas en escritorio y celular, en la carpeta temporal de la sesión.
+
+**Fase C completa:** Equipo (#80), Reservas (#81), Configuración (#82), Reportes (#83), Calendario (#84) y Recepción.
+
+**Estado:** sin migraciones. No publicado. Antes de publicar corresponde la suite E2E completa sobre `master`. Queda pendiente E.143 (doble conteo en `owner_metrics`, pide migración).
