@@ -18,6 +18,9 @@
 >
 > **Paso 3 hecho (D-206, 8.164):** A3 (flechas y botón «Vínculos») y A4 (crear vínculos arrastrando
 > el punto azul, con deshacer), con su E2E. Faltan A5, la interfaz de A6 y el resto de A8.
+>
+> **Paso 4 hecho (D-207, 8.165):** A5 (conteo «N →», renombrar con doble clic) y A6 en la interfaz
+> («Revisar vínculos», borrar con vínculos entrantes, aviso al publicar), con su E2E. Falta la revisión final de A8.
 
 Repo: `tu-hotel`. Seguir AGENTS.md (DECISIONS/BACKLOG/WORKLOG al cerrar). Sin cambios de permisos ni de base salvo lo indicado. La identidad visual (logo/paleta) va en el Paquete 18, cuando el responsable elija la dirección.
 

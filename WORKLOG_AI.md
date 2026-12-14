@@ -6611,3 +6611,37 @@ Rama `paso5-pase-paga-en-hotel`.
 - paso 5: el resto de las E2E (A8).
 
 Sin migraciones. No publicado.
+
+## 2026-12-14 — Paquete 17, paso 4: panel Páginas y revisión de vínculos (8.165, E.102, D-207)
+
+**Pedido del responsable:** «Sí, seguí» (paso 4 del Paquete 17).
+
+**Ya existía de A5 (sin cambios):** reordenar arrastrando, renombrar en el lugar sin cambiar el slug, `+ Página` a la derecha de la última y el editor del menú.
+
+**Cambios:**
+- `pages-panel.tsx`:
+  - conteo «N →» por página y renombrar con doble clic;
+  - bloque «Revisar vínculos», con avisos y acción;
+  - confirmación al borrar con el número de vínculos entrantes y la opción de pasarlos a la página de inicio.
+- `editor.tsx`:
+  - `removePage(índice, pasarAInicio)` usa `retargetPageLinks` en el mismo paso de deshacer;
+  - `goToObject` (va al botón);
+  - avisos armados con `brokenLinks` / `unreachablePages`;
+  - aviso no bloqueante al publicar con botones sin destino, en los dos botones «Publicar».
+
+**Pruebas:** E2E nueva en `e2e/editor.spec.ts`:
+- avisos y conteo; «Ir al botón»;
+- renombrar con doble clic sin romper el vínculo;
+- borrar pasando el vínculo a Inicio y deshacer;
+- aviso al publicar: «Revisar vínculos» y «Publicar igual»;
+- el sitio demo se restaura al terminar.
+
+Sin unitarias nuevas: la lógica usa funciones de `website-links.ts` ya probadas.
+
+**Verificación:**
+- typecheck, lint, 374 unitarias + 341 de base y cobertura: OK. Build OK.
+- `e2e/editor.spec.ts` completo: 14 OK.
+
+**Pendiente del Paquete 17:** paso 5, revisión final de las E2E (A8); casi todo lo de A8 ya quedó cubierto en los pasos 3 y 4.
+
+Sin migraciones. No publicado.

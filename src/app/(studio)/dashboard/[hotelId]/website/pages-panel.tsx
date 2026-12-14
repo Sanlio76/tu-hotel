@@ -9,9 +9,14 @@ import type {
 
 /**
  * Panel izquierdo del editor: páginas del sitio y menú de navegación.
- * Lista, inicio marcado, crear, duplicar, renombrar, reordenar arrastrando y
- * eliminar con confirmación en dos pasos. No guarda: todo pasa por `onChange`.
+ * Lista, inicio marcado, crear, duplicar, renombrar (doble clic o ✎; el slug
+ * no cambia, para no romper vínculos), reordenar arrastrando y eliminar con
+ * confirmación en dos pasos. Muestra cuántos vínculos salen de cada página y el
+ * bloque «Revisar vínculos» (Paquete 17, A5–A6). No guarda: todo pasa por los `on…`.
  */
+
+/** Aviso del bloque «Revisar vínculos», ya armado por el editor. */
+export type LinkIssue = { key: string; text: string; action: string; onAction: () => void };
 export function PagesPanel({
   pages,
   activeIndex,
@@ -23,6 +28,9 @@ export function PagesPanel({
   onReorder,
   onRemove,
   onChangeNav,
+  outgoing,
+  incomingCount,
+  issues,
 }: {
   pages: WebsitePage[];
   activeIndex: number;
@@ -32,8 +40,14 @@ export function PagesPanel({
   onDuplicate: (index: number) => void;
   onRename: (index: number, title: string) => void;
   onReorder: (from: number, to: number) => void;
-  onRemove: (index: number) => void;
+  /** Borrar la página; con `retargetToHome`, sus vínculos entrantes pasan a la de inicio. */
+  onRemove: (index: number, retargetToHome?: boolean) => void;
   onChangeNav: (nav: WebsiteNavItem[]) => void;
+  /** Vínculos que salen de cada página («3 →»). */
+  outgoing: Map<string, number>;
+  /** Botones de otras páginas que llevan a una página. */
+  incomingCount: (slug: string) => number;
+  issues: LinkIssue[];
 }) {
   const [editingSlug, setEditingSlug] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState("");
@@ -125,6 +139,7 @@ export function PagesPanel({
                 {editingSlug === page.slug ? (
                   <input
                     autoFocus
+                    aria-label={`Nombre de la página ${page.title}`}
                     value={draftTitle}
                     onChange={(e) => setDraftTitle(e.target.value)}
                     onBlur={() => {
@@ -141,14 +156,27 @@ export function PagesPanel({
                   <button
                     type="button"
                     onClick={() => onSwitch(index)}
+                    onDoubleClick={() => {
+                      setEditingSlug(page.slug);
+                      setDraftTitle(page.title);
+                    }}
                     aria-current={active ? "page" : undefined}
                     className="min-w-0 flex-1 truncate text-left text-xs font-medium"
-                    title={`${page.slug}${index === 0 ? " · página de inicio" : ""}`}
+                    title={`${page.slug}${index === 0 ? " · página de inicio" : ""} · doble clic para renombrar`}
                   >
                     {page.title}
                   </button>
                 )}
 
+                {(outgoing.get(page.slug) ?? 0) > 0 && (
+                  <span
+                    data-testid="outgoing-count"
+                    title={`${outgoing.get(page.slug)} vínculo${outgoing.get(page.slug) === 1 ? "" : "s"} a otras páginas`}
+                    className={`shrink-0 text-[10px] tabular-nums ${active ? "text-white/80" : "text-stone-400"}`}
+                  >
+                    {outgoing.get(page.slug)} →
+                  </span>
+                )}
                 {index === 0 && (
                   <span
                     title="Página de inicio"
@@ -194,32 +222,89 @@ export function PagesPanel({
                 </button>
               </div>
 
-              {confirming && (
-                <div className="mt-1 flex items-center gap-1 rounded bg-red-50 px-1.5 py-1 text-[10px] text-red-800">
-                  <span className="flex-1">¿Eliminar «{page.title}»?</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onRemove(index);
-                      setPendingDelete(null);
-                    }}
-                    className="rounded bg-red-600 px-1.5 py-0.5 font-semibold text-white hover:bg-red-500"
+              {confirming && (() => {
+                const incoming = incomingCount(page.slug);
+                const home = pages.find((_, i) => i !== index);
+                return (
+                  <div
+                    role="group"
+                    aria-label={`Confirmar eliminar ${page.title}`}
+                    className="mt-1 rounded bg-red-50 px-1.5 py-1 text-[10px] text-red-800"
                   >
-                    Sí
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPendingDelete(null)}
-                    className="rounded border border-red-200 px-1.5 py-0.5 hover:bg-red-100"
-                  >
-                    No
-                  </button>
-                </div>
-              )}
+                    <p>
+                      ¿Eliminar «{page.title}»?
+                      {incoming > 0 &&
+                        ` ${incoming === 1 ? "1 botón de otra página lleva" : `${incoming} botones de otras páginas llevan`} a ella y ${incoming === 1 ? "quedaría" : "quedarían"} sin destino.`}
+                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-1">
+                      {incoming > 0 && home && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onRemove(index, true);
+                            setPendingDelete(null);
+                          }}
+                          className="rounded bg-red-600 px-1.5 py-0.5 font-semibold text-white hover:bg-red-500"
+                        >
+                          Sí, y pasarlos a «{home.title}»
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onRemove(index);
+                          setPendingDelete(null);
+                        }}
+                        className={
+                          incoming > 0
+                            ? "rounded border border-red-300 px-1.5 py-0.5 hover:bg-red-100"
+                            : "rounded bg-red-600 px-1.5 py-0.5 font-semibold text-white hover:bg-red-500"
+                        }
+                      >
+                        {incoming > 0 ? "Sí, dejarlos sin destino" : "Sí"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPendingDelete(null)}
+                        className="rounded border border-red-200 px-1.5 py-0.5 hover:bg-red-100"
+                      >
+                        No
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           );
         })}
       </div>
+
+      <section aria-label="Revisar vínculos" className="border-t border-stone-200 px-3 py-2">
+        <p className="text-[11px] font-semibold uppercase text-stone-400">Revisar vínculos</p>
+        {issues.length === 0 ? (
+          <p className="mt-0.5 text-[10px] leading-snug text-stone-400">
+            Todo en orden: cada botón lleva a una página que existe.
+          </p>
+        ) : (
+          <ul className="mt-1 space-y-1">
+            {issues.map((issue) => (
+              <li
+                key={issue.key}
+                className="rounded border border-amber-200 bg-amber-50 px-1.5 py-1 text-[10px] leading-snug text-amber-900"
+              >
+                <p>{issue.text}</p>
+                <button
+                  type="button"
+                  onClick={issue.onAction}
+                  className="mt-0.5 font-semibold text-amber-900 underline hover:text-amber-700"
+                >
+                  {issue.action}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <div className="border-t border-stone-200 px-3 py-2">
         <p className="text-[11px] font-semibold uppercase text-stone-400">
