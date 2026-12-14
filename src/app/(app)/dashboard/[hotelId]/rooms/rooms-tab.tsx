@@ -10,7 +10,9 @@ import { primaryActionClass } from "@/components/ui/page-template";
 import { SearchSelect } from "@/components/ui/search-select";
 import { PanelGroup, SidePanel } from "@/components/ui/side-panel";
 
-import { createRoom, setRoomStatus, updateRoom } from "./actions";
+import { MAX_ROOMS_PER_RANGE } from "@/lib/room-range";
+
+import { createRoom, createRoomRange, setRoomStatus, updateRoom } from "./actions";
 import { loadLodgingBase, rateLabel } from "./lodging-data";
 import { lodgingHref, type LodgingParams } from "./lodging-url";
 import { RoomPriceMode, type RoomPriceModeValue } from "./room-price-mode";
@@ -221,6 +223,55 @@ export async function RoomsTab({ hotel, query }: { hotel: HotelAccess; query: Lo
           </div>
         }
       />
+
+      {canCreate && (
+        <p className="mt-3 text-sm text-stone-600">
+          ¿Muchas habitaciones iguales?{" "}
+          <a href={hrefWith({ varias: "1" })} className="font-medium text-[#1C2624] underline underline-offset-2">
+            Cargar varias a la vez
+          </a>
+        </p>
+      )}
+
+      {query.varias && canCreate && (
+        <SidePanel title="Cargar varias habitaciones" closeHref={hrefWith({})}>
+          <form id="room-range" action={createRoomRange} className="space-y-6">
+            <input type="hidden" name="hotelId" value={hotelId} />
+            <PanelGroup title="Números">
+              <p className="text-sm text-stone-600">
+                Se crea una habitación por cada número, del primero al último (hasta {MAX_ROOMS_PER_RANGE} por vez).
+                Si alguna ya existe, no se crea ninguna y te decimos cuál.
+              </p>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Desde" required>
+                  <input name="from" required inputMode="numeric" pattern="[0-9]+" placeholder="Ej. 101" className={inputClass} />
+                </Field>
+                <Field label="Hasta" required>
+                  <input name="to" required inputMode="numeric" pattern="[0-9]+" placeholder="Ej. 110" className={inputClass} />
+                </Field>
+              </div>
+            </PanelGroup>
+            <PanelGroup title="Datos comunes">
+              <Field label="Piso (opcional)">
+                <input name="floor" className={inputClass} />
+              </Field>
+              <Field label="Tipo de habitación" help="Todas cobran el precio de su tipo; después podés cambiar cada una.">
+                <SearchSelect
+                  name="categoryId"
+                  allowEmpty
+                  emptyLabel="Sin tipo"
+                  placeholder="Sin tipo"
+                  aria-label="Tipo de las habitaciones nuevas"
+                  options={categoryOptions}
+                />
+              </Field>
+            </PanelGroup>
+            <button type="submit" className={`${primaryActionClass} w-full`}>
+              Crear habitaciones
+            </button>
+          </form>
+        </SidePanel>
+      )}
 
       {query.nuevo && canCreate && (
         <SidePanel title="Nueva habitación" closeHref={hrefWith({})}>
