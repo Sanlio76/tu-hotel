@@ -117,6 +117,7 @@ test.describe("tarifas (D-199, E.129; pestaña Tarifas del Paquete 20)", () => {
   test("fin de semana: el hotel elige las noches y la regla de estadía mixta (E.130)", async ({
     page,
   }) => {
+    test.setTimeout(60_000);
     const { data: hotel } = await admin
       .from("hotels")
       .select("id, weekend_nights, mixed_stay_rule")
@@ -135,7 +136,9 @@ test.describe("tarifas (D-199, E.129; pestaña Tarifas del Paquete 20)", () => {
     await section.getByRole("checkbox", { name: "Domingo" }).check();
     await section.getByRole("radio", { name: "Toda la estadía a precio de semana" }).check();
     await section.getByRole("button", { name: "Guardar fin de semana" }).click();
-    await expect(page.getByText("Fin de semana guardado")).toBeVisible();
+    // Guardar redirige dos veces (/rates → /rooms?tab=tarifas) y la pestaña puede consultar el dólar:
+    // con la suite completa en marcha la respuesta llegó a tardar más de 10 s.
+    await expect(page.getByText("Fin de semana guardado")).toBeVisible({ timeout: 30_000 });
     await expect(section).toContainText("vie a dom");
     await expect(section).toContainText("toda la estadía a precio de semana");
 

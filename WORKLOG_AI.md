@@ -6737,3 +6737,11 @@ El responsable confirmó que el error de prueba enviado desde `/admin` (evento `
 **Verificación posterior:** `tuhotel.app`, `/login`, y la web y `/reservar` del hotel demo responden 200. `/dashboard/{hotel}/rates` sin sesión lleva al login.
 
 **Pendiente:** darle más margen a esa espera de la prueba (la acción redirige dos veces: `/rates` → `/rooms?tab=tarifas`).
+
+## 2026-12-14 — Prueba de fin de semana con más margen (8.173)
+
+**Pedido del responsable:** «Sí, ajustala».
+
+En `e2e/rates.spec.ts`, la prueba de fin de semana espera hasta 30 s el aviso «Fin de semana guardado» (antes 10 s), con 60 s de límite total. Guardar redirige dos veces y la pestaña Tarifas puede consultar el dólar; en la suite completa de 8.172 la respuesta tardó más de 10 s. Solo cambia la prueba; la aplicación no cambia y no hace falta publicar.
+
+**Verificación:** typecheck y lint OK; `rates.spec.ts` corrido dos veces: 4 de 4 OK.
