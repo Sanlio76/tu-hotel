@@ -7590,3 +7590,35 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
   - `/login` responde 200, `/dashboard` 307 y `/h/demo-giraldilla` 200;
   - los archivos `tuhotel-carga-entrada.webp` y `tuhotel-carga-quieto.png` responden 200;
   - el HTML trae las dos precargas, con prioridad baja (la del logo quieto, solo con reducir movimiento).
+
+## 2026-12-14 — E.154: fotos de las habitaciones en la web del hotel (8.218)
+
+**Pedido del responsable:** «si», a la propuesta de mostrar la foto de cada habitación en la web. **Rama:** `foto-habitacion-web`.
+
+**Hecho comprobado antes de empezar:**
+- La web solo muestra fotos en «Reservar», con la foto del tipo.
+- El anónimo ya puede leer `rooms.photo_url` de las habitaciones activas de hoteles publicados, así que no hace falta migración.
+- Hoy ningún hotel tiene fotos de habitación cargadas.
+
+**Cambios:**
+- **`src/lib/room-category.ts`:** `groupRoomPhotos` y `MAX_ROOM_PHOTOS` (4). Agrupa por tipo y descarta las fotos inválidas, las repetidas, las de habitaciones sin tipo y las iguales a la del tipo.
+- **`src/lib/website.ts`:** `getPublicCategories` suma `room_photos`, con una consulta a `rooms` con el cliente anónimo.
+- **`reservar/room-gallery.tsx`:**
+  - galería con la foto del tipo y las de sus habitaciones;
+  - en el celular se desliza de costado y en la computadora tiene flechas;
+  - indicador 1/3 y textos alternativos por foto.
+- **`reservar/page.tsx`:** sin fotos de habitaciones, la tarjeta queda como antes.
+- **`translations.ts`:** «Fotos de habitaciones de este tipo: la tuya puede ser otra.» y «Foto», en español y en inglés.
+- **`tests/unit/room-category.test.ts`:** 3 casos nuevos.
+
+**Verificación:**
+- `typecheck` y `lint` sin errores. `npm test`: 411 + 356, todas bien. `build` OK.
+- **Prueba con fotos de prueba** (script temporal, ya borrado):
+  - se pusieron fotos ficticias (picsum) en las habitaciones 101 y 102 del demo;
+  - «Reservar» mostró 3 fotos en la Doble, en 1280 y en 390 px, sin scroll horizontal;
+  - la flecha (computadora) y el deslizamiento (celular) pasaron a la foto 2;
+  - las dos habitaciones se volvieron a dejar sin foto (comprobado).
+- **E2E puntuales:** `public`, `room-price-web` y `room-photo`, 10 OK.
+- **Capturas** en `docs/paquetes/E154-capturas/` (sin versionar).
+
+**Pendiente:** no publicado. Es una publicación chica según D-224.

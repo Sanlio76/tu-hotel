@@ -19,6 +19,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 import { initiateWebPayment } from "../actions";
 import { ReservationForm } from "./reservation-form";
+import { RoomGallery } from "./room-gallery";
 
 function todayISO(timezone?: string): string {
   return hotelToday(timezone);
@@ -241,12 +242,21 @@ export default async function ReservarPage({
                   key={cat.id}
                   className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm"
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={categoryPhotoUrl(cat)}
-                    alt={cat.name}
-                    className="h-40 w-full object-cover"
-                  />
+                  {cat.room_photos.length === 0 ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={categoryPhotoUrl(cat)}
+                      alt={cat.name}
+                      className="h-40 w-full object-cover"
+                    />
+                  ) : (
+                    <RoomGallery
+                      name={cat.name}
+                      photos={[categoryPhotoUrl(cat), ...cat.room_photos]}
+                      photoLabel={t.fotoDe}
+                      caption={t.fotosDelTipo}
+                    />
+                  )}
                   <div className="p-4">
                     <div className="flex items-start justify-between gap-2">
                       <h3 className="font-semibold">{cat.name}</h3>
