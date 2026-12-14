@@ -23,13 +23,20 @@ function parseDays(values: string[]): number[] | null {
   return days.length > 0 ? days : null;
 }
 
-function fail(hotelId: string, message: string): never {
-  redirect(`/dashboard/${hotelId}/settings?error=${encodeURIComponent(message)}`);
+/** Pestaña de Configuración a la que vuelve cada acción (Paquete 20, Fase C). */
+type SettingsTab = "general" | "reservas" | "cobros" | "contacto" | "web" | "checkin";
+
+function settingsUrl(hotelId: string, tab: SettingsTab, key: "ok" | "error", message: string): string {
+  return `/dashboard/${hotelId}/settings?tab=${tab}&${key}=${encodeURIComponent(message)}`;
 }
 
-function ok(hotelId: string, message: string): never {
+function fail(hotelId: string, tab: SettingsTab, message: string): never {
+  redirect(settingsUrl(hotelId, tab, "error", message));
+}
+
+function ok(hotelId: string, tab: SettingsTab, message: string): never {
   revalidatePath(`/dashboard/${hotelId}/settings`);
-  redirect(`/dashboard/${hotelId}/settings?ok=${encodeURIComponent(message)}`);
+  redirect(settingsUrl(hotelId, tab, "ok", message));
 }
 
 export async function saveHotelRules(formData: FormData) {
@@ -42,7 +49,7 @@ export async function saveHotelRules(formData: FormData) {
   const checkoutDays = parseDays(formData.getAll("checkoutDays").map(String));
 
   if (minStay !== null && maxStay !== null && minStay > maxStay) {
-    fail(hotelId, "La estadía mínima no puede superar a la máxima.");
+    fail(hotelId, "reservas", "La estadía mínima no puede superar a la máxima.");
   }
 
   const supabase = await createClient();
@@ -54,8 +61,8 @@ export async function saveHotelRules(formData: FormData) {
     p_checkout_days: checkoutDays,
   });
 
-  if (error) fail(hotelId, error.message);
-  ok(hotelId, "Reglas del hotel guardadas");
+  if (error) fail(hotelId, "reservas", error.message);
+  ok(hotelId, "reservas", "Reglas del hotel guardadas");
 }
 
 export async function saveHotelBilling(formData: FormData) {
@@ -69,7 +76,7 @@ export async function saveHotelBilling(formData: FormData) {
   } else {
     const amount = Number(raw);
     if (!Number.isFinite(amount) || amount < 0) {
-      fail(hotelId, "El precio del Plan del servicio debe ser un número mayor o igual a 0.");
+      fail(hotelId, "general", "El precio del Plan del servicio debe ser un número mayor o igual a 0.");
     }
     feeCents = Math.round(amount * 100);
   }
@@ -80,8 +87,8 @@ export async function saveHotelBilling(formData: FormData) {
     p_monthly_fee_cents: feeCents,
   });
 
-  if (error) fail(hotelId, error.message);
-  ok(hotelId, "Plan del servicio guardado");
+  if (error) fail(hotelId, "general", error.message);
+  ok(hotelId, "general", "Plan del servicio guardado");
 }
 
 export async function saveCategoryRules(formData: FormData) {
@@ -94,9 +101,9 @@ export async function saveCategoryRules(formData: FormData) {
   const checkinDays = parseDays(formData.getAll("checkinDays").map(String));
   const checkoutDays = parseDays(formData.getAll("checkoutDays").map(String));
 
-  if (!categoryId) fail(hotelId, "Tipo de habitación inválido.");
+  if (!categoryId) fail(hotelId, "reservas", "Tipo de habitación inválido.");
   if (minStay !== null && maxStay !== null && minStay > maxStay) {
-    fail(hotelId, "La estadía mínima no puede superar a la máxima.");
+    fail(hotelId, "reservas", "La estadía mínima no puede superar a la máxima.");
   }
 
   const supabase = await createClient();
@@ -109,8 +116,8 @@ export async function saveCategoryRules(formData: FormData) {
     p_checkout_days: checkoutDays,
   });
 
-  if (error) fail(hotelId, error.message);
-  ok(hotelId, "Reglas del tipo de habitación guardadas");
+  if (error) fail(hotelId, "reservas", error.message);
+  ok(hotelId, "reservas", "Reglas del tipo de habitación guardadas");
 }
 
 const SUBDOMAIN_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
@@ -127,7 +134,7 @@ export async function requestSubdomain(formData: FormData) {
     .replace(/^-+|-+$/g, "");
 
   if (!SUBDOMAIN_RE.test(label)) {
-    fail(hotelId, "El subdominio solo puede tener letras, números y guiones (sin espacios).");
+    fail(hotelId, "web", "El subdominio solo puede tener letras, números y guiones (sin espacios).");
   }
 
   const domain = `${label}.${siteRootDomain()}`;
@@ -142,12 +149,12 @@ export async function requestSubdomain(formData: FormData) {
 
   if (error) {
     if (/duplicate|unique|already/i.test(error.message)) {
-      fail(hotelId, "Ese subdominio ya está en uso.");
+      fail(hotelId, "web", "Ese subdominio ya está en uso.");
     }
-    fail(hotelId, error.message);
+    fail(hotelId, "web", error.message);
   }
 
-  ok(hotelId, `Subdominio ${domain} creado`);
+  ok(hotelId, "web", `Subdominio ${domain} creado`);
 }
 
 /** Quita un dominio del hotel (baja física de la fila de dominio). */
@@ -163,8 +170,8 @@ export async function removeDomain(formData: FormData) {
     .eq("id", domainId)
     .eq("hotel_id", hotelId);
 
-  if (error) fail(hotelId, error.message);
-  ok(hotelId, "Dominio quitado");
+  if (error) fail(hotelId, "web", error.message);
+  ok(hotelId, "web", "Dominio quitado");
 }
 
 /** Guarda el contacto del hotel (email, teléfono, WhatsApp). */
@@ -184,8 +191,8 @@ export async function saveHotelContact(formData: FormData) {
     p_whatsapp: whatsapp,
   });
 
-  if (error) fail(hotelId, error.message);
-  ok(hotelId, "Contacto guardado");
+  if (error) fail(hotelId, "contacto", error.message);
+  ok(hotelId, "contacto", "Contacto guardado");
 }
 
 /** Guarda si el check-in pide documento y con qué etiqueta. */
@@ -203,8 +210,8 @@ export async function saveHotelCheckinConfig(formData: FormData) {
     p_document_label: label,
   });
 
-  if (error) fail(hotelId, error.message);
-  ok(hotelId, "Configuración de check-in guardada");
+  if (error) fail(hotelId, "checkin", error.message);
+  ok(hotelId, "checkin", "Configuración de check-in guardada");
 }
 
 /** Guarda si cargar consumos a la habitación requiere confirmación de un adulto. */
@@ -222,15 +229,15 @@ export async function saveHotelPosConfig(formData: FormData) {
     p_charge_requires_pin: chargeRequiresPin,
   });
 
-  if (error) fail(hotelId, error.message);
+  if (error) fail(hotelId, "cobros", error.message);
 
   const addModeRaw = String(formData.get("posAddMode") ?? "tap").trim();
   const { error: addModeError } = await supabase.rpc("set_hotel_pos_add_mode", {
     p_hotel_id: hotelId,
     p_add_mode: addModeRaw === "bulk" ? "bulk" : "tap",
   });
-  if (addModeError) fail(hotelId, addModeError.message);
-  ok(hotelId, "Configuración de Comercio guardada");
+  if (addModeError) fail(hotelId, "cobros", addModeError.message);
+  ok(hotelId, "cobros", "Configuración de Comercio guardada");
 }
 
 /** Guarda wifi, indicaciones de llegada y enlace de reseña del portal del huésped. */
@@ -248,8 +255,8 @@ export async function saveHotelGuestPortalConfig(formData: FormData) {
     p_review_url: String(formData.get("reviewUrl") ?? "").trim() || null,
   });
 
-  if (error) fail(hotelId, error.message);
-  ok(hotelId, "Portal del huésped guardado");
+  if (error) fail(hotelId, "checkin", error.message);
+  ok(hotelId, "checkin", "Portal del huésped guardado");
 }
 
 /** Guarda la seña online: porcentaje (o total) y mínimo en pesos. */
@@ -265,7 +272,7 @@ export async function saveHotelDepositConfig(formData: FormData) {
       ? Math.trunc(percentRaw)
       : null;
   if (mode === "percent" && (percent === null || percent < 1 || percent > 99)) {
-    fail(hotelId, "El porcentaje de seña debe estar entre 1 y 99.");
+    fail(hotelId, "cobros", "El porcentaje de seña debe estar entre 1 y 99.");
   }
   const minCents =
     Number.isFinite(minPesos) && minPesos > 0 ? Math.round(minPesos * 100) : null;
@@ -277,8 +284,8 @@ export async function saveHotelDepositConfig(formData: FormData) {
     p_min_cents: minCents,
   });
 
-  if (error) fail(hotelId, error.message);
-  ok(hotelId, "Seña al reservar guardada");
+  if (error) fail(hotelId, "cobros", error.message);
+  ok(hotelId, "cobros", "Seña al reservar guardada");
 }
 
 /** Opción del hotel «paga en el hotel»: habilita el pase de las confirmadas sin seña (D-186). */
@@ -290,8 +297,8 @@ export async function saveHotelPayAtHotel(formData: FormData) {
     p_hotel_id: hotelId,
     p_allowed: formData.get("payAtHotel") === "on",
   });
-  if (error) fail(hotelId, error.message);
-  ok(hotelId, "Opción «paga en el hotel» guardada");
+  if (error) fail(hotelId, "cobros", error.message);
+  ok(hotelId, "cobros", "Opción «paga en el hotel» guardada");
 }
 
 /** Umbral desde el que anular un cargo exige encargado (D-189, 0111). Vacío = sin regla de monto. */
@@ -301,15 +308,15 @@ export async function saveChargeVoidThreshold(formData: FormData) {
   const raw = String(formData.get("thresholdPesos") ?? "").trim();
   const pesos = raw === "" ? null : Number(raw);
   if (pesos !== null && (!Number.isFinite(pesos) || pesos <= 0)) {
-    fail(hotelId, "El monto tiene que ser mayor a cero, o dejalo vacío para no usar umbral.");
+    fail(hotelId, "cobros", "El monto tiene que ser mayor a cero, o dejalo vacío para no usar umbral.");
   }
   const supabase = await createClient();
   const { error } = await supabase.rpc("set_hotel_charge_void_threshold", {
     p_hotel_id: hotelId,
     p_cents: pesos === null ? null : Math.round(pesos * 100),
   });
-  if (error) fail(hotelId, error.message);
-  ok(hotelId, "Umbral de anulación de cargos guardado");
+  if (error) fail(hotelId, "cobros", error.message);
+  ok(hotelId, "cobros", "Umbral de anulación de cargos guardado");
 }
 
 /** Reglas de Recepción (D-190): check-out deja «Por limpiar» y días para cargos posteriores. */
@@ -318,7 +325,7 @@ export async function saveReceptionRules(formData: FormData) {
   await requirePermission(hotelId, "settings", "manage");
   const days = Number(String(formData.get("postCheckoutDays") ?? "7"));
   if (!Number.isInteger(days) || days < 0 || days > 60) {
-    fail(hotelId, "Los días para cargos posteriores van de 0 a 60.");
+    fail(hotelId, "cobros", "Los días para cargos posteriores van de 0 a 60.");
   }
   const supabase = await createClient();
   const { error } = await supabase.rpc("set_hotel_reception_rules", {
@@ -326,8 +333,8 @@ export async function saveReceptionRules(formData: FormData) {
     p_checkout_marks_dirty: formData.get("checkoutMarksDirty") === "on",
     p_post_checkout_days: days,
   });
-  if (error) fail(hotelId, error.message);
-  ok(hotelId, "Reglas de Recepción guardadas");
+  if (error) fail(hotelId, "cobros", error.message);
+  ok(hotelId, "cobros", "Reglas de Recepción guardadas");
 }
 
 /** Guarda el ancho del ticket térmico (58 u 80 mm) en la configuración del hotel. */
@@ -337,7 +344,7 @@ export async function saveTicketWidth(formData: FormData) {
 
   const widthMm = Number(formData.get("ticketWidth") ?? "80");
   if (widthMm !== 58 && widthMm !== 80) {
-    fail(hotelId, "El ancho del ticket debe ser 58 u 80 mm.");
+    fail(hotelId, "cobros", "El ancho del ticket debe ser 58 u 80 mm.");
   }
 
   const supabase = await createClient();
@@ -346,8 +353,8 @@ export async function saveTicketWidth(formData: FormData) {
     p_width_mm: widthMm,
   });
 
-  if (error) fail(hotelId, error.message);
-  ok(hotelId, "Ancho de ticket guardado");
+  if (error) fail(hotelId, "cobros", error.message);
+  ok(hotelId, "cobros", "Ancho de ticket guardado");
 }
 
 /** Guarda los datos legales del hotel para su política de privacidad publicada. */
@@ -364,8 +371,8 @@ export async function saveHotelLegalData(formData: FormData) {
     p_email: String(formData.get("legalEmail") ?? "").trim(),
   });
 
-  if (error) fail(hotelId, error.message);
-  ok(hotelId, "Datos legales guardados");
+  if (error) fail(hotelId, "web", error.message);
+  ok(hotelId, "web", "Datos legales guardados");
 }
 
 /** Guarda la cuenta de Mercado Pago del hotel (secretos cifrados en Vault vía RPC). */
@@ -391,8 +398,7 @@ export async function savePaymentAccount(formData: FormData) {
     webhookSecret !== "" || status?.has_webhook_secret === true;
 
   if (enabled && !sandbox && !hasWebhook) {
-    fail(
-      hotelId,
+    fail(hotelId, "cobros",
       "Para activar cobros en producción cargá primero la clave secreta del webhook.",
     );
   }
@@ -406,8 +412,8 @@ export async function savePaymentAccount(formData: FormData) {
     p_enabled: enabled,
   });
 
-  if (error) fail(hotelId, error.message);
-  ok(hotelId, "Cuenta de cobro guardada");
+  if (error) fail(hotelId, "cobros", error.message);
+  ok(hotelId, "cobros", "Cuenta de cobro guardada");
 }
 
 /** Quita la cuenta de Mercado Pago del hotel (también borra los secretos de Vault). */
@@ -420,6 +426,6 @@ export async function removePaymentAccount(formData: FormData) {
     p_hotel_id: hotelId,
   });
 
-  if (error) fail(hotelId, error.message);
-  ok(hotelId, "Cuenta de cobro quitada");
+  if (error) fail(hotelId, "cobros", error.message);
+  ok(hotelId, "cobros", "Cuenta de cobro quitada");
 }

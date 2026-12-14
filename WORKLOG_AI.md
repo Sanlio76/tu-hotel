@@ -6801,3 +6801,23 @@ En `e2e/rates.spec.ts`, la prueba de fin de semana espera hasta 30 s el aviso «
 - Capturas en escritorio y celular, en la carpeta temporal de la sesión.
 
 **Estado:** sin migraciones. No publicado.
+
+## 2026-12-14 — Paquete 20, Fase C: Configuración, títulos y «Opciones avanzadas» (8.177, E.141, D-213)
+
+**Pedido del responsable:** «Sí, seguí con Configuración».
+
+**Qué cambió (solo interfaz):**
+- `settings/page.tsx`:
+  - título «Configuración» y pestañas con el estilo del panel; «Check-in» pasa a «Check-in y portal»;
+  - cada bloque es una tarjeta con título de marca;
+  - lo que casi no se toca queda plegado en «Opciones avanzadas»: en Reservas, las reglas por tipo de habitación; en Cobros, consumos, check-out, anulaciones y ticket;
+  - el portal del huésped pasa de Cobros a «Check-in y portal»;
+  - quitar la cuenta de Mercado Pago y quitar un dominio piden confirmación.
+- `settings/actions.ts`: cada acción vuelve a su pestaña (`?tab=`). Antes volvía siempre a General. La lógica no cambia.
+
+**Verificación:**
+- `npm run typecheck`, `npm run lint`: OK. `npm test`: unitarias 378 OK y de base 341 OK. `npm run build`: OK.
+- E2E: `settings` (nuevo: pestañas, plegado, guardar dentro de avanzadas vuelve a Cobros con el valor guardado; restaura la configuración del demo al terminar), `panel` (título nuevo), `public`: 13 OK, 1 omitida.
+- Capturas en escritorio y celular, en la carpeta temporal de la sesión.
+
+**Estado:** sin migraciones. No publicado.

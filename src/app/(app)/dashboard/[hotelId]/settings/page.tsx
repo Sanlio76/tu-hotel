@@ -3,6 +3,8 @@ import { can } from "@/lib/permissions";
 import { siteRootDomain } from "@/lib/site-domain";
 import { createClient } from "@/lib/supabase/server";
 import { Alert } from "@/components/ui/alert";
+import { buttonClass } from "@/components/ui/button";
+import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { Field, inputClass } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
@@ -129,13 +131,14 @@ export default async function SettingsPage({
     { id: "cobros", label: "Cobros" },
     { id: "contacto", label: "Contacto" },
     { id: "web", label: "Web y dominio" },
-    { id: "checkin", label: "Check-in" },
+    { id: "checkin", label: "Check-in y portal" },
   ] as const;
   const activeTab = SETTINGS_TABS.some((t) => t.id === tab) ? (tab as string) : "general";
   const sectionClass = (tabId: string) =>
-    activeTab === tabId
-      ? "rounded-xl border border-stone-200 bg-white p-5"
-      : "hidden";
+    activeTab === tabId ? "space-y-4 rounded-2xl border border-stone-200 bg-white p-5" : "hidden";
+  // «Opciones avanzadas» (glosario único): lo que casi no se toca va plegado.
+  const advancedClass = (tabId: string) =>
+    activeTab === tabId ? "group rounded-2xl border border-stone-200 bg-white p-5" : "hidden";
 
   const hotel = await requirePermission(hotelId, "settings", "view");
   const canManage = can(hotel.permissions, "settings", "manage");
@@ -223,14 +226,16 @@ export default async function SettingsPage({
   return (
     <div className="space-y-8">
       <PageHeader
-        title="Configuración · Reglas de estadía y facturación"
-        description="Definí la estadía mínima/máxima, los días de ingreso y salida, y el Plan del servicio. Si un tipo de habitación deja un campo vacío, hereda el valor del hotel."
+        title="Configuración"
+        description="Las reglas y los datos del hotel, ordenados por tema. Lo que casi no se toca está plegado en «Opciones avanzadas»."
       />
 
       {ok && <Alert tone="ok">{ok}</Alert>}
       {error && <Alert tone="error">{error}</Alert>}
 
       <Tabs
+        tone="accent"
+        label="Configuración"
         activeId={activeTab}
         tabs={SETTINGS_TABS.map((t) => ({
           ...t,
@@ -238,8 +243,41 @@ export default async function SettingsPage({
         }))}
       />
 
+      <section className={sectionClass("general")}>
+        <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Plan del servicio</h2>
+        <p className="mt-1 text-sm text-stone-600">
+          Lo que el hotel paga por mes por usar tuhotel, en pesos argentinos. Lo
+          define cada hotel; hoy solo se guarda y no se cobra.
+        </p>
+        <form action={saveHotelBilling} className="mt-4 space-y-4">
+          <input type="hidden" name="hotelId" value={hotelId} />
+          <label className="block text-sm text-stone-700">
+            Precio por mes (ARS)
+            <div className="mt-1 flex items-center gap-2">
+              <input
+                type="number"
+                name="monthlyFee"
+                min={0}
+                step="0.01"
+                defaultValue={monthlyFee}
+                disabled={!canManage}
+                placeholder="Sin definir"
+                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
+              />
+            </div>
+          </label>
+          {canManage && (
+            <button
+              type="submit"
+              className={buttonClass("primary", "md")}
+            >
+              Guardar plan
+            </button>
+          )}
+        </form>
+      </section>
       <section className={sectionClass("reservas")}>
-        <h2 className="text-base font-medium">Reglas generales del hotel</h2>
+        <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Reglas generales del hotel</h2>
         <form action={saveHotelRules} className="mt-4 space-y-4">
           <input type="hidden" name="hotelId" value={hotelId} />
 
@@ -292,150 +330,114 @@ export default async function SettingsPage({
           {canManage && (
             <button
               type="submit"
-              className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+              className={buttonClass("primary", "md")}
             >
               Guardar reglas del hotel
             </button>
           )}
         </form>
       </section>
-
-      <section className={sectionClass("general")}>
-        <h2 className="text-base font-medium">Plan del servicio</h2>
-        <p className="mt-1 text-sm text-stone-600">
-          Lo que el hotel paga por mes por usar tuhotel, en pesos argentinos. Lo
-          define cada hotel; hoy solo se guarda y no se cobra.
-        </p>
-        <form action={saveHotelBilling} className="mt-4 space-y-4">
-          <input type="hidden" name="hotelId" value={hotelId} />
-          <label className="block text-sm text-stone-700">
-            Precio por mes (ARS)
-            <div className="mt-1 flex items-center gap-2">
-              <input
-                type="number"
-                name="monthlyFee"
-                min={0}
-                step="0.01"
-                defaultValue={monthlyFee}
-                disabled={!canManage}
-                placeholder="Sin definir"
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
-              />
-            </div>
-          </label>
-          {canManage && (
-            <button
-              type="submit"
-              className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
-            >
-              Guardar plan
-            </button>
-          )}
-        </form>
-      </section>
-
-      <section className={sectionClass("checkin")}>
-        <h2 className="text-base font-medium">Check-in del huésped</h2>
-        <p className="mt-1 text-sm text-stone-600">
-          Después del pago, el huésped completa el nombre de cada persona y ve su
-          QR de check-in. Elegí si además le pedís el documento.
-        </p>
-        <form action={saveHotelCheckinConfig} className="mt-4 space-y-4">
-          <input type="hidden" name="hotelId" value={hotelId} />
-          <label className="flex items-start gap-2 text-sm text-stone-700">
-            <input
-              type="checkbox"
-              name="checkinDocumentRequired"
-              defaultChecked={checkinDocRequired}
-              disabled={!canManage}
-              className="mt-0.5 accent-stone-900"
-            />
-            <span>
-              Pedir documento a cada huésped
-              <span className="mt-0.5 block text-xs text-stone-500">
-                Si está desmarcado, el documento es opcional.
-              </span>
+      <details className={advancedClass("reservas")}>
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3">
+          <span>
+            <span className="block text-xs font-semibold uppercase tracking-wide text-stone-500">
+              Opciones avanzadas
             </span>
-          </label>
-          <label className="block max-w-xs text-sm text-stone-700">
-            Nombre del documento
-            <input
-              name="checkinDocumentLabel"
-              defaultValue={checkinDocLabel}
-              maxLength={40}
-              disabled={!canManage}
-              placeholder="DNI"
-              className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
-            />
-          </label>
-          {canManage && (
-            <button
-              type="submit"
-              className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
-            >
-              Guardar check-in
-            </button>
-          )}
-        </form>
-      </section>
-
-      <section className={sectionClass("contacto")}>
-        <h2 className="text-base font-medium">Contacto</h2>
-        <p className="mt-1 text-sm text-stone-600">
-          Email, teléfono y WhatsApp del hotel. Se usan en el sitio público para que el huésped pueda
-          contactarte al reservar.
+            <span className="block text-base font-semibold text-[#1C2624]">Reglas por tipo de habitación</span>
+          </span>
+          <span aria-hidden className="text-stone-500 transition-transform group-open:rotate-180">
+            ▾
+          </span>
+        </summary>
+        <div className="mt-4 space-y-6">
+        <p className="text-sm text-stone-600">
+          Para que un tipo de habitación tenga reglas distintas a las del hotel. Los campos vacíos heredan
+          la regla general.
         </p>
-        <form action={saveHotelContact} className="mt-4 space-y-4">
-          <input type="hidden" name="hotelId" value={hotelId} />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="text-sm text-stone-700">
-              Email
-              <input
-                type="email"
-                name="contactEmail"
-                defaultValue={contact.email ?? ""}
-                disabled={!canManage}
-                placeholder="reservas@hotel.com"
-                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
-              />
-            </label>
-            <label className="text-sm text-stone-700">
-              Teléfono
-              <input
-                name="contactPhone"
-                defaultValue={contact.phone ?? ""}
-                disabled={!canManage}
-                placeholder="+54 11 5555 0000"
-                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
-              />
-            </label>
-            <label className="text-sm text-stone-700">
-              WhatsApp
-              <input
-                name="contactWhatsapp"
-                defaultValue={contact.whatsapp ?? ""}
-                disabled={!canManage}
-                placeholder="5491155550000"
-                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
-              />
-              <span className="mt-1 block text-xs text-stone-500">
-                Con código de país, sin espacios ni signos (ej. 5491155550000).
-              </span>
-            </label>
-          </div>
-          {canManage && (
-            <button
-              type="submit"
-              className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
-            >
-              Guardar contacto
-            </button>
-          )}
-        </form>
-      </section>
+        {categories.length === 0 ? (
+          <p className="text-sm text-stone-500">
+            Todavía no hay tipos de habitación activos.
+          </p>
+        ) : (
+          <div className="space-y-4">
+            {categories.map((category) => (
+              <div
+                key={category.id}
+                className="rounded-lg border border-stone-200 p-4"
+              >
+                <div className="flex items-baseline justify-between gap-2">
+                  <h3 className="text-sm font-medium">{category.name}</h3>
+                  <span className="font-mono text-xs text-stone-400">
+                    {category.code}
+                  </span>
+                </div>
+                <form action={saveCategoryRules} className="mt-3 space-y-4">
+                  <input type="hidden" name="hotelId" value={hotelId} />
+                  <input type="hidden" name="categoryId" value={category.id} />
 
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="text-sm text-stone-700">
+                      Estadía mínima
+                      <input
+                        type="number"
+                        name="minStay"
+                        min={1}
+                        defaultValue={category.min_stay ?? ""}
+                        disabled={!canManage}
+                        placeholder={hotelMin ? `${hotelMin} (hotel)` : "Sin restricción"}
+                        className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
+                      />
+                    </label>
+                    <label className="text-sm text-stone-700">
+                      Estadía máxima
+                      <input
+                        type="number"
+                        name="maxStay"
+                        min={1}
+                        defaultValue={category.max_stay ?? ""}
+                        disabled={!canManage}
+                        placeholder={hotelMax ? `${hotelMax} (hotel)` : "Sin restricción"}
+                        className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <p className="text-sm text-stone-700">Días de ingreso</p>
+                      <DayCheckboxes
+                        name="checkinDays"
+                        selected={resolveDays(category.checkin_days, hotelCheckin)}
+                        disabled={!canManage}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-sm text-stone-700">Días de salida</p>
+                      <DayCheckboxes
+                        name="checkoutDays"
+                        selected={resolveDays(category.checkout_days, hotelCheckout)}
+                        disabled={!canManage}
+                      />
+                    </div>
+                  </div>
+
+                  {canManage && (
+                    <button
+                      type="submit"
+                      className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm font-medium transition-colors hover:bg-stone-100"
+                    >
+                      Guardar
+                    </button>
+                  )}
+                </form>
+              </div>
+            ))}
+          </div>
+        )}
+        </div>
+      </details>
       <section className={sectionClass("cobros")}>
-        <h2 className="text-base font-medium">Cobros (Mercado Pago)</h2>
+        <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Cobros (Mercado Pago)</h2>
         <p className="mt-1 text-sm text-stone-600">
           Conectá la cuenta de Mercado Pago de este hotel para cobrar reservas online. La plata va
           directo a la cuenta del hotel.
@@ -514,53 +516,124 @@ export default async function SettingsPage({
             <div className="flex items-center gap-2">
               <button
                 type="submit"
-                className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+                className={buttonClass("primary", "md")}
               >
                 Guardar cobros
               </button>
-              {paymentAccount && (
-                <button
-                  type="submit"
-                  formAction={removePaymentAccount}
-                  className="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 transition-colors hover:bg-red-50"
-                >
-                  Quitar cuenta
-                </button>
-              )}
             </div>
           )}
         </form>
-
-        <form action={saveTicketWidth} className="mt-6 flex flex-wrap items-end gap-2 border-t border-stone-100 pt-4">
+        {canManage && paymentAccount && (
+          <form action={removePaymentAccount} className="border-t border-stone-100 pt-4">
+            <input type="hidden" name="hotelId" value={hotelId} />
+            <ConfirmSubmit
+              look="link"
+              label="Quitar cuenta de Mercado Pago"
+              question="¿Quitar la cuenta de Mercado Pago? Se borran el token y la clave guardados y se dejan de cobrar reservas online."
+              confirmLabel="Sí, quitar cuenta"
+            />
+          </form>
+        )}
+      </section>
+      <section className={sectionClass("cobros")}>
+        <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Seña y pago en el hotel</h2>
+        <form action={saveHotelDepositConfig} className="space-y-4">
+          <h3 className="text-sm font-semibold text-[#1C2624]">Seña al reservar (web)</h3>
           <input type="hidden" name="hotelId" value={hotelId} />
-          <Alert tone="info">
-            Este detalle no es una factura. Emití la factura correspondiente
-            con el sistema de facturación del hotel.
-          </Alert>
-          <label className="text-sm text-stone-700">
-            Ancho del ticket térmico
-            <select
-              name="ticketWidth"
-              defaultValue={String(ticketWidthMm)}
-              disabled={!canManage}
-              className="mt-1 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
-            >
-              <option value="80">80 mm (ancho)</option>
-              <option value="58">58 mm (angosto)</option>
-            </select>
-          </label>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Field label="Al pagar online">
+              <select
+                name="depositMode"
+                defaultValue={depositPercent ? "percent" : "total"}
+                disabled={!canManage}
+                className={inputClass}
+              >
+                <option value="total">Total de la reserva (como hasta ahora)</option>
+                <option value="percent">Porcentaje (seña) y resto en el hotel</option>
+              </select>
+            </Field>
+            <Field label="Porcentaje de seña (%)">
+              <input
+                name="depositPercent"
+                type="number"
+                min={1}
+                max={99}
+                defaultValue={depositPercent ?? ""}
+                disabled={!canManage}
+                placeholder="30"
+                className={inputClass}
+              />
+            </Field>
+            <Field label="Mínimo de seña ($, opcional)">
+              <input
+                name="depositMinPesos"
+                type="number"
+                min={0}
+                step="0.01"
+                defaultValue={depositMinPesos}
+                disabled={!canManage}
+                placeholder="Sin mínimo"
+                className={inputClass}
+              />
+            </Field>
+          </div>
+          <p className="text-xs text-stone-500">
+            Con porcentaje, Mercado Pago cobra solo la seña (con el mínimo si el
+            porcentaje da menos) y el resto queda como saldo en Recepción y en el
+            portal del huésped. El monto esperado queda guardado en la reserva.
+          </p>
           {canManage && (
             <button
               type="submit"
-              className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+              className={buttonClass("primary", "md")}
             >
-              Guardar ancho de ticket
+              Guardar seña al reservar
             </button>
           )}
         </form>
-
-        <form action={saveHotelPosConfig} className="mt-6 space-y-4 border-t border-stone-100 pt-4">
-          <h3 className="text-sm font-medium text-stone-900">Consumos a la habitación</h3>
+        <form action={saveHotelPayAtHotel} className="mt-6 space-y-3 border-t border-stone-100 pt-4">
+          <input type="hidden" name="hotelId" value={hotelId} />
+          <h3 className="text-sm font-semibold text-[#1C2624]">Pago en el hotel</h3>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              name="payAtHotel"
+              defaultChecked={settings.pay_at_hotel_allowed === true}
+              disabled={!canManage}
+            />
+            <span>
+              Las reservas confirmadas pueden pagar al llegar: su pase de check-in (QR) se habilita sin seña.
+            </span>
+          </label>
+          <p className="text-xs text-stone-500">
+            Si está desactivado, el QR pide la seña acreditada. Un encargado puede igual marcar una reserva puntual
+            como «paga en el hotel» desde su detalle de cuenta.
+          </p>
+          {canManage && (
+            <button
+              type="submit"
+              className={buttonClass("primary", "md")}
+            >
+              Guardar pago en el hotel
+            </button>
+          )}
+        </form>
+      </section>
+      <details className={advancedClass("cobros")}>
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3">
+          <span>
+            <span className="block text-xs font-semibold uppercase tracking-wide text-stone-500">
+              Opciones avanzadas
+            </span>
+            <span className="block text-base font-semibold text-[#1C2624]">Consumos a la habitación, check-out, anulaciones y ticket</span>
+          </span>
+          <span aria-hidden className="text-stone-500 transition-transform group-open:rotate-180">
+            ▾
+          </span>
+        </summary>
+        <div className="mt-4 space-y-6">
+        <form action={saveHotelPosConfig} className="space-y-4">
+          <h3 className="text-sm font-semibold text-[#1C2624]">Consumos a la habitación</h3>
           <input type="hidden" name="hotelId" value={hotelId} />
           <label className="flex items-start gap-2 text-sm text-stone-700">
             <input
@@ -616,99 +689,15 @@ export default async function SettingsPage({
           {canManage && (
             <button
               type="submit"
-              className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+              className={buttonClass("primary", "md")}
             >
               Guardar consumos a la habitación
             </button>
           )}
         </form>
-
-        <form action={saveHotelDepositConfig} className="mt-6 space-y-4 border-t border-stone-100 pt-4">
-          <h3 className="text-sm font-medium text-stone-900">Seña al reservar (web)</h3>
-          <input type="hidden" name="hotelId" value={hotelId} />
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Al pagar online">
-              <select
-                name="depositMode"
-                defaultValue={depositPercent ? "percent" : "total"}
-                disabled={!canManage}
-                className={inputClass}
-              >
-                <option value="total">Total de la reserva (como hasta ahora)</option>
-                <option value="percent">Porcentaje (seña) y resto en el hotel</option>
-              </select>
-            </Field>
-            <Field label="Porcentaje de seña (%)">
-              <input
-                name="depositPercent"
-                type="number"
-                min={1}
-                max={99}
-                defaultValue={depositPercent ?? ""}
-                disabled={!canManage}
-                placeholder="30"
-                className={inputClass}
-              />
-            </Field>
-            <Field label="Mínimo de seña ($, opcional)">
-              <input
-                name="depositMinPesos"
-                type="number"
-                min={0}
-                step="0.01"
-                defaultValue={depositMinPesos}
-                disabled={!canManage}
-                placeholder="Sin mínimo"
-                className={inputClass}
-              />
-            </Field>
-          </div>
-          <p className="text-xs text-stone-500">
-            Con porcentaje, Mercado Pago cobra solo la seña (con el mínimo si el
-            porcentaje da menos) y el resto queda como saldo en Recepción y en el
-            portal del huésped. El monto esperado queda guardado en la reserva.
-          </p>
-          {canManage && (
-            <button
-              type="submit"
-              className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
-            >
-              Guardar seña al reservar
-            </button>
-          )}
-        </form>
-
-        <form action={saveHotelPayAtHotel} className="mt-6 space-y-3 border-t border-stone-100 pt-4">
-          <input type="hidden" name="hotelId" value={hotelId} />
-          <h3 className="text-sm font-medium text-stone-900">Pago en el hotel</h3>
-          <label className="flex items-start gap-2 text-sm">
-            <input
-              type="checkbox"
-              name="payAtHotel"
-              defaultChecked={settings.pay_at_hotel_allowed === true}
-              disabled={!canManage}
-            />
-            <span>
-              Las reservas confirmadas pueden pagar al llegar: su pase de check-in (QR) se habilita sin seña.
-            </span>
-          </label>
-          <p className="text-xs text-stone-500">
-            Si está desactivado, el QR pide la seña acreditada. Un encargado puede igual marcar una reserva puntual
-            como «paga en el hotel» desde su detalle de cuenta.
-          </p>
-          {canManage && (
-            <button
-              type="submit"
-              className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
-            >
-              Guardar pago en el hotel
-            </button>
-          )}
-        </form>
-
         <form action={saveReceptionRules} className="mt-6 space-y-3 border-t border-stone-100 pt-4">
           <input type="hidden" name="hotelId" value={hotelId} />
-          <h3 className="text-sm font-medium text-stone-900">Check-out y cargos posteriores</h3>
+          <h3 className="text-sm font-semibold text-[#1C2624]">Check-out y cargos posteriores</h3>
           <label className="flex items-start gap-2 text-sm">
             <input
               type="checkbox"
@@ -738,16 +727,15 @@ export default async function SettingsPage({
           {canManage && (
             <button
               type="submit"
-              className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+              className={buttonClass("primary", "md")}
             >
               Guardar reglas de check-out
             </button>
           )}
         </form>
-
         <form action={saveChargeVoidThreshold} className="mt-6 space-y-3 border-t border-stone-100 pt-4">
           <input type="hidden" name="hotelId" value={hotelId} />
-          <h3 className="text-sm font-medium text-stone-900">Anulación de cargos a la habitación</h3>
+          <h3 className="text-sm font-semibold text-[#1C2624]">Anulación de cargos a la habitación</h3>
           <label className="block text-sm">
             Desde este monto, anular un cargo lo hace un encargado ($)
             <input
@@ -772,170 +760,98 @@ export default async function SettingsPage({
           {canManage && (
             <button
               type="submit"
-              className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+              className={buttonClass("primary", "md")}
             >
               Guardar umbral
             </button>
           )}
         </form>
-
-        <form action={saveHotelGuestPortalConfig} className="mt-6 space-y-4 border-t border-stone-100 pt-4">
-          <h3 className="text-sm font-medium text-stone-900">
-            Portal del huésped (/mi-estadia) y reseñas
-          </h3>
-          <p className="text-xs text-stone-500">
-            Los enlaces de check-in y de Mi estadía de cada reserva se copian o se
-            abren desde Recepción y desde su detalle de cuenta.
-          </p>
+        <form action={saveTicketWidth} className="flex flex-wrap items-end gap-2 border-t border-stone-100 pt-4">
           <input type="hidden" name="hotelId" value={hotelId} />
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Red wifi (SSID)">
-              <input
-                name="wifiSsid"
-                defaultValue={settings.wifi_ssid ?? ""}
-                maxLength={80}
-                disabled={!canManage}
-                placeholder="HotelWifi"
-                className={inputClass}
-              />
-            </Field>
-            <Field label="Clave wifi">
-              <input
-                name="wifiPassword"
-                defaultValue={settings.wifi_password ?? ""}
-                maxLength={120}
-                disabled={!canManage}
-                placeholder="Se muestra solo durante la estadía"
-                className={inputClass}
-              />
-            </Field>
-          </div>
-          <Field label="Indicaciones de llegada">
-            <textarea
-              name="arrivalInstructions"
-              rows={3}
-              defaultValue={settings.arrival_instructions ?? ""}
-              maxLength={2000}
+          <h3 className="w-full text-sm font-semibold text-[#1C2624]">Ticket impreso</h3>
+          <Alert tone="info">
+            Este detalle no es una factura. Emití la factura correspondiente
+            con el sistema de facturación del hotel.
+          </Alert>
+          <label className="text-sm text-stone-700">
+            Ancho del ticket térmico
+            <select
+              name="ticketWidth"
+              defaultValue={String(ticketWidthMm)}
               disabled={!canManage}
-              placeholder="Portón gris al fondo, timbre a la derecha…"
-              className={inputClass}
-            />
-          </Field>
-          <Field
-            label="Enlace para dejar reseña (Google u otro)"
-            help="Si queda vacío, el pedido de reseña queda desactivado. El WhatsApp de contacto se edita en la pestaña Contacto."
-          >
-            <input
-              name="reviewUrl"
-              type="url"
-              defaultValue={settings.review_url ?? ""}
-              maxLength={500}
-              disabled={!canManage}
-              placeholder="https://g.page/…"
-              className={inputClass}
-            />
-          </Field>
+              className="mt-1 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
+            >
+              <option value="80">80 mm (ancho)</option>
+              <option value="58">58 mm (angosto)</option>
+            </select>
+          </label>
           {canManage && (
             <button
               type="submit"
-              className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+              className={buttonClass("primary", "md")}
             >
-              Guardar portal y reseñas
+              Guardar ancho de ticket
+            </button>
+          )}
+        </form>
+        </div>
+      </details>
+      <section className={sectionClass("contacto")}>
+        <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Contacto</h2>
+        <p className="mt-1 text-sm text-stone-600">
+          Email, teléfono y WhatsApp del hotel. Se usan en el sitio público para que el huésped pueda
+          contactarte al reservar.
+        </p>
+        <form action={saveHotelContact} className="mt-4 space-y-4">
+          <input type="hidden" name="hotelId" value={hotelId} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="text-sm text-stone-700">
+              Email
+              <input
+                type="email"
+                name="contactEmail"
+                defaultValue={contact.email ?? ""}
+                disabled={!canManage}
+                placeholder="reservas@hotel.com"
+                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
+              />
+            </label>
+            <label className="text-sm text-stone-700">
+              Teléfono
+              <input
+                name="contactPhone"
+                defaultValue={contact.phone ?? ""}
+                disabled={!canManage}
+                placeholder="+54 11 5555 0000"
+                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
+              />
+            </label>
+            <label className="text-sm text-stone-700">
+              WhatsApp
+              <input
+                name="contactWhatsapp"
+                defaultValue={contact.whatsapp ?? ""}
+                disabled={!canManage}
+                placeholder="5491155550000"
+                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
+              />
+              <span className="mt-1 block text-xs text-stone-500">
+                Con código de país, sin espacios ni signos (ej. 5491155550000).
+              </span>
+            </label>
+          </div>
+          {canManage && (
+            <button
+              type="submit"
+              className={buttonClass("primary", "md")}
+            >
+              Guardar contacto
             </button>
           )}
         </form>
       </section>
-
-      <section className={sectionClass("reservas")}>
-        <h2 className="text-base font-medium">Por tipo de habitación</h2>
-        <p className="mt-1 text-sm text-stone-600">
-          Los campos vacíos heredan la regla general del hotel.
-        </p>
-
-        {categories.length === 0 ? (
-          <p className="mt-4 text-sm text-stone-500">
-            Todavía no hay tipos de habitación activos.
-          </p>
-        ) : (
-          <div className="mt-4 space-y-4">
-            {categories.map((category) => (
-              <div
-                key={category.id}
-                className="rounded-lg border border-stone-200 p-4"
-              >
-                <div className="flex items-baseline justify-between gap-2">
-                  <h3 className="text-sm font-medium">{category.name}</h3>
-                  <span className="font-mono text-xs text-stone-400">
-                    {category.code}
-                  </span>
-                </div>
-                <form action={saveCategoryRules} className="mt-3 space-y-4">
-                  <input type="hidden" name="hotelId" value={hotelId} />
-                  <input type="hidden" name="categoryId" value={category.id} />
-
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <label className="text-sm text-stone-700">
-                      Estadía mínima
-                      <input
-                        type="number"
-                        name="minStay"
-                        min={1}
-                        defaultValue={category.min_stay ?? ""}
-                        disabled={!canManage}
-                        placeholder={hotelMin ? `${hotelMin} (hotel)` : "Sin restricción"}
-                        className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
-                      />
-                    </label>
-                    <label className="text-sm text-stone-700">
-                      Estadía máxima
-                      <input
-                        type="number"
-                        name="maxStay"
-                        min={1}
-                        defaultValue={category.max_stay ?? ""}
-                        disabled={!canManage}
-                        placeholder={hotelMax ? `${hotelMax} (hotel)` : "Sin restricción"}
-                        className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
-                      />
-                    </label>
-                  </div>
-
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="space-y-1">
-                      <p className="text-sm text-stone-700">Días de ingreso</p>
-                      <DayCheckboxes
-                        name="checkinDays"
-                        selected={resolveDays(category.checkin_days, hotelCheckin)}
-                        disabled={!canManage}
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <p className="text-sm text-stone-700">Días de salida</p>
-                      <DayCheckboxes
-                        name="checkoutDays"
-                        selected={resolveDays(category.checkout_days, hotelCheckout)}
-                        disabled={!canManage}
-                      />
-                    </div>
-                  </div>
-
-                  {canManage && (
-                    <button
-                      type="submit"
-                      className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm font-medium transition-colors hover:bg-stone-100"
-                    >
-                      Guardar
-                    </button>
-                  )}
-                </form>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
       <section className={sectionClass("web")}>
-        <h2 className="text-base font-medium">Dominio</h2>
+        <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Dominio</h2>
         <p className="mt-1 text-sm text-stone-600">
           Publicá el sitio de este hotel en un subdominio propio (ej.{" "}
           <span className="font-mono">hotel.{siteRootDomain()}</span>). El dominio
@@ -959,12 +875,12 @@ export default async function SettingsPage({
                 <form action={removeDomain}>
                   <input type="hidden" name="hotelId" value={hotelId} />
                   <input type="hidden" name="domainId" value={domain.id} />
-                  <button
-                    type="submit"
-                    className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 transition-colors hover:bg-red-50"
-                  >
-                    Quitar
-                  </button>
+                  <ConfirmSubmit
+                    look="button"
+                    label="Quitar"
+                    question={`¿Quitar ${domain.domain}? El sitio deja de verse en esa dirección.`}
+                    confirmLabel="Sí, quitar"
+                  />
                 </form>
               </li>
             ))}
@@ -988,15 +904,14 @@ export default async function SettingsPage({
           </label>
           <button
             type="submit"
-            className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+            className={buttonClass("primary", "md")}
           >
             Crear subdominio
           </button>
         </form>
       </section>
-
       <section className={sectionClass("web")}>
-        <h2 className="text-base font-medium">Datos legales del hotel</h2>
+        <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Datos legales del hotel</h2>
         <p className="mt-1 text-sm text-stone-600">
           Con estos datos se publica tu política de privacidad en{" "}
           <span className="font-mono">/privacidad</span> de tu sitio.
@@ -1061,6 +976,115 @@ export default async function SettingsPage({
               className="justify-self-start rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
             >
               Guardar datos legales
+            </button>
+          )}
+        </form>
+      </section>
+      <section className={sectionClass("checkin")}>
+        <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Check-in del huésped</h2>
+        <p className="mt-1 text-sm text-stone-600">
+          Después del pago, el huésped completa el nombre de cada persona y ve su
+          QR de check-in. Elegí si además le pedís el documento.
+        </p>
+        <form action={saveHotelCheckinConfig} className="mt-4 space-y-4">
+          <input type="hidden" name="hotelId" value={hotelId} />
+          <label className="flex items-start gap-2 text-sm text-stone-700">
+            <input
+              type="checkbox"
+              name="checkinDocumentRequired"
+              defaultChecked={checkinDocRequired}
+              disabled={!canManage}
+              className="mt-0.5 accent-stone-900"
+            />
+            <span>
+              Pedir documento a cada huésped
+              <span className="mt-0.5 block text-xs text-stone-500">
+                Si está desmarcado, el documento es opcional.
+              </span>
+            </span>
+          </label>
+          <label className="block max-w-xs text-sm text-stone-700">
+            Nombre del documento
+            <input
+              name="checkinDocumentLabel"
+              defaultValue={checkinDocLabel}
+              maxLength={40}
+              disabled={!canManage}
+              placeholder="DNI"
+              className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
+            />
+          </label>
+          {canManage && (
+            <button
+              type="submit"
+              className={buttonClass("primary", "md")}
+            >
+              Guardar check-in
+            </button>
+          )}
+        </form>
+      </section>
+      <section className={sectionClass("checkin")}>
+        <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Portal del huésped y reseñas</h2>
+        <form action={saveHotelGuestPortalConfig} className="space-y-4">
+          <p className="text-xs text-stone-500">
+            Los enlaces de check-in y de Mi estadía de cada reserva se copian o se
+            abren desde Recepción y desde su detalle de cuenta.
+          </p>
+          <input type="hidden" name="hotelId" value={hotelId} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Red wifi (SSID)">
+              <input
+                name="wifiSsid"
+                defaultValue={settings.wifi_ssid ?? ""}
+                maxLength={80}
+                disabled={!canManage}
+                placeholder="HotelWifi"
+                className={inputClass}
+              />
+            </Field>
+            <Field label="Clave wifi">
+              <input
+                name="wifiPassword"
+                defaultValue={settings.wifi_password ?? ""}
+                maxLength={120}
+                disabled={!canManage}
+                placeholder="Se muestra solo durante la estadía"
+                className={inputClass}
+              />
+            </Field>
+          </div>
+          <Field label="Indicaciones de llegada">
+            <textarea
+              name="arrivalInstructions"
+              rows={3}
+              defaultValue={settings.arrival_instructions ?? ""}
+              maxLength={2000}
+              disabled={!canManage}
+              placeholder="Portón gris al fondo, timbre a la derecha…"
+              className={inputClass}
+            />
+          </Field>
+          <Field
+            label="Enlace para dejar reseña (Google u otro)"
+            help="Si queda vacío, el pedido de reseña queda desactivado. El WhatsApp de contacto se edita en la pestaña Contacto."
+          >
+            <input
+              name="reviewUrl"
+              type="url"
+              defaultValue={settings.review_url ?? ""}
+              maxLength={500}
+              disabled={!canManage}
+              placeholder="https://g.page/…"
+              className={inputClass}
+            />
+          </Field>
+          {canManage && (
+            <button
+              type="submit"
+              className={buttonClass("primary", "md")}
+            >
+              Guardar portal y reseñas
             </button>
           )}
         </form>
