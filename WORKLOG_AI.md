@@ -7052,3 +7052,22 @@ En `e2e/rates.spec.ts`, la prueba de fin de semana espera hasta 30 s el aviso «
 - seis fases (0 a 5), criterios de aceptación, riesgos y preguntas abiertas: firma del webhook con OAuth, comisión de plataforma y a nombre de quién está la aplicación.
 
 **Sin código ni migraciones.** Nada se activó.
+
+## 2026-12-14 — Cobros: sin comisión, cuenta propia y cláusula en los términos (8.191, D-221)
+
+**Respuestas del responsable:**
+- comisión: «No cobra»;
+- cuentas: cada hotel conecta su propia cuenta; la del responsable es solo para pruebas; el responsable no debe tener acceso a las cuentas de los hoteles, y eso tiene que quedar en los contratos;
+- «Sí, agregala».
+
+**Cambios:**
+- **`docs/17_TERMINOS_BORRADOR.md` §6:**
+  - sin comisión;
+  - tuhotel no ingresa a la cuenta del hotel ni dispone de sus fondos;
+  - autorización limitada, cifrada, usada solo para crear cobros y verificar pagos;
+  - el hotel la revoca cuando quiere.
+  - También: una fila en el Anexo A (revisión legal) y una nota en el anexo técnico interno, que explica por qué no se escribe «ningún acceso».
+- **`docs/26`:** no se tocó. Es la política que el hotel muestra al huésped, no el contrato con tuhotel.
+- **Plan E.148:** preguntas de comisión y cuentas resueltas. Queda pendiente a nombre de quién se registra la aplicación de la plataforma.
+
+**Supuesto evitado:** no se afirmó qué permisos técnicos tiene la credencial de Mercado Pago más allá de los que usa el sistema. Se verifica en la Fase 2.

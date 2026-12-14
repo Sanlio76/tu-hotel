@@ -1,6 +1,6 @@
 # Términos y condiciones del servicio tuhotel — BORRADOR
 
-Fecha de actualización: **10 de diciembre de 2026** · Estado: **BORRADOR INTERNO, NO APROBADO**.
+Fecha de actualización: **14 de diciembre de 2026** · Estado: **BORRADOR INTERNO, NO APROBADO**.
 
 > **Advertencia:** este documento es un borrador de trabajo para revisión de un abogado.
 > **No es asesoramiento legal**, no está publicado ni en vigor, y no se aplica a ningún hotel ni
@@ -91,8 +91,20 @@ funciones contratadas, y las funciones no activadas no aparecen en su panel.
 - tuhotel **no recibe, no retiene ni intermedia fondos**, y no responde por contracargos,
   devoluciones, comisiones, diferencias de acreditación ni disputas de pago entre el establecimiento,
   el huésped y Mercado Pago.
-- Las credenciales de Mercado Pago de cada hotel se guardan **cifradas** y solo se usan para crear
-  la preferencia de cobro y verificar el pago. El personal del hotel no puede verlas una vez cargadas.
+- tuhotel **no cobra comisión** sobre los pagos online de las reservas. Mercado Pago descuenta sus
+  propios cargos según las condiciones que el establecimiento tenga con ese proveedor.
+- **Sin acceso a la cuenta ni a los fondos.** tuhotel no ingresa a la cuenta de Mercado Pago del
+  establecimiento ni dispone de sus fondos: no consulta su saldo y no retira ni transfiere dinero. Cada
+  cobro se acredita directo en la cuenta del establecimiento.
+- **Autorización limitada.** Para cobrar las reservas online, el establecimiento otorga a tuhotel una
+  autorización limitada (credencial o conexión de Mercado Pago). Esa autorización:
+  - se guarda **cifrada**;
+  - no se muestra en ninguna pantalla, tampoco al personal del hotel una vez cargada;
+  - se usa **solo** para crear el cobro de cada reserva y verificar el estado de ese pago.
+- **Revocación.** El establecimiento puede revocar esa autorización en cualquier momento desde su cuenta
+  de Mercado Pago o quitándola en la configuración del sistema. Desde ese momento, los pagos online de su
+  sitio dejan de funcionar hasta que vuelva a conectar una cuenta.
+  [pendiente: revisión de la asesoría legal sobre el alcance de esta cláusula]
 
 ## 7. Relación con el huésped
 
@@ -236,12 +248,23 @@ Límites de responsabilidad, exclusiones, ley aplicable, jurisdicción, duració
 | Incumplimiento y notificación de incidentes (detalles) | Asesoría legal | Pendiente |
 | Soporte, disponibilidad y tiempos de respuesta | Responsable | Pendiente |
 | Ley aplicable y jurisdicción | Asesoría legal | Pendiente |
+| Alcance de la cláusula de acceso a Mercado Pago (§6) | Asesoría legal | Pendiente: redactada según D-221 |
 
 ## Anexo técnico interno (no forma parte del texto entregable)
 
 - Representación del prestador y del encargado: ver el Acuerdo de encargo (doc. 25).
 - Copias de seguridad: depende del plan contratado de la base de datos administrada.
 - El dominio definitivo (`tuhotel.app`) se encuentra en compra al momento de esta versión.
+- **§6 (D-221).** Cada hotel conecta su propia cuenta y tuhotel no cobra comisión. El texto **no** dice
+  «tuhotel no tiene ningún acceso»: el sistema guarda la credencial cifrada del hotel para crear cobros y
+  verificar pagos, y quien administra los servidores podría técnicamente usarla. Afirmar lo contrario sería
+  falso.
+  - **Mitigaciones:** Vault, solo `service_role`, sin mostrarla en pantallas y con auditoría.
+  - **Uso de la credencial:** el sistema solo la usa para crear cobros y consultar pagos.
+  - **[verificar en la Fase 2 de E.148]** Qué más permite la credencial según Mercado Pago. Por eso la
+    cláusula describe lo que tuhotel **hace**, sin afirmar límites técnicos de Mercado Pago no comprobados.
+  - **Alternativa sin credencial:** el link de pago propio del hotel, sin confirmación automática de la
+    reserva. Ver `docs/paquetes/Plan-E148-conectar-mercado-pago.md`.
 
 > Este borrador debe revisarse antes de cualquier uso contractual. No sustituye el dictamen de un
 > profesional habilitado ni representa una política aprobada.

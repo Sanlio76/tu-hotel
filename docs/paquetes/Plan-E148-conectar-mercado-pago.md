@@ -126,10 +126,13 @@ implementarlo.
 ## 6. Riesgos y preguntas abiertas
 - **Firma del webhook con OAuth [verificar]:** si la firma la clave de la aplicación de la plataforma, esa clave
   pasa a ser crítica para todos los hoteles. Se guarda como secreto del Worker y se puede rotar.
-- **Pregunta abierta — comisión (`marketplace_fee`):** ¿la plataforma cobra un porcentaje por reserva? Este
-  plan asume que **no** (como D-100). Si se decide que sí, es un cambio aparte con términos y facturación.
-- **Pregunta abierta — aplicación de Mercado Pago:** ¿qué aplicación se usa en producción? ¿La de tu cuenta de
-  desarrollador o una de la empresa? Define a nombre de quién figura la integración ante cada hotel.
+- **Resuelto — comisión (D-221):** la plataforma **no** cobra comisión. No se usa `marketplace_fee`.
+- **Resuelto — cuentas (D-221):** cada hotel conecta su propia cuenta. La cuenta del responsable se usa solo
+  para pruebas, y el responsable no debe tener acceso a las cuentas de los hoteles.
+  - Queda reflejado en los términos (`docs/17` §6): autorización limitada, cifrada, usada solo para cobrar y
+    verificar, y revocable.
+  - **Pendiente:** a nombre de quién se registra la «aplicación» de la plataforma en Mercado Pago, que es lo
+    que ve el hotel al aceptar la conexión. Se define antes de la Fase 5.
 - **La documentación de Mercado Pago se contradice** sobre el `refresh_token`. Por eso se lo trata como de un
   solo uso y se guarda siempre el nuevo.
 - **Si el hotel cambia la contraseña de Mercado Pago,** se invalida el token. Se resuelve con el estado
