@@ -7092,3 +7092,30 @@ Sin cambios de lógica ni de base. Plan E.148 y BACKLOG corregidos.
 **Verificación:**
 - typecheck, lint y build: OK.
 - E2E `settings` (ahora verifica el rótulo nuevo) y `panel`: OK.
+
+## 2026-12-14 — E.61: pago sandbox completo verificado (8.193)
+
+**Pedido del responsable:** «Destrabar Mercado Pago». El responsable creó el comprador de prueba e hizo el pago él mismo: el asistente no carga claves ni tarjetas.
+
+**Preparación:** reserva ficticia creada desde la web pública del demo (`/h/demo-giraldilla/reservar`).
+- Habitación Doble, 10–11/3/2027, $500.
+- Huésped «QA Pago Sandbox» con email `@example.test`.
+- Quedó como RG-000589, pendiente, con vencimiento a 24 h.
+
+**Primer intento:** Mercado Pago mostró «Seguimos resolviendo el problema» (código `COW00-…`) al iniciar sesión con el comprador de prueba dentro del checkout. En la base no quedó ningún pago. El responsable lo resolvió y pagó en el segundo intento.
+
+**Hecho comprobado en la base:**
+- **Webhook:** llegó a las 08:34 UTC y la auditoría registró `confirm` con `via: mercadopago` y `payment_id` 195173419050.
+- **Reserva:** pasó de `pending` a `confirmed`, con su línea confirmada.
+- **Pago:** quedó registrado por $500 (`full`, nota «Mercado Pago <id>»).
+- **Vuelta y check-in:** el responsable confirmó que volvió al formulario de check-in. `checkin_completed_at` quedó a las 08:35 UTC, con el huésped «PRUEBA 01» sin documento.
+- **Seguridad:** el importe cubre la seña esperada y el pago se validó contra la API, como pide D-112.
+
+**Limpieza:**
+- Se borró el huésped del check-in.
+- Se cancelaron la reserva y su línea, en una transacción con una entrada de auditoría `cancel` que dice el motivo.
+- El pago no se puede borrar (inmutable): queda registrado y suma en «Cobros» del 14/12 del demo (A-66).
+
+**Observación (propuesta, sin cambiar):** el pago web se guarda con `method = 'other'`. En el detalle por medio de pago figura como «Otro» y no como Mercado Pago, aunque la nota lo dice. Sumar un medio propio pide migración y es decisión del responsable.
+
+**E.50:** su flujo de pago quedó verificado de punta a punta en sandbox. Pasar a cobros reales sigue pendiente de autorización aparte (E.148, Fase 5).
