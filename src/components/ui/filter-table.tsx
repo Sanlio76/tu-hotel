@@ -107,15 +107,20 @@ export function FilterTable<T>({
               {rows.map((row) => {
                 const href = rowHref?.(row);
                 return (
-                  <tr key={rowKey(row)} className={href ? "relative hover:bg-stone-50" : undefined}>
+                  <tr key={rowKey(row)} className={href ? "hover:bg-stone-50" : undefined}>
                     {columns.map((col, index) => (
-                      <td key={col.key} className={`px-4 py-3 align-middle ${col.className ?? ""}`}>
-                        {href && index === 0 ? (
+                      <td
+                        key={col.key}
+                        className={href ? col.className : `px-4 py-3 align-middle ${col.className ?? ""}`}
+                      >
+                        {href ? (
                           <Link
                             href={href}
                             scroll={false}
-                            aria-label={rowLabel?.(row)}
-                            className="outline-none after:absolute after:inset-0 after:content-[''] focus-visible:underline"
+                            aria-label={index === 0 ? rowLabel?.(row) : undefined}
+                            aria-hidden={index === 0 ? undefined : true}
+                            tabIndex={index === 0 ? undefined : -1}
+                            className="block min-h-11 px-4 py-3 align-middle outline-none focus-visible:underline"
                           >
                             {col.render(row)}
                           </Link>
