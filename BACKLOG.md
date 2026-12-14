@@ -297,7 +297,7 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.142 | **Paquete 20, Fase C — Reportes: una sola cifra de ocupación** | P1 | H26 | Hecho (8.178, D-214). No publicado. Siguen: Calendario y Recepción |
 | E.143 | **`owner_metrics`: noches vendidas sin doble conteo** | P2 | H26 | Pendiente, pide migración (avisar antes): contar habitación y noche una sola vez (como la serie por día), para «Noches vendidas», tarifa por noche e ingreso por habitación disponible. Ver A-64 |
 | E.144 | **Paquete 20, Fase C — Calendario: confirmación única** | P1 | H26 | Hecho (8.179, D-215). No publicado. Recepción hecha (E.145) |
-| E.145 | **Paquete 20, Fase C — Recepción: ajustes menores** | P1 | H26 | Hecho (8.180, D-216). Con esto la Fase C queda completa. No publicado: falta la suite E2E completa sobre master y el pedido del responsable |
+| E.145 | **Paquete 20, Fase C — Recepción: ajustes menores** | P1 | H26 | Hecho (8.180, D-216). Con esto la Fase C queda completa. Publicado (8.181, Worker e0f84f85) |
 
 Correcciones del editor:
 
