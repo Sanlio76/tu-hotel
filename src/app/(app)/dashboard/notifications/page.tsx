@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireSession } from "@/lib/auth/session";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/ui/page-header";
 import { titleCaseName } from "@/lib/format";
 import { getImportantNotes, getNotifications } from "@/lib/notifications";
 
@@ -39,30 +40,27 @@ export default async function NotificationsPage() {
 
   return (
     <div className="space-y-8">
-      <header className="flex items-center justify-between gap-4">
-        <div className="space-y-1">
-          <p className="text-sm text-stone-500">
-            <Link href="/dashboard" className="hover:text-stone-900">
-              Panel
-            </Link>
-          </p>
-          <h1 className="text-2xl font-semibold tracking-tight">Notificaciones</h1>
-          <p className="text-sm text-stone-600">
-            {unread > 0 ? `${unread} sin leer` : "Sin novedades"}
-          </p>
-        </div>
-
-        {unread > 0 && (
-          <form action={markAllRead}>
-            <button
-              type="submit"
-              className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm font-medium transition-colors hover:bg-stone-100"
-            >
-              Marcar todas leídas
-            </button>
-          </form>
-        )}
-      </header>
+      <PageHeader
+        breadcrumb={
+          <Link href="/dashboard" className="hover:text-stone-900">
+            Panel
+          </Link>
+        }
+        title="Notificaciones"
+        description={unread > 0 ? `${unread} sin leer` : "Sin novedades"}
+        actions={
+          unread > 0 ? (
+            <form action={markAllRead}>
+              <button
+                type="submit"
+                className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm font-medium transition-colors hover:bg-stone-100"
+              >
+                Marcar todas leídas
+              </button>
+            </form>
+          ) : undefined
+        }
+      />
 
       {importantNotes.length > 0 && (
         <Alert

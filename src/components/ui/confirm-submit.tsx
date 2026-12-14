@@ -3,27 +3,51 @@
 import { useState } from "react";
 
 /**
- * Botón destructivo con confirmación en dos pasos (Paquete 20): el primer clic
- * pregunta, el segundo envía el formulario que lo contiene. Rojo y con
- * objetivo táctil de 44 px.
+ * Confirmación única del panel (Paquete 20): toda acción destructiva pide
+ * confirmación en dos pasos, en la misma pantalla (sin `window.confirm`). El
+ * primer clic pregunta; el segundo confirma. Rojo y con objetivo táctil de
+ * 44 px.
+ *
+ * - `ConfirmSubmit`: dentro de un `<form>`; confirmar envía el formulario.
+ * - `ConfirmButton`: sin formulario; confirmar llama a `onConfirm`.
  */
-export function ConfirmSubmit({
+type Shared = {
+  /** Texto del primer botón (p. ej. «Dar de baja esta habitación»). */
+  label: string;
+  /** Pregunta con lo que va a pasar (p. ej. «¿Eliminar a Ana? No se puede deshacer.»). */
+  question: string;
+  /** Texto del botón que confirma (p. ej. «Sí, dar de baja»). */
+  confirmLabel: string;
+  /** «link»: texto rojo (pie de un panel); «button»: botón con borde rojo (filas de una lista). */
+  look?: "link" | "button";
+};
+
+const TRIGGER: Record<NonNullable<Shared["look"]>, string> = {
+  link: "inline-flex min-h-11 items-center rounded-lg px-1 text-sm font-medium text-red-700 hover:underline disabled:opacity-50",
+  button:
+    "inline-flex min-h-11 items-center rounded-lg border border-red-300 bg-white px-3 text-sm font-medium text-red-700 transition-colors hover:bg-red-50 disabled:opacity-50",
+};
+
+function ConfirmFlow({
   label,
   question,
   confirmLabel,
-}: {
-  label: string;
-  question: string;
-  confirmLabel: string;
-}) {
+  look = "link",
+  pending = false,
+  pendingLabel,
+  onConfirm,
+}: Shared & { pending?: boolean; pendingLabel?: string; onConfirm?: () => void }) {
   const [asking, setAsking] = useState(false);
+  if (pending) {
+    return (
+      <button type="button" disabled className={TRIGGER[look]}>
+        {pendingLabel ?? label}
+      </button>
+    );
+  }
   if (!asking) {
     return (
-      <button
-        type="button"
-        onClick={() => setAsking(true)}
-        className="inline-flex min-h-11 items-center rounded-lg px-1 text-sm font-medium text-red-700 hover:underline"
-      >
+      <button type="button" onClick={() => setAsking(true)} className={TRIGGER[look]}>
         {label}
       </button>
     );
@@ -33,7 +57,15 @@ export function ConfirmSubmit({
       <p className="text-sm text-red-900">{question}</p>
       <div className="flex flex-wrap gap-2">
         <button
-          type="submit"
+          type={onConfirm ? "button" : "submit"}
+          onClick={
+            onConfirm
+              ? () => {
+                  setAsking(false);
+                  onConfirm();
+                }
+              : undefined
+          }
           className="inline-flex min-h-11 items-center rounded-lg bg-red-700 px-4 text-sm font-semibold text-white hover:bg-red-600"
         >
           {confirmLabel}
@@ -48,4 +80,16 @@ export function ConfirmSubmit({
       </div>
     </div>
   );
+}
+
+/** Dentro de un `<form>`: confirmar envía el formulario que lo contiene. */
+export function ConfirmSubmit(props: Shared) {
+  return <ConfirmFlow {...props} />;
+}
+
+/** Sin formulario: confirmar llama a `onConfirm` (p. ej. una acción de servidor en una transición). */
+export function ConfirmButton(
+  props: Shared & { onConfirm: () => void; pending?: boolean; pendingLabel?: string },
+) {
+  return <ConfirmFlow {...props} />;
 }

@@ -9,12 +9,16 @@ al panel.
 
 | Componente | Uso |
 |---|---|
-| `PageHeader` | Título, descripción opcional, breadcrumb y acciones a la derecha. |
+| `PageHeader` | **Único encabezado del panel**: título en Quicksand 700 color tinta, descripción opcional, breadcrumb y acciones a la derecha. No armar `<h1>` a mano. |
+| `PageTemplate` | Pantalla con pestañas: `PageHeader` + acción principal que cambia por pestaña + contenido. Usada en «Alojamiento y tarifas». |
 | `Card` | Contenedor `bg-white` + borde `stone-200` + `rounded-2xl` + `p-6`, con título, descripción y pie de botones opcionales. |
 | `Field` | Etiqueta siempre visible + control + ayuda + error. Nunca solo placeholder. |
-| `Button` | `primary` (brand-800), `secondary` (borde), `ghost`, `danger`; tamaños `sm`/`md`; estado `loading` con texto "Guardando…". |
+| `Button` | `primary` (brand-800), `secondary` (borde), `ghost`, `danger`; tamaños `sm`/`md`/`lg` (`lg` = acción principal, 44 px); estado `loading` con texto "Guardando…". Para un `<Link>` o un `<button>` armado a mano, `buttonClass(variant, size)`: no copiar clases. |
 | `Badge` | `neutral`, `success`, `warning`, `danger`, `info` para estados. |
-| `Tabs` | Pestañas por URL (`?tab=`), enlaces reales navegables por teclado. |
+| `Tabs` | Pestañas por URL (`?tab=`), enlaces reales navegables por teclado. Opcionales: `count` (contador) y `tone="accent"` (subrayado picaporte, 44 px). |
+| `SidePanel` + `PanelGroup` | Panel lateral de edición (420 px; pantalla completa en celular), abierto por la URL, con pie fijo de acciones: un solo «Guardar cambios» y la destructiva aparte. |
+| `FilterTable` | Tabla con buscador y chips en la URL; filas que abren su panel; en celular se desplaza en horizontal. |
+| `ConfirmSubmit` / `ConfirmButton` | **Confirmación única** de toda acción destructiva, en dos pasos y en la misma pantalla (no `window.confirm`). `ConfirmSubmit` envía su formulario; `ConfirmButton` llama a una función. |
 | `EmptyState` | Ícono, título, texto y acción para listas vacías. |
 | `DataTable` | Tabla en escritorio y tarjetas apiladas en celular desde las mismas columnas. |
 | `Alert` | Mensajes `ok`/`error`/`warning`/`info` (reemplaza los `<p>` armados a mano). |
@@ -99,3 +103,20 @@ Siempre legibles en español (`src/lib/date-format.ts`), nunca ISO:
 - Título de pestaña, encabezado del panel, portada, login y metadatos: `tuhotel`.
 - Tipografías del sitio público: self-hosted (`src/lib/site-font-google.ts`);
   el panel usa Geist.
+
+## Glosario único (Paquete 20, Fase B)
+
+Las mismas palabras en todo el panel. Si una pantalla usa otra, se corrige a esta.
+
+| Decir | No decir | Qué es |
+|---|---|---|
+| **Alojamiento y tarifas** | Habitaciones / Tarifas (como módulos separados) | La pantalla de habitaciones, tipos, tarifas y promos. |
+| **Tipo de habitación** (o «tipo») | Categoría (para habitaciones; sí para productos y eventos) | Grupo de habitaciones iguales (Doble, Suite). |
+| **Tarifa** | Precio base, lista de precios | Precio por noche (y de fin de semana) que usa un tipo o una habitación. |
+| **Precio propio** | Precio especial, excepción | Precio por noche escrito solo para una habitación; gana sobre la tarifa. |
+| **Hoy cobra…** | Precio heredado | Lo que cobra esta noche, con su origen. |
+| **Promo** | Oferta, combo (salvo en su descripción) | Paquete o descuento sobre la tarifa normal. |
+| **Dar de baja** | Borrar, eliminar (si hay historial) | Baja lógica: se conserva el historial y se puede reactivar. |
+| **Eliminar** | — | Solo cuando se borra de verdad (cuentas de usuario), siempre con confirmación. |
+| **Plan del servicio** | Tarifa mensual del servicio, abono | Lo que el hotel paga por mes por usar tuhotel. «Tarifa» queda solo para el precio de las habitaciones. |
+| **Opciones avanzadas** | Configuración avanzada, extras | Bloque plegado con lo que casi no se toca. |

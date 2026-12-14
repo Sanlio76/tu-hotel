@@ -6,6 +6,7 @@ import { findPossibleDuplicates } from "@/lib/guest-duplicate";
 import { createClient } from "@/lib/supabase/server";
 import { getRoomPrices } from "@/lib/room-prices";
 import { DuplicateGuestDialog } from "@/components/duplicate-guest-dialog";
+import { PageHeader } from "@/components/ui/page-header";
 
 import { createBooking } from "../actions";
 import { GuestFields } from "./guest-fields";
@@ -128,9 +129,7 @@ export default async function NewBookingPage({
 
   return (
     <div className="space-y-8">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Nueva reserva</h1>
-      </header>
+      <PageHeader title="Nueva reserva" />
 
       {error && (
         <p

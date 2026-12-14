@@ -93,6 +93,20 @@ test.describe("/admin (admin global)", () => {
       await card.getByRole("button", { name: "Desactivar acceso" }).click();
       await expect(page.getByText("Acceso desactivado").first()).toBeVisible();
       await expect(card.getByText("Acceso desactivado")).toBeVisible();
+
+      // Confirmación única (Paquete 20, Fase B): pregunta en la pantalla, «Cancelar»
+      // no borra y «Sí, eliminar» borra la cuenta de prueba.
+      await card.getByRole("button", { name: "Eliminar usuario" }).click();
+      const ask = card.getByRole("group", { name: /^¿Eliminar definitivamente a / });
+      await expect(ask).toBeVisible();
+      await ask.getByRole("button", { name: "Cancelar" }).click();
+      await expect(ask).toHaveCount(0);
+      await expect(page.getByText(email).first()).toBeVisible();
+      await card.getByRole("button", { name: "Eliminar usuario" }).click();
+      await card.getByRole("group", { name: /^¿Eliminar definitivamente a / })
+        .getByRole("button", { name: "Sí, eliminar" })
+        .click();
+      await expect(page.getByText(email)).toHaveCount(0);
     } finally {
       const { data: users } = await admin.auth.admin.listUsers({
         page: 1,
