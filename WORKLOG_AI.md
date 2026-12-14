@@ -7622,3 +7622,10 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Capturas** en `docs/paquetes/E154-capturas/` (sin versionar).
 
 **Pendiente:** no publicado. Es una publicación chica según D-224.
+
+## 2026-12-14 — Publicación de E.154 (8.219)
+
+**Pedido del responsable:** «Mergeá y publicá».
+- PR #122 mergeado. Publicado desde `master` actualizado (9127d17) con `npm run deploy:cloudflare`. Worker `d412e878`.
+- **Comprobación en producción:** `/login` 200, `/dashboard` 307, `/h/demo-giraldilla/reservar` 200. Con fechas, la página muestra los tipos. No aparece galería porque ningún hotel tiene fotos de habitación cargadas, como se esperaba.
+- **Suite E2E completa:** no se corrió. Es una publicación chica según D-224: sin migración ni componentes compartidos. Antes se corrieron las E2E puntuales de la web pública (10 OK).
