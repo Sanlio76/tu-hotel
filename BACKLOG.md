@@ -26,7 +26,7 @@ inventario, vence sola y libera la habitación.
 | 1.7 | Auditoría de acciones sensibles | P0 | Toda acción sensible deja registro inmutable con actor, fecha y detalle | Hecho y verificado |
 | 1.8 | Staging con datos ficticios (seed) y servicios externos apagados | P0 | URL protegida, datos 100 % ficticios, sin envíos ni pagos | Hecho y verificado |
 | 1.9 | CI: lint + typecheck + tests | P1 | Pipeline verde obligatorio para integrar | Hecho (sin primera ejecución remota) |
-| 1.10 | Monitoreo de errores y logs | P1 | Error de prueba genera alerta visible | Pendiente: no se conectó proveedor externo |
+| 1.10 | Monitoreo de errores y logs | P1 | Error de prueba genera alerta visible | **Hecho en lo técnico (E.53, E.63; D-105, D-117)**: Sentry conectado en el Worker (`@sentry/cloudflare`, activado por `SENTRY_DSN`) y error de prueba desde `/admin` enviado a producción. Pendiente solo la confirmación visual del responsable en su panel de Sentry (ver E.63). Fila actualizada el 14/12/2026 (8.168). |
 | 1.11 | Documentación: arquitectura, modelo de datos, matriz de permisos inicial | P1 | Documentos en repo; matriz marcada como "a validar con el hotel" | Hecho |
 | 1.12 | Prototipo de restricción de exclusión por fechas/habitación | P1 | La base rechaza dos estadías superpuestas en una prueba | Hecho y verificado |
 

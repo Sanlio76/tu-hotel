@@ -6678,3 +6678,9 @@ Sin migraciones. No publicado.
 **Verificación previa:** suite E2E completa sobre `master` actualizado: **67 OK, 1 omitida**.
 
 **Verificación posterior:** `tuhotel.app`, `/login`, y la web y `/reservar` del hotel demo responden 200.
+
+## 2026-12-14 — BACKLOG: fila 1.10 actualizada (8.168)
+
+**Pedido del responsable:** «Sí, corregila».
+
+La fila 1.10 (monitoreo de errores) seguía diciendo «Pendiente: no se conectó proveedor externo». Sentry ya está conectado desde E.53 (D-105), y el error de prueba se envió en E.63 (D-117). Ahora la fila lo dice, con lo único pendiente: la confirmación visual del responsable en su panel de Sentry. Solo cambia documentación.
