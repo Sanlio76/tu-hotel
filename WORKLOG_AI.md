@@ -6645,3 +6645,22 @@ Sin unitarias nuevas: la lógica usa funciones de `website-links.ts` ya probadas
 **Pendiente del Paquete 17:** paso 5, revisión final de las E2E (A8); casi todo lo de A8 ya quedó cubierto en los pasos 3 y 4.
 
 Sin migraciones. No publicado.
+
+## 2026-12-14 — Paquete 17 cerrado: revisión de pruebas (8.166, E.102, D-208)
+
+**Pedido del responsable:** «Sí, cerralo».
+
+**Revisión de A8:** cada punto de la especificación tiene su prueba.
+- **Unitarias:** `website-links.ts`, `website-board.ts` y el esquema con y sin `board`.
+- **E2E:** las tres de la vista y el panel de páginas en `e2e/editor.spec.ts`.
+- **Cobertura:** el umbral incluye los dos módulos.
+- **Se sumó:** la verificación de que la flecha es azul con la página de origen seleccionada y gris punteada con otra.
+
+**Diferencias con la especificación** (registradas en D-208):
+- sitio de prueba fijo en las E2E;
+- orden del menú en «Menú de navegación»;
+- flechas desde cualquier objeto con vínculo de página.
+
+**Verificación:** las E2E de la vista Páginas: 2 OK. El código de la aplicación no cambió en este paso.
+
+**Estado:** E.102 hecho. Sin migraciones. No publicado. Desde la última publicación (8.163) hay en `master` sin publicar los pasos 3 y 4 del Paquete 17.

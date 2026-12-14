@@ -915,6 +915,13 @@ test.describe("editor del sitio", () => {
       // Flecha Inicio → Habitaciones; el botón «Vínculos» las oculta y las vuelve a mostrar.
       const flecha = (objeto: string) => tablero.locator(`[data-link-object="${objeto}"]`);
       await expect(flecha("qa-ver-hab")).toHaveAttribute("data-link-to", "habitaciones");
+      // Azul y continua con la página de origen seleccionada; gris punteada si se selecciona otra.
+      await expect(flecha("qa-ver-hab")).toHaveAttribute("data-link-active", "true");
+      await tablero.locator('[data-board-page="contacto"]').click({ position: { x: 20, y: 20 } });
+      await expect(flecha("qa-ver-hab")).toHaveAttribute("data-link-active", "false");
+      await expect(flecha("qa-ver-hab")).toHaveAttribute("stroke-dasharray", /\d/);
+      await tablero.locator('[data-board-page="inicio"]').click({ position: { x: 20, y: 20 } });
+      await expect(flecha("qa-ver-hab")).toHaveAttribute("data-link-active", "true");
       await expect(flecha("qa-contacto")).toHaveCount(0);
       const vinculos = page.getByRole("button", { name: "Vínculos", exact: true });
       await vinculos.click();
