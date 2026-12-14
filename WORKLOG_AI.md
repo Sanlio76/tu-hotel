@@ -7414,3 +7414,15 @@ Sin cambios de lógica ni de base. Plan E.148 y BACKLOG corregidos.
 1. Cargar `MP_REFRESH_CRON_SECRET` con `wrangler secret put`.
 2. Agregar `"triggers": { "crons": ["0 9 * * *"] }` (06:00 de Argentina) a `wrangler.jsonc`.
 3. Publicar.
+
+## 2026-12-14 — Fase 4 publicada con el disparador diario (8.208)
+
+**Pedido del responsable:** «Sí, activalo».
+- **PR #111:** `triggers.crons` `0 9 * * *` (06:00 de Argentina) en `wrangler.jsonc`.
+- **Suite completa sobre `master` `1696b26`:** 80 OK y 1 omitida, sin fallas.
+- **Deploy:** Worker `c2c3afe9-36f2-4e8a-98a9-88cee3c222b9`; wrangler informa `schedule: 0 9 * * *`.
+- **Comprobación:**
+  - `/login` responde 200 y `/dashboard` responde 307;
+  - `POST /api/internal/mp-token-refresh` responde 503 «no configurado», como corresponde mientras falte el secreto.
+- **Pendiente del responsable:** cargar `MP_REFRESH_CRON_SECRET` con `wrangler secret put`. Hasta entonces el trabajo corre pero no hace nada.
+- **Hoy no hay ningún hotel conectado**, así que no hay nada que renovar.
