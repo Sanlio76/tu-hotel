@@ -7035,3 +7035,20 @@ En `e2e/rates.spec.ts`, la prueba de fin de semana espera hasta 30 s el aviso «
 - **Migraciones:** ninguna nueva. 0124 y 0125 ya estaban aplicadas.
 - **Comprobación en producción:** `/`, `/login` y `/favicon.ico` responden 200; `/dashboard` responde 307 a `/login`.
 - **Qué entra:** «Cargar varias a la vez» (E.137) y la foto de habitación (E.136). El arreglo de noches de E.143 ya estaba activo por la migración.
+
+## 2026-12-14 — E.148: plan «Conectar con Mercado Pago» (8.190) — propuesta
+
+**Pedido del responsable:** «Planificar “Conectar”». Antes preguntó cómo hace cada hotel para poner su propia cuenta.
+
+**Hecho comprobado:**
+- Cada hotel ya cobra con su cuenta (D-100) y la plata va directo al hotel.
+- Las claves se pegan en Configuración → Cobros y quedan en Vault (0055).
+- El hotel demo tiene la cuenta activa en sandbox, pero **sin clave del webhook**. En producción, sin esa clave, el webhook rechaza el aviso (8.54), así que hoy la reserva no se confirmaría.
+- La pantalla la muestra como «(opcional)».
+
+**Documento:** `docs/paquetes/Plan-E148-conectar-mercado-pago.md`. Contiene:
+- el flujo OAuth según la documentación oficial leída hoy;
+- el diseño: `state` de un solo uso más PKCE, tokens en Vault, renovación con refresh de un solo uso, desconexión y estado «Reconectar»;
+- seis fases (0 a 5), criterios de aceptación, riesgos y preguntas abiertas: firma del webhook con OAuth, comisión de plataforma y a nombre de quién está la aplicación.
+
+**Sin código ni migraciones.** Nada se activó.
