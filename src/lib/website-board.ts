@@ -135,3 +135,42 @@ export function movePageOnBoard(
     page.slug === slug ? { ...page, board: { x: clamp(position.x), y: clamp(position.y) } } : page,
   );
 }
+
+/** Punto en px del lienzo de páginas. */
+export type BoardPoint = { x: number; y: number };
+
+/**
+ * Ruta en ángulo recto de una flecha de vínculo (Paquete 17, A3): sale del
+ * costado del objeto que mira al destino, avanza en horizontal hasta la mitad
+ * del espacio entre los dos, sube o baja y entra al borde del marco destino a
+ * la altura del objeto (acotada al marco). Devuelve los vértices en orden.
+ */
+export function linkArrowPoints(source: BoardRect, target: BoardRect): BoardPoint[] {
+  const sourceMidY = source.y + source.h / 2;
+  const endY = Math.min(target.y + target.h - 24, Math.max(target.y + 24, sourceMidY));
+  const goesRight = target.x + target.w / 2 >= source.x + source.w / 2;
+  const startX = goesRight ? source.x + source.w : source.x;
+  const endX = goesRight ? target.x : target.x + target.w;
+  const midX = (startX + endX) / 2;
+  if (Math.abs(endY - sourceMidY) < 0.5) {
+    return [
+      { x: startX, y: sourceMidY },
+      { x: endX, y: endY },
+    ];
+  }
+  return [
+    { x: startX, y: sourceMidY },
+    { x: midX, y: sourceMidY },
+    { x: midX, y: endY },
+    { x: endX, y: endY },
+  ];
+}
+
+/** Página cuyo marco contiene el punto (la de más arriba si se superponen), o `null`. */
+export function frameAtPoint(frames: Map<string, BoardRect>, point: BoardPoint): string | null {
+  let found: string | null = null;
+  for (const [slug, f] of frames) {
+    if (point.x >= f.x && point.x <= f.x + f.w && point.y >= f.y && point.y <= f.y + f.h) found = slug;
+  }
+  return found;
+}

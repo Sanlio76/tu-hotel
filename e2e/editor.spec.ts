@@ -883,4 +883,89 @@ test.describe("editor del sitio", () => {
       await restoreWebsite(snapshot);
     }
   });
+
+  test("vista Páginas: flechas de vínculos, crear uno arrastrando, deshacer y publicar", async ({ page }) => {
+    const snapshot = await snapshotWebsite();
+    const base = fixtureSite();
+    const lienzo = (objects: unknown[]) => ({ width: 1000, height: 1600, background: "#f8f4eb", objects });
+    const boton = (id: string, y: number, label: string, extra: Record<string, string>) => ({
+      id, type: "button", x: 80, y, w: 240, h: 56, label, ...extra,
+    });
+    const inicio = lienzo([
+      boton("qa-ver-hab", 500, "QA Ver habitaciones", { action: "page", target: "habitaciones" }),
+      boton("qa-contacto", 700, "QA Contacto", { action: "reserve" }),
+    ]);
+    try {
+      await setDraft({
+        theme: base.theme,
+        siteType: "multi",
+        canvas: inicio,
+        pages: [
+          { slug: "inicio", title: "Inicio", canvas: inicio },
+          { slug: "habitaciones", title: "Habitaciones", canvas: lienzo([]) },
+          { slug: "contacto", title: "Contacto", canvas: lienzo([]) },
+        ],
+      });
+      await login(page, DEMO.owner.email, DEMO.owner.password);
+      await openEditor(page);
+      await page.getByRole("group", { name: "Vista del editor" }).getByRole("button", { name: "Páginas" }).click();
+      const tablero = page.getByTestId("pages-board");
+      await expect(tablero.locator("[data-board-page]")).toHaveCount(3);
+
+      // Flecha Inicio → Habitaciones; el botón «Vínculos» las oculta y las vuelve a mostrar.
+      const flecha = (objeto: string) => tablero.locator(`[data-link-object="${objeto}"]`);
+      await expect(flecha("qa-ver-hab")).toHaveAttribute("data-link-to", "habitaciones");
+      await expect(flecha("qa-contacto")).toHaveCount(0);
+      const vinculos = page.getByRole("button", { name: "Vínculos", exact: true });
+      await vinculos.click();
+      await expect(flecha("qa-ver-hab")).toHaveCount(0);
+      await vinculos.click();
+      await expect(flecha("qa-ver-hab")).toHaveCount(1);
+
+      // Señalar «QA Contacto» muestra el punto azul; arrastrarlo a «Contacto» crea el vínculo.
+      async function vincularContacto() {
+        const zona = tablero.locator('[data-board-button="inicio:qa-contacto"]');
+        await zona.hover({ position: { x: 5, y: 5 } });
+        const punto = tablero.getByTestId("link-handle");
+        await expect(punto).toBeVisible();
+        const desde = await punto.boundingBox();
+        const hasta = await tablero.locator('[data-board-page="contacto"]').boundingBox();
+        if (!desde || !hasta) throw new Error("No se pudo medir el punto o la página destino.");
+        await page.mouse.move(desde.x + desde.width / 2, desde.y + desde.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(hasta.x + hasta.width / 2, hasta.y + hasta.height / 2, { steps: 10 });
+        await expect(tablero.getByTestId("link-drag-line")).toHaveCount(1);
+        await page.mouse.up();
+        await expect(flecha("qa-contacto")).toHaveAttribute("data-link-to", "contacto");
+      }
+      await vincularContacto();
+      await expect(page.getByText("Vínculo creado: el botón lleva a «Contacto»")).toBeVisible();
+
+      // Un paso de deshacer.
+      await page.keyboard.press("Control+z");
+      await expect(flecha("qa-contacto")).toHaveCount(0);
+      await expect(flecha("qa-ver-hab")).toHaveCount(1);
+
+      // Soltar en el vacío no cambia nada.
+      const zona = tablero.locator('[data-board-button="inicio:qa-contacto"]');
+      await zona.hover({ position: { x: 5, y: 5 } });
+      const punto = await tablero.getByTestId("link-handle").boundingBox();
+      const caja = await tablero.boundingBox();
+      if (!punto || !caja) throw new Error("No se pudo medir el tablero.");
+      await page.mouse.move(punto.x + punto.width / 2, punto.y + punto.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(caja.x + 8, caja.y + caja.height - 8, { steps: 6 });
+      await page.mouse.up();
+      await expect(flecha("qa-contacto")).toHaveCount(0);
+
+      // Vincular de nuevo, publicar y verificar que el botón del sitio público lleva a la página.
+      await vincularContacto();
+      await publish(page);
+      await page.goto("/h/demo-giraldilla");
+      await page.getByRole("link", { name: "QA Contacto" }).click();
+      await page.waitForURL(/\/h\/demo-giraldilla\/contacto$/);
+    } finally {
+      await restoreWebsite(snapshot);
+    }
+  });
 });

@@ -6576,3 +6576,38 @@ Rama `paso5-pase-paga-en-hotel`.
 **Verificación previa:** `master` tiene el mismo código que pasó la suite E2E completa (65 OK, 1 omitida); solo suma la entrada 8.162 del WORKLOG.
 
 **Verificación posterior:** `tuhotel.app`, `/login`, y la web y `/reservar` del hotel demo responden 200.
+
+## 2026-12-13 — Paquete 17, paso 3: flechas y vínculos arrastrando (8.164, E.102, D-206)
+
+**Pedido del responsable:** «Seguir con la próxima tarea del BACKLOG». E.61 y E.62 siguen bloqueadas por credenciales externas, y E.64 diferida. La próxima sin bloqueo era E.102, paso 3 (A3–A4).
+
+**Cambios:**
+- `src/lib/website-links.ts`: `setPageLink(contenido, página, objeto, destino)`, inmutable. Usa `link` si el objeto lo tiene, si no `action`/`target` del botón. Devuelve el mismo contenido si no cambia nada.
+- `src/lib/website-board.ts`:
+  - `linkArrowPoints(objeto, marco)`: ruta en ángulo recto, entrada acotada al marco;
+  - `frameAtPoint`.
+- `pages-board.tsx`:
+  - capa SVG de flechas: gris punteada; azul y continua las de la página seleccionada o del botón señalado;
+  - botón «Vínculos»;
+  - zonas sobre los botones de las miniaturas con el punto azul;
+  - arrastre con línea provisoria y contorno azul en la página destino; Esc lo cancela.
+- `editor.tsx`: `linkObjectToPage` es un paso de deshacer y avisa «Vínculo creado…».
+
+**Pruebas:**
+- 7 unitarias nuevas: `setPageLink`, `linkArrowPoints`, `frameAtPoint`.
+- E2E nueva en `e2e/editor.spec.ts`:
+  - flecha Inicio → Habitaciones; «Vínculos» la oculta y la vuelve a mostrar;
+  - crear un vínculo arrastrando y deshacerlo; soltar en el vacío no cambia nada;
+  - publicar y comprobar que el botón del sitio público lleva a `/h/demo-giraldilla/contacto`;
+  - el sitio demo se restaura al terminar.
+
+**Verificación:**
+- typecheck, lint, 374 unitarias + 341 de base y cobertura del editor: OK. Build OK.
+- `e2e/editor.spec.ts` completo: 13 OK.
+- Captura revisada: flechas y punto azul en su lugar.
+
+**Pendiente del Paquete 17:**
+- paso 4: «Revisar vínculos», borrar una página con vínculos entrantes y aviso al publicar (A5–A6);
+- paso 5: el resto de las E2E (A8).
+
+Sin migraciones. No publicado.
