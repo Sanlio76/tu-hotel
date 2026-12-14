@@ -295,9 +295,10 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.140 | **Paquete 20, Fase C — Reservas en pestañas por estado** | P1 | H26 | Hecho (8.176, D-212): pestañas con contador, `?status=` compatible, cancelar con confirmación. No publicado. Siguen: Configuración (hecho, E.141), Reportes (hecho, E.142), Calendario (hecho, E.144) y Recepción (hecho, E.145) |
 | E.141 | **Paquete 20, Fase C — Configuración: títulos y «Opciones avanzadas»** | P1 | H26 | Hecho (8.177, D-213). No publicado. Siguen: Reportes, Calendario y Recepción |
 | E.142 | **Paquete 20, Fase C — Reportes: una sola cifra de ocupación** | P1 | H26 | Hecho (8.178, D-214). No publicado. Siguen: Calendario y Recepción |
-| E.143 | **`owner_metrics`: noches vendidas sin doble conteo** | P2 | H26 | Pendiente, pide migración (avisar antes): contar habitación y noche una sola vez (como la serie por día), para «Noches vendidas», tarifa por noche e ingreso por habitación disponible. Ver A-64 |
+| E.143 | **`owner_metrics`: noches vendidas sin doble conteo** | P2 | H26 | Migración 0124 preparada y probada (8.182, D-217), **sin aplicar**: espera la confirmación del responsable. Antes: contar habitación y noche una sola vez (como la serie por día), para «Noches vendidas», tarifa por noche e ingreso por habitación disponible. Ver A-64 |
 | E.144 | **Paquete 20, Fase C — Calendario: confirmación única** | P1 | H26 | Hecho (8.179, D-215). No publicado. Recepción hecha (E.145) |
 | E.145 | **Paquete 20, Fase C — Recepción: ajustes menores** | P1 | H26 | Hecho (8.180, D-216). Con esto la Fase C queda completa. Publicado (8.181, Worker e0f84f85) |
+| E.146 | **Reservas de prueba «QA-POS-…» sobrantes en el hotel demo** | P2 | H26 | Pendiente, pide confirmación (borrado en la base compartida). Hay 77 reservas finalizadas de $3.000, sin líneas de habitación, de corridas viejas de `comercio.spec`. Inflan «Ingresos» en Reportes del demo. Además conviene que la limpieza de `comercio.spec` y `global-setup` las saque del todo |
 
 Correcciones del editor:
 
