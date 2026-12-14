@@ -6664,3 +6664,17 @@ Sin migraciones. No publicado.
 **Verificación:** las E2E de la vista Páginas: 2 OK. El código de la aplicación no cambió en este paso.
 
 **Estado:** E.102 hecho. Sin migraciones. No publicado. Desde la última publicación (8.163) hay en `master` sin publicar los pasos 3 y 4 del Paquete 17.
+
+## 2026-12-14 — Publicación del Paquete 17, pasos 3 y 4 (8.167)
+
+**Decisión del responsable:** «Sí, publicá».
+
+**Qué se publicó:** `master` en el commit `573a0eb` (PR #69, #70 y #71), con `npm run deploy:cloudflare`. Worker version `66a403f4-5d48-4449-b9f8-d040a1a92323`.
+- Vista Páginas del editor: flechas de vínculos, botón «Vínculos» y crear vínculos arrastrando (D-206).
+- Panel Páginas: «Revisar vínculos», borrar una página con vínculos entrantes y aviso al publicar (D-207).
+
+**Migraciones:** ninguna nueva.
+
+**Verificación previa:** suite E2E completa sobre `master` actualizado: **67 OK, 1 omitida**.
+
+**Verificación posterior:** `tuhotel.app`, `/login`, y la web y `/reservar` del hotel demo responden 200.
