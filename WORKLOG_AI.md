@@ -7550,3 +7550,32 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
   - la suite completa corre solo antes de una publicación grande: con migración; o que toque login, permisos, cobros o reservas; o componentes compartidos; o que junte varios paquetes;
   - en las demás se publica sin la suite completa y se avisa.
 - **Supuesto:** el criterio de «grande» lo propuso el asistente y se puede ajustar.
+
+## 2026-12-14 — Paquete 21: pantalla de carga con el logo animado (8.216)
+
+**Pedido del responsable:** arrancar el Paquete 21 (`docs/paquetes/Paquete-21-pantalla-de-carga.md`). **Rama:** `paquete-21-carga`.
+
+**Cambios (solo interfaz, sin dependencias nuevas):**
+- **`public/brand/carga/`:** los tres archivos del responsable y un `LEEME.md` con cómo reemplazarlos. El script se copió a `scripts/convertir-carga.py`; antes se leyó: solo convierte imágenes con Pillow.
+- **`src/components/brand/carga.config.ts`:** rutas, `entradaMs`, `salidaMs`, `retrasoMs` (300), `tamanoPx` (112) y `barraMaxMs`.
+- **`src/components/brand/pantalla-de-carga.tsx`:**
+  - el logo aparece solo después de `retrasoMs`, con `role="status"` y `aria-label="Cargando"`;
+  - la entrada arranca de cero cada vez;
+  - con «reducir movimiento», el logo quieto.
+- **`src/components/brand/barra-de-navegacion.tsx`:** barra de 3 px arriba al tocar un enlace interno. Escucha en la fase de captura, porque `<Link>` cancela el clic.
+- **`loading.tsx` del panel y de la web del hotel:** usan `PantallaDeCarga`; no hay otros `loading.tsx`.
+- **`layout.tsx` raíz:** precarga la entrada con prioridad baja y monta la barra.
+- **`globals.css`:** animación de la barra.
+
+**Verificación (hecho comprobado):**
+- `typecheck` y `lint` sin errores. `npm test`: 408 + 356, todas bien. `build` OK.
+- **Navegador con la red limitada** (2 s de latencia), en un script temporal que ya se borró:
+  - **con red rápida:** el logo no apareció (0 veces);
+  - **con red lenta:** la barra apareció al tocar el enlace y el logo se vio a 112 px desde una copia `blob:`. Al llegar la página, el logo y la barra se fueron;
+  - **en celular (390 px) y en la web del hotel:** el logo se vio;
+  - **con «reducir movimiento»:** se mostró `tuhotel-carga-quieto.png`.
+- **Prueba de la configuración:** con `retrasoMs: 3000` y `tamanoPx: 64` en `carga.config.ts`, el logo no estaba a los 1,5 s y después salió a 64×64. Después se volvieron los valores reales.
+- **E2E puntuales** (regla D-223): `panel`, `public` y `sidebar`, 12 OK y 1 omitida.
+- **Capturas** en `docs/paquetes/Paquete-21/capturas/` (sin versionar): panel en escritorio, en celular y con reducir movimiento, y web del hotel.
+
+**Pendiente:** no publicado. Por D-224 es una publicación chica (no tiene migración ni toca login, permisos, cobros o reservas), aunque el layout raíz afecta todas las páginas.

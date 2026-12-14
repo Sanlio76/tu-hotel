@@ -104,3 +104,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Regla (D-223):** no se crea otro entorno; las E2E se corren solo cuando son muy necesarias (ver `CLAUDE.md`).
 - **Supuesto (D-224):** «publicación grande» = con migración; o que toque login, permisos, cobros o reservas; o componentes compartidos; o que junte varios paquetes. Criterio del asistente, ajustable por el responsable.
 - **Impacto si cambia:** si el gráfico de Disk IO muestra picos fuera de las horas de prueba, hay que buscar la causa en Supabase (archivos temporales, copias de seguridad) o subir el tamaño de la instancia, que tiene costo y necesita autorización.
+
+## A-72 — Pantalla de carga (Paquete 21)
+
+- **Salida omitida:** cuando llega la página, Next.js reemplaza el `loading.tsx` al instante. Reproducir la salida obligaría a demorar el contenido, así que no se usa; `tuhotel-carga-salida.webp` y `salidaMs` quedan disponibles.
+- **Entrada desde cero cada vez:** la animación no se repite y el navegador recuerda que ya se reprodujo. Por eso se muestra una copia en memoria con una dirección nueva (`blob:`), sin volver a descargarla. Si la copia no llegó, se usa el archivo directo y puede verse el logo ya quieto.
+- **Precarga:** la entrada se descarga en todas las páginas con prioridad baja (61 KB). El logo quieto (18 KB) se precarga solo con «reducir movimiento».
+- **Barra fina:** aparece solo al tocar enlaces internos que cambian de página. No aparece en navegaciones hechas por código (cerrar un panel, redirecciones después de guardar). Se oculta sola a los 15 s.
+- **Impacto si cambia:** si se quiere la barra también en esas navegaciones, hay que avisarle desde cada lugar que navega por código.

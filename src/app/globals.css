@@ -63,3 +63,30 @@ body {
       0 8px 10px -6px rgb(0 0 0 / 0.25);
   }
 }
+
+/*
+ * Barra fina de navegación (Paquete 21): avanza rápido al principio y se frena cerca del final
+ * hasta que llega la página. Con «reducir movimiento», queda quieta a media opacidad.
+ */
+@keyframes barra-carga {
+  0% {
+    width: 0;
+  }
+  20% {
+    width: 45%;
+  }
+  100% {
+    width: 90%;
+  }
+}
+.barra-carga-avanza {
+  width: 0;
+  animation: barra-carga 8s cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .barra-carga-avanza {
+    width: 100%;
+    opacity: 0.5;
+    animation: none;
+  }
+}
