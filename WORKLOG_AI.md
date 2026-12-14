@@ -7513,3 +7513,25 @@ Reservas y Configuración no usan este panel.
 - **Comprobación:**
   - `/login` responde 200 y `/dashboard` responde 307;
   - el CSS publicado limita la regla al menú: `aside[data-app-sidebar]{width:16rem}`.
+
+## 2026-12-14 — Aviso de uso de disco de Supabase y plan E.153 (8.213)
+
+**Aviso del responsable:** «supabase me dio un aviso de exceso de IO».
+
+**Diagnóstico (solo lectura en la base, hecho comprobado):**
+- La base pesa 24 MB y casi no lee del disco: el 100 % de las lecturas sale de la memoria.
+- Lo que más trabajo da son las consultas de sesión del login: unas 400.000 en un mes.
+- El trabajo de vencer reservas pendientes corre cada minuto y tarda 18 ms por vez.
+- La base escribió 17 GB de archivos temporales desde el 13/11, sin ninguna consulta de la app que lo explique.
+- No se encontró ninguna consulta de la app que gaste disco de más.
+
+**Causa probable (supuesto):** la carga de las pruebas del 14/12 contra la base compartida con producción: dos suites completas más varias parciales. Falta confirmarlo con el gráfico de Disk IO.
+
+**Plan:** `docs/paquetes/Plan-E153-pruebas-e2e-separadas.md`, con tres opciones:
+- **A:** Supabase local con Docker;
+- **B:** un proyecto de Supabase aparte para las pruebas;
+- **C:** solo bajar la carga.
+
+Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la herramienta `supabase`.
+
+**Estado:** propuesta, sin aprobar. No se cambió nada en la base ni en la configuración.
