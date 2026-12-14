@@ -34,11 +34,16 @@ export type OwnerMetrics = {
   };
 };
 
+/**
+ * Datos de Reportes. Ocupación y tarifa salen solo de `owner_metrics`
+ * (Paquete 20, Fase C): cuenta todas las noches vendidas, también las de
+ * estadías ya finalizadas. `occupancy_report` y `adr_report` siguen en la base
+ * pero la pantalla y la exportación ya no los usan, porque no contaban las
+ * estadías finalizadas y daban otra cifra.
+ */
 export type ReportData = {
-  occupancy: { day: string; occupied: number; total: number }[];
   revenue: { revenue_cents: number; collected_cents: number };
   arrivals: { day: string; arrivals: number; departures: number }[];
-  adr: number;
   owner: OwnerMetrics;
 };
 
@@ -54,11 +59,9 @@ export async function fetchReportData(
 
   const supabase = await createClient();
 
-  const [occ, rev, arr, adr, owner] = await Promise.all([
-    supabase.rpc("occupancy_report", { p_hotel_id: hotelId, p_from: from, p_to: to }),
+  const [rev, arr, owner] = await Promise.all([
     supabase.rpc("revenue_report", { p_hotel_id: hotelId, p_from: from, p_to: to }),
     supabase.rpc("arrivals_departures", { p_hotel_id: hotelId, p_from: from, p_to: to }),
-    supabase.rpc("adr_report", { p_hotel_id: hotelId, p_from: from, p_to: to }),
     supabase.rpc("owner_metrics", { p_hotel_id: hotelId, p_from: from, p_to: to }),
   ]);
 
@@ -67,12 +70,28 @@ export async function fetchReportData(
   }
 
   return {
-    occupancy: (occ.data ?? []) as ReportData["occupancy"],
     revenue: (rev.data?.[0] ?? { revenue_cents: 0, collected_cents: 0 }) as ReportData["revenue"],
     arrivals: (arr.data ?? []) as ReportData["arrivals"],
-    adr: Number(adr.data ?? 0),
     owner: (owner.data ?? {}) as OwnerMetrics,
   };
+}
+
+/**
+ * La cifra única de ocupación del período (Paquete 20, Fase C): habitaciones
+ * ocupadas por noche sobre habitaciones activas, sumando los días. Sale de la
+ * misma cuenta que la tabla y el gráfico por día (cada habitación cuenta una
+ * vez por noche), así que nunca pasa de 100 % aunque haya estadías superpuestas
+ * ya liberadas. `owner.occupancy_pct` suma noches por línea de reserva y puede
+ * contar dos veces la misma habitación y noche.
+ */
+export function occupancyPct(daily: ReadonlyArray<{ occupied: number; total: number }>): number {
+  let occupied = 0;
+  let total = 0;
+  for (const day of daily) {
+    occupied += Number(day.occupied);
+    total += Number(day.total);
+  }
+  return total > 0 ? Math.round((occupied * 10000) / total) / 100 : 0;
 }
 
 export function pesos(cents: number): string {

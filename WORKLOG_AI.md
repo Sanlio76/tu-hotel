@@ -6821,3 +6821,30 @@ En `e2e/rates.spec.ts`, la prueba de fin de semana espera hasta 30 s el aviso «
 - Capturas en escritorio y celular, en la carpeta temporal de la sesión.
 
 **Estado:** sin migraciones. No publicado.
+
+## 2026-12-14 — Paquete 20, Fase C: Reportes con una sola cifra de ocupación (8.178, E.142, D-214)
+
+**Pedido del responsable:** «Seguí con Reportes».
+
+**Hecho comprobado (antes):** había dos ocupaciones distintas.
+- «Ocupación promedio» no contaba las estadías finalizadas (`occupancy_report`): 14,3 % contra 23,8 % en la semana 8–14/12 del demo.
+- Además, «Tarifa media» (`adr_report`) y «Tarifa promedio por noche ocupada» daban dos tarifas distintas.
+
+**Qué cambió (sin migraciones):**
+- **`reports/page.tsx`:**
+  - arriba quedan una sola «Ocupación» y una sola tarifa, más ingresos y cobros;
+  - «Más indicadores» muestra ingreso por habitación disponible, noches vendidas, estadía promedio y cancelaciones;
+  - la tabla «Ocupación por día» usa la misma serie que el gráfico.
+- **`lib/reports.ts`:**
+  - nuevo `occupancyPct(daily)`, la cifra única;
+  - deja de pedir `occupancy_report` y `adr_report`. Siguen en la base.
+- **`api/reports/export`:** CSV y PDF usan las mismas cifras que la pantalla.
+
+**Hallazgo (pendiente, E.143, pide migración):** `owner_metrics` suma noches por línea de reserva. Por eso «Noches vendidas» da 12 en el demo cuando las reales son 10. Los dos excesos son reservas de prueba ya finalizadas, superpuestas en la habitación 101 del 12 al 14/12.
+
+**Verificación:**
+- `npm run typecheck`, `npm run lint`: OK. `npm test`: unitarias 381 OK (3 nuevas de `occupancyPct`) y de base 341 OK. `npm run build`: OK.
+- E2E: `reports` (nuevo: una estadía finalizada en 2020 se cuenta igual en la tarjeta, la tabla y el CSV; se borra al terminar, verificado), `panel`: OK.
+- Capturas en escritorio y celular, en la carpeta temporal de la sesión.
+
+**Estado:** no publicado.

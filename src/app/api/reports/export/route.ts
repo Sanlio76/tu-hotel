@@ -4,7 +4,7 @@ import { requirePermission } from "@/lib/auth/session";
 import { reportPdfEnabled } from "@/lib/env";
 import { isAppError } from "@/lib/errors";
 import { validateReportRange } from "@/lib/report-range";
-import { fetchReportData, pesos } from "@/lib/reports";
+import { fetchReportData, occupancyPct, pesos } from "@/lib/reports";
 import { safeReportFilename } from "@/lib/report-export";
 
 function toCSV(report: Awaited<ReturnType<typeof fetchReportData>>): string {
@@ -12,12 +12,10 @@ function toCSV(report: Awaited<ReturnType<typeof fetchReportData>>): string {
   lines.push("Métrica,Valor");
   lines.push(`Ingresos,${report.revenue.revenue_cents}`);
   lines.push(`Cobros,${report.revenue.collected_cents}`);
-  lines.push(`Tarifa media,${report.adr}`);
   lines.push("");
   lines.push("Día,Ocupadas,Total,%");
-  for (const row of report.occupancy) {
-    const pct = row.total > 0 ? `${((row.occupied / row.total) * 100).toFixed(0)}%` : "";
-    lines.push(`${row.day},${row.occupied},${row.total},${pct}`);
+  for (const row of report.owner.daily) {
+    lines.push(`${row.day},${row.occupied},${row.total},${Number(row.occupancy_pct).toFixed(0)}%`);
   }
   lines.push("");
   lines.push("Día,Llegadas,Salidas");
@@ -26,7 +24,7 @@ function toCSV(report: Awaited<ReturnType<typeof fetchReportData>>): string {
   }
   lines.push("");
   lines.push("Indicadores del dueño,Valor");
-  lines.push(`Ocupación %,${report.owner.occupancy_pct}`);
+  lines.push(`Ocupación %,${occupancyPct(report.owner.daily)}`);
   lines.push(`Tarifa promedio por noche ocupada,${report.owner.adr_cents}`);
   lines.push(`Ingreso por habitación disponible,${report.owner.revpar_cents}`);
   lines.push(`Noches vendidas,${report.owner.nights_sold}`);
@@ -38,11 +36,6 @@ function toCSV(report: Awaited<ReturnType<typeof fetchReportData>>): string {
   lines.push("Origen,Reservas,Noches,Ingreso");
   for (const row of report.owner.by_origin) {
     lines.push(`${row.origin},${row.bookings},${row.nights},${row.revenue_cents}`);
-  }
-  lines.push("");
-  lines.push("Día,Ocupación %");
-  for (const row of report.owner.daily) {
-    lines.push(`${row.day},${row.occupancy_pct}`);
   }
   return lines.join("\n");
 }
@@ -64,13 +57,13 @@ async function toPDF(report: Awaited<ReturnType<typeof fetchReportData>>, title:
     doc.moveDown();
     doc.fontSize(11).text(`Ingresos: ${pesos(report.revenue.revenue_cents)}`);
     doc.text(`Cobros: ${pesos(report.revenue.collected_cents)}`);
-    doc.text(`Tarifa media: ${pesos(report.adr)}`);
+    doc.text(`Ocupación: ${occupancyPct(report.owner.daily).toFixed(1)}%`);
+    doc.text(`Tarifa promedio por noche ocupada: ${pesos(Math.round(Number(report.owner.adr_cents)))}`);
     doc.moveDown();
 
     doc.fontSize(13).text("Ocupación por día");
-    for (const row of report.occupancy) {
-      const pct = row.total > 0 ? `${((row.occupied / row.total) * 100).toFixed(0)}%` : "—";
-      doc.fontSize(10).text(`${row.day}  ${row.occupied}/${row.total}  ${pct}`);
+    for (const row of report.owner.daily) {
+      doc.fontSize(10).text(`${row.day}  ${row.occupied}/${row.total}  ${Number(row.occupancy_pct).toFixed(0)}%`);
     }
     doc.moveDown();
 
