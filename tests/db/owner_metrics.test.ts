@@ -155,3 +155,97 @@ describe("indicadores del dueño (0075)", () => {
     expect(code).toBe("42501");
   });
 });
+
+describe("indicadores del dueño: cada habitación y noche una sola vez (0124, E.143)", () => {
+  let hotelB: string;
+  const OWNER_B = "c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c3";
+
+  async function room(code: string) {
+    return (
+      await client.query<{ id: string }>(
+        `insert into public.rooms (hotel_id, code) values ($1, $2) returning id`,
+        [hotelB, code],
+      )
+    ).rows[0].id;
+  }
+
+  async function booking(code: string, origin: string, status: string, checkIn: string, checkOut: string, total: number) {
+    return (
+      await client.query<{ id: string }>(
+        `insert into public.bookings (hotel_id, code, check_in, check_out, origin, status, total_cents)
+         values ($1, $2, $3, $4, $5, $6, $7) returning id`,
+        [hotelB, code, checkIn, checkOut, origin, status, total],
+      )
+    ).rows[0].id;
+  }
+
+  async function line(bookingId: string, roomId: string, checkIn: string, checkOut: string, status: string) {
+    await client.query(
+      `insert into public.booking_rooms (booking_id, hotel_id, room_id, check_in, check_out, price_cents, status)
+       values ($1, $2, $3, $4, $5, 0, $6)`,
+      [bookingId, hotelB, roomId, checkIn, checkOut, status],
+    );
+  }
+
+  beforeAll(async () => {
+    await createUser(OWNER_B, "owner-b-admin@demo.local");
+    hotelB = await createHotel(client, "owner-b", "Hotel Dueño B");
+    await addMember(client, hotelB, OWNER_B, "hotel_admin");
+    const r201 = await room("201");
+    const r202 = await room("202");
+    const r203 = await room("203");
+
+    // Se fue antes: el check-out liberó su línea, pero conserva las fechas 01→05.
+    const early = await booking("OWNB-1", "web", "checked_out", "2027-02-01", "2027-02-05", 40000);
+    await line(early, r201, "2027-02-01", "2027-02-05", "cancelled");
+    // La 201 se revendió el 02 y 03.
+    const resold = await booking("OWNB-2", "phone", "confirmed", "2027-02-02", "2027-02-04", 20000);
+    await line(resold, r201, "2027-02-02", "2027-02-04", "confirmed");
+    // Una reserva con dos habitaciones: su ingreso cuenta una vez.
+    const multi = await booking("OWNB-3", "walk_in", "confirmed", "2027-02-01", "2027-02-03", 30000);
+    await line(multi, r202, "2027-02-01", "2027-02-03", "confirmed");
+    await line(multi, r203, "2027-02-01", "2027-02-03", "confirmed");
+  });
+
+  afterAll(async () => {
+    await client.query("delete from public.booking_rooms where hotel_id = $1", [hotelB]);
+    await client.query("delete from public.bookings where hotel_id = $1", [hotelB]);
+    await client.query("delete from public.rooms where hotel_id = $1", [hotelB]);
+    await client.query("delete from public.memberships where hotel_id = $1", [hotelB]);
+    await client.query("delete from public.roles where hotel_id = $1", [hotelB]);
+    await client.query("delete from public.profiles where id = $1", [OWNER_B]);
+    await client.query("delete from auth.users where id = $1", [OWNER_B]);
+  });
+
+  it("no cuenta dos veces la habitación revendida ni el ingreso de una reserva de varias habitaciones", async () => {
+    const m = await asUser(OWNER_B, async (c) => {
+      const r = await c.query<{ owner_metrics: Metrics }>(
+        "select public.owner_metrics($1::uuid, '2027-02-01'::date, '2027-02-04'::date) as owner_metrics",
+        [hotelB],
+      );
+      return r.rows[0].owner_metrics;
+    });
+
+    // 201: 01–04 (4) · 202: 01–02 (2) · 203: 01–02 (2). Antes daba 10.
+    expect(m.nights_sold).toBe(8);
+    expect(m.available_room_nights).toBe(12);
+    expect(Number(m.occupancy_pct)).toBeCloseTo(66.67, 1);
+    // La serie por día suma lo mismo que las noches vendidas.
+    expect(m.daily.map((d) => d.occupied)).toEqual([3, 3, 1, 1]);
+    expect(m.daily.reduce((sum, d) => sum + d.occupied, 0)).toBe(m.nights_sold);
+
+    // Ingreso: 400 + 200 + 300 (la de dos habitaciones, una sola vez).
+    expect(Number(m.revenue_cents)).toBe(90000);
+    expect(Number(m.adr_cents)).toBe(11250);
+
+    // Las noches de la 201 revendidas van a la venta activa.
+    const byOrigin = Object.fromEntries(m.by_origin.map((o) => [o.origin, o]));
+    expect(byOrigin.web?.nights).toBe(2);
+    expect(byOrigin.phone?.nights).toBe(2);
+    expect(byOrigin.walk_in?.nights).toBe(4);
+    expect(Number(byOrigin.walk_in?.revenue_cents)).toBe(30000);
+    expect(byOrigin.walk_in?.bookings).toBe(1);
+    expect(m.by_origin.reduce((sum, o) => sum + Number(o.nights), 0)).toBe(m.nights_sold);
+    expect(m.by_origin.reduce((sum, o) => sum + Number(o.revenue_cents), 0)).toBe(Number(m.revenue_cents));
+  });
+});

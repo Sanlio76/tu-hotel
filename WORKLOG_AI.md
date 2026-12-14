@@ -6897,3 +6897,37 @@ En `e2e/rates.spec.ts`, la prueba de fin de semana espera hasta 30 s el aviso «
 - **Publicado** con `npm run deploy:cloudflare` desde `master`. Versión del Worker: `e0f84f85-dd93-48c0-be09-f7f26e939247`.
 - **Comprobación en producción:** `/`, `/login` y `/favicon.ico` responden 200; `/dashboard` sin sesión redirige a `/login`.
 - **Pendiente:** E.143 (doble conteo de noches en `owner_metrics`, pide migración).
+
+## 2026-12-14 — E.143: migración 0124, noches sin doble conteo (8.182, D-217) — preparada, sin aplicar
+
+**Pedido del responsable:** «Sí, prepará la migración».
+
+**Causa (hecho comprobado):** el check-out (0113) y el no-show marcan las líneas como `cancelled` para liberar la habitación, pero conservan sus fechas. Si la habitación se revende, `owner_metrics_period` sumaba las dos líneas.
+
+**Qué cambia (`supabase/migrations/0124_owner_metrics_room_nights.sql`):**
+- Reemplaza solo `owner_metrics_period`. Cada habitación y noche cuenta una vez; si hay superposición, la noche es de la línea activa.
+- El ingreso por origen sale del ingreso por reserva, igual que el total.
+- Repite el `revoke` de 0075. Es solo lectura: no cambia datos.
+
+**Verificación:**
+- **`tests/db/owner_metrics.test.ts`:** caso nuevo con una estadía finalizada y la habitación revendida, más una reserva de dos habitaciones. Con la migración: 8 noches, igual a la suma por día; el ingreso de la reserva de dos habitaciones cuenta una vez; noches e ingresos por origen suman el total.
+- **Sin la migración** la misma prueba falla («expected 10 to be 8»).
+- **Base temporal:** `owner_metrics` y `reports` pasan, 11 OK.
+- **Datos reales del demo, sin aplicar nada:** copia de la función en `pg_temp` dentro de una transacción con `rollback`. Semana 8–14/12: noches 12 → 10 (igual a la suma por día), ocupación 28,57 % → 23,81 % (igual a la que ya muestra Reportes), ADR $19.537,50 → $23.445. Noviembre sin cambios.
+
+**Hallazgo (E.146):** el hotel demo tiene 77 reservas de prueba «QA-POS-…» finalizadas, de $3.000 cada una y sin líneas de habitación. Inflan «Ingresos» en Reportes del demo. No se borraron: pide confirmación.
+
+**Estado:** PR abierto, **sin mergear y sin aplicar** la migración. Falta la confirmación del responsable.
+
+## 2026-12-14 — E.143: migración 0124 aplicada (8.183, D-217)
+
+**Pedido del responsable:** «Sí, aplicala».
+
+- **Antes de aplicar:** en la base compartida, la única migración pendiente era `0124_owner_metrics_room_nights.sql`.
+- **Aplicada** con `npm run db:migrate`, que la registra en `schema_migrations`.
+- **Comprobado después:**
+  - semana 8–14/12 del demo: 10 noches (igual a la suma por día), ocupación 23,81 %, tarifa por noche ocupada $23.445;
+  - permisos sin cambios (`owner_metrics_period` sin acceso directo; `owner_metrics` para `authenticated`).
+- **E2E contra la base ya migrada:** `reports` y `panel`: 4 OK, 1 omitida.
+- **Código publicado:** no cambia. La pantalla usa `owner_metrics` desde la Fase C, así que el arreglo ya se ve en producción sin redeploy.
+- **Sigue pendiente:** E.146 (reservas de prueba «QA-POS-…» sobrantes en el demo; borrarlas pide confirmación).
