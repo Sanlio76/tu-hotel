@@ -4,7 +4,7 @@ import { isModuleEnabled } from "@/lib/hotel-modules";
 import { reportPdfEnabled } from "@/lib/env";
 import { can } from "@/lib/permissions";
 import { validateReportRange } from "@/lib/report-range";
-import { fetchReportData, pesos } from "@/lib/reports";
+import { fetchReportData, occupancyPct, pesos } from "@/lib/reports";
 import { createClient } from "@/lib/supabase/server";
 import { Alert } from "@/components/ui/alert";
 import { PageHeader } from "@/components/ui/page-header";
@@ -47,11 +47,10 @@ export default async function ReportsPage({
 
   const report = await fetchReportData(hotelId, fromDate, toDate);
 
-  const avgOccupancy =
-    report.occupancy.length > 0
-      ? report.occupancy.reduce((sum, d) => sum + (d.total > 0 ? d.occupied / d.total : 0), 0) /
-        report.occupancy.length
-      : 0;
+  // Una sola cifra de ocupación (Paquete 20, Fase C): noches vendidas sobre
+  // noches disponibles, contando también las estadías ya finalizadas.
+  const owner = report.owner;
+  const pct = (value: number, digits = 1) => `${Number(value).toFixed(digits)}%`;
 
   // Comercio (solo con permiso y módulo activo): agregados del período.
   const canViewPos =
@@ -146,6 +145,7 @@ export default async function ReportsPage({
     <div className="space-y-8">
       <PageHeader
         title="Reportes"
+        description="Cómo le fue al hotel en el período. La ocupación cuenta las noches vendidas —también las de estadías ya finalizadas— sobre las habitaciones activas."
       />
 
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -186,46 +186,41 @@ export default async function ReportsPage({
       {rangeError && <Alert tone="warning">{rangeError}</Alert>}
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          label="Ocupación"
+          value={pct(occupancyPct(owner.daily))}
+          hint={`Mismo período año anterior: ${pct(owner.previous.occupancy_pct)}`}
+        />
         <StatCard label="Ingresos (reservas)" value={pesos(report.revenue.revenue_cents)} />
         <StatCard label="Cobros" value={pesos(report.revenue.collected_cents)} />
-        <StatCard label="Tarifa media" value={pesos(report.adr)} />
         <StatCard
-          label="Ocupación promedio"
-          value={`${(avgOccupancy * 100).toFixed(0)}%`}
+          label="Tarifa promedio por noche ocupada"
+          value={pesos(Math.round(Number(owner.adr_cents)))}
+          hint={`Año anterior: ${pesos(Math.round(Number(owner.previous.adr_cents)))}`}
         />
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-base font-semibold text-stone-900">Indicadores del dueño</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <StatCard
-            label="Ocupación"
-            value={`${Number(report.owner.occupancy_pct).toFixed(1)}%`}
-            hint={`Mismo período año anterior: ${Number(report.owner.previous.occupancy_pct).toFixed(1)}%`}
-          />
-          <StatCard
-            label="Tarifa promedio por noche ocupada"
-            value={pesos(Math.round(Number(report.owner.adr_cents)))}
-            hint={`Año anterior: ${pesos(Math.round(Number(report.owner.previous.adr_cents)))}`}
-          />
+        <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Más indicadores</h2>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard
             label="Ingreso por habitación disponible"
-            value={pesos(Math.round(Number(report.owner.revpar_cents)))}
-            hint={`Año anterior: ${pesos(Math.round(Number(report.owner.previous.revpar_cents)))}`}
+            value={pesos(Math.round(Number(owner.revpar_cents)))}
+            hint={`Año anterior: ${pesos(Math.round(Number(owner.previous.revpar_cents)))}`}
           />
           <StatCard
             label="Noches vendidas"
-            value={String(report.owner.nights_sold)}
-            hint={`Año anterior: ${report.owner.previous.nights_sold}`}
+            value={String(owner.nights_sold)}
+            hint={`Año anterior: ${owner.previous.nights_sold}`}
           />
           <StatCard
             label="Estadía promedio"
-            value={`${Number(report.owner.avg_stay_nights).toFixed(1)} noches`}
+            value={`${Number(owner.avg_stay_nights).toFixed(1)} noches`}
           />
           <StatCard
             label="Cancelaciones"
-            value={String(report.owner.cancellations)}
-            hint={`Año anterior: ${report.owner.previous.cancellations}`}
+            value={String(owner.cancellations)}
+            hint={`Año anterior: ${owner.previous.cancellations}`}
           />
         </div>
 
@@ -301,8 +296,8 @@ export default async function ReportsPage({
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-base font-semibold text-stone-900">Ocupación por día</h2>
-        {report.occupancy.length === 0 ? (
+        <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Ocupación por día</h2>
+        {owner.daily.length === 0 ? (
           <p className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
             Sin datos en el período.
           </p>
@@ -318,13 +313,13 @@ export default async function ReportsPage({
                 </tr>
               </thead>
               <tbody>
-                {report.occupancy.map((row) => (
+                {owner.daily.map((row) => (
                   <tr key={row.day} className="border-b border-stone-100">
                     <td className="px-4 py-2">{row.day}</td>
                     <td className="px-4 py-2">{row.occupied}</td>
                     <td className="px-4 py-2">{row.total}</td>
                     <td className="px-4 py-2">
-                      {row.total > 0 ? `${((row.occupied / row.total) * 100).toFixed(0)}%` : "—"}
+                      {row.total > 0 ? pct(row.occupancy_pct, 0) : "—"}
                     </td>
                   </tr>
                 ))}
@@ -335,7 +330,7 @@ export default async function ReportsPage({
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-base font-semibold text-stone-900">Llegadas y salidas</h2>
+        <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Llegadas y salidas</h2>
         {report.arrivals.length === 0 ? (
           <p className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
             Sin datos en el período.
@@ -366,7 +361,7 @@ export default async function ReportsPage({
 
       {commerce && (
         <section className="space-y-4">
-          <h2 className="text-base font-semibold text-stone-900">
+          <h2 className="font-brand text-lg font-semibold text-[#1C2624]">
             Comercio (punto de venta)
           </h2>
           <div className="grid gap-4 sm:grid-cols-2">
