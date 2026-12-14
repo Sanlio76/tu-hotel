@@ -298,7 +298,7 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.143 | **`owner_metrics`: noches vendidas sin doble conteo** | P2 | H26 | Hecho: migración 0124 aplicada en la base compartida (8.183, D-217). Antes: contar habitación y noche una sola vez (como la serie por día), para «Noches vendidas», tarifa por noche e ingreso por habitación disponible. Ver A-64 |
 | E.144 | **Paquete 20, Fase C — Calendario: confirmación única** | P1 | H26 | Hecho (8.179, D-215). No publicado. Recepción hecha (E.145) |
 | E.145 | **Paquete 20, Fase C — Recepción: ajustes menores** | P1 | H26 | Hecho (8.180, D-216). Con esto la Fase C queda completa. Publicado (8.181, Worker e0f84f85) |
-| E.146 | **Reservas de prueba «QA-POS-…» sobrantes en el hotel demo** | P2 | H26 | Pendiente, pide confirmación (borrado en la base compartida). Hay 77 reservas finalizadas de $3.000, sin líneas de habitación, de corridas viejas de `comercio.spec`. Inflan «Ingresos» en Reportes del demo. Además conviene que la limpieza de `comercio.spec` y `global-setup` las saque del todo |
+| E.146 | **Reservas de prueba «QA-POS-…» sobrantes en el hotel demo** | P2 | H26 | Hecho (8.184, D-218): la prueba ya no deja restos; los existentes no se borran por decisión del responsable (pagos inmutables, A-66). Antes: Hay 77 reservas finalizadas de $3.000, sin líneas de habitación, de corridas viejas de `comercio.spec`. Inflan «Ingresos» en Reportes del demo. Además conviene que la limpieza de `comercio.spec` y `global-setup` las saque del todo |
 
 Correcciones del editor:
 

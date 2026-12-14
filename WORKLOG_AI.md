@@ -6931,3 +6931,25 @@ En `e2e/rates.spec.ts`, la prueba de fin de semana espera hasta 30 s el aviso «
 - **E2E contra la base ya migrada:** `reports` y `panel`: 4 OK, 1 omitida.
 - **Código publicado:** no cambia. La pantalla usa `owner_metrics` desde la Fase C, así que el arreglo ya se ve en producción sin redeploy.
 - **Sigue pendiente:** E.146 (reservas de prueba «QA-POS-…» sobrantes en el demo; borrarlas pide confirmación).
+
+## 2026-12-14 — E.146: pruebas E2E sin restos con pago (8.184, D-218)
+
+**Decisión del responsable:** «Solo arreglar la prueba». No se borraron las reservas que ya existen.
+
+**Hecho comprobado:**
+- Las 77 reservas «QA-POS-…» tienen un pago en efectivo cada una. Los pagos no se pueden borrar (trigger `payments_no_delete`), así que la reserva tampoco. `comercio.spec` intentaba borrarlos sin revisar el error.
+- Además, la limpieza borraba las ventas antes que los cargos que apuntan a ellas: esa venta tampoco se borraba.
+- `calendar-move.spec` deja una reserva «MOV-…» con pago por corrida: hay 53, 27 confirmadas.
+
+**Cambios:**
+- `e2e/comercio.spec.ts`: «Cobrar» con importe 0 («Importe inválido.»). Check-out con el saldo de $4.400, motivo y comprobante. Cargos antes que ventas en la limpieza. Si la reserva no se puede borrar, lo avisa en consola.
+- `e2e/calendar-move.spec.ts`: la reserva con pago que no se puede borrar queda cancelada.
+
+**Verificación:**
+- E2E `comercio` y `calendar-move`, conteo de reservas y pagos antes y después:
+  - `comercio`: OK, sin reservas ni pagos nuevos;
+  - `calendar-move`: OK, una «MOV-…» cancelada con pago, lo esperado.
+- typecheck y lint: OK.
+- Una corrida intermedia fallida dejó `QA-POS-1797231738493`, sin pago. Se borró con su huésped de prueba.
+
+**Pendiente:** nada de E.146. Los restos existentes quedan como están (A-66).
