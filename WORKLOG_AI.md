@@ -6784,3 +6784,20 @@ En `e2e/rates.spec.ts`, la prueba de fin de semana espera hasta 30 s el aviso «
 **Observación:** en el equipo del hotel demo quedan dos usuarios «E2E Temporal» de corridas anteriores (no de esta tarea).
 
 **Estado:** sin migraciones. No publicado.
+
+## 2026-12-14 — Paquete 20, Fase C: Reservas en pestañas por estado (8.176, E.140, D-212)
+
+**Pedido del responsable:** «Sí, seguí con Reservas».
+
+**Qué cambió (solo interfaz):**
+- `bookings/page.tsx`: pestañas Todas · Pendientes · Confirmadas · En hotel · Finalizadas · Canceladas, en la URL y con contador (respeta la búsqueda).
+- Las pestañas reemplazan al desplegable de estado. `?status=` sigue funcionando.
+- Cancelar una reserva ahora pide confirmación en la misma pantalla (antes era un clic).
+- Las acciones de servidor no cambian.
+
+**Verificación:**
+- `npm run typecheck`, `npm run lint`: OK. `npm test`: unitarias 378 OK y de base 341 OK. `npm run build`: OK.
+- E2E: `bookings-tabs` (nuevo: pestañas, búsqueda, `?status=` viejo, cancelar con confirmación), `reception` (actualizado a la pestaña), `noshow-damages`, `own-password`, `temp-password`, `guests`: 10 OK. La reserva de prueba se borra al terminar (verificado: 0 restos).
+- Capturas en escritorio y celular, en la carpeta temporal de la sesión.
+
+**Estado:** sin migraciones. No publicado.

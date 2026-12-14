@@ -9,9 +9,11 @@ import { createClient } from "@/lib/supabase/server";
 import { Alert } from "@/components/ui/alert";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { ListToolbar } from "@/components/ui/list-toolbar";
+import { Tabs } from "@/components/ui/tabs";
 import { parsePagination, sanitizeIlike, totalPagesFor } from "@/lib/pagination";
 
 import {
@@ -44,6 +46,24 @@ const STATUS_LABEL: Record<string, string> = {
   checked_out: "Finalizada",
   no_show: "No show",
 };
+
+/**
+ * Pestañas por estado (Paquete 20, Fase C). Cada pestaña agrupa estados; el
+ * filtro viejo `?status=` sigue funcionando y abre la pestaña que lo contiene.
+ */
+const STATUS_TABS = [
+  { id: "todas", label: "Todas", statuses: [] as string[] },
+  { id: "pendientes", label: "Pendientes", statuses: ["pending"] },
+  { id: "confirmadas", label: "Confirmadas", statuses: ["confirmed"] },
+  { id: "en-hotel", label: "En hotel", statuses: ["checked_in"] },
+  { id: "finalizadas", label: "Finalizadas", statuses: ["checked_out"] },
+  { id: "canceladas", label: "Canceladas", statuses: ["cancelled", "expired", "no_show"] },
+] as const;
+type StatusTabId = (typeof STATUS_TABS)[number]["id"];
+
+function tabForStatus(status: string): StatusTabId {
+  return STATUS_TABS.find((t) => (t.statuses as readonly string[]).includes(status))?.id ?? "todas";
+}
 
 const ORIGIN_LABEL: Record<string, string> = {
   phone: "Teléfono",
@@ -96,6 +116,7 @@ export default async function BookingsPage({
     ok?: string;
     q?: string;
     status?: string;
+    tab?: string;
     page?: string;
   }>;
 }) {
@@ -103,10 +124,12 @@ export default async function BookingsPage({
   const bookingsParams = await searchParams;
   const { error, ok } = bookingsParams;
   const q = (bookingsParams.q ?? "").trim();
-  const statusFilter =
-    bookingsParams.status && bookingsParams.status in STATUS_LABEL
-      ? bookingsParams.status
-      : "";
+  const legacyStatus =
+    bookingsParams.status && bookingsParams.status in STATUS_LABEL ? bookingsParams.status : "";
+  const activeTab =
+    STATUS_TABS.find((t) => t.id === bookingsParams.tab) ??
+    STATUS_TABS.find((t) => t.id === tabForStatus(legacyStatus))!;
+  const tabStatuses = activeTab.statuses as readonly string[];
   const pagination = parsePagination(bookingsParams, 25);
 
   const hotel = await requirePermission(hotelId, "bookings", "view");
@@ -136,13 +159,17 @@ export default async function BookingsPage({
     guestIdsForQuery = ((guestHits ?? []) as Array<{ id: string }>).map((g) => g.id);
   }
 
-  const applyBookingFilters = <T extends object>(query: T): T => {
+  const applyBookingFilters = <T extends object>(
+    query: T,
+    statuses: readonly string[] = tabStatuses,
+  ): T => {
     let next = query as unknown as {
       eq: (c: string, v: string) => typeof next;
+      in: (c: string, v: readonly string[]) => typeof next;
       or: (f: string) => typeof next;
     };
     next = next.eq("hotel_id", hotelId);
-    if (statusFilter) next = next.eq("status", statusFilter);
+    if (statuses.length > 0) next = next.in("status", statuses);
     if (q) {
       const safe = sanitizeIlike(q);
       next = next.or(
@@ -154,10 +181,29 @@ export default async function BookingsPage({
     return next as T;
   };
 
-  const { count: totalBookings } = await applyBookingFilters(
-    supabase.from("bookings").select("id", { count: "exact", head: true }),
+  // Contador por pestaña (respeta la búsqueda); «Todas» es la suma.
+  const groupCounts = await Promise.all(
+    STATUS_TABS.filter((t) => t.statuses.length > 0).map(async (t) => {
+      const { count } = await applyBookingFilters(
+        supabase.from("bookings").select("id", { count: "exact", head: true }),
+        t.statuses,
+      );
+      return [t.id, count ?? 0] as const;
+    }),
   );
-  const total = totalBookings ?? 0;
+  const countByTab = new Map<string, number>(groupCounts);
+  countByTab.set(
+    "todas",
+    groupCounts.reduce((sum, [, n]) => sum + n, 0),
+  );
+  const total = countByTab.get(activeTab.id) ?? 0;
+  const tabHref = (id: string) => {
+    const search = new URLSearchParams();
+    if (id !== "todas") search.set("tab", id);
+    if (q) search.set("q", q);
+    const qs = search.toString();
+    return `/dashboard/${hotelId}/bookings${qs ? `?${qs}` : ""}`;
+  };
 
   const { data } = await applyBookingFilters(
     supabase
@@ -223,37 +269,45 @@ export default async function BookingsPage({
       {error && <Alert tone="error">{error}</Alert>}
       {ok && <Alert tone="ok">{ok}</Alert>}
 
+      <Tabs
+        tone="accent"
+        label="Estados de reserva"
+        activeId={activeTab.id}
+        tabs={STATUS_TABS.map((t) => ({
+          id: t.id,
+          label: t.label,
+          count: countByTab.get(t.id) ?? 0,
+          href: tabHref(t.id),
+        }))}
+      />
+
+      {activeTab.id === "canceladas" && (
+        <p className="text-sm text-stone-600">Incluye las reservas vencidas y las marcadas como no show.</p>
+      )}
+
       <ListToolbar
         params={bookingsParams}
         total={total}
         page={pagination.page}
         totalPages={totalPagesFor(total, pagination.pageSize)}
         searchPlaceholder="Buscar por código o huésped…"
-      >
-        <label className="text-sm text-stone-600">
-          <span className="sr-only">Estado</span>
-          <select
-            name="status"
-            defaultValue={statusFilter}
-            className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-900"
-          >
-            <option value="">Todos los estados</option>
-            {Object.entries(STATUS_LABEL).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-      </ListToolbar>
+      />
 
       {bookings.length === 0 ? (
         <EmptyState
-          title={q || statusFilter ? "Sin resultados con esos filtros" : "Todavía no hay reservas"}
+          title={
+            q
+              ? "Sin resultados con esa búsqueda"
+              : activeTab.id !== "todas"
+                ? `No hay reservas en «${activeTab.label}»`
+                : "Todavía no hay reservas"
+          }
           description={
-            q || statusFilter
-              ? "Probá con otro texto o limpiá los filtros."
-              : "Creá la primera desde el botón de arriba."
+            q
+              ? "Probá con otro texto o limpiá la búsqueda."
+              : activeTab.id !== "todas"
+                ? "Mirá las otras pestañas."
+                : "Creá la primera desde el botón de arriba."
           }
           action={
             canCreate ? (
@@ -361,12 +415,12 @@ export default async function BookingsPage({
                   <form action={cancelBooking}>
                     <input type="hidden" name="hotelId" value={hotelId} />
                     <input type="hidden" name="bookingId" value={booking.id} />
-                    <button
-                      type="submit"
-                      className="rounded-lg border border-red-300 px-3 py-1 text-xs font-medium text-red-700 transition-colors hover:bg-red-50"
-                    >
-                      Cancelar
-                    </button>
+                    <ConfirmSubmit
+                      look="button"
+                      label="Cancelar reserva"
+                      question={`¿Cancelar la reserva ${booking.code}? Libera las habitaciones.`}
+                      confirmLabel="Sí, cancelar reserva"
+                    />
                   </form>
                 )}
                 {canOperate && booking.status === "confirmed" && (

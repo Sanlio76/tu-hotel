@@ -178,7 +178,12 @@ test.describe("recepción: llegadas", () => {
       await expect(page.locator("li", { hasText: code1 }).first()).toBeVisible({
         timeout: 30000,
       });
-      await expect(page.locator('select[name="status"]')).toHaveValue("checked_in");
+      // Paquete 20, Fase C: el estado es una pestaña; ?status= abre la que lo contiene.
+      await expect(
+        page
+          .getByRole("navigation", { name: "Estados de reserva" })
+          .getByRole("link", { name: /^En hotel/ }),
+      ).toHaveAttribute("aria-current", "page");
 
       // Buscador global (Ctrl+K) desde el panel de escritorio: encuentra la reserva por código.
       await page.goto(`/dashboard/${hotelId}/reception`);
