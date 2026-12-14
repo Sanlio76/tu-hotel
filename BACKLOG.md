@@ -292,7 +292,8 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.137 | **«Cargar varias a la vez» habitaciones** (Paquete 20) | P2 | H26 | Pendiente: fuera de la Fase A por decisión de la especificación |
 | E.138 | **Paquete 20, Fase B — componentes y glosario únicos** | P1 | H26 | Hecho (8.174, D-210): encabezado, botón principal y confirmación únicos; glosario en la guía de diseño; «Plan del servicio». No publicado. Pendiente para la Fase C: confirmación única en la cancelación del Calendario |
 | E.139 | **Paquete 20, Fase C — Equipo en pestañas** | P1 | H26 | Hecho (8.175, D-211): Personas · Roles, filas y panel lateral, roles de solo lectura. No publicado. Siguen, una rama por módulo: Reservas (hecho, E.140), Configuración (títulos y «Opciones avanzadas»), Reportes (una sola cifra de ocupación), Calendario y Recepción (ajustes menores, con la confirmación única en la cancelación) |
-| E.140 | **Paquete 20, Fase C — Reservas en pestañas por estado** | P1 | H26 | Hecho (8.176, D-212): pestañas con contador, `?status=` compatible, cancelar con confirmación. No publicado. Siguen: Configuración, Reportes, Calendario y Recepción |
+| E.140 | **Paquete 20, Fase C — Reservas en pestañas por estado** | P1 | H26 | Hecho (8.176, D-212): pestañas con contador, `?status=` compatible, cancelar con confirmación. No publicado. Siguen: Configuración (hecho, E.141), Reportes, Calendario y Recepción |
+| E.141 | **Paquete 20, Fase C — Configuración: títulos y «Opciones avanzadas»** | P1 | H26 | Hecho (8.177, D-213). No publicado. Siguen: Reportes, Calendario y Recepción |
 
 Correcciones del editor:
 

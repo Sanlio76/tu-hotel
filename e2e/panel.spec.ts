@@ -23,7 +23,7 @@ test.describe("panel", () => {
 
     await page.getByRole("link", { name: "Configuración" }).click();
     await expect(
-      page.getByRole("heading", { name: /Reglas de estadía/ }),
+      page.getByRole("heading", { level: 1, name: "Configuración" }),
     ).toBeVisible();
   });
 
