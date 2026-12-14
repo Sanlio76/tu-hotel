@@ -7650,3 +7650,11 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - E2E puntuales del área: `lodging` y `team` OK; `promos` falló una vez por la página en carga al archivar y pasó al repetirlo aislado.
 
 **Pendiente:** queda en rama/PR, sin publicar ni desplegar.
+
+## 2026-12-14 — Publicación de E.155 (8.221)
+
+**Pedido del responsable:** «Mergeá y publicá».
+- PR #124 mergeado (`a59da1d`). Sin migraciones nuevas en el merge.
+- Publicado desde `master` actualizado con `npm run deploy:cloudflare`. Worker `70b8d073`.
+- **Comprobación en producción:** `/login` 200, `/dashboard` 307, `/h/demo-giraldilla` 200 y `/h/demo-giraldilla/reservar` 200.
+- **Suite E2E completa:** no se corrió. Antes del merge: `typecheck`, `lint`, `npm test` (411 + 356), E2E nueva `iphone-filas` en WebKit/iPhone 14 y las puntuales `lodging`, `promos` y `team`, todas OK. CI del PR #124 en verde.
