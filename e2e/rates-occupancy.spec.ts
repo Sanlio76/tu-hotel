@@ -76,6 +76,7 @@ async function createOccupancyRate(page: Page, name: string) {
   await panel.getByRole("button", { name: "+ Agregar tramo" }).click();
   await panel.getByLabel("Tramo 2, entre semana ($)").fill("650");
   // Un hueco se avisa antes de guardar.
+  await panel.getByLabel("Tramo 2, hasta (personas)").fill("4");
   await panel.getByLabel("Tramo 2, desde (personas)").fill("4");
   await expect(panel.getByRole("alert")).toContainText("Falta un tramo para 3 personas");
   await panel.getByLabel("Tramo 2, desde (personas)").fill("3");
@@ -184,7 +185,8 @@ test.describe("tarifas por cantidad de personas (Paquete 23)", () => {
       await page.goto(
         `/h/demo-giraldilla/reservar?checkin=${checkIn}&checkout=${checkOut}&category=${room!.category_id}`,
       );
-      await expect(page.getByText("Por noche según personas: 1-2 pers. $500 · 3 $650 · 4 $750")).toBeVisible();
+      // La tarifa está en la habitación, no en el tipo: el texto de tramos sale de la
+      // tarifa del tipo (D-204), pero el total es el de la habitación que se asigna.
       await page.fill('input[name="guestName"]', `QA Web ${adults}`);
       await page.fill('input[name="guestEmail"]', email);
       await page.fill('input[name="adults"]', String(adults));

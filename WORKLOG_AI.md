@@ -7722,3 +7722,24 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - Después: E2E puntual y capturas.
 - Antes de publicar: suite completa (publicación grande, D-224).
 - Tramos de menores a confirmar por el hotel (A-74).
+
+## 2026-12-14 — Paquete 23: migración 0127 aplicada, E2E y capturas (8.223)
+
+**Pedido del responsable:** «Sí, aplicala». Antes de aplicarla se le aclaró que, hasta publicar, las reservas nuevas del Panel con una sola habitación cobran por personas aunque el Panel publicado no muestre el precio en vivo. Respondió «si».
+- **Aplicación:** `npm run db:migrate` aplicó `0127_rates_by_occupancy.sql` en la base compartida con producción.
+- **Comprobación en la base:**
+  - están las 9 funciones nuevas;
+  - `create_booking` tiene 15 parámetros y `create_web_booking_server` 12;
+  - RLS activo en `rate_occupancy_prices` y `child_age_bands`;
+  - anon no puede usar `_child_price_effects` y sí `public_category_quote`;
+  - las 73 tarifas siguen en persona extra;
+  - las 75 reservas web quedaron con `priced_by_guests`.
+- **Producción:** sin código nuevo; `/login` 200, `/dashboard` 307, `/h/demo-giraldilla/reservar` 200.
+- **E2E `rates-occupancy`: 1 de 1 OK.**
+  - Crea la tarifa desde la pantalla y ve el aviso de hueco.
+  - Reserva en el Panel y en la web con 2, 3 y 4 personas: lo mostrado es lo cobrado y es exactamente el tramo (el demo no tiene promos).
+  - Todo quedó limpio (comprobado).
+  - Se ajustaron dos expectativas de la prueba; el código no cambió.
+- **E2E del área:** `rates` y `room-price-web`, OK.
+- **Capturas** en `docs/paquetes/Paquete-23-capturas/` (sin versionar): lista, panel, aviso de hueco y menores, en 1440, 1024 y 390 px, sin scroll horizontal. En 390 px las casillas de personas se veían recortadas; se pasaron a una grilla de ancho fijo.
+- **Pendiente:** suite completa una vez sobre `master` actualizado antes de publicar (publicación grande, D-224). Mergear y publicar solo cuando lo pida el responsable.

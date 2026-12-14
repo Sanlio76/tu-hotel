@@ -172,7 +172,7 @@ export function RatePricingFields({
           Una fila por cantidad de personas. Fin de semana vacío = igual que entre semana.
         </p>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[22rem] text-sm">
+          <table className="w-full min-w-[20rem] text-sm">
             <thead>
               <tr className="text-left text-xs text-stone-500">
                 <th className="pb-1 font-medium">Personas</th>
@@ -187,7 +187,7 @@ export function RatePricingFields({
               {rows.map((r, i) => (
                 <tr key={i} className="align-top">
                   <td className="py-1 pr-2">
-                    <div className="flex items-center gap-1">
+                    <div className="grid w-28 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-1">
                       <input
                         name="tierMin"
                         type="number"
@@ -196,7 +196,7 @@ export function RatePricingFields({
                         value={r.min}
                         onChange={(e) => update(i, "min", e.target.value)}
                         aria-label={`Tramo ${i + 1}, desde (personas)`}
-                        className={`${inputClass} w-16`}
+                        className={`${inputClass} px-1! text-center`}
                       />
                       <span className="text-stone-500">a</span>
                       <input
@@ -207,7 +207,7 @@ export function RatePricingFields({
                         value={r.max}
                         onChange={(e) => update(i, "max", e.target.value)}
                         aria-label={`Tramo ${i + 1}, hasta (personas)`}
-                        className={`${inputClass} w-16`}
+                        className={`${inputClass} px-1! text-center`}
                       />
                     </div>
                   </td>
