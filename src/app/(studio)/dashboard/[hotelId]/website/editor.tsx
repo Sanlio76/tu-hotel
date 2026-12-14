@@ -41,7 +41,15 @@ import { LinkEditor } from "./link-editor";
 import { PagesBoard } from "./pages-board";
 import { PagesPanel } from "./pages-panel";
 import { movePageOnBoard } from "@/lib/website-board";
-import { pageLinks, setPageLink } from "@/lib/website-links";
+import {
+  brokenLinks,
+  incomingLinks,
+  outgoingLinkCounts,
+  pageLinks,
+  retargetPageLinks,
+  setPageLink,
+  unreachablePages,
+} from "@/lib/website-links";
 import { buildStartContent, isBlankSite } from "@/lib/site-onboarding";
 import {
   applyMobileOrder,
@@ -540,6 +548,8 @@ export function WebsiteEditor({
   const [sitePublished, setSitePublishedState] = useState(initialSitePublished);
   const [hasChanges, setHasChanges] = useState(initialHasChanges);
   const [message, setMessage] = useState("");
+  /** Botones sin destino al pedir publicar: se pregunta antes (aviso no bloqueante, A6). */
+  const [brokenPublish, setBrokenPublish] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   /** Referencia elegida a mano para alinear; si no sigue en la selección se usa el último seleccionado. */
@@ -1551,12 +1561,47 @@ export function WebsiteEditor({
           </span>
           <button
             type="button"
-            onClick={handlePublish}
+            onClick={() => handlePublish()}
             disabled={saving || !hasChanges}
             className="h-8 rounded-lg bg-brand-800 px-3 text-xs font-semibold text-white disabled:opacity-50"
           >
             {saving ? "Publicando…" : "Publicar"}
           </button>
+          {brokenPublish !== null && (
+            <div
+              role="alertdialog"
+              aria-label="Botones sin destino"
+              className="fixed right-4 top-14 z-50 w-72 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 shadow-lg"
+            >
+              <p className="font-medium">
+                {brokenPublish === 1
+                  ? "Hay 1 botón sin destino. ¿Publicar igual?"
+                  : `Hay ${brokenPublish} botones sin destino. ¿Publicar igual?`}
+              </p>
+              <p className="mt-1 text-[11px] text-amber-800">
+                Llevan a una página que ya no existe: en la web no hacen nada.
+              </p>
+              <div className="mt-2 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handlePublish(true)}
+                  className="rounded-lg bg-brand-800 px-2.5 py-1 font-semibold text-white hover:bg-brand-700"
+                >
+                  Publicar igual
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBrokenPublish(null);
+                    setRailPanel("pages");
+                  }}
+                  className="rounded-lg border border-amber-300 px-2.5 py-1 hover:bg-amber-100"
+                >
+                  Revisar vínculos
+                </button>
+              </div>
+            </div>
+          )}
         </header>
         <p role="note" className="border-b border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
           El diseño fino se hace en la compu. Desde el teléfono podés cambiar textos, fotos, colores y enlaces.
@@ -1892,12 +1937,22 @@ export function WebsiteEditor({
     setSelectedIds([]);
   }
 
-  function removePage(index: number) {
-    const d = draftRef.current;
-    const list = d.pages ?? [];
+  /**
+   * Borra una página. Con `retargetToHome`, los botones de otras páginas que
+   * llevaban a ella pasan a la de inicio (la primera que queda), en el mismo
+   * paso de deshacer (A6).
+   */
+  function removePage(index: number, retargetToHome = false) {
+    const original = draftRef.current;
+    const list = original.pages ?? [];
     if (list.length <= 1) return;
     const removed = list[index];
-    const pages = list.filter((_, i) => i !== index);
+    const remaining = list.filter((_, i) => i !== index);
+    const d =
+      retargetToHome && removed
+        ? retargetPageLinks(original, removed.slug, remaining[0].slug)
+        : original;
+    const pages = (d.pages ?? list).filter((_, i) => i !== index);
     const nextActive = Math.min(index, pages.length - 1);
     const nav = removed
       ? d.nav?.filter((item) => item.pageSlug !== removed.slug)
@@ -1957,7 +2012,17 @@ export function WebsiteEditor({
     setMessage(`Vínculo creado: el botón lleva a «${title}». Ctrl + Z lo deshace.`);
   }
 
-  async function handlePublish() {
+  /** Lleva a editar un objeto de una página (aviso «Ir al botón»). */
+  function goToObject(slug: string, objectId: string) {
+    const index = (draftRef.current.pages ?? []).findIndex((p) => p.slug === slug);
+    if (index < 0) return;
+    switchPage(index);
+    setEditorMode("edit");
+    setViewMode("desktop");
+    setSelectedIds([objectId]);
+  }
+
+  async function handlePublish(force = false) {
     // Toda foto necesita descripción antes de publicar: se lleva al usuario a la primera.
     const missingAlt = imagesMissingAlt(draftRef.current);
     if (missingAlt.length > 0) {
@@ -1975,6 +2040,13 @@ export function WebsiteEditor({
       }
       return;
     }
+    // Botones que llevan a páginas que ya no existen: se avisa, pero se puede publicar igual.
+    const broken = brokenLinks(draftRef.current).length;
+    if (broken > 0 && !force) {
+      setBrokenPublish(broken);
+      return;
+    }
+    setBrokenPublish(null);
     setSaving(true);
     setMessage("");
     // Lo pendiente del guardado automático se guarda primero (nunca queda uno viejo después).
@@ -2333,12 +2405,47 @@ export function WebsiteEditor({
           </button>
           <button
             type="button"
-            onClick={handlePublish}
+            onClick={() => handlePublish()}
             disabled={saving || !hasChanges}
             className="h-8 rounded-lg bg-brand-800 px-4 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
           >
             {saving ? "Publicando…" : "Publicar"}
           </button>
+          {brokenPublish !== null && (
+            <div
+              role="alertdialog"
+              aria-label="Botones sin destino"
+              className="fixed right-4 top-14 z-50 w-72 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 shadow-lg"
+            >
+              <p className="font-medium">
+                {brokenPublish === 1
+                  ? "Hay 1 botón sin destino. ¿Publicar igual?"
+                  : `Hay ${brokenPublish} botones sin destino. ¿Publicar igual?`}
+              </p>
+              <p className="mt-1 text-[11px] text-amber-800">
+                Llevan a una página que ya no existe: en la web no hacen nada.
+              </p>
+              <div className="mt-2 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handlePublish(true)}
+                  className="rounded-lg bg-brand-800 px-2.5 py-1 font-semibold text-white hover:bg-brand-700"
+                >
+                  Publicar igual
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBrokenPublish(null);
+                    setRailPanel("pages");
+                  }}
+                  className="rounded-lg border border-amber-300 px-2.5 py-1 hover:bg-amber-100"
+                >
+                  Revisar vínculos
+                </button>
+              </div>
+            </div>
+          )}
           <div className="relative" data-menu-root>
             <button
               type="button"
@@ -2590,6 +2697,29 @@ export function WebsiteEditor({
                     onReorder={movePage}
                     onRemove={removePage}
                     onChangeNav={setNav}
+                    outgoing={outgoingLinkCounts(draft)}
+                    incomingCount={(slug) => incomingLinks(draft, slug).length}
+                    issues={[
+                      ...brokenLinks(draft).map((link) => {
+                        const from = pages.find((p) => p.slug === link.fromSlug);
+                        const obj = from?.canvas.objects.find((o) => o.id === link.objectId);
+                        return {
+                          key: `roto:${link.fromSlug}:${link.objectId}`,
+                          text: `«${obj ? layerLabel(obj) : "Objeto"}» en «${from?.title ?? link.fromSlug}» lleva a «${link.toSlug}», que ya no existe.`,
+                          action: "Ir al botón",
+                          onAction: () => goToObject(link.fromSlug, link.objectId),
+                        };
+                      }),
+                      ...unreachablePages(draft).map((slug) => {
+                        const index = pages.findIndex((p) => p.slug === slug);
+                        return {
+                          key: `suelta:${slug}`,
+                          text: `«${pages[index]?.title ?? slug}» no está en el menú y ningún botón lleva a ella.`,
+                          action: "Ver la página",
+                          onAction: () => openPage(index),
+                        };
+                      }),
+                    ]}
                   />
                 )}
               </div>

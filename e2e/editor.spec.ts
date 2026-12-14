@@ -968,4 +968,80 @@ test.describe("editor del sitio", () => {
       await restoreWebsite(snapshot);
     }
   });
+
+  test("panel Páginas: revisar vínculos, renombrar con doble clic, borrar con vínculos entrantes y aviso al publicar", async ({ page }) => {
+    const snapshot = await snapshotWebsite();
+    const base = fixtureSite();
+    const lienzo = (objects: unknown[]) => ({ width: 1000, height: 1600, background: "#f8f4eb", objects });
+    const boton = (id: string, y: number, label: string, target: string) => ({
+      id, type: "button", x: 80, y, w: 240, h: 56, label, action: "page", target,
+    });
+    const inicio = lienzo([
+      boton("qa-a-hab", 500, "QA A habitaciones", "habitaciones"),
+      boton("qa-roto", 700, "QA Roto", "vieja"),
+    ]);
+    try {
+      await setDraft({
+        theme: base.theme,
+        siteType: "multi",
+        canvas: inicio,
+        pages: [
+          { slug: "inicio", title: "Inicio", canvas: inicio },
+          { slug: "habitaciones", title: "Habitaciones", canvas: lienzo([]) },
+          { slug: "contacto", title: "Contacto", canvas: lienzo([]) },
+        ],
+        // «Contacto» fuera del menú y sin vínculos: no se puede llegar a ella.
+        nav: [{ pageSlug: "inicio" }, { pageSlug: "habitaciones" }],
+      });
+      await login(page, DEMO.owner.email, DEMO.owner.password);
+      await openEditor(page);
+      const panel = await openRail(page, "Páginas");
+      const revisar = panel.getByRole("region", { name: "Revisar vínculos" });
+
+      // Avisos: el botón roto y la página a la que no se llega; conteo «2 →» en Inicio.
+      await expect(revisar.getByText("«Botón · QA Roto» en «Inicio» lleva a «vieja», que ya no existe.")).toBeVisible();
+      await expect(revisar.getByText("«Contacto» no está en el menú y ningún botón lleva a ella.")).toBeVisible();
+      await expect(panel.getByTestId("outgoing-count")).toHaveText("2 →");
+
+      // «Ir al botón» lleva a editar Inicio con el botón seleccionado.
+      await revisar.getByRole("button", { name: "Ir al botón" }).click();
+      const modo = page.getByRole("group", { name: "Vista del editor" });
+      await expect(modo.getByRole("button", { name: "Editar" })).toHaveAttribute("aria-pressed", "true");
+      await expect(page.getByLabel("Página que se edita")).toHaveValue("0");
+
+      // Renombrar con doble clic: cambia el nombre, no el slug (el vínculo sigue sano).
+      await panel.getByRole("button", { name: "Habitaciones", exact: true }).dblclick();
+      const nombre = panel.getByLabel("Nombre de la página Habitaciones");
+      await nombre.fill("Cuartos");
+      await nombre.press("Enter");
+      await expect(panel.getByRole("button", { name: "Cuartos", exact: true })).toBeVisible();
+      await expect(revisar.getByRole("listitem")).toHaveCount(2);
+
+      // Borrar «Cuartos», a la que lleva un botón de Inicio: se ofrece pasarlo a Inicio.
+      await panel.getByRole("button", { name: "Eliminar Cuartos" }).click();
+      const confirmar = panel.getByRole("group", { name: "Confirmar eliminar Cuartos" });
+      await expect(confirmar).toContainText("1 botón de otra página lleva a ella y quedaría sin destino.");
+      await confirmar.getByRole("button", { name: "Sí, y pasarlos a «Inicio»" }).click();
+      await expect(panel.getByRole("button", { name: "Cuartos", exact: true })).toHaveCount(0);
+      // El botón pasó a Inicio: no hay un aviso nuevo de vínculo roto.
+      await expect(revisar.getByText(/lleva a «habitaciones»/)).toHaveCount(0);
+      await expect(revisar.getByText(/QA Roto/)).toBeVisible();
+
+      // Un paso de deshacer devuelve la página.
+      await page.getByRole("button", { name: "Deshacer", exact: true }).click();
+      await expect(panel.getByRole("button", { name: "Cuartos", exact: true })).toBeVisible();
+
+      // Publicar con un botón sin destino: aviso no bloqueante.
+      await page.getByRole("button", { name: "Publicar", exact: true }).click();
+      const aviso = page.getByRole("alertdialog", { name: "Botones sin destino" });
+      await expect(aviso).toContainText("Hay 1 botón sin destino. ¿Publicar igual?");
+      await aviso.getByRole("button", { name: "Revisar vínculos" }).click();
+      await expect(aviso).toHaveCount(0);
+      await page.getByRole("button", { name: "Publicar", exact: true }).click();
+      await aviso.getByRole("button", { name: "Publicar igual" }).click();
+      await expect(page.getByText(/Publicado: lo que ves en el editor|Guardado y publicado/)).toBeVisible();
+    } finally {
+      await restoreWebsite(snapshot);
+    }
+  });
 });
