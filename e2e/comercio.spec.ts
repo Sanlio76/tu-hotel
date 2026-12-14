@@ -91,7 +91,6 @@ test.describe("comercio (POS)", () => {
           await admin.from("pos_sale_items").delete().eq("sale_id", s.id);
           if (s.booking_id) {
             await admin.from("booking_charges").delete().eq("booking_id", s.booking_id);
-            await admin.from("payments").delete().eq("booking_id", s.booking_id);
             await admin.from("booking_rooms").delete().eq("booking_id", s.booking_id);
             await admin.from("bookings").delete().eq("id", s.booking_id);
           }
@@ -305,29 +304,36 @@ test.describe("comercio (POS)", () => {
         timeout: 20000,
       });
 
-      // Cobrar el saldo completo y hacer check-out con N° de comprobante.
+      // Cobrar: la prueba NO registra pagos. Los pagos son inmutables (trigger
+      // payments_no_delete) y cada corrida dejaba una reserva con su pago en el
+      // demo (E.146). Se prueba el formulario con un importe inválido.
       // La tarjeta de En casa es la que trae el formulario de check-out.
       const card = page
         .locator("li", { hasText: code })
         .filter({ has: page.locator('input[name="invoiceNumber"]') })
         .first();
-      await card.getByRole("spinbutton", { name: "Cobrar ($)" }).fill("4400");
+      await card.getByRole("spinbutton", { name: "Cobrar ($)" }).fill("0");
       await card.getByRole("button", { name: "Cobrar", exact: true }).click();
-      await expect(page.getByText("Pago registrado")).toBeVisible({
+      await expect(page.getByText("Importe inválido.")).toBeVisible({
         timeout: 20000,
       });
 
-      const cardAfterPay = page
+      // Check-out con saldo pendiente ($4.400): pide motivo, y N° de comprobante.
+      // El error vuelve a la pestaña por defecto: se reabre la reserva.
+      await page.goto(`/dashboard/${hotelId}/reception?tab=en-casa&code=${code}`);
+      const cardCheckOut = page
         .locator("li", { hasText: code })
         .filter({ has: page.locator('input[name="invoiceNumber"]') })
         .first();
-      await cardAfterPay.locator('input[name="invoiceNumber"]').fill("B 0003-00001234");
-      await cardAfterPay.getByRole("button", { name: "Check-out" }).click();
+      await expect(cardCheckOut.getByText(/Queda un saldo pendiente de \$\s?4\.400/)).toBeVisible();
+      await cardCheckOut.locator('input[name="balanceReason"]').fill("Prueba E2E sin cobro");
+      await cardCheckOut.locator('input[name="invoiceNumber"]').fill("B 0003-00001234");
+      await cardCheckOut.getByRole("button", { name: "Check-out" }).click();
       await expect(page.getByText("Check-out registrado")).toBeVisible({
         timeout: 20000,
       });
 
-      // Detalle de cuenta: saldo 0 y el comprobante cargado.
+      // Detalle de cuenta: el comprobante cargado.
       await page.goto(`/dashboard/${hotelId}/bookings/cuenta/${bookingId}`);
       await expect(page.getByText("B 0003-00001234")).toBeVisible({
         timeout: 20000,
@@ -342,14 +348,21 @@ test.describe("comercio (POS)", () => {
           .from("pos_sales")
           .select("id")
           .eq("booking_id", bookingId);
+        // Los cargos apuntan a la venta: van primero.
+        await admin.from("booking_charges").delete().eq("booking_id", bookingId);
         for (const s of bookingSales ?? []) {
           await admin.from("pos_sale_items").delete().eq("sale_id", s.id);
         }
         await admin.from("pos_sales").delete().eq("booking_id", bookingId);
-        await admin.from("booking_charges").delete().eq("booking_id", bookingId);
         await admin.from("booking_rooms").delete().eq("booking_id", bookingId);
-        await admin.from("payments").delete().eq("booking_id", bookingId);
-        await admin.from("bookings").delete().eq("id", bookingId);
+        const { error: bookingDeleteError } = await admin
+          .from("bookings")
+          .delete()
+          .eq("id", bookingId);
+        // Si la reserva no se puede borrar (p. ej. quedó un pago), que se vea.
+        if (bookingDeleteError) {
+          console.error(`comercio.spec: no se pudo borrar ${code}: ${bookingDeleteError.message}`);
+        }
       }
       if (pointId) {
         const { data: sales } = await admin

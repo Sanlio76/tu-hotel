@@ -205,10 +205,15 @@ test.describe("calendario: mover reservas arrastrando", () => {
     } finally {
       // Los pagos son inmutables (trigger): se borran las líneas (la reserva
       // deja de salir en el calendario) y las reservas que quedan sin FK.
+      // La que tiene pago no se puede borrar: queda cancelada, para que no
+      // sume en Reportes ni en Reservas (E.146).
       for (const bid of [booking1Id, booking2Id]) {
         await admin.from("booking_charges").delete().eq("booking_id", bid);
         await admin.from("booking_rooms").delete().eq("booking_id", bid);
-        await admin.from("bookings").delete().eq("id", bid);
+        const { error } = await admin.from("bookings").delete().eq("id", bid);
+        if (error) {
+          await admin.from("bookings").update({ status: "cancelled" }).eq("id", bid);
+        }
       }
       await admin.from("rooms").update({ base_price_cents: originalBOverride }).eq("id", roomB.id);
     }
