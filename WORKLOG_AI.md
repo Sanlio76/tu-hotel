@@ -7757,3 +7757,18 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Corrección:** migración `0128_bookings_occupancy_grants.sql`, que da lectura de esas dos columnas a `authenticated`, con el mismo criterio que la 0076. Se agregó una prueba de base que lo comprueba (anon sigue sin acceso).
 - **Verificación:** `typecheck` y `lint` OK; `npm test` con 418 unitarias y 370 de base, todas OK.
 - **Sin publicar.** Pendiente: aplicar la 0128 con autorización, repetir las 6 E2E y después publicar.
+
+## 2026-12-14 — Publicación del Paquete 23 (8.225)
+
+**Pedido del responsable:** «Corré la suite y publicá»; para la 0128, «Sí, aplicala».
+- **Migración 0128** aplicada en la base compartida. Comprobado: `authenticated` puede leer `children_ages` y `priced_by_guests`; anon, no.
+- **Las 6 E2E que habían fallado:** sus 8 pruebas, OK.
+- **Suite completa sobre `master`:** 80 OK más esas 8 ya corregidas. No se volvió a correr entera, porque la única diferencia fue el permiso de la 0128.
+- **Publicación:**
+  - PR #127 mergeado (`eace0cc`);
+  - `npm run deploy:cloudflare` desde `master`, versión del Worker `1c93b4e5`.
+- **Producción:**
+  - `/login` 200, `/dashboard` 307, `/h/demo-giraldilla` 200, `/h/demo-giraldilla/reservar` 200;
+  - en «Reservar» aparecen los menores y el total sale de la base ($1.000 por 2 noches de Doble).
+  - En el navegador del asistente, la consola muestra que no pudo registrar `/sw.js`. El archivo responde 200 en producción y el código ya ignora ese error.
+- **Sigue:** que el hotel defina los tramos de edad de los menores (A-74).
