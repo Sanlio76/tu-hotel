@@ -127,6 +127,18 @@ test.describe("Paneles: tamaño y orden (Paquete 22)", () => {
     const wideBox = await page.getByRole("dialog", { name: "Nueva promo" }).boundingBox();
     expect(Math.round(wideBox!.width)).toBe(760);
     expect(Math.abs(wideBox!.x + wideBox!.width / 2 - 720)).toBeLessThanOrEqual(1);
+
+    // Con el menú lateral fijado abierto, los paneles no toman el ancho del menú (8.211: la regla
+    // del menú alcanzaba a cualquier `aside` y dejaba la ventana de la promo en 256 px).
+    await page.context().addCookies([{ name: "sidebar-expanded", value: "1", url: page.url() }]);
+    await page.setViewportSize({ width: 1425, height: 741 });
+    await page.goto(`/dashboard/${hotelId}/rooms?tab=promos&nuevo=1`);
+    await expect(page.locator(".app-shell")).toHaveAttribute("data-sidebar", "expanded");
+    const wideOpen = page.getByRole("dialog", { name: "Nueva promo" });
+    expect(Math.round((await wideOpen.boundingBox())!.width)).toBe(760);
+    await expectTidy(page, wideOpen);
+    await page.goto(`/dashboard/${hotelId}/rooms?edit=${room!.id}`);
+    expect(Math.round((await page.getByRole("dialog").boundingBox())!.width)).toBe(480);
   });
 
   test("La promo muestra solo los campos de su tipo, con los cuatro grupos", async ({ page }) => {

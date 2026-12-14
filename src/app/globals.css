@@ -46,16 +46,18 @@ body {
  * cookie `sidebar-expanded` y marca data-sidebar en .app-shell; acá se
  * resuelve el corrimiento del contenido solo en lg+. La expansión temporal
  * por hover (aside:hover) NO corre el contenido y lleva sombra.
+ * Solo el `aside[data-app-sidebar]` del menú: un `aside` cualquiera (paneles,
+ * ventana de la promo) no debe tomar el ancho del menú (Paquete 22, 8.211).
  */
 @media (min-width: 1024px) {
   .app-shell[data-sidebar="expanded"] > main {
     padding-left: 16rem;
   }
-  .app-shell[data-sidebar="expanded"] aside {
+  .app-shell[data-sidebar="expanded"] aside[data-app-sidebar] {
     width: 16rem;
     box-shadow: none;
   }
-  .app-shell[data-sidebar="collapsed"] aside:hover {
+  .app-shell[data-sidebar="collapsed"] aside[data-app-sidebar]:hover {
     box-shadow:
       0 10px 25px -5px rgb(0 0 0 / 0.25),
       0 8px 10px -6px rgb(0 0 0 / 0.25);

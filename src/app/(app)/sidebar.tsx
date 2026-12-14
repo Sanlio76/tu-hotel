@@ -472,7 +472,7 @@ export function Sidebar({
       </header>
 
       {/* Menú lateral (auto-ocultable: se expande al pasar el mouse) */}
-      <aside className="group fixed bottom-0 left-0 top-14 z-30 hidden w-16 flex-col overflow-y-auto overflow-x-hidden border-r border-stone-200 bg-white transition-all duration-150 [scrollbar-color:#d6d3d1_transparent] [scrollbar-width:thin] hover:w-64 hover:shadow-lg lg:flex">
+      <aside data-app-sidebar className="group fixed bottom-0 left-0 top-14 z-30 hidden w-16 flex-col overflow-y-auto overflow-x-hidden border-r border-stone-200 bg-white transition-all duration-150 [scrollbar-color:#d6d3d1_transparent] [scrollbar-width:thin] hover:w-64 hover:shadow-lg lg:flex">
         <nav className="flex-1 px-2 py-4">
           {hotel ? (
             GROUPS.map((group) => {
