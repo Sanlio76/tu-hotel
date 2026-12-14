@@ -1,4 +1,5 @@
 import { requirePermission } from "@/lib/auth/session";
+import { maskedMpUser, mpOAuthConfig } from "@/lib/mp-oauth";
 import { can } from "@/lib/permissions";
 import { siteRootDomain } from "@/lib/site-domain";
 import { createClient } from "@/lib/supabase/server";
@@ -26,6 +27,7 @@ import {
   saveHotelRules,
   savePaymentAccount,
   saveTicketWidth,
+  startMpConnect,
 } from "./actions";
 
 
@@ -171,9 +173,24 @@ export default async function SettingsPage({
   const paymentStatus = (Array.isArray(paymentStatusData)
     ? paymentStatusData[0]
     : paymentStatusData) as
-    | { has_webhook_secret?: boolean }
+    | {
+        has_webhook_secret?: boolean;
+        connection?: string | null;
+        mp_user_id?: string | null;
+        connected_at?: string | null;
+        reconnect_reason?: string | null;
+      }
     | undefined;
   const hasWebhookSecret = paymentStatus?.has_webhook_secret === true;
+  // «Conectar con Mercado Pago» (E.148): conexión OAuth, en lugar de copiar claves.
+  const oauthConnected = paymentStatus?.connection === "oauth";
+  const reconnectReason = paymentStatus?.reconnect_reason ?? null;
+  const connectAvailable = mpOAuthConfig("https://tuhotel.app") !== null;
+  const connectedSince = paymentStatus?.connected_at
+    ? new Intl.DateTimeFormat("es-AR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "America/Argentina/Buenos_Aires" }).format(
+        new Date(paymentStatus.connected_at),
+      )
+    : null;
 
   const settings = (hotelRow?.settings ?? {}) as HotelSettings;
   const hotelMin = settings.min_stay ?? null;
@@ -443,102 +460,176 @@ export default async function SettingsPage({
           directo a la cuenta del hotel.
         </p>
 
-        <div className="mt-3 flex items-center gap-2">
-          <span
-            className={
-              paymentAccount
-                ? "rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800"
-                : "rounded-full bg-stone-200 px-2.5 py-0.5 text-xs font-medium text-stone-700"
-            }
-          >
-            {paymentAccount ? "Cuenta conectada" : "Sin cuenta conectada"}
-          </span>
-          {paymentAccount && (
-            <span className="text-xs text-stone-500">
-              {paymentAccount.sandbox ? "Modo sandbox (prueba)" : "Modo producción"}
-              {paymentAccount.enabled ? "" : " · deshabilitado"}
-              {hasWebhookSecret
-                ? " · firma verificada"
-                : paymentAccount.sandbox
-                  ? " · sin clave de webhook (hace falta para el modo real)"
-                  : " · sin clave de webhook"}
-            </span>
-          )}
-        </div>
-
-        <form action={savePaymentAccount} className="mt-4 space-y-4">
-          <input type="hidden" name="hotelId" value={hotelId} />
-          <label className="block text-sm text-stone-700">
-            Token de acceso de Mercado Pago
-            <input
-              type="password"
-              name="mpAccessToken"
-              autoComplete="off"
-              disabled={!canManage}
-              placeholder={paymentAccount ? "•••••• (dejá vacío para conservarlo)" : "APP_USR-… o TEST-…"}
-              className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
-            />
-            <span className="mt-1 block text-xs text-stone-500">
-              El token se guarda cifrado en tránsito y nunca se muestra de nuevo. Dejalo vacío para
-              conservar el actual.
-            </span>
-          </label>
-
-          <label className="block text-sm text-stone-700">
-            Clave secreta del webhook (obligatoria para cobrar en modo real)
-            <input
-              type="password"
-              name="mpWebhookSecret"
-              autoComplete="off"
-              disabled={!canManage}
-              placeholder={
-                hasWebhookSecret
-                  ? "•••••• (configurada; vacío = conservar)"
-                  : "La clave del panel de Mercado Pago"
-              }
-              className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
-            />
-            <span className="mt-1 block text-xs text-stone-500">
-              Con clave, el aviso de pago de Mercado Pago tiene que venir firmado.
-              Para cobrar en modo real (sin «Modo sandbox») es obligatoria: sin
-              ella no se pueden activar los cobros. En sandbox se puede probar
-              sin clave: el pago se verifica igual consultando a Mercado Pago.
-              Nunca se muestra de nuevo.
-            </span>
-          </label>
-
-          <div className="flex flex-wrap items-center gap-4">
-            <label className="flex items-center gap-2 text-sm text-stone-700">
-              <input type="checkbox" name="mpSandbox" defaultChecked={paymentAccount?.sandbox ?? true} disabled={!canManage} />
-              Modo sandbox (prueba)
-            </label>
-            <label className="flex items-center gap-2 text-sm text-stone-700">
-              <input type="checkbox" name="mpEnabled" defaultChecked={paymentAccount?.enabled ?? false} disabled={!canManage} />
-              Cobros habilitados
-            </label>
-          </div>
-
-          {canManage && (
-            <div className="flex items-center gap-2">
-              <button
-                type="submit"
-                className={buttonClass("primary", "md")}
+        {oauthConnected ? (
+          <div className="mt-3 space-y-2" data-testid="mp-connection">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={
+                  reconnectReason
+                    ? "rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800"
+                    : "rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800"
+                }
               >
-                Guardar cobros
-              </button>
+                {reconnectReason ? "Hay que reconectar" : "Conectada con Mercado Pago"}
+              </span>
+              <span className="text-xs text-stone-500">
+                Cuenta {maskedMpUser(paymentStatus?.mp_user_id)}
+                {connectedSince ? ` · desde ${connectedSince}` : ""}
+                {paymentAccount?.sandbox ? " · modo prueba" : " · modo real"}
+                {paymentAccount?.enabled ? "" : " · deshabilitado"}
+              </span>
             </div>
-          )}
-        </form>
-        {canManage && paymentAccount && (
-          <form action={removePaymentAccount} className="border-t border-stone-100 pt-4">
+            {reconnectReason && (
+              <p className="text-sm text-amber-800">
+                {reconnectReason}. Mientras tanto, la web no ofrece pagar online; las reservas por
+                WhatsApp o email siguen.
+              </p>
+            )}
+            <p className="text-xs text-stone-500">
+              tuhotel no ve tu cuenta ni tu dinero: solo crea los cobros de las reservas y verifica los
+              pagos. Podés quitar el permiso cuando quieras, desde acá o desde Mercado Pago.
+            </p>
+            {canManage && (
+              <div className="flex flex-wrap items-center gap-4 pt-1">
+                {reconnectReason && (
+                  <form action={startMpConnect}>
+                    <input type="hidden" name="hotelId" value={hotelId} />
+                    <button type="submit" className={buttonClass("primary", "md")} disabled={!connectAvailable}>
+                      Reconectar
+                    </button>
+                  </form>
+                )}
+                <form action={removePaymentAccount}>
+                  <input type="hidden" name="hotelId" value={hotelId} />
+                  <ConfirmSubmit
+                    look="link"
+                    label="Desconectar Mercado Pago"
+                    question="¿Desconectar Mercado Pago? Se borra el permiso guardado y la web deja de ofrecer pagar online. Podés volver a conectar cuando quieras."
+                    confirmLabel="Sí, desconectar"
+                  />
+                </form>
+              </div>
+            )}
+          </div>
+        ) : (
+          <>
+          <div className="mt-3 flex items-center gap-2">
+            <span
+              className={
+                paymentAccount
+                  ? "rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800"
+                  : "rounded-full bg-stone-200 px-2.5 py-0.5 text-xs font-medium text-stone-700"
+              }
+            >
+              {paymentAccount ? "Cuenta conectada" : "Sin cuenta conectada"}
+            </span>
+            {paymentAccount && (
+              <span className="text-xs text-stone-500">
+                {paymentAccount.sandbox ? "Modo sandbox (prueba)" : "Modo producción"}
+                {paymentAccount.enabled ? "" : " · deshabilitado"}
+                {hasWebhookSecret
+                  ? " · firma verificada"
+                  : paymentAccount.sandbox
+                    ? " · sin clave de webhook (hace falta para el modo real)"
+                    : " · sin clave de webhook"}
+              </span>
+            )}
+          </div>
+            {canManage && (
+              <form action={startMpConnect} className="mt-4 space-y-2">
+                <input type="hidden" name="hotelId" value={hotelId} />
+                <button type="submit" className={buttonClass("primary", "md")} disabled={!connectAvailable}>
+                  Conectar con Mercado Pago
+                </button>
+                <p className="text-xs text-stone-500">
+                  {!connectAvailable
+                    ? "Todavía no está disponible en la plataforma."
+                    : paymentAccount
+                      ? "Reemplaza las claves cargadas a mano: te lleva a Mercado Pago para que autorices a tuhotel con la cuenta del hotel. Por ahora, en modo prueba."
+                      : "Te lleva a Mercado Pago para que autorices a tuhotel con la cuenta del hotel. No hace falta copiar claves. Por ahora, en modo prueba."}
+                </p>
+              </form>
+            )}
+            <details className="mt-4 rounded-xl border border-stone-200 p-4" open={Boolean(paymentAccount)}>
+              <summary className="cursor-pointer text-sm font-medium text-stone-700">
+                Cargar claves a mano (opciones avanzadas)
+              </summary>
+          <form action={savePaymentAccount} className="mt-4 space-y-4">
             <input type="hidden" name="hotelId" value={hotelId} />
-            <ConfirmSubmit
-              look="link"
-              label="Quitar cuenta de Mercado Pago"
-              question="¿Quitar la cuenta de Mercado Pago? Se borran el token y la clave guardados y se dejan de cobrar reservas online."
-              confirmLabel="Sí, quitar cuenta"
-            />
+            <label className="block text-sm text-stone-700">
+              Token de acceso de Mercado Pago
+              <input
+                type="password"
+                name="mpAccessToken"
+                autoComplete="off"
+                disabled={!canManage}
+                placeholder={paymentAccount ? "•••••• (dejá vacío para conservarlo)" : "APP_USR-… o TEST-…"}
+                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
+              />
+              <span className="mt-1 block text-xs text-stone-500">
+                El token se guarda cifrado en tránsito y nunca se muestra de nuevo. Dejalo vacío para
+                conservar el actual.
+              </span>
+            </label>
+
+            <label className="block text-sm text-stone-700">
+              Clave secreta del webhook (obligatoria para cobrar en modo real)
+              <input
+                type="password"
+                name="mpWebhookSecret"
+                autoComplete="off"
+                disabled={!canManage}
+                placeholder={
+                  hasWebhookSecret
+                    ? "•••••• (configurada; vacío = conservar)"
+                    : "La clave del panel de Mercado Pago"
+                }
+                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
+              />
+              <span className="mt-1 block text-xs text-stone-500">
+                Con clave, el aviso de pago de Mercado Pago tiene que venir firmado.
+                Para cobrar en modo real (sin «Modo sandbox») es obligatoria: sin
+                ella no se pueden activar los cobros. En sandbox se puede probar
+                sin clave: el pago se verifica igual consultando a Mercado Pago.
+                Nunca se muestra de nuevo.
+              </span>
+            </label>
+
+            <div className="flex flex-wrap items-center gap-4">
+              <label className="flex items-center gap-2 text-sm text-stone-700">
+                <input type="checkbox" name="mpSandbox" defaultChecked={paymentAccount?.sandbox ?? true} disabled={!canManage} />
+                Modo sandbox (prueba)
+              </label>
+              <label className="flex items-center gap-2 text-sm text-stone-700">
+                <input type="checkbox" name="mpEnabled" defaultChecked={paymentAccount?.enabled ?? false} disabled={!canManage} />
+                Cobros habilitados
+              </label>
+            </div>
+
+            {canManage && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="submit"
+                  className={buttonClass("primary", "md")}
+                >
+                  Guardar cobros
+                </button>
+              </div>
+            )}
           </form>
+          {canManage && paymentAccount && (
+            <form action={removePaymentAccount} className="border-t border-stone-100 pt-4">
+              <input type="hidden" name="hotelId" value={hotelId} />
+              <ConfirmSubmit
+                look="link"
+                label="Quitar cuenta de Mercado Pago"
+                question="¿Quitar la cuenta de Mercado Pago? Se borran el token y la clave guardados y se dejan de cobrar reservas online."
+                confirmLabel="Sí, quitar cuenta"
+              />
+            </form>
+          )}
+            </details>
+          </>
         )}
       </section>
       <section className={sectionClass("cobros")}>
