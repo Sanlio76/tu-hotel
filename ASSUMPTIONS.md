@@ -88,3 +88,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** con «Conectar con Mercado Pago», el aviso de pago de un hotel conectado llega firmado con la clave secreta de la **aplicación de la plataforma**, según la documentación de Mercado Pago. No se pudo verificar en la Fase 2b (8.197).
 - **Supuesto:** el pago de prueba falló porque la aplicación es de una cuenta real y el vendedor y el comprador son de prueba.
 - **Impacto si cambia:** si la firma no valida con esa clave, el webhook OAuth valida el pago consultándolo a la API de Mercado Pago, como ya hace hoy en sandbox, y la firma pasa a ser un control adicional. Se revisa en la Fase 3.
+
+## A-70 — Paneles del Paquete 22: tamaños y aviso de cambios
+
+- **Supuesto:** solo la promo usa la ventana ancha. Habitación, tipo, tarifa, usuario y carga de varias habitaciones entran bien en el lateral de 480 px (comprobado en 1440, 1024 y 390 px para habitación y tipo). Si un formulario crece, se le pasa `size="wide"`; no hay que tocar el componente.
+- **Supuesto:** «hay cambios sin guardar» = se escribió o cambió algún campo del panel, aunque después se haya vuelto al valor original. Es más simple y nunca pierde datos; como mucho pregunta de más.
+- **Supuesto:** en la promo, los campos del tipo no elegido quedan ocultos pero se siguen enviando, como antes (el servidor ya ignora los que no corresponden). Así no cambian las validaciones.
+- **Supuesto:** sin JavaScript, el panel se sigue abriendo y cerrando por la URL, pero no hay aviso de cambios, ni `Esc`, ni foco atrapado.
+- **Impacto si cambia:** si se quiere el aviso solo con cambios reales, hay que comparar con los valores iniciales de cada formulario.

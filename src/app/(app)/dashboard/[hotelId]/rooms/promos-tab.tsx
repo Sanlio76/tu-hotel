@@ -9,8 +9,7 @@ import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, inputClass } from "@/components/ui/field";
 import { FilterTable } from "@/components/ui/filter-table";
-import { primaryActionClass } from "@/components/ui/page-template";
-import { PanelGroup, SidePanel } from "@/components/ui/side-panel";
+import { SidePanel } from "@/components/ui/side-panel";
 
 import {
   archivePromo,
@@ -233,14 +232,14 @@ export async function PromosTab({ hotel, query }: { hotel: HotelAccess; query: L
       </section>
 
       {query.nuevo && canEdit && (
-        <SidePanel title="Nueva promo" closeHref={closeHref}>
-          <form action={savePromo} className="space-y-6">
-            <PanelGroup title="Promo">
-              <PromoFields hotelId={hotelId} rates={rates} />
-            </PanelGroup>
-            <button type="submit" className={`${primaryActionClass} w-full`}>
-              Crear promo
-            </button>
+        <SidePanel
+          title="Nueva promo"
+          closeHref={closeHref}
+          size="wide"
+          submit={{ form: "promo-new", label: "Crear promo" }}
+        >
+          <form id="promo-new" action={savePromo}>
+            <PromoFields hotelId={hotelId} rates={rates} />
           </form>
         </SidePanel>
       )}
@@ -250,27 +249,22 @@ export async function PromosTab({ hotel, query }: { hotel: HotelAccess; query: L
           title={editing.name}
           subtitle={describePromo(editing)}
           closeHref={closeHref}
-          footer={
-            <>
-              <button type="submit" form="promo-edit" className={`${primaryActionClass} w-full`}>
-                Guardar cambios
-              </button>
-              <form action={archivePromo} className="border-t border-stone-200 pt-3">
-                <input type="hidden" name="hotelId" value={hotelId} />
-                <input type="hidden" name="promoId" value={editing.id} />
-                <ConfirmSubmit
-                  label="Archivar esta promo"
-                  question={`¿Archivar la promo ${editing.name}? Deja de aplicarse; las reservas hechas conservan su precio.`}
-                  confirmLabel="Sí, archivar"
-                />
-              </form>
-            </>
+          size="wide"
+          submit={{ form: "promo-edit", label: "Guardar cambios" }}
+          danger={
+            <form action={archivePromo}>
+              <input type="hidden" name="hotelId" value={hotelId} />
+              <input type="hidden" name="promoId" value={editing.id} />
+              <ConfirmSubmit
+                label="Archivar esta promo"
+                question={`¿Archivar la promo ${editing.name}? Deja de aplicarse; las reservas hechas conservan su precio.`}
+                confirmLabel="Sí, archivar"
+              />
+            </form>
           }
         >
-          <form id="promo-edit" action={savePromo} className="space-y-6">
-            <PanelGroup title="Promo">
-              <PromoFields hotelId={hotelId} rates={rates} promo={editing} rateIds={ratesByPromo.get(editing.id) ?? []} />
-            </PanelGroup>
+          <form id="promo-edit" action={savePromo}>
+            <PromoFields hotelId={hotelId} rates={rates} promo={editing} rateIds={ratesByPromo.get(editing.id) ?? []} />
           </form>
         </SidePanel>
       )}

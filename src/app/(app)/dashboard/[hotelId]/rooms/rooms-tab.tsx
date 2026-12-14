@@ -6,7 +6,6 @@ import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, inputClass } from "@/components/ui/field";
 import { FilterTable } from "@/components/ui/filter-table";
-import { primaryActionClass } from "@/components/ui/page-template";
 import { SearchSelect } from "@/components/ui/search-select";
 import { PanelGroup, SidePanel } from "@/components/ui/side-panel";
 
@@ -236,7 +235,7 @@ export async function RoomsTab({ hotel, query }: { hotel: HotelAccess; query: Lo
       )}
 
       {query.varias && canCreate && (
-        <SidePanel title="Cargar varias habitaciones" closeHref={hrefWith({})}>
+        <SidePanel title="Cargar varias habitaciones" closeHref={hrefWith({})} submit={{ form: "room-range", label: "Crear habitaciones" }}>
           <form id="room-range" action={createRoomRange} className="space-y-6">
             <input type="hidden" name="hotelId" value={hotelId} />
             <PanelGroup title="Números">
@@ -268,15 +267,12 @@ export async function RoomsTab({ hotel, query }: { hotel: HotelAccess; query: Lo
                 />
               </Field>
             </PanelGroup>
-            <button type="submit" className={`${primaryActionClass} w-full`}>
-              Crear habitaciones
-            </button>
           </form>
         </SidePanel>
       )}
 
       {query.nuevo && canCreate && (
-        <SidePanel title="Nueva habitación" closeHref={hrefWith({})}>
+        <SidePanel title="Nueva habitación" closeHref={hrefWith({})} submit={{ form: "room-new", label: "Crear habitación" }}>
           <form id="room-new" action={createRoom} className="space-y-6">
             <input type="hidden" name="hotelId" value={hotelId} />
             <PanelGroup title="Datos">
@@ -297,9 +293,6 @@ export async function RoomsTab({ hotel, query }: { hotel: HotelAccess; query: Lo
                 />
               </Field>
             </PanelGroup>
-            <button type="submit" className={`${primaryActionClass} w-full`}>
-              Crear habitación
-            </button>
           </form>
         </SidePanel>
       )}
@@ -309,13 +302,11 @@ export async function RoomsTab({ hotel, query }: { hotel: HotelAccess; query: Lo
           title={`Habitación ${editing.code}`}
           subtitle={STATUS_LABEL[editing.status] ?? editing.status}
           closeHref={hrefWith({ page: query.page })}
-          footer={
+          submit={{ form: "room-edit", label: "Guardar cambios" }}
+          danger={
             <>
-              <button type="submit" form="room-edit" className={`${primaryActionClass} w-full`}>
-                Guardar cambios
-              </button>
               {editing.status !== "maintenance" && (
-                <form action={setRoomStatus} className="border-t border-stone-200 pt-3">
+                <form action={setRoomStatus}>
                   <input type="hidden" name="hotelId" value={hotelId} />
                   <input type="hidden" name="roomId" value={editing.id} />
                   <input type="hidden" name="status" value={editing.status === "active" ? "inactive" : "active"} />

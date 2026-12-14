@@ -175,6 +175,8 @@ export function SearchSelect({
         choose(option);
       }
     } else if (e.key === "Escape") {
+      // Con la lista abierta, Esc solo la cierra (no cierra el panel que la contiene).
+      if (open) e.preventDefault();
       setOpen(false);
     }
   }

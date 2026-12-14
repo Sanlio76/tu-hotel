@@ -5,7 +5,6 @@ import { formatMoney } from "@/lib/format";
 import { can } from "@/lib/permissions";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, inputClass } from "@/components/ui/field";
-import { primaryActionClass } from "@/components/ui/page-template";
 import { SearchSelect } from "@/components/ui/search-select";
 import { PanelGroup, SidePanel } from "@/components/ui/side-panel";
 
@@ -136,8 +135,8 @@ export async function TypesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
       )}
 
       {query.nuevo && canCreate && (
-        <SidePanel title="Nuevo tipo de habitación" closeHref={closeHref}>
-          <form action={createCategory} className="space-y-6">
+        <SidePanel title="Nuevo tipo de habitación" closeHref={closeHref} submit={{ form: "type-new", label: "Crear tipo" }}>
+          <form id="type-new" action={createCategory} className="space-y-6">
             <input type="hidden" name="hotelId" value={hotelId} />
             <PanelGroup title="Datos">
               <Field label="Nombre" required>
@@ -174,9 +173,6 @@ export async function TypesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
             <PanelGroup title="Foto (opcional)">
               <RoomPhotoInput hotelId={hotelId} />
             </PanelGroup>
-            <button type="submit" className={`${primaryActionClass} w-full`}>
-              Crear tipo
-            </button>
           </form>
         </SidePanel>
       )}
@@ -186,11 +182,7 @@ export async function TypesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
           title={editing.name}
           subtitle={`${people(editing)} · ${roomsByType.get(editing.id) ?? 0} habitaciones`}
           closeHref={closeHref}
-          footer={
-            <button type="submit" form="type-edit" className={`${primaryActionClass} w-full`}>
-              Guardar cambios
-            </button>
-          }
+          submit={{ form: "type-edit", label: "Guardar cambios" }}
         >
           <form id="type-edit" action={updateCategory} className="space-y-6">
             <input type="hidden" name="hotelId" value={hotelId} />
