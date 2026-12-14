@@ -457,7 +457,11 @@ export default async function SettingsPage({
             <span className="text-xs text-stone-500">
               {paymentAccount.sandbox ? "Modo sandbox (prueba)" : "Modo producción"}
               {paymentAccount.enabled ? "" : " · deshabilitado"}
-              {hasWebhookSecret ? " · firma verificada" : " · sin clave de webhook"}
+              {hasWebhookSecret
+                ? " · firma verificada"
+                : paymentAccount.sandbox
+                  ? " · sin clave de webhook (hace falta para el modo real)"
+                  : " · sin clave de webhook"}
             </span>
           )}
         </div>
@@ -481,7 +485,7 @@ export default async function SettingsPage({
           </label>
 
           <label className="block text-sm text-stone-700">
-            Clave secreta del webhook (opcional)
+            Clave secreta del webhook (obligatoria para cobrar en modo real)
             <input
               type="password"
               name="mpWebhookSecret"
@@ -495,9 +499,11 @@ export default async function SettingsPage({
               className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
             />
             <span className="mt-1 block text-xs text-stone-500">
-              Con clave, el webhook exige la firma de Mercado Pago. En modo
-              producción los cobros solo se activan con la clave cargada; en
-              sandbox podés probar sin clave. Nunca se muestra de nuevo.
+              Con clave, el aviso de pago de Mercado Pago tiene que venir firmado.
+              Para cobrar en modo real (sin «Modo sandbox») es obligatoria: sin
+              ella no se pueden activar los cobros. En sandbox se puede probar
+              sin clave: el pago se verifica igual consultando a Mercado Pago.
+              Nunca se muestra de nuevo.
             </span>
           </label>
 

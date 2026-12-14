@@ -51,6 +51,8 @@ test.describe("configuración: títulos, pestañas y opciones avanzadas (Paquete
     // Cobros: el umbral de anulación está en «Opciones avanzadas»; al guardar, se queda en Cobros.
     await tabs.getByRole("link", { name: "Cobros" }).click();
     await expect(page.getByRole("heading", { name: "Cobros (Mercado Pago)" })).toBeVisible();
+    // La clave del webhook es obligatoria para el modo real (E.148, Fase 0).
+    await expect(page.getByLabel("Clave secreta del webhook (obligatoria para cobrar en modo real)")).toBeVisible();
     const threshold = page.getByLabel("Desde este monto, anular un cargo lo hace un encargado ($)");
     await expect(threshold).toBeHidden();
     await page.getByText("Consumos a la habitación, check-out, anulaciones y ticket").click();
