@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
 
   const { data: account } = await admin
     .from("hotel_payment_accounts")
-    .select("sandbox")
+    .select("sandbox, connection")
     .eq("hotel_id", booking.hotel_id)
     .maybeSingle();
 
@@ -115,7 +115,17 @@ export async function POST(request: NextRequest) {
     const res = await fetch(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
-    if (!res.ok) throw new Error(`Mercado Pago ${res.status}`);
+    if (!res.ok) {
+      // Permiso de una cuenta conectada revocado (E.148, Fase 4): «Hay que reconectar». La reserva
+      // queda pendiente; no se confirma sola.
+      if (account.connection === "oauth" && (res.status === 401 || res.status === 403)) {
+        await admin.rpc("mark_mp_reconnect", {
+          p_hotel_id: booking.hotel_id,
+          p_reason: "Mercado Pago rechazó el permiso al verificar un pago",
+        });
+      }
+      throw new Error(`Mercado Pago ${res.status}`);
+    }
     payment = (await res.json()) as typeof payment;
   } catch {
     return NextResponse.json({ ok: false, error: "no se pudo consultar el pago" }, { status: 500 });

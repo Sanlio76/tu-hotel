@@ -101,6 +101,27 @@ const worker = {
 
     return handler.fetch(request, env, ctx);
   },
+
+  /**
+   * Trabajo programado (E.148, Fase 4): renueva los permisos de Mercado Pago que están por vencer.
+   * Llama a la ruta interna de la app con el secreto. Se activa solo si `wrangler.jsonc` tiene el
+   * disparador (`triggers.crons`) y existe el secreto `MP_REFRESH_CRON_SECRET`.
+   */
+  async scheduled(
+    _controller: ScheduledController,
+    env: Record<string, string>,
+    ctx: ExecutionContext,
+  ): Promise<void> {
+    const secret = env.MP_REFRESH_CRON_SECRET;
+    const appHost = env.APP_HOST;
+    if (!secret || !appHost) return;
+    const request = new Request(`https://${appHost}/api/internal/mp-token-refresh`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${secret}` },
+    });
+    const response = await handler.fetch(request, env, ctx);
+    console.log("Renovación de Mercado Pago (programada):", response.status);
+  },
 };
 
 export default withSentry(
