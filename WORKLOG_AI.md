@@ -6887,3 +6887,13 @@ En `e2e/rates.spec.ts`, la prueba de fin de semana espera hasta 30 s el aviso «
 **Fase C completa:** Equipo (#80), Reservas (#81), Configuración (#82), Reportes (#83), Calendario (#84) y Recepción.
 
 **Estado:** sin migraciones. No publicado. Antes de publicar corresponde la suite E2E completa sobre `master`. Queda pendiente E.143 (doble conteo en `owner_metrics`, pide migración).
+
+## 2026-12-14 — Publicación del Paquete 20, Fases B y C (8.181)
+
+**Pedido del responsable:** «Sí, suite y publicar».
+
+- **Suite E2E completa** sobre `master` actualizado (`fc6e84e`): 75 OK, 1 omitida, 0 fallas (20,5 min).
+- **Migraciones:** ninguna nueva. La última, 0123, ya estaba aplicada.
+- **Publicado** con `npm run deploy:cloudflare` desde `master`. Versión del Worker: `e0f84f85-dd93-48c0-be09-f7f26e939247`.
+- **Comprobación en producción:** `/`, `/login` y `/favicon.ico` responden 200; `/dashboard` sin sesión redirige a `/login`.
+- **Pendiente:** E.143 (doble conteo de noches en `owner_metrics`, pide migración).
