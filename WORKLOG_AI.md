@@ -7502,3 +7502,14 @@ Reservas y Configuración no usan este panel.
 - **E2E:** 10 de 10 bien (`panels`, `sidebar`, `calendar-move`, `calendar`, `promos`).
 
 **Estado:** no publicado.
+
+## 2026-12-14 — Publicación de la corrección del menú abierto (8.212)
+
+**Pedido del responsable:** «Sí, mergeá y publicá».
+- **PR #115 unido:** `master` queda en `725c76f`.
+- **Suite E2E completa:** 84 OK y 1 omitida, sin fallas.
+- **Migraciones:** no hay nuevas.
+- **Deploy:** Worker `b315f32c-e37d-42b2-99a6-877420f87594`.
+- **Comprobación:**
+  - `/login` responde 200 y `/dashboard` responde 307;
+  - el CSS publicado limita la regla al menú: `aside[data-app-sidebar]{width:16rem}`.
