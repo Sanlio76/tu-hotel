@@ -305,6 +305,7 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.150 | **`calendar.spec`: arrastre antes de hidratar y 80 habitaciones que quedaban** | P2 | H26 | **Hecha (8.203):** el arrastre se reintenta en la misma página hasta que está lista, y las habitaciones T01–T80 se borran aunque la prueba falle. Las que quedaron de la falla se borraron (no tenían reservas) |
 | E.151 | **Paquete 22 — Paneles y formularios: tamaño y orden** (prioridad) | P1 | H26 | **Hecho (8.209, D-222, A-70).** Panel lateral de 480 px y ventana ancha para la promo, pie fijo con Guardar y Cancelar, aviso de cambios sin guardar; promo en cuatro grupos. E2E nueva `panels.spec`. **Publicado (8.210, Worker 0396d338)**. Corrección 8.211: con el menú abierto la ventana quedaba en 256 px (regla del menú sobre todo `aside`); corregida y publicada (8.212, Worker b315f32c) |
 | E.152 | **Paquete 21 — Pantalla de carga con el logo animado** | P2 | H26 | **Pendiente, sin empezar** (comprobado al iniciar el Paquete 22: no había rama ni cambios). Los archivos del responsable están en `docs/paquetes/Paquete-21/` |
+| E.153 | **Pruebas E2E en una base separada de producción** | P1 | H26 | **Propuesta, sin aprobar (8.213):** plan en `docs/paquetes/Plan-E153-pruebas-e2e-separadas.md`. Origen: aviso de uso de disco de Supabase. Falta que el responsable elija la opción A (Supabase local) o B (proyecto aparte) |
 
 Correcciones del editor:
 
