@@ -7009,3 +7009,18 @@ En `e2e/rates.spec.ts`, la prueba de fin de semana espera hasta 30 s el aviso «
   - La prueba de la foto restaura el valor original.
   - Quedan 0 habitaciones con foto y 0 restos 990x.
 - **Producción:** sigue funcionando (login 200). El código nuevo no está publicado: publicar queda para cuando el responsable lo pida.
+
+## 2026-12-14 — E.147: `noshow-damages.spec` estable (8.188)
+
+**Contexto:** pedido del responsable «Sí, suite y publicar». La suite completa sobre `master` `4033400` dio 76 OK, 1 omitida y 1 fallida: `noshow-damages`, «Expected dirty, Received clean». Corrida sola, falló una vez y pasó otra.
+
+**Causa (hecho comprobado):**
+- En el demo las seis habitaciones tienen `sort_order` 0, así que «las dos últimas» cambiaban en cada corrida.
+- Si tocaba la 103 (RG-000334 en casa del 12 al 14/12), la línea de la reserva de prueba chocaba con la restricción de superposición.
+- El error no se revisaba: sin línea, el check-out no tenía habitación que marcar «Por limpiar».
+
+**Cambio (`e2e/noshow-damages.spec.ts`):**
+- elige habitaciones libres en las fechas de la prueba, ordenadas por código;
+- verifica que la línea se cree.
+
+**Verificación:** la prueba pasó 5 veces seguidas (3 antes de elegir habitaciones libres, 2 después). typecheck y lint: OK. Solo cambia la prueba.

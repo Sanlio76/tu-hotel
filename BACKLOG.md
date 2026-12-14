@@ -299,6 +299,7 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 | E.144 | **Paquete 20, Fase C — Calendario: confirmación única** | P1 | H26 | Hecho (8.179, D-215). No publicado. Recepción hecha (E.145) |
 | E.145 | **Paquete 20, Fase C — Recepción: ajustes menores** | P1 | H26 | Hecho (8.180, D-216). Con esto la Fase C queda completa. Publicado (8.181, Worker e0f84f85) |
 | E.146 | **Reservas de prueba «QA-POS-…» sobrantes en el hotel demo** | P2 | H26 | Hecho (8.184, D-218): la prueba ya no deja restos; los existentes no se borran por decisión del responsable (pagos inmutables, A-66). Antes: Hay 77 reservas finalizadas de $3.000, sin líneas de habitación, de corridas viejas de `comercio.spec`. Inflan «Ingresos» en Reportes del demo. Además conviene que la limpieza de `comercio.spec` y `global-setup` las saque del todo |
+| E.147 | **`noshow-damages.spec` intermitente** | P2 | H26 | Hecho (8.188): en el demo todas las habitaciones tienen el mismo orden y la prueba a veces tomaba una ocupada (la 103, con RG-000334 en casa). La línea no se creaba (error ignorado) y el check-out no marcaba «Por limpiar». Ahora elige habitaciones libres en sus fechas y falla claro si la línea no se crea |
 
 Correcciones del editor:
 
