@@ -1,0 +1,401 @@
+import Link from "next/link";
+
+import type { HotelAccess } from "@/lib/auth/session";
+import { formatMoney } from "@/lib/format";
+import { can } from "@/lib/permissions";
+import { MIXED_STAY_RULES, NIGHT_LABELS } from "@/lib/stay-price";
+import { ConfirmSubmit } from "@/components/ui/confirm-submit";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Field, inputClass } from "@/components/ui/field";
+import { FilterTable } from "@/components/ui/filter-table";
+import { primaryActionClass } from "@/components/ui/page-template";
+import { PanelGroup, SidePanel } from "@/components/ui/side-panel";
+
+import {
+  archiveRate,
+  assignRate,
+  createRate,
+  setRateReferenceUsd,
+  setWeekendSettings,
+  updateRate,
+} from "../rates/actions";
+import { loadLodgingBase, type RateRow } from "./lodging-data";
+import { lodgingHref, nightsText, type LodgingParams } from "./lodging-url";
+import { UsdAlertSection } from "./usd-alert-section";
+
+type RoomPrice = { room_id: string; rate_id: string | null; source: string };
+type RoomRow = { id: string; code: string; status: string; base_price_cents: number | null };
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/**
+ * Campos de una tarifa (alta y edición), los mismos de siempre de
+ * `createRate` / `updateRate`.
+ */
+function RateFields({ rate, weekendText }: { rate?: RateRow; weekendText: string }) {
+  return (
+    <>
+      <Field label="Nombre" required>
+        <input name="name" required minLength={2} maxLength={80} defaultValue={rate?.name} className={inputClass} />
+      </Field>
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-medium text-stone-700">Entre semana</legend>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="text-xs text-stone-600">
+            Por noche ($)
+            <input
+              name="nightPesos"
+              aria-label="Entre semana, por noche ($)"
+              type="number"
+              min="0"
+              step="0.01"
+              required
+              defaultValue={rate ? rate.night_cents / 100 : undefined}
+              className={`${inputClass} mt-1`}
+            />
+          </label>
+          <label className="text-xs text-stone-600">
+            Persona extra ($)
+            <input
+              name="extraPesos"
+              aria-label="Entre semana, persona extra ($)"
+              type="number"
+              min="0"
+              step="0.01"
+              defaultValue={rate ? rate.extra_guest_cents / 100 : 0}
+              className={`${inputClass} mt-1`}
+            />
+          </label>
+        </div>
+      </fieldset>
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-medium text-stone-700">Fin de semana ({weekendText})</legend>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="text-xs text-stone-600">
+            Por noche ($)
+            <input
+              name="weekendNightPesos"
+              aria-label="Fin de semana, por noche ($)"
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder="Igual que entre semana"
+              defaultValue={rate?.weekend_night_cents != null ? rate.weekend_night_cents / 100 : ""}
+              className={`${inputClass} mt-1`}
+            />
+          </label>
+          <label className="text-xs text-stone-600">
+            Persona extra ($)
+            <input
+              name="weekendExtraPesos"
+              aria-label="Fin de semana, persona extra ($)"
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder="Igual que entre semana"
+              defaultValue={rate?.weekend_extra_guest_cents != null ? rate.weekend_extra_guest_cents / 100 : ""}
+              className={`${inputClass} mt-1`}
+            />
+          </label>
+        </div>
+      </fieldset>
+      <p className="text-xs text-stone-500">Persona extra en 0 = paga lo mismo que la noche.</p>
+    </>
+  );
+}
+
+/**
+ * Pestaña Tarifas: tabla con precio entre semana y de fin de semana y a qué
+ * se aplica; panel lateral para crear o editar; qué noches son fin de semana
+ * (una vez por hotel) y el aviso por dólar como opción avanzada.
+ */
+export async function RatesTab({ hotel, query }: { hotel: HotelAccess; query: LodgingParams }) {
+  const hotelId = hotel.hotelId;
+  const canEdit = can(hotel.permissions, "rates", "edit");
+
+  const { supabase, categories, rates, weekend } = await loadLodgingBase(hotel);
+  const [{ data: roomData }, { data: priceRows }, { data: usdData }] = await Promise.all([
+    supabase
+      .from("rooms")
+      .select("id, code, status, base_price_cents")
+      .eq("hotel_id", hotelId)
+      .order("sort_order", { ascending: true }),
+    supabase.rpc("hotel_room_prices", { p_hotel_id: hotelId }),
+    supabase.from("rates").select("id, reference_usd_cents").eq("hotel_id", hotelId).is("archived_at", null),
+  ]);
+  const rooms = (roomData ?? []) as RoomRow[];
+  const usdByRate = new Map(
+    ((usdData ?? []) as Array<{ id: string; reference_usd_cents: number | null }>).map((r) => [
+      r.id,
+      r.reference_usd_cents,
+    ]),
+  );
+  // Habitaciones que hoy cobran cada tarifa (la propia o la de su tipo; sin precio propio).
+  const roomsByRate = new Map<string, number>();
+  for (const p of (priceRows ?? []) as RoomPrice[]) {
+    if (p.rate_id && (p.source === "room_rate" || p.source === "category_rate")) {
+      roomsByRate.set(p.rate_id, (roomsByRate.get(p.rate_id) ?? 0) + 1);
+    }
+  }
+  const weekendText = nightsText(weekend.weekendNights);
+  const weekdayText = nightsText([1, 2, 3, 4, 5, 6, 7].filter((n) => !weekend.weekendNights.includes(n)));
+  const appliesTo = (rate: RateRow) => {
+    const types = categories.filter((c) => c.rate_id === rate.id).map((c) => `Tipo ${c.name}`);
+    const count = roomsByRate.get(rate.id) ?? 0;
+    const parts = [...types, `${count} ${count === 1 ? "habitación" : "habitaciones"}`];
+    return parts.join(" · ");
+  };
+  const inUse = (rate: RateRow) =>
+    categories.some((c) => c.rate_id === rate.id) || (roomsByRate.get(rate.id) ?? 0) > 0;
+
+  const closeHref = lodgingHref(hotelId, { tab: "tarifas" });
+  const editing = query.edit ? rates.find((r) => r.id === query.edit) : undefined;
+  const changingWeekend = query.cambiar === "finde" && canEdit;
+  const ownPriceRooms = rooms.filter((r) => r.base_price_cents !== null);
+
+  return (
+    <>
+      <FilterTable
+        rows={rates}
+        rowKey={(rate) => rate.id}
+        rowHref={canEdit ? (rate) => lodgingHref(hotelId, { tab: "tarifas", edit: rate.id }) : undefined}
+        rowLabel={(rate) => rate.name}
+        columns={[
+          {
+            key: "name",
+            label: "Tarifa",
+            render: (rate) => <span className="font-semibold text-[#1C2624]">{rate.name}</span>,
+          },
+          { key: "weekday", label: capitalize(weekdayText), render: (rate) => formatMoney(rate.night_cents) },
+          {
+            key: "weekend",
+            label: capitalize(weekendText),
+            render: (rate) =>
+              rate.weekend_night_cents != null ? (
+                formatMoney(rate.weekend_night_cents)
+              ) : (
+                <span className="text-stone-400">{formatMoney(rate.night_cents)} · igual</span>
+              ),
+          },
+          {
+            key: "applies",
+            label: "Se aplica a",
+            render: (rate) =>
+              inUse(rate) ? (
+                <span className="text-stone-600">{appliesTo(rate)}</span>
+              ) : (
+                <span className="text-amber-700">Sin uso</span>
+              ),
+          },
+        ]}
+        empty={
+          <EmptyState
+            title="Todavía no hay tarifas"
+            description="Cada tipo de habitación nuevo crea su tarifa; también podés crear una con «+ Nueva tarifa»."
+          />
+        }
+        footer={
+          ownPriceRooms.length > 0 ? (
+            <p className="text-sm text-stone-500">
+              Con precio propio (se cambia en la pestaña Habitaciones): {ownPriceRooms.map((r) => r.code).join(", ")}.
+            </p>
+          ) : null
+        }
+      />
+
+      <section aria-labelledby="fin-de-semana" className="rounded-2xl border border-stone-200 bg-white p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
+            <h2 id="fin-de-semana" className="text-base font-semibold text-stone-900">
+              Qué días cuentan como fin de semana
+            </h2>
+            <p className="text-sm text-stone-600">
+              Noches de {weekendText}, para todo el hotel. Estadía con noches de los dos tipos:{" "}
+              {MIXED_STAY_RULES.find((r) => r.value === weekend.rule)?.label.toLowerCase()}.
+            </p>
+          </div>
+          {canEdit && !changingWeekend && (
+            <Link
+              href={lodgingHref(hotelId, { tab: "tarifas", cambiar: "finde" })}
+              scroll={false}
+              className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 px-4 text-sm font-medium hover:bg-stone-100"
+            >
+              Cambiar
+            </Link>
+          )}
+        </div>
+        {changingWeekend && (
+          <form action={setWeekendSettings} className="mt-4 space-y-4">
+            <input type="hidden" name="hotelId" value={hotelId} />
+            <fieldset>
+              <legend className="text-sm font-medium text-stone-700">
+                Noches de fin de semana (la noche que empieza ese día)
+              </legend>
+              <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+                  <label key={n} className="inline-flex min-h-11 items-center gap-1.5 text-sm">
+                    <input
+                      type="checkbox"
+                      name="weekendNights"
+                      value={n}
+                      defaultChecked={weekend.weekendNights.includes(n)}
+                    />
+                    {NIGHT_LABELS[n]}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend className="text-sm font-medium text-stone-700">
+                Si la estadía tiene noches de semana y de fin de semana
+              </legend>
+              <div className="mt-1 space-y-1">
+                {MIXED_STAY_RULES.map((r) => (
+                  <label key={r.value} className="flex min-h-11 items-center gap-1.5 text-sm">
+                    <input type="radio" name="mixedStayRule" value={r.value} defaultChecked={weekend.rule === r.value} />
+                    {r.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" className={primaryActionClass}>
+                Guardar fin de semana
+              </button>
+              <Link
+                href={closeHref}
+                scroll={false}
+                className="inline-flex min-h-11 items-center rounded-lg px-4 text-sm text-stone-600 hover:bg-stone-100"
+              >
+                Cancelar
+              </Link>
+            </div>
+          </form>
+        )}
+      </section>
+
+      <UsdAlertSection hotelId={hotelId} timezone={hotel.timezone} canEdit={canEdit} />
+
+      {query.nuevo && canEdit && (
+        <SidePanel title="Nueva tarifa" closeHref={closeHref}>
+          <form action={createRate} className="space-y-6">
+            <input type="hidden" name="hotelId" value={hotelId} />
+            <PanelGroup title="Precios">
+              <RateFields weekendText={weekendText} />
+            </PanelGroup>
+            <button type="submit" className={`${primaryActionClass} w-full`}>
+              Crear tarifa
+            </button>
+          </form>
+        </SidePanel>
+      )}
+
+      {editing && canEdit && (
+        <SidePanel
+          title={editing.name}
+          subtitle={inUse(editing) ? appliesTo(editing) : "Sin uso"}
+          closeHref={closeHref}
+          footer={
+            <>
+              <button type="submit" form="rate-edit" className={`${primaryActionClass} w-full`}>
+                Guardar cambios
+              </button>
+              {!inUse(editing) && (
+                <form action={archiveRate} className="border-t border-stone-200 pt-3">
+                  <input type="hidden" name="hotelId" value={hotelId} />
+                  <input type="hidden" name="rateId" value={editing.id} />
+                  <ConfirmSubmit
+                    label="Archivar esta tarifa"
+                    question={`¿Archivar «${editing.name}»? No se usa en ningún tipo ni habitación; las reservas hechas no cambian.`}
+                    confirmLabel="Sí, archivar"
+                  />
+                </form>
+              )}
+            </>
+          }
+        >
+          <form id="rate-edit" action={updateRate} className="space-y-6">
+            <input type="hidden" name="hotelId" value={hotelId} />
+            <input type="hidden" name="rateId" value={editing.id} />
+            <PanelGroup title="Precios">
+              <RateFields rate={editing} weekendText={weekendText} />
+              <p className="text-xs text-stone-500">
+                Cambia el precio de todo lo que usa esta tarifa. Las reservas ya hechas conservan su precio.
+              </p>
+            </PanelGroup>
+          </form>
+
+          <PanelGroup title="Aplicar esta tarifa a…">
+            <form action={assignRate} className="space-y-3">
+              <input type="hidden" name="hotelId" value={hotelId} />
+              <input type="hidden" name="rateId" value={editing.id} />
+              {categories.length > 0 && (
+                <fieldset>
+                  <legend className="text-sm text-stone-700">Tipos de habitación</legend>
+                  <div className="mt-1 flex flex-wrap gap-x-4">
+                    {categories.map((c) => (
+                      <label key={c.id} className="inline-flex min-h-11 items-center gap-1.5 text-sm">
+                        <input type="checkbox" name="categoryIds" value={c.id} />
+                        {c.name}
+                        {c.rate_id === editing.id && <span className="text-xs text-stone-400">(ya la usa)</span>}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+              {rooms.length > 0 && (
+                <fieldset>
+                  <legend className="text-sm text-stone-700">Habitaciones (tarifa propia)</legend>
+                  <div className="mt-1 flex max-h-40 flex-wrap gap-x-4 overflow-y-auto">
+                    {rooms.map((r) => (
+                      <label key={r.id} className="inline-flex min-h-11 items-center gap-1.5 text-sm">
+                        <input type="checkbox" name="roomIds" value={r.id} aria-label={`Habitación ${r.code}`} />
+                        {r.code}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+              <button
+                type="submit"
+                className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 px-4 text-sm font-medium hover:bg-stone-100"
+              >
+                Aplicar a lo marcado
+              </button>
+            </form>
+          </PanelGroup>
+
+          <PanelGroup title="Aviso por dólar (opcional)">
+            <form action={setRateReferenceUsd} className="flex flex-wrap items-end gap-2">
+              <input type="hidden" name="hotelId" value={hotelId} />
+              <input type="hidden" name="rateId" value={editing.id} />
+              <label className="text-xs text-stone-600">
+                Precio de referencia en dólares
+                <input
+                  name="referenceUsd"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  placeholder="US$"
+                  defaultValue={usdByRate.get(editing.id) != null ? usdByRate.get(editing.id)! / 100 : ""}
+                  aria-label={`Referencia en dólares de ${editing.name}`}
+                  className={`${inputClass} mt-1 w-36`}
+                />
+              </label>
+              <button
+                type="submit"
+                className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 px-4 text-sm font-medium hover:bg-stone-100"
+              >
+                Guardar referencia
+              </button>
+            </form>
+            <p className="text-xs text-stone-500">
+              Solo avisa cuando {formatMoney(editing.night_cents)} por noche queda lejos de esta referencia;
+              nunca cambia precios.
+            </p>
+          </PanelGroup>
+        </SidePanel>
+      )}
+    </>
+  );
+}

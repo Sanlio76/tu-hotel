@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, inputClass } from "@/components/ui/field";
 
-import { setManualUsdQuote, setRateReferenceUsd, setUsdAlertSettings } from "./actions";
+import { setManualUsdQuote, setUsdAlertSettings } from "../rates/actions";
 
 function formatUsd(cents: number): string {
   return `US$ ${(cents / 100).toLocaleString("es-AR", { maximumFractionDigits: 2 })}`;
@@ -34,6 +34,10 @@ function formatWhen(iso: string, timezone: string): string {
  * Aviso de tarifa desactualizada por dólar (D-199, E.132). Compara el precio
  * de cada tarifa con su referencia en dólares y la cotización elegida por el
  * hotel. NUNCA cambia precios: solo avisa y sugiere.
+ *
+ * Paquete 20: es una sola opción avanzada para todo el hotel (plegada). La
+ * lista de tarifas solo muestra el estado; la referencia en dólares de cada
+ * tarifa se carga en su panel, sin un Guardar por fila.
  */
 export async function UsdAlertSection({
   hotelId,
@@ -82,15 +86,24 @@ export async function UsdAlertSection({
   const outdated = checks.filter((c) => c.check.status === "outdated");
 
   return (
-    <section aria-labelledby="aviso-dolar" className="space-y-4 rounded-xl border border-stone-200 bg-white p-5">
-      <div>
-        <h2 id="aviso-dolar" className="text-base font-semibold text-stone-900">
-          Aviso por dólar
-        </h2>
-        <p className="text-sm text-stone-600">
-          Compara cada tarifa con su precio de referencia en dólares. Solo avisa: los precios se cambian a mano.
-        </p>
-      </div>
+    <details
+      aria-labelledby="aviso-dolar"
+      className="group space-y-4 rounded-2xl border border-stone-200 bg-white p-5"
+      open={outdated.length > 0}
+    >
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3">
+        <span>
+          <span className="block text-xs font-semibold uppercase tracking-wide text-stone-500">Opciones avanzadas</span>
+          <span id="aviso-dolar" className="block text-base font-semibold text-stone-900">
+            Aviso por dólar
+          </span>
+        </span>
+        <span className="text-sm text-brand-800 group-open:hidden">Ver</span>
+      </summary>
+      <p className="text-sm text-stone-600">
+        Para todo el hotel: compara cada tarifa con su precio de referencia en dólares (se carga en el panel de
+        cada tarifa). Solo avisa: los precios se cambian a mano.
+      </p>
 
       {quote ? (
         <p className="text-sm text-stone-700" data-testid="usd-quote">
@@ -114,7 +127,7 @@ export async function UsdAlertSection({
           {outdated.length === 1
             ? "1 tarifa quedó desactualizada"
             : `${outdated.length} tarifas quedaron desactualizadas`}{" "}
-          respecto del dólar (margen {margin} %). Revisalas abajo; nada se cambia solo.
+          respecto del dólar (margen {margin} %). Nada se cambia solo.
         </Alert>
       )}
 
@@ -133,29 +146,9 @@ export async function UsdAlertSection({
               <Badge tone="success">Al día ({check.diffPercent > 0 ? "+" : ""}{check.diffPercent} %)</Badge>
             )}
             {check.status === "no_reference" && <span className="text-xs text-stone-500">Sin referencia en dólares</span>}
-            {canEdit ? (
-              <form action={setRateReferenceUsd} className="ml-auto flex items-center gap-2">
-                <input type="hidden" name="hotelId" value={hotelId} />
-                <input type="hidden" name="rateId" value={rate.id} />
-                <input
-                  name="referenceUsd"
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  defaultValue={rate.reference_usd_cents != null ? rate.reference_usd_cents / 100 : ""}
-                  placeholder="US$"
-                  aria-label={`Referencia en dólares de ${rate.name}`}
-                  className="w-28 rounded-lg border border-stone-300 px-2 py-1"
-                />
-                <Button type="submit" variant="secondary" size="sm">
-                  Guardar
-                </Button>
-              </form>
-            ) : (
-              rate.reference_usd_cents != null && (
-                <span className="ml-auto text-stone-600">{formatUsd(rate.reference_usd_cents)}</span>
-              )
-            )}
+            <span className="ml-auto text-stone-600">
+              {rate.reference_usd_cents != null ? formatUsd(rate.reference_usd_cents) : "—"}
+            </span>
           </li>
         ))}
       </ul>
@@ -206,6 +199,6 @@ export async function UsdAlertSection({
           </div>
         </div>
       )}
-    </section>
+    </details>
   );
 }

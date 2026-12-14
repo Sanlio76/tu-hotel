@@ -48,7 +48,25 @@ type Item = {
   module: string;
   action: string;
   icon: React.ReactNode;
+  /**
+   * Otro permiso que también muestra el ítem (sin depender de módulos), y
+   * otras rutas viejas en las que el ítem se ve activo. Paquete 20:
+   * «Alojamiento y tarifas» reúne Habitaciones (rooms) y Tarifas (rates).
+   */
+  orModule?: string;
+  activeAlso?: string[];
 };
+
+function itemVisible(hotel: SidebarHotel, item: Item): boolean {
+  return (
+    (can(hotel.permissions, item.module, item.action) && isModuleEnabled(hotel, item.key)) ||
+    (item.orModule !== undefined && can(hotel.permissions, item.orModule, item.action))
+  );
+}
+
+function itemActive(item: Item, moduleKey: string | null): boolean {
+  return moduleKey === item.key || (moduleKey !== null && (item.activeAlso ?? []).includes(moduleKey));
+}
 
 type Group = { label: string; items: Item[] };
 
@@ -141,25 +159,15 @@ const GROUPS: Group[] = [
       },
       {
         key: "rooms",
-        label: "Habitaciones",
+        label: "Alojamiento y tarifas",
         module: "rooms",
         action: "view",
+        orModule: "rates",
+        activeAlso: ["rates"],
         icon: (
           <>
             <path d="M2 10v10M22 10v10M2 10h20M4 10V5h16v5" />
             <path d="M7 15h3M14 15h3" />
-          </>
-        ),
-      },
-      {
-        key: "rates",
-        label: "Tarifas",
-        module: "rates",
-        action: "view",
-        icon: (
-          <>
-            <path d="M3 12V4h8l10 10-8 8z" />
-            <circle cx="7.5" cy="8.5" r="1.5" />
           </>
         ),
       },
@@ -468,11 +476,7 @@ export function Sidebar({
         <nav className="flex-1 px-2 py-4">
           {hotel ? (
             GROUPS.map((group) => {
-              const items = group.items.filter(
-                (item) =>
-                  can(hotel.permissions, item.module, item.action) &&
-                  isModuleEnabled(hotel, item.key),
-              );
+              const items = group.items.filter((item) => itemVisible(hotel, item));
               if (items.length === 0) return null;
               const groupCollapsed = collapsedGroups.has(group.label);
               return (
@@ -504,7 +508,7 @@ export function Sidebar({
                   </button>
                   {!(groupCollapsed && expanded) && (
                     <ul className="space-y-1">
-                      {items.map((item) => renderItem(item, moduleKey === item.key))}
+                      {items.map((item) => renderItem(item, itemActive(item, moduleKey)))}
                     </ul>
                   )}
                 </div>
@@ -549,13 +553,9 @@ export function Sidebar({
         {hotel && (
           <nav className="flex gap-1 overflow-x-auto px-3 py-2">
             {GROUPS.flatMap((g) => g.items)
-              .filter(
-                (item) =>
-                  can(hotel.permissions, item.module, item.action) &&
-                  isModuleEnabled(hotel, item.key),
-              )
+              .filter((item) => itemVisible(hotel, item))
               .map((item) => {
-                const active = moduleKey === item.key;
+                const active = itemActive(item, moduleKey);
                 return (
                   <Link
                     key={item.key}

@@ -8,13 +8,17 @@ import { can } from "@/lib/permissions";
 import { isValidPhotoUrl } from "@/lib/room-category";
 import { createClient } from "@/lib/supabase/server";
 
-function fail(hotelId: string, message: string): never {
-  redirect(`/dashboard/${hotelId}/rooms?error=${encodeURIComponent(message)}`);
+// `tab`: pestaña de «Alojamiento y tarifas» a la que se vuelve (Paquete 20);
+// sin ella, la primera (Habitaciones). Solo cambia el destino del aviso.
+function fail(hotelId: string, message: string, tab?: "tipos"): never {
+  const back = tab ? `tab=${tab}&` : "";
+  redirect(`/dashboard/${hotelId}/rooms?${back}error=${encodeURIComponent(message)}`);
 }
 
-function ok(hotelId: string, message: string): never {
+function ok(hotelId: string, message: string, tab?: "tipos"): never {
   revalidatePath(`/dashboard/${hotelId}/rooms`);
-  redirect(`/dashboard/${hotelId}/rooms?ok=${encodeURIComponent(message)}`);
+  const back = tab ? `tab=${tab}&` : "";
+  redirect(`/dashboard/${hotelId}/rooms?${back}ok=${encodeURIComponent(message)}`);
 }
 
 function parseCents(raw: FormDataEntryValue | null): number | null {
@@ -60,7 +64,7 @@ async function applyRateIfChanged(
     p_category_ids: target.categoryId ? [target.categoryId] : [],
     p_room_ids: target.roomId ? [target.roomId] : [],
   });
-  if (error) fail(hotelId, error.message);
+  if (error) fail(hotelId, error.message, target.categoryId ? "tipos" : undefined);
   return true;
 }
 
@@ -84,13 +88,13 @@ export async function createCategory(formData: FormData) {
   const maxOccupancy = parseOccupancy(formData.get("maxOccupancy"));
   const photo = parsePhotoUrl(formData.get("photoUrl"));
 
-  if (!name || !code) fail(hotelId, "Completá el nombre y el código del tipo de habitación.");
-  if (baseCents === null) fail(hotelId, "El precio base no es válido.");
-  if (extraCents === null) fail(hotelId, "El precio por persona extra no es válido.");
+  if (!name || !code) fail(hotelId, "Completá el nombre y el código del tipo de habitación.", "tipos");
+  if (baseCents === null) fail(hotelId, "El precio base no es válido.", "tipos");
+  if (extraCents === null) fail(hotelId, "El precio por persona extra no es válido.", "tipos");
   if (defaultOccupancy === null || maxOccupancy === null || maxOccupancy < defaultOccupancy) {
-    fail(hotelId, "Revisá la ocupación: el máximo debe ser mayor o igual al valor por defecto.");
+    fail(hotelId, "Revisá la ocupación: el máximo debe ser mayor o igual al valor por defecto.", "tipos");
   }
-  if (!photo.ok) fail(hotelId, "La URL de la foto no es válida (http/https, hasta 500 caracteres).");
+  if (!photo.ok) fail(hotelId, "La URL de la foto no es válida (http/https, hasta 500 caracteres).", "tipos");
 
   const supabase = await createClient();
   const { error } = await supabase.from("room_categories").insert({
@@ -104,8 +108,8 @@ export async function createCategory(formData: FormData) {
     photo_url: photo.value,
   });
 
-  if (error) fail(hotelId, error.message);
-  ok(hotelId, "Tipo de habitación creado");
+  if (error) fail(hotelId, error.message, "tipos");
+  ok(hotelId, "Tipo de habitación creado", "tipos");
 }
 
 export async function updateCategory(formData: FormData) {
@@ -129,16 +133,16 @@ export async function updateCategory(formData: FormData) {
   const maxOccupancy = parseOccupancy(formData.get("maxOccupancy"));
   const photo = parsePhotoUrl(formData.get("photoUrl"));
 
-  if (!categoryId) fail(hotelId, "Tipo de habitación inválido.");
-  if (!name) fail(hotelId, "Completá el nombre del tipo de habitación.");
-  if (withPrices && baseCents === null) fail(hotelId, "El precio base no es válido.");
+  if (!categoryId) fail(hotelId, "Tipo de habitación inválido.", "tipos");
+  if (!name) fail(hotelId, "Completá el nombre del tipo de habitación.", "tipos");
+  if (withPrices && baseCents === null) fail(hotelId, "El precio base no es válido.", "tipos");
   if (withPrices && extraCents === null) {
-    fail(hotelId, "El precio por persona extra no es válido.");
+    fail(hotelId, "El precio por persona extra no es válido.", "tipos");
   }
   if (defaultOccupancy === null || maxOccupancy === null || maxOccupancy < defaultOccupancy) {
-    fail(hotelId, "Revisá la ocupación: el máximo debe ser mayor o igual al valor por defecto.");
+    fail(hotelId, "Revisá la ocupación: el máximo debe ser mayor o igual al valor por defecto.", "tipos");
   }
-  if (!photo.ok) fail(hotelId, "La URL de la foto no es válida (http/https, hasta 500 caracteres).");
+  if (!photo.ok) fail(hotelId, "La URL de la foto no es válida (http/https, hasta 500 caracteres).", "tipos");
 
   const supabase = await createClient();
   const { data: current } = await supabase
@@ -158,7 +162,7 @@ export async function updateCategory(formData: FormData) {
     .eq("id", categoryId)
     .eq("hotel_id", hotelId);
 
-  if (error) fail(hotelId, error.message);
+  if (error) fail(hotelId, error.message, "tipos");
 
   if (withPrices) {
     // Gana sobre el selector: el tipo queda con su propia tarifa a ese precio.
@@ -167,10 +171,11 @@ export async function updateCategory(formData: FormData) {
       p_night_cents: baseCents,
       p_extra_cents: extraCents,
     });
-    if (priceError) fail(hotelId, priceError.message);
+    if (priceError) fail(hotelId, priceError.message, "tipos");
     ok(
       hotelId,
       "Tipo de habitación actualizado, con su propia tarifa a ese precio. Las reservas ya hechas conservan su precio.",
+      "tipos",
     );
   }
 
@@ -182,6 +187,7 @@ export async function updateCategory(formData: FormData) {
     rateChanged
       ? "Tipo de habitación actualizado, con su nueva tarifa. Las reservas ya hechas conservan su precio."
       : "Tipo de habitación actualizado",
+    "tipos",
   );
 }
 

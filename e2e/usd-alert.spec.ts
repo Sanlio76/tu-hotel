@@ -58,9 +58,13 @@ test.describe("aviso por dólar (D-199, E.132)", () => {
     originalReference = rate!.reference_usd_cents;
 
     await login(page, DEMO.owner.email, DEMO.owner.password);
-    await page.goto(`/dashboard/${hotelId}/rates`);
-    const section = page.getByRole("region", { name: "Aviso por dólar" });
+    await page.goto(`/dashboard/${hotelId}/rooms?tab=tarifas`);
+    // Una sola opción avanzada para todo el hotel, plegada si no hay avisos.
+    const section = page.getByRole("group", { name: "Aviso por dólar" });
     await expect(section).toBeVisible();
+    if (!(await section.evaluate((el) => (el as HTMLDetailsElement).open))) {
+      await section.getByText("Aviso por dólar", { exact: true }).click();
+    }
 
     // Cotización a mano: $1000 por dólar (más nueva que la de la fuente).
     await section.getByLabel(/Cotización a mano/).fill("1000");
@@ -70,10 +74,13 @@ test.describe("aviso por dólar (D-199, E.132)", () => {
 
     // Referencia: el doble del precio actual en dólares → desactualizada (−50 %).
     const referenceUsd = (rate!.night_cents / 100 / 1000) * 2;
-    const row = page.getByRole("listitem", { name: `Dólar ${rate!.name}` });
-    await row.getByLabel(`Referencia en dólares de ${rate!.name}`).fill(String(referenceUsd));
-    await row.getByRole("button", { name: "Guardar" }).click();
+    // La referencia se carga en el panel de la tarifa (sin un Guardar por fila en el aviso).
+    await page.getByRole("link", { name: rate!.name, exact: true }).click();
+    const panel = page.getByRole("dialog", { name: rate!.name });
+    await panel.getByLabel(`Referencia en dólares de ${rate!.name}`).fill(String(referenceUsd));
+    await panel.getByRole("button", { name: "Guardar referencia" }).click();
     await expect(page.getByText("Los precios no cambiaron")).toBeVisible();
+    await expect(page.getByRole("group", { name: "Aviso por dólar" })).toHaveAttribute("open", "");
     await expect(page.getByRole("listitem", { name: `Dólar ${rate!.name}` })).toContainText("Desactualizada: -50 %");
 
     // El precio sigue igual.

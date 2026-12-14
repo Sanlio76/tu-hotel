@@ -40,8 +40,8 @@ test.afterEach(async () => {
   originalWeekend = null;
 });
 
-test.describe("tarifas (D-199, E.129)", () => {
-  test("crear una tarifa, asignarla a una habitación y verla en Habitaciones y en la reserva nueva", async ({
+test.describe("tarifas (D-199, E.129; pestaña Tarifas del Paquete 20)", () => {
+  test("crear una tarifa, aplicarla a una habitación y verla en la reserva nueva", async ({
     page,
   }) => {
     test.setTimeout(90_000);
@@ -70,34 +70,33 @@ test.describe("tarifas (D-199, E.129)", () => {
     createdRateName = name;
 
     await login(page, DEMO.owner.email, DEMO.owner.password);
+    // La ruta vieja lleva a la pestaña Tarifas.
     await page.goto(`/dashboard/${hotelId}/rates`);
-    await expect(page.getByRole("heading", { name: "Tarifas", level: 1 })).toBeVisible();
+    await expect(page).toHaveURL(/\/rooms\?tab=tarifas/);
+    await expect(page.getByRole("heading", { name: "Alojamiento y tarifas", level: 1 })).toBeVisible();
 
-    // Crear.
-    await page.getByText("Nueva tarifa", { exact: true }).click();
-    const createForm = page.locator("form", { has: page.getByRole("button", { name: "Crear tarifa" }) });
-    await createForm.getByLabel("Nombre").fill(name);
-    await createForm.getByLabel(/^Por noche \(\$\)/).fill("23456");
-    await createForm.getByLabel("Fin de semana, por noche ($)").fill("34567");
-    await createForm.getByRole("button", { name: "Crear tarifa" }).click();
+    // Crear desde el botón principal: se abre el panel lateral.
+    await page.getByRole("link", { name: "+ Nueva tarifa" }).click();
+    const createPanel = page.getByRole("dialog", { name: "Nueva tarifa" });
+    await createPanel.getByLabel("Nombre").fill(name);
+    await createPanel.getByLabel("Entre semana, por noche ($)").fill("23456");
+    await createPanel.getByLabel("Fin de semana, por noche ($)").fill("34567");
+    await createPanel.getByRole("button", { name: "Crear tarifa" }).click();
     await expect(page.getByText(`Tarifa «${name}» creada`)).toBeVisible();
-    await expect(page.getByRole("listitem", { name: `Tarifa ${name}` })).toContainText("Sin uso");
-    await expect(page.getByRole("listitem", { name: `Tarifa ${name}` })).toContainText(
-      /Fin de semana: \$\s?34\.567/,
-    );
+    const row = page.getByRole("row").filter({ has: page.getByRole("link", { name, exact: true }) });
+    await expect(row).toContainText("Sin uso");
+    await expect(row).toContainText(/\$\s?34\.567/);
 
-    // Asignar a la habitación (grupo de una).
+    // Aplicar a la habitación desde el panel de la tarifa.
     createdRoomId = room!.id;
-    await page.getByText("Asignar tarifa", { exact: true }).click();
-    const assignForm = page.locator("form", { has: page.getByRole("button", { name: "Asignar" }) });
-    await assignForm.getByRole("combobox", { name: "Tarifa a asignar" }).click();
-    await page.getByRole("option", { name: new RegExp(name) }).click();
-    await assignForm.getByRole("checkbox", { name: `Habitación ${room!.code}`, exact: true }).check();
-    await assignForm.getByRole("button", { name: "Asignar" }).click();
+    await page.getByRole("link", { name, exact: true }).click();
+    const panel = page.getByRole("dialog", { name });
+    await panel.getByRole("checkbox", { name: `Habitación ${room!.code}`, exact: true }).check();
+    await panel.getByRole("button", { name: "Aplicar a lo marcado" }).click();
     await expect(page.getByText("Tarifa asignada")).toBeVisible();
-    await expect(page.getByRole("listitem", { name: `Tarifa ${name}` })).toContainText(
-      `Habitaciones: ${room!.code}`,
-    );
+    await expect(
+      page.getByRole("row").filter({ has: page.getByRole("link", { name, exact: true }) }),
+    ).toContainText("1 habitación");
 
     // Auditado.
     const { data: audit } = await admin
@@ -130,15 +129,14 @@ test.describe("tarifas (D-199, E.129)", () => {
     };
 
     await login(page, DEMO.owner.email, DEMO.owner.password);
-    await page.goto(`/dashboard/${hotelId}/rates`);
-    const section = page.locator("section", {
-      has: page.getByRole("heading", { name: "Fin de semana" }),
-    });
+    await page.goto(`/dashboard/${hotelId}/rooms?tab=tarifas`);
+    const section = page.getByRole("region", { name: "Qué días cuentan como fin de semana" });
+    await section.getByRole("link", { name: "Cambiar" }).click();
     await section.getByRole("checkbox", { name: "Domingo" }).check();
     await section.getByRole("radio", { name: "Toda la estadía a precio de semana" }).check();
     await section.getByRole("button", { name: "Guardar fin de semana" }).click();
     await expect(page.getByText("Fin de semana guardado")).toBeVisible();
-    await expect(section).toContainText("domingo");
+    await expect(section).toContainText("vie a dom");
     await expect(section).toContainText("toda la estadía a precio de semana");
 
     const { data: after } = await admin
