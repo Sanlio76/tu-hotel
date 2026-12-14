@@ -69,7 +69,10 @@ test.describe("aviso por dólar (D-199, E.132)", () => {
     // Cotización a mano: $1000 por dólar (más nueva que la de la fuente).
     await section.getByLabel(/Cotización a mano/).fill("1000");
     await section.getByRole("button", { name: "Cargar cotización" }).click();
-    await expect(page.getByText("Cotización a mano guardada")).toBeVisible();
+    // Guardar recarga la página de Tarifas; al final de la suite completa tarda más de 10 s
+    // (E.149: la captura de la falla mostraba la página todavía cargando).
+    const SAVE_TIMEOUT = 30_000;
+    await expect(page.getByText("Cotización a mano guardada")).toBeVisible({ timeout: SAVE_TIMEOUT });
     await expect(page.getByTestId("usd-quote")).toContainText("cargado a mano");
 
     // Referencia: el doble del precio actual en dólares → desactualizada (−50 %).
@@ -79,7 +82,7 @@ test.describe("aviso por dólar (D-199, E.132)", () => {
     const panel = page.getByRole("dialog", { name: rate!.name });
     await panel.getByLabel(`Referencia en dólares de ${rate!.name}`).fill(String(referenceUsd));
     await panel.getByRole("button", { name: "Guardar referencia" }).click();
-    await expect(page.getByText("Los precios no cambiaron")).toBeVisible();
+    await expect(page.getByText("Los precios no cambiaron")).toBeVisible({ timeout: SAVE_TIMEOUT });
     await expect(page.getByRole("group", { name: "Aviso por dólar" })).toHaveAttribute("open", "");
     await expect(page.getByRole("listitem", { name: `Dólar ${rate!.name}` })).toContainText("Desactualizada: -50 %");
 

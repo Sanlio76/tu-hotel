@@ -7224,3 +7224,12 @@ Sin cambios de lógica ni de base. Plan E.148 y BACKLOG corregidos.
   - `/login` responde 200 y `/dashboard` responde 307;
   - el POST al diagnóstico ahora da 404 (retirado);
   - el webhook de pagos sigue respondiendo (400 sin datos, lo esperado).
+
+## 2026-12-14 — E.149: `usd-alert` en la suite completa (8.199)
+
+**Pedido del responsable:** «Sí, arreglala».
+
+- **Causa (hecho comprobado):** la captura de la falla mostraba la página de Tarifas todavía cargando después de «Guardar referencia». Al final de la suite completa, esa recarga tarda más que los 10 s que esperaba la prueba. No es un error de la aplicación.
+- **Cambio:** `e2e/usd-alert.spec.ts` espera hasta 30 s los dos mensajes que aparecen después de guardar.
+- **Verificación:** suite completa en la rama, 77 OK y 1 omitida (antes fallaba 2 de 2 veces); lint y typecheck OK.
+- **Observación (no se cambia ahora):** recargar Tarifas tarda más cuando la base acumula datos de prueba. Si se nota en el uso real, conviene medir esa página.
