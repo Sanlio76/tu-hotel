@@ -3,6 +3,7 @@ import { DEFAULT_WEEKEND_NIGHTS, asMixedStayRule, type WeekendConfig } from "@/l
 
 import { formatMoney } from "@/lib/format";
 import type { LegalData } from "@/lib/legal-privacy-template";
+import { groupRoomPhotos } from "@/lib/room-category";
 import { createAnonClient } from "@/lib/supabase/anon";
 import { createClient } from "@/lib/supabase/server";
 import { websiteContentSchema } from "@/lib/website-schema";
@@ -61,6 +62,11 @@ export type PublicCategory = {
   max_occupancy: number;
   extra_guest_cents: number;
   photo_url: string | null;
+  /**
+   * Fotos de las habitaciones activas de este tipo (E.154): sin repetir, válidas y distintas de la
+   * del tipo, hasta `MAX_ROOM_PHOTOS` (`room-category.ts`). El huésped reserva un tipo, no una habitación.
+   */
+  room_photos: string[];
 };
 
 /**
@@ -127,9 +133,24 @@ export async function getPublicCategories(
   const categories = (data ?? []) as unknown as Array<
     Omit<
       PublicCategory,
-      "from_price_cents" | "from_weekend_price_cents" | "weekend_extra_guest_cents" | "weekend"
+      "from_price_cents" | "from_weekend_price_cents" | "weekend_extra_guest_cents" | "weekend" | "room_photos"
     >
   >;
+
+  // Fotos de las habitaciones (E.154). El anónimo solo ve habitaciones activas de hoteles
+  // publicados (RLS `rooms_select_anon`).
+  const { data: roomPhotoData } = await supabase
+    .from("rooms")
+    .select("category_id, photo_url")
+    .eq("hotel_id", hotelId)
+    .eq("status", "active")
+    .not("photo_url", "is", null)
+    .order("sort_order", { ascending: true })
+    .order("code", { ascending: true });
+  const roomPhotos = groupRoomPhotos(
+    (roomPhotoData ?? []) as Array<{ category_id: string | null; photo_url: string | null }>,
+    new Map(categories.map((c) => [c.id, c.photo_url])),
+  );
 
   // Precios desde la base (D-199, 0117): tarifa de la categoría y «desde», el
   // menor precio efectivo entre sus habitaciones activas (mismo cálculo que la
@@ -154,9 +175,11 @@ export async function getPublicCategories(
   );
   return categories.map((cat) => {
     const price = priceByCategory.get(cat.id);
+    const room_photos = roomPhotos.get(cat.id) ?? [];
     if (!price) {
       return {
         ...cat,
+        room_photos,
         from_price_cents: cat.base_price_cents,
         weekend_extra_guest_cents: cat.extra_guest_cents,
         from_weekend_price_cents: cat.base_price_cents,
@@ -165,6 +188,7 @@ export async function getPublicCategories(
     }
     return {
       ...cat,
+      room_photos,
       base_price_cents: price.night_cents,
       extra_guest_cents: price.extra_guest_cents,
       from_price_cents: price.from_night_cents,
