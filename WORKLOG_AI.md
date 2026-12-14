@@ -7233,3 +7233,32 @@ Sin cambios de lógica ni de base. Plan E.148 y BACKLOG corregidos.
 - **Cambio:** `e2e/usd-alert.spec.ts` espera hasta 30 s los dos mensajes que aparecen después de guardar.
 - **Verificación:** suite completa en la rama, 77 OK y 1 omitida (antes fallaba 2 de 2 veces); lint y typecheck OK.
 - **Observación (no se cambia ahora):** recargar Tarifas tarda más cuando la base acumula datos de prueba. Si se nota en el uso real, conviene medir esa página.
+
+## 2026-12-14 — E.148 Fase 3, paso 1: migración 0126 (8.200)
+
+**Pedido del responsable:** «Si» (avanzar con la Fase 3, empezando por la migración).
+
+**Cambios (rama `e148-fase3-migracion`; PR para revisar; la migración NO está aplicada en la base compartida):**
+- **`supabase/migrations/0126_mp_oauth_connect.sql`** (aditiva):
+  - **`hotel_payment_accounts`** suma `connection` (manual | oauth), `mp_user_id`, `token_expires_at`, `refresh_token_secret_id` (Vault), `live_mode`, `connected_at` y `reconnect_reason`. Las cuentas manuales siguen igual.
+  - **Tabla `mp_oauth_states`:**
+    - guarda el **hash** del state, nunca el valor;
+    - un solo uso, vence a los 10 minutos, atado al hotel y al usuario;
+    - el PKCE `code_verifier` se borra al usarse;
+    - RLS sin políticas: anon y authenticated no la ven;
+    - tope de 10 intentos por hotel por hora.
+  - **Funciones:**
+    - `begin_mp_connect` y `consume_mp_oauth_state`: panel, con `settings.manage`;
+    - `complete_mp_connect`: solo el servidor, para un intento recién consumido; verifica que el token sea del modo pedido;
+    - `store_mp_refreshed_tokens`, `mark_mp_reconnect` y `mp_oauth_refresh_token`: solo el servidor, para la Fase 4;
+    - se amplían `payment_account_status` (estado de la conexión, sin valores) y `delete_payment_account` (borra también el refresh token).
+  - **Solo modo prueba** para las conexiones OAuth: el modo real queda para la Fase 5, con autorización aparte.
+  - **Auditoría:** `mp_connect`, `mp_refresh` y `mp_reconnect_needed`, sin valores.
+- **`tests/db/mp_oauth_connect.test.ts`** (11 casos): conexión completa; state de un solo uso, vencido y de otro usuario; permisos y aislamiento entre hotels; modo real bloqueado; complete sin consumir o con token de otro modo; anon y authenticated sin acceso; renovación que rechaza otro modo; reconectar; desconexión que borra los secretos; tope.
+- **`tests/db/payment_secrets.test.ts`:** el estado ahora trae más campos (`toMatchObject`).
+
+**Verificación:** `npm test` (385 unitarias y 356 de base), typecheck y lint OK.
+
+**Sigue:**
+1. Aplicar 0126 en la base compartida, con aviso y autorización.
+2. Código del panel: botón «Conectar», ruta de regreso, canje en el servidor y pantalla de Cobros, con E2E con Mercado Pago simulado.
