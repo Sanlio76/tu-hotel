@@ -6745,3 +6745,23 @@ El responsable confirmó que el error de prueba enviado desde `/admin` (evento `
 En `e2e/rates.spec.ts`, la prueba de fin de semana espera hasta 30 s el aviso «Fin de semana guardado» (antes 10 s), con 60 s de límite total. Guardar redirige dos veces y la pestaña Tarifas puede consultar el dólar; en la suite completa de 8.172 la respuesta tardó más de 10 s. Solo cambia la prueba; la aplicación no cambia y no hace falta publicar.
 
 **Verificación:** typecheck y lint OK; `rates.spec.ts` corrido dos veces: 4 de 4 OK.
+
+## 2026-12-14 — Paquete 20, Fase B: componentes y glosario únicos (8.174, E.138, D-210)
+
+**Pedido del responsable:** «Sí, arrancá con la Fase B».
+
+**Qué cambió (solo interfaz y textos):**
+- `page-header.tsx`: es el único encabezado del panel, con título de marca. `page-template.tsx` lo usa por dentro. Panel, Notificaciones y Nueva reserva pasan a `PageHeader`.
+- `button.tsx`: suma `buttonClass(variant, size)` y el tamaño `lg` (44 px). `primaryActionClass` sale de ahí.
+- `confirm-submit.tsx`: confirmación única en dos pasos, `ConfirmSubmit` (formulario) y `ConfirmButton` (función). Reemplaza `window.confirm` al eliminar un usuario en Equipo y en /admin.
+- Configuración: «Tarifa mensual del servicio» pasa a «Plan del servicio» (sección, etiqueta, botón y avisos). Se quita el «/ mes» repetido.
+- `docs/24_GUIA_DE_DISENO.md`: componentes nuevos y sección «Glosario único».
+
+**Verificación:**
+- `npm run typecheck`, `npm run lint`: OK. `npm test`: unitarias 378 OK y de base 341 OK. `npm run build`: OK.
+- E2E: `calendar`, `guests`, `new-booking-availability`, `public`, `rates`, `team`, `admin`, `lodging`, `panel` y `onboarding`: **25 OK, 1 omitida**. `sidebar`: OK.
+- `admin.spec.ts` ahora prueba la confirmación: preguntar, cancelar sin borrar, y confirmar para borrar la cuenta de prueba. `team.spec.ts` la prueba cuando el equipo tiene a quién mostrarle «Eliminar» (en el demo no hay).
+
+**Fuera de la fase** (D-210): la cancelación del Calendario, los avisos de «cambios sin guardar», el detalle de cuenta imprimible, el calendario de pantalla completa y las pantallas de error.
+
+**Estado:** sin migraciones. No publicado.

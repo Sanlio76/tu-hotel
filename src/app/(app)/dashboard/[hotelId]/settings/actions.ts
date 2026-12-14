@@ -69,7 +69,7 @@ export async function saveHotelBilling(formData: FormData) {
   } else {
     const amount = Number(raw);
     if (!Number.isFinite(amount) || amount < 0) {
-      fail(hotelId, "La tarifa mensual debe ser un número mayor o igual a 0.");
+      fail(hotelId, "El precio del Plan del servicio debe ser un número mayor o igual a 0.");
     }
     feeCents = Math.round(amount * 100);
   }
@@ -81,7 +81,7 @@ export async function saveHotelBilling(formData: FormData) {
   });
 
   if (error) fail(hotelId, error.message);
-  ok(hotelId, "Tarifa mensual guardada");
+  ok(hotelId, "Plan del servicio guardado");
 }
 
 export async function saveCategoryRules(formData: FormData) {

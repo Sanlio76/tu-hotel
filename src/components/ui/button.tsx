@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
-type Size = "sm" | "md";
+type Size = "sm" | "md" | "lg";
 
 const VARIANTS: Record<Variant, string> = {
   // Único color de botón principal: brand-800. Deshabilitado = marca apagada.
@@ -19,7 +19,17 @@ const VARIANTS: Record<Variant, string> = {
 const SIZES: Record<Size, string> = {
   sm: "px-3 py-1.5 text-xs",
   md: "px-4 py-2 text-sm",
+  // Acción principal de una pantalla: objetivo táctil de 44 px (Paquete 20).
+  lg: "min-h-11 px-4 text-sm font-semibold",
 };
+
+/**
+ * Clases de botón para enlaces o botones armados a mano (p. ej. un `<Link>` o
+ * un `<button form=…>`): la misma fuente que `Button`, sin copiar estilos.
+ */
+export function buttonClass(variant: Variant = "primary", size: Size = "md"): string {
+  return `inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors ${SIZES[size]} ${VARIANTS[variant]}`;
+}
 
 export function Button({
   variant = "primary",
@@ -48,11 +58,10 @@ export function Button({
   title?: string;
   children: ReactNode;
 }) {
-  const cls = `inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors ${SIZES[size]} ${VARIANTS[variant]} ${className}`;
+  const cls = `${buttonClass(variant, size)} ${className}`;
   const content = loading ? loadingLabel : children;
 
   if (href && !formAction) {
-    const cls = `inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors ${SIZES[size]} ${VARIANTS[variant]} ${className}`;
     // Las rutas API (descargas) van con <a> plano: Link haría navegación cliente.
     return href.startsWith("/api/") ? (
       <a href={href} className={cls} title={title}>

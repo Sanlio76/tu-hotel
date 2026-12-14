@@ -224,7 +224,7 @@ export default async function SettingsPage({
     <div className="space-y-8">
       <PageHeader
         title="Configuración · Reglas de estadía y facturación"
-        description="Definí la estadía mínima/máxima, los días de ingreso y salida, y la tarifa mensual. Si un tipo de habitación deja un campo vacío, hereda el valor del hotel."
+        description="Definí la estadía mínima/máxima, los días de ingreso y salida, y el Plan del servicio. Si un tipo de habitación deja un campo vacío, hereda el valor del hotel."
       />
 
       {ok && <Alert tone="ok">{ok}</Alert>}
@@ -301,15 +301,15 @@ export default async function SettingsPage({
       </section>
 
       <section className={sectionClass("general")}>
-        <h2 className="text-base font-medium">Facturación</h2>
+        <h2 className="text-base font-medium">Plan del servicio</h2>
         <p className="mt-1 text-sm text-stone-600">
-          Tarifa mensual del servicio, en pesos argentinos. La define cada hotel; hoy
-          solo se guarda y no se cobra.
+          Lo que el hotel paga por mes por usar tuhotel, en pesos argentinos. Lo
+          define cada hotel; hoy solo se guarda y no se cobra.
         </p>
         <form action={saveHotelBilling} className="mt-4 space-y-4">
           <input type="hidden" name="hotelId" value={hotelId} />
           <label className="block text-sm text-stone-700">
-            Tarifa mensual (ARS)
+            Precio por mes (ARS)
             <div className="mt-1 flex items-center gap-2">
               <input
                 type="number"
@@ -321,7 +321,6 @@ export default async function SettingsPage({
                 placeholder="Sin definir"
                 className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
               />
-              <span className="text-sm text-stone-500">/ mes</span>
             </div>
           </label>
           {canManage && (
@@ -329,7 +328,7 @@ export default async function SettingsPage({
               type="submit"
               className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
             >
-              Guardar tarifa
+              Guardar plan
             </button>
           )}
         </form>

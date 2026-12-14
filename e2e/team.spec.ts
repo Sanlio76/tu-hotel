@@ -60,6 +60,23 @@ test.describe("equipo por hotel (aislamiento)", () => {
       await expect(page.getByText(outsiderEmail)).toHaveCount(0);
     }
 
+    // Confirmación única (Paquete 20, Fase B): «Eliminar» pregunta en la pantalla y
+    // «Cancelar» no borra nada.
+    const remove = page.getByRole("button", { name: "Eliminar", exact: true }).first();
+    if (await remove.count()) {
+      await remove.click();
+      const ask = page.getByRole("group", { name: /^¿Eliminar a .* de este hotel\?/ });
+      await expect(ask).toBeVisible();
+      await expect(ask.getByRole("button", { name: "Sí, eliminar" })).toBeVisible();
+      await ask.getByRole("button", { name: "Cancelar" }).click();
+      await expect(ask).toHaveCount(0);
+      const { count } = await admin
+        .from("memberships")
+        .select("user_id", { count: "exact", head: true })
+        .eq("hotel_id", mine!.id);
+      expect(count).toBe(myIds.size);
+    }
+
     // El equipo del otro hotel: sin permiso (pantalla de error, sin datos).
     await page.goto(`/dashboard/${other!.id}/team`);
     await expect(

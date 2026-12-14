@@ -6,6 +6,7 @@ import { onboardingState } from "@/lib/onboarding";
 import { can } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { PLATFORM_STATUS } from "@/lib/platform-status";
+import { PageHeader } from "@/components/ui/page-header";
 
 // Panel dinámico: lee sesión y cookies por request.
 
@@ -29,14 +30,14 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-8">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Panel</h1>
-        <p className="text-sm text-stone-600">
-          {session.hotels.length > 0
+      <PageHeader
+        title="Panel"
+        description={
+          session.hotels.length > 0
             ? "Elegí un establecimiento para empezar."
-            : "Todavía no tenés acceso a ningún establecimiento."}
-        </p>
-      </header>
+            : "Todavía no tenés acceso a ningún establecimiento."
+        }
+      />
 
       {session.hotels.length === 0 ? (
         <div className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
