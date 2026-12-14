@@ -7426,3 +7426,52 @@ Sin cambios de lógica ni de base. Plan E.148 y BACKLOG corregidos.
   - `POST /api/internal/mp-token-refresh` responde 503 «no configurado», como corresponde mientras falte el secreto.
 - **Pendiente del responsable:** cargar `MP_REFRESH_CRON_SECRET` con `wrangler secret put`. Hasta entonces el trabajo corre pero no hace nada.
 - **Hoy no hay ningún hotel conectado**, así que no hay nada que renovar.
+
+## 2026-12-14 — Paquete 22: paneles y formularios, tamaño y orden (8.209)
+
+**Pedido del responsable:** hacer completo el Paquete 22 (prioridad), en una rama nueva y con pull request, sin publicar.
+
+**Paquete 21 (hecho comprobado):** no estaba empezado. No había rama ni cambios en el código; solo los archivos del responsable, sin versionar, que quedan como están. Queda pendiente (E.152).
+
+**Rama:** `paquete-22-paneles`.
+
+**Cambios (solo interfaz):**
+- **`src/components/ui/side-panel.tsx`:** pasa a componente de cliente.
+  - Tamaños: `size` «medium» (lateral, `min(480px, 100vw)`) o «wide» (centrado, `min(760px, 94vw)`, máx. 90vh). Pantalla completa en celular.
+  - Pie fijo: `submit` (Guardar, principal) + «Cancelar» + `danger` aparte.
+  - Cierre: Esc, la X, el fondo y Cancelar cierran, con aviso si hay cambios.
+  - Foco: queda adentro y no se escapa con Tab; la página de fondo no se desplaza.
+- **`rooms/promo-fields.tsx`:** cuatro grupos, dos columnas en escritorio y una en celular. En «Cuánto», solo los campos del tipo elegido.
+- **`promos-tab.tsx`:** usa el tamaño ancho.
+- **Resto de los paneles, que siguen en lateral:** `rates-tab.tsx`, `rooms-tab.tsx`, `types-tab.tsx` y `team/page.tsx`. Usan el nuevo pie: el botón Guardar o Crear sale del formulario al pie fijo, con el mismo texto.
+- **`search-select.tsx`:** Esc con la lista abierta cierra solo la lista, no el panel.
+- **`e2e/panels.spec.ts`:** nueva, 4 pruebas.
+
+**Lugares que usan el panel:**
+
+| Lugar | Tamaño |
+|---|---|
+| Nueva promo, Editar promo | ancho |
+| Nueva y editar habitación, Cargar varias habitaciones | lateral |
+| Nuevo y editar tipo | lateral |
+| Nueva y editar tarifa | lateral |
+| Nuevo y editar usuario (Equipo) | lateral |
+
+Reservas y Configuración no usan este panel.
+
+**Verificación:**
+- `typecheck` y `lint` sin errores. `npm test`: 408 unitarias + 356 de base de datos, todas bien. `npm run build` OK.
+- **E2E de lo tocado:** 18 de 18 bien (`panels`, `promos`, `lodging`, `rooms-rate`, `room-photo`, `rooms-range`, `rates`, `usd-alert`, `team`, `room-price-web`).
+- **Pantallas en 1440, 1024 y 390 px** (Nueva promo, Editar habitación, Editar tipo), según `panels.spec`:
+  - sin scroll horizontal ni etiquetas pisadas;
+  - Guardar y Cancelar visibles sin desplazar;
+  - el lateral mide 480 px y la ventana ancha 760 px, centrada.
+- **`panels.spec` también comprueba:**
+  - el alta de una promo de paquete y una de descuento, verificadas en la base;
+  - el cierre con Esc, la X y Cancelar;
+  - el aviso de cambios sin guardar y el foco adentro.
+- **Capturas:** `docs/paquetes/Paquete-22/capturas/` (sin versionar; datos ficticios del demo).
+
+**Pendiente:**
+- Suite E2E completa sobre `master` antes de publicar.
+- No publicado.

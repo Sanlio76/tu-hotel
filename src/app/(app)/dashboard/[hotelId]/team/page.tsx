@@ -329,8 +329,8 @@ export default async function TeamPage({
       )}
 
       {tab === "personas" && query.nuevo && roles.length > 0 && (
-        <SidePanel title="Nuevo usuario" closeHref={closeHref}>
-          <form action={createTeamMember} className="space-y-6">
+        <SidePanel title="Nuevo usuario" closeHref={closeHref} submit={{ form: "member-new", label: "Crear usuario" }}>
+          <form id="member-new" action={createTeamMember} className="space-y-6">
             <input type="hidden" name="hotelId" value={hotelId} />
             <PanelGroup title="Datos">
               <Field label="Nombre y apellido" required>
@@ -361,9 +361,6 @@ export default async function TeamPage({
               <PasswordFields />
               <p className="text-xs text-stone-500">El usuario queda asignado únicamente a {hotel.hotelName}.</p>
             </PanelGroup>
-            <button type="submit" className={`${primaryActionClass} w-full`}>
-              Crear usuario
-            </button>
           </form>
         </SidePanel>
       )}

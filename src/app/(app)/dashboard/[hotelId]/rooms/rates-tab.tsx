@@ -277,15 +277,12 @@ export async function RatesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
       <UsdAlertSection hotelId={hotelId} timezone={hotel.timezone} canEdit={canEdit} />
 
       {query.nuevo && canEdit && (
-        <SidePanel title="Nueva tarifa" closeHref={closeHref}>
-          <form action={createRate} className="space-y-6">
+        <SidePanel title="Nueva tarifa" closeHref={closeHref} submit={{ form: "rate-new", label: "Crear tarifa" }}>
+          <form id="rate-new" action={createRate} className="space-y-6">
             <input type="hidden" name="hotelId" value={hotelId} />
             <PanelGroup title="Precios">
               <RateFields weekendText={weekendText} />
             </PanelGroup>
-            <button type="submit" className={`${primaryActionClass} w-full`}>
-              Crear tarifa
-            </button>
           </form>
         </SidePanel>
       )}
@@ -295,13 +292,11 @@ export async function RatesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
           title={editing.name}
           subtitle={inUse(editing) ? appliesTo(editing) : "Sin uso"}
           closeHref={closeHref}
-          footer={
+          submit={{ form: "rate-edit", label: "Guardar cambios" }}
+          danger={
             <>
-              <button type="submit" form="rate-edit" className={`${primaryActionClass} w-full`}>
-                Guardar cambios
-              </button>
               {!inUse(editing) && (
-                <form action={archiveRate} className="border-t border-stone-200 pt-3">
+                <form action={archiveRate}>
                   <input type="hidden" name="hotelId" value={hotelId} />
                   <input type="hidden" name="rateId" value={editing.id} />
                   <ConfirmSubmit
