@@ -7353,3 +7353,21 @@ Sin cambios de lógica ni de base. Plan E.148 y BACKLOG corregidos.
 - la ruta de regreso, sin un intento propio, redirige a `/dashboard` sin conectar nada.
 
 **Sigue:** el responsable crea un hotel de prueba con su usuario dueño, con datos ficticios, y prueba «Conectar» con el vendedor de prueba.
+
+## 2026-12-14 — «Conectar con Mercado Pago» probado en producción, modo prueba (8.205)
+
+**El responsable:** creó un hotel de prueba con su usuario dueño y conectó Mercado Pago desde Cobros: «Conectó bien».
+
+**Verificado en la base** (hecho comprobado, sin leer valores):
+- el hotel de prueba quedó `oauth`, en modo prueba (`sandbox` true, `live_mode` false), habilitado y con 180 días de vigencia;
+- tiene access token y refresh token en Vault;
+- hay 1 auditoría `mp_connect`, con el usuario y sin valores;
+- hubo 1 intento, completado, y el PKCE se borró;
+- la demo sigue `manual`, sin cambios.
+
+**A confirmar con el responsable:** el usuario de Mercado Pago conectado (terminado en 4480) no es el vendedor de prueba usado en la Fase 2 (terminado en 3395). Hay que saber qué cuenta se usó. Si es una cuenta real, conviene desconectarla después de probar: el token es de prueba (`TEST-`), pero la cuenta es real.
+
+**Sigue:**
+- Fase 4: renovación automática;
+- usar la conexión en un cobro web de prueba de ese hotel;
+- Fase 5: modo real, con autorización aparte.
