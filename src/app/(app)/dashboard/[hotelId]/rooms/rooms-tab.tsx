@@ -15,6 +15,7 @@ import { MAX_ROOMS_PER_RANGE } from "@/lib/room-range";
 import { createRoom, createRoomRange, setRoomStatus, updateRoom } from "./actions";
 import { loadLodgingBase, rateLabel } from "./lodging-data";
 import { lodgingHref, type LodgingParams } from "./lodging-url";
+import { RoomPhotoInput } from "./photo-input";
 import { RoomPriceMode, type RoomPriceModeValue } from "./room-price-mode";
 
 type RoomRow = {
@@ -26,6 +27,7 @@ type RoomRow = {
   rate_id: string | null;
   base_price_cents: number | null;
   extra_guest_cents: number | null;
+  photo_url: string | null;
 };
 
 type RoomPrice = {
@@ -75,7 +77,7 @@ export async function RoomsTab({ hotel, query }: { hotel: HotelAccess; query: Lo
     filtered(
       supabase
         .from("rooms")
-        .select("id, code, floor, status, category_id, rate_id, base_price_cents, extra_guest_cents", {
+        .select("id, code, floor, status, category_id, rate_id, base_price_cents, extra_guest_cents, photo_url", {
           count: "exact",
         }),
     )
@@ -106,7 +108,7 @@ export async function RoomsTab({ hotel, query }: { hotel: HotelAccess; query: Lo
   async function loadRoom(id: string): Promise<RoomRow | null> {
     const { data } = await supabase
       .from("rooms")
-      .select("id, code, floor, status, category_id, rate_id, base_price_cents, extra_guest_cents")
+      .select("id, code, floor, status, category_id, rate_id, base_price_cents, extra_guest_cents, photo_url")
       .eq("hotel_id", hotelId)
       .eq("id", id)
       .maybeSingle();
@@ -385,6 +387,17 @@ export async function RoomsTab({ hotel, query }: { hotel: HotelAccess; query: Lo
                   </p>
                 );
               })()}
+            </PanelGroup>
+
+            <PanelGroup title="Foto (opcional)">
+              <RoomPhotoInput
+                hotelId={hotelId}
+                defaultValue={editing.photo_url}
+                label={`Foto de la habitación ${editing.code} (opcional)`}
+              />
+              <p className="text-xs text-stone-500">
+                Para el equipo. En la web, el huésped ve la foto del tipo de habitación.
+              </p>
             </PanelGroup>
           </form>
         </SidePanel>

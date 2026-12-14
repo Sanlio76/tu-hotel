@@ -256,8 +256,8 @@ export async function createRoomRange(formData: FormData) {
 
 /**
  * Edita una habitación: tarifa (D-203), precio especial (opcional; vacío = el
- * de su tarifa; RPC auditada set_room_prices, pide rates.edit), código, tipo y
- * piso.
+ * de su tarifa; RPC auditada set_room_prices, pide rates.edit), código, tipo,
+ * piso y foto (opcional, 0125).
  */
 export async function updateRoom(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");
@@ -270,8 +270,11 @@ export async function updateRoom(formData: FormData) {
   const floor = String(formData.get("floor") ?? "").trim() || null;
   const baseCents = parseOptionalCents(formData.get("basePricePesos"));
   const extraCents = parseOptionalCents(formData.get("extraGuestPesos"));
+  // Foto propia (0125, E.136): solo si el formulario trae el campo.
+  const photo = formData.has("photoUrl") ? parsePhotoUrl(formData.get("photoUrl")) : null;
 
   if (!roomId || !code) fail(hotelId, "Completá el código de la habitación.");
+  if (photo && !photo.ok) fail(hotelId, "La foto debe ser un enlace http:// o https:// (máximo 500 caracteres).");
   if (baseCents === undefined) fail(hotelId, "El precio especial por noche no es válido.");
   if (extraCents === undefined) {
     fail(hotelId, "El precio especial por persona extra no es válido.");
@@ -286,7 +289,12 @@ export async function updateRoom(formData: FormData) {
     .maybeSingle();
   const { error } = await supabase
     .from("rooms")
-    .update({ code, category_id: categoryId, floor })
+    .update({
+      code,
+      category_id: categoryId,
+      floor,
+      ...(photo?.ok ? { photo_url: photo.value } : {}),
+    })
     .eq("id", roomId)
     .eq("hotel_id", hotelId);
   if (error) fail(hotelId, error.message);
