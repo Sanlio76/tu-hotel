@@ -38,7 +38,22 @@ implementarlo.
 | **Revocación** | Si el vendedor desautoriza la aplicación, se invalidan sus tokens, y usarlos da `invalid_grant` o `forbidden`. También los invalidan un cambio de contraseña o un bloqueo por fraude. |
 | **Comisión de la plataforma** | `marketplace_fee` en la preferencia. **No se usa en este plan:** cobrar comisión es una decisión de negocio aparte. |
 | **[verificar] Webhook** | No quedó claro qué clave firma `x-signature` en los pagos de un vendedor conectado: la de la aplicación de la plataforma o la del vendedor. Tampoco cómo se llama el aviso de «autorizó / desautorizó». Se prueba en sandbox (Fase 2). |
-| **[verificar] Sandbox** | Qué usuario de prueba puede autorizar la aplicación, y si `test_token=true` alcanza. |
+| **Sandbox (verificado en 2a)** | Un **vendedor de prueba** autoriza la aplicación y `test_token=true` devuelve credenciales `TEST-`. Ver §2.1. |
+
+### 2.1 Resultados de la Fase 2a (14/12/2026, `scripts/mp-oauth-poc.ts`, sandbox)
+
+Prueba local corrida por el responsable con un vendedor de prueba. El script no imprime tokens ni guarda nada.
+
+| Qué se probó | Resultado (hecho comprobado) | Consecuencia para el diseño |
+|---|---|---|
+| Autorización con `state` y PKCE S256 | Funciona; el canje devuelve HTTP 200. | Se usa PKCE siempre. |
+| Código usado dos veces | El segundo intento da `invalid_grant`. | Uso único confirmado. |
+| A quién pertenece el token | `users/me`: el mismo `user_id`, sitio MLA y marca `test_user`. | Guardar `mp_user_id` y comprobarlo con `users/me` al conectar. |
+| Vigencia | `expires_in` = 180 días; viene `refresh_token`. | Renovación como en §3.4. |
+| Credenciales del canje | Con `test_token=true` devuelve `TEST-…`; `live_mode` vino vacío. | — |
+| **Renovación** | Sin `test_token`, la renovación devolvió credenciales **`APP_USR-…`** con `live_mode: true`, del mismo usuario de prueba. | **Una conexión de prueba puede pasar a credenciales de producción al renovarse.** La renovación tiene que mandar el mismo modo que la conexión y verificar el prefijo y el `live_mode` de lo que vuelve; si no coinciden, no se guarda y la cuenta queda en «Reconectar». **[verificar en 2b]** que `test_token` también sirva al renovar. |
+| `refresh_token` viejo reusado | **Siguió sirviendo** (HTTP 200), al menos un rato después de renovar. | Resuelve la contradicción de la documentación: no es de un solo uso inmediato. Igual se guarda siempre el último. |
+| **Permisos otorgados** | Muy amplios: cobros y preferencias, **devoluciones (`refunds`), cancelaciones, contracargos**, tarjetas y clientes guardados, suscripciones, punto de venta (instore) y `urn:global:admin:oauth`. **No** aparece ningún permiso de transferencias de dinero ni de saldo. | Afecta la cláusula de `docs/17` §6 (ver la nota del anexo técnico). **[verificar en 2b]** si la aplicación puede pedir menos permisos. |
 
 ## 3. Diseño propuesto
 
@@ -103,7 +118,7 @@ implementarlo.
 |---|---|---|---|
 | **0** | **Hecha (8.192), con el diagnóstico corregido.** La clave del webhook es obligatoria solo en **modo real**: sin ella, el guardado ya impide activar los cobros (y lo valida la base). En **sandbox** el aviso se acepta sin clave y el pago se verifica contra la API. El texto «(opcional)» era ambiguo, no falso. Ahora dice «obligatoria para cobrar en modo real» y el estado lo avisa en sandbox. | — | No |
 | **1** | Terminar E.61 con la carga manual: el pago de prueba completo en sandbox. | Usuario de prueba y clave del webhook cargada (los pasos que ya te pasé) | No |
-| **2** | Prueba de concepto de OAuth **en sandbox**: registrar la URL de retorno, conectar un vendedor de prueba, confirmar los puntos **[verificar]** (firma del webhook, `test_token`, avisos de autorización) y documentar las respuestas. | Habilitar OAuth en tu aplicación: URL de retorno, `client_id`/`client_secret` como secretos del Worker y PKCE. Autorizar la integración. | No |
+| **2** | **2a hecha (8.194):** conexión, canje, uso único, renovación y permisos, en §2.1. **2b pendiente:** con el token conectado, crear un cobro de prueba y ver con qué clave llega firmado el webhook; confirmar `test_token` al renovar, si se pueden pedir menos permisos y el aviso de autorizar o desautorizar. | Para 2b: autorizar un despliegue de diagnóstico, o un endpoint temporal de registro de encabezados (sin secretos) | No |
 | **3** | Implementación: migración, `begin`/`complete`/`disconnect`, callback y pantalla de Cobros. Pruebas de base (aislamiento por hotel, `state` de un solo uso y vencido, sin secretos en `authenticated`) y E2E con Mercado Pago simulado. | Revisar el PR; aplicar la migración (aviso antes) | Sí (0126) |
 | **4** | Renovación automática y estado «Reconectar». | Autorizar el trabajo programado | Puede |
 | **5** | Piloto: La Giraldilla conecta su cuenta real. **Activa cobros reales:** autorización explícita aparte, después de los términos y la privacidad (E.74). | Decisión de pasar a modo real | No |

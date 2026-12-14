@@ -261,8 +261,14 @@ Límites de responsabilidad, exclusiones, ley aplicable, jurisdicción, duració
   falso.
   - **Mitigaciones:** Vault, solo `service_role`, sin mostrarla en pantallas y con auditoría.
   - **Uso de la credencial:** el sistema solo la usa para crear cobros y consultar pagos.
-  - **[verificar en la Fase 2 de E.148]** Qué más permite la credencial según Mercado Pago. Por eso la
-    cláusula describe lo que tuhotel **hace**, sin afirmar límites técnicos de Mercado Pago no comprobados.
+  - **Verificado en la Fase 2a de E.148 (14/12/2026):** la autorización de Mercado Pago otorga permisos
+    amplios. Incluye crear cobros, pero también **devolver y cancelar pagos**, contracargos, tarjetas
+    guardadas, suscripciones y punto de venta. **No** incluye transferencias de dinero ni consulta de saldo.
+  - Por eso la cláusula describe lo que tuhotel **hace** («solo crear el cobro y verificar el pago»), y no
+    lo que la credencial técnicamente permite.
+  - **Para la asesoría legal:** evaluar si conviene informar al hotel el alcance real de los permisos que
+    concede al conectar, por ejemplo devoluciones y cancelaciones. Lo muestra Mercado Pago en su pantalla de
+    autorización.
   - **Alternativa sin credencial:** el link de pago propio del hotel, sin confirmación automática de la
     reserva. Ver `docs/paquetes/Plan-E148-conectar-mercado-pago.md`.
 
