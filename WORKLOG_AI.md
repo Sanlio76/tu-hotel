@@ -7542,3 +7542,11 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Trabajo a medio hacer:** había empezado la Fase 1 de E.153 (cargador `.env.e2e`, freno contra producción, `build:e2e`). Por error estaba sin commitear sobre `master`. Quedó guardado en la rama local `e153-pausada`, sin unir y sin subir; `master` quedó limpio.
 - **`CLAUDE.md`:** la verificación de cada rama pasa a `typecheck`, `lint` y `npm test`. Las E2E se corren solo los specs del área tocada, cuando el cambio afecta un flujo de pantalla, una vez y sin repetir.
 - **Pregunta abierta:** si la suite completa antes de cada publicación (decisión del 12/12) se mantiene o pasa a correrse solo en publicaciones grandes.
+
+## 2026-12-14 — Suite completa solo antes de publicaciones grandes (8.215)
+
+- **Decisión del responsable (D-224):** «Solo si es grande». Responde la pregunta abierta de 8.214.
+- **`CLAUDE.md`:**
+  - la suite completa corre solo antes de una publicación grande: con migración; o que toque login, permisos, cobros o reservas; o componentes compartidos; o que junte varios paquetes;
+  - en las demás se publica sin la suite completa y se avisa.
+- **Supuesto:** el criterio de «grande» lo propuso el asistente y se puede ajustar.

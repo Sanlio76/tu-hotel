@@ -102,4 +102,5 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** el aviso del 14/12 lo causó la carga de las pruebas E2E contra la base compartida con producción, no el uso real de la app (la base es chica y lee todo desde la memoria).
 - **Regla (D-223):** no se crea otro entorno; las E2E se corren solo cuando son muy necesarias (ver `CLAUDE.md`).
+- **Supuesto (D-224):** «publicación grande» = con migración; o que toque login, permisos, cobros o reservas; o componentes compartidos; o que junte varios paquetes. Criterio del asistente, ajustable por el responsable.
 - **Impacto si cambia:** si el gráfico de Disk IO muestra picos fuera de las horas de prueba, hay que buscar la causa en Supabase (archivos temporales, copias de seguridad) o subir el tamaño de la instancia, que tiene costo y necesita autorización.
