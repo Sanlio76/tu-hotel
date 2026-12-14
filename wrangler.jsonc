@@ -8,6 +8,12 @@
   "limits": {
     "cpu_ms": 60000
   },
+  // Trabajo diario (E.148, Fase 4): renueva los permisos de Mercado Pago por vencer.
+  // 09:00 UTC = 06:00 de Argentina. Llama a /api/internal/mp-token-refresh con
+  // MP_REFRESH_CRON_SECRET (secreto del Worker); sin el secreto no hace nada.
+  "triggers": {
+    "crons": ["0 9 * * *"]
+  },
   "preview_urls": false,
   "workers_dev": false,
   // Dominios públicos (tuhotel.app comprado en Cloudflare Registrar):
