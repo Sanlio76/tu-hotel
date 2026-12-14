@@ -5,16 +5,18 @@ import { useId, useRef, useState } from "react";
 import { isValidPhotoUrl } from "@/lib/room-category";
 
 /**
- * Campo de foto por categoría: acepta una URL o sube un archivo con
+ * Campo de foto por tipo o por habitación (E.136): acepta una URL o sube un archivo con
  * `/api/upload` (bucket público `website`). El valor viaja en el formulario
  * como `photoUrl`, así funciona también sin JavaScript para pegar una URL.
  */
 export function RoomPhotoInput({
   hotelId,
   defaultValue = "",
+  label = "Foto del tipo (opcional)",
 }: {
   hotelId: string;
   defaultValue?: string | null;
+  label?: string;
 }) {
   const [url, setUrl] = useState(defaultValue ?? "");
   const [busy, setBusy] = useState(false);
@@ -46,7 +48,7 @@ export function RoomPhotoInput({
   return (
     <div className="grid gap-2">
       <label className="text-xs text-stone-600">
-        Foto del tipo (opcional)
+        {label}
         <input
           name="photoUrl"
           value={url}

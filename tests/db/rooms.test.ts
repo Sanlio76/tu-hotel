@@ -181,3 +181,41 @@ describe("categorías y habitaciones", () => {
     expect(affected).toBe(0);
   });
 });
+
+describe("foto por habitación (0125, E.136)", () => {
+  it("el administrador carga una foto https en una habitación de su hotel", async () => {
+    const photo = await asUser(USER_ADMIN_A, async (c) => {
+      const result = await c.query<{ photo_url: string }>(
+        `update public.rooms set photo_url = 'https://ejemplo.test/101.jpg'
+         where hotel_id = $1 and code = '101' returning photo_url`,
+        [hotelA],
+      );
+      return result.rows.map((r) => r.photo_url);
+    });
+    expect(photo).toEqual(["https://ejemplo.test/101.jpg"]);
+  });
+
+  it("rechaza una foto que no es http/https o es demasiado larga", async () => {
+    for (const bad of ["javascript:alert(1)", "ftp://ejemplo.test/a.jpg", `https://ejemplo.test/${"a".repeat(500)}`]) {
+      const code = await expectSqlError(() =>
+        asUser(USER_ADMIN_A, (c) =>
+          c.query(`update public.rooms set photo_url = $2 where hotel_id = $1 and code = '101'`, [hotelA, bad]),
+        ),
+      );
+      expect(code).toBe("23514");
+    }
+  });
+
+  it("recepción y el administrador de otro hotel no cambian la foto", async () => {
+    for (const user of [USER_RECEP_A, USER_ADMIN_B]) {
+      const affected = await asUser(user, async (c) => {
+        const result = await c.query(
+          `update public.rooms set photo_url = 'https://ejemplo.test/x.jpg' where hotel_id = $1 and code = '101'`,
+          [hotelA],
+        );
+        return result.rowCount ?? 0;
+      });
+      expect(affected).toBe(0);
+    }
+  });
+});

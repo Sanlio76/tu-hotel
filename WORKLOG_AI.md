@@ -6976,3 +6976,36 @@ En `e2e/rates.spec.ts`, la prueba de fin de semana espera hasta 30 s el aviso «
 - Después de las pruebas no quedan habitaciones 990x en la base.
 
 **Sin migración.** Publicar queda para cuando el responsable lo pida.
+
+## 2026-12-14 — E.136: foto de habitación (8.186, D-220, A-68) — migración preparada, sin aplicar
+
+**Pedido del responsable:** «Seguí con E.136».
+
+**Cambios:**
+- `supabase/migrations/0125_room_photo.sql`: columna opcional `rooms.photo_url` con el control `rooms_photo_url_check` (http/https, hasta 500). No cambia datos ni permisos.
+- **Pestaña Habitaciones:** el panel de la habitación suma el grupo «Foto (opcional)». Reutiliza `RoomPhotoInput`, que ahora recibe su rótulo.
+- **`updateRoom`:** valida la foto y la guarda solo si el formulario trae el campo.
+- `tests/db/rooms.test.ts`: tres casos.
+  - el administrador guarda una https;
+  - se rechazan javascript:, ftp: y las de más de 500 caracteres (23514);
+  - recepción y el administrador de otro hotel no la cambian.
+- `e2e/room-photo.spec.ts`: guarda desde el panel, la vuelve a mostrar, rechaza ftp: y restaura la foto original.
+
+**Verificación:**
+- `npm test`: 385 unitarias y 345 de base, OK, con 0125 aplicada en la base temporal.
+- typecheck y lint: OK.
+- La E2E se corre después de aplicar 0125: la pantalla lee la columna nueva.
+
+**Orden obligatorio:** primero aplicar 0125 y después publicar el código. Si se publica antes, la lista de habitaciones falla al pedir `photo_url`.
+
+## 2026-12-14 — E.136: migración 0125 aplicada (8.187, D-220)
+
+**Pedido del responsable:** «Sí, aplicala».
+
+- **Antes de aplicar:** en la base compartida la única pendiente era `0125_room_photo.sql`.
+- **Aplicada** con `npm run db:migrate`.
+- **Comprobado después:** existen la columna `rooms.photo_url` (text, admite vacío) y el control `rooms_photo_url_check`; ninguna habitación tiene foto.
+- **Con la base ya migrada:** build OK. E2E `room-photo` (nueva), `lodging`, `rooms-rate` y `rooms-range`: 7 OK.
+  - La prueba de la foto restaura el valor original.
+  - Quedan 0 habitaciones con foto y 0 restos 990x.
+- **Producción:** sigue funcionando (login 200). El código nuevo no está publicado: publicar queda para cuando el responsable lo pida.
