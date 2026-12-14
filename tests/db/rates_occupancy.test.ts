@@ -398,4 +398,15 @@ describe("cambiar las personas de una reserva", () => {
     const { rows } = await client.query("select total_cents from public.bookings where id = $1", [b.id]);
     expect(rows[0].total_cents).toBe(20000);
   });
+  it("el personal puede leer las columnas nuevas de bookings (0128)", async () => {
+    const { rows } = await client.query(
+      `select has_column_privilege('authenticated', 'public.bookings', c, 'select') as ok
+         from unnest(array['children_ages', 'priced_by_guests']) as c`,
+    );
+    expect(rows.map((r) => r.ok)).toEqual([true, true]);
+    const { rows: anon } = await client.query(
+      `select has_column_privilege('anon', 'public.bookings', 'children_ages', 'select') as ok`,
+    );
+    expect(anon[0].ok).toBe(false);
+  });
 });

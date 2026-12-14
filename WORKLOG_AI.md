@@ -7743,3 +7743,17 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **E2E del área:** `rates` y `room-price-web`, OK.
 - **Capturas** en `docs/paquetes/Paquete-23-capturas/` (sin versionar): lista, panel, aviso de hueco y menores, en 1440, 1024 y 390 px, sin scroll horizontal. En 390 px las casillas de personas se veían recortadas; se pasaron a una grilla de ancho fijo.
 - **Pendiente:** suite completa una vez sobre `master` actualizado antes de publicar (publicación grande, D-224). Mergear y publicar solo cuando lo pida el responsable.
+
+## 2026-12-14 — Paquete 23: suite completa con 6 fallas y migración 0128 (8.224)
+
+**Pedido del responsable:** «Corré la suite y publicá».
+- PR #126 mergeado (`9932e21`).
+- **Suite completa sobre `master`:** 80 OK, 6 fallas y 1 omitida. Las fallas fueron `calendar`, `calendar-confirm`, `calendar-move`, `checkin-pass`, `comercio` y `noshow-damages`, y se repitieron igual al volver a correrlas.
+- **Causa (comprobada en la base):**
+  - `bookings` da permiso de lectura por columna (0072) y la 0127 no lo dio para `children_ages` ni `priced_by_guests`.
+  - El panel nuevo lee esas columnas, así que para el personal la cuenta de la reserva daba «no encontrada» y el calendario no mostraba reservas.
+  - Las pruebas de base no lo vieron porque usan funciones, no lecturas directas del personal.
+  - Producción no está afectada: el código publicado no lee esas columnas.
+- **Corrección:** migración `0128_bookings_occupancy_grants.sql`, que da lectura de esas dos columnas a `authenticated`, con el mismo criterio que la 0076. Se agregó una prueba de base que lo comprueba (anon sigue sin acceso).
+- **Verificación:** `typecheck` y `lint` OK; `npm test` con 418 unitarias y 370 de base, todas OK.
+- **Sin publicar.** Pendiente: aplicar la 0128 con autorización, repetir las 6 E2E y después publicar.
