@@ -402,50 +402,63 @@ export default async function RoomsPage({
                           />
                         </Field>
                       )}
-                      {!canPickRate && !(ownAutoRate(category) && canEditRates) && (
+                      {!canPickRate && (
                         <p className="text-xs text-stone-500">
-                          Precio: tarifa «
+                          Tarifa: «
                           {(category.rate_id && rateById.get(category.rate_id)?.name) || "—"}
-                          ». Se cambia en{" "}
-                          <a
-                            href={`/dashboard/${hotelId}/rates`}
-                            className="text-brand-800 underline"
-                          >
-                            Tarifas
-                          </a>
-                          .
+                          ».
                         </p>
                       )}
-                      {ownAutoRate(category) && canEditRates && (
-                      <div className="grid grid-cols-2 gap-3">
-                        <label className="text-xs text-stone-600">
-                          Precio/noche ($)
-                          <input
-                            name="basePricePesos"
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            required
-                            defaultValue={category.base_price_cents / 100}
-                            className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
-                          />
-                        </label>
-                        <label className="text-xs text-stone-600">
-                          Persona extra ($)
-                          <input
-                            name="extraGuestPesos"
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            defaultValue={category.extra_guest_cents / 100}
-                            className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
-                          />
-                          <span className="mt-1 block text-[11px] leading-tight text-stone-500">
-                            0 = igual que la noche.
-                          </span>
-                        </label>
-                      </div>
-                      )}
+                      {(() => {
+                        // Precio escrito en el tipo (D-205): con tarifa propia lo cambia; con una
+                        // compartida, crea o reusa la propia del tipo. Crea o cambia una tarifa: rates.edit.
+                        const own = ownAutoRate(category);
+                        const rate = category.rate_id ? rateById.get(category.rate_id) : undefined;
+                        const night = own ? String(category.base_price_cents / 100) : "";
+                        const extra = own ? String(category.extra_guest_cents / 100) : "";
+                        return (
+                          <div className="grid grid-cols-2 gap-3">
+                            <input type="hidden" name="basePriceOriginal" value={night} />
+                            <input type="hidden" name="extraGuestOriginal" value={extra} />
+                            <div className="col-span-2 text-[11px] leading-tight text-stone-500">
+                              {!canEditRates
+                                ? "Escribir un precio pide permiso para cambiar tarifas."
+                                : own
+                                  ? "Cambia la tarifa propia de este tipo."
+                                  : `Vacío = sigue con la tarifa ${rate?.name ?? "elegida"}. Si escribís un precio, el tipo pasa a tener su propia tarifa; la tarifa ${rate?.name ?? "compartida"} no cambia.`}
+                            </div>
+                            <label className="text-xs text-stone-600">
+                              Precio del tipo por noche ($)
+                              <input
+                                name="basePricePesos"
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                defaultValue={night}
+                                placeholder={rate ? String(rate.night_cents / 100) : ""}
+                                disabled={!canEditRates}
+                                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
+                              />
+                            </label>
+                            <label className="text-xs text-stone-600">
+                              Persona extra ($)
+                              <input
+                                name="extraGuestPesos"
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                defaultValue={extra}
+                                placeholder={rate ? String(rate.extra_guest_cents / 100) : ""}
+                                disabled={!canEditRates}
+                                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900 disabled:bg-stone-100"
+                              />
+                              <span className="mt-1 block text-[11px] leading-tight text-stone-500">
+                                0 = igual que la noche.
+                              </span>
+                            </label>
+                          </div>
+                        );
+                      })()}
                       <div className="grid grid-cols-2 gap-3">
                         <label className="text-xs text-stone-600">
                           Ocupación

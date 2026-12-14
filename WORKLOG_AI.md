@@ -6522,3 +6522,30 @@ Rama `paso5-pase-paga-en-hotel`.
 - E.134 (precio escrito en un tipo; espera OK).
 - La habitación demo 102 sin tipo (avisar al responsable; no se tocó).
 - No publicado.
+
+## 2026-12-13 — Precio escrito en un tipo de habitación (8.161, E.134)
+
+**Decisión del responsable:** «Sí, implementalo» (propuesta del 13/12/2026) y «Sí, aplicala» (0123). Registrada como D-205.
+
+**Cambios:**
+- **Mig. 0123:** `set_category_own_price(tipo, noche, extra)`, con rates.edit y auditada (`room_category`, `set_own_price`).
+  - Reusa la tarifa propia del tipo si no está archivada; si no, crea «Tarifa <tipo>» automática.
+  - La asigna y fija el precio en una sola escritura. El disparador existente sincroniza y audita la tarifa.
+- **«Editar tipo»:** campos «Precio del tipo por noche ($)» y «Persona extra ($)».
+  - Con tarifa propia muestran su precio.
+  - Con una compartida quedan vacíos, con su precio como referencia y una ayuda que explica qué pasa al escribir.
+  - Sin rates.edit, bloqueados.
+- **`updateCategory`:**
+  - aplica el precio solo si cambió respecto de lo mostrado, y gana sobre el selector;
+  - si no hay precio nuevo, vale la tarifa elegida.
+
+**Pruebas:**
+- `tests/db/category_own_price.test.ts` (4): compartida → propia sin tocar la compartida ni el otro tipo; cambio de la propia; propia archivada → nueva; permiso y auditoría.
+- `e2e/rooms-rate.spec.ts`: prueba nueva con una tarifa compartida de prueba; restaura el tipo del demo.
+
+**Verificación:**
+- lint OK, 367 unitarias + 341 de base OK, build OK.
+- 0123 aplicada en la base compartida. E2E `rooms-rate` 2 OK; los tipos del demo quedaron con sus tarifas propias y precios ($650, $900, $500) y sin tarifas QA activas.
+- Suite E2E completa antes de mergear (pedido del responsable): **65 OK, 1 omitida**. En la primera corrida falló `calendar-move.spec.ts`: eligió la habitación demo 102, que no tiene tipo. Ahora elige habitaciones con tipo; repetida, 2 OK.
+
+**Pendientes:** la habitación demo 102 sin tipo (avisado, no tocada). No publicado.

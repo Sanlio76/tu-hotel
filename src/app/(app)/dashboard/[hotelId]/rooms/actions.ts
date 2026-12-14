@@ -112,13 +112,19 @@ export async function updateCategory(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");
   const categoryId = String(formData.get("categoryId") ?? "").trim();
   const hotel = await requirePermission(hotelId, "rooms", "edit");
-  // Los precios se editan acá solo si la categoría usa su tarifa automática y
-  // quien edita puede cambiar tarifas (D-199); si no, el formulario no los manda.
-  const withPrices = formData.has("basePricePesos") && can(hotel.permissions, "rates", "edit");
+  // Precio escrito en el tipo (D-205): solo con rates.edit y si cambió respecto
+  // de lo que mostraba el formulario. Si no, vale la tarifa elegida.
+  const rawNight = String(formData.get("basePricePesos") ?? "").trim();
+  const rawExtra = String(formData.get("extraGuestPesos") ?? "").trim();
+  const withPrices =
+    can(hotel.permissions, "rates", "edit") &&
+    rawNight !== "" &&
+    (rawNight !== String(formData.get("basePriceOriginal") ?? "") ||
+      rawExtra !== String(formData.get("extraGuestOriginal") ?? ""));
 
   const name = String(formData.get("name") ?? "").trim();
-  const baseCents = parseCents(formData.get("basePricePesos"));
-  const extraCents = parseCents(formData.get("extraGuestPesos"));
+  const baseCents = parseCents(rawNight);
+  const extraCents = parseCents(rawExtra || "0");
   const defaultOccupancy = parseOccupancy(formData.get("defaultOccupancy"));
   const maxOccupancy = parseOccupancy(formData.get("maxOccupancy"));
   const photo = parsePhotoUrl(formData.get("photoUrl"));
@@ -145,7 +151,6 @@ export async function updateCategory(formData: FormData) {
     .from("room_categories")
     .update({
       name,
-      ...(withPrices ? { base_price_cents: baseCents, extra_guest_cents: extraCents } : {}),
       default_occupancy: defaultOccupancy,
       max_occupancy: maxOccupancy,
       photo_url: photo.value,
@@ -154,6 +159,21 @@ export async function updateCategory(formData: FormData) {
     .eq("hotel_id", hotelId);
 
   if (error) fail(hotelId, error.message);
+
+  if (withPrices) {
+    // Gana sobre el selector: el tipo queda con su propia tarifa a ese precio.
+    const { error: priceError } = await supabase.rpc("set_category_own_price", {
+      p_category_id: categoryId,
+      p_night_cents: baseCents,
+      p_extra_cents: extraCents,
+    });
+    if (priceError) fail(hotelId, priceError.message);
+    ok(
+      hotelId,
+      "Tipo de habitación actualizado, con su propia tarifa a ese precio. Las reservas ya hechas conservan su precio.",
+    );
+  }
+
   const rateChanged = can(hotel.permissions, "rates", "view")
     ? await applyRateIfChanged(supabase, hotelId, formData, { categoryId }, (current?.rate_id as string | null) ?? null)
     : false;

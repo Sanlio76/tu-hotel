@@ -107,3 +107,80 @@ test.describe("tarifa desde Habitaciones (D-203)", () => {
     expect(back!.rate_id).toBeNull();
   });
 });
+
+test.describe("precio escrito en el tipo de habitación (D-205)", () => {
+  let categoryId: string | null = null;
+  let original: { rate_id: string; base_price_cents: number; extra_guest_cents: number } | null = null;
+  let sharedRateId: string | null = null;
+
+  test.afterEach(async () => {
+    // Restaura el tipo (tarifa y precios; el disparador sincroniza su tarifa propia) y archiva la de prueba.
+    if (categoryId && original) await admin.from("room_categories").update(original).eq("id", categoryId);
+    if (sharedRateId) {
+      await admin.from("rates").update({ archived_at: new Date().toISOString() }).eq("id", sharedRateId);
+    }
+    categoryId = null;
+    original = null;
+    sharedRateId = null;
+  });
+
+  test("con una tarifa compartida, escribir un precio le da al tipo su propia tarifa sin tocar la compartida", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    const { data: hotel } = await admin.from("hotels").select("id").eq("slug", "demo-giraldilla").single();
+    const hotelId = hotel!.id as string;
+    const { data: cat } = await admin
+      .from("room_categories")
+      .select("id, name, rate_id, base_price_cents, extra_guest_cents")
+      .eq("hotel_id", hotelId)
+      .eq("status", "active")
+      .order("sort_order")
+      .limit(1)
+      .single();
+    categoryId = cat!.id;
+    original = {
+      rate_id: cat!.rate_id,
+      base_price_cents: cat!.base_price_cents,
+      extra_guest_cents: cat!.extra_guest_cents,
+    };
+
+    // Tarifa compartida de prueba, asignada al tipo como si se hubiera elegido en el selector.
+    const name = `QA Compartida ${Date.now()}`;
+    const { data: rate } = await admin
+      .from("rates")
+      .insert({ hotel_id: hotelId, name, night_cents: 4_444_400, extra_guest_cents: 0, currency: "ARS" })
+      .select("id")
+      .single();
+    sharedRateId = rate!.id;
+    await admin.from("room_categories").update({ rate_id: sharedRateId }).eq("id", categoryId);
+
+    await login(page, DEMO.owner.email, DEMO.owner.password);
+    await page.goto(`/dashboard/${hotelId}/rooms`);
+    const item = page.getByRole("listitem").filter({ has: page.getByText("Editar tipo") }).filter({
+      hasText: cat!.name,
+    });
+    await expect(item.getByTestId("category-charge")).toContainText(`tarifa ${name}`);
+
+    await item.getByText("Editar tipo").click();
+    await expect(item.getByText(`Vacío = sigue con la tarifa ${name}`)).toBeVisible();
+    await item.getByLabel("Precio del tipo por noche ($)").fill("55555");
+    await item.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect(page.getByText("con su propia tarifa a ese precio")).toBeVisible();
+
+    const after = page.getByRole("listitem").filter({ has: page.getByText("Editar tipo") }).filter({
+      hasText: cat!.name,
+    });
+    await expect(after.getByTestId("category-charge")).toContainText(/Hoy cobra \$\s?55\.555 por noche/);
+
+    const { data: saved } = await admin.from("room_categories").select("rate_id").eq("id", categoryId).single();
+    const { data: own } = await admin
+      .from("rates")
+      .select("night_cents, is_auto, auto_category_id")
+      .eq("id", saved!.rate_id)
+      .single();
+    expect(own).toMatchObject({ night_cents: 5_555_500, is_auto: true, auto_category_id: categoryId });
+    const { data: sharedNow } = await admin.from("rates").select("night_cents").eq("id", sharedRateId).single();
+    expect(sharedNow!.night_cents).toBe(4_444_400);
+  });
+});
