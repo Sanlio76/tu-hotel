@@ -80,7 +80,10 @@ describe("secretos de cobro en Vault (0055)", () => {
       );
       return r.rows[0];
     });
-    expect(status).toEqual({
+    // 0126 suma los datos de la conexión OAuth (vacíos en una cuenta manual).
+    expect(status).toMatchObject({
+      connection: "manual",
+      mp_user_id: null,
       has_token: true,
       has_webhook_secret: true,
       sandbox: true,
