@@ -5,7 +5,6 @@ import { requireSession } from "@/lib/auth/session";
 import { onboardingState } from "@/lib/onboarding";
 import { can } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
-import { PLATFORM_STATUS } from "@/lib/platform-status";
 import { PageHeader } from "@/components/ui/page-header";
 
 // Panel dinámico: lee sesión y cookies por request.
@@ -77,15 +76,6 @@ export default async function DashboardPage() {
           ))}
         </ul>
       )}
-
-      <section className="rounded-2xl border border-stone-200 bg-white p-5 text-sm text-stone-600">
-        <h2 className="font-medium text-brand-900">Estado de la plataforma</h2>
-        <ul className="mt-2 list-inside list-disc space-y-1">
-          {PLATFORM_STATUS.items.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-      </section>
     </div>
   );
 }

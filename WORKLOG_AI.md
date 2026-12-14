@@ -7772,3 +7772,26 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
   - en «Reservar» aparecen los menores y el total sale de la base ($1.000 por 2 noches de Doble).
   - En el navegador del asistente, la consola muestra que no pudo registrar `/sw.js`. El archivo responde 200 en producción y el código ya ignora ese error.
 - **Sigue:** que el hotel defina los tramos de edad de los menores (A-74).
+
+## 2026-12-14 — Raíz solo al login (8.226)
+
+**Pedido del responsable:** sacar las pantallas de «estado del proyecto» y dejar solo el login. Tarea chica, en rama nueva y con PR, sin publicar. **Rama:** `muse-raiz-login`.
+
+**Hecho comprobado:**
+- Los únicos usos en código de `PLATFORM_STATUS` eran la portada (`src/app/page.tsx`) y la tarjeta «Estado de la plataforma» del panel (`src/app/(app)/dashboard/page.tsx`). Las menciones restantes en `docs/`, `WORKLOG_AI.md`, `DECISIONS.md`, `ASSUMPTIONS.md` y `BACKLOG.md` son históricas.
+- Ninguna prueba unitaria ni E2E dependía de los textos de la portada («Plataforma hotelera», «Etapa actual», «Ir al panel») ni de la tarjeta: la búsqueda en `tests/` y `e2e/` no encontró esos textos ni `PLATFORM_STATUS`.
+- `/` redirige a `/login` y se queda ahí (sin bucle). La página `/login` no redirige sola ante una sesión ya abierta: muestra el formulario, y al enviarlo `signIn` lleva al panel según el tipo de cuenta (hotel → `/dashboard`, admin global → `/admin`, editor de agenda → `/editor`). Ver A-77.
+
+**Cambios:**
+- **`src/app/page.tsx`:** la portada vieja se reemplaza por `redirect("/login")` de `next/navigation`. Nada más se muestra en `/`.
+- **`src/app/(app)/dashboard/page.tsx`:** se quita la tarjeta «Estado de la plataforma» y el import de `PLATFORM_STATUS`. El resto de la pantalla no cambia.
+- **`src/lib/platform-status.ts`:** borrado por quedar sin uso (borrado confirmado por el responsable en este pedido).
+- **`e2e/raiz-login.spec.ts`:** E2E nueva y corta: entrar a `/` termina en `/login` con el título «Iniciar sesión» visible y, al iniciar sesión como dueña demo, sigue al panel.
+- Sin tocar `layout.tsx` ni el título de la pestaña. Sin cambios en base de datos ni permisos.
+
+**Verificación:**
+- `npm run typecheck` y `npm run lint` sin errores.
+- `npm test`: 418 unitarias + 370 de base, todas OK.
+- `npm run build` OK. E2E puntual `raiz-login`: 1 OK.
+
+**Pendiente:** queda en rama/PR, sin publicar ni desplegar.

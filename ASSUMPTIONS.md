@@ -142,3 +142,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Volver a persona extra:** los tramos quedan guardados, sin usarse, por si se vuelve al modo por personas.
 - **Guardado en dos pasos:** al crear o editar se guardan primero el nombre y los precios y después el modo y los tramos. Si el segundo paso falla, la pantalla lo dice.
 - **Impacto si cambia:** cualquiera de estos criterios se ajusta en `room_stay_quote_people` y `set_rate_pricing`.
+
+## A-77 — Raíz siempre al login, sin salto automático con sesión abierta
+
+- **Regla actual:** `/` redirige siempre a `/login`, haya sesión o no. La página `/login` no detecta una sesión ya abierta: muestra el formulario. Al enviarlo, `signIn` lleva al panel según el tipo de cuenta, sin bucle (`/` → `/login` se queda en `/login`).
+- **Impacto si cambia:** si se quiere que una persona con sesión entre directo al panel desde `/`, hay que decidir dónde se detecta la sesión (raíz o `/login`) como cambio nuevo; hoy no ocurre.
