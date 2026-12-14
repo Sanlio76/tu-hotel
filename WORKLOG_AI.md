@@ -7262,3 +7262,17 @@ Sin cambios de lógica ni de base. Plan E.148 y BACKLOG corregidos.
 **Sigue:**
 1. Aplicar 0126 en la base compartida, con aviso y autorización.
 2. Código del panel: botón «Conectar», ruta de regreso, canje en el servidor y pantalla de Cobros, con E2E con Mercado Pago simulado.
+
+## 2026-12-14 — Migración 0126 aplicada en la base compartida (8.201)
+
+**Pedido del responsable:** «Sí, aplicala».
+
+- **PR #103** mergeado (`eb4b527`). `npm run db:migrate` aplicó `0126_mp_oauth_connect.sql`.
+- **Verificación en la base:**
+  - existen las 9 funciones nuevas;
+  - `mp_oauth_states` tiene RLS activo y ningún permiso para anon ni authenticated;
+  - `complete_mp_connect` lo puede ejecutar service_role y no authenticated;
+  - la única cuenta existente (la de la demo) quedó como `manual`, sin cambios.
+- **Comprobación del panel:** E2E de `settings` y `pos-qr` OK (2 de 2) contra la base migrada.
+- **Producción:** sigue sin cambios de código; `/login` responde 200 y `/dashboard` responde 307. El panel publicado lee `payment_account_status` con columnas de más, sin problema.
+- **Sigue:** el código del panel de la Fase 3.
