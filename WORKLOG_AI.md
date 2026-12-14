@@ -7483,3 +7483,22 @@ Reservas y Configuración no usan este panel.
 - **Migraciones:** no hay nuevas (la última es la 0126, ya aplicada).
 - **Deploy:** Worker `0396d338-3e1b-448b-9659-8b3d0e2a15bb`. El disparador diario `0 9 * * *` sigue activo.
 - **Comprobación:** `/login` responde 200 y `/dashboard` responde 307.
+
+## 2026-12-14 — Paquete 22: ventana de la promo angosta con el menú abierto (8.211)
+
+**Aviso del responsable** (captura en tuhotel.app, hotel de prueba, 1425×741 px): la ventana «Nueva promo» seguía muy chica.
+
+**Causa (hecho comprobado):**
+- En `globals.css`, la regla del menú fijado abierto `.app-shell[data-sidebar="expanded"] aside { width: 16rem }` se aplicaba a **todos** los `<aside>` de la página, no solo al menú.
+- El panel también es un `<aside>`, así que con el menú abierto medía 256 px. Pasaba también antes del Paquete 22, y con el panel de la reserva del calendario (`booking-drag.tsx`).
+- `panels.spec` medía con el menú cerrado (el de las pruebas) y por eso no lo detectó.
+
+**Corrección:**
+- El menú lleva `data-app-sidebar` y las dos reglas apuntan solo a `aside[data-app-sidebar]`.
+- `panels.spec` agrega el caso del menú abierto en 1425×741: la ventana de la promo mide 760 px, el lateral 480 px, sin scroll horizontal ni etiquetas pisadas.
+
+**Verificación:**
+- `typecheck` y `lint` sin errores. `npm test`: 408 + 356, todas bien. `build` OK.
+- **E2E:** 10 de 10 bien (`panels`, `sidebar`, `calendar-move`, `calendar`, `promos`).
+
+**Estado:** no publicado.

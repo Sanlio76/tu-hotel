@@ -95,4 +95,5 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** «hay cambios sin guardar» = se escribió o cambió algún campo del panel, aunque después se haya vuelto al valor original. Es más simple y nunca pierde datos; como mucho pregunta de más.
 - **Supuesto:** en la promo, los campos del tipo no elegido quedan ocultos pero se siguen enviando, como antes (el servidor ya ignora los que no corresponden). Así no cambian las validaciones.
 - **Supuesto:** sin JavaScript, el panel se sigue abriendo y cerrando por la URL, pero no hay aviso de cambios, ni `Esc`, ni foco atrapado.
+- **Regla (8.211):** los estilos del menú lateral apuntan solo a `aside[data-app-sidebar]`. Otro `aside` de la página no hereda su ancho.
 - **Impacto si cambia:** si se quiere el aviso solo con cambios reales, hay que comparar con los valores iniciales de cada formulario.
