@@ -7475,3 +7475,11 @@ Reservas y Configuración no usan este panel.
 **Pendiente:**
 - Suite E2E completa sobre `master` antes de publicar.
 - No publicado.
+
+## 2026-12-14 — Publicación del Paquete 22 (8.210)
+
+**Pedido del responsable:** «corre la suite y publica».
+- **Suite E2E completa sobre `master` `95aa2da`:** 84 OK y 1 omitida, sin fallas.
+- **Migraciones:** no hay nuevas (la última es la 0126, ya aplicada).
+- **Deploy:** Worker `0396d338-3e1b-448b-9659-8b3d0e2a15bb`. El disparador diario `0 9 * * *` sigue activo.
+- **Comprobación:** `/login` responde 200 y `/dashboard` responde 307.
