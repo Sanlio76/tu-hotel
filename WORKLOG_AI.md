@@ -6723,3 +6723,17 @@ El responsable confirmó que el error de prueba enviado desde `/admin` (evento `
 **Qué se hizo:** solo en `demo-giraldilla`, `published = true`, en una transacción con su registro en `audit_log` (`maintenance.republish_site`, antes y después). No se tocaron `demo-otro-hotel` ni `lagiraldilla`, ni el código.
 
 **Verificación:** `tuhotel.app/h/demo-giraldilla` y `/reservar` responden 200. `e2e/promos.spec.ts` completo: OK (antes fallaba en el paso de la web pública). Después de la corrida, el hotel sigue publicado.
+
+## 2026-12-14 — Publicación del Paquete 20, Fase A (8.172)
+
+**Decisión del responsable:** «si» (correr la suite completa y publicar).
+
+**Qué se publicó:** `master` en el commit `39bafe6` (PR #75 y #76), con `npm run deploy:cloudflare`. Worker version `f6ed28c7-1052-45b6-8b38-3251ba08eebe`. Pantalla «Alojamiento y tarifas» con pestañas (D-209).
+
+**Migraciones:** ninguna nueva.
+
+**Verificación previa:** suite E2E completa sobre `master` actualizado: **69 OK, 1 omitida, 1 falla intermitente**. La falla fue en `rates.spec.ts` (fin de semana): 10 s después de guardar, la página seguía cargando. Corrido aparte dos veces: 4 de 4 OK. Se publicó el mismo commit que corrió la suite.
+
+**Verificación posterior:** `tuhotel.app`, `/login`, y la web y `/reservar` del hotel demo responden 200. `/dashboard/{hotel}/rates` sin sesión lleva al login.
+
+**Pendiente:** darle más margen a esa espera de la prueba (la acción redirige dos veces: `/rates` → `/rooms?tab=tarifas`).
