@@ -7276,3 +7276,46 @@ Sin cambios de lógica ni de base. Plan E.148 y BACKLOG corregidos.
 - **Comprobación del panel:** E2E de `settings` y `pos-qr` OK (2 de 2) contra la base migrada.
 - **Producción:** sigue sin cambios de código; `/login` responde 200 y `/dashboard` responde 307. El panel publicado lee `payment_account_status` con columnas de más, sin problema.
 - **Sigue:** el código del panel de la Fase 3.
+
+## 2026-12-14 — E.148 Fase 3, paso 2: «Conectar con Mercado Pago» en el panel (8.202)
+
+**Pedido del responsable:** «Sí, seguí».
+
+**Cambios (rama `e148-fase3-panel`; sin publicar):**
+- **`src/lib/mp-oauth.ts`:** configuración, state y PKCE S256, URL de autorización, cookie que ata el intento al navegador, y canje con `test_token`. Verifica el modo del token y nunca devuelve el secreto en los errores.
+- **Acción `startMpConnect`** (Configuración):
+  - requiere `settings.manage`;
+  - registra el intento con `begin_mp_connect`, que guarda el hash del state;
+  - pone la cookie httpOnly, de 10 minutos, limitada a la ruta de regreso;
+  - redirige a Mercado Pago.
+- **Ruta `GET /api/payments/mp/oauth/callback`:**
+  1. compara el state con la cookie;
+  2. `consume_mp_oauth_state`, con la sesión del usuario;
+  3. canjea el código en el servidor;
+  4. `complete_mp_connect`, con service role;
+  5. vuelve a Cobros con el resultado. Contempla la cancelación en Mercado Pago, el state inválido y las credenciales de otro modo.
+- **Pantalla Configuración → Cobros:**
+  - botón «Conectar con Mercado Pago»; si hay claves cargadas a mano, la conexión las reemplaza;
+  - la carga manual pasa a «Opciones avanzadas»;
+  - conectada: cuenta (últimos 4 dígitos), desde cuándo, modo y «Desconectar»;
+  - «Hay que reconectar» con el motivo y el botón «Reconectar».
+  - Una cuenta conectada no se edita a mano: `savePaymentAccount` la rechaza.
+- **`.env.example`:** `MP_OAUTH_CALLBACK_URL`, opcional.
+
+**Pruebas:**
+- Unitarias: `mp-oauth` (8 casos) y `mp-oauth-callback` (6 casos), con la base y Mercado Pago simulados.
+- **E2E `mp-connect.spec`**, con Mercado Pago simulado en el navegador:
+  - el botón manda a autorizar con state y PKCE, y en la base queda solo el hash;
+  - la cancelación vuelve con aviso y marca el intento como usado;
+  - un regreso sin intento propio no conecta;
+  - el estado conectado y «Reconectar» se ven bien.
+  - La demo no se toca: solo columnas no sensibles, que se restauran. Comprobado: la cuenta sigue `manual`, quedan 0 intentos y 0 auditorías `mp_*`.
+
+**Verificación:** `npm test` (399 unitarias y 356 de base), typecheck, lint y build OK; E2E `mp-connect`, `settings` y `pos-qr`: 5 OK.
+
+**Para usarlo de verdad en modo prueba (lo hace el responsable):**
+1. Registrar `https://tuhotel.app/api/payments/mp/oauth/callback` como URL de redireccionamiento en la aplicación de Mercado Pago.
+2. Cargar `MP_OAUTH_CLIENT_ID` y `MP_OAUTH_CLIENT_SECRET` como secretos del Worker.
+3. Publicar.
+
+**Pendiente:** la renovación automática (Fase 4) y usar la conexión en el webhook (D-112: el pago se sigue validando contra la API).

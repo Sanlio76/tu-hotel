@@ -1,9 +1,20 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { requirePermission } from "@/lib/auth/session";
+import {
+  MP_OAUTH_CALLBACK_PATH,
+  MP_OAUTH_COOKIE,
+  buildAuthorizeUrl,
+  cookieValue,
+  mpOAuthConfig,
+  pkceChallenge,
+  randomUrlToken,
+  sha256Hex,
+} from "@/lib/mp-oauth";
 import { siteRootDomain } from "@/lib/site-domain";
 import { createClient } from "@/lib/supabase/server";
 
@@ -392,8 +403,13 @@ export async function savePaymentAccount(formData: FormData) {
     p_hotel_id: hotelId,
   });
   const status = (Array.isArray(statusData) ? statusData[0] : statusData) as
-    | { has_webhook_secret?: boolean }
+    | { has_webhook_secret?: boolean; connection?: string | null }
     | undefined;
+
+  // Una cuenta conectada con «Conectar con Mercado Pago» no se edita a mano (E.148).
+  if (status?.connection === "oauth") {
+    fail(hotelId, "cobros", "La cuenta está conectada con Mercado Pago. Para cargar claves a mano, desconectala primero.");
+  }
   const hasWebhook =
     webhookSecret !== "" || status?.has_webhook_secret === true;
 
@@ -428,4 +444,49 @@ export async function removePaymentAccount(formData: FormData) {
 
   if (error) fail(hotelId, "cobros", error.message);
   ok(hotelId, "cobros", "Cuenta de cobro quitada");
+}
+
+/**
+ * «Conectar con Mercado Pago» (E.148, Fase 3): registra el intento y manda al administrador a
+ * autorizar la aplicación desde su propia cuenta. Solo modo prueba por ahora.
+ */
+export async function startMpConnect(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "settings", "manage");
+
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
+  const scheme = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) ? "http" : "https";
+  const config = mpOAuthConfig(`${scheme}://${host}`);
+  if (!config) fail(hotelId, "cobros", "«Conectar con Mercado Pago» todavía no está configurado en la plataforma.");
+
+  const state = randomUrlToken();
+  const verifier = randomUrlToken();
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("begin_mp_connect", {
+    p_hotel_id: hotelId,
+    p_state_hash: await sha256Hex(state),
+    p_code_verifier: verifier,
+    p_sandbox: true,
+  });
+  if (error) fail(hotelId, "cobros", error.message);
+
+  // Ata el intento a este navegador: la ruta de regreso compara el state con la cookie.
+  (await cookies()).set(MP_OAUTH_COOKIE, cookieValue(hotelId, state), {
+    httpOnly: true,
+    secure: scheme === "https",
+    sameSite: "lax",
+    path: MP_OAUTH_CALLBACK_PATH,
+    maxAge: 600,
+  });
+
+  redirect(
+    buildAuthorizeUrl({
+      clientId: config.clientId,
+      redirectUri: config.redirectUri,
+      state,
+      codeChallenge: await pkceChallenge(verifier),
+    }),
+  );
 }
