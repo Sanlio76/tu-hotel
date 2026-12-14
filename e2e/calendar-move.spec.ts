@@ -74,6 +74,8 @@ test.describe("calendario: mover reservas arrastrando", () => {
       .select("id, code, category_id, base_price_cents")
       .eq("hotel_id", hotelId)
       .eq("status", "active")
+      // Con tipo de habitación: se compara con el precio de su tipo.
+      .not("category_id", "is", null)
       .order("sort_order")
       .limit(10);
     expect((rooms ?? []).length).toBeGreaterThanOrEqual(2);
