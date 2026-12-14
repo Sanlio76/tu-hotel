@@ -6560,3 +6560,19 @@ Rama `paso5-pase-paga-en-hotel`.
 - Quedó registrado en `audit_log` (`room`, `update`, de sin tipo a Habitación Doble).
 
 **Verificación:** `room_effective_price` da $500 por noche, origen `category_rate`. Las pruebas E2E que ahora eligen habitaciones con tipo (`calendar`, `calendar-move`) siguen siendo válidas.
+
+## 2026-12-13 — Publicación de E.133 y E.134 (8.163)
+
+**Decisión del responsable:** «publica».
+
+**Qué se publicó:** `master` en el commit `1fb6416` (PR #65, #66 y #67), con `npm run deploy:cloudflare`. Worker version `c0881085-0007-490c-9585-60aab277afc0`.
+- Tarifa en Habitaciones (D-203).
+- Reserva web con la habitación libre más barata (D-204).
+- Precio escrito en un tipo de habitación (D-205).
+- «Tipo de habitación» en el panel.
+
+**Migraciones:** 0121, 0122 y 0123, ya aplicadas antes en la base compartida.
+
+**Verificación previa:** `master` tiene el mismo código que pasó la suite E2E completa (65 OK, 1 omitida); solo suma la entrada 8.162 del WORKLOG.
+
+**Verificación posterior:** `tuhotel.app`, `/login`, y la web y `/reservar` del hotel demo responden 200.
