@@ -3,6 +3,7 @@ import type { Client } from "pg";
 
 import {
   asAnon,
+  asAnonCommitting,
   asServiceCommitting,
   asUser,
   asUserCommitting,
@@ -83,7 +84,12 @@ afterAll(async () => {
 type PortalInfo = {
   ok: boolean;
   hotel?: { wifi_ssid?: string | null; wifi_password?: string | null };
-  booking?: { code?: string; balance_cents?: number; deposit_cents?: number | null };
+  booking?: {
+    code?: string;
+    balance_cents?: number;
+    deposit_cents?: number | null;
+    has_charge_pin?: boolean;
+  };
   charges?: Array<{ description: string }>;
 };
 
@@ -354,5 +360,67 @@ describe("portal del huésped + seña (0075)", () => {
       [hotelId],
     );
     expect(auditRemove[0].detail.guest_rules_pdf_action).toBe("removed");
+  });
+
+  it("PIN inicial (0131): queda pendiente una sola vez, vence a las 48 h y la reemisión vuelve a mostrarlo", async () => {
+    const { rows: guestRows } = await client.query<{ id: string }>(
+      `insert into public.guests (hotel_id, full_name, email)
+       values ($1, 'QA Pin Inicial', 'qa-pin-inicial@demo.local') returning id`,
+      [hotelId],
+    );
+    const { rows: bookingRows } = await client.query<{ id: string; token: string }>(
+      `insert into public.bookings (hotel_id, code, guest_id, check_in, check_out, status, total_cents)
+       values ($1, 'PORTAL-PIN', $2, (now() at time zone 'UTC')::date,
+               (now() at time zone 'UTC')::date + 2, 'confirmed', 50000)
+       returning id, checkin_token as token`,
+      [hotelId, guestRows[0].id],
+    );
+    const pinBookingId = bookingRows[0].id;
+    const pinToken = bookingRows[0].token;
+
+    // Check-in: emite el PIN y lo deja pendiente de ver en el portal.
+    const { rows: issued } = await asUserCommitting(ADMIN, (c) =>
+      c.query<{ pin: string }>("select public.check_in_booking($1) as pin", [pinBookingId]),
+    );
+    expect(issued[0].pin).toMatch(/^\d{6}$/);
+
+    const info = await portal(pinToken);
+    expect(info.ok).toBe(true);
+    expect(info.booking?.has_charge_pin).toBe(true);
+
+    const pendiente = async () =>
+      (await asAnon(async (c) => (await c.query<{ p: boolean }>("select public.stay_pin_pending($1) as p", [pinToken])).rows[0].p));
+    const revelar = async () =>
+      (await asAnonCommitting(async (c) => (await c.query<{ p: string | null }>("select public.reveal_stay_pin($1) as p", [pinToken])).rows[0].p));
+
+    expect(await pendiente()).toBe(true);
+    expect(await revelar()).toBe(issued[0].pin);
+    expect(await revelar()).toBeNull();
+    expect(await pendiente()).toBe(false);
+
+    // Reemisión: vuelve a quedar pendiente; vencido a las 48 h ya no se muestra.
+    await asUserCommitting(ADMIN, (c) =>
+      c.query("select public.reissue_charge_pin($1, 'Perdió la tarjeta (QA)')", [pinBookingId]),
+    );
+    expect(await pendiente()).toBe(true);
+    await client.query(
+      "update public.bookings set charge_pin_pending_at = now() - interval '49 hours' where id = $1",
+      [pinBookingId],
+    );
+    expect(await pendiente()).toBe(false);
+    expect(await revelar()).toBeNull();
+    const { rows: limpio } = await client.query<{ pendiente: string | null }>(
+      "select charge_pin_pending as pendiente from public.bookings where id = $1",
+      [pinBookingId],
+    );
+    expect(limpio[0].pendiente).toBeNull();
+
+    // Nueva reemisión: se vuelve a ver una sola vez.
+    await asUserCommitting(ADMIN, (c) =>
+      c.query("select public.reissue_charge_pin($1, 'La volvió a perder (QA)')", [pinBookingId]),
+    );
+    expect(await pendiente()).toBe(true);
+    expect(await revelar()).toMatch(/^\d{6}$/);
+    expect(await revelar()).toBeNull();
   });
 });

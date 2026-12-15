@@ -6,16 +6,16 @@ import { revealStayPin, type RevealState } from "./actions";
 
 const TEXT = {
   es: {
-    title: "Tenés un código de cargo nuevo",
-    body: "Recepción reemitió el código para cargar consumos a tu habitación. Se muestra una sola vez: anotalo antes de cerrar.",
-    button: "Ver mi código nuevo",
+    title: "Tu código de cargo",
+    body: "Es el código para cargar consumos a tu habitación. Se muestra una sola vez: anotalo antes de cerrar.",
+    button: "Ver mi código",
     shown: "Tu código de cargo",
     gone: "El código ya se mostró. Si no lo anotaste, pedí uno nuevo en recepción.",
   },
   en: {
-    title: "You have a new room charge code",
-    body: "Reception reissued the code to charge purchases to your room. It is shown only once: write it down before closing.",
-    button: "Show my new code",
+    title: "Your room charge code",
+    body: "This is the code to charge purchases to your room. It is shown only once: write it down before closing.",
+    button: "Show my code",
     shown: "Your room charge code",
     gone: "The code was already shown. If you didn't write it down, ask reception for a new one.",
   },

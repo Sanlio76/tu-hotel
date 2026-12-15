@@ -33,6 +33,7 @@ type PortalInfo = {
     status: string;
     total_cents: number;
     deposit_cents: number | null;
+    has_charge_pin?: boolean;
     paid_cents: number;
     balance_cents: number;
     room_codes: string[];
@@ -155,7 +156,23 @@ export default async function GuestPortalPage({
         {t.miEstadia}
       </h1>
 
-      {pinPending === true && <StayPin token={token} lang={lang === "en" ? "en" : "es"} />}
+      {pinPending === true ? (
+        <StayPin token={token} lang={lang === "en" ? "en" : "es"} />
+      ) : (booking.has_charge_pin ?? booking.status === "checked_in") ? (
+        <section
+          data-testid="stay-pin-gone"
+          className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm"
+        >
+          <h2 className="font-semibold text-[var(--site-primary)]">
+            {lang === "en" ? "Room charge code" : "Código de cargo"}
+          </h2>
+          <p className="mt-2 text-sm text-stone-700">
+            {lang === "en"
+              ? "Your code was already shown once. If you lost it, ask reception for a new one: they will reissue it and you will see it here once again."
+              : "Tu código ya se mostró una vez. Si lo perdiste, pedí uno nuevo en recepción: te lo reemiten y lo vas a ver acá una sola vez más."}
+          </p>
+        </section>
+      ) : null}
 
       <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">

@@ -7850,3 +7850,25 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - Capturas: `D:\Desktop\IMAGENES\qa_mi-estadia-pdf-390.png` (390 px) y `qa_mi-estadia-pdf-1440.png` (1440 px).
 
 **Pendiente:** queda en rama/PR apilado sobre el Paso 1, sin publicar. **La migración 0130 no está aplicada en ningún entorno remoto** (tampoco la 0129 del Paso 1): aplicar ambas, con aviso/autorización del responsable, es requisito previo para publicar y para que el guardado funcione en staging/producción.
+
+## 2026-12-14 — Paquete 24, Paso 2: PIN en «Mi estadía» y horarios en el resumen (8.230)
+
+**Pedido del responsable:** solo el Paso 2: el PIN del check-in inicial debe verse en «Mi estadía» (nadie lo guardó en claro; se mantiene el hash y la protección contra intentos). Rama nueva apilada sobre el Paso 1b (PR #134, todavía abierto), PR apilado, sin publicar; avisar antes de aplicar cualquier migración. **Rama:** `muse-mi-estadia-pin`.
+
+**Hecho comprobado (verificación pedida):**
+- La **primera emisión no dejaba pendiente**: `issue_charge_pin` (0111) solo guardaba `charge_pin_hash` y devolvía el PIN a recepción; `charge_pin_pending` solo se seteaba en `reissue_charge_pin`. Por eso el portal solo mostraba el PIN tras una reemisión.
+- Los horarios de ingreso/salida en el resumen ya los había hecho el Paso 1 (se muestran junto a las fechas si están cargados); este paso no los toca.
+
+**Cambios (migración `0131_pin_pendiente_inicial.sql`, preparada y NO aplicada en remoto):**
+- `issue_charge_pin` ahora también deja `charge_pin_pending` + `charge_pin_pending_at` (misma emisión que usa el check-in de recepción, reservas y llegada web). El PIN en claro queda solo en esa columna temporal: nunca fue legible por `authenticated`/`anon` (0111 les revocó la columna) y el hash sigue siendo la verificación permanente, con bloqueo a los 5 intentos (0072) intacto.
+- **Vencimiento 48 h:** `stay_pin_pending` solo devuelve verdadero si el pendiente no venció; `reveal_stay_pin` vence y limpia el pendiente sin mostrarlo (audita `charge_pin_pending_expired`) y al mostrarlo lo borra (audita `charge_pin_revealed`, como hoy). La reemisión existente (con motivo, auditada) también vence a las 48 h desde que se emite.
+- `guest_portal_info` suma `booking.has_charge_pin` (sin exponer el hash).
+- **Portal:** el título/botón del PIN ahora son genéricos («Tu código de cargo» / «Ver mi código», sirven para la emisión inicial y para la reemisión; se actualizó la E2E de cargos que buscaba el texto viejo). Cuando ya no hay PIN para ver pero la reserva tiene uno, el portal lo explica: si lo perdió, recepción se lo reemite con motivo y lo vuelve a ver una vez.
+- **Hasta aplicar la 0131 con aviso/autorización, el PIN inicial no queda pendiente en staging/producción** (sigue solo la reemisión, como hoy).
+
+**Verificación:**
+- `npm run typecheck` y `npm run lint` sin errores.
+- `npm test`: 425 unitarias + 373 de base, todas OK. La prueba de DB nueva (base efímera local, con la 0131) recorre: check-in → pendiente visible y `has_charge_pin` → revelar una vez (mismo PIN) → segunda revelación `null` → reemisión → vencido a las 49 h ya no aparece en `stay_pin_pending` ni se revela y el pendiente queda limpio → nueva reemisión → se ve una vez más.
+- `npm run build` OK. E2E del flujo completo (`guest-pin`): check-in desde Reservas (tarjeta con el PIN) → sembrado del pendiente como lo va a dejar la 0131 → el huésped lo ve una vez con los horarios en el resumen → segunda visita sin PIN y con la explicación de reemisión → recepción reemite con motivo → el huésped lo ve una vez más. Más `room-charges` (regresión del texto del botón y de la reemisión): 2 OK. La emisión inicial automática contra el entorno compartido requiere la 0131 aplicada; por eso la E2E siembra el pendiente y la emisión real se verifica en la prueba de DB local.
+
+**Pendiente:** queda en rama/PR apilado sobre el Paso 1b, sin publicar. **La migración 0131 no está aplicada en ningún entorno remoto** (tampoco la 0129/0130): aplicar las tres, con aviso/autorización del responsable, es requisito previo para publicar.
