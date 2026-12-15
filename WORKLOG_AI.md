@@ -7914,3 +7914,26 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - Capturas: `D:\Desktop\IMAGENES\qa_mi-estadia-checkin-390.png` (390 px) y `qa_mi-estadia-checkin-1440.png` (1440 px).
 
 **Pendiente:** queda en rama/PR apilado sobre el Paso 3, sin publicar. Las migraciones 0129/0130/0131 siguen sin aplicar en remoto (requisito previo para publicar la pila).
+
+## 2026-12-14 — Girar objetos en el editor del sitio (8.233)
+
+**Pedido del responsable:** tarea mediana en rama nueva y PR, apilada sobre la pila del Paquete 24 (los PR anteriores siguen abiertos): que los objetos del lienzo se puedan girar sobre su centro, con manija, campo numérico, deshacer/rehacer y dibujo igual en público y vista previa. Sin migración y sin publicar. **Rama:** `muse-giro-objetos`.
+
+**Hecho comprobado:**
+- Ningún objeto guardaba ángulo; el modelo, la validación del servidor y el dibujo (editor, vista previa y público) no conocían rotación.
+- Mover ya era traslación de `x`/`y` (el giro no lo afecta); redimensionar trabajaba en ejes del lienzo. Selección múltiple, agrupar y alinear operan sobre la caja sin girar.
+
+**Cambios:**
+- **Modelo y validación:** `CanvasObject.rotation?` (grados, −180 a 180; ausente o 0 = sin giro, los objetos existentes no cambian) + `rotationOf()` (0 por defecto, acotado) en `website-model.ts`, y `rotation: number −180..180` opcional en `websiteContentSchema`. Sin migración: viaja en el JSON de contenido existente.
+- **Editor — manija de giro:** sobre el objeto seleccionado (no bloqueado), manija redonda arriba del borde superior con su línea guía, como en Figma/Illustrator (el glifo se contra-rota para leerse siempre). Arrastrar gira sobre el centro del objeto (el centro en pantalla se toma del `getBoundingClientRect`, invariante al giro); **Mayús ajusta a pasos de 15°** y **doble clic vuelve a 0°**. Los bloqueados no muestran manija ni se giran.
+- **Editor — campo «Giro (°)»:** en «Posición y tamaño» del panel de propiedades de cualquier objeto (acotado −180..180, deshabilitado si está bloqueado).
+- **Resize con giro:** el arrastre de manijas se transforma al eje local del objeto (rotar el delta por −ángulo) antes de aplicar la lógica existente (mínimos, Mayús proporcional y Alt desde el centro se conservan). Mover, alinear, agrupar y selección múltiple siguen con la caja sin girar; la caja de selección y las manijas rotan con el objeto porque viven dentro de su `div` transformado.
+- **Dibujo:** editor, vista previa y sitio público aplican `transform: rotate()` sobre el centro del objeto (`site-visual.tsx`, rama de escritorio). En celular (pila reacomodada) el objeto conserva el giro **solo si, girado, cabe en el ancho del lienzo** (`mobileRotation` en `site-mobile.ts`); si no cabe, se muestra sin girar (ver A-83).
+- **Deshacer/rehacer:** `rotation` entró en los campos continuos del historial, así arrastrar la manija o tipear el giro es un solo paso de deshacer (los snapshots ya incluían el campo al clonar objetos).
+
+**Verificación:**
+- `npm run typecheck` y `npm run lint` sin errores.
+- `npm test`: 428 unitarias + 373 de base, todas OK. Unitarias nuevas: schema acepta `rotation` ausente y en rango (−180..180) y rechaza fuera de rango/no numérica; `rotationOf` por defecto y acotado; `mobileRotation` conserva el giro solo si cabe.
+- `npm run build` OK. E2E nueva `object-rotation`: selecciona un texto, la manija aparece, el campo lleva el objeto a 30° (matriz en el lienzo), deshacer/rehacer vuelve/restaura el giro, arrastrar la manija con Mayús a la derecha deja 90°, doble clic vuelve a 0°, se deja en 30°, guarda y publica, y el sitio público muestra `rotate(30deg)`. 1 OK.
+
+**Pendiente:** queda en rama/PR apilado sobre el Paso 4 del Paquete 24, sin publicar. Las migraciones 0129/0130/0131 siguen sin aplicar en remoto (requisito previo para publicar la pila); este cambio no agrega migración.

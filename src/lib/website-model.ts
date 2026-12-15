@@ -103,7 +103,19 @@ export type CanvasObject = {
   mobileOrder?: number;
   /** Grupo: los objetos con el mismo valor se seleccionan y mueven juntos. */
   groupId?: string;
+  /**
+   * Giro del objeto en grados (−180 a 180), sobre su centro.
+   * Si falta o es 0, no gira: los objetos existentes no cambian.
+   */
+  rotation?: number;
 };
+
+/** Giro efectivo de un objeto (0 si falta o está fuera de rango). */
+export function rotationOf(obj: { rotation?: number }): number {
+  const r = obj.rotation;
+  if (typeof r !== "number" || !Number.isFinite(r) || r === 0) return 0;
+  return Math.max(-180, Math.min(180, r));
+}
 
 export type Canvas = {
   width: number;

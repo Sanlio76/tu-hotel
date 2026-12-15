@@ -9,8 +9,8 @@ import {
   objectHref,
   objectLinkLabel,
 } from "@/lib/site-button";
-import { buildMobileStack } from "@/lib/site-mobile";
-import type { CanvasObject } from "@/lib/website-model";
+import { buildMobileStack, mobileRotation } from "@/lib/site-mobile";
+import { rotationOf, type CanvasObject } from "@/lib/website-model";
 
 import { SiteCarousel } from "./site-carousel";
 import { SiteReserveButton, scrollToVisibleBooking } from "./site-reserve-button";
@@ -278,11 +278,29 @@ export function SiteVisual({
     >
       {mobileStack.map((group) =>
         group.kind === "single" ? (
-          renderObject(group.object)
+          <div
+            key={group.object.id}
+            style={{
+              width: "100%",
+              transform: mobileRotation(group.object, w)
+                ? `rotate(${mobileRotation(group.object, w)}deg)`
+                : undefined,
+              transformOrigin: "center",
+            }}
+          >
+            {renderObject(group.object)}
+          </div>
         ) : (
           <div
             key={group.background.id}
-            style={{ position: "relative", width: "100%" }}
+            style={{
+              position: "relative",
+              width: "100%",
+              transform: mobileRotation(group.background, w)
+                ? `rotate(${mobileRotation(group.background, w)}deg)`
+                : undefined,
+              transformOrigin: "center",
+            }}
           >
             {renderObject(group.background)}
             {group.texts.map((text) => (
@@ -333,6 +351,8 @@ export function SiteVisual({
             top: `${(obj.y / h) * 100}%`,
             width: `${(obj.w / w) * 100}%`,
             height: `${(obj.h / h) * 100}%`,
+            transform: rotationOf(obj) ? `rotate(${rotationOf(obj)}deg)` : undefined,
+            transformOrigin: "center",
           }}
         >
           {obj.type === "text" ? (

@@ -20,6 +20,7 @@ import { CAROUSEL_STYLES } from "@/lib/carousel-styles";
 import {
   DEFAULT_CANVAS,
   contentPages,
+  rotationOf,
   type Canvas,
   type CanvasObject,
   type CarouselImage,
@@ -3435,6 +3436,18 @@ export function WebsiteEditor({
                     disabled={selected.locked}
                     hint={formatCm(selected.h)}
                     onChange={(v) => updateObject(selected.id, { h: v })}
+                  />
+                  <NumField
+                    label="Giro (°)"
+                    value={rotationOf(selected)}
+                    min={-180}
+                    disabled={selected.locked}
+                    hint="Sobre el centro · −180 a 180"
+                    onChange={(v) =>
+                      updateObject(selected.id, {
+                        rotation: Math.max(-180, Math.min(180, v)),
+                      })
+                    }
                   />
                 </div>
               </Section>

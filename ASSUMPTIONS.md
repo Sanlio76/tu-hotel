@@ -176,3 +176,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** `/h/{slug}/checkin/{token}` redirige (conservando `ok`/`error`/`pago`) a la sección «Check-in» de `/h/{slug}/mi-estadia/{token}`. Los QR ya entregados no se tocan: codifican la ruta de recepción (`receptionBookingPath`), y los enlaces viejos (incluidos los retornos de pago) siguen llegando por la redirección. El QR nuevo dentro del portal codifica lo mismo de siempre.
 - **Impacto si cambia:** si algún día se quiere que el QR codifique la URL del portal, hay que verificar antes que el escáner de recepción lea el token desde esa ruta; hoy no hace falta tocarlo.
+
+## A-83 — Giro en celular solo si el objeto girado cabe
+
+- **Supuesto:** en la pila celular, un objeto conserva su giro solo si, girado, su ancho (w·|cos| + h·|sin|, en unidades del lienzo) cabe en el ancho del lienzo; si no cabe, se muestra **sin girar** en celular (en escritorio y vista previa de escritorio siempre se dibuja girado). El criterio se decide por objeto (`mobileRotation`).
+- **Impacto si cambia:** si se prefiere achicar el objeto girado para que entre en vez de quitarle el giro, hay que tocar la pila celular (`buildMobileStack`/render móvil) y su criterio de ajuste, no el modelo.

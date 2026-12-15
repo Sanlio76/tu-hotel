@@ -1,4 +1,20 @@
-import type { CanvasObject } from "./website-model";
+import { rotationOf, type CanvasObject } from "./website-model";
+
+/** Ancho que ocupa el objeto girado, en unidades del lienzo. */
+export function rotatedWidth(obj: CanvasObject): number {
+  const rad = (rotationOf(obj) * Math.PI) / 180;
+  return obj.w * Math.abs(Math.cos(rad)) + obj.h * Math.abs(Math.sin(rad));
+}
+
+/**
+ * Giro en celular: se conserva si, girado, el objeto cabe en el ancho del
+ * lienzo; si no cabe, se muestra sin girar (supuesto registrado, A-84).
+ */
+export function mobileRotation(obj: CanvasObject, canvasWidth: number): number {
+  const rot = rotationOf(obj);
+  if (rot === 0) return 0;
+  return rotatedWidth(obj) <= canvasWidth ? rot : 0;
+}
 
 /**
  * Pila celular del sitio público: decide qué objetos se muestran en pantallas

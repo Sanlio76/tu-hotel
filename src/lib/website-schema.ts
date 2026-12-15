@@ -96,6 +96,8 @@ const objectSchema = z
       .passthrough()
       .optional(),
     locked: z.boolean().optional(),
+    // Giro en grados sobre el centro (−180 a 180); ausente = sin giro.
+    rotation: z.number().finite().min(-180).max(180).optional(),
     // Versión celular (aditivo: el contenido viejo no los trae)
     mobileHidden: z.boolean().optional(),
     mobileOrder: z.number().finite().int().min(-9999).max(9999).optional(),
