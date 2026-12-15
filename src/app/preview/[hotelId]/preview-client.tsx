@@ -6,6 +6,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { SiteVisual } from "@/components/site-visual";
 import { previewChannelName, type PreviewMessage } from "@/lib/site-preview";
 import type { WebsiteContent } from "@/lib/website";
+import { siteHeaderEnabled } from "@/lib/website-model";
 import { websiteContentSchema } from "@/lib/website-schema";
 
 type Viewport = "desktop" | "mobile";
@@ -162,16 +163,18 @@ export function PreviewClient({
         }
       >
         <div className="flex min-h-full flex-col" style={themeStyle}>
-          <header className="border-b border-stone-200/70 bg-[var(--site-background)]/90 backdrop-blur">
-            <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-6 py-3.5">
-              <span className="text-lg font-semibold tracking-tight text-[var(--site-primary)]">
-                {hotelName}
-              </span>
-              <span className="rounded-lg bg-[var(--site-primary)] px-4 py-1.5 text-sm font-medium text-white">
-                Reservar
-              </span>
-            </div>
-          </header>
+          {siteHeaderEnabled(content) && (
+            <header className="border-b border-stone-200/70 bg-[var(--site-background)]/90 backdrop-blur">
+              <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-6 py-3.5">
+                <span className="text-lg font-semibold tracking-tight text-[var(--site-primary)]">
+                  {hotelName}
+                </span>
+                <span className="rounded-lg bg-[var(--site-primary)] px-4 py-1.5 text-sm font-medium text-white">
+                  Reservar
+                </span>
+              </div>
+            </header>
+          )}
 
           <main className="flex-1">
             <SiteVisual

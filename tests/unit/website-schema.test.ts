@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { SITE_TEMPLATES } from "@/lib/site-templates";
 import { mobileRotation } from "@/lib/site-mobile";
-import { rotationOf, type CanvasObject } from "@/lib/website-model";
+import { rotationOf, siteHeaderEnabled, type CanvasObject, type WebsiteContent } from "@/lib/website-model";
 import { websiteContentSchema } from "@/lib/website-schema";
 
 function contenido(objeto: Record<string, unknown>) {
@@ -140,6 +140,23 @@ describe("websiteContentSchema", () => {
         }),
       ).success,
     ).toBe(true);
+  });
+
+  it("acepta showHeader ausente, true y false, y lo rechaza si no es booleano", () => {
+    const base = contenido(basico);
+    expect(websiteContentSchema.safeParse(base).success).toBe(true);
+    expect(websiteContentSchema.safeParse({ ...base, showHeader: true }).success).toBe(true);
+    const apagado = websiteContentSchema.safeParse({ ...base, showHeader: false });
+    expect(apagado.success).toBe(true);
+    if (apagado.success) expect(apagado.data.showHeader).toBe(false);
+    expect(websiteContentSchema.safeParse({ ...base, showHeader: "false" }).success).toBe(false);
+  });
+
+  it("siteHeaderEnabled es true por defecto y false solo con showHeader en false", () => {
+    const base = contenido(basico) as WebsiteContent;
+    expect(siteHeaderEnabled(base)).toBe(true);
+    expect(siteHeaderEnabled({ ...base, showHeader: true })).toBe(true);
+    expect(siteHeaderEnabled({ ...base, showHeader: false })).toBe(false);
   });
 
   it("acepta un carrusel con fotos, textos alternativos y estilo", () => {

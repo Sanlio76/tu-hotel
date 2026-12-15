@@ -25,6 +25,126 @@ export function pathFromPoints(points: PathPoint[], closed: boolean): string {
   return d;
 }
 
+/**
+ * Recupera los puntos de un trazo guardado solo con `d` (sin `pts`), para
+ * mostrar sus nodos en el editor sin tocar lo guardado.
+ *
+ * Soporta M, L, H, V, C, Q y Z absolutos y relativos (los formatos que emite
+ * `pathFromPoints` y los exports simples). Devuelve `null` ante comandos no
+ * soportados (arcos, S/T), subrutas múltiples o datos inválidos: en ese caso
+ * el trazo se sigue mostrando igual, pero sin puntos editables.
+ */
+export function pointsFromPathData(d: string): { pts: PathPoint[]; closed: boolean } | null {
+  const tokens = d.match(/[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g) ?? [];
+  if (tokens.length === 0) return null;
+
+  const isCommand = (t: string) => /^[A-Za-z]$/.test(t);
+  let i = 0;
+  let cmd = "";
+  let started = false;
+  let closed = false;
+  const pts: PathPoint[] = [];
+  let cur = { x: 0, y: 0 };
+  let start = { x: 0, y: 0 };
+
+  const num = (): number | null => {
+    const t = tokens[i];
+    if (t === undefined || isCommand(t)) return null;
+    i += 1;
+    const n = Number(t);
+    return Number.isFinite(n) ? n : null;
+  };
+  const point = (rel: boolean): { x: number; y: number } | null => {
+    const x = num();
+    const y = num();
+    if (x == null || y == null) return null;
+    return rel ? { x: cur.x + x, y: cur.y + y } : { x, y };
+  };
+  const lineTo = (b: { x: number; y: number }) => {
+    pts.push({ x: round(b.x), y: round(b.y) });
+    cur = b;
+  };
+  const curveTo = (c1: { x: number; y: number }, c2: { x: number; y: number }, b: { x: number; y: number }) => {
+    const prev = pts[pts.length - 1];
+    if (!prev) return false;
+    prev.c2x = round(c1.x);
+    prev.c2y = round(c1.y);
+    pts.push({ x: round(b.x), y: round(b.y), c1x: round(c2.x), c1y: round(c2.y) });
+    cur = b;
+    return true;
+  };
+
+  while (i < tokens.length) {
+    const tok = tokens[i];
+    if (isCommand(tok)) {
+      cmd = tok;
+      i += 1;
+      const up = cmd.toUpperCase();
+      if (!"MLHVCQZ".includes(up)) return null;
+      if (up === "Z") {
+        if (!started) return null;
+        closed = true;
+        // El segmento explícito de vuelta al inicio ya lo dibuja el cierre del modelo.
+        const last = pts[pts.length - 1];
+        if (last && Math.abs(last.x - start.x) < 0.01 && Math.abs(last.y - start.y) < 0.01 && pts.length > 2) {
+          pts.pop();
+        }
+        cur = start;
+        cmd = "";
+        continue;
+      }
+      if (up === "M") {
+        if (started) return null; // segunda subruta: el modelo de puntos no la representa
+        const p = point(cmd === "m");
+        if (!p) return null;
+        pts.push({ x: round(p.x), y: round(p.y) });
+        cur = p;
+        start = p;
+        started = true;
+        cmd = cmd === "m" ? "l" : "L"; // pares siguientes = lineto implícito
+        continue;
+      }
+      if (!started) return null;
+    } else if (!cmd) {
+      return null;
+    }
+
+    const rel = cmd === cmd.toLowerCase();
+    const up = cmd.toUpperCase();
+    if (up === "L") {
+      const p = point(rel);
+      if (!p) return null;
+      lineTo(p);
+    } else if (up === "H") {
+      const x = num();
+      if (x == null) return null;
+      lineTo({ x: rel ? cur.x + x : x, y: cur.y });
+    } else if (up === "V") {
+      const y = num();
+      if (y == null) return null;
+      lineTo({ x: cur.x, y: rel ? cur.y + y : y });
+    } else if (up === "C") {
+      const p1 = point(rel);
+      const p2 = p1 ? point(rel) : null;
+      const b = p2 ? point(rel) : null;
+      if (!p1 || !p2 || !b || !curveTo(p1, p2, b)) return null;
+    } else if (up === "Q") {
+      const q = point(rel);
+      const b = q ? point(rel) : null;
+      const prev = pts[pts.length - 1];
+      if (!q || !b || !prev) return null;
+      // Cuadrática → cúbica: controles a 2/3 del camino hacia el control.
+      const c1 = { x: prev.x + (2 / 3) * (q.x - prev.x), y: prev.y + (2 / 3) * (q.y - prev.y) };
+      const c2 = { x: b.x + (2 / 3) * (q.x - b.x), y: b.y + (2 / 3) * (q.y - b.y) };
+      if (!curveTo(c1, c2, b)) return null;
+    } else {
+      return null;
+    }
+  }
+
+  return started && pts.length >= 2 ? { pts, closed } : null;
+}
+
 /** Punto sobre el segmento a→b en el parámetro t (0..1), respetando los manejadores. */
 export function pointOnSegment(
   a: PathPoint,

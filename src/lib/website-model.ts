@@ -151,6 +151,13 @@ export type PageBoardPosition = {
 export type WebsiteContent = {
   theme: Theme;
   siteType?: SiteType;
+  /**
+   * Encabezado fijo del sitio público (nombre del hotel, menú, idioma y
+   * botón Reservar). Si falta o es `true`, se muestra: los sitios existentes
+   * no cambian. Si es `false`, solo se oculta en las páginas armadas en el
+   * editor; las páginas del sistema lo muestran siempre.
+   */
+  showHeader?: boolean;
   canvas: Canvas;
   pages?: WebsitePage[];
   /**
@@ -176,6 +183,11 @@ export const DEFAULT_CANVAS: Canvas = {
 };
 
 export const HOME_PAGE_SLUG = "inicio";
+
+/** ¿Se muestra el encabezado fijo en las páginas del hotel? Por defecto, sí. */
+export function siteHeaderEnabled(content: WebsiteContent): boolean {
+  return content.showHeader !== false;
+}
 
 /** Páginas efectivas del contenido: en "multi" usa `pages`; si no, una sola página. */
 export function contentPages(content: WebsiteContent): WebsitePage[] {
