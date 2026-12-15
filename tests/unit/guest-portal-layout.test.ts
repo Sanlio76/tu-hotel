@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  addGuestPortalPage,
   defaultGuestPortalLayout,
+  deleteGuestPortalPage,
   guestPortalLayoutSchema,
   isDeletableGuestPortalBlock,
   moveGuestPortalBlock,
+  moveGuestPortalBlockToPage,
+  moveGuestPortalPage,
   newGuestPortalBlock,
   nextGuestPortalBlockId,
   normalizeGuestPortalLayout,
@@ -14,6 +18,7 @@ import {
   setGuestPortalBlockVisible,
   visibleBlocks,
   type GuestPortalBlock,
+  type GuestPortalPageLayout,
 } from "@/lib/guest-portal-layout";
 
 describe("guestPortalLayoutSchema", () => {
@@ -297,6 +302,69 @@ describe("bloques foto y pdf (M3)", () => {
         }),
       ).success,
     ).toBe(false);
+  });
+});
+
+describe("páginas múltiples (M4)", () => {
+  const pagina = (id: string, blocks: GuestPortalBlock[]): GuestPortalPageLayout => ({
+    id,
+    name_es: id,
+    blocks,
+  });
+  const texto = (id: string): GuestPortalBlock =>
+    ({ id, type: "texto", visible: true, title_es: "", body_es: "x" }) as GuestPortalBlock;
+  const pin = (id = "pin"): GuestPortalBlock =>
+    ({ id, type: "pin", visible: true, for_companions: false, title_es: "Código" }) as GuestPortalBlock;
+
+  it("agrega páginas con id libre hasta el máximo de 5", () => {
+    let pages = [pagina("mi-estadia", [])];
+    pages = addGuestPortalPage(pages)!;
+    expect(pages[1]).toMatchObject({ id: "pagina-1", name_es: "Nueva página", blocks: [] });
+    pages = addGuestPortalPage(pages)!;
+    expect(pages[2].id).toBe("pagina-2");
+    pages = addGuestPortalPage(pages)!;
+    pages = addGuestPortalPage(pages)!;
+    expect(pages).toHaveLength(5);
+    expect(addGuestPortalPage(pages)).toBeNull();
+  });
+
+  it("mover una página intercambia con la vecina y no se sale", () => {
+    const pages = [pagina("a", []), pagina("b", []), pagina("c", [])];
+    expect(moveGuestPortalPage(pages, "c", -1).map((p) => p.id)).toEqual(["a", "c", "b"]);
+    expect(moveGuestPortalPage(pages, "a", -1).map((p) => p.id)).toEqual(["a", "b", "c"]);
+    expect(moveGuestPortalPage(pages, "c", 1).map((p) => p.id)).toEqual(["a", "b", "c"]);
+  });
+
+  it("borrar vuelca los bloques a la primera y nunca borra la primera", () => {
+    const pages = [pagina("a", [pin()]), pagina("b", [texto("t1")]), pagina("c", [texto("t2")])];
+    const tras = deleteGuestPortalPage(pages, "b")!;
+    expect(tras.map((p) => p.id)).toEqual(["a", "c"]);
+    expect(tras[0].blocks.map((b) => b.id)).toEqual(["pin", "t1"]);
+    expect(deleteGuestPortalPage(pages, "a")).toBeNull();
+    // Con PIN en ambas no se vuelca (el PIN existe una sola vez).
+    const conDosPines = [pagina("a", [pin()]), pagina("b", [pin("pin-2")])];
+    expect(deleteGuestPortalPage(conDosPines, "b")).toBeNull();
+    // Sin lugar en la primera (máx. 30) tampoco.
+    const llena = [
+      pagina("a", Array.from({ length: 30 }, (_, i) => texto(`t${i}`))),
+      pagina("b", [texto("extra")]),
+    ];
+    expect(deleteGuestPortalPage(llena, "b")).toBeNull();
+  });
+
+  it("mover un bloque entre páginas lo saca de una y lo suma en la otra", () => {
+    const pages = [pagina("a", [texto("t1"), pin()]), pagina("b", [texto("t2")])];
+    const tras = moveGuestPortalBlockToPage(pages, "t2", "a");
+    expect(tras[0].blocks.map((b) => b.id)).toEqual(["t1", "pin", "t2"]);
+    expect(tras[1].blocks).toHaveLength(0);
+    // A la misma página o inexistente: sin cambios de contenido.
+    expect(moveGuestPortalBlockToPage(pages, "t1", "a")[1].blocks).toHaveLength(1);
+    expect(moveGuestPortalBlockToPage(pages, "nope", "b")).toHaveLength(2);
+    // Colisión de ids entre páginas: el movido se renombra con el siguiente libre.
+    const colisiona = [pagina("a", [texto("t1")]), pagina("b", [texto("t1")])];
+    const trasColision = moveGuestPortalBlockToPage(colisiona, "t1", "a");
+    expect(trasColision[0].blocks.map((b) => b.id)).toEqual(["t1", "texto-1"]);
+    expect(trasColision[1].blocks).toHaveLength(0);
   });
 });
 

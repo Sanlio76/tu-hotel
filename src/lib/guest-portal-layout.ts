@@ -313,6 +313,81 @@ export function removeGuestPortalBlock(
   return blocks.filter((b) => b.id !== id);
 }
 
+/**
+ * Operaciones de páginas múltiples del editor (Paquete 26, M4). La primera
+ * página nunca se borra y el PIN existe una sola vez en todo el layout.
+ */
+
+/** Página nueva vacía (o null si ya hay 5, el máximo del esquema). */
+export function addGuestPortalPage(
+  pages: GuestPortalPageLayout[],
+): GuestPortalPageLayout[] | null {
+  if (pages.length >= 5) return null;
+  const used = new Set(pages.map((p) => p.id));
+  let n = 1;
+  while (used.has(`pagina-${n}`)) n += 1;
+  return [...pages, { id: `pagina-${n}`, name_es: "Nueva página", blocks: [] }];
+}
+
+/** Mueve una página una posición (`-1`/`1`) en el orden del layout. */
+export function moveGuestPortalPage(
+  pages: GuestPortalPageLayout[],
+  id: string,
+  direction: -1 | 1,
+): GuestPortalPageLayout[] {
+  const index = pages.findIndex((p) => p.id === id);
+  const target = index + direction;
+  if (index < 0 || target < 0 || target >= pages.length) return [...pages];
+  const next = [...pages];
+  const [moved] = next.splice(index, 1);
+  next.splice(target, 0, moved);
+  return next;
+}
+
+/**
+ * Borra una página volcando sus bloques al final de la primera. Devuelve
+ * null si no se puede: la primera nunca se borra, el volcado superaría los
+ * 30 bloques de la primera página, o ambas páginas tienen bloque `pin`.
+ */
+export function deleteGuestPortalPage(
+  pages: GuestPortalPageLayout[],
+  id: string,
+): GuestPortalPageLayout[] | null {
+  const index = pages.findIndex((p) => p.id === id);
+  if (index <= 0) return null;
+  const first = pages[0];
+  const source = pages[index];
+  if (first.blocks.length + source.blocks.length > 30) return null;
+  const firstHasPin = first.blocks.some((b) => b.type === "pin");
+  const sourceHasPin = source.blocks.some((b) => b.type === "pin");
+  if (firstHasPin && sourceHasPin) return null;
+  const mergedFirst = { ...first, blocks: [...first.blocks, ...source.blocks] };
+  return [mergedFirst, ...pages.filter((_, i) => i !== 0 && i !== index)];
+}
+
+/**
+ * Mueve un bloque al final de otra página (sin efecto si no cabe o no existe).
+ * Si el destino ya tiene un bloque con el mismo id (los ids se generaban por
+ * página), el movido se renombra con el primer id libre de ese tipo.
+ */
+export function moveGuestPortalBlockToPage(
+  pages: GuestPortalPageLayout[],
+  blockId: string,
+  targetPageId: string,
+): GuestPortalPageLayout[] {
+  const target = pages.find((p) => p.id === targetPageId);
+  if (!target || target.blocks.length >= 30) return [...pages];
+  const found = pages.flatMap((p) => p.blocks).find((b) => b.id === blockId);
+  if (!found) return [...pages];
+  const block = target.blocks.some((b) => b.id === blockId)
+    ? { ...found, id: nextGuestPortalBlockId(target.blocks, found.type) }
+    : found;
+  return pages.map((page) => {
+    if (page.id === targetPageId) return { ...page, blocks: [...page.blocks, block] };
+    return { ...page, blocks: page.blocks.filter((b) => b.id !== blockId) };
+  });
+}
+
 /** Primer id libre `tipo-n` para un bloque nuevo (p. ej. `texto-1`). */
 export function nextGuestPortalBlockId(blocks: GuestPortalBlock[], type: string): string {
   const used = new Set(blocks.map((b) => b.id));

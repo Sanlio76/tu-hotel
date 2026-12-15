@@ -8247,3 +8247,23 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - Smoke en producción: `/` → 307 a `/login`, `/login` 200, `/h/demo-giraldilla` 200, `/sw.js` 200.
 
 **Estado:** E.169 (M1) y E.170/E.171/E.172/E.173/E.174 quedan **publicados** con este Worker. Sin cambios de código después del deploy salvo este registro (rama de solo documentación).
+
+## 2026-12-15 — Paquete 26, paso M4: páginas múltiples a elección (8.249)
+
+**Pedido del responsable:** solo el paso M4: editor con pestañas de páginas (agregar hasta 5, renombrar ES/EN, mover y borrar páginas volcando bloques a la primera), mover bloques entre páginas, PIN único en todo el layout, y portal con pestañas cuando hay 2+ páginas (`?p=id` compartible, id inválido → primera), igual para titular y acompañante. La ruta vieja `/checkin/{token}` no cambia y el ancla `#checkin` abre la página del bloque check-in. Rama nueva desde `master` (`muse-portal-paginas`), PR contra `master`, sin publicar, sin migración nueva.
+
+**Hecho comprobado:**
+- El editor (M2/M5) ya manejaba el layout completo en el estado (`pages`), pero la lista y la vista previa eran solo de la primera página; el portal renderizaba `pages[0]` siempre. Los ids de bloque se generaban únicos **por página**, así que al mover un bloque entre páginas podía colisionar (la E2E lo cazó: el movimiento no ocurría).
+
+**Cambios:**
+- **Librería** (`guest-portal-layout.ts`): `addGuestPortalPage` (máx. 5, id `pagina-n` libre), `moveGuestPortalPage`, `deleteGuestPortalPage` (la primera no se borra; vuelca al final de la primera; se niega si superaría 30 bloques o si ambas tienen PIN) y `moveGuestPortalBlockToPage` (renombra el movido si el destino ya tenía ese id).
+- **Editor**: pestañas sobre la lista con el nombre de cada página, «＋ Página», botones ←/→ por pestaña, «Borrar página» solo en páginas que no son la primera (con confirmación que avisa el volcado a la primera), campos de nombre ES/EN de la página activa (el `id` no cambia al renombrar: los enlaces ya compartidos siguen sirviendo), y «Mover a otra página» en el panel del bloque. La lista, la edición y la vista previa son de la página activa. Los ids nuevos se generan únicos en todo el layout. La acción de guardado exige **exactamente un PIN** en todo el layout (si falta lo repone en la primera; si hay dos, no guarda).
+- **Portal**: con 2+ páginas hay pestañas desplazables bajo el resumen de la reserva (en celular se desplazan en horizontal), la activa va en `?p=id` y un id inexistente muestra la primera —igual para titular y acompañante (el filtro `for_companions`/sin PIN de M6 se aplica por página). Con 1 página no hay menú. El ancla `#checkin` (ruta vieja sin cambios) redirige en el cliente a `?p={página-del-checkin}#checkin` cuando el bloque vive en otra página. Las secciones de acompañantes/código de un solo uso siguen debajo de los bloques de la página activa, solo para el titular.
+
+**Verificación:**
+- `npm run typecheck` y `npm run lint` limpios.
+- `npm test`: **475 unitarias + 376 de base**, todas OK (unitarias nuevas de las operaciones de páginas, incluido el volcado con PIN duplicado, el tope de 30 y la colisión de ids al mover).
+- `npm run build` OK. E2E nueva `guest-portal-pages` (2 tests): editor con 3 páginas (renombrar, mover páginas, mover bloque entre páginas, borrar la tercera con confirmación, la primera no borrable), guardado con un solo PIN verificado en DB, portal con pestañas y URL `?p=` compartible, id inexistente → primera, ancla `#checkin` saltando a la página del bloque, acompañante navegando sin PIN; y 1 página sin menú + pestañas en inglés con acompañante. Regresiones OK: `guest-portal-editor`, `guest-portal-content`, `guest-checkin-portal`, `guest-companions`, `guest-one-time-code`, `guest-portal-templates`, `guest-portal-media`, `settings`.
+- Captura: `qa_portal-paginas-390.png` en `D:\Desktop\IMAGENES`.
+
+**Pendiente:** queda en rama/PR contra `master`, sin publicar (sin migración nueva).
