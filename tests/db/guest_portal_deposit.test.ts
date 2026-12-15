@@ -573,6 +573,11 @@ describe("portal del huésped + seña (0075)", () => {
     expect(bookingVista).not.toHaveProperty("total_cents");
     expect(bookingVista).not.toHaveProperty("balance_cents");
     const layoutVista = JSON.stringify((vista.hotel as Record<string, unknown>).guest_portal_layout);
+    // La v del layout filtrado va numérica (0134): si fuera texto, el portal
+    // la rechazaría y caería al layout por defecto perdiendo estos bloques.
+    expect(
+      ((vista.hotel as Record<string, unknown>).guest_portal_layout as { v?: unknown }).v,
+    ).toBe(1);
     expect(layoutVista).toContain("Para acompañantes QA");
     expect(layoutVista).not.toContain("Solo titular QA");
     expect(layoutVista).not.toContain('"pin"');

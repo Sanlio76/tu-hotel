@@ -203,9 +203,36 @@ export function normalizeGuestPortalLayout(layout: GuestPortalLayout): GuestPort
   };
 }
 
+/**
+ * Tolerancia para layouts reconstruidos en SQL (portal del acompañante):
+ * la RPC 0133 devolvía `v` como texto `"1"` y claves opcionales en `null`
+ * (`name_en`), lo que el esquema estricto rechazaba y hacía caer al layout
+ * por defecto. Se quitan los `null` y se coercionan `"1"` → `1` antes de
+ * validar; el resto sigue estricto (ante basura, layout por defecto).
+ */
+function sinNulls(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sinNulls);
+  if (value !== null && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (v !== null) out[k] = sinNulls(v);
+    }
+    return out;
+  }
+  return value;
+}
+
 /** Layout efectivo del portal: lo guardado (validado) o el de por defecto. */
 export function resolveGuestPortalLayout(raw: unknown): GuestPortalLayout {
-  const parsed = guestPortalLayoutSchema.safeParse(raw);
+  const limpio = sinNulls(raw);
+  const coerced =
+    limpio !== null &&
+    typeof limpio === "object" &&
+    !Array.isArray(limpio) &&
+    (limpio as { v?: unknown }).v === "1"
+      ? { ...(limpio as Record<string, unknown>), v: 1 }
+      : limpio;
+  const parsed = guestPortalLayoutSchema.safeParse(coerced);
   return normalizeGuestPortalLayout(parsed.success ? parsed.data : defaultGuestPortalLayout());
 }
 
@@ -224,6 +251,90 @@ export function pickLocalized(
   const enT = en?.trim() ? en : null;
   const picked = lang === "en" ? enT ?? esT : esT ?? enT;
   return picked && picked.trim() ? picked : null;
+}
+
+/** Tipos fijos del portal: no se borran en el editor (Paquete 26, M2). */
+export const FIXED_GUEST_PORTAL_TYPES = [
+  "horarios",
+  "info",
+  "reglas",
+  "pin",
+  "checkin",
+  "agenda",
+] as const;
+
+export type GuestPortalBlockType = GuestPortalBlock["type"];
+
+/** Un bloque es «nuevo» (borrable en el editor) si no es de tipo fijo. */
+export function isDeletableGuestPortalBlock(block: GuestPortalBlock): boolean {
+  return !(FIXED_GUEST_PORTAL_TYPES as readonly string[]).includes(block.type);
+}
+
+/** Mueve un bloque una posición (`-1` arriba, `1` abajo). Sin efecto en los extremos. */
+export function moveGuestPortalBlock(
+  blocks: GuestPortalBlock[],
+  id: string,
+  direction: -1 | 1,
+): GuestPortalBlock[] {
+  const index = blocks.findIndex((b) => b.id === id);
+  const target = index + direction;
+  if (index < 0 || target < 0 || target >= blocks.length) return [...blocks];
+  const next = [...blocks];
+  const [moved] = next.splice(index, 1);
+  next.splice(target, 0, moved);
+  return next;
+}
+
+/** Oculta/muestra un bloque; el PIN nunca se oculta (queda siempre visible). */
+export function setGuestPortalBlockVisible(
+  blocks: GuestPortalBlock[],
+  id: string,
+  visible: boolean,
+): GuestPortalBlock[] {
+  return blocks.map((b) => {
+    if (b.id !== id) return b;
+    if (b.type === "pin") return { ...b, visible: true };
+    return { ...b, visible };
+  }) as GuestPortalBlock[];
+}
+
+/** Borra un bloque nuevo; los fijos no se borran nunca. */
+export function removeGuestPortalBlock(
+  blocks: GuestPortalBlock[],
+  id: string,
+): GuestPortalBlock[] {
+  const target = blocks.find((b) => b.id === id);
+  if (!target || !isDeletableGuestPortalBlock(target)) return [...blocks];
+  return blocks.filter((b) => b.id !== id);
+}
+
+/** Primer id libre `tipo-n` para un bloque nuevo (p. ej. `texto-1`). */
+export function nextGuestPortalBlockId(blocks: GuestPortalBlock[], type: string): string {
+  const used = new Set(blocks.map((b) => b.id));
+  let n = 1;
+  while (used.has(`${type}-${n}`)) n += 1;
+  return `${type}-${n}`;
+}
+
+export type NewGuestPortalBlockType = "texto" | "wifi" | "enlace" | "telefonos" | "foto" | "pdf";
+
+/** Bloque nuevo con valores vacíos listos para completar en el editor. */
+export function newGuestPortalBlock(type: NewGuestPortalBlockType, id: string): GuestPortalBlock {
+  const base = { id, visible: true, for_companions: true, title_es: "" };
+  switch (type) {
+    case "texto":
+      return { ...base, type, body_es: "" };
+    case "wifi":
+      return { ...base, type, network: "", password: "" };
+    case "enlace":
+      return { ...base, type, label_es: "", url: "https://" };
+    case "telefonos":
+      return { ...base, type, items: [{ label_es: "", phone: "" }] };
+    case "foto":
+      return { ...base, type, url: "https://", alt_es: "" };
+    case "pdf":
+      return { ...base, type, label_es: "", url: "https://" };
+  }
 }
 
 /** Título del bloque en el idioma pedido (fallback al español), o null si no tiene. */
