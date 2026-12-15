@@ -165,21 +165,47 @@ test.describe("editor del sitio", () => {
       await page.getByRole("button", { name: `Desbloquear ${QA_TEXT}` }).click();
       await expect(page.getByRole("button", { name: `Bloquear ${QA_TEXT}` })).toBeVisible();
 
-      // Dibujar un trazo libre y entrar en modo nodos con doble clic.
+      // Dibujar una curva con la pluma: al terminar, queda en edición de nodos
+      // con los puntos visibles y el último elegido.
       await tool(page, "Pluma").click();
       ({ box } = await canvasBox(page));
-      await page.mouse.click(box.x + 120, box.y + 60);
+      await page.mouse.move(box.x + 120, box.y + 60);
+      await page.mouse.down();
+      await page.mouse.move(box.x + 160, box.y + 110, { steps: 5 });
+      await page.mouse.up();
       await page.mouse.click(box.x + 200, box.y + 110);
       await page.mouse.click(box.x + 280, box.y + 60);
       await page.getByRole("button", { name: "Terminar trazo" }).click();
 
       const trazo = page.locator('[data-canvas-object="path"]').first();
       await expect(trazo).toBeVisible();
-      await trazo.dblclick();
-
       await expect(page.getByText(/Editando nodos/)).toBeVisible();
-      await expect(page.getByText("3 nodos", { exact: true })).toBeVisible();
+      await expect(page.getByText(/Nodo 3 de 3/)).toBeVisible();
+      const nodes = page.getByTestId("path-node");
+      await expect(nodes).toHaveCount(3);
+
+      // Mover el último punto cambia el trazo.
+      const dBefore = await trazo.locator("path").getAttribute("d");
+      const lastNode = await nodes.nth(2).boundingBox();
+      if (!lastNode) throw new Error("No se pudo medir el último nodo del trazo.");
+      await page.mouse.move(lastNode.x + lastNode.width / 2, lastNode.y + lastNode.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(lastNode.x + 45, lastNode.y + 35, { steps: 5 });
+      await page.mouse.up();
+      await expect.poll(async () => trazo.locator("path").getAttribute("d")).not.toBe(dBefore);
+
+      // Al salir y reseleccionar, los puntos se ven y «Editar puntos» reentra sin doble clic.
       await page.getByRole("button", { name: "Listo" }).click();
+      await expect(page.getByText(/Editando nodos/)).toHaveCount(0);
+      await trazo.click();
+      await expect(nodes).toHaveCount(3);
+      await page
+        .getByTestId("selection-toolbar")
+        .getByRole("button", { name: "Editar puntos" })
+        .click();
+      await expect(page.getByText(/Editando nodos/)).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByText(/Editando nodos/)).toHaveCount(0);
 
       // El carrusel se agrega como objeto opcional y permite sumar fotos.
       await addFromRail(page, "Carrusel");

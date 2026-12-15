@@ -3147,8 +3147,9 @@ export function WebsiteEditor({
                     />
                   </div>
                   <p className="mt-2 text-[11px] leading-snug text-stone-500">
-                    Doble clic sobre el trazo en el lienzo para editar sus nodos: arrastrá un punto,
-                    clic sobre la línea para agregar y Supr para borrar.
+                    Con el trazo seleccionado se ven sus puntos: arrastrá uno para moverlo o tocá
+                    «Editar puntos» en la barra del lienzo. En modo edición, clic sobre la línea
+                    agrega un punto, Supr borra el elegido y Esc o clic fuera sale.
                   </p>
                 </Section>
               )}

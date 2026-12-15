@@ -5,6 +5,7 @@ import {
   pathFromPoints,
   pathScale,
   pointOnSegment,
+  pointsFromPathData,
   round,
   splitSegment,
 } from "@/lib/canvas-geometry";
@@ -65,6 +66,47 @@ describe("pathFromPoints", () => {
     expect(pathFromPoints([{ x: 0, y: 0 }, { x: 10.006, y: 20.004 }], false)).toBe(
       "M 0 0 L 10.01 20",
     );
+  });
+});
+
+describe("pointsFromPathData", () => {
+  it("recupera los puntos de una curva abierta y vuelve al mismo d", () => {
+    const parsed = pointsFromPathData("M 0 0 C 5 0 5 10 10 10 L 20 10");
+    expect(parsed?.closed).toBe(false);
+    expect(parsed?.pts).toEqual([
+      { x: 0, y: 0, c2x: 5, c2y: 0 },
+      { x: 10, y: 10, c1x: 5, c1y: 10 },
+      { x: 20, y: 10 },
+    ]);
+    expect(parsed && pathFromPoints(parsed.pts, parsed.closed)).toBe("M 0 0 C 5 0 5 10 10 10 L 20 10");
+  });
+
+  it("recupera un trazo cerrado sin duplicar el punto inicial", () => {
+    const parsed = pointsFromPathData("M 0 0 L 10 0 L 10 10 L 0 0 Z");
+    expect(parsed).toEqual({
+      closed: true,
+      pts: [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+        { x: 10, y: 10 },
+      ],
+    });
+  });
+
+  it("soporta relativos, H/V y Q", () => {
+    const parsed = pointsFromPathData("m 10 10 h 20 v 20 q 15 0 30 0 z");
+    expect(parsed?.closed).toBe(true);
+    expect(parsed?.pts).toHaveLength(4);
+    expect(parsed?.pts[0]).toEqual({ x: 10, y: 10 });
+    expect(parsed?.pts[3].x).toBe(60);
+    expect(parsed?.pts[3].y).toBe(30);
+  });
+
+  it("devuelve null ante arcos, subrutas múltiples o datos inválidos", () => {
+    expect(pointsFromPathData("M 0 0 A 5 5 0 0 1 10 10")).toBeNull();
+    expect(pointsFromPathData("M 0 0 L 10 10 M 20 20 L 30 30")).toBeNull();
+    expect(pointsFromPathData("")).toBeNull();
+    expect(pointsFromPathData("L 10 10")).toBeNull();
   });
 });
 
