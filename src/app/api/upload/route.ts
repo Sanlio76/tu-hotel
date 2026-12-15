@@ -36,7 +36,10 @@ export async function POST(request: Request) {
       }
     } else if (bucket === "website") {
       // El PDF de reglas es configuración del hotel: pide settings.manage, no website.edit.
-      if (kind === "pdf") {
+      // Lo mismo los archivos del portal del huésped (subdir "portal", Paquete 26 M3),
+      // que se cargan desde Configuración: settings.manage tanto para imagen como PDF.
+      const requestedSubdir = String(formData.get("subdir") ?? "");
+      if (kind === "pdf" || requestedSubdir === "portal") {
         await requirePermission(hotelId, "settings", "manage");
       } else {
         await requirePermission(hotelId, "website", "edit");
@@ -90,7 +93,18 @@ export async function POST(request: Request) {
     const admin = createAdminClient();
     const safeName = safeUploadName(file.name);
     const folder = bucket === "agenda" ? agendaOrganizerId : hotelId;
-    const subdir = kind === "video" ? "videos" : kind === "pdf" ? "reglas" : "";
+    // Subcarpeta del hotel en el bucket: "portal" solo si la pide quien carga
+    // desde el editor del portal (validado arriba con settings.manage);
+    // cualquier otro valor cae a la carpeta histórica (pdf → reglas, resto raíz).
+    const requestedSubdir = String(formData.get("subdir") ?? "");
+    const subdir =
+      kind === "video"
+        ? "videos"
+        : requestedSubdir === "portal" && bucket === "website"
+          ? "portal"
+          : kind === "pdf"
+            ? "reglas"
+            : "";
     const path = subdir
       ? `${folder}/${subdir}/${Date.now()}-${safeName}`
       : `${folder}/${Date.now()}-${safeName}`;

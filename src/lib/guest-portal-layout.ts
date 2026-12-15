@@ -106,6 +106,7 @@ export const guestPortalBlockSchema = z.discriminatedUnion("type", [
       type: z.literal("foto"),
       url: urlHttps("La foto debe ser una dirección https://"),
       alt_es: texto(300).optional(),
+      alt_en: texto(300).optional(),
     })
     .strict(),
   z
@@ -115,6 +116,10 @@ export const guestPortalBlockSchema = z.discriminatedUnion("type", [
       url: urlHttps("El PDF debe ser una dirección https://"),
       label_es: texto(120),
       label_en: texto(120).optional(),
+      // Nombre y tamaño del archivo subido (M3): se muestran en el botón de
+      // descarga. Opcionales para los bloques que solo pegan una dirección.
+      name: texto(200).optional(),
+      size: z.number().int().min(0).max(10 * 1024 * 1024).optional(),
     })
     .strict(),
 ]);
