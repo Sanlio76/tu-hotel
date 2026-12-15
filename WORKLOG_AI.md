@@ -7803,3 +7803,28 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - Publicado desde `master` actualizado con `npm run deploy:cloudflare`. Worker `6fb4b6a9`.
 - **Comprobación en producción:** `/` 307 a `/login`, `/login` 200, `/dashboard` 307 a `/login`, `/h/demo-giraldilla` 200 y `/h/demo-giraldilla/reservar` 200.
 - **Suite E2E completa:** no se corrió. Antes del merge: `typecheck`, `lint`, `npm test` (418 + 370), `build`, E2E puntual `raiz-login` y CI del PR #129, todo OK.
+
+## 2026-12-14 — Puntos de anclaje de la pluma (8.228)
+
+**Pedido del responsable:** en el editor, al terminar un trazo con la pluma o al seleccionarlo, ver los puntos de anclaje como en Illustrator, sin depender del doble clic. Tarea chica, en rama nueva y con PR, sin publicar. **Rama:** `muse-puntos-pluma`.
+
+**Hecho comprobado:**
+- El modo de nodos (`nodeEditId`) solo se activaba con doble clic sobre el trazo; al terminar con la pluma (`finishPen`) el trazo quedaba seleccionado pero sin puntos visibles.
+- Los puntos y manijas se rendereaban solo si `nodeEditId === obj.id` y el objeto tenía `pts`.
+- Un trazo guardado solo con `d` (sin `pts`) no tenía forma de mostrar ni editar puntos. Ojo: hoy «Vector / SVG» sube el archivo como **imagen** (`addImage`), no como trazo `path`; el parser nuevo aplica a objetos `path` que ya existan solo con `d`.
+
+**Cambios:**
+- **`canvas-editor.tsx` — al terminar la pluma:** `finishPen` deja el trazo nuevo directamente en modo edición de nodos (`nodeEditId`), con el último punto seleccionado.
+- **`canvas-editor.tsx` — al seleccionar:** un trazo seleccionado solo con la herramienta de selección muestra sus círculos de anclaje (también los recuperados de `d`); las manijas de curva se muestran solo en el punto elegido, como hasta ahora. Arrastrar un punto lo mueve y lo elige; el clic en el cuerpo del objeto resetea el punto elegido.
+- **`canvas-editor.tsx` — botón visible:** la barra negra de la selección incluye «Editar puntos» para un trazo (antes no mostraba nada para `path`). Entra al modo nodos sin doble clic; se sale con «Listo», Esc o clic fuera (ya funcionaba: Esc en el teclado y clic en el lienzo/otro objeto salen del modo).
+- **Ayuda actualizada:** el panel de propiedades del trazo ya no dice «doble clic» (explica puntos visibles, «Editar puntos», clic para agregar, Supr y Esc/clic fuera); también se actualizaron la ayuda flotante de la pluma y la barra de edición de nodos.
+- **`canvas-geometry.ts` — trazos solo con `d`:** nueva `pointsFromPathData` (M, L, H, V, C, Q, Z absolutos y relativos) que recupera los puntos **solo para dibujarlos en el editor**, sin tocar lo guardado. Los `pts` se materializan recién al arrastrar un punto o manija, con un `d` equivalente. Arcos (A), S/T y subrutas múltiples devuelven `null`: esos trazos se siguen viendo igual, pero sin puntos editables (ver A-78).
+- **Sin cambios de modelo de datos:** `pts`/`d`/`closed` quedan como estaban; el sitio público sigue rendereando desde `d`, así que los trazos existentes se ven igual hasta que alguien los edita en el editor.
+- **`e2e/editor.spec.ts`:** el recorrido de la pluma ahora dibuja una curva (arrastre para curvar), comprueba que al terminar aparecen los 3 puntos con el último elegido («Nodo 3 de 3»), mueve el último punto y verifica que el `d` del trazo cambia; después sale con «Listo», reselecciona (puntos visibles), entra con «Editar puntos» y sale con Esc.
+
+**Verificación:**
+- `npm run typecheck` y `npm run lint` sin errores.
+- `npm test`: 422 unitarias + 370 de base, todas OK (4 casos nuevos de `pointsFromPathData`).
+- `npm run build` OK. E2E puntual del editor (el test que dibuja el trazo): 1 OK.
+
+**Pendiente:** queda en rama/PR, sin publicar ni desplegar.
