@@ -17,6 +17,7 @@ let catId: string;
 let roomId: string;
 
 const ADMIN = "b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1";
+const RECEPTION = "d4d4d4d4-d4d4-4d4d-8d4d-d4d4d4d4d4d4";
 
 async function createUser(id: string, email: string) {
   await client.query(
@@ -33,12 +34,14 @@ async function createUser(id: string, email: string) {
 beforeAll(async () => {
   client = await superuserClient();
   await createUser(ADMIN, "portal-admin@demo.local");
+  await createUser(RECEPTION, "portal-reception@demo.local");
   hotelId = await createHotel(client, "portal-a", "Hotel Portal A");
   await client.query(
     "update public.hotels set published = true, timezone = 'UTC' where id = $1",
     [hotelId],
   );
   await addMember(client, hotelId, ADMIN, "hotel_admin");
+  await addMember(client, hotelId, RECEPTION, "reception");
 
   catId = (
     await client.query<{ id: string }>(
@@ -72,8 +75,8 @@ afterAll(async () => {
   await client.query("delete from public.room_categories where hotel_id = $1", [hotelId]);
   await client.query("delete from public.memberships where hotel_id = $1", [hotelId]);
   await client.query("delete from public.roles where hotel_id = $1", [hotelId]);
-  await client.query("delete from public.profiles where id = $1", [ADMIN]);
-  await client.query("delete from auth.users where id = $1", [ADMIN]);
+  await client.query("delete from public.profiles where id = any($1::uuid[])", [[ADMIN, RECEPTION]]);
+  await client.query("delete from auth.users where id = any($1::uuid[])", [[ADMIN, RECEPTION]]);
   await client.end();
 });
 
@@ -215,5 +218,66 @@ describe("portal del huésped + seña (0075)", () => {
     );
     const expired = await portal(expiredRows[0].token);
     expect(expired.ok).toBe(false);
+  });
+
+  it("contenido del portal (0129): settings.manage guarda, sin permiso no, y audita sin el texto", async () => {
+    const sinPermiso = await expectSqlError(() =>
+      asUserCommitting(RECEPTION, (c) =>
+        c.query(
+          "select public.set_hotel_guest_portal_content($1::uuid, 'Información QA', null, null, null, null, null)",
+          [hotelId],
+        ),
+      ),
+    );
+    expect(sinPermiso).toBe("42501");
+
+    const guardar = (es: string | null, en: string | null, ci: string | null) =>
+      asUserCommitting(ADMIN, (c) =>
+        c.query(
+          "select public.set_hotel_guest_portal_content($1::uuid, $2, $3, $4, $5, $6, $7)",
+          [hotelId, es, en, "Sin fumar adentro", null, ci, "11:00"],
+        ),
+      );
+    await guardar("Desayuno de 8 a 10", "Breakfast from 8 to 10", "15:00");
+
+    const { rows } = await client.query<{
+      info_es: string | null;
+      info_en: string | null;
+      rules_en: string | null;
+      ci: string | null;
+      co: string | null;
+    }>(
+      `select settings->>'guest_info_es' as info_es, settings->>'guest_info_en' as info_en,
+              settings->>'guest_rules_en' as rules_en, settings->>'guest_checkin_time' as ci,
+              settings->>'guest_checkout_time' as co
+         from public.hotels where id = $1`,
+      [hotelId],
+    );
+    expect(rows[0]).toMatchObject({
+      info_es: "Desayuno de 8 a 10",
+      info_en: "Breakfast from 8 to 10",
+      rules_en: null,
+      ci: "15:00",
+      co: "11:00",
+    });
+
+    const horarioInvalido = await expectSqlError(() => guardar("Desayuno de 8 a 10", null, "25:00"));
+    expect(horarioInvalido).toBe("23514");
+
+    const { rows: audit } = await client.query<{ detail: Record<string, unknown> }>(
+      `select detail from public.audit_log
+        where hotel_id = $1 and entity = 'settings' order by id desc limit 1`,
+      [hotelId],
+    );
+    expect(audit[0].detail.guest_info_es_set).toBe(true);
+    expect(JSON.stringify(audit[0].detail)).not.toContain("Desayuno");
+
+    // Vaciar un campo lo quita de settings (no queda el texto viejo).
+    await guardar("", "Breakfast from 8 to 10", "15:00");
+    const { rows: despues } = await client.query<{ info_es: string | null }>(
+      "select settings->>'guest_info_es' as info_es from public.hotels where id = $1",
+      [hotelId],
+    );
+    expect(despues[0].info_es).toBeNull();
   });
 });

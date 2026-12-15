@@ -147,3 +147,10 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Regla actual:** `/` redirige siempre a `/login`, haya sesión o no. La página `/login` no detecta una sesión ya abierta: muestra el formulario. Al enviarlo, `signIn` lleva al panel según el tipo de cuenta, sin bucle (`/` → `/login` se queda en `/login`).
 - **Impacto si cambia:** si se quiere que una persona con sesión entre directo al panel desde `/`, hay que decidir dónde se detecta la sesión (raíz o `/login`) como cambio nuevo; hoy no ocurre.
+
+## A-78 — Contenido de «Mi estadía»: texto simple, inglés con fallback y migración sin aplicar
+
+- **Supuesto:** la información para huéspedes y las reglas cortas son texto simple con saltos de línea (sin formato ni lista de ítems con título): es lo más simple del punto 3.3 del Paquete 24. Límites: 4000 caracteres la información, 2000 las reglas, horarios `HH:MM` de 24 h.
+- **Supuesto:** el inglés es opcional con fallback en ambos sentidos (si falta en el idioma del huésped, se muestra el otro texto). Si una sección no tiene contenido en ningún idioma, no se muestra; los horarios aparecen junto a las fechas solo si están cargados.
+- **Estado de la migración:** la 0129 está preparada y probada en la base efímera local, pero **no aplicada en ningún entorno remoto** por pedido del responsable. Hasta aplicarla (con aviso/autorización), «Guardar información para huéspedes» falla en staging/producción; el portal ya puede mostrar el contenido si las claves están en `hotels.settings`.
+- **Impacto si cambia:** si el hotel necesita formato (títulos, listas) o un texto por idioma obligatorio, hay que ampliar el campo y la pantalla; alcanza con tocar la sección de Configuración y el render del portal, sin tocar la reserva ni el token.

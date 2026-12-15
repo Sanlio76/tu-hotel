@@ -19,6 +19,7 @@ import {
   saveHotelContact,
   saveHotelDepositConfig,
   saveHotelGuestPortalConfig,
+  saveHotelGuestPortalContent,
   saveHotelLegalData,
   saveHotelPayAtHotel,
   saveChargeVoidThreshold,
@@ -56,6 +57,12 @@ type HotelSettings = {
   wifi_password?: string | null;
   arrival_instructions?: string | null;
   review_url?: string | null;
+  guest_info_es?: string | null;
+  guest_info_en?: string | null;
+  guest_rules_es?: string | null;
+  guest_rules_en?: string | null;
+  guest_checkin_time?: string | null;
+  guest_checkout_time?: string | null;
   deposit_percent?: number | null;
   deposit_min_cents?: number | null;
   pay_at_hotel_allowed?: boolean | null;
@@ -1182,6 +1189,103 @@ export default async function SettingsPage({
               className={buttonClass("primary", "md")}
             >
               Guardar portal y reseñas
+            </button>
+          )}
+        </form>
+      </section>
+      <section className={sectionClass("checkin")}>
+        <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Información para huéspedes</h2>
+        <p className="mt-1 text-sm text-stone-600">
+          Se muestra en «Mi estadía», en la reserva de cada huésped. El inglés es
+          opcional: si falta, se muestra el español. Si una sección queda vacía,
+          no aparece en el portal.
+        </p>
+        <form action={saveHotelGuestPortalContent} className="mt-4 space-y-4">
+          <input type="hidden" name="hotelId" value={hotelId} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Horario de ingreso" htmlFor="guestCheckinTime">
+              <input
+                id="guestCheckinTime"
+                name="guestCheckinTime"
+                type="time"
+                defaultValue={settings.guest_checkin_time ?? ""}
+                disabled={!canManage}
+                className={inputClass}
+              />
+            </Field>
+            <Field label="Horario de salida" htmlFor="guestCheckoutTime">
+              <input
+                id="guestCheckoutTime"
+                name="guestCheckoutTime"
+                type="time"
+                defaultValue={settings.guest_checkout_time ?? ""}
+                disabled={!canManage}
+                className={inputClass}
+              />
+            </Field>
+          </div>
+          <Field
+            label="Información para huéspedes (español)"
+            htmlFor="guestInfoEs"
+            help="Desayuno, teléfonos útiles, recomendaciones… Texto simple, con saltos de línea."
+          >
+            <textarea
+              id="guestInfoEs"
+              name="guestInfoEs"
+              rows={4}
+              defaultValue={settings.guest_info_es ?? ""}
+              maxLength={4000}
+              disabled={!canManage}
+              placeholder="Desayuno de 8 a 10 en el quincho…"
+              className={inputClass}
+            />
+          </Field>
+          <Field label="Información para huéspedes (inglés, opcional)" htmlFor="guestInfoEn">
+            <textarea
+              id="guestInfoEn"
+              name="guestInfoEn"
+              rows={4}
+              defaultValue={settings.guest_info_en ?? ""}
+              maxLength={4000}
+              disabled={!canManage}
+              placeholder="Breakfast from 8 to 10am by the quincho…"
+              className={inputClass}
+            />
+          </Field>
+          <Field
+            label="Reglas del hotel, texto corto (español)"
+            htmlFor="guestRulesEs"
+            help="Un resumen breve visible en pantalla. Hasta 2000 caracteres."
+          >
+            <textarea
+              id="guestRulesEs"
+              name="guestRulesEs"
+              rows={3}
+              defaultValue={settings.guest_rules_es ?? ""}
+              maxLength={2000}
+              disabled={!canManage}
+              placeholder="Sin fumar en las habitaciones. La pileta cierra a las 20h…"
+              className={inputClass}
+            />
+          </Field>
+          <Field label="Reglas del hotel, texto corto (inglés, opcional)" htmlFor="guestRulesEn">
+            <textarea
+              id="guestRulesEn"
+              name="guestRulesEn"
+              rows={3}
+              defaultValue={settings.guest_rules_en ?? ""}
+              maxLength={2000}
+              disabled={!canManage}
+              placeholder="No smoking in the rooms. The pool closes at 8pm…"
+              className={inputClass}
+            />
+          </Field>
+          {canManage && (
+            <button
+              type="submit"
+              className={buttonClass("primary", "md")}
+            >
+              Guardar información para huéspedes
             </button>
           )}
         </form>

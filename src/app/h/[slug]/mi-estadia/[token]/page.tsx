@@ -87,6 +87,38 @@ export default async function GuestPortalPage({
     notFound();
   }
 
+  // Contenido del hotel para el portal (Paquete 24, Paso 1): información para
+  // huéspedes, reglas cortas y horarios, guardados en hotels.settings. Es
+  // información del hotel (sin datos personales): se lee tras validar el token.
+  // El inglés es opcional: si falta en el idioma del huésped, se muestra el otro.
+  const { data: hotelSettingsRow } = await supabase
+    .from("hotels")
+    .select("settings")
+    .eq("slug", slug)
+    .maybeSingle();
+  const guestSettings = (hotelSettingsRow?.settings ?? {}) as Record<string, unknown>;
+  const guestText = (keyEs: string, keyEn: string): string | null => {
+    const es =
+      typeof guestSettings[keyEs] === "string" && guestSettings[keyEs].trim()
+        ? (guestSettings[keyEs] as string)
+        : null;
+    const en =
+      typeof guestSettings[keyEn] === "string" && guestSettings[keyEn].trim()
+        ? (guestSettings[keyEn] as string)
+        : null;
+    return lang === "en" ? en ?? es : es ?? en;
+  };
+  const guestInfo = guestText("guest_info_es", "guest_info_en");
+  const guestRules = guestText("guest_rules_es", "guest_rules_en");
+  const checkinTime =
+    typeof guestSettings.guest_checkin_time === "string" && guestSettings.guest_checkin_time
+      ? guestSettings.guest_checkin_time
+      : null;
+  const checkoutTime =
+    typeof guestSettings.guest_checkout_time === "string" && guestSettings.guest_checkout_time
+      ? guestSettings.guest_checkout_time
+      : null;
+
   const { hotel, booking } = info;
   const charges = info.charges ?? [];
   const nights = nightsBetween(booking.check_in, booking.check_out);
@@ -141,19 +173,43 @@ export default async function GuestPortalPage({
             <dt className="text-xs uppercase tracking-wide text-stone-500">
               {t.ingreso}
             </dt>
-            <dd className="font-medium">{formatDate(booking.check_in, lang)}</dd>
+            <dd className="font-medium">
+              {formatDate(booking.check_in, lang)}
+              {checkinTime ? ` · ${checkinTime}` : ""}
+            </dd>
           </div>
           <div>
             <dt className="text-xs uppercase tracking-wide text-stone-500">
               {t.salida}
             </dt>
-            <dd className="font-medium">{formatDate(booking.check_out, lang)}</dd>
+            <dd className="font-medium">
+              {formatDate(booking.check_out, lang)}
+              {checkoutTime ? ` · ${checkoutTime}` : ""}
+            </dd>
           </div>
         </dl>
         <p className="mt-2 text-xs text-stone-500">
           {nights} {nights === 1 ? t.noche : t.noches}
         </p>
       </section>
+
+      {guestInfo && (
+        <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+          <h2 className="font-semibold text-[var(--site-primary)]">
+            {lang === "en" ? "Guest information" : "Información para huéspedes"}
+          </h2>
+          <p className="mt-2 whitespace-pre-wrap text-sm text-stone-700">{guestInfo}</p>
+        </section>
+      )}
+
+      {guestRules && (
+        <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+          <h2 className="font-semibold text-[var(--site-primary)]">
+            {lang === "en" ? "House rules" : "Reglas del hotel"}
+          </h2>
+          <p className="mt-2 whitespace-pre-wrap text-sm text-stone-700">{guestRules}</p>
+        </section>
+      )}
 
       {(hotel.address || hotel.arrival_instructions) && (
         <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">

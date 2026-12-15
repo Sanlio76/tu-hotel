@@ -7803,3 +7803,26 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - Publicado desde `master` actualizado con `npm run deploy:cloudflare`. Worker `6fb4b6a9`.
 - **Comprobación en producción:** `/` 307 a `/login`, `/login` 200, `/dashboard` 307 a `/login`, `/h/demo-giraldilla` 200 y `/h/demo-giraldilla/reservar` 200.
 - **Suite E2E completa:** no se corrió. Antes del merge: `typecheck`, `lint`, `npm test` (418 + 370), `build`, E2E puntual `raiz-login` y CI del PR #129, todo OK.
+
+## 2026-12-14 — Paquete 24, Paso 1: contenido del hotel para «Mi estadía» (8.228)
+
+**Pedido del responsable:** solo el Paso 1 del Paquete 24 (`docs/paquetes/Paquete-24-mi-estadia-completo.md`): información para huéspedes, horarios de ingreso y salida y texto corto de reglas, con pantalla en Configuración → Check-in y portal y mostrados en el portal actual. Español, inglés opcional. Sin publicar y **sin aplicar la migración en ningún entorno remoto sin avisar antes**. **Rama:** `muse-mi-estadia-contenido`.
+
+**Hecho comprobado:**
+- El portal (`/h/[slug]/mi-estadia/[token]`) ya mostraba reserva, fechas, cómo llegar, wifi en estadía, consumos y saldo; no mostraba horarios ni contenido del hotel.
+- La configuración del portal ya se guarda con `set_hotel_guest_portal_config` (0075): permiso `settings.manage`, miembro del hotel y auditoría sin secretos. El Paso 1 reutiliza exactamente ese patrón.
+- Nota de alcance: el documento del Paquete 24 estaba en la carpeta principal y no en esta rama; se leyó de ahí.
+
+**Cambios:**
+- **Migración `0129_guest_portal_content.sql` (preparada, NO aplicada en remoto):** nueva función `set_hotel_guest_portal_content` que guarda en `hotels.settings` las claves `guest_info_es/en`, `guest_rules_es/en`, `guest_checkin_time` y `guest_checkout_time`. Valida largos (info 4000, reglas 2000) y horarios `HH:MM`; vaciar un campo lo quita de verdad. Misma seguridad que 0075 (miembro + `settings.manage`, `security definer`, auditoría indicando qué campos quedaron cargados, sin guardar el contenido). **Hasta aplicarla con aviso/autorización, el botón de guardado de esta sección nueva no funciona en staging/producción.**
+- **Configuración → Check-in y portal:** sección nueva «Información para huéspedes» (formulario propio, mismo permiso y auditoría): horarios de ingreso/salida, información en español e inglés opcional y reglas cortas en español e inglés opcional. Texto simple con saltos de línea (decisión más simple del punto 3.3 del paquete) y límites de largo en la pantalla y en la base.
+- **Portal «Mi estadía»:** el resumen muestra la hora junto a cada fecha si está cargada; aparecen las secciones «Información para huéspedes» y «Reglas del hotel» solo si tienen contenido. El inglés se muestra si el huésped eligió inglés y hay texto en inglés; si falta, se cae al español (y viceversa). Sin contenido cargado no se muestra ningún título vacío.
+- **Lectura en el portal:** tras validar el token con el RPC actual (`guest_portal_info`, sin cambios), la página lee estas claves públicas del hotel desde `hotels.settings` (sin datos personales; el wifi sigue saliendo solo por el RPC y solo durante la estadía). Así la visualización no depende de aplicar la migración, y el guardado queda auditado por la función nueva.
+
+**Verificación:**
+- `npm run typecheck` y `npm run lint` sin errores.
+- `npm test`: 418 unitarias + 371 de base, todas OK. La prueba de DB nueva (en `guest_portal_deposit.test.ts`, con la 0129 aplicada solo en la base efímera local) comprueba: sin `settings.manage` no guarda (42501), con permiso guarda las claves y horarios, un horario inválido se rechaza (23514), la auditoría queda sin el texto cargado y vaciar un campo lo quita.
+- `npm run build` OK. E2E del área: `guest-portal-content` (portal en español con horarios, inglés con fallback de reglas, sin contenido no hay secciones, y la pantalla de Configuración muestra los valores) y `settings` (regresión de la pestaña Check-in y portal), 2 OK. El guardado por UI contra el entorno compartido requiere la 0129 aplicada; por eso la E2E siembra el contenido por base y la pantalla solo se verifica en lectura.
+- Capturas del portal en `D:\Desktop\IMAGENES\qa_mi-estadia-390.png` (390 px) y `qa_mi-estadia-1440.png` (1440 px).
+
+**Pendiente:** queda en rama/PR, sin publicar. **La migración 0129 no está aplicada en ningún entorno remoto**: aplicarla (con aviso/autorización del responsable) es requisito previo para publicar y para que el guardado de esta sección funcione en staging/producción.

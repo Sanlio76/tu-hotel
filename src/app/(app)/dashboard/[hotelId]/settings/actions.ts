@@ -270,6 +270,26 @@ export async function saveHotelGuestPortalConfig(formData: FormData) {
   ok(hotelId, "checkin", "Portal del huésped guardado");
 }
 
+/** Guarda información para huéspedes, reglas cortas y horarios de «Mi estadía» (Paquete 24, Paso 1). */
+export async function saveHotelGuestPortalContent(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "settings", "manage");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_hotel_guest_portal_content", {
+    p_hotel_id: hotelId,
+    p_guest_info_es: String(formData.get("guestInfoEs") ?? "").trim() || null,
+    p_guest_info_en: String(formData.get("guestInfoEn") ?? "").trim() || null,
+    p_guest_rules_es: String(formData.get("guestRulesEs") ?? "").trim() || null,
+    p_guest_rules_en: String(formData.get("guestRulesEn") ?? "").trim() || null,
+    p_checkin_time: String(formData.get("guestCheckinTime") ?? "").trim() || null,
+    p_checkout_time: String(formData.get("guestCheckoutTime") ?? "").trim() || null,
+  });
+
+  if (error) fail(hotelId, "checkin", error.message);
+  ok(hotelId, "checkin", "Información para huéspedes guardada");
+}
+
 /** Guarda la seña online: porcentaje (o total) y mínimo en pesos. */
 export async function saveHotelDepositConfig(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");
