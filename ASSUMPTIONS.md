@@ -171,3 +171,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** la sección «Actividades» del portal muestra como máximo los 5 próximos eventos ya ordenados por la agenda pública (destacado pago → destacado del hotel → próxima fecha), en lista compacta con fecha y lugar, y enlaza cada uno a su página pública. Sin módulo Agenda activo, sin ciudad o sin próximos eventos no se muestra nada (ni título vacío).
 - **Impacto si cambia:** si se quieren más eventos o tarjetas con foto, alcanza con ajustar el corte y reusar `EventPreviewCard` como en la agenda pública; el criterio de visibilidad (módulo + próximos) no cambia.
+
+## A-82 — La ruta vieja de check-in redirige al portal; el QR no cambia
+
+- **Supuesto:** `/h/{slug}/checkin/{token}` redirige (conservando `ok`/`error`/`pago`) a la sección «Check-in» de `/h/{slug}/mi-estadia/{token}`. Los QR ya entregados no se tocan: codifican la ruta de recepción (`receptionBookingPath`), y los enlaces viejos (incluidos los retornos de pago) siguen llegando por la redirección. El QR nuevo dentro del portal codifica lo mismo de siempre.
+- **Impacto si cambia:** si algún día se quiere que el QR codifique la URL del portal, hay que verificar antes que el escáner de recepción lea el token desde esa ruta; hoy no hace falta tocarlo.

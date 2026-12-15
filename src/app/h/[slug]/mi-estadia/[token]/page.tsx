@@ -9,6 +9,7 @@ import { isModuleEnabled } from "@/lib/hotel-modules";
 import { parseLang, T } from "@/lib/translations";
 import { createAnonClient } from "@/lib/supabase/anon";
 
+import { CheckinSection } from "./checkin-section";
 import { StayPin } from "./stay-pin";
 
 const UUID_RE =
@@ -73,10 +74,13 @@ function nightsBetween(checkin: string, checkout: string): number {
 /** Portal del huésped: misma ruta con token que el check-in web, bilingüe. */
 export default async function GuestPortalPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string; token: string }>;
+  searchParams: Promise<{ ok?: string; error?: string; pago?: string }>;
 }) {
   const { slug, token } = await params;
+  const { ok, error, pago } = await searchParams;
   if (!UUID_RE.test(token)) notFound();
 
   const cookieStore = await cookies();
@@ -239,6 +243,8 @@ export default async function GuestPortalPage({
           {nights} {nights === 1 ? t.noche : t.noches}
         </p>
       </section>
+
+      <CheckinSection slug={slug} token={token} lang={lang} ok={ok} error={error} pago={pago} />
 
       {guestInfo && (
         <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">

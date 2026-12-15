@@ -7893,3 +7893,24 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - Capturas: `D:\Desktop\IMAGENES\qa_mi-estadia-agenda-390.png` (390 px) y `qa_mi-estadia-agenda-1440.png` (1440 px).
 
 **Pendiente:** queda en rama/PR apilado sobre el Paso 2, sin publicar. Las migraciones 0129/0130/0131 siguen sin aplicar en remoto (requisito previo para publicar la pila).
+
+## 2026-12-14 — Paquete 24, Paso 4: check-in unificado con «Mi estadía» (8.232)
+
+**Pedido del responsable:** solo el Paso 4: el check-in dentro del portal, bilingüe y con los colores del hotel, y la ruta vieja `/checkin/{token}` funcionando y llevando al portal sin perder enlace ni QR. Rama nueva apilada sobre el Paso 3 (PR #136, todavía abierto), PR apilado, sin publicar. **Rama:** `muse-mi-estadia-checkin`.
+
+**Hecho comprobado:**
+- La página vieja era un solo server component en español con verde de plataforma (`bg-brand-800`), que ya consumía `web_checkin_info` (datos, documento requerido/etiqueta, estado del pase de D-186) y guardaba con `submitWebCheckin`. El QR codifica la ruta de recepción (`receptionBookingPath`), no la del check-in público.
+- Los enlaces de pago de Mercado Pago vuelven a `/checkin/{token}?pago=…`: esos enlaces ya enviados tienen que seguir funcionando.
+
+**Cambios (sin migración ni cambios de datos):**
+- **Sección «Check-in» dentro del portal** (nuevo `checkin-section.tsx`, mismo contenido que la página vieja): datos de las personas (nombre, documento opcional según la configuración del hotel), aviso de privacidad si el hotel tiene datos legales cargados, avisos de pago/guardado, espera del pase (sin confirmar / sin seña / cancelada) y pase QR con «Guardar como PDF». Todo bilingüe (español idéntico al anterior, inglés nuevo) y con los colores del hotel (`--site-primary`); los textos y `data-testid` (`pass-qr`, `pass-waiting`) se conservan, por eso la E2E vieja sigue verde.
+- **Ruta vieja:** `/h/{slug}/checkin/{token}` ahora solo redirige a `/h/{slug}/mi-estadia/{token}#checkin`, conservando `ok`/`error`/`pago` en la query. Los QR ya impresos/guardados apuntan a recepción (no cambiaron) y los enlaces viejos (incluidos los retornos de pago) aterrizan en la sección correcta del portal.
+- El guardado sigue siendo `submitWebCheckin` (mismo token, mismos RPC `web_checkin_info`/`submit_web_checkin` y mismas reglas de documento/pago de siempre); al volver, el action redirige a la ruta vieja, que reenvía al portal con el aviso.
+
+**Verificación:**
+- `npm run typecheck` y `npm run lint` sin errores.
+- `npm test`: 425 unitarias + 373 de base, todas OK (sin cambios de base en este paso).
+- `npm run build` OK. E2E (3 OK): `guest-checkin-portal` — la ruta vieja redirige al portal, se cargan los datos y aparece el QR en 390 y 1440 px, al volver a entrar el QR sigue, y en inglés se ve «Your check-in QR» / «Save as PDF» — más `checkin-pass` (flujo completo viejo, ahora vía redirect: sin seña no hay QR, «paga en el hotel» lo habilita, cancelada lo apaga) y `guest-portal-content` (Paso 1).
+- Capturas: `D:\Desktop\IMAGENES\qa_mi-estadia-checkin-390.png` (390 px) y `qa_mi-estadia-checkin-1440.png` (1440 px).
+
+**Pendiente:** queda en rama/PR apilado sobre el Paso 3, sin publicar. Las migraciones 0129/0130/0131 siguen sin aplicar en remoto (requisito previo para publicar la pila).
