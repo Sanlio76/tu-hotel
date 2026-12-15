@@ -186,12 +186,12 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** del enlace pegado solo se guarda `{videoProvider, videoId}` ya validados; el reproductor se arma siempre en `youtube-nocookie.com`/`player.vimeo.com` (los dominios que la CSP ya permitía en `frame-src`, sin ampliarla). La portada es click-to-load: en YouTube se usa su miniatura determinista (`i.ytimg.com`); en Vimeo no hay miniatura sin llamar a su API oEmbed, así que la fachada va con fondo oscuro y botón de reproducir. El texto alternativo (editable) es el `alt` de la portada y el `title` del reproductor.
 - **Impacto si cambia:** si se quiere la miniatura real de Vimeo, hay que resolverla en servidor (oEmbed) al guardar o al mostrar, con su propio criterio de privacidad; el modelo (proveedor+id) no cambia.
-## A-78 — Sin encabezado se pierde el selector de idioma (por ahora)
+## A-85 — Sin encabezado se pierde el selector de idioma (por ahora)
 
 - **Supuesto:** con «Mostrar el encabezado del sitio» apagado, las páginas del hotel quedan sin selector de idioma ES/EN (solo lo mantienen las páginas del sistema). El hotel puede armar su navegación con botones en el lienzo, pero hoy no hay forma de ofrecer el cambio de idioma dentro de esas páginas.
 - **Regla:** `showHeader` ausente o `true` = encabezado visible (los sitios existentes no cambian, incluido el idioma). El pie del sitio y la política de privacidad se mantienen siempre.
 - **Impacto si cambia:** si un hotel apagado necesita atender en dos idiomas, hay que decidir una vía propia (por ejemplo un objeto/botón de idioma en el lienzo o mantener el selector en otro lugar): es un cambio nuevo, no esta opción.
-## A-78 — Puntos de anclaje al seleccionar y trazos guardados solo con `d`
+## A-86 — Puntos de anclaje al seleccionar y trazos guardados solo con `d`
 
 - **Regla:** un trazo (`path`) seleccionado solo con la herramienta de selección muestra sus círculos; las manijas aparecen solo en el punto elegido. Al terminar de dibujarlo con la pluma entra directo al modo nodos con el último punto elegido. El botón «Editar puntos» de la barra de selección entra al modo nodos sin doble clic; se sale con «Listo», Esc o clic fuera.
 - **Trazos solo con `d`:** `pointsFromPathData` recupera los puntos para mostrarlos (M, L, H, V, C, Q, Z absolutos y relativos) sin modificar lo guardado; los `pts` se escriben recién al arrastrar un punto o una manija, con un `d` equivalente. Arcos (A), S/T y subrutas múltiples no se pueden representar como `pts`: esos trazos se siguen mostrando igual, pero sin puntos editables.
