@@ -8279,3 +8279,22 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - Smoke en producción: `/` → 307 a `/login`, `/login` 200, `/h/demo-giraldilla` 200, `/sw.js` 200.
 
 **Estado:** E.175 queda **publicada** con este Worker. Sin cambios de código después del deploy salvo este registro (rama de solo documentación).
+
+## 2026-12-15 — Etapa de pruebas y correcciones: Fase D, tanda 1 (8.251)
+
+**Contexto:** el responsable abrió la etapa de pruebas/correcciones (modo solo lectura primero, cuaderno en `DATOS PARA CLAUD.txt` fuera del repo). Las Fases A y B no hallaron bloqueantes; la Fase D corrige lo observado, con tests. Rama `correcciones-fase-b` desde `master`, **sin mergear, sin publicar y con la migración 0136 preparada pero NO aplicada en remoto** hasta nuevo OK.
+
+**Hecho comprobado (hallazgo nuevo, el más serio de la etapa):** al implementar la guarda de último administrador apareció un bug preexistente: `hotel_set_staff_membership` cambiaba el rol primario **sin sincronizar `membership_roles`**, pero `has_permission` (0066) une los permisos desde esa tabla (el primario solo cuenta si no hay filas). Degradar a alguien desde Equipo por la vía de rol único **no le revocaba el rol anterior en la práctica**.
+
+**Cambios:**
+- Migración **0136** (sin aplicar en remoto): `trusted_ip_from_headers` con default `cf-connecting-ip` (el de Netlify dejaba el límite por IP del acompañante inactivo en Cloudflare); `confirm_web_payment` graba la moneda del hotel; guarda de **último administrador activo** en `hotel_set_staff_membership` (desactivar/degradar) y en `set_membership_roles` (quitar el rol); y sincronización de `membership_roles` al cambiar el rol primario en `hotel_set_staff_membership`.
+- `notifications/actions.ts`: `requireSession()` explícito (antes solo RLS).
+- PDF de reglas: al reemplazar/quitar solo se borra el archivo viejo si su path empieza con `{hotelId}/reglas/`.
+- `/api/upload`: corte temprano 413 si el `Content-Length` declarado supera 20 MB, antes de parsear el multipart.
+- Webhook de pagos de hoteles: la preferencia suma `&hotel={hotel_id}` a la `notification_url` y el webhook filtra por hotel cuando viene (las preferencias viejas siguen confirmando por código solo).
+- `/api/client-error`: limiter fijo por IP (30/min por instancia, `src/lib/simple-rate-limit.ts`) con 429 al superar.
+- `e2e/panels.spec.ts`: espera el diálogo visible antes del clic en Cerrar (hardening del flake de Fase A).
+
+**Verificación:** typecheck/lint OK; unitarias nuevas del limiter (2); DB locales de los archivos tocados (membership_roles con la guarda y la revocación real, guest_portal_deposit con IP/moneda, payments, pos_charges, room_charges_first_stage, isolation) **54 OK**; build OK; E2E afectadas (panels, team, settings, room-charges, guest-one-time-code) **9 passed** contra el compartido sin la 0136 (el código nuevo no depende de la migración).
+
+**Pendiente de decisión:** aplicar la 0136 en el compartido y desplegar (recién ahí merge+publicar); `MFA_ENFORCEMENT_ENABLED` en el Worker (H1); `APP_ENV=staging` en producción (J1, decisión de producto); dependencias con `audit fix --force` (I4, tarea propia); commitear `docs/manuales/` (Q2b).
