@@ -1,0 +1,729 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+
+import {
+  PortalBlockView,
+  type PortalBlockContext,
+} from "@/components/guest-portal/portal-block-view";
+import { buttonClass } from "@/components/ui/button";
+import { Field, inputClass } from "@/components/ui/field";
+import {
+  guestPortalLayoutSchema,
+  isDeletableGuestPortalBlock,
+  moveGuestPortalBlock,
+  newGuestPortalBlock,
+  nextGuestPortalBlockId,
+  normalizeGuestPortalLayout,
+  pickLocalized,
+  removeGuestPortalBlock,
+  setGuestPortalBlockVisible,
+  type GuestPortalBlock,
+  type GuestPortalLayout,
+  type NewGuestPortalBlockType,
+} from "@/lib/guest-portal-layout";
+
+import { saveGuestPortalLayout } from "./actions";
+
+const TYPE_LABEL: Record<GuestPortalBlock["type"], string> = {
+  horarios: "Horarios",
+  pin: "Código de cargo",
+  checkin: "Check-in y QR",
+  reglas: "Reglas",
+  info: "Información",
+  agenda: "Actividades",
+  texto: "Texto y título",
+  wifi: "Wifi",
+  enlace: "Botón con enlace",
+  telefonos: "Teléfonos útiles",
+  foto: "Foto",
+  pdf: "PDF",
+};
+
+const TYPE_ICON: Record<GuestPortalBlock["type"], string> = {
+  horarios: "🕐",
+  pin: "🔑",
+  checkin: "📋",
+  reglas: "📜",
+  info: "ℹ️",
+  agenda: "🗓️",
+  texto: "📝",
+  wifi: "📶",
+  enlace: "🔗",
+  telefonos: "☎️",
+  foto: "🖼️",
+  pdf: "📄",
+};
+
+const ADD_OPTIONS: Array<{ type: NewGuestPortalBlockType; label: string; icon: string }> = [
+  { type: "texto", label: "Texto y título", icon: "📝" },
+  { type: "wifi", label: "Wifi", icon: "📶" },
+  { type: "enlace", label: "Botón con enlace", icon: "🔗" },
+  { type: "telefonos", label: "Teléfonos útiles", icon: "☎️" },
+];
+
+const touchButton =
+  "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-stone-300 bg-white px-2 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-40";
+
+/**
+ * Editor por bloques del portal «Mi estadía» (Paquete 26, M2): lista a la
+ * izquierda, vista previa de celular (340 px) a la derecha con los MISMOS
+ * componentes del portal real. En pantallas angostas se apila.
+ */
+export function GuestPortalEditor({
+  hotelId,
+  canManage,
+  initialLayout,
+  hotelName,
+  bookingCode,
+  guestUrl,
+  previewCtx,
+}: {
+  hotelId: string;
+  canManage: boolean;
+  initialLayout: GuestPortalLayout;
+  hotelName: string;
+  bookingCode: string | null;
+  guestUrl: string | null;
+  previewCtx: PortalBlockContext;
+}) {
+  const initialBlocks = initialLayout.pages[0]?.blocks ?? [];
+  const [blocks, setBlocks] = useState<GuestPortalBlock[]>(initialBlocks);
+  const [selectedId, setSelectedId] = useState<string | null>(initialBlocks[0]?.id ?? null);
+  const [showAdd, setShowAdd] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const selected = blocks.find((b) => b.id === selectedId) ?? null;
+  const dirty = JSON.stringify(blocks) !== JSON.stringify(initialBlocks);
+
+  const layoutToSave = useMemo(
+    () =>
+      normalizeGuestPortalLayout({
+        ...initialLayout,
+        pages: initialLayout.pages.map((page, i) => (i === 0 ? { ...page, blocks } : page)),
+      }),
+    [blocks, initialLayout],
+  );
+  const layoutJson = JSON.stringify(layoutToSave);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  function patchBlock(id: string, patch: Record<string, unknown>) {
+    setBlocks((prev) =>
+      prev.map((b) => (b.id === id ? ({ ...b, ...patch } as GuestPortalBlock) : b)),
+    );
+    setFormError(null);
+  }
+
+  function onAdd(type: NewGuestPortalBlockType) {
+    if (blocks.length >= 30) {
+      setFormError("La página ya tiene el máximo de 30 bloques.");
+      return;
+    }
+    const id = nextGuestPortalBlockId(blocks, type);
+    setBlocks((prev) => [...prev, newGuestPortalBlock(type, id)]);
+    setSelectedId(id);
+    setShowAdd(false);
+    setFormError(null);
+  }
+
+  function onDelete(id: string) {
+    const next = removeGuestPortalBlock(blocks, id);
+    setBlocks(next);
+    setConfirmDeleteId(null);
+    if (selectedId === id) setSelectedId(next[0]?.id ?? null);
+  }
+
+  function onSubmit(e: React.FormEvent) {
+    const parsed = guestPortalLayoutSchema.safeParse(layoutToSave);
+    if (!parsed.success) {
+      e.preventDefault();
+      const issue = parsed.error.issues[0];
+      setFormError(
+        `Revisá el diseño: ${issue?.path.join(" ")} ${issue?.message ?? "hay datos inválidos"}`.trim(),
+      );
+      return;
+    }
+    setSaving(true);
+  }
+
+  const previewBlocks = blocks.filter((b) => b.visible);
+
+  return (
+    <div data-testid="guest-portal-editor" className="mt-4">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0">
+          <ul className="space-y-2">
+            {blocks.map((block, index) => {
+              const title = pickLocalized(block.title_es, block.title_en, "es") ?? TYPE_LABEL[block.type];
+              const isSelected = block.id === selectedId;
+              const confirmingDelete = confirmDeleteId === block.id;
+              return (
+                <li
+                  key={block.id}
+                  data-testid="portal-block-row"
+                  data-block-id={block.id}
+                  data-block-type={block.type}
+                  onClick={() => setSelectedId(block.id)}
+                  className={`rounded-xl border bg-white p-2 transition-colors ${
+                    isSelected ? "border-brand-800 shadow-sm" : "border-stone-200"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      aria-hidden="true"
+                      title="Arrastrar (opcional): usá Subir/Bajar"
+                      className="cursor-grab px-1 text-stone-400 select-none"
+                    >
+                      ⠿
+                    </span>
+                    <span aria-hidden="true" className="text-base">
+                      {TYPE_ICON[block.type]}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedId(block.id);
+                      }}
+                      aria-label={`Editar bloque ${title}`}
+                      className="min-h-11 min-w-0 flex-1 text-left"
+                    >
+                      <span className="block truncate text-sm font-semibold text-stone-900">{title}</span>
+                      <span className="block text-xs text-stone-500">{TYPE_LABEL[block.type]}</span>
+                    </button>
+                    {block.type === "pin" && (
+                      <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">
+                        Fijo
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      disabled={!canManage || index === 0}
+                      aria-label={`Subir bloque ${title}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setBlocks((prev) => moveGuestPortalBlock(prev, block.id, -1));
+                      }}
+                      className={touchButton}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!canManage || index === blocks.length - 1}
+                      aria-label={`Bajar bloque ${title}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setBlocks((prev) => moveGuestPortalBlock(prev, block.id, 1));
+                      }}
+                      className={touchButton}
+                    >
+                      ↓
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!canManage || block.type === "pin"}
+                      aria-pressed={block.visible}
+                      aria-label={`${block.visible ? "Ocultar" : "Mostrar"} bloque ${title}`}
+                      title={block.type === "pin" ? "El código de cargo no se puede ocultar" : undefined}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setBlocks((prev) => setGuestPortalBlockVisible(prev, block.id, !block.visible));
+                      }}
+                      className={`${touchButton} px-3 text-xs ${block.visible ? "" : "bg-stone-100 text-stone-500"}`}
+                    >
+                      {block.visible ? "Visible" : "Oculto"}
+                    </button>
+                    {isDeletableGuestPortalBlock(block) && (
+                      <button
+                        type="button"
+                        disabled={!canManage}
+                        aria-label={`Borrar bloque ${title}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setConfirmDeleteId(block.id);
+                        }}
+                        className="inline-flex min-h-11 items-center rounded-lg border border-red-300 bg-white px-3 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-40"
+                      >
+                        Borrar
+                      </button>
+                    )}
+                  </div>
+                  {confirmingDelete && (
+                    <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2">
+                      <p className="text-sm text-red-900">¿Borrar este bloque?</p>
+                      <button
+                        type="button"
+                        disabled={!canManage}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDelete(block.id);
+                        }}
+                        className="inline-flex min-h-11 items-center rounded-lg bg-red-700 px-3 text-sm font-semibold text-white"
+                      >
+                        Sí, borrar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setConfirmDeleteId(null);
+                        }}
+                        className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 bg-white px-3 text-sm font-medium text-stone-700"
+                      >
+                        No
+                      </button>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+
+          {canManage && (
+            <div className="mt-3">
+              <button
+                type="button"
+                onClick={() => setShowAdd((v) => !v)}
+                aria-expanded={showAdd}
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-dashed border-stone-400 bg-white px-4 text-sm font-semibold text-stone-800 hover:bg-stone-50"
+              >
+                ＋ Agregar bloque
+              </button>
+              {showAdd && (
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  {ADD_OPTIONS.map((option) => (
+                    <button
+                      key={option.type}
+                      type="button"
+                      onClick={() => onAdd(option.type)}
+                      className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-300 bg-white px-4 text-sm font-medium text-stone-800 hover:bg-stone-50"
+                    >
+                      <span aria-hidden="true">{option.icon}</span>
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {selected && (
+            <section
+              data-testid="portal-block-editor"
+              className="mt-5 rounded-xl border border-stone-200 bg-white p-4"
+            >
+              <h3 className="text-sm font-semibold text-stone-900">
+                Editar bloque: {TYPE_LABEL[selected.type]}
+              </h3>
+
+              {(selected.type === "horarios" || selected.type === "info" || selected.type === "reglas") && (
+                <p className="mt-3 rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-700">
+                  El contenido se carga en Configuración → Check-in y portal:{" "}
+                  <a href="#informacion-huespedes" className="font-medium text-brand-800 underline">
+                    ir a cargar el contenido
+                  </a>
+                  .
+                </p>
+              )}
+              {selected.type === "pin" && (
+                <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                  Bloque fijo: siempre visible para el titular y nunca para acompañantes.
+                </p>
+              )}
+              {selected.type === "checkin" && (
+                <p className="mt-3 rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-700">
+                  El huésped completa sus datos personales y ve su QR. Para quien acompaña
+                  se muestra solo el pase QR.
+                </p>
+              )}
+              {selected.type === "agenda" && (
+                <p className="mt-3 rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-700">
+                  Las actividades se cargan desde la agenda pública del hotel.
+                </p>
+              )}
+
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <Field label="Título (español)" htmlFor="portal-block-title-es">
+                  <input
+                    id="portal-block-title-es"
+                    className={`${inputClass} min-h-11`}
+                    value={selected.title_es}
+                    disabled={!canManage}
+                    maxLength={120}
+                    onChange={(e) => patchBlock(selected.id, { title_es: e.target.value })}
+                  />
+                </Field>
+                <Field label="Título (inglés, opcional)" htmlFor="portal-block-title-en">
+                  <input
+                    id="portal-block-title-en"
+                    className={`${inputClass} min-h-11`}
+                    value={selected.title_en ?? ""}
+                    disabled={!canManage}
+                    maxLength={120}
+                    placeholder="Opcional"
+                    onChange={(e) =>
+                      patchBlock(selected.id, {
+                        title_en: e.target.value ? e.target.value : undefined,
+                      })
+                    }
+                  />
+                </Field>
+              </div>
+
+              {selected.type === "texto" && (
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <Field label="Texto (español)" htmlFor="portal-block-body-es">
+                    <textarea
+                      id="portal-block-body-es"
+                      rows={4}
+                      className={inputClass}
+                      value={selected.body_es}
+                      disabled={!canManage}
+                      maxLength={4000}
+                      onChange={(e) => patchBlock(selected.id, { body_es: e.target.value })}
+                    />
+                  </Field>
+                  <Field label="Texto (inglés, opcional)" htmlFor="portal-block-body-en">
+                    <textarea
+                      id="portal-block-body-en"
+                      rows={4}
+                      className={inputClass}
+                      value={selected.body_en ?? ""}
+                      disabled={!canManage}
+                      maxLength={4000}
+                      placeholder="Opcional"
+                      onChange={(e) =>
+                        patchBlock(selected.id, { body_en: e.target.value ? e.target.value : undefined })
+                      }
+                    />
+                  </Field>
+                </div>
+              )}
+
+              {selected.type === "wifi" && (
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <Field label="Red wifi" htmlFor="portal-block-wifi-network">
+                    <input
+                      id="portal-block-wifi-network"
+                      className={`${inputClass} min-h-11`}
+                      value={selected.network}
+                      disabled={!canManage}
+                      maxLength={120}
+                      placeholder="HotelWifi"
+                      onChange={(e) => patchBlock(selected.id, { network: e.target.value })}
+                    />
+                  </Field>
+                  <Field label="Clave wifi" htmlFor="portal-block-wifi-password">
+                    <input
+                      id="portal-block-wifi-password"
+                      className={`${inputClass} min-h-11`}
+                      value={selected.password}
+                      disabled={!canManage}
+                      maxLength={200}
+                      onChange={(e) => patchBlock(selected.id, { password: e.target.value })}
+                    />
+                  </Field>
+                  <p className="text-xs text-stone-500 sm:col-span-2">
+                    La clave se muestra solo durante la estadía.
+                  </p>
+                </div>
+              )}
+
+              {selected.type === "enlace" && (
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <Field label="Texto del botón (español)" htmlFor="portal-block-link-label-es">
+                    <input
+                      id="portal-block-link-label-es"
+                      className={`${inputClass} min-h-11`}
+                      value={selected.label_es}
+                      disabled={!canManage}
+                      maxLength={120}
+                      placeholder="Reservar un masaje"
+                      onChange={(e) => patchBlock(selected.id, { label_es: e.target.value })}
+                    />
+                  </Field>
+                  <Field label="Texto del botón (inglés, opcional)" htmlFor="portal-block-link-label-en">
+                    <input
+                      id="portal-block-link-label-en"
+                      className={`${inputClass} min-h-11`}
+                      value={selected.label_en ?? ""}
+                      disabled={!canManage}
+                      maxLength={120}
+                      placeholder="Opcional"
+                      onChange={(e) =>
+                        patchBlock(selected.id, { label_en: e.target.value ? e.target.value : undefined })
+                      }
+                    />
+                  </Field>
+                  <Field label="Dirección del enlace" htmlFor="portal-block-link-url" help="Debe empezar con https://, tel: o https://wa.me/">
+                    <input
+                      id="portal-block-link-url"
+                      className={`${inputClass} min-h-11`}
+                      value={selected.url}
+                      disabled={!canManage}
+                      maxLength={2048}
+                      placeholder="https://…"
+                      onChange={(e) => patchBlock(selected.id, { url: e.target.value })}
+                    />
+                  </Field>
+                </div>
+              )}
+
+              {selected.type === "telefonos" && (
+                <div className="mt-3 space-y-3">
+                  {selected.items.map((item, i) => (
+                    <div key={i} className="grid gap-3 rounded-lg border border-stone-200 p-3 sm:grid-cols-3">
+                      <Field label={`Nombre ${i + 1} (español)`} htmlFor={`portal-block-phone-label-${i}`}>
+                        <input
+                          id={`portal-block-phone-label-${i}`}
+                          className={`${inputClass} min-h-11`}
+                          value={item.label_es}
+                          disabled={!canManage}
+                          maxLength={120}
+                          placeholder="Recepción"
+                          onChange={(e) =>
+                            patchBlock(selected.id, {
+                              items: selected.items.map((it, j) =>
+                                j === i ? { ...it, label_es: e.target.value } : it,
+                              ),
+                            })
+                          }
+                        />
+                      </Field>
+                      <Field label={`Nombre ${i + 1} (inglés, opcional)`} htmlFor={`portal-block-phone-label-en-${i}`}>
+                        <input
+                          id={`portal-block-phone-label-en-${i}`}
+                          className={`${inputClass} min-h-11`}
+                          value={item.label_en ?? ""}
+                          disabled={!canManage}
+                          maxLength={120}
+                          placeholder="Opcional"
+                          onChange={(e) =>
+                            patchBlock(selected.id, {
+                              items: selected.items.map((it, j) =>
+                                j === i
+                                  ? { ...it, label_en: e.target.value ? e.target.value : undefined }
+                                  : it,
+                              ),
+                            })
+                          }
+                        />
+                      </Field>
+                      <Field label={`Teléfono ${i + 1}`} htmlFor={`portal-block-phone-${i}`}>
+                        <input
+                          id={`portal-block-phone-${i}`}
+                          className={`${inputClass} min-h-11`}
+                          value={item.phone}
+                          disabled={!canManage}
+                          maxLength={30}
+                          placeholder="+54 9 11 5555 0000"
+                          onChange={(e) =>
+                            patchBlock(selected.id, {
+                              items: selected.items.map((it, j) =>
+                                j === i ? { ...it, phone: e.target.value } : it,
+                              ),
+                            })
+                          }
+                        />
+                      </Field>
+                    </div>
+                  ))}
+                  {canManage && (
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={selected.items.length >= 10}
+                        onClick={() =>
+                          patchBlock(selected.id, {
+                            items: [...selected.items, { label_es: "", phone: "" }],
+                          })
+                        }
+                        className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 bg-white px-3 text-sm font-medium text-stone-700 disabled:opacity-40"
+                      >
+                        ＋ Agregar teléfono
+                      </button>
+                      <button
+                        type="button"
+                        disabled={selected.items.length <= 1}
+                        onClick={() =>
+                          patchBlock(selected.id, { items: selected.items.slice(0, -1) })
+                        }
+                        className="inline-flex min-h-11 items-center rounded-lg border border-red-300 bg-white px-3 text-sm font-medium text-red-700 disabled:opacity-40"
+                      >
+                        Quitar último teléfono
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {selected.type === "foto" && (
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <Field label="Dirección de la foto (https://…)" htmlFor="portal-block-foto-url">
+                    <input
+                      id="portal-block-foto-url"
+                      className={`${inputClass} min-h-11`}
+                      value={selected.url}
+                      disabled={!canManage}
+                      maxLength={2048}
+                      onChange={(e) => patchBlock(selected.id, { url: e.target.value })}
+                    />
+                  </Field>
+                  <Field label="Texto alternativo (opcional)" htmlFor="portal-block-foto-alt">
+                    <input
+                      id="portal-block-foto-alt"
+                      className={`${inputClass} min-h-11`}
+                      value={selected.alt_es ?? ""}
+                      disabled={!canManage}
+                      maxLength={300}
+                      onChange={(e) =>
+                        patchBlock(selected.id, { alt_es: e.target.value ? e.target.value : undefined })
+                      }
+                    />
+                  </Field>
+                </div>
+              )}
+
+              {selected.type === "pdf" && (
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <Field label="Texto del botón (español)" htmlFor="portal-block-pdf-label-es">
+                    <input
+                      id="portal-block-pdf-label-es"
+                      className={`${inputClass} min-h-11`}
+                      value={selected.label_es}
+                      disabled={!canManage}
+                      maxLength={120}
+                      onChange={(e) => patchBlock(selected.id, { label_es: e.target.value })}
+                    />
+                  </Field>
+                  <Field label="Dirección del PDF (https://…)" htmlFor="portal-block-pdf-url">
+                    <input
+                      id="portal-block-pdf-url"
+                      className={`${inputClass} min-h-11`}
+                      value={selected.url}
+                      disabled={!canManage}
+                      maxLength={2048}
+                      onChange={(e) => patchBlock(selected.id, { url: e.target.value })}
+                    />
+                  </Field>
+                </div>
+              )}
+
+              {selected.type !== "pin" && selected.type !== "checkin" && (
+                <label className="mt-4 flex min-h-11 items-center gap-2 text-sm text-stone-700">
+                  <input
+                    type="checkbox"
+                    checked={selected.for_companions}
+                    disabled={!canManage}
+                    onChange={(e) =>
+                      patchBlock(selected.id, { for_companions: e.target.checked })
+                    }
+                    className="h-5 w-5 accent-stone-900"
+                  />
+                  Visible para acompañantes
+                </label>
+              )}
+              {selected.type === "checkin" && (
+                <p className="mt-3 text-xs text-stone-500">
+                  El pase QR siempre está visible para acompañantes; el PIN y los datos
+                  personales nunca.
+                </p>
+              )}
+            </section>
+          )}
+
+          {canManage ? (
+            <form action={saveGuestPortalLayout} onSubmit={onSubmit} className="mt-5">
+              <input type="hidden" name="hotelId" value={hotelId} />
+              <input type="hidden" name="layout" value={layoutJson} />
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className={buttonClass("primary", "lg")}
+                >
+                  {saving ? "Guardando…" : "Guardar diseño del portal"}
+                </button>
+                {dirty && (
+                  <span
+                    data-testid="portal-editor-dirty"
+                    className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900"
+                  >
+                    Cambios sin guardar
+                  </span>
+                )}
+                {guestUrl && (
+                  <a
+                    href={guestUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={buttonClass("secondary", "lg")}
+                  >
+                    Ver como huésped
+                  </a>
+                )}
+              </div>
+              {formError && (
+                <p
+                  role="alert"
+                  className="mt-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800"
+                >
+                  {formError}
+                </p>
+              )}
+            </form>
+          ) : (
+            <p className="mt-5 rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-700">
+              Tenés permiso de lectura: quien administra la configuración puede guardar
+              los cambios.
+            </p>
+          )}
+        </div>
+
+        <aside className="self-start lg:sticky lg:top-4">
+          <h3 className="text-sm font-semibold text-stone-900">Vista previa</h3>
+          <p className="mt-1 text-xs text-stone-500">
+            Así lo ve el huésped en su celular, con el contenido actual del hotel.
+          </p>
+          <div
+            data-testid="portal-editor-phone"
+            className="mx-auto mt-3 w-[340px] max-w-full rounded-[2rem] border border-stone-300 bg-stone-900 p-2.5 shadow-sm"
+          >
+            <div
+              data-testid="portal-editor-preview"
+              aria-hidden="true"
+              className="max-h-[640px] space-y-4 overflow-y-auto rounded-[1.6rem] bg-[#faf7f2] px-4 py-5"
+            >
+              <div>
+                <p className="text-sm text-stone-500">{hotelName}</p>
+                <p className="text-xl font-semibold tracking-tight text-[var(--site-primary)]">
+                  Mi estadía
+                </p>
+                {bookingCode && (
+                  <p className="mt-1 font-mono text-xs text-stone-500">Reserva {bookingCode}</p>
+                )}
+              </div>
+              {previewBlocks.map((block) => (
+                <PortalBlockView key={block.id} block={block} ctx={previewCtx} />
+              ))}
+              {previewBlocks.length === 0 && (
+                <p className="text-sm text-stone-500">Sin bloques visibles.</p>
+              )}
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

@@ -9,7 +9,11 @@ import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { Field, inputClass } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
+import { fetchCityAgenda, type AgendaEventPublic } from "@/lib/agenda/public";
+import type { PortalBlockContext } from "@/components/guest-portal/portal-block-view";
+import { resolveGuestPortalLayout } from "@/lib/guest-portal-layout";
 import { parseGuestRulesPdf, type GuestRulesPdf } from "@/lib/guest-rules-pdf";
+import { isModuleEnabled } from "@/lib/hotel-modules";
 import {
   removeDomain,
   removePaymentAccount,
@@ -33,6 +37,7 @@ import {
   startMpConnect,
 } from "./actions";
 import { RulesPdfField } from "./rules-pdf-field";
+import { GuestPortalEditor } from "./guest-portal-editor";
 
 
 const DAY_NAMES = [
@@ -66,6 +71,7 @@ type HotelSettings = {
   guest_rules_en?: string | null;
   guest_checkin_time?: string | null;
   guest_companions_max?: number | null;
+  guest_portal_layout?: unknown;
   guest_checkout_time?: string | null;
   guest_rules_pdf_es?: GuestRulesPdf | null;
   guest_rules_pdf_en?: GuestRulesPdf | null;
@@ -162,7 +168,7 @@ export default async function SettingsPage({
 
   const { data: hotelRow } = await supabase
     .from("hotels")
-    .select("settings, contact")
+    .select("settings, contact, slug, name, timezone, city, enabled_modules")
     .eq("id", hotelId)
     .single();
 
@@ -230,6 +236,75 @@ export default async function SettingsPage({
   const legalComplete = Boolean(
     legalName.trim() && legalCuit.trim() && legalAddress.trim() && legalEmail.trim(),
   );
+
+  // Editor por bloques del portal (Paquete 26, M2): layout guardado o por
+  // defecto, la reserva visible más reciente para «Ver como huésped» y el
+  // contexto de la vista previa con el contenido actual (mismos datos y
+  // mismos componentes que el portal real). Solo en la pestaña Check-in.
+  const portalSlug = hotelRow?.slug ?? "";
+  const portalTimezone = hotelRow?.timezone ?? "America/Argentina/Buenos_Aires";
+  const portalLayout = resolveGuestPortalLayout(settings.guest_portal_layout ?? null);
+  const portalToday = new Date().toLocaleDateString("en-CA", { timeZone: portalTimezone });
+  const portalPlusDays = (days: number) => {
+    const d = new Date(`${portalToday}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  };
+  let portalDemoBooking: { code: string; check_in: string; check_out: string; checkin_token: string } | null =
+    null;
+  let portalAgendaEvents: AgendaEventPublic[] = [];
+  if (activeTab === "checkin") {
+    const { data: demoBooking } = await supabase
+      .from("bookings")
+      .select("code, check_in, check_out, checkin_token")
+      .eq("hotel_id", hotelId)
+      .gte("check_out", portalPlusDays(-7))
+      .order("check_out", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    portalDemoBooking = demoBooking;
+
+    const agendaCity = hotelRow?.city ?? null;
+    const agendaEnabled =
+      !!agendaCity &&
+      isModuleEnabled(
+        {
+          enabledModules: (hotelRow?.enabled_modules ?? []) as string[],
+          modulesConfigured:
+            (settings as { modules_configured?: boolean }).modules_configured === true,
+        },
+        "agenda",
+      );
+    if (agendaEnabled && agendaCity) {
+      portalAgendaEvents = await fetchCityAgenda(supabase, {
+        city: agendaCity,
+        hotelId,
+        timezone: portalTimezone,
+      });
+    }
+  }
+  const portalPickGuest = (es?: string | null, en?: string | null) =>
+    es?.trim() ? es : en?.trim() ? en : null;
+  const portalPreviewCheckIn = portalDemoBooking?.check_in ?? portalToday;
+  const portalPreviewCheckOut = portalDemoBooking?.check_out ?? portalPlusDays(2);
+  const portalPreviewCtx: PortalBlockContext = {
+    lang: "es",
+    slug: portalSlug,
+    timezone: portalTimezone,
+    checkIn: portalPreviewCheckIn,
+    checkOut: portalPreviewCheckOut,
+    checkinTime: settings.guest_checkin_time ?? null,
+    checkoutTime: settings.guest_checkout_time ?? null,
+    guestInfo: portalPickGuest(settings.guest_info_es, settings.guest_info_en),
+    guestRules: portalPickGuest(settings.guest_rules_es, settings.guest_rules_en),
+    rulesPdf: parseGuestRulesPdf(settings.guest_rules_pdf_es),
+    inStay: portalToday >= portalPreviewCheckIn && portalToday <= portalPreviewCheckOut,
+    agendaEvents: portalAgendaEvents,
+  };
+  const portalGuestUrl =
+    portalSlug && portalDemoBooking?.checkin_token
+      ? `/h/${portalSlug}/mi-estadia/${portalDemoBooking.checkin_token}`
+      : null;
 
   const { data: categoriesData } = await supabase
     .from("room_categories")
@@ -1199,7 +1274,7 @@ export default async function SettingsPage({
           )}
         </form>
       </section>
-      <section className={sectionClass("checkin")}>
+      <section id="informacion-huespedes" className={sectionClass("checkin")}>
         <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Información para huéspedes</h2>
         <p className="mt-1 text-sm text-stone-600">
           Se muestra en «Mi estadía», en la reserva de cada huésped. El inglés es
@@ -1322,6 +1397,23 @@ export default async function SettingsPage({
             </button>
           )}
         </form>
+      </section>
+      <section className={sectionClass("checkin")}>
+        <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Portal del huésped</h2>
+        <p className="mt-1 text-sm text-stone-600">
+          El diseño de «Mi estadía»: ordená y ocultá los bloques, agregá los tuyos y
+          mirá el resultado en la vista previa. El código de cargo (PIN) no se oculta
+          ni se borra, y nunca lo ven las personas acompañantes.
+        </p>
+        <GuestPortalEditor
+          hotelId={hotelId}
+          canManage={canManage}
+          initialLayout={portalLayout}
+          hotelName={hotelRow?.name ?? ""}
+          bookingCode={portalDemoBooking?.code ?? null}
+          guestUrl={portalGuestUrl}
+          previewCtx={portalPreviewCtx}
+        />
       </section>
       <section className={sectionClass("checkin")}>
         <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Reglas del hotel (PDF)</h2>

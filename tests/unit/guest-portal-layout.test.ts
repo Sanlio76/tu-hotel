@@ -3,10 +3,17 @@ import { describe, expect, it } from "vitest";
 import {
   defaultGuestPortalLayout,
   guestPortalLayoutSchema,
+  isDeletableGuestPortalBlock,
+  moveGuestPortalBlock,
+  newGuestPortalBlock,
+  nextGuestPortalBlockId,
   normalizeGuestPortalLayout,
   pickLocalized,
+  removeGuestPortalBlock,
   resolveGuestPortalLayout,
+  setGuestPortalBlockVisible,
   visibleBlocks,
+  type GuestPortalBlock,
 } from "@/lib/guest-portal-layout";
 
 describe("guestPortalLayoutSchema", () => {
@@ -142,6 +149,27 @@ describe("layout por defecto y normalización", () => {
     expect(out.pages[0].blocks.find((b) => b.type === "checkin")?.for_companions).toBe(true);
   });
 
+  it("resolve tolera el layout reconstruido por la RPC del acompañante (v texto, name_en null)", () => {
+    // Forma exacta que devuelve guest_portal_info_companion (0133): v como
+    // texto y name_en en null cuando la página no tiene nombre en inglés.
+    const crudo = {
+      v: "1",
+      pages: [
+        {
+          id: "mi-estadia",
+          name_es: "Mi estadía",
+          name_en: null,
+          blocks: [
+            { id: "wifi-1", type: "wifi", visible: true, for_companions: true, title_es: "", network: "WifiQA", password: "clave" },
+            { id: "t1", type: "texto", visible: true, for_companions: false, title_es: "Privado", body_es: "Solo titular" },
+          ],
+        },
+      ],
+    };
+    const layout = resolveGuestPortalLayout(crudo);
+    expect(layout.pages[0].blocks.map((b) => b.type)).toEqual(["wifi", "texto"]);
+  });
+
   it("resolve cae al default ante basura y visibleBlocks filtra ocultos", () => {
     expect(resolveGuestPortalLayout(null).pages[0].blocks.map((b) => b.type)).toContain("pin");
     expect(resolveGuestPortalLayout({ v: 99 }).pages[0].id).toBe("mi-estadia");
@@ -161,6 +189,55 @@ describe("layout por defecto y normalización", () => {
     });
     // El pin se fuerza visible aunque el layout lo oculte (punto 4 del paso).
     expect(visibleBlocks(layout.pages[0]).map((b) => b.id)).toEqual(["b1", "b3"]);
+  });
+});
+
+describe("editor de bloques (M2): reordenar, ocultar, borrar y crear", () => {
+  const bloques = defaultGuestPortalLayout().pages[0].blocks;
+
+  it("mover intercambia con el vecino y no se sale de los extremos", () => {
+    const ids = (list: GuestPortalBlock[]) => list.map((b) => b.type);
+    expect(ids(moveGuestPortalBlock(bloques, "checkin", -1))).toEqual([
+      "horarios",
+      "checkin",
+      "pin",
+      "reglas",
+      "info",
+      "agenda",
+    ]);
+    expect(ids(moveGuestPortalBlock(bloques, "horarios", -1))).toEqual(ids(bloques));
+    expect(ids(moveGuestPortalBlock(bloques, "agenda", 1))).toEqual(ids(bloques));
+    expect(moveGuestPortalBlock(bloques, "nope", 1)).toHaveLength(bloques.length);
+    // No muta la lista original.
+    expect(ids(bloques)[1]).toBe("pin");
+  });
+
+  it("ocultar funciona en bloques comunes pero el PIN nunca se oculta", () => {
+    const ocultos = setGuestPortalBlockVisible(bloques, "info", false);
+    expect(ocultos.find((b) => b.type === "info")?.visible).toBe(false);
+    const conPin = setGuestPortalBlockVisible(bloques, "pin", false);
+    expect(conPin.find((b) => b.type === "pin")?.visible).toBe(true);
+  });
+
+  it("solo los bloques nuevos se borran; los fijos quedan", () => {
+    const texto = newGuestPortalBlock("texto", "texto-1");
+    const lista = [...bloques, texto];
+    expect(isDeletableGuestPortalBlock(texto)).toBe(true);
+    expect(isDeletableGuestPortalBlock(bloques[1])).toBe(false);
+    expect(removeGuestPortalBlock(lista, "texto-1")).toHaveLength(bloques.length);
+    expect(removeGuestPortalBlock(lista, "pin")).toHaveLength(lista.length);
+    expect(removeGuestPortalBlock(lista, "horarios")).toHaveLength(lista.length);
+  });
+
+  it("crea bloques nuevos con ids libres y el esquema los acepta", () => {
+    expect(nextGuestPortalBlockId(bloques, "texto")).toBe("texto-1");
+    const uno = newGuestPortalBlock("wifi", nextGuestPortalBlockId(bloques, "wifi"));
+    const lista = [...bloques, uno];
+    expect(nextGuestPortalBlockId(lista, "wifi")).toBe("wifi-2");
+    const layout = { v: 1, pages: [{ id: "mi-estadia", name_es: "Mi estadía", blocks: lista }] };
+    expect(guestPortalLayoutSchema.safeParse(layout).success).toBe(true);
+    const t = newGuestPortalBlock("telefonos", "telefonos-1");
+    expect(t).toMatchObject({ type: "telefonos", visible: true, for_companions: true });
   });
 });
 

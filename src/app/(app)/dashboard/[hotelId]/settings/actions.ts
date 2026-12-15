@@ -20,6 +20,10 @@ import {
   parseGuestRulesPdf,
   type GuestRulesPdf,
 } from "@/lib/guest-rules-pdf";
+import {
+  guestPortalLayoutSchema,
+  normalizeGuestPortalLayout,
+} from "@/lib/guest-portal-layout";
 import { MAX_PDF_BYTES } from "@/lib/pdf-upload";
 import { siteRootDomain } from "@/lib/site-domain";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -315,6 +319,64 @@ export async function saveGuestCompanionsLimit(formData: FormData) {
 
   if (error) fail(hotelId, "checkin", error.message);
   ok(hotelId, "checkin", "Tope de enlaces para acompañantes guardado");
+}
+
+/**
+ * Guarda el diseño por bloques del portal «Mi estadía» (Paquete 26, M2).
+ * El editor manda el layout completo en JSON; acá se valida con el mismo
+ * esquema del portal, se normaliza (PIN fijo) y se exige el bloque PIN.
+ */
+export async function saveGuestPortalLayout(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "settings", "manage");
+
+  let raw: unknown;
+  try {
+    raw = JSON.parse(String(formData.get("layout") ?? ""));
+  } catch {
+    fail(hotelId, "checkin", "El diseño recibido no es válido. Recargá la página e intentá de nuevo.");
+  }
+
+  const parsed = guestPortalLayoutSchema.safeParse(raw);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    fail(
+      hotelId,
+      "checkin",
+      `Revisá el diseño: ${issue?.message ?? "hay datos inválidos"}.`,
+    );
+  }
+
+  const layout = normalizeGuestPortalLayout(parsed.data!);
+
+  for (const page of layout.pages) {
+    const ids = page.blocks.map((b) => b.id);
+    if (new Set(ids).size !== ids.length) {
+      fail(hotelId, "checkin", "Hay bloques con el mismo identificador. Recargá la página e intentá de nuevo.");
+    }
+  }
+
+  // El PIN es obligatorio en la primera página: si faltara, vuelve en su lugar.
+  const first = layout.pages[0];
+  if (first && !first.blocks.some((b) => b.type === "pin")) {
+    first.blocks.splice(1, 0, {
+      id: "pin",
+      type: "pin",
+      visible: true,
+      for_companions: false,
+      title_es: "Código de cargo",
+      title_en: "Room charge code",
+    });
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_hotel_guest_portal_layout", {
+    p_hotel_id: hotelId,
+    p_layout: layout,
+  });
+
+  if (error) fail(hotelId, "checkin", error.message);
+  ok(hotelId, "checkin", "Diseño del portal guardado");
 }
 
 export type GuestRulesPdfResult = { ok: true } | { error: string };

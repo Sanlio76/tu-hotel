@@ -8141,3 +8141,25 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - Capturas: `D:\Desktop\IMAGENES\qa_mi-estadia-acompanantes-390.png` (390 px) y `qa_mi-estadia-acompanantes-1440.png` (1440 px).
 
 **Pendiente:** queda en rama/PR, sin publicar. Las migraciones 0129–0133 están aplicadas en el entorno compartido (0132+0133 con autorización para esta E2E); antes de publicar el código hay que confirmar que 0132/0133 también estén en el entorno productivo que corresponda.
+
+## 2026-12-15 — Paquete 26, paso M2: editor por bloques en Configuración (8.244)
+
+**Pedido del responsable:** solo el paso M2: editor del diseño «Portal · Editor por bloques» en Configuración → Check-in y portal (sección «Portal del huésped», `settings.manage`). Rama nueva **apilada sobre M6** (`muse-portal-acompanantes`, PR #146 abierto) y PR contra esa rama, sin publicar. La migración 0134 se aplicó en el entorno compartido **con autorización del responsable** (preguntado antes). **Rama:** `muse-portal-editor-bloques`.
+
+**Hecho comprobado:**
+- M1 dejó el layout zod + RPC 0132 (`set_hotel_guest_portal_layout`) y el portal renderizando por bloques inline en la página; no existía editor ni vista previa.
+- **Hallazgo al probar M2:** la RPC del acompañante (0133) reconstruía el layout con `v` como texto `"1"` (y `name_en` en `null` sin nombre en inglés); el esquema lo rechazaba y el portal del acompañante caía **siempre** al layout por defecto, perdiendo los bloques guardados del hotel (en M6 no se notó porque la E2E usaba el layout por defecto).
+
+**Cambios:**
+- **Componente compartido** `PortalBlockView` (`src/components/guest-portal/portal-block-view.tsx`): la página real de «Mi estadía» ahora renderiza cada bloque con este componente (PIN y check-in entran por slot ya decidido en el servidor) y la vista previa del editor usa **el mismo** con los datos actuales del hotel. Mismos textos/testid que antes.
+- **Corrección 0134** (aplicada en el compartido con autorización): `guest_portal_info_companion` devuelve `v` numérico y la página pasa por `jsonb_strip_nulls`. Tolerancia equivalente en `resolveGuestPortalLayout` (quita `null`, coerciona `"1"`→`1`) por si quedara algún layout viejo en otros entornos.
+- **Editor** (`guest-portal-editor.tsx`, cliente): lista de la primera página con asa (visual; el arrastre es opcional), icono, título y tipo; «Fijo» y toggle deshabilitado en el PIN; subir/bajar con botones ≥44 px operables por teclado; Visible/Oculto; Borrar solo en bloques nuevos con confirmación en línea. «＋ Agregar bloque»: texto y título, wifi, botón con enlace y teléfonos útiles (foto/PDF quedan para M3, aunque los ya guardados se pueden ver y borrar). Al elegir un bloque se edita debajo: título ES/EN opcional, campos del tipo e interruptor «Visible para acompañantes» (sí por defecto; no aparece en PIN ni en check-in). Los fijos horarios/información/reglas solo cambian el título y muestran «El contenido se carga en Configuración → Check-in y portal» con enlace a esa sección. Aviso «Cambios sin guardar» (+ `beforeunload`), validación cliente y de servidor (zod + PIN obligatorio + ids únicos) antes de `set_hotel_guest_portal_layout`, y «Ver como huésped» con la reserva visible más reciente del hotel si existe. Vista previa en marco de 340 px a la derecha (sticky en escritorio); en móvil se apila (lista arriba, vista previa abajo). Interfaz en español; sin `settings.manage`, editor de solo lectura.
+- La vista previa va con `aria-hidden` (espejo decorativo: no duplica encabezados para lectores de pantalla ni rompe selectores del resto de Configuración).
+
+**Verificación:**
+- `npm run typecheck` y `npm run lint` limpios (se corrigió un warning de la E2E nueva).
+- `npm test`: **459 unitarias + 375 de base**, todas OK. Unitarias nuevas de reordenar/ocultar/borrar/crear y de la tolerancia del layout del acompañante; la prueba de DB local ahora además exige `v` numérico en el layout filtrado (0134). Aislamiento/permisos ya cubiertos en la prueba de la 0132 (sin `settings.manage` → error; el guardado exige `settings.manage` también en la acción).
+- `npm run build` OK. E2E nueva `guest-portal-editor`: agregar texto y wifi, reordenar con Subir, ocultar/mostrar en la vista previa, PIN no ocultable, guardar, ver ambos bloques en «Mi estadía» a **390 y 1440**, acompañante sin el texto privado (con wifi y sin PIN), y ocultar para todos → ya no se ve ni el titular. 1 OK. Regresiones del área OK: `settings`, `guest-portal-content`, `guest-pin`, `guest-companions`, `guest-checkin-portal`.
+- Capturas: `qa_portal-editor-390.png`, `qa_portal-editor-mi-estadia-390.png`, `qa_portal-editor-mi-estadia-1440.png` en `D:\Desktop\IMAGENES`.
+
+**Pendiente:** queda en rama/PR apilado, sin publicar. Migraciones aplicadas en el compartido: …0133 y **0134** (con autorización). Antes de publicar hay que confirmar que 0132–0134 también estén en el entorno productivo que corresponda. El PR #146 (M6) sigue abierto: este PR va contra esa rama.
