@@ -197,3 +197,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Trazos solo con `d`:** `pointsFromPathData` recupera los puntos para mostrarlos (M, L, H, V, C, Q, Z absolutos y relativos) sin modificar lo guardado; los `pts` se escriben recién al arrastrar un punto o una manija, con un `d` equivalente. Arcos (A), S/T y subrutas múltiples no se pueden representar como `pts`: esos trazos se siguen mostrando igual, pero sin puntos editables.
 - **Nota:** hoy «Vector / SVG» del editor sube el archivo como **imagen**, no como trazo; el parser aplica a objetos `path` ya guardados solo con `d`.
 - **Impacto si cambia:** si se quiere editar arcos o subrutas, o importar un SVG como trazo editable (no como imagen), hace falta ampliar el parser o convertir el archivo a puntos: es un cambio nuevo, no un ajuste de esta tarea.
+
+## A-87 — Login bilingüe con la cookie `lang` existente
+
+- **Supuesto:** el selector ES/EN del login reutiliza el mecanismo de idioma ya existente del proyecto: la cookie `lang` (la misma que usa el sitio público), leída en el servidor con `parseLang` (sin cookie = español). Los textos viven en un diccionario es/en dentro de `src/app/login/page.tsx`, no en el diccionario general de traducciones.
+- **Impacto si cambia:** si el login necesitara su propio idioma separado del sitio público, hay que decidir otra cookie; hoy el idioma elegido en el login queda para todo el sitio en ese navegador.
