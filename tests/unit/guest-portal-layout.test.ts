@@ -241,6 +241,65 @@ describe("editor de bloques (M2): reordenar, ocultar, borrar y crear", () => {
   });
 });
 
+describe("bloques foto y pdf (M3)", () => {
+  const conBloque = (block: unknown) => ({ v: 1, pages: [{ id: "p1", name_es: "P", blocks: [block] }] });
+
+  it("acepta pdf subido con nombre y tamaño, y foto con alt en ambos idiomas", () => {
+    expect(
+      guestPortalLayoutSchema.safeParse(
+        conBloque({
+          id: "pdf-1",
+          type: "pdf",
+          visible: true,
+          url: "https://hotel.test/portal/reglas.pdf",
+          label_es: "Reglas (PDF)",
+          name: "reglas.pdf",
+          size: 2048,
+        }),
+      ).success,
+    ).toBe(true);
+    expect(
+      guestPortalLayoutSchema.safeParse(
+        conBloque({
+          id: "foto-1",
+          type: "foto",
+          visible: true,
+          url: "https://hotel.test/portal/fachada.jpg",
+          alt_es: "Fachada",
+          alt_en: "Front",
+        }),
+      ).success,
+    ).toBe(true);
+  });
+
+  it("rechaza un pdf que declara más de 10 MB y campos extra nuevos", () => {
+    expect(
+      guestPortalLayoutSchema.safeParse(
+        conBloque({
+          id: "pdf-1",
+          type: "pdf",
+          visible: true,
+          url: "https://hotel.test/x.pdf",
+          label_es: "X",
+          size: 11 * 1024 * 1024,
+        }),
+      ).success,
+    ).toBe(false);
+    expect(
+      guestPortalLayoutSchema.safeParse(
+        conBloque({
+          id: "pdf-1",
+          type: "pdf",
+          visible: true,
+          url: "https://hotel.test/x.pdf",
+          label_es: "X",
+          path: "secreto",
+        }),
+      ).success,
+    ).toBe(false);
+  });
+});
+
 describe("pickLocalized", () => {
   it("cae al otro idioma cuando falta el pedido", () => {
     expect(pickLocalized("Hola", "Hello", "en")).toBe("Hello");

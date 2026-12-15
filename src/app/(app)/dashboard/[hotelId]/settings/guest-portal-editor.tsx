@@ -8,6 +8,9 @@ import {
 } from "@/components/guest-portal/portal-block-view";
 import { buttonClass } from "@/components/ui/button";
 import { Field, inputClass } from "@/components/ui/field";
+import { formatPdfSize } from "@/lib/guest-rules-pdf";
+import { MAX_UPLOAD_BYTES } from "@/lib/image-upload";
+import { MAX_PDF_BYTES } from "@/lib/pdf-upload";
 import {
   guestPortalLayoutSchema,
   isDeletableGuestPortalBlock,
@@ -60,6 +63,8 @@ const ADD_OPTIONS: Array<{ type: NewGuestPortalBlockType; label: string; icon: s
   { type: "wifi", label: "Wifi", icon: "📶" },
   { type: "enlace", label: "Botón con enlace", icon: "🔗" },
   { type: "telefonos", label: "Teléfonos útiles", icon: "☎️" },
+  { type: "foto", label: "Foto", icon: "🖼️" },
+  { type: "pdf", label: "PDF", icon: "📄" },
 ];
 
 const touchButton =
@@ -94,6 +99,8 @@ export function GuestPortalEditor({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState<"image" | "pdf" | null>(null);
+  const [uploadError, setUploadError] = useState<{ blockId: string; message: string } | null>(null);
 
   const selected = blocks.find((b) => b.id === selectedId) ?? null;
   const dirty = JSON.stringify(blocks) !== JSON.stringify(initialBlocks);
@@ -116,6 +123,57 @@ export function GuestPortalEditor({
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
+
+  /**
+   * Sube el archivo del bloque foto/pdf a `{hotelId}/portal/` vía la ruta
+   * compartida `/api/upload` (Paquete 26, M3) y pega la URL pública en el
+   * bloque. El archivo queda publicado en el portal recién al guardar el
+   * diseño; quitar el bloque después NO borra el archivo (baja lógica).
+   */
+  async function onUploadFile(file: File | undefined, kind: "image" | "pdf") {
+    if (!file || !selected) return;
+    const blockId = selected.id;
+    setUploadError(null);
+    if (kind === "pdf" && file.size > MAX_PDF_BYTES) {
+      setUploadError({ blockId, message: "El PDF supera los 10 MB." });
+      return;
+    }
+    if (kind === "image" && file.size > MAX_UPLOAD_BYTES) {
+      setUploadError({ blockId, message: "La foto supera los 5 MB." });
+      return;
+    }
+    setUploading(kind);
+    try {
+      const fd = new FormData();
+      fd.set("file", file);
+      fd.set("bucket", "website");
+      fd.set("kind", kind);
+      fd.set("hotelId", hotelId);
+      fd.set("subdir", "portal");
+      const res = await fetch("/api/upload", { method: "POST", body: fd });
+      const json = (await res.json().catch(() => ({}))) as {
+        url?: string;
+        path?: string;
+        error?: string;
+      };
+      if (!res.ok || !json.url) {
+        throw new Error(json.error ?? "No se pudo subir el archivo.");
+      }
+      patchBlock(
+        blockId,
+        kind === "pdf"
+          ? { url: json.url, name: file.name, size: file.size }
+          : { url: json.url },
+      );
+    } catch (e) {
+      setUploadError({
+        blockId,
+        message: e instanceof Error ? e.message : "No se pudo subir el archivo.",
+      });
+    } finally {
+      setUploading(null);
+    }
+  }
 
   function patchBlock(id: string, patch: Record<string, unknown>) {
     setBlocks((prev) =>
@@ -569,55 +627,168 @@ export function GuestPortalEditor({
               )}
 
               {selected.type === "foto" && (
-                <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                  <Field label="Dirección de la foto (https://…)" htmlFor="portal-block-foto-url">
-                    <input
-                      id="portal-block-foto-url"
-                      className={`${inputClass} min-h-11`}
-                      value={selected.url}
-                      disabled={!canManage}
-                      maxLength={2048}
-                      onChange={(e) => patchBlock(selected.id, { url: e.target.value })}
+                <div className="mt-3">
+                  {canManage && (
+                    <label
+                      className={`${buttonClass("secondary", "lg")} cursor-pointer ${uploading ? "pointer-events-none opacity-50" : ""}`}
+                    >
+                      {uploading === "image"
+                        ? "Subiendo…"
+                        : selected.url && selected.url !== "https://"
+                          ? "Reemplazar foto"
+                          : "Subir foto"}
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/gif"
+                        className="sr-only"
+                        disabled={uploading !== null}
+                        onChange={(e) => {
+                          void onUploadFile(e.target.files?.[0], "image");
+                          e.target.value = "";
+                        }}
+                      />
+                    </label>
+                  )}
+                  {selected.url.startsWith("https://") && selected.url !== "https://" && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      data-testid="portal-foto-thumb"
+                      src={selected.url}
+                      alt={selected.alt_es ?? ""}
+                      className="mt-3 w-full rounded-xl object-cover"
                     />
-                  </Field>
-                  <Field label="Texto alternativo (opcional)" htmlFor="portal-block-foto-alt">
-                    <input
-                      id="portal-block-foto-alt"
-                      className={`${inputClass} min-h-11`}
-                      value={selected.alt_es ?? ""}
-                      disabled={!canManage}
-                      maxLength={300}
-                      onChange={(e) =>
-                        patchBlock(selected.id, { alt_es: e.target.value ? e.target.value : undefined })
-                      }
-                    />
-                  </Field>
+                  )}
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    <Field label="Dirección de la foto (https://…)" htmlFor="portal-block-foto-url" help="Subila con el botón de arriba o pegá una dirección https://. Se adapta al ancho del celular.">
+                      <input
+                        id="portal-block-foto-url"
+                        className={`${inputClass} min-h-11`}
+                        value={selected.url}
+                        disabled={!canManage}
+                        maxLength={2048}
+                        onChange={(e) => patchBlock(selected.id, { url: e.target.value })}
+                      />
+                    </Field>
+                    <Field label="Texto alternativo (español)" htmlFor="portal-block-foto-alt">
+                      <input
+                        id="portal-block-foto-alt"
+                        className={`${inputClass} min-h-11`}
+                        value={selected.alt_es ?? ""}
+                        disabled={!canManage}
+                        maxLength={300}
+                        placeholder="Fachada del hotel"
+                        onChange={(e) =>
+                          patchBlock(selected.id, { alt_es: e.target.value ? e.target.value : undefined })
+                        }
+                      />
+                    </Field>
+                    <Field label="Texto alternativo (inglés, opcional)" htmlFor="portal-block-foto-alt-en">
+                      <input
+                        id="portal-block-foto-alt-en"
+                        className={`${inputClass} min-h-11`}
+                        value={selected.alt_en ?? ""}
+                        disabled={!canManage}
+                        maxLength={300}
+                        placeholder="Opcional"
+                        onChange={(e) =>
+                          patchBlock(selected.id, { alt_en: e.target.value ? e.target.value : undefined })
+                        }
+                      />
+                    </Field>
+                  </div>
                 </div>
               )}
 
               {selected.type === "pdf" && (
-                <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                  <Field label="Texto del botón (español)" htmlFor="portal-block-pdf-label-es">
-                    <input
-                      id="portal-block-pdf-label-es"
-                      className={`${inputClass} min-h-11`}
-                      value={selected.label_es}
-                      disabled={!canManage}
-                      maxLength={120}
-                      onChange={(e) => patchBlock(selected.id, { label_es: e.target.value })}
-                    />
-                  </Field>
-                  <Field label="Dirección del PDF (https://…)" htmlFor="portal-block-pdf-url">
-                    <input
-                      id="portal-block-pdf-url"
-                      className={`${inputClass} min-h-11`}
-                      value={selected.url}
-                      disabled={!canManage}
-                      maxLength={2048}
-                      onChange={(e) => patchBlock(selected.id, { url: e.target.value })}
-                    />
-                  </Field>
+                <div className="mt-3">
+                  {canManage && (
+                    <label
+                      className={`${buttonClass("secondary", "lg")} cursor-pointer ${uploading ? "pointer-events-none opacity-50" : ""}`}
+                    >
+                      {uploading === "pdf"
+                        ? "Subiendo…"
+                        : selected.url && selected.url !== "https://"
+                          ? "Reemplazar PDF"
+                          : "Subir PDF"}
+                      <input
+                        type="file"
+                        accept="application/pdf,.pdf"
+                        className="sr-only"
+                        disabled={uploading !== null}
+                        onChange={(e) => {
+                          void onUploadFile(e.target.files?.[0], "pdf");
+                          e.target.value = "";
+                        }}
+                      />
+                    </label>
+                  )}
+                  {(selected.name || selected.size != null) && (
+                    <p className="mt-2 text-sm text-stone-600">
+                      Archivo:{" "}
+                      <span className="font-medium text-stone-800">{selected.name ?? "PDF"}</span>
+                      {selected.size != null && <> · {formatPdfSize(selected.size, "es")}</>}
+                      {selected.url.startsWith("https://") && selected.url !== "https://" && (
+                        <>
+                          {" · "}
+                          <a
+                            href={selected.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-medium text-brand-800 underline"
+                          >
+                            Ver PDF
+                          </a>
+                        </>
+                      )}
+                    </p>
+                  )}
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    <Field label="Texto del botón (español)" htmlFor="portal-block-pdf-label-es">
+                      <input
+                        id="portal-block-pdf-label-es"
+                        className={`${inputClass} min-h-11`}
+                        value={selected.label_es}
+                        disabled={!canManage}
+                        maxLength={120}
+                        placeholder="Reglas del hotel (PDF)"
+                        onChange={(e) => patchBlock(selected.id, { label_es: e.target.value })}
+                      />
+                    </Field>
+                    <Field label="Texto del botón (inglés, opcional)" htmlFor="portal-block-pdf-label-en">
+                      <input
+                        id="portal-block-pdf-label-en"
+                        className={`${inputClass} min-h-11`}
+                        value={selected.label_en ?? ""}
+                        disabled={!canManage}
+                        maxLength={120}
+                        placeholder="Opcional"
+                        onChange={(e) =>
+                          patchBlock(selected.id, { label_en: e.target.value ? e.target.value : undefined })
+                        }
+                      />
+                    </Field>
+                    <Field label="Dirección del PDF (https://…)" htmlFor="portal-block-pdf-url" help="Máx. 10 MB. Subilo con el botón de arriba o pegá una dirección https://.">
+                      <input
+                        id="portal-block-pdf-url"
+                        className={`${inputClass} min-h-11`}
+                        value={selected.url}
+                        disabled={!canManage}
+                        maxLength={2048}
+                        onChange={(e) => patchBlock(selected.id, { url: e.target.value })}
+                      />
+                    </Field>
+                  </div>
                 </div>
+              )}
+
+              {uploadError && uploadError.blockId === selected.id && (
+                <p
+                  role="alert"
+                  data-testid="portal-upload-error"
+                  className="mt-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800"
+                >
+                  {uploadError.message}
+                </p>
               )}
 
               {selected.type !== "pin" && selected.type !== "checkin" && (

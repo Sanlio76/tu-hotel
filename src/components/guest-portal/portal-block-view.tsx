@@ -303,7 +303,11 @@ export function PortalBlockView({
         <section className={cardClass}>
           {title && <h2 className={`${headingClass} mb-3`}>{title}</h2>}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={block.url} alt={block.alt_es ?? ""} className="w-full rounded-xl object-cover" />
+          <img
+            src={block.url}
+            alt={pickLocalized(block.alt_es, block.alt_en, lang) ?? ""}
+            className="w-full rounded-xl object-cover"
+          />
         </section>
       );
     }
@@ -319,9 +323,16 @@ export function PortalBlockView({
             download
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-3 inline-block rounded-lg bg-[var(--site-primary)] px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+            className="mt-3 inline-block min-h-11 rounded-lg bg-[var(--site-primary)] px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
           >
             {label}
+            {(block.name || block.size != null) && (
+              <span className="block text-xs font-normal opacity-80">
+                {[block.name, block.size != null ? formatPdfSize(block.size, lang) : null]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            )}
           </a>
         </section>
       );

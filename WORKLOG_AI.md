@@ -8163,3 +8163,26 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - Capturas: `qa_portal-editor-390.png`, `qa_portal-editor-mi-estadia-390.png`, `qa_portal-editor-mi-estadia-1440.png` en `D:\Desktop\IMAGENES`.
 
 **Pendiente:** queda en rama/PR apilado, sin publicar. Migraciones aplicadas en el compartido: …0133 y **0134** (con autorización). Antes de publicar hay que confirmar que 0132–0134 también estén en el entorno productivo que corresponda. El PR #146 (M6) sigue abierto: este PR va contra esa rama.
+
+## 2026-12-15 — Paquete 26, paso M3: bloques Foto y PDF en el editor (8.245)
+
+**Pedido del responsable:** solo el paso M3: sumar Foto y PDF al editor reutilizando `/api/upload` (bucket `website`, carpeta `{hotelId}/portal/`), sin crear otra ruta. Rama nueva **apilada sobre M2** (`muse-portal-editor-bloques`, PR #147 abierto) y PR contra esa rama, sin publicar. Sin migración nueva. **Rama:** `muse-portal-foto-pdf`.
+
+**Hecho comprobado:**
+- `/api/upload` ya validaba imagen (magic bytes, máx. 5 MB) y PDF (firma `%PDF-`, máx. 10 MB) en el bucket `website`, con permiso y carpeta por hotel; los PDF iban a `{hotelId}/reglas/` y las imágenes a la raíz del hotel. El permiso de imagen era `website.edit` y el de PDF `settings.manage`.
+- El esquema M1 ya tenía los tipos `foto` (url + alt_es) y `pdf` (url + label), pero el PDF no guardaba nombre ni tamaño, así que el botón de descarga no podía mostrarlos.
+
+**Cambios:**
+- **`/api/upload`**: acepta `subdir=portal` (único valor nuevo; el resto cae a las carpetas históricas). Con `subdir=portal` exige `settings.manage` para imagen y PDF (es el permiso del editor). Archivos en `{hotelId}/portal/{ts}-{nombre-seguro}`, URL pública como siempre.
+- **Esquema**: `pdf` suma `name` y `size` opcionales (máx. 10 MB, para bloques que solo pegan una dirección quedan ausentes); `foto` suma `alt_en` opcional. Retrocompatible con layouts ya guardados.
+- **Editor**: Foto y PDF entran al menú «＋ Agregar bloque». En el panel: botón Subir/Reemplazar (archivo a `{hotelId}/portal/` vía `/api/upload`; al subir se pega la URL en el bloque y el diseño se publica al Guardar), miniatura de la foto (el portal ya la adapta al ancho con `w-full`), texto alternativo ES/EN, y en PDF nombre visible + tamaño formateado bajo el botón. Se mantiene el campo de dirección https:// para quien pega un enlace externo. Sin `settings.manage` no hay botones de subida.
+- **Portal** (`PortalBlockView`, el mismo componente): la foto usa el alt localizado; el botón PDF muestra nombre · tamaño como subtexto cuando el bloque los tiene (mismo formato que el PDF de reglas).
+- **Baja lógica**: quitar un bloque (Borrar en la lista) no toca el archivo en storage; la E2E lo verifica descargándolo después de borrar el bloque y guardar.
+
+**Verificación:**
+- `npm run typecheck` y `npm run lint` limpios.
+- `npm test`: **461 unitarias + 375 de base**, todas OK (unitarias nuevas: pdf con nombre/tamaño y foto bilingüe aceptan; tamaño >10 MB y campos extra se rechazan).
+- `npm run build` OK. E2E nueva `guest-portal-media`: subida **real** de un PNG 1×1 y un PDF ficticios al bucket compartido (quedan en `{hotelId}/portal/…`), miniatura y nombre/tamaño en el panel, **403** al subir a otro hotel con la sesión del demo, guardado, foto y PDF visibles en «Mi estadía» a **390 y 1440** (titular) y también para el acompañante, y baja lógica (bloque quitado + archivo intacto en storage). 1 OK en 34 s. Regresiones OK: `guest-portal-editor`, `guest-portal-content`, `guest-companions`.
+- Capturas: `qa_portal-media-mi-estadia-390.png` y `qa_portal-media-mi-estadia-1440.png` en `D:\Desktop\IMAGENES`. La E2E limpia sus archivos de storage al terminar.
+
+**Pendiente:** queda en rama/PR apilado, sin publicar (sin migración nueva). Antes de publicar: confirmar 0132–0134 también en el entorno productivo que corresponda; los PR #146 (M6) y #147 (M2) siguen abiertos y este va contra la rama de M2.
