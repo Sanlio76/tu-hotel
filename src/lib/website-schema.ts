@@ -41,7 +41,7 @@ const pathPointSchema = z
 const objectSchema = z
   .object({
     id: z.string().min(1).max(100),
-    type: z.enum(["text", "image", "booking", "shape", "path", "carousel", "button"]),
+    type: z.enum(["text", "image", "booking", "shape", "path", "carousel", "button", "video"]),
     x: coordinate,
     y: coordinate,
     w: positiveNumber,
@@ -98,6 +98,13 @@ const objectSchema = z
     locked: z.boolean().optional(),
     // Giro en grados sobre el centro (−180 a 180); ausente = sin giro.
     rotation: z.number().finite().min(-180).max(180).optional(),
+    // Video (YouTube/Vimeo): solo el identificador ya extraído del enlace.
+    videoId: z
+      .string()
+      .max(32)
+      .regex(/^[A-Za-z0-9_-]*$/)
+      .optional(),
+    videoProvider: z.enum(["youtube", "vimeo"]).optional(),
     // Versión celular (aditivo: el contenido viejo no los trae)
     mobileHidden: z.boolean().optional(),
     mobileOrder: z.number().finite().int().min(-9999).max(9999).optional(),

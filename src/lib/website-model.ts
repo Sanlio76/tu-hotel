@@ -55,7 +55,7 @@ export type PathPoint = {
 
 export type CanvasObject = {
   id: string;
-  type: "text" | "image" | "booking" | "shape" | "path" | "carousel" | "button";
+  type: "text" | "image" | "booking" | "shape" | "path" | "carousel" | "button" | "video";
   x: number;
   y: number;
   w: number;
@@ -108,6 +108,9 @@ export type CanvasObject = {
    * Si falta o es 0, no gira: los objetos existentes no cambian.
    */
   rotation?: number;
+  // video (YouTube/Vimeo): solo el identificador extraído del enlace pegado.
+  videoId?: string;
+  videoProvider?: "youtube" | "vimeo";
 };
 
 /** Giro efectivo de un objeto (0 si falta o está fuera de rango). */

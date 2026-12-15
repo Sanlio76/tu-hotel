@@ -181,3 +181,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** en la pila celular, un objeto conserva su giro solo si, girado, su ancho (w·|cos| + h·|sin|, en unidades del lienzo) cabe en el ancho del lienzo; si no cabe, se muestra **sin girar** en celular (en escritorio y vista previa de escritorio siempre se dibuja girado). El criterio se decide por objeto (`mobileRotation`).
 - **Impacto si cambia:** si se prefiere achicar el objeto girado para que entre en vez de quitarle el giro, hay que tocar la pila celular (`buildMobileStack`/render móvil) y su criterio de ajuste, no el modelo.
+
+## A-84 — Video: solo se guarda el identificador; portada de Vimeo sin miniatura
+
+- **Supuesto:** del enlace pegado solo se guarda `{videoProvider, videoId}` ya validados; el reproductor se arma siempre en `youtube-nocookie.com`/`player.vimeo.com` (los dominios que la CSP ya permitía en `frame-src`, sin ampliarla). La portada es click-to-load: en YouTube se usa su miniatura determinista (`i.ytimg.com`); en Vimeo no hay miniatura sin llamar a su API oEmbed, así que la fachada va con fondo oscuro y botón de reproducir. El texto alternativo (editable) es el `alt` de la portada y el `title` del reproductor.
+- **Impacto si cambia:** si se quiere la miniatura real de Vimeo, hay que resolverla en servidor (oEmbed) al guardar o al mostrar, con su propio criterio de privacidad; el modelo (proveedor+id) no cambia.

@@ -15,6 +15,7 @@ import {
 import { formatCm, PX_PER_CM } from "@/lib/canvas-units";
 import { carouselStyleLabel } from "@/lib/carousel-styles";
 import { rotationOf } from "@/lib/website-model";
+import { videoRefOf, videoThumbnailUrl } from "@/lib/video-embed";
 import type { CanvasObject, PathPoint, ShapeKind } from "@/lib/website";
 
 type Guide = { axis: "x" | "y"; pos: number };
@@ -187,6 +188,7 @@ export type CanvasController = {
   addBooking: () => void;
   addButton: () => void;
   addCarousel: () => void;
+  addVideo: () => void;
   zoomIn: () => void;
   zoomOut: () => void;
   fitWidth: () => void;
@@ -391,6 +393,7 @@ export function CanvasEditor({
     addBooking: () => addBookingAt(),
     addButton: () => addButtonAt(),
     addCarousel,
+    addVideo,
     zoomIn: () => zoomBy(1.2),
     zoomOut: () => zoomBy(1 / 1.2),
     fitWidth,
@@ -556,6 +559,23 @@ export function CanvasEditor({
         url: `https://picsum.photos/seed/carrusel-${base}-${n}/1200/800`,
         alt: `Foto ${n}`,
       })),
+    };
+    onChange([...objects, obj]);
+    onSelect([obj.id]);
+  }
+
+  function addVideo() {
+    const w = 560;
+    const h = 315;
+    const c = viewportCenter(w, h);
+    const obj: CanvasObject = {
+      id: newObjectId(),
+      type: "video",
+      x: c.x,
+      y: c.y,
+      w,
+      h,
+      alt: "",
     };
     onChange([...objects, obj]);
     onSelect([obj.id]);
@@ -1867,6 +1887,78 @@ export function CanvasEditor({
                         vectorEffect="non-scaling-stroke"
                       />
                     </svg>
+                  ) : obj.type === "video" ? (
+                    (() => {
+                      const ref = videoRefOf(obj);
+                      const thumb = ref ? videoThumbnailUrl(ref) : null;
+                      return (
+                        <div
+                          data-testid="video-cover-editor"
+                          style={{
+                            width: "100%",
+                            height: "100%",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            background: "#111827",
+                            borderRadius: 12,
+                            overflow: "hidden",
+                            position: "relative",
+                            pointerEvents: "none",
+                          }}
+                        >
+                          {thumb && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={thumb}
+                              alt={obj.alt ?? ""}
+                              style={{
+                                position: "absolute",
+                                inset: 0,
+                                width: "100%",
+                                height: "100%",
+                                objectFit: "cover",
+                                opacity: 0.85,
+                              }}
+                            />
+                          )}
+                          <span
+                            aria-hidden="true"
+                            style={{
+                              position: "relative",
+                              width: 44,
+                              height: 44,
+                              borderRadius: 9999,
+                              background: "rgba(17, 24, 39, 0.82)",
+                              color: "#fff",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              fontSize: 16,
+                            }}
+                          >
+                            ▶
+                          </span>
+                          <span
+                            style={{
+                              position: "absolute",
+                              left: 10,
+                              bottom: 8,
+                              color: "#fff",
+                              fontSize: 11,
+                              fontWeight: 600,
+                              textShadow: "0 1px 4px rgba(0,0,0,0.7)",
+                            }}
+                          >
+                            {ref
+                              ? ref.provider === "youtube"
+                                ? "YouTube"
+                                : "Vimeo"
+                              : "Pegá un enlace de YouTube o Vimeo"}
+                          </span>
+                        </div>
+                      );
+                    })()
                   ) : obj.type === "button" ? (
                     editingId === obj.id ? (
                       <textarea

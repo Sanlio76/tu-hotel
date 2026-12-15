@@ -10,6 +10,7 @@ import {
   objectLinkLabel,
 } from "@/lib/site-button";
 import { buildMobileStack, mobileRotation } from "@/lib/site-mobile";
+import { videoEmbedUrl, videoRefOf, videoThumbnailUrl } from "@/lib/video-embed";
 import { rotationOf, type CanvasObject } from "@/lib/website-model";
 
 import { SiteCarousel } from "./site-carousel";
@@ -26,6 +27,139 @@ import { SiteReserveButton, scrollToVisibleBooking } from "./site-reserve-button
  * estado post-hidratación: el celular recibe la pila correcta de entrada.
  * `forceMobile` muestra solo la pila (vista celular del editor).
  */
+
+/**
+ * Fachada del video (Paquete 24 sigue con el editor): primero una portada con
+ * botón de reproducir; el reproductor (iframe a youtube-nocookie/vimeo) se
+ * carga recién al tocar. Proporción 16:9 siempre.
+ */
+function VideoFacade({ obj }: { obj: CanvasObject }) {
+  const ref = videoRefOf(obj);
+  const [loaded, setLoaded] = useState(false);
+
+  const frame = (child: ReactNode) => (
+    <div
+      style={{
+        width: "100%",
+        height: "100%",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <div
+        style={{
+          position: "relative",
+          width: "100%",
+          aspectRatio: "16 / 9",
+          maxHeight: "100%",
+          background: "#111827",
+          borderRadius: 12,
+          overflow: "hidden",
+        }}
+      >
+        {child}
+      </div>
+    </div>
+  );
+
+  if (!ref) {
+    return frame(
+      <div
+        data-testid="video-cover"
+        style={{
+          position: "absolute",
+          inset: 0,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          color: "#d1d5db",
+          fontSize: 13,
+        }}
+      >
+        Sin video
+      </div>,
+    );
+  }
+
+  if (loaded) {
+    return frame(
+      <iframe
+        src={videoEmbedUrl(ref)}
+        title={obj.alt ?? "Video"}
+        allowFullScreen
+        allow="accelerometer; autoplay; encrypted-media; picture-in-picture; fullscreen"
+        style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0 }}
+      />,
+    );
+  }
+
+  const thumb = videoThumbnailUrl(ref);
+  return frame(
+    <button
+      type="button"
+      data-testid="video-cover"
+      data-provider={ref.provider}
+      onClick={() => setLoaded(true)}
+      aria-label={obj.alt ? `Reproducir video: ${obj.alt}` : "Reproducir video"}
+      style={{
+        position: "absolute",
+        inset: 0,
+        width: "100%",
+        height: "100%",
+        border: 0,
+        padding: 0,
+        background: "#111827",
+        cursor: "pointer",
+      }}
+    >
+      {thumb && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={thumb}
+          alt={obj.alt ?? ""}
+          loading="lazy"
+          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: 0.85 }}
+        />
+      )}
+      <span
+        aria-hidden="true"
+        style={{
+          position: "absolute",
+          left: "50%",
+          top: "50%",
+          transform: "translate(-50%, -50%)",
+          width: 56,
+          height: 56,
+          borderRadius: 9999,
+          background: "rgba(17, 24, 39, 0.82)",
+          color: "#fff",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          fontSize: 20,
+        }}
+      >
+        ▶
+      </span>
+      <span
+        aria-hidden="true"
+        style={{
+          position: "absolute",
+          left: 10,
+          bottom: 8,
+          color: "#fff",
+          fontSize: 11,
+          fontWeight: 600,
+          letterSpacing: 0.4,
+          textShadow: "0 1px 4px rgba(0,0,0,0.7)",
+        }}
+      >
+        {ref.provider === "youtube" ? "YouTube" : "Vimeo"}
+      </span>
+    </button>,
+  );
+}
 
 export function SiteVisual({
   width: w,
@@ -93,7 +227,7 @@ export function SiteVisual({
    */
   function linkOverlay(obj: CanvasObject): ReactNode {
     const href = objectHref(obj, { sitePath, homeSlug });
-    if (!href || obj.type === "button" || obj.type === "booking") return null;
+    if (!href || obj.type === "button" || obj.type === "booking" || obj.type === "video") return null;
     return (
       <a
         href={href}
@@ -109,7 +243,7 @@ export function SiteVisual({
   /** Envuelve el contenido de la pila celular para que el objeto sea clicable. */
   function withMobileLink(obj: CanvasObject, body: ReactNode): ReactNode {
     const href = objectHref(obj, { sitePath, homeSlug });
-    if (!href || obj.type === "button" || obj.type === "booking") return body;
+    if (!href || obj.type === "button" || obj.type === "booking" || obj.type === "video") return body;
     return (
       <div key={obj.id} className="relative" style={{ width: "100%" }}>
         {body}
@@ -160,6 +294,8 @@ export function SiteVisual({
             <SiteCarousel images={obj.images ?? []} variant={obj.carouselStyle} />
           </div>
         );
+      case "video":
+        return <VideoFacade key={obj.id} obj={obj} />;
       case "shape":
         if (obj.shape === "line") {
           return (
@@ -442,6 +578,8 @@ export function SiteVisual({
                 vectorEffect="non-scaling-stroke"
               />
             </svg>
+          ) : obj.type === "video" ? (
+            <VideoFacade obj={obj} />
           ) : obj.type === "button" ? (
             (() => {
               const href = objectHref(obj, { sitePath, homeSlug });

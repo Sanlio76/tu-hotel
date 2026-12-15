@@ -7937,3 +7937,24 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - `npm run build` OK. E2E nueva `object-rotation`: selecciona un texto, la manija aparece, el campo lleva el objeto a 30° (matriz en el lienzo), deshacer/rehacer vuelve/restaura el giro, arrastrar la manija con Mayús a la derecha deja 90°, doble clic vuelve a 0°, se deja en 30°, guarda y publica, y el sitio público muestra `rotate(30deg)`. 1 OK.
 
 **Pendiente:** queda en rama/PR apilado sobre el Paso 4 del Paquete 24, sin publicar. Las migraciones 0129/0130/0131 siguen sin aplicar en remoto (requisito previo para publicar la pila); este cambio no agrega migración.
+
+## 2026-12-14 — Elemento «Video» de YouTube y Vimeo en el editor (8.234)
+
+**Pedido del responsable:** tarea mediana en rama nueva y PR, apilada sobre la pila anterior (los PR #131–#138 siguen abiertos): nuevo tipo de objeto `video` que se agrega desde el riel «Agregar», con enlace pegado por el hotel, extracción estricta del identificador y reproductor armado por el sistema. Sin migración y sin publicar. **Rama:** `muse-video-objeto`.
+
+**Hecho comprobado:**
+- La CSP ya permite los dos dominios del reproductor en `frame-src` (`https://www.youtube-nocookie.com https://player.vimeo.com`, verificado en `next.config.ts`): **no se amplió**.
+- No existía tipo `video`: el modelo, el schema, el lienzo, el panel y el dibujo público no lo conocían (el video de agenda va por el bucket `agenda`, otra vía).
+
+**Cambios:**
+- **Modelo y validación:** `CanvasObject.type` suma `"video"` con `videoId` + `videoProvider` opcionales; el schema los valida (enum de proveedor e id con caracteres seguros). Sin migración: viaja en el JSON de contenido existente.
+- **Extractor estricto (`src/lib/video-embed.ts`):** `parseVideoUrl` acepta solo `youtube.com/watch?v=…`, `/shorts/`, `/embed/`, `/live/`, `youtu.be/{id}` (ids de 11 caracteres `[A-Za-z0-9_-]`) y `vimeo.com/{id}` / `player.vimeo.com/video/{id}` (ids numéricos), http/https, sin credenciales. Cualquier otra cosa (hosts parecidos, ids con comillas/espacios, `javascript:`, rutas raras) devuelve `null`. El sistema arma la dirección del reproductor (`youtube-nocookie.com/embed/…` o `player.vimeo.com/video/…`): **nunca se guarda ni se muestra código pegado ni otra dirección**.
+- **Editor:** ítem «Video» en el riel «Agregar» (controlador del lienzo `addVideo`, objeto 560×315 16:9 seleccionado al crearlo, como los demás: se mueve, redimensiona y alinea igual). En el lienzo se ve la portada y un marcador de video, **sin reproducir**. Panel de propiedades: sección «Video» con el campo «Enlace de YouTube o Vimeo» (un enlace inválido muestra un aviso claro y no guarda nada; vacío quita el video) y «Texto alternativo» editable.
+- **Sitio público y vista previa:** fachada click-to-load — primero portada (miniatura de YouTube cuando existe; Vimeo sin miniatura determinista va con fondo y botón) con botón de reproducir; recién al tocar se carga el iframe. Proporción 16:9 siempre y se adapta al celular (misma pila reacomodada). El texto alternativo es el `alt` de la portada y el título del reproductor.
+
+**Verificación:**
+- `npm run typecheck` y `npm run lint` sin errores.
+- `npm test`: 434 unitarias + 373 de base, todas OK. Unitarias nuevas del extractor: enlaces válidos (watch con parámetros, youtu.be con `?si=`, shorts, embed, live, Vimeo y player), inválidos e intentos de inyección (hosts parecidos, ids con comillas/`onclick`, credenciales embebidas, `javascript:`), URLs del reproductor siempre en los dominios de la CSP y `videoRefOf` estricto.
+- `npm run build` OK. E2E nueva `object-video`: agrega un video desde el riel, un enlace inválido muestra el aviso, uno válido de YouTube pone la portada en el lienzo, guarda con texto alternativo y publica; en el sitio público (390 px y escritorio) se ve la fachada y al tocar reproducir carga `youtube-nocookie.com/embed/…`. 1 OK.
+
+**Pendiente:** queda en rama/PR apilado sobre giro de objetos, sin publicar. Las migraciones 0129/0130/0131 siguen sin aplicar en remoto (requisito previo para publicar la pila); este cambio no agrega migración.

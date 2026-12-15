@@ -34,6 +34,7 @@ import {
   type WebsitePage,
 } from "@/lib/website-model";
 import { previewChannelName, type PreviewMessage } from "@/lib/site-preview";
+import { parseVideoUrl, videoCanonicalUrl, videoRefOf } from "@/lib/video-embed";
 
 import { saveAndPublish, saveDraft, setSitePublished } from "./actions";
 import { AssistantPanel } from "./assistant-panel";
@@ -295,6 +296,7 @@ function layerLabel(o: CanvasObject): string {
     return o.shape === "ellipse" ? "Elipse" : o.shape === "line" ? "Línea" : "Rectángulo";
   }
   if (o.type === "path") return "Trazo libre";
+  if (o.type === "video") return o.alt?.trim() || "Video";
   return "Widget de reservas";
 }
 
@@ -305,6 +307,7 @@ function layerIcon(o: CanvasObject): string {
   if (o.type === "button") return "▸";
   if (o.type === "shape") return o.shape === "ellipse" ? "◯" : o.shape === "line" ? "╱" : "▭";
   if (o.type === "path") return "✎";
+  if (o.type === "video") return "▶";
   return "▤";
 }
 
@@ -549,6 +552,7 @@ export function WebsiteEditor({
   const [sitePublished, setSitePublishedState] = useState(initialSitePublished);
   const [hasChanges, setHasChanges] = useState(initialHasChanges);
   const [message, setMessage] = useState("");
+  const [videoLinkError, setVideoLinkError] = useState<string | null>(null);
   /** Botones sin destino al pedir publicar: se pregunta antes (aviso no bloqueante, A6). */
   const [brokenPublish, setBrokenPublish] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
@@ -2542,6 +2546,7 @@ export function WebsiteEditor({
                       ["🖼", "Imagen", "Elegí un archivo de tu compu", (c: CanvasController) => c.pickImage()],
                       ["B", "Botón", "Reservar, WhatsApp, llamar o enlace", (c: CanvasController) => c.addButton()],
                       ["▥", "Carrusel", "Varias fotos que pasan solas", (c: CanvasController) => c.addCarousel()],
+                      ["▶", "Video", "Un video de YouTube o Vimeo", (c: CanvasController) => c.addVideo()],
                       ["▭", "Forma", "Clic o arrastrá en el lienzo para dibujarla", (c: CanvasController) => c.setTool("shape")],
                       ["📅", "Reserva", "Disponibilidad y formulario de reserva", (c: CanvasController) => c.addBooking()],
                       ["✦", "Vector / SVG", "Un dibujo vectorial (.svg)", (c: CanvasController) => c.pickVector()],
@@ -3323,6 +3328,62 @@ export function WebsiteEditor({
                   Este bloque muestra el buscador de disponibilidad y el formulario de reserva real del hotel.
                   No se edita acá: cambiá el tamaño o la posición para ubicarlo en la página.
                 </p>
+              )}
+
+              {selected.type === "video" && (
+                <Section title="Video">
+                  <label className="flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
+                    Enlace de YouTube o Vimeo
+                    <input
+                      key={selected.id}
+                      defaultValue={
+                        videoRefOf(selected) ? videoCanonicalUrl(videoRefOf(selected)!) : ""
+                      }
+                      disabled={selected.locked}
+                      onChange={(e) => {
+                        const raw = e.target.value.trim();
+                        if (!raw) {
+                          setVideoLinkError(null);
+                          updateObject(selected.id, { videoId: undefined, videoProvider: undefined });
+                          return;
+                        }
+                        const parsed = parseVideoUrl(raw);
+                        if (!parsed) {
+                          setVideoLinkError(
+                            "Pegá un enlace válido de YouTube (watch, youtu.be o shorts) o de Vimeo.",
+                          );
+                          return;
+                        }
+                        setVideoLinkError(null);
+                        updateObject(selected.id, {
+                          videoProvider: parsed.provider,
+                          videoId: parsed.id,
+                        });
+                      }}
+                      placeholder="https://www.youtube.com/watch?v=…"
+                      className={`${inputClass} disabled:bg-stone-100`}
+                    />
+                  </label>
+                  {videoLinkError && (
+                    <p role="alert" className="text-[11px] font-medium text-red-700">
+                      {videoLinkError}
+                    </p>
+                  )}
+                  <label className="flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
+                    Texto alternativo
+                    <input
+                      value={selected.alt ?? ""}
+                      disabled={selected.locked}
+                      onChange={(e) => updateObject(selected.id, { alt: e.target.value })}
+                      placeholder="Ej.: Video de la pileta y el quincho"
+                      className={`${inputClass} disabled:bg-stone-100`}
+                    />
+                  </label>
+                  <p className="text-[11px] leading-snug text-stone-500">
+                    En el sitio se ve primero la portada; el reproductor carga recién al tocar
+                    reproducir.
+                  </p>
+                </Section>
               )}
 
               {selected.type === "button" && (
