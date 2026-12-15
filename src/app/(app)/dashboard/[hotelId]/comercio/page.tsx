@@ -120,6 +120,9 @@ export default async function ComercioPage({
   const chargeRequiresPin =
     ((hotelSettingsRow?.settings ?? {}) as { pos_charge_requires_pin?: boolean | null })
       .pos_charge_requires_pin ?? false;
+  const oneTimeCodesEnabled =
+    ((hotelSettingsRow?.settings ?? {}) as { one_time_charge_codes_enabled?: boolean | null })
+      .one_time_charge_codes_enabled ?? false;
 
   const { data: pointsData } = await supabase
     .from("pos_points")
@@ -375,6 +378,7 @@ export default async function ComercioPage({
               inHouse={inHouse}
               chargeRequiresAdult={chargeRequiresAdult}
               chargeRequiresPin={chargeRequiresPin}
+              oneTimeCodesEnabled={oneTimeCodesEnabled}
             />
           )}
         </section>

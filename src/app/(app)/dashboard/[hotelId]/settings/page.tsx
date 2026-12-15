@@ -32,6 +32,7 @@ import {
   saveChargeVoidThreshold,
   saveReceptionRules,
   saveHotelPosConfig,
+  saveOneTimeChargeCodeConfig,
   saveHotelRules,
   savePaymentAccount,
   saveTicketWidth,
@@ -62,6 +63,9 @@ type HotelSettings = {
   pos_charge_requires_adult?: boolean | null;
   pos_add_mode?: string | null;
   pos_charge_requires_pin?: boolean | null;
+  one_time_charge_codes_enabled?: boolean | null;
+  one_time_charge_code_ttl_minutes?: number | null;
+  one_time_charge_code_max_cents?: number | null;
   wifi_ssid?: string | null;
   wifi_password?: string | null;
   arrival_instructions?: string | null;
@@ -225,6 +229,12 @@ export default async function SettingsPage({
   const ticketWidthMm = settings.ticket_width_mm === 58 ? 58 : 80;
   const posChargeRequiresAdult = settings.pos_charge_requires_adult ?? false;
   const posChargeRequiresPin = settings.pos_charge_requires_pin ?? false;
+  const oneTimeCodesEnabled = settings.one_time_charge_codes_enabled ?? false;
+  const oneTimeCodeTtl = settings.one_time_charge_code_ttl_minutes ?? 120;
+  const oneTimeCodeMaxPesos =
+    settings.one_time_charge_code_max_cents != null
+      ? String(settings.one_time_charge_code_max_cents / 100)
+      : "";
   const depositPercent = settings.deposit_percent ?? null;
   const depositMinPesos =
     settings.deposit_min_cents != null
@@ -878,6 +888,64 @@ export default async function SettingsPage({
               className={buttonClass("primary", "md")}
             >
               Guardar consumos a la habitación
+            </button>
+          )}
+        </form>
+        <form action={saveOneTimeChargeCodeConfig} className="mt-6 space-y-4 border-t border-stone-100 pt-4">
+          <h3 className="text-sm font-semibold text-[#1C2624]">Código de un solo uso para acompañantes</h3>
+          <input type="hidden" name="hotelId" value={hotelId} />
+          <label className="flex items-start gap-2 text-sm text-stone-700">
+            <input
+              type="checkbox"
+              name="oneTimeCodesEnabled"
+              defaultChecked={oneTimeCodesEnabled}
+              disabled={!canManage}
+              className="mt-0.5 accent-stone-900"
+            />
+            <span>
+              Permitir que el titular autorice un pedido con un código de un solo uso
+              <span className="mt-0.5 block text-xs text-stone-500">
+                Desde «Mi estadía», el titular genera un código de 4 dígitos (para un
+                acompañante o para cualquiera de su grupo) y recepción lo ingresa como si
+                fuera el PIN: vale para un único cargo, vence a los minutos configurados y
+                nunca muestra el PIN real. Apagado por defecto.
+              </span>
+            </span>
+          </label>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Vencimiento del código (minutos)" htmlFor="oneTimeCodeTtlMinutes" help="Entre 30 y 240 minutos.">
+              <input
+                id="oneTimeCodeTtlMinutes"
+                name="oneTimeCodeTtlMinutes"
+                type="number"
+                min={30}
+                max={240}
+                step={1}
+                defaultValue={oneTimeCodeTtl}
+                disabled={!canManage}
+                className={inputClass}
+              />
+            </Field>
+            <Field label="Tope por código ($, opcional)" htmlFor="oneTimeCodeMaxPesos" help="Vacío = sin tope. El tope se copia en cada código al crearlo.">
+              <input
+                id="oneTimeCodeMaxPesos"
+                name="oneTimeCodeMaxPesos"
+                type="number"
+                min="0.01"
+                step="0.01"
+                defaultValue={oneTimeCodeMaxPesos}
+                disabled={!canManage}
+                placeholder="Sin tope"
+                className={inputClass}
+              />
+            </Field>
+          </div>
+          {canManage && (
+            <button
+              type="submit"
+              className={buttonClass("primary", "md")}
+            >
+              Guardar códigos de un solo uso
             </button>
           )}
         </form>

@@ -17,9 +17,10 @@ import { isModuleEnabled } from "@/lib/hotel-modules";
 import { parseLang, T } from "@/lib/translations";
 import { createAnonClient } from "@/lib/supabase/anon";
 
-import type { CompanionItem } from "./actions";
+import type { CompanionItem, OneTimeCodeItem } from "./actions";
 import { CheckinSection } from "./checkin-section";
 import { CompanionShare } from "./companions-share";
+import { OneTimeCodeShare } from "./one-time-code-share";
 import { StayPin } from "./stay-pin";
 
 const UUID_RE =
@@ -37,6 +38,9 @@ type PortalInfo = {
     email: string | null;
     arrival_instructions: string | null;
     guest_portal_layout?: unknown;
+    one_time_charge_codes_enabled?: boolean;
+    one_time_charge_code_ttl_minutes?: number;
+    one_time_charge_code_max_cents?: number | null;
     wifi_ssid: string | null;
     wifi_password: string | null;
   };
@@ -59,6 +63,7 @@ type PortalInfo = {
     amount_cents: number;
     source: string;
     created_at: string;
+    one_time_code_id?: string | null;
   }>;
 };
 
@@ -154,6 +159,18 @@ export default async function GuestPortalPage({
       p_titular_token: token,
     });
     initialCompanions = Array.isArray(list) ? (list as CompanionItem[]) : [];
+  }
+
+  // Códigos de un solo uso activos (M7): solo titular y solo si el hotel los
+  // tiene encendidos. El acompañante nunca ve esta sección.
+  const oneTimeEnabled =
+    role === "titular" && info.hotel.one_time_charge_codes_enabled === true;
+  let initialOneTimeCodes: OneTimeCodeItem[] = [];
+  if (oneTimeEnabled) {
+    const { data: list } = await supabase.rpc("list_one_time_charge_codes", {
+      p_titular_token: token,
+    });
+    initialOneTimeCodes = Array.isArray(list) ? (list as OneTimeCodeItem[]) : [];
   }
 
   // Contenido del hotel para el portal (Paquete 24, Paso 1): información para
@@ -367,6 +384,18 @@ export default async function GuestPortalPage({
         <CompanionShare token={token} slug={slug} lang={lang} initial={initialCompanions} />
       )}
 
+      {oneTimeEnabled && (
+        <OneTimeCodeShare
+          token={token}
+          lang={lang}
+          ttlMinutes={info.hotel.one_time_charge_code_ttl_minutes ?? 120}
+          maxCents={info.hotel.one_time_charge_code_max_cents ?? null}
+          currency="ARS"
+          companions={initialCompanions}
+          initial={initialOneTimeCodes}
+        />
+      )}
+
       {(hotel.address || hotel.arrival_instructions) && (
         <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
           <h2 className="font-semibold text-[var(--site-primary)]">{t.comoLlegar}</h2>
@@ -416,7 +445,14 @@ export default async function GuestPortalPage({
           <ul className="mt-3 divide-y divide-stone-100 text-sm">
             {charges.map((c, i) => (
               <li key={i} className="flex items-center justify-between gap-3 py-2">
-                <span>{c.description}</span>
+                <span>
+                  {c.description}
+                  {c.one_time_code_id && (
+                    <span className="block text-xs text-stone-500">
+                      {lang === "en" ? "Authorized by you · one-time code" : "Autorizado por vos · código de un solo uso"}
+                    </span>
+                  )}
+                </span>
                 <span className="font-medium">{pesos(c.amount_cents, lang)}</span>
               </li>
             ))}

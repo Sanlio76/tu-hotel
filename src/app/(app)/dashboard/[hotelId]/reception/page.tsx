@@ -90,6 +90,7 @@ type BookingRow = {
     voided_at: string | null;
     requested_by: string | null;
     request_channel: string | null;
+    one_time_code_id: string | null;
   }[];
   booking_guests: GuestRow[];
 };
@@ -358,9 +359,12 @@ export default async function ReceptionPage({
   const chargeRequiresPin =
     ((hotelSettingsRow?.settings ?? {}) as { pos_charge_requires_pin?: boolean | null })
       .pos_charge_requires_pin ?? false;
+  const oneTimeCodesEnabled =
+    ((hotelSettingsRow?.settings ?? {}) as { one_time_charge_codes_enabled?: boolean | null })
+      .one_time_charge_codes_enabled ?? false;
 
   const select =
-    "id, guest_id, code, check_in, check_out, status, total_cents, invoice_number, adults, children, checkin_token, charge_pin_locked_at, guests(full_name), booking_rooms(id, room_id, check_in, check_out, status, rooms(code)), payments(amount_cents), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at, requested_by, request_channel), booking_guests(id, position, full_name, document_type, document_number, arrived_at)";
+    "id, guest_id, code, check_in, check_out, status, total_cents, invoice_number, adults, children, checkin_token, charge_pin_locked_at, guests(full_name), booking_rooms(id, room_id, check_in, check_out, status, rooms(code)), payments(amount_cents), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at, requested_by, request_channel, one_time_code_id), booking_guests(id, position, full_name, document_type, document_number, arrived_at)";
 
   const { data } = await supabase
     .from("bookings")
@@ -549,6 +553,11 @@ export default async function ReceptionPage({
                     ({chargeRequestLabel(charge.requested_by, charge.request_channel)})
                   </span>
                 )}
+                {charge.one_time_code_id && (
+                  <span className="ml-2 text-xs font-medium text-emerald-700">
+                    Autorizado por {booking.guests?.full_name ?? "el titular"}
+                  </span>
+                )}
                 {charge.pos_sale_id && (
                   <Link
                     href={`/dashboard/${hotelId}/comercio/ticket/${charge.pos_sale_id}`}
@@ -641,17 +650,17 @@ export default async function ReceptionPage({
                   <span>Un adulto responsable autorizó este consumo</span>
                 </label>
               )}
-              {chargeRequiresPin && (
+              {(chargeRequiresPin || oneTimeCodesEnabled) && (
                 <label className="text-xs text-stone-600">
                   Código de cargo
                   <input
                     name="chargePin"
-                    required
+                    required={chargeRequiresPin}
                     inputMode="numeric"
                     autoComplete="off"
                     maxLength={6}
-                    placeholder="6 dígitos"
-                    className="mt-1 w-28 rounded-lg border border-stone-300 px-2 py-1.5 text-sm tracking-widest outline-none focus:border-stone-900"
+                    placeholder={oneTimeCodesEnabled ? "PIN 6 o código 4 dígitos" : "6 dígitos"}
+                    className="mt-1 w-40 rounded-lg border border-stone-300 px-2 py-1.5 text-sm tracking-widest outline-none focus:border-stone-900"
                   />
                 </label>
               )}
