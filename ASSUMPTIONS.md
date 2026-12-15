@@ -243,3 +243,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** el `id` de una página se crea una vez (`pagina-n`) y no cambia al renombrarla, para que los enlaces `?p=id` ya compartidos sigan sirviendo; el nombre visible es `name_es`/`name_en` con fallback. Borrar una página vuelca sus bloques al final de la primera (se niega si no entran en 30 o si ambas tienen PIN). Las secciones «Compartir con mi grupo» y «Autorizar un pedido» no son bloques de página: quedan debajo de los bloques de cualquier página activa, solo para el titular. La vista previa del editor muestra la página activa.
 - **Impacto si cambia:** si se quiere que esas secciones vivan dentro de una página o que el renombre regenere el `id`, hay que reabrirlo con cuidado de los enlaces ya compartidos.
+
+## A-96 — Correcciones Fase B: último administrador y sincronización de roles
+
+- **Supuesto:** un hotel nunca queda sin Administrador del hotel activo por una baja/demote desde el panel (el admin global también está atado por la misma guarda en la base; su vía de recuperación es asignar otro admin antes o reactivar). Cambiar el rol primario por la vía de rol único (`hotel_set_staff_membership`) reemplaza las filas de `membership_roles` por el nuevo primario: esa vía equivale ahora a una asignación de un solo rol (para multi-rol está `set_membership_roles`).
+- **Impacto si cambia:** si algún día se permite explícitamente dejar un hotel sin admin del hotel (p. ej. traspaso total al admin global), hay que relajar la guarda de la 0136 en ambas RPC.

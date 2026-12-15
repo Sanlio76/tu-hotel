@@ -951,4 +951,48 @@ describe("portal del huésped + seña (0075)", () => {
       c.query("select public.set_hotel_pos_config($1::uuid, false, false)", [hotelId]),
     );
   });
+
+  it("correcciones 0136: IP confiable por defecto (Cloudflare) y moneda del hotel al confirmar", async () => {
+    const ipDesdeHeaders = async (headers: Record<string, string>) =>
+      asAnon(async (c) => {
+        await c.query("select set_config('request.headers', $1, true)", [JSON.stringify(headers)]);
+        const r = await c.query<{ ip: string | null }>(
+          "select public.trusted_ip_from_headers() as ip",
+        );
+        return r.rows[0].ip;
+      });
+    // Sin GUC app.trusted_ip_header, el default es cf-connecting-ip (0136).
+    expect(await ipDesdeHeaders({ "cf-connecting-ip": "1.2.3.4" })).toBe("1.2.3.4");
+    expect(await ipDesdeHeaders({ "x-nf-client-connection-ip": "5.6.7.8" })).toBeNull();
+    expect(await ipDesdeHeaders({ "x-forwarded-for": "9.9.9.9" })).toBeNull();
+
+    // confirm_web_payment graba la moneda del hotel, no 'ARS' literal.
+    await client.query("update public.hotels set currency = 'USD' where id = $1", [hotelId]);
+    try {
+      const { rows: gRows } = await client.query<{ id: string }>(
+        `insert into public.guests (hotel_id, full_name, email)
+         values ($1, 'Titular USD', 'qa-usd@demo.local') returning id`,
+        [hotelId],
+      );
+      const { rows: bRows } = await client.query<{ id: string }>(
+        `insert into public.bookings (hotel_id, code, guest_id, check_in, check_out, status, total_cents, deposit_cents, origin)
+         values ($1, 'PORTAL-USD1', $2, (now() at time zone 'UTC')::date + 7,
+                 (now() at time zone 'UTC')::date + 9, 'pending', 20000, 10000, 'web')
+         returning id`,
+        [hotelId, gRows[0].id],
+      );
+      await asUserCommitting(ADMIN, (c) =>
+        c.query("select public.confirm_web_payment($1::uuid, 10000, 'pay-qa-usd')", [
+          bRows[0].id,
+        ]),
+      );
+      const { rows: pRows } = await client.query<{ currency: string }>(
+        "select currency from public.payments where booking_id = $1 order by created_at desc limit 1",
+        [bRows[0].id],
+      );
+      expect(pRows[0].currency).toBe("USD");
+    } finally {
+      await client.query("update public.hotels set currency = 'ARS' where id = $1", [hotelId]);
+    }
+  });
 });

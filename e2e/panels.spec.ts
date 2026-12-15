@@ -206,6 +206,7 @@ test.describe("Paneles: tamaño y orden (Paquete 22)", () => {
     await expect(dialog).toBeHidden();
 
     await page.goto(url);
+    await expect(dialog).toBeVisible();
     await dialog.getByRole("link", { name: "Cerrar", exact: true }).click();
     await expect(page).toHaveURL(closed);
 

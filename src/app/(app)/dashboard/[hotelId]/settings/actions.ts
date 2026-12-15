@@ -462,7 +462,7 @@ export async function setGuestRulesPdf(
     });
     if (error) return { error: error.message };
 
-    if (prev && prev.path !== parsed.path) {
+    if (prev && prev.path !== parsed.path && prev.path.startsWith(`${hotelId}/reglas/`)) {
       try {
         await createAdminClient().storage.from("website").remove([prev.path]);
       } catch {
@@ -493,7 +493,7 @@ export async function removeGuestRulesPdf(
     });
     if (error) return { error: error.message };
 
-    if (prev) {
+    if (prev && prev.path.startsWith(`${hotelId}/reglas/`)) {
       try {
         await createAdminClient().storage.from("website").remove([prev.path]);
       } catch {

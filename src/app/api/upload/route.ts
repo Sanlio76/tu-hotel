@@ -18,6 +18,14 @@ import { validatePdf } from "@/lib/pdf-upload";
  */
 export async function POST(request: Request) {
   try {
+    // Corte temprano por tamaño declarado: el multipart más grande que acepta
+    // cualquier tipo de esta ruta es el video (20 MB). Sin esto, un body
+    // gigante se parsea entero antes de autorizar y validar.
+    const declaredLength = Number(request.headers.get("content-length") ?? "");
+    if (Number.isFinite(declaredLength) && declaredLength > 20 * 1024 * 1024) {
+      return NextResponse.json({ error: "El archivo supera el tamaño permitido." }, { status: 413 });
+    }
+
     const formData = await request.formData();
     const bucket = String(formData.get("bucket") ?? "website");
     const hotelId = String(formData.get("hotelId") ?? "");

@@ -285,7 +285,7 @@ export async function initiateWebPayment(formData: FormData) {
         successUrl: afterPayment("ok"),
         pendingUrl: afterPayment("pendiente"),
         failureUrl: back(`error=${encodeURIComponent("Pago rechazado")}`),
-        notificationUrl: `${origin}/api/payments/webhook?code=${encodeURIComponent(code)}`,
+        notificationUrl: `${origin}/api/payments/webhook?code=${encodeURIComponent(code)}&hotel=${booking.hotel_id}`,
       },
       accessToken,
       Boolean(account.sandbox),

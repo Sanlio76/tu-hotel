@@ -1,12 +1,26 @@
 import { captureException } from "@sentry/cloudflare";
 import { NextResponse } from "next/server";
 
+import { createFixedWindowLimiter } from "@/lib/simple-rate-limit";
+
+// Endpoint público por diseño (lo llaman las error boundaries sin sesión):
+// se frena el spam sostenido por IP para que no se pueda inundar Sentry.
+const limiter = createFixedWindowLimiter(30, 60_000);
+
 /**
  * Recepción de errores de cliente (error boundaries) para reportarlos a
  * Sentry desde el servidor. Solo se guarda mensaje y stack truncados;
  * nunca se devuelve detalle al llamador.
  */
 export async function POST(request: Request) {
+  const ip =
+    request.headers.get("cf-connecting-ip") ??
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    "anon";
+  if (!limiter.take(ip)) {
+    return NextResponse.json({ ok: false }, { status: 429 });
+  }
+
   const body = (await request.json().catch(() => null)) as {
     message?: unknown;
     stack?: unknown;
