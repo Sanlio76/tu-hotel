@@ -23,7 +23,9 @@
     "verify:hotel-staff": "tsx scripts/verify-hotel-staff.ts",
     "setup:storage": "tsx scripts/setup-storage.ts",
     "plantilla:validar": "tsx scripts/validar-plantillas.ts",
-    "plantilla:indice": "tsx scripts/generar-indice-plantillas.ts"
+    "plantilla:indice": "tsx scripts/generar-indice-plantillas.ts",
+    "portal:validar": "tsx scripts/validar-plantillas-portal.ts",
+    "portal:indice": "tsx scripts/generar-indice-plantillas-portal.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

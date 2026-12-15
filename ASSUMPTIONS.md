@@ -228,3 +228,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** al subir un archivo en el editor (foto o PDF) este queda en `{hotelId}/portal/` del bucket `website` aunque el diseño todavía no se guarde; el bloque lo referencia recién al Guardar (pueden quedar archivos sin referenciar si se abandona la edición, igual que en otros editores — no se borran solos). Quitar el bloque no borra el archivo. El nombre/tamaño del PDF se precargan del archivo subido (`name`/`size` opcionales en el bloque); un PDF pegado por URL externa no los tiene y el botón muestra solo su texto. La imagen conserva el campo de dirección para enlaces externos https://.
 - **Impacto si cambia:** si se quiere publicación inmediata de la subida, hay que desacoplar foto/pdf del guardado del diseño (otro registro, como el PDF de reglas) y revisar el aviso de «cambios sin guardar».
+
+## A-93 — Plantillas del portal (M5): multipágina guardada, portal en primera página
+
+- **Supuesto:** aplicar una plantilla reemplaza el layout completo (todas las páginas) conservando wifi (red/clave) y pdf (archivo) ya cargados por orden entre bloques del mismo tipo; los bloques propios anteriores se pierden al guardar (hay Deshacer hasta guardar). El editor sigue editando solo la primera página y la vista previa muestra esa página; las páginas 2–3 quedan guardadas tal cual (el portal hoy renderiza la primera). Las direcciones de las plantillas son marcadores `https://[tu-hotel]/…` y los textos van entre [corchetes]: nada de eso es usable sin que el hotel lo reemplace.
+- **Impacto si cambia:** cuando el portal navegue varias páginas (M4 o el paso que corresponda), el editor va a necesitar selector de página y la vista previa por página; el guardado y el merge ya soportan el layout completo.

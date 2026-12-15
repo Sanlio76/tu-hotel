@@ -1,0 +1,45 @@
+{
+  "id": "apart",
+  "name": "Apart",
+  "description": "Tres páginas: la estadía, los servicios y qué hacer cerca.",
+  "layout": {
+    "v": 1,
+    "pages": [
+      {
+        "id": "mi-estadia",
+        "name_es": "Mi estadía",
+        "name_en": "My stay",
+        "blocks": [
+          { "id": "horarios", "type": "horarios", "visible": true, "for_companions": true, "title_es": "Horarios de ingreso y salida", "title_en": "Check-in and check-out times" },
+          { "id": "bienvenida", "type": "texto", "visible": true, "for_companions": true, "title_es": "[Bienvenidos a tu apart]", "body_es": "[Nombre del hotel] te da la bienvenida. [Una línea sobre el lugar: la vista, el barrio o qué queda cerca]." },
+          { "id": "pin", "type": "pin", "visible": true, "for_companions": false, "title_es": "Código de cargo", "title_en": "Room charge code" },
+          { "id": "checkin", "type": "checkin", "visible": true, "for_companions": true, "title_es": "Check-in", "title_en": "Check-in" },
+          { "id": "wifi", "type": "wifi", "visible": true, "for_companions": true, "title_es": "Wifi del apart", "network": "[Red wifi del apart]", "password": "[clave wifi]" },
+          { "id": "reglas", "type": "reglas", "visible": true, "for_companions": true, "title_es": "Reglas del hotel", "title_en": "House rules" }
+        ]
+      },
+      {
+        "id": "servicios",
+        "name_es": "Servicios",
+        "name_en": "Services",
+        "blocks": [
+          { "id": "servicios-texto", "type": "texto", "visible": true, "for_companions": true, "title_es": "[Servicios incluidos]", "body_es": "[Desayuno, limpieza durante la estadía, ropa blanca y toallas: contá acá qué incluye cada reserva]." },
+          { "id": "living-foto", "type": "foto", "visible": true, "for_companions": true, "title_es": "[El living]", "url": "https://[tu-hotel]/portal/living.jpg", "alt_es": "[Foto del living del apart]" },
+          { "id": "servicios-pdf", "type": "pdf", "visible": true, "for_companions": true, "title_es": "", "url": "https://[tu-hotel]/portal/servicios.pdf", "label_es": "[Servicios y tarifas (PDF)]" },
+          { "id": "recepcion", "type": "telefonos", "visible": true, "for_companions": true, "title_es": "Teléfonos útiles", "items": [{ "label_es": "Recepción", "phone": "+54 9 11 5555 0100" }] },
+          { "id": "servicio-extra", "type": "enlace", "visible": true, "for_companions": true, "title_es": "", "label_es": "[Reservar un servicio extra]", "url": "https://[tu-hotel]/servicios" }
+        ]
+      },
+      {
+        "id": "que-hacer",
+        "name_es": "Qué hacer",
+        "name_en": "Things to do",
+        "blocks": [
+          { "id": "alrededores", "type": "texto", "visible": true, "for_companions": true, "title_es": "[Qué hacer cerca]", "body_es": "[Playas, paseos y restaurantes a poca distancia: tres o cuatro recomendaciones con una línea cada una]." },
+          { "id": "agenda", "type": "agenda", "visible": true, "for_companions": true, "title_es": "Actividades", "title_en": "Activities" },
+          { "id": "emergencias", "type": "telefonos", "visible": true, "for_companions": true, "title_es": "[Teléfonos de la zona]", "items": [{ "label_es": "[Taxi]", "phone": "+54 9 11 5555 0101" }, { "label_es": "[Guardia médica]", "phone": "+54 9 11 5555 0102" }] }
+        ]
+      }
+    ]
+  }
+}

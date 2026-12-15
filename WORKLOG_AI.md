@@ -8186,3 +8186,26 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - Capturas: `qa_portal-media-mi-estadia-390.png` y `qa_portal-media-mi-estadia-1440.png` en `D:\Desktop\IMAGENES`. La E2E limpia sus archivos de storage al terminar.
 
 **Pendiente:** queda en rama/PR apilado, sin publicar (sin migración nueva). Antes de publicar: confirmar 0132–0134 también en el entorno productivo que corresponda; los PR #146 (M6) y #147 (M2) siguen abiertos y este va contra la rama de M2.
+
+## 2026-12-15 — Paquete 26, paso M5: plantillas del portal (8.246)
+
+**Pedido del responsable:** solo el paso M5: plantillas del portal por carpeta con el patrón de las de sitio, botón «Cambiar plantilla» en el editor con vista previa, aplicar conservando lo cargado y «Deshacer» hasta guardar. Rama nueva **apilada sobre M3** (`muse-portal-foto-pdf`, PR #148 abierto) y PR contra esa rama, sin publicar. Sin migración nueva. **Rama:** `muse-portal-plantillas`.
+
+**Hecho comprobado:**
+- El patrón de plantillas por carpeta ya existe para el sitio (`src/plantillas-sitio/<id>/plantilla.json` + índice generado + validador compartido script/test + LEEME); el portal solo tenía el layout por defecto en memoria.
+- El editor (M2) editaba solo la primera página y conservaba las demás guardadas; aplicar una plantilla multipágina exigía reemplazar el layout completo en el estado del editor.
+
+**Cambios:**
+- **Plantillas** en `src/plantillas-portal/<id>/plantilla.json` (`{id, name, description, layout}` con la forma del layout): **apart** (Mi estadía, Servicios, Qué hacer), **cabañas** (Mi estadía, La cabaña, Alrededores), **boutique** (1 página sobria) y **blanco** (solo fijos). Textos de ejemplo entre [corchetes], teléfonos ficticios 5555-01xx y direcciones marcador `https://[tu-hotel]/…`; sin datos reales.
+- **LEEME.md** raíz pensado para IA: pasos exactos, formato, reglas que valida `portal:validar`, qué pasa al aplicar y cómo convertir un diseño. Índice generado con `npm run portal:indice` (estático, como el del sitio) y cargador `PORTAL_TEMPLATES` que valida el layout con el esquema del portal.
+- **Validación** (`src/lib/portal-template-validar.ts`, compartida por `npm run portal:validar` y el test unitario): id = carpeta y único, layout válido por zod, ids de bloque únicos por página, exactamente un `pin` en la primera página, sin URLs externas (solo marcadores `https://[…]`) ni secretos en ningún texto.
+- **Editor**: botón «Cambiar plantilla» con panel de elección + vista previa de la primera página (mismos componentes). Al aplicar hay **confirmación** («cambia el orden y se reemplazan los bloques propios») y queda **Deshacer hasta guardar**. El merge (`mergePortalTemplate`) conserva la red/clave de los bloques wifi y el archivo de los pdf ya cargados, emparejando por orden; horarios/reglas/información no se tocan porque viven fuera del layout. El estado del editor pasó a páginas completas (primera editable + resto), para no perder las páginas 2–3 de las plantillas al guardar.
+
+**Verificación:**
+- `npm run portal:indice` + `npm run portal:validar`: `✓ 4 plantilla(s) del portal válida(s): apart, blanco, boutique, cabanas`.
+- `npm run typecheck` y `npm run lint` limpios.
+- `npm test`: **471 unitarias + 375 de base**, todas OK. Unitarias nuevas: carga de las 4 plantillas y sus páginas, blanco solo fijos, PIN único, validación compartida sin URLs externas/secretos, rechazos (id ≠ carpeta, duplicado, URL real, secreto, sin pin, ids repetidos) y merge (conserva wifi/PDF, reemplaza lo propio, PIN forzado).
+- `npm run build` OK. E2E nueva `guest-portal-templates`: wifi propio cargado sin guardar → aplicar Apart con confirmación (la vista previa muestra su primera página y el wifi se conserva) → Deshacer vuelve al diseño anterior → reaplicar y guardar (layout con las 3 páginas verificado en DB) → bienvenida de Apart y wifi conservado visibles en «Mi estadía» a 390 y 1440. 1 OK. Regresiones OK: `guest-portal-editor`, `guest-portal-media`, `guest-portal-content`.
+- Capturas: `qa_portal-plantillas-mi-estadia-390.png` y `qa_portal-plantillas-mi-estadia-1440.png` en `D:\Desktop\IMAGENES`.
+
+**Pendiente:** queda en rama/PR apilado, sin publicar (sin migración nueva). El portal sigue mostrando la primera página (las demás quedan guardadas hasta el paso de páginas múltiples, M4 o el que corresponda). Antes de publicar: confirmar 0132–0134 también en el entorno productivo que corresponda; los PR #146 (M6), #147 (M2) y #148 (M3) siguen abiertos y este va contra la rama de M3.

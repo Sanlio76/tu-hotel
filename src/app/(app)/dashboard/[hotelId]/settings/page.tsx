@@ -12,6 +12,7 @@ import { Tabs } from "@/components/ui/tabs";
 import { fetchCityAgenda, type AgendaEventPublic } from "@/lib/agenda/public";
 import type { PortalBlockContext } from "@/components/guest-portal/portal-block-view";
 import { resolveGuestPortalLayout } from "@/lib/guest-portal-layout";
+import { PORTAL_TEMPLATES } from "@/lib/portal-templates";
 import { parseGuestRulesPdf, type GuestRulesPdf } from "@/lib/guest-rules-pdf";
 import { isModuleEnabled } from "@/lib/hotel-modules";
 import {
@@ -1409,6 +1410,7 @@ export default async function SettingsPage({
           hotelId={hotelId}
           canManage={canManage}
           initialLayout={portalLayout}
+          templates={PORTAL_TEMPLATES}
           hotelName={hotelRow?.name ?? ""}
           bookingCode={portalDemoBooking?.code ?? null}
           guestUrl={portalGuestUrl}
