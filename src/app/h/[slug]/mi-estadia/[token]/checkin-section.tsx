@@ -133,6 +133,7 @@ export async function CheckinSection({
   ok,
   error,
   pago,
+  companionPass,
 }: {
   slug: string;
   token: string;
@@ -140,11 +141,48 @@ export async function CheckinSection({
   ok?: string;
   error?: string;
   pago?: string;
+  /**
+   * Modo acompañante (Paquete 26, M6): solo el pase QR (y el aviso de espera),
+   * sin datos personales ni formulario. Los datos vienen ya filtrados de
+   * `guest_portal_info_companion`; acá no se pide `web_checkin_info`.
+   */
+  companionPass?: {
+    hotelId: string;
+    code: string;
+    completed: boolean;
+    pass: { ready: boolean; reason: string | null };
+  } | null;
 }) {
   const t = TEXT[lang];
   const supabase = createAnonClient();
-  const { data } = await supabase.rpc("web_checkin_info", { p_token: token });
-  const info = (data ?? { ok: false }) as Info;
+  const { data } = companionPass
+    ? { data: null }
+    : await supabase.rpc("web_checkin_info", { p_token: token });
+  const info = (companionPass
+    ? {
+        ok: true,
+        hotel: { id: companionPass.hotelId, name: "", slug },
+        booking: {
+          code: companionPass.code,
+          check_in: "",
+          check_out: "",
+          adults: 1,
+          children: 0,
+          status: "checked_in",
+          total_cents: 0,
+          deposit_cents: null,
+          completed: companionPass.completed,
+        },
+        pass: {
+          ready: companionPass.pass.ready,
+          reason: companionPass.pass.reason,
+          paid_cents: 0,
+          deposit_cents: null,
+        },
+        document: { required: false, label: "DNI" },
+        guests: [],
+      }
+    : ((data ?? { ok: false }) as Info)) as Info;
 
   if (!info.ok || !info.hotel || !info.booking || info.hotel.slug !== slug) {
     return null;
@@ -161,11 +199,13 @@ export async function CheckinSection({
   const editable = ["pending", "confirmed", "checked_in"].includes(booking.status);
 
   let legalAvailable = false;
-  try {
-    const publicHotel = await getPublicHotel(slug);
-    legalAvailable = legalDataComplete(publicHotel.legal);
-  } catch {
-    legalAvailable = false;
+  if (!companionPass) {
+    try {
+      const publicHotel = await getPublicHotel(slug);
+      legalAvailable = legalDataComplete(publicHotel.legal);
+    } catch {
+      legalAvailable = false;
+    }
   }
 
   const h = await headers();
@@ -192,22 +232,22 @@ export async function CheckinSection({
     <section id="checkin" className="scroll-mt-20">
       <h2 className="font-semibold text-[var(--site-primary)]">{t.title}</h2>
 
-      {pago === "ok" && (
+      {!companionPass && pago === "ok" && (
         <p className="mt-3 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800">
           {t.pagoOk}
         </p>
       )}
-      {pago === "pendiente" && (
+      {!companionPass && pago === "pendiente" && (
         <p className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
           {t.pagoPendiente}
         </p>
       )}
-      {ok && (
+      {!companionPass && ok && (
         <p className="mt-3 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800 print:hidden">
           {showQr ? t.okQr : t.ok}
         </p>
       )}
-      {error && (
+      {!companionPass && error && (
         <p className="mt-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">
           {error}
         </p>
@@ -246,7 +286,7 @@ export async function CheckinSection({
         </div>
       )}
 
-      {!editable ? (
+      {companionPass ? null : !editable ? (
         <p className="mt-3 rounded-lg border border-stone-300 bg-stone-50 p-4 text-sm text-stone-700 print:hidden">
           {t.notEditable}
         </p>

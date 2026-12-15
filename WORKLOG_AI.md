@@ -8113,3 +8113,31 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Pendiente:** queda en rama/PR, sin publicar. **La migración 0132 no está aplicada en ningún entorno remoto**: aplicarla, con aviso/autorización del responsable, es requisito previo para publicar y para que el guardado del layout funcione en staging/producción.
 - **Comprobación en producción:** `/` 307 a `/login`, `/login` 200 (con el panel izquierdo nuevo en el HTML), `/dashboard` 307, `/h/demo-giraldilla` 200, `/h/demo-giraldilla/reservar` 200 y `/sw.js` 200.
 - Antes del merge: `typecheck`, `lint`, `npm test` (440 + 373), build, E2E `raiz-login` y CI del PR, todo OK.
+
+## 2026-12-15 — Paquete 26, paso M6: enlaces para acompañantes (8.243)
+
+**Pedido del responsable:** solo el paso M6: el titular puede crear enlaces para acompañantes que ven lo informativo y el pase QR, sin PIN, sin datos personales del check-in y sin cuenta. Rama nueva y PR, sin publicar. La migración se aplicó en el entorno compartido **con autorización del responsable** (preguntado antes, solo para correr la E2E). **Rama:** `muse-portal-acompanantes`.
+
+**Hecho comprobado:**
+- El portal decidía todo por el token UUID del titular (`guest_portal_info` + `stay_pin_pending` + `web_checkin_info`); no existían tokens de acompañante ni lectura filtrada por rol.
+- Las migraciones 0129/0130/0131 ya estaban aplicadas en remoto (verificado en 8.239); la 0132 quedó aplicada junto con la 0133 al correr `db:migrate` autorizado para esta E2E.
+
+**Cambios:**
+- **Migración 0133** (`guest_portal_companions`: `hotel_id` obligatorio, `booking_id`, `label`, token único de 32 bytes, `created_at`, `expires_at`, `revoked_at`; RLS activo **sin acceso directo** para anon/authenticated; intentos fallidos por IP en tabla aparte). Funciones `SECURITY DEFINER`:
+  - `create_portal_companion(titular_token, label)`: verifica titular (misma ventana que el portal), tope activo (de `settings.guest_companions_max`, 0 = apagado) y vencimiento a los 3 días del check-out; devuelve el enlace.
+  - `list_portal_companions` / `revoke_portal_companion`: solo datos propios del token titular; revocar el de otra reserva no hace nada.
+  - `guest_portal_info_companion(token)`: igual criterio que el portal pero **sin PIN** (ni `has_charge_pin`), **sin datos personales ni cuenta** (sin totales/pagos/saldos; el layout ya filtrado en servidor a bloques `for_companions` y nunca `pin`) y con el estado del pase para el QR. Límite de intentos por IP (20/hora ante tokens inexistentes).
+  - `set_hotel_guest_companions_limit` (0–10, `settings.manage`, auditado): el tope se configura en Configuración → Check-in y portal.
+  - Auditoría de crear/revocar con reserva y quién (sin nombre del acompañante ni token).
+- **Rol en el servidor:** la página distingue token de titular (UUID) vs. de acompañante (hex) y llama la RPC que corresponde; jamás confía en el cliente. Si el token es de acompañante: **no se renderiza PIN ni check-in editable** (ni ocultos por CSS — el bloque pin se filtra en el servidor y en la página, y el check-in va en modo solo-QR: sin formulario ni datos, solo el pase y el aviso de espera), ni la cuenta/consumos, ni la sección de compartir.
+- **UI del titular:** sección «Compartir con mi grupo» dentro de Mi estadía (solo titular): nombre opcional, «Crear enlace», botón «Compartir» (Web Share con fallback a WhatsApp) y «Copiar», lista con vencimiento y «Revocar» uno por uno. Aviso: «Estas personas ven la información, pero no tu PIN».
+- **UI del acompañante:** el mismo portal con franja «Estás viendo el portal como acompañante de [Nombre]». Enlace vencido o revocado: página no encontrada clara, como un token inválido.
+- **Configuración:** campo «Enlaces para acompañantes por reserva (0 = apagado, máx. 10)» en Check-in y portal (por defecto 6), guardado con `settings.manage` y auditoría.
+
+**Verificación:**
+- `npm run typecheck` y `npm run lint` sin errores.
+- `npm test`: 454 unitarias + 375 de base, todas OK. La prueba de DB nueva (local) cubre: tope (2 y 0=apagado), revocación propia y ajena, vencimiento, token del titular no sirve como acompañante, la vista de acompañante no trae totales ni bloques privados ni PIN, y la auditoría sin nombre ni token.
+- `npm run build` OK. E2E nueva `guest-companions` en **390 y 1440 px**: crear enlace con nombre, abrir como acompañante (franja visible, sin PIN ni formulario de check-in, QR sí), tope alcanzado con error claro, revocar → el enlace ya no entra (404). 1 OK. (Durante la corrida se corrigieron dos cosas reales: el guard de formato de token de la página y un `window` en SSR al armar la URL visible.)
+- Capturas: `D:\Desktop\IMAGENES\qa_mi-estadia-acompanantes-390.png` (390 px) y `qa_mi-estadia-acompanantes-1440.png` (1440 px).
+
+**Pendiente:** queda en rama/PR, sin publicar. Las migraciones 0129–0133 están aplicadas en el entorno compartido (0132+0133 con autorización para esta E2E); antes de publicar el código hay que confirmar que 0132/0133 también estén en el entorno productivo que corresponda.

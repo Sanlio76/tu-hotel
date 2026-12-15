@@ -17,7 +17,9 @@ import { isModuleEnabled } from "@/lib/hotel-modules";
 import { parseLang, T } from "@/lib/translations";
 import { createAnonClient } from "@/lib/supabase/anon";
 
+import type { CompanionItem } from "./actions";
 import { CheckinSection } from "./checkin-section";
+import { CompanionShare } from "./companions-share";
 import { CopyButton } from "./copy-button";
 import { StayPin } from "./stay-pin";
 
@@ -91,20 +93,75 @@ export default async function GuestPortalPage({
 }) {
   const { slug, token } = await params;
   const { ok, error, pago } = await searchParams;
-  if (!UUID_RE.test(token)) notFound();
+  // Titular = UUID; acompañante = token hex de 64 (la validación real va en las RPC).
+  if (!UUID_RE.test(token) && !/^[0-9a-f]{64}$/i.test(token)) notFound();
 
   const cookieStore = await cookies();
   const lang = parseLang(cookieStore.get("lang")?.value);
   const t = T[lang];
 
   const supabase = createAnonClient();
-  const { data } = await supabase.rpc("guest_portal_info", { p_token: token });
-  const info = (data ?? { ok: false }) as PortalInfo;
-  // Código de cargo reemitido pendiente de ver (0111): se revela con un botón, no al abrir.
-  const { data: pinPending } = await supabase.rpc("stay_pin_pending", { p_token: token });
+
+  // Rol en el servidor (Paquete 26, M6): token UUID = titular; token de
+  // acompañante (hex) = `guest_portal_info_companion`, sin PIN ni cuenta.
+  // Jamás se decide por el cliente: lo que no valida la función, no se renderiza.
+  let role: "titular" | "companion" = "titular";
+  let companionLabel: string | null = null;
+  let companionPass: {
+    hotelId: string;
+    code: string;
+    completed: boolean;
+    pass: { ready: boolean; reason: string | null };
+  } | null = null;
+  let info: PortalInfo;
+  let pinPending: boolean | null = null;
+
+  if (UUID_RE.test(token)) {
+    const { data } = await supabase.rpc("guest_portal_info", { p_token: token });
+    info = (data ?? { ok: false }) as PortalInfo;
+    // Código de cargo pendiente de ver (0111 + 0131): se revela con un botón, no al abrir.
+    const { data: pp } = await supabase.rpc("stay_pin_pending", { p_token: token });
+    pinPending = pp === true;
+    if (!info.ok || !info.hotel || !info.booking || info.hotel.slug !== slug) {
+      notFound();
+    }
+  } else {
+    const { data } = await supabase.rpc("guest_portal_info_companion", { p_token: token });
+    const cinfo = (data ?? { ok: false }) as {
+      ok: boolean;
+      companion?: { label: string | null };
+      hotel?: PortalInfo["hotel"];
+      booking?: PortalInfo["booking"];
+      pass?: { ready: boolean; reason: string | null; completed: boolean };
+    };
+    if (!cinfo.ok || !cinfo.hotel || !cinfo.booking || cinfo.hotel.slug !== slug) {
+      notFound();
+    }
+    role = "companion";
+    companionLabel = cinfo.companion?.label ?? null;
+    companionPass = {
+      hotelId: cinfo.hotel.id,
+      code: cinfo.booking.code,
+      completed: cinfo.pass?.completed ?? false,
+      pass: {
+        ready: cinfo.pass?.ready ?? false,
+        reason: cinfo.pass?.reason ?? null,
+      },
+    };
+    info = cinfo as unknown as PortalInfo;
+  }
 
   if (!info.ok || !info.hotel || !info.booking || info.hotel.slug !== slug) {
     notFound();
+  }
+
+  // Enlaces de acompañante ya creados (solo titular): para compartir de nuevo.
+  let initialCompanions: CompanionItem[] = [];
+  if (role === "titular") {
+    const { data: list } = await supabase.rpc("list_portal_companions", {
+      p_titular_token: token,
+    });
+    initialCompanions = Array.isArray(list) ? (list as CompanionItem[]) : [];
   }
 
   // Contenido del hotel para el portal (Paquete 24, Paso 1): información para
@@ -170,9 +227,13 @@ export default async function GuestPortalPage({
     info.hotel.guest_portal_layout ?? guestSettings.guest_portal_layout ?? null,
   );
   const homePage = portalLayout.pages[0];
+  // El acompañante solo ve bloques for_companions (y nunca el PIN, aunque el layout lo fuerce visible).
+  const visible = visibleBlocks(homePage).filter(
+    (b) => role === "titular" || (b.for_companions && b.type !== "pin"),
+  );
 
   const { hotel, booking } = info;
-  const charges = info.charges ?? [];
+  const charges = role === "titular" ? (info.charges ?? []) : [];
   const nights = nightsBetween(booking.check_in, booking.check_out);
   const people = booking.adults + booking.children;
   const mapQuery = encodeURIComponent(hotel.address ?? hotel.name);
@@ -232,6 +293,7 @@ export default async function GuestPortalPage({
         );
       }
       case "pin": {
+        if (role === "companion") return null;
         if (pinPending === true) {
           return <StayPin key={block.id} token={token} lang={lang === "en" ? "en" : "es"} />;
         }
@@ -259,6 +321,7 @@ export default async function GuestPortalPage({
             ok={ok}
             error={error}
             pago={pago}
+            companionPass={companionPass}
           />
         );
       case "reglas": {
@@ -475,6 +538,17 @@ export default async function GuestPortalPage({
         {t.miEstadia}
       </h1>
 
+      {role === "companion" && (
+        <p
+          data-testid="companion-banner"
+          className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+        >
+          {lang === "en"
+            ? `You are viewing this portal as a companion${companionLabel ? ` of ${companionLabel}` : ""}.`
+            : `Estás viendo el portal como acompañante${companionLabel ? ` de ${companionLabel}` : ""}.`}
+        </p>
+      )}
+
       <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -510,9 +584,13 @@ export default async function GuestPortalPage({
         </p>
       </section>
 
-      {visibleBlocks(homePage).map((block) => (
+      {visible.map((block) => (
         <Fragment key={block.id}>{renderBlock(block)}</Fragment>
       ))}
+
+      {role === "titular" && (
+        <CompanionShare token={token} slug={slug} lang={lang} initial={initialCompanions} />
+      )}
 
       {(hotel.address || hotel.arrival_instructions) && (
         <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
@@ -554,6 +632,7 @@ export default async function GuestPortalPage({
         )}
       </section>
 
+      {role === "titular" && (
       <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
         <h2 className="font-semibold text-[var(--site-primary)]">{t.consumos}</h2>
         {charges.length === 0 ? (
@@ -589,6 +668,7 @@ export default async function GuestPortalPage({
           )}
         </dl>
       </section>
+      )}
 
       {whatsappDigits && (
         <a
