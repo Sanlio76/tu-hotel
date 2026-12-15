@@ -8088,5 +8088,28 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Pedido del responsable:** «mergea y publica» (tras resolver el conflicto del PR #141 renumerando sus registros a 8.240/D-240/A-88/E.168).
 - PR #141 mergeado (`c9fd6b3`). Sin migraciones nuevas en el merge (solo presentación del login y registros).
 - Publicado desde `master` actualizado con `npm run deploy:cloudflare`. Worker `f70913e3`.
+
+## 2026-12-15 — Paquete 26, paso M1: portal «Mi estadía» por bloques (8.242)
+
+**Pedido del responsable:** solo el paso M1: pasar el portal a un modelo de bloques por hotel **sin cambiar cómo se ve hoy**. Rama nueva y PR, sin publicar; migración preparada y **sin aplicar en remoto sin avisar antes**. **Rama:** `muse-portal-bloques`.
+
+**Hecho comprobado:**
+- El portal dibujaba secciones fijas (horarios dentro del resumen, PIN, check-in, reglas+PDF, info, agenda) con el contenido leído de `hotels.settings`.
+- No había editor de layout: este paso crea el modelo, el guardado auditado y el render por bloques; la pantalla de edición llega en pasos siguientes.
+
+**Cambios:**
+- **`src/lib/guest-portal-layout.ts` (schema zod):** `layout = { v:1, pages:[{id, name_es, name_en?, blocks}] }` (máx. 5 páginas, 30 bloques por página). `Block = {id, type, visible, for_companions (default true), title_es, title_en?, …datos}`. Tipos fijos que reutilizan lo ya cargado: `horarios`, `info`, `reglas`, `pin`, `checkin`, `agenda`. Tipos nuevos: `texto {body_es, body_en?}`, `wifi {network, password}`, `enlace {label_es, label_en?, url}`, `telefonos {items}`, `foto {url, alt_es?}`, `pdf {url, label_es, label_en?}`. Límites: textos ≤4000, URLs solo `https://`, `tel:` o `https://wa.me/`, sin scripts en ningún texto; claves desconocidas rechazadas (`.strict()`).
+- **Normalización en servidor:** el bloque **pin nunca se oculta** (`visible=true` forzado) y su `for_companions` es fijo en `false`; el bloque **`checkin` queda `for_companions: true`** (solo para el pase QR, ver el paso M6). Ante un layout guardado inválido, `resolveGuestPortalLayout` cae al de por defecto (nunca rompe el portal).
+- **Guardado:** `hotels.settings.guest_portal_layout` vía la nueva `set_hotel_guest_portal_layout` (migración **0132**, mismo patrón de 0129: `settings.manage`, miembro del hotel, ≤60 KB, forma básica `v=1` + 1..5 páginas, y auditoría **sin guardar el contenido** — solo conteos de páginas/bloques). `guest_portal_info` suma `hotel.guest_portal_layout`. **La 0132 no está aplicada en ningún entorno remoto:** hasta aplicarla con aviso/autorización, el guardado por RPC no funciona (la lectura ya tolera la ausencia).
+- **Sin layout guardado:** se genera en memoria uno equivalente a hoy, en este orden: **horarios, pin, checkin, reglas, info, agenda** (una página «Mi estadía»). Se muestran solo los bloques con contenido.
+- **Portal por bloques:** `page.tsx` recorre los bloques visibles de la primera página y reutiliza los componentes actuales (StayPin con su explicación, `CheckinSection`, reglas+PDF, info y agenda con sus mismos textos/testids). Los horarios salen del resumen a su propio bloque (mismo formato fecha · hora). Resumen, cómo llegar, wifi fijo, consumos y el CTA de WhatsApp quedan fijos fuera del loop.
+- **Tipos nuevos (un componente por tipo, estilo del portal, español/inglés con fallback en ambos sentidos):** `texto` (párrafo con saltos de línea), `wifi` (red + clave **solo durante la estadía**, con botón «Copiar clave» al portapapeles en un componente cliente chico), `enlace` como botón (externo en pestaña nueva; `tel:` directo), `telefonos` (ítems con `tel:`), `foto` (imagen 100% con `alt`), `pdf` (botón de descarga como enlace).
+
+**Verificación:**
+- `npm run typecheck` y `npm run lint` sin errores.
+- `npm test`: 454 unitarias + 374 de base, todas OK. Unitarias nuevas del schema/layout (límites, URLs, scripts, claves extra), del default (orden y `for_companions`), de la normalización (PIN siempre visible) y del fallback. Prueba de DB local de la 0132: sin `settings.manage` no guarda (42501), guarda y el portal lo devuelve, auditoría sin el contenido, >60 KB y forma inválida rechazados (23514).
+- `npm run build` OK. E2E del área **sin cambios** (3 OK): `guest-portal-content`, `guest-checkin-portal` y `guest-pin` siguen pasando tal cual — sin layout guardado el portal por defecto se ve y se comporta como hoy.
+
+**Pendiente:** queda en rama/PR, sin publicar. **La migración 0132 no está aplicada en ningún entorno remoto**: aplicarla, con aviso/autorización del responsable, es requisito previo para publicar y para que el guardado del layout funcione en staging/producción.
 - **Comprobación en producción:** `/` 307 a `/login`, `/login` 200 (con el panel izquierdo nuevo en el HTML), `/dashboard` 307, `/h/demo-giraldilla` 200, `/h/demo-giraldilla/reservar` 200 y `/sw.js` 200.
 - Antes del merge: `typecheck`, `lint`, `npm test` (440 + 373), build, E2E `raiz-login` y CI del PR, todo OK.
