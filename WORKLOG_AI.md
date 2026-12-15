@@ -8051,3 +8051,12 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - E2E del editor/plantillas (una corrida): `primer arranque con plantilla…` OK — la plantilla elegida sigue llegando al lienzo igual que antes, ahora desde la carpeta.
 
 **Pendiente:** queda en rama/PR, sin publicar. Sin migraciones. Nota de numeración: estos registros (8.238/D-239/A-87/E.167) siguen la numeración de `master` al crear la rama; el PR #141 (login, abierto) reclamó los mismos números en su rama, así que al integrar habrá que renumerar el que mergee segundo.
+
+## 2026-12-15 — Publicación de E.167 (8.239)
+
+**Pedido del responsable:** «Hagamos un e2e completo, si todo sale bien, mergeamos y publicamos» (con el recordatorio de las migraciones).
+- **Suite E2E completa sobre la rama:** 94 passed, 2 skipped (exit 0). Antes: `typecheck`, `lint`, `npm test` (446 + 373), `plantilla:validar`, build y E2E puntuales del editor.
+- **Migraciones verificadas en remoto antes de publicar** (sonda no destructiva por RPC contra el Supabase compartido): 0129, 0130 y 0131 **aplicadas** (cada función responde su error de negocio esperado ante uuid cero). Este PR no agrega migración.
+- PR #142 mergeado (`4a5f242`). Sin migraciones nuevas en el merge.
+- Publicado desde `master` actualizado con `npm run deploy:cloudflare`. Worker `6ed26070`.
+- **Comprobación en producción:** `/` 307 a `/login`, `/login` 200, `/dashboard` 307, `/h/demo-giraldilla` 200, `/h/demo-giraldilla/reservar` 200 y `/sw.js` 200.
