@@ -8027,3 +8027,27 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Publicación:** `npm run deploy:cloudflare` desde `master`, Worker `6da343c3`. Responden: `/login` 200, `/dashboard` 307, `/h/demo-giraldilla` 200, `/h/demo-giraldilla/reservar` 200 y `/sw.js` 200.
 - **Registros:** #131 y #132 repetían E.158, D-230, A-78 y 8.228. Se renumeraron: encabezado como E.165, D-237, A-85 y 8.235; puntos de anclaje como E.166, D-238, A-86 y 8.236.
 - **Nota:** la rama `muse-video-objeto` está abierta en la carpeta de trabajo `plataforma-muse`; no se tocó esa carpeta.
+
+## 2026-12-15 — Plantillas de sitio como carpetas (8.238)
+
+**Pedido del responsable:** que agregar una plantilla de sitio sea soltar una carpeta, sin tocar código del editor. Rama nueva y PR, sin publicar. **Rama:** `muse-plantillas-carpetas`.
+
+**Hecho comprobado:**
+- Las 4 plantillas vivían en `src/lib/site-templates.ts` (552 líneas, helpers `t`/`img`/`rect`/`section`…), con fotos `picsum.photos` como URL. `SITE_TEMPLATES` lo consumen el editor y `site-onboarding.ts`; el tipo no tenía `category`.
+- No hay glob compatible con OpenNext/Cloudflare para `src/`: el índice debe ser un import estático generado.
+
+**Cambios:**
+- **Carpetas `src/plantillas-sitio/<id>/`** con `plantilla.json` (`{id, name, description, category, theme, canvas}`, mismo tipo `SiteTemplate` de hoy más `category`) y `LEEME.md` corto por plantilla (origen del diseño). Las 4 actuales (`clasico`, `minimal`, `galeria`, `editorial`) se migraron **volcando los objetos runtime exactos** a JSON y cambiando solo las fotos: `url` (picsum) → `placeholder: true` conservando el `alt` que dice qué foto va. Nada más cambió (misma comparación antes/después a nivel de objetos); la plantilla `minimal` conserva su ancho heredado de 1100.
+- **Modelo:** `CanvasObject.placeholder?: boolean` (opcional, compatible hacia atrás) + validación en el schema del servidor. El editor dibuja el marcador como **recuadro tintado** con el texto del `alt` y «Falta tu foto»; el sitio público dibuja el mismo recuadro con el `alt`. El asistente de inicio (paso 2) avisa cuántas fotos faltan según la plantilla elegida.
+- **Cargador:** `src/lib/site-templates.ts` pasa a importar el índice generado y exportar `SITE_TEMPLATES` igual que hoy (con `category` en el tipo). `editor.tsx` y `site-onboarding.ts` no cambiaron su uso.
+- **Índice generado:** `src/plantillas-sitio/index.ts` (imports estáticos de cada `plantilla.json`), regenerable con `npm run plantilla:indice` (`scripts/generar-indice-plantillas.ts`, ordenado por carpeta). No editar a mano.
+- **Validación:** `src/lib/site-template-validar.ts` (compartida por el script y la prueba unitaria) + `npm run plantilla:validar` (`scripts/validar-plantillas.ts`, mensajes claros en español, sale con código 1 si algo falla): id único e igual a la carpeta, campos obligatorios, tipos de objeto válidos, ids de objeto únicos, objetos dentro del ancho del lienzo (máx. 1200), exactamente una reserva, colores hex/seguros, sin URLs externas ni secretos, fotos solo como marcadores con `alt`, videos con referencia válida. También exige que el índice generado esté al día.
+- **Guía para IA:** `src/plantillas-sitio/LEEME.md` (pasos exactos con los comandos, formato, referencia de **cada tipo de objeto con ejemplo mínimo** —text, image/marcador, booking, shape, path, carousel, button, video—, medidas del lienzo y ritmo de secciones, tema y tipografías permitidas, cómo convertir un diseño (captura/HTML/Figma) a `plantilla.json`, y qué se llena solo con los datos del hotel: el widget `booking`, los botones `reserve` y los textos de contacto que el asistente reemplaza) y `src/plantillas-sitio/plantilla.nueva.md` (prompt listo para pegar: «Agregá esta plantilla: <diseño>»).
+
+**Verificación:**
+- `npm run typecheck` y `npm run lint` sin errores.
+- `npm test`: 446 unitarias + 373 de base, todas OK. La prueba nueva (`site-templates-carpeta.test.ts`) corre la **misma validación del script sobre todas las plantillas cargadas** y comprueba: las 4 carpetas con sus ids, fotos todas marcadores con `alt` y sin `url`, sin picsum ni `http` en el JSON, y rechazos del validador (id ≠ carpeta, duplicados, dos reservas, fuera del lienzo, color no hex, URL externa/secreto, marcador sin alt).
+- `npm run plantilla:validar`: `✓ 4 plantilla(s) válida(s): clasico, editorial, galeria, minimal`.
+- E2E del editor/plantillas (una corrida): `primer arranque con plantilla…` OK — la plantilla elegida sigue llegando al lienzo igual que antes, ahora desde la carpeta.
+
+**Pendiente:** queda en rama/PR, sin publicar. Sin migraciones. Nota de numeración: estos registros (8.238/D-239/A-87/E.167) siguen la numeración de `master` al crear la rama; el PR #141 (login, abierto) reclamó los mismos números en su rama, así que al integrar habrá que renumerar el que mergee segundo.

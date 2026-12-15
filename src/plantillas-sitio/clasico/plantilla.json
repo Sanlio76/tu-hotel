@@ -1,0 +1,339 @@
+{
+  "id": "clasico",
+  "name": "Clásico laguna",
+  "description": "Página completa sobria: hero a todo ancho, bienvenida, habitaciones, experiencias y reserva con contacto.",
+  "category": "Clásica",
+  "theme": {
+    "primary": "#134e48",
+    "accent": "#b98a2e",
+    "background": "#f8f4eb",
+    "text": "#22302c",
+    "font": "sans"
+  },
+  "canvas": {
+    "width": 1200,
+    "height": 3200,
+    "background": "#f8f4eb",
+    "objects": [
+      {
+        "id": "cl-hero",
+        "type": "image",
+        "x": 0,
+        "y": 0,
+        "w": 1200,
+        "h": 620,
+        "alt": "Vista de la laguna",
+        "placeholder": true
+      },
+      {
+        "id": "cl-hero-veil",
+        "type": "shape",
+        "shape": "rect",
+        "x": 0,
+        "y": 0,
+        "w": 1200,
+        "h": 620,
+        "fill": "rgba(19, 78, 72, 0.45)"
+      },
+      {
+        "id": "cl-hero-title",
+        "type": "text",
+        "x": 80,
+        "y": 150,
+        "w": 1000,
+        "h": 110,
+        "text": "Tu hotel junto a la laguna",
+        "fontSize": 58,
+        "color": "#ffffff",
+        "bold": true
+      },
+      {
+        "id": "cl-hero-sub",
+        "type": "text",
+        "x": 80,
+        "y": 270,
+        "w": 820,
+        "h": 60,
+        "text": "Descanso, naturaleza y la mejor atención",
+        "fontSize": 24,
+        "color": "#f8f4eb"
+      },
+      {
+        "id": "cl-hero-cta",
+        "type": "text",
+        "x": 80,
+        "y": 350,
+        "w": 520,
+        "h": 50,
+        "text": "Consultá disponibilidad ↓",
+        "fontSize": 20,
+        "color": "#f2c879",
+        "bold": true
+      },
+      {
+        "id": "cl-intro-kicker",
+        "type": "text",
+        "x": 80,
+        "y": 690,
+        "w": 1040,
+        "h": 32,
+        "text": "BIENVENIDA",
+        "fontSize": 14,
+        "color": "#b98a2e",
+        "bold": true
+      },
+      {
+        "id": "cl-intro-title",
+        "type": "text",
+        "x": 80,
+        "y": 730,
+        "w": 1040,
+        "h": 76,
+        "text": "Una estadía para recordar",
+        "fontSize": 46,
+        "color": "#134e48",
+        "bold": true
+      },
+      {
+        "id": "cl-intro-sub",
+        "type": "text",
+        "x": 80,
+        "y": 812,
+        "w": 1040,
+        "h": 70,
+        "text": "Habitaciones cómodas, desayunos tranquilos y una atención que se siente en cada detalle.",
+        "fontSize": 20,
+        "color": "#22302c"
+      },
+      {
+        "id": "cl-intro-1",
+        "type": "image",
+        "x": 80,
+        "y": 960,
+        "w": 320,
+        "h": 260,
+        "alt": "Exterior",
+        "placeholder": true
+      },
+      {
+        "id": "cl-intro-2",
+        "type": "image",
+        "x": 440,
+        "y": 960,
+        "w": 320,
+        "h": 260,
+        "alt": "Sala",
+        "placeholder": true
+      },
+      {
+        "id": "cl-intro-3",
+        "type": "image",
+        "x": 800,
+        "y": 960,
+        "w": 320,
+        "h": 260,
+        "alt": "Desayuno",
+        "placeholder": true
+      },
+      {
+        "id": "cl-intro-label-1",
+        "type": "text",
+        "x": 80,
+        "y": 1235,
+        "w": 320,
+        "h": 40,
+        "text": "El lugar",
+        "fontSize": 18,
+        "color": "#134e48",
+        "align": "center"
+      },
+      {
+        "id": "cl-intro-label-2",
+        "type": "text",
+        "x": 440,
+        "y": 1235,
+        "w": 320,
+        "h": 40,
+        "text": "La casa",
+        "fontSize": 18,
+        "color": "#134e48",
+        "align": "center"
+      },
+      {
+        "id": "cl-intro-label-3",
+        "type": "text",
+        "x": 800,
+        "y": 1235,
+        "w": 320,
+        "h": 40,
+        "text": "La mesa",
+        "fontSize": 18,
+        "color": "#134e48",
+        "align": "center"
+      },
+      {
+        "id": "cl-rooms-kicker",
+        "type": "text",
+        "x": 80,
+        "y": 1360,
+        "w": 1040,
+        "h": 32,
+        "text": "ALOJAMIENTO",
+        "fontSize": 14,
+        "color": "#b98a2e",
+        "bold": true
+      },
+      {
+        "id": "cl-rooms-title",
+        "type": "text",
+        "x": 80,
+        "y": 1400,
+        "w": 1040,
+        "h": 76,
+        "text": "Elegí tu espacio",
+        "fontSize": 46,
+        "color": "#134e48",
+        "bold": true
+      },
+      {
+        "id": "cl-rooms-sub",
+        "type": "text",
+        "x": 80,
+        "y": 1482,
+        "w": 1040,
+        "h": 70,
+        "text": "Habitaciones simples y luminosas, pensadas para desconectar sin resignar confort.",
+        "fontSize": 20,
+        "color": "#22302c"
+      },
+      {
+        "id": "cl-room-1",
+        "type": "image",
+        "x": 80,
+        "y": 1580,
+        "w": 500,
+        "h": 300,
+        "alt": "Habitación doble",
+        "placeholder": true
+      },
+      {
+        "id": "cl-room-2",
+        "type": "image",
+        "x": 620,
+        "y": 1580,
+        "w": 500,
+        "h": 300,
+        "alt": "Suite",
+        "placeholder": true
+      },
+      {
+        "id": "cl-room-copy-1",
+        "type": "text",
+        "x": 80,
+        "y": 1900,
+        "w": 500,
+        "h": 80,
+        "text": "Doble · 30 m² · vista al jardín",
+        "fontSize": 20,
+        "color": "#22302c"
+      },
+      {
+        "id": "cl-room-copy-2",
+        "type": "text",
+        "x": 620,
+        "y": 1900,
+        "w": 500,
+        "h": 80,
+        "text": "Suite · 55 m² · living privado",
+        "fontSize": 20,
+        "color": "#22302c"
+      },
+      {
+        "id": "cl-band-book",
+        "type": "shape",
+        "shape": "rect",
+        "x": 0,
+        "y": 2020,
+        "w": 1200,
+        "h": 980,
+        "fill": "#e8efe9"
+      },
+      {
+        "id": "cl-book-kicker",
+        "type": "text",
+        "x": 80,
+        "y": 2050,
+        "w": 560,
+        "h": 32,
+        "text": "RESERVAS",
+        "fontSize": 14,
+        "color": "#b98a2e",
+        "bold": true
+      },
+      {
+        "id": "cl-book-title",
+        "type": "text",
+        "x": 80,
+        "y": 2090,
+        "w": 560,
+        "h": 76,
+        "text": "Tu próxima escapada",
+        "fontSize": 46,
+        "color": "#134e48",
+        "bold": true
+      },
+      {
+        "id": "cl-book-sub",
+        "type": "text",
+        "x": 80,
+        "y": 2172,
+        "w": 560,
+        "h": 70,
+        "text": "Consultá fechas y te respondemos con la disponibilidad.",
+        "fontSize": 20,
+        "color": "#22302c"
+      },
+      {
+        "id": "cl-booking",
+        "type": "booking",
+        "x": 80,
+        "y": 2260,
+        "w": 600,
+        "h": 700
+      },
+      {
+        "id": "cl-contact",
+        "type": "text",
+        "x": 720,
+        "y": 2260,
+        "w": 400,
+        "h": 320,
+        "text": "Contacto\n+54 2241 00-0000\nreservas@tuhotel.com\nAv. Costanera s/n, Chascomús",
+        "fontSize": 20,
+        "color": "#22302c"
+      },
+      {
+        "id": "cl-footer",
+        "type": "shape",
+        "shape": "rect",
+        "x": 0,
+        "y": 3050,
+        "w": 1200,
+        "h": 150,
+        "fill": "#22302c"
+      },
+      {
+        "id": "cl-foot",
+        "type": "text",
+        "x": 80,
+        "y": 3090,
+        "w": 1040,
+        "h": 60,
+        "text": "Tu hotel · Chascomús · datos ficticios de demostración",
+        "fontSize": 16,
+        "color": "#f8f4eb",
+        "align": "center"
+      }
+    ]
+  }
+}
