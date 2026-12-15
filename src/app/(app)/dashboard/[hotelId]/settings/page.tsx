@@ -20,6 +20,7 @@ import {
   saveHotelContact,
   saveHotelDepositConfig,
   saveHotelGuestPortalConfig,
+  saveGuestCompanionsLimit,
   saveHotelGuestPortalContent,
   saveHotelLegalData,
   saveHotelPayAtHotel,
@@ -64,6 +65,7 @@ type HotelSettings = {
   guest_rules_es?: string | null;
   guest_rules_en?: string | null;
   guest_checkin_time?: string | null;
+  guest_companions_max?: number | null;
   guest_checkout_time?: string | null;
   guest_rules_pdf_es?: GuestRulesPdf | null;
   guest_rules_pdf_en?: GuestRulesPdf | null;
@@ -1290,6 +1292,33 @@ export default async function SettingsPage({
               className={buttonClass("primary", "md")}
             >
               Guardar información para huéspedes
+            </button>
+          )}
+        </form>
+        <form action={saveGuestCompanionsLimit} className="mt-6 space-y-3 border-t border-stone-200 pt-4">
+          <input type="hidden" name="hotelId" value={hotelId} />
+          <Field
+            label="Enlaces para acompañantes por reserva (0 = apagado, máx. 10)"
+            htmlFor="companionsMax"
+            help="El titular de cada reserva puede compartir hasta este tope de enlaces de solo lectura (sin PIN ni datos personales)."
+          >
+            <input
+              id="companionsMax"
+              name="companionsMax"
+              type="number"
+              min={0}
+              max={10}
+              defaultValue={settings.guest_companions_max ?? 6}
+              disabled={!canManage}
+              className={inputClass}
+            />
+          </Field>
+          {canManage && (
+            <button
+              type="submit"
+              className={buttonClass("primary", "md")}
+            >
+              Guardar tope de enlaces
             </button>
           )}
         </form>

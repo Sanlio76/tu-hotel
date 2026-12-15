@@ -491,4 +491,150 @@ describe("portal del huésped + seña (0075)", () => {
     expect(info.hotel?.guest_portal_layout?.v).toBe(1);
     expect(info.hotel?.guest_portal_layout?.pages?.[0]?.name_es).toBe("Mi estadía");
   });
+
+  it("acompañantes (0133): tope, revocación, vencimiento, aislamiento y sin PIN para el acompañante", async () => {
+    const { rows: guestRows } = await client.query<{ id: string }>(
+      `insert into public.guests (hotel_id, full_name, email)
+       values ($1, 'QA Acompañantes', 'qa-acompanantes@demo.local') returning id`,
+      [hotelId],
+    );
+    const { rows: bookingRows } = await client.query<{ id: string; token: string }>(
+      `insert into public.bookings (hotel_id, code, guest_id, check_in, check_out, status, total_cents)
+       values ($1, 'PORTAL-ACOMP', $2, (now() at time zone 'UTC')::date,
+               (now() at time zone 'UTC')::date + 2, 'checked_in', 50000)
+       returning id, checkin_token as token`,
+      [hotelId, guestRows[0].id],
+    );
+    const acompBookingId = bookingRows[0].id;
+    const titularToken = bookingRows[0].token;
+
+    // Layout con un bloque privado (for_companions false), el pin y uno público.
+    const { rows: settingsRows } = await client.query<{ settings: Record<string, unknown> }>(
+      "select settings from public.hotels where id = $1",
+      [hotelId],
+    );
+    await client.query("update public.hotels set settings = $2::jsonb where id = $1", [
+      hotelId,
+      JSON.stringify({
+        ...settingsRows[0].settings,
+        guest_portal_layout: {
+          v: 1,
+          pages: [
+            {
+              id: "mi-estadia",
+              name_es: "Mi estadía",
+              blocks: [
+                { id: "pin", type: "pin", visible: true, for_companions: true, title_es: "PIN" },
+                { id: "t1", type: "texto", visible: true, for_companions: false, title_es: "Privado", body_es: "Solo titular QA" },
+                { id: "t2", type: "texto", visible: true, for_companions: true, title_es: "Para grupo", body_es: "Para acompañantes QA" },
+              ],
+            },
+          ],
+        },
+      }),
+    ]);
+
+    const crear = async (label: string | null) =>
+      (
+        await asAnonCommitting(async (c) =>
+          c.query<{ r: { id: string; token: string; label: string | null } }>(
+            "select public.create_portal_companion($1::uuid, $2) as r",
+            [titularToken, label],
+          ),
+        )
+      ).rows[0].r;
+    const infoCompanion = async (tok: string) =>
+      (
+        await asAnon(async (c) =>
+          c.query<{ info: Record<string, unknown> }>(
+            "select public.guest_portal_info_companion($1) as info",
+            [tok],
+          ),
+        )
+      ).rows[0].info;
+
+    await asUserCommitting(ADMIN, (c) =>
+      c.query("select public.set_hotel_guest_companions_limit($1::uuid, 2)", [hotelId]),
+    );
+
+    const primero = await crear("Mamá QA");
+    expect(primero.token).toMatch(/^[0-9a-f]{64}$/);
+    const segundo = await crear(null);
+    expect(
+      await expectSqlError(() => crear("Tercero QA")),
+    ).toBe("23514");
+
+    // El acompañante ve lo informativo, sin cuenta, sin PIN y solo sus bloques.
+    const vista = await infoCompanion(primero.token);
+    expect(vista.ok).toBe(true);
+    expect(vista.role).toBe("companion");
+    expect(vista.companion).toMatchObject({ label: "Mamá QA" });
+    const bookingVista = vista.booking as Record<string, unknown>;
+    expect(bookingVista).not.toHaveProperty("total_cents");
+    expect(bookingVista).not.toHaveProperty("balance_cents");
+    const layoutVista = JSON.stringify((vista.hotel as Record<string, unknown>).guest_portal_layout);
+    expect(layoutVista).toContain("Para acompañantes QA");
+    expect(layoutVista).not.toContain("Solo titular QA");
+    expect(layoutVista).not.toContain('"pin"');
+
+    // El token del titular no sirve como acompañante.
+    expect((await infoCompanion(titularToken)).ok).toBe(false);
+
+    // Revocar con el token de otra reserva no revoca; con el propio, sí.
+    const { rows: otroToken } = await client.query<{ token: string }>(
+      `insert into public.bookings (hotel_id, code, guest_id, check_in, check_out, status, total_cents)
+       values ($1, 'PORTAL-ACOMP2', $2, (now() at time zone 'UTC')::date,
+               (now() at time zone 'UTC')::date + 2, 'checked_in', 50000)
+       returning checkin_token as token`,
+      [hotelId, guestRows[0].id],
+    );
+    const revocaAjeno = await asAnonCommitting(async (c) =>
+      c.query<{ r: { revoked: boolean } }>(
+        "select public.revoke_portal_companion($1::uuid, $2::uuid) as r",
+        [otroToken[0].token, primero.id],
+      ),
+    );
+    expect(revocaAjeno.rows[0].r.revoked).toBe(false);
+    expect((await infoCompanion(primero.token)).ok).toBe(true);
+
+    const revocaPropio = await asAnonCommitting(async (c) =>
+      c.query<{ r: { revoked: boolean } }>(
+        "select public.revoke_portal_companion($1::uuid, $2::uuid) as r",
+        [titularToken, primero.id],
+      ),
+    );
+    expect(revocaPropio.rows[0].r.revoked).toBe(true);
+    expect((await infoCompanion(primero.token)).ok).toBe(false);
+
+    // Vencimiento: pasado el expires_at ya no entra.
+    await client.query(
+      "update public.guest_portal_companions set expires_at = now() - interval '1 hour' where id = $1",
+      [segundo.id],
+    );
+    expect((await infoCompanion(segundo.token)).ok).toBe(false);
+
+    // Tope 0 = apagado; fuera de rango no se guarda.
+    await asUserCommitting(ADMIN, (c) =>
+      c.query("select public.set_hotel_guest_companions_limit($1::uuid, 0)", [hotelId]),
+    );
+    expect(await expectSqlError(() => crear("No debería"))).toBe("23514");
+    expect(
+      await expectSqlError(() =>
+        asUserCommitting(ADMIN, (c) =>
+          c.query("select public.set_hotel_guest_companions_limit($1::uuid, 11)", [hotelId]),
+        ),
+      ),
+    ).toBe("23514");
+
+    // Auditoría: crear/revocar quedaron, sin el nombre ni el token.
+    const { rows: audit } = await client.query<{ detail: Record<string, unknown> }>(
+      `select detail from public.audit_log
+        where hotel_id = $1 and entity = 'guest_portal_companion' order by id desc limit 1`,
+      [hotelId],
+    );
+    const auditJson = JSON.stringify(audit[0].detail);
+    expect(auditJson).not.toContain("Mamá QA");
+    expect(auditJson).not.toContain(segundo.token);
+    expect(acompBookingId).toBeTruthy();
+  });
 });

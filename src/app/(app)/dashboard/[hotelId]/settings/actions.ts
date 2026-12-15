@@ -297,6 +297,26 @@ export async function saveHotelGuestPortalContent(formData: FormData) {
   ok(hotelId, "checkin", "Información para huéspedes guardada");
 }
 
+/** Tope de enlaces de acompañantes activos por reserva (Paquete 26, M6): 0 = apagado, máx. 10. */
+export async function saveGuestCompanionsLimit(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "settings", "manage");
+
+  const max = Number(String(formData.get("companionsMax") ?? ""));
+  if (!Number.isInteger(max) || max < 0 || max > 10) {
+    fail(hotelId, "checkin", "El tope de enlaces debe estar entre 0 y 10.");
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_hotel_guest_companions_limit", {
+    p_hotel_id: hotelId,
+    p_max: max,
+  });
+
+  if (error) fail(hotelId, "checkin", error.message);
+  ok(hotelId, "checkin", "Tope de enlaces para acompañantes guardado");
+}
+
 export type GuestRulesPdfResult = { ok: true } | { error: string };
 
 function rulesPdfKey(lang: "es" | "en"): string {
