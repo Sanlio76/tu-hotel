@@ -3782,6 +3782,19 @@ export function WebsiteEditor({
                 <p className="mt-0.5 text-xs text-stone-500">
                   Los traemos de Ajustes y los ponemos en los textos del sitio. Cambiarlos acá no modifica Ajustes.
                 </p>
+                {(() => {
+                  const tpl = SITE_TEMPLATES.find((t) => t.id === startTemplate);
+                  const fotos = tpl?.canvas.objects.filter(
+                    (o) => o.type === "image" && o.placeholder,
+                  ).length ?? 0;
+                  return fotos > 0 ? (
+                    <p className="mt-3 max-w-xl rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
+                      Faltan tus fotos: esta plantilla trae {fotos}{" "}
+                      {fotos === 1 ? "imagen marcada" : "imágenes marcadas"} con el lugar de cada
+                      foto. Podés cambiarlas después desde el panel de cada imagen («Cambiar foto»).
+                    </p>
+                  ) : null;
+                })()}
                 <div className="mt-4 grid max-w-xl grid-cols-1 gap-3 sm:grid-cols-2">
                   {(
                     [

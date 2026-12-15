@@ -197,3 +197,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Trazos solo con `d`:** `pointsFromPathData` recupera los puntos para mostrarlos (M, L, H, V, C, Q, Z absolutos y relativos) sin modificar lo guardado; los `pts` se escriben recién al arrastrar un punto o una manija, con un `d` equivalente. Arcos (A), S/T y subrutas múltiples no se pueden representar como `pts`: esos trazos se siguen mostrando igual, pero sin puntos editables.
 - **Nota:** hoy «Vector / SVG» del editor sube el archivo como **imagen**, no como trazo; el parser aplica a objetos `path` ya guardados solo con `d`.
 - **Impacto si cambia:** si se quiere editar arcos o subrutas, o importar un SVG como trazo editable (no como imagen), hace falta ampliar el parser o convertir el archivo a puntos: es un cambio nuevo, no un ajuste de esta tarea.
+
+## A-87 — Plantillas por carpeta: índice generado y fotos como marcadores
+
+- **Supuesto:** agregar una plantilla es crear `src/plantillas-sitio/<id>/plantilla.json`, correr `npm run plantilla:indice` (regenera el `index.ts` estático) y `npm run plantilla:validar`. Las fotos de plantilla nunca llevan URL (ni picsum): van como `placeholder: true` con el `alt` descriptivo, y el hotel las reemplaza al crear su sitio. El ancho habitual es 1200 (la `minimal` heredada conserva 1100 para no cambiar cómo se ve).
+- **Impacto si cambia:** si algún día se quiere empaquetar plantillas con fotos reales incluidas, hay que decidir dónde viven esos binarios (repo vs. storage) y cómo los referencia el JSON; el cargador y la validación ya separan «marcador sin url» de «foto cargada» por el campo `placeholder`.

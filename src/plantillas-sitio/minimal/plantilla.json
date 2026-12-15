@@ -1,0 +1,272 @@
+{
+  "id": "minimal",
+  "name": "Minimal",
+  "description": "Página completa de líneas limpias: hero protagonista, esencia, tres servicios, reserva centrada y contacto.",
+  "category": "Minimalista",
+  "theme": {
+    "primary": "#2f3a36",
+    "accent": "#a8875a",
+    "background": "#ffffff",
+    "text": "#2b2b2b",
+    "font": "sans"
+  },
+  "canvas": {
+    "width": 1100,
+    "height": 2700,
+    "background": "#ffffff",
+    "objects": [
+      {
+        "id": "mi-kicker",
+        "type": "text",
+        "x": 100,
+        "y": 80,
+        "w": 900,
+        "h": 32,
+        "text": "CHASCOMÚS · ARGENTINA",
+        "fontSize": 14,
+        "color": "#a8875a",
+        "bold": true,
+        "align": "center"
+      },
+      {
+        "id": "mi-title",
+        "type": "text",
+        "x": 100,
+        "y": 120,
+        "w": 900,
+        "h": 100,
+        "text": "Un lugar para desconectar",
+        "fontSize": 52,
+        "color": "#2f3a36",
+        "bold": true,
+        "align": "center"
+      },
+      {
+        "id": "mi-sub",
+        "type": "text",
+        "x": 100,
+        "y": 230,
+        "w": 900,
+        "h": 50,
+        "text": "Naturaleza, calma y confort",
+        "fontSize": 22,
+        "color": "#2b2b2b",
+        "align": "center"
+      },
+      {
+        "id": "mi-hero",
+        "type": "image",
+        "x": 100,
+        "y": 320,
+        "w": 900,
+        "h": 520,
+        "alt": "Vista del hotel",
+        "placeholder": true
+      },
+      {
+        "id": "mi-line-1",
+        "type": "shape",
+        "shape": "line",
+        "x": 100,
+        "y": 880,
+        "w": 900,
+        "h": 2,
+        "stroke": "#d6d0c4",
+        "strokeWidth": 2
+      },
+      {
+        "id": "mi-intro-kicker",
+        "type": "text",
+        "x": 100,
+        "y": 930,
+        "w": 900,
+        "h": 32,
+        "text": "ESENCIA",
+        "fontSize": 14,
+        "color": "#a8875a",
+        "bold": true
+      },
+      {
+        "id": "mi-intro-title",
+        "type": "text",
+        "x": 100,
+        "y": 970,
+        "w": 900,
+        "h": 76,
+        "text": "Lo esencial, bien hecho",
+        "fontSize": 46,
+        "color": "#2f3a36",
+        "bold": true
+      },
+      {
+        "id": "mi-intro-sub",
+        "type": "text",
+        "x": 100,
+        "y": 1052,
+        "w": 900,
+        "h": 70,
+        "text": "Sin ruido, sin apuro. Solo lo que hace falta para descansar bien.",
+        "fontSize": 20,
+        "color": "#2b2b2b"
+      },
+      {
+        "id": "mi-service-1",
+        "type": "image",
+        "x": 100,
+        "y": 1160,
+        "w": 280,
+        "h": 220,
+        "alt": "Habitación",
+        "placeholder": true
+      },
+      {
+        "id": "mi-service-2",
+        "type": "image",
+        "x": 410,
+        "y": 1160,
+        "w": 280,
+        "h": 220,
+        "alt": "Jardín",
+        "placeholder": true
+      },
+      {
+        "id": "mi-service-3",
+        "type": "image",
+        "x": 720,
+        "y": 1160,
+        "w": 280,
+        "h": 220,
+        "alt": "Desayuno",
+        "placeholder": true
+      },
+      {
+        "id": "mi-service-label-1",
+        "type": "text",
+        "x": 100,
+        "y": 1400,
+        "w": 280,
+        "h": 40,
+        "text": "Dormir",
+        "fontSize": 18,
+        "color": "#2f3a36",
+        "align": "center"
+      },
+      {
+        "id": "mi-service-label-2",
+        "type": "text",
+        "x": 410,
+        "y": 1400,
+        "w": 280,
+        "h": 40,
+        "text": "Caminar",
+        "fontSize": 18,
+        "color": "#2f3a36",
+        "align": "center"
+      },
+      {
+        "id": "mi-service-label-3",
+        "type": "text",
+        "x": 720,
+        "y": 1400,
+        "w": 280,
+        "h": 40,
+        "text": "Comer",
+        "fontSize": 18,
+        "color": "#2f3a36",
+        "align": "center"
+      },
+      {
+        "id": "mi-line-2",
+        "type": "shape",
+        "shape": "line",
+        "x": 100,
+        "y": 1510,
+        "w": 900,
+        "h": 2,
+        "stroke": "#d6d0c4",
+        "strokeWidth": 2
+      },
+      {
+        "id": "mi-book-kicker",
+        "type": "text",
+        "x": 100,
+        "y": 1560,
+        "w": 900,
+        "h": 32,
+        "text": "RESERVAS",
+        "fontSize": 14,
+        "color": "#a8875a",
+        "bold": true,
+        "align": "center"
+      },
+      {
+        "id": "mi-book-title",
+        "type": "text",
+        "x": 100,
+        "y": 1600,
+        "w": 900,
+        "h": 70,
+        "text": "Quedate unos días",
+        "fontSize": 42,
+        "color": "#2f3a36",
+        "bold": true,
+        "align": "center"
+      },
+      {
+        "id": "mi-book-sub",
+        "type": "text",
+        "x": 100,
+        "y": 1680,
+        "w": 900,
+        "h": 50,
+        "text": "Elegí tus fechas y te contactamos con la disponibilidad.",
+        "fontSize": 20,
+        "color": "#2b2b2b",
+        "align": "center"
+      },
+      {
+        "id": "mi-booking",
+        "type": "booking",
+        "x": 300,
+        "y": 1760,
+        "w": 500,
+        "h": 600
+      },
+      {
+        "id": "mi-contact",
+        "type": "text",
+        "x": 100,
+        "y": 2410,
+        "w": 900,
+        "h": 60,
+        "text": "reservas@tuhotel.com · +54 2241 00-0000",
+        "fontSize": 18,
+        "color": "#2b2b2b",
+        "align": "center"
+      },
+      {
+        "id": "mi-line-3",
+        "type": "shape",
+        "shape": "line",
+        "x": 100,
+        "y": 2510,
+        "w": 900,
+        "h": 2,
+        "stroke": "#d6d0c4",
+        "strokeWidth": 2
+      },
+      {
+        "id": "mi-foot",
+        "type": "text",
+        "x": 100,
+        "y": 2540,
+        "w": 900,
+        "h": 50,
+        "text": "Tu hotel · Chascomús",
+        "fontSize": 14,
+        "color": "#6b7280",
+        "align": "center"
+      }
+    ]
+  }
+}

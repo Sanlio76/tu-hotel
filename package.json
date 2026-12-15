@@ -21,7 +21,9 @@
     "deploy:cloudflare": "npm run build:cloudflare && npm run check:cloudflare && wrangler deploy",
     "verify:staging": "tsx scripts/verify-staging.ts",
     "verify:hotel-staff": "tsx scripts/verify-hotel-staff.ts",
-    "setup:storage": "tsx scripts/setup-storage.ts"
+    "setup:storage": "tsx scripts/setup-storage.ts",
+    "plantilla:validar": "tsx scripts/validar-plantillas.ts",
+    "plantilla:indice": "tsx scripts/generar-indice-plantillas.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
