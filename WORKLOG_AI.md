@@ -8060,3 +8060,25 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - PR #142 mergeado (`4a5f242`). Sin migraciones nuevas en el merge.
 - Publicado desde `master` actualizado con `npm run deploy:cloudflare`. Worker `6ed26070`.
 - **Comprobación en producción:** `/` 307 a `/login`, `/login` 200, `/dashboard` 307, `/h/demo-giraldilla` 200, `/h/demo-giraldilla/reservar` 200 y `/sw.js` 200.
+
+## 2026-12-15 — Rediseño del login: dos paneles (8.240)
+
+**Pedido del responsable:** rediseñar la pantalla de login según el diseño aprobado del lienzo (artboard «Login — moderno de dos paneles»). La server action `signIn` no se toca. Rama nueva y PR, sin publicar. **Rama:** `muse-login-diseno`. Nota: el artboard no devolvió contenido al abrirlo desde acá; se implementó la especificación detallada del pedido. (Numeración renumerada al resolver el conflicto con `master` tras publicar plantillas como 8.238/D-239/A-87/E.167.)
+
+**Cambios (solo presentación; `src/app/login/actions.ts` intacto):**
+- **Dos paneles:** izquierda laguna `#134E48` (oculta en pantallas angostas) con logo oscuro, título «Todo tu hotel, en un solo lugar.», subtítulo, 3 puntos con tilde dorada (picaporte `#C8932F`, token `accent-600`) y pie; derecha con el formulario centrado en `max-width: 380px`. En celular no hay panel izquierdo y el logo va arriba.
+- **Campos:** Correo y Contraseña con `<label>`; botón **Mostrar/Ocultar dentro del campo de contraseña** (`aria-label` «Mostrar contraseña»/«Ocultar contraseña») en un componente cliente chico (`password-field.tsx`) dedicado solo a eso. Botones y toques ≥44 px (inputs y botones `h-12`/`min-h-12`).
+- **Aviso fijo debajo del botón:** «¿Olvidaste tu contraseña? Pedile a quien administra tu hotel que la restablezca.» (sin enlace: no hay recuperación por email).
+- **Error:** se mantiene el mensaje que ya llegaba por `?error=`, con el estilo del diseño y `role="alert"`.
+- **Selector ES/EN arriba a la derecha:** usa el mecanismo de idioma existente del proyecto (cookie `lang`, la misma del sitio público) guardándola al elegir y leyéndola en el servidor con `parseLang`; textos en un diccionario es/en dentro del propio login.
+- **Envío:** un gate cliente mínimo (`submit-gate.tsx`) muestra `PantallaDeCarga` sobre toda la pantalla desde el envío hasta la respuesta (no se tocaron ese componente ni `carga.config.ts`).
+- **Pie fijo:** «Versión de demostración con datos ficticios. No ingreses credenciales reales.»
+- **Marca:** laguna `#134E48` (`brand-800`), picaporte `#C8932F` (`accent-600`), arena (`arena`) y tinta (`tinta`); Quicksand (`font-brand`) en títulos.
+
+**Verificación:**
+- `npm run typecheck` y `npm run lint` sin errores.
+- `npm test`: 440 unitarias + 373 de base, todas OK.
+- `npm run build` OK. E2E del login (el único spec, una corrida): `raiz-login` extendida a 390 px — sin panel izquierdo, logo arriba, aviso de contraseña, mostrar/ocultar funciona — y sigue al panel al iniciar sesión. 1 OK.
+- Captura de escritorio en `D:\Desktop\IMAGENES\qa_login-1440.png` (1440 px).
+
+**Pendiente:** queda en rama/PR, sin publicar.
