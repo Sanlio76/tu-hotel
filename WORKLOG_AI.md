@@ -7795,3 +7795,11 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - `npm run build` OK. E2E puntual `raiz-login`: 1 OK.
 
 **Pendiente:** queda en rama/PR, sin publicar ni desplegar.
+
+## 2026-12-14 — Publicación de E.157 (8.227)
+
+**Pedido del responsable:** «publicá» (el primer intento se había detenido a pedido del responsable, sin llegar a publicar).
+- PR #129 mergeado (`ec59fd9`). Sin migraciones nuevas en el merge.
+- Publicado desde `master` actualizado con `npm run deploy:cloudflare`. Worker `6fb4b6a9`.
+- **Comprobación en producción:** `/` 307 a `/login`, `/login` 200, `/dashboard` 307 a `/login`, `/h/demo-giraldilla` 200 y `/h/demo-giraldilla/reservar` 200.
+- **Suite E2E completa:** no se corrió. Antes del merge: `typecheck`, `lint`, `npm test` (418 + 370), `build`, E2E puntual `raiz-login` y CI del PR #129, todo OK.
