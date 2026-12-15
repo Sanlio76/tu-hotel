@@ -12,10 +12,14 @@ import { formatPdfSize } from "@/lib/guest-rules-pdf";
 import { MAX_UPLOAD_BYTES } from "@/lib/image-upload";
 import { MAX_PDF_BYTES } from "@/lib/pdf-upload";
 import {
+  addGuestPortalPage,
+  deleteGuestPortalPage,
   guestPortalLayoutSchema,
   isDeletableGuestPortalBlock,
   mergePortalTemplate,
   moveGuestPortalBlock,
+  moveGuestPortalBlockToPage,
+  moveGuestPortalPage,
   newGuestPortalBlock,
   nextGuestPortalBlockId,
   normalizeGuestPortalLayout,
@@ -102,23 +106,30 @@ export function GuestPortalEditor({
     name_es: "Mi estadía",
     blocks: [],
   };
-  const [page0, setPage0] = useState<GuestPortalPageLayout>(firstPage);
-  const [extraPages, setExtraPages] = useState<GuestPortalPageLayout[]>(initialLayout.pages.slice(1));
-  const blocks = page0.blocks;
+  const [pages, setPages] = useState<GuestPortalPageLayout[]>(
+    initialLayout.pages.length > 0 ? initialLayout.pages : [firstPage],
+  );
+  const [activePageId, setActivePageId] = useState<string>(firstPage.id);
+  const activePage = pages.find((p) => p.id === activePageId) ?? pages[0] ?? firstPage;
+  const blocks = activePage.blocks;
   const setBlocks = (
     updater: GuestPortalBlock[] | ((prev: GuestPortalBlock[]) => GuestPortalBlock[]),
   ) =>
-    setPage0((prev) => ({
-      ...prev,
-      blocks: typeof updater === "function" ? updater(prev.blocks) : updater,
-    }));
+    setPages((prev) =>
+      prev.map((p) =>
+        p.id === activePage.id
+          ? { ...p, blocks: typeof updater === "function" ? updater(p.blocks) : updater }
+          : p,
+      ),
+    );
   const [selectedId, setSelectedId] = useState<string | null>(firstPage.blocks[0]?.id ?? null);
   const [showTemplates, setShowTemplates] = useState(false);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(templates[0]?.id ?? null);
   const [confirmApply, setConfirmApply] = useState(false);
+  const [confirmDeletePageId, setConfirmDeletePageId] = useState<string | null>(null);
   const [undoSnapshot, setUndoSnapshot] = useState<{
-    page0: GuestPortalPageLayout;
-    extraPages: GuestPortalPageLayout[];
+    pages: GuestPortalPageLayout[];
+    activePageId: string;
   } | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -130,8 +141,8 @@ export function GuestPortalEditor({
   const selected = blocks.find((b) => b.id === selectedId) ?? null;
 
   const layoutToSave = useMemo(
-    () => normalizeGuestPortalLayout({ v: 1, pages: [page0, ...extraPages] }),
-    [page0, extraPages],
+    () => normalizeGuestPortalLayout({ v: 1, pages }),
+    [pages],
   );
   const layoutJson = JSON.stringify(layoutToSave);
   const initialLayoutJson = useMemo(
@@ -143,12 +154,12 @@ export function GuestPortalEditor({
   const selectedTemplate = templates.find((t) => t.id === selectedTemplateId) ?? templates[0] ?? null;
 
   function applyTemplate(tpl: PortalTemplate) {
-    setUndoSnapshot({ page0, extraPages });
-    const merged = mergePortalTemplate({ v: 1, pages: [page0, ...extraPages] }, tpl.layout);
-    const nextFirst = merged.pages[0] ?? page0;
-    setPage0(nextFirst);
-    setExtraPages(merged.pages.slice(1));
-    setSelectedId(nextFirst.blocks[0]?.id ?? null);
+    setUndoSnapshot({ pages, activePageId });
+    const merged = mergePortalTemplate({ v: 1, pages }, tpl.layout);
+    setPages(merged.pages);
+    const nextFirst = merged.pages[0];
+    if (nextFirst) setActivePageId(nextFirst.id);
+    setSelectedId(nextFirst?.blocks[0]?.id ?? null);
     setConfirmApply(false);
     setShowTemplates(false);
     setFormError(null);
@@ -156,10 +167,60 @@ export function GuestPortalEditor({
 
   function undoTemplate() {
     if (!undoSnapshot) return;
-    setPage0(undoSnapshot.page0);
-    setExtraPages(undoSnapshot.extraPages);
-    setSelectedId(undoSnapshot.page0.blocks[0]?.id ?? null);
+    setPages(undoSnapshot.pages);
+    setActivePageId(undoSnapshot.activePageId);
+    setSelectedId(undoSnapshot.pages[0]?.blocks[0]?.id ?? null);
     setUndoSnapshot(null);
+  }
+
+  function onAddPage() {
+    const next = addGuestPortalPage(pages);
+    if (!next) {
+      setFormError("El portal admite hasta 5 páginas.");
+      return;
+    }
+    setPages(next);
+    const creada = next[next.length - 1];
+    if (creada) {
+      setActivePageId(creada.id);
+      setSelectedId(null);
+    }
+    setFormError(null);
+  }
+
+  function onDeletePage(id: string) {
+    const next = deleteGuestPortalPage(pages, id);
+    setConfirmDeletePageId(null);
+    if (!next) {
+      setFormError(
+        "No se puede borrar esa página: la primera no se borra, o sus bloques no entran en la primera página, o ambas tienen el código de cargo.",
+      );
+      return;
+    }
+    setPages(next);
+    if (id === activePageId) setActivePageId(next[0]?.id ?? activePageId);
+    setSelectedId(next[0]?.blocks[0]?.id ?? null);
+    setFormError(null);
+  }
+
+  function onMoveBlockToPage(blockId: string, targetPageId: string) {
+    if (!targetPageId) return;
+    const target = pages.find((p) => p.id === targetPageId);
+    const moved = blocks.find((b) => b.id === blockId);
+    if (!target || !moved) return;
+    if (target.blocks.length >= 30) {
+      setFormError("Esa página ya tiene el máximo de 30 bloques.");
+      return;
+    }
+    setPages((prev) => moveGuestPortalBlockToPage(prev, blockId, targetPageId));
+    setActivePageId(targetPageId);
+    // Si el destino ya tenía ese id, el helper renombra el movido.
+    setSelectedId(
+      target.blocks.some((b) => b.id === blockId)
+        ? nextGuestPortalBlockId(target.blocks, moved.type)
+        : blockId,
+    );
+    setFormError(null);
   }
 
   useEffect(() => {
@@ -234,7 +295,8 @@ export function GuestPortalEditor({
       setFormError("La página ya tiene el máximo de 30 bloques.");
       return;
     }
-    const id = nextGuestPortalBlockId(blocks, type);
+    // El id es único en todo el layout (mover entre páginas no debe colisionar).
+    const id = nextGuestPortalBlockId(pages.flatMap((p) => p.blocks), type);
     setBlocks((prev) => [...prev, newGuestPortalBlock(type, id)]);
     setSelectedId(id);
     setShowAdd(false);
@@ -268,6 +330,160 @@ export function GuestPortalEditor({
     <div data-testid="guest-portal-editor" className="mt-4">
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0">
+          <div data-testid="portal-pages-tabs" className="mb-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {pages.map((page, index) => {
+                const pageName = page.name_es.trim() || "Página";
+                const isActive = page.id === activePage.id;
+                return (
+                  <span
+                    key={page.id}
+                    data-testid="portal-page-tab-wrap"
+                    data-page-id={page.id}
+                    className="inline-flex items-center gap-1"
+                  >
+                    <button
+                      type="button"
+                      data-testid="portal-page-tab"
+                      aria-current={isActive ? "page" : undefined}
+                      onClick={() => {
+                        setActivePageId(page.id);
+                        setSelectedId(page.blocks[0]?.id ?? null);
+                      }}
+                      className={`inline-flex min-h-11 items-center rounded-full border px-3 text-sm font-medium transition-colors ${
+                        isActive
+                          ? "border-brand-800 bg-brand-800 text-white"
+                          : "border-stone-300 bg-white text-stone-700 hover:bg-stone-50"
+                      }`}
+                    >
+                      {pageName}
+                    </button>
+                    {canManage && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={index === 0}
+                          aria-label={`Mover página ${pageName} a la izquierda`}
+                          onClick={() =>
+                            setPages((prev) => moveGuestPortalPage(prev, page.id, -1))
+                          }
+                          className={touchButton}
+                        >
+                          ←
+                        </button>
+                        <button
+                          type="button"
+                          disabled={index === pages.length - 1}
+                          aria-label={`Mover página ${pageName} a la derecha`}
+                          onClick={() =>
+                            setPages((prev) => moveGuestPortalPage(prev, page.id, 1))
+                          }
+                          className={touchButton}
+                        >
+                          →
+                        </button>
+                        {index > 0 && (
+                          <button
+                            type="button"
+                            aria-label={`Borrar página ${pageName}`}
+                            onClick={() => setConfirmDeletePageId(page.id)}
+                            className="inline-flex min-h-11 items-center rounded-lg border border-red-300 bg-white px-2 text-xs font-medium text-red-700 hover:bg-red-50"
+                          >
+                            Borrar página
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </span>
+                );
+              })}
+              {canManage && pages.length < 5 && (
+                <button
+                  type="button"
+                  onClick={onAddPage}
+                  className="inline-flex min-h-11 items-center rounded-full border border-dashed border-stone-400 bg-white px-3 text-sm font-semibold text-stone-800 hover:bg-stone-50"
+                >
+                  ＋ Página
+                </button>
+              )}
+            </div>
+
+            {confirmDeletePageId &&
+              (() => {
+                const page = pages.find((p) => p.id === confirmDeletePageId);
+                if (!page) return null;
+                const pageName = page.name_es.trim() || "Página";
+                return (
+                  <div
+                    data-testid="portal-page-delete-confirm"
+                    className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2"
+                  >
+                    <p className="text-sm text-red-900">
+                      ¿Borrar la página «{pageName}»?
+                      {page.blocks.length > 0
+                        ? ` Sus ${page.blocks.length} bloques pasan a la primera página.`
+                        : " No tiene bloques."}
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={!canManage}
+                        onClick={() => onDeletePage(page.id)}
+                        className="inline-flex min-h-11 items-center rounded-lg bg-red-700 px-3 text-sm font-semibold text-white"
+                      >
+                        Sí, borrar página
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeletePageId(null)}
+                        className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 bg-white px-3 text-sm font-medium text-stone-700"
+                      >
+                        No, volver
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
+
+            {canManage && (
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <Field label="Nombre de la página (español)" htmlFor="portal-active-page-name-es">
+                  <input
+                    id="portal-active-page-name-es"
+                    className={`${inputClass} min-h-11`}
+                    value={activePage.name_es}
+                    maxLength={80}
+                    onChange={(e) =>
+                      setPages((prev) =>
+                        prev.map((p) =>
+                          p.id === activePage.id ? { ...p, name_es: e.target.value } : p,
+                        ),
+                      )
+                    }
+                  />
+                </Field>
+                <Field label="Nombre de la página (inglés, opcional)" htmlFor="portal-active-page-name-en">
+                  <input
+                    id="portal-active-page-name-en"
+                    className={`${inputClass} min-h-11`}
+                    value={activePage.name_en ?? ""}
+                    maxLength={80}
+                    placeholder="Opcional"
+                    onChange={(e) =>
+                      setPages((prev) =>
+                        prev.map((p) =>
+                          p.id === activePage.id
+                            ? { ...p, name_en: e.target.value ? e.target.value : undefined }
+                            : p,
+                        ),
+                      )
+                    }
+                  />
+                </Field>
+              </div>
+            )}
+          </div>
+
           {canManage && (
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <button
@@ -991,6 +1207,26 @@ export function GuestPortalEditor({
                   El pase QR siempre está visible para acompañantes; el PIN y los datos
                   personales nunca.
                 </p>
+              )}
+
+              {canManage && pages.length > 1 && (
+                <label className="mt-4 block max-w-xs text-sm text-stone-700">
+                  Mover a otra página
+                  <select
+                    value=""
+                    onChange={(e) => onMoveBlockToPage(selected.id, e.target.value)}
+                    className={`${inputClass} mt-1 min-h-11`}
+                  >
+                    <option value="">Elegir página…</option>
+                    {pages
+                      .filter((p) => p.id !== activePage.id)
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name_es.trim() || "Página"}
+                        </option>
+                      ))}
+                  </select>
+                </label>
               )}
             </section>
           )}

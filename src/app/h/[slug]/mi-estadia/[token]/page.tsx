@@ -10,6 +10,7 @@ import {
   type PortalBlockContext,
 } from "@/components/guest-portal/portal-block-view";
 import {
+  pickLocalized,
   resolveGuestPortalLayout,
   visibleBlocks,
 } from "@/lib/guest-portal-layout";
@@ -18,6 +19,7 @@ import { parseLang, T } from "@/lib/translations";
 import { createAnonClient } from "@/lib/supabase/anon";
 
 import type { CompanionItem, OneTimeCodeItem } from "./actions";
+import { CheckinAnchorRedirect } from "./checkin-anchor";
 import { CheckinSection } from "./checkin-section";
 import { CompanionShare } from "./companions-share";
 import { OneTimeCodeShare } from "./one-time-code-share";
@@ -86,10 +88,10 @@ export default async function GuestPortalPage({
   searchParams,
 }: {
   params: Promise<{ slug: string; token: string }>;
-  searchParams: Promise<{ ok?: string; error?: string; pago?: string }>;
+  searchParams: Promise<{ ok?: string; error?: string; pago?: string; p?: string }>;
 }) {
   const { slug, token } = await params;
-  const { ok, error, pago } = await searchParams;
+  const { ok, error, pago, p: pageParam } = await searchParams;
   // Titular = UUID; acompañante = token hex de 64 (la validación real va en las RPC).
   if (!UUID_RE.test(token) && !/^[0-9a-f]{64}$/i.test(token)) notFound();
 
@@ -236,10 +238,20 @@ export default async function GuestPortalPage({
     info.hotel.guest_portal_layout ?? guestSettings.guest_portal_layout ?? null,
   );
   const homePage = portalLayout.pages[0];
+  // Páginas múltiples (M4): la activa va en ?p=id (compartible); si el id no
+  // existe se muestra la primera. Con una sola página no hay menú.
+  const activePage =
+    portalLayout.pages.find((page) => page.id === pageParam) ?? homePage;
+  const pageVisibleForRole = (page: (typeof portalLayout.pages)[number]) =>
+    visibleBlocks(page).filter(
+      (b) => role === "titular" || (b.for_companions && b.type !== "pin"),
+    );
   // El acompañante solo ve bloques for_companions (y nunca el PIN, aunque el layout lo fuerce visible).
-  const visible = visibleBlocks(homePage).filter(
-    (b) => role === "titular" || (b.for_companions && b.type !== "pin"),
-  );
+  const visible = pageVisibleForRole(activePage);
+  const checkinPageId =
+    portalLayout.pages.find((page) =>
+      pageVisibleForRole(page).some((b) => b.type === "checkin"),
+    )?.id ?? null;
 
   const { hotel, booking } = info;
   const charges = role === "titular" ? (info.charges ?? []) : [];
@@ -369,6 +381,41 @@ export default async function GuestPortalPage({
           {nights} {nights === 1 ? t.noche : t.noches}
         </p>
       </section>
+
+      {portalLayout.pages.length > 1 && (
+        <>
+          <CheckinAnchorRedirect
+            activePageId={activePage.id}
+            checkinPageId={checkinPageId}
+          />
+          <nav
+            data-testid="portal-page-tabs"
+            aria-label={lang === "en" ? "Stay pages" : "Páginas de la estadía"}
+            className="flex gap-2 overflow-x-auto pb-1"
+          >
+            {portalLayout.pages.map((page) => {
+              const isActive = page.id === activePage.id;
+              return (
+                <Link
+                  key={page.id}
+                  href={`?p=${encodeURIComponent(page.id)}`}
+                  data-testid="portal-page-tab"
+                  data-page-id={page.id}
+                  aria-current={isActive ? "page" : undefined}
+                  className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border px-4 text-sm font-medium transition-colors ${
+                    isActive
+                      ? "border-[var(--site-primary)] bg-[var(--site-primary)] text-white"
+                      : "border-stone-300 bg-white text-stone-700 hover:bg-stone-50"
+                  }`}
+                >
+                  {pickLocalized(page.name_es, page.name_en, lang) ??
+                    (lang === "en" ? "Page" : "Página")}
+                </Link>
+              );
+            })}
+          </nav>
+        </>
+      )}
 
       {visible.map((block) => (
         <PortalBlockView

@@ -384,9 +384,17 @@ export async function saveGuestPortalLayout(formData: FormData) {
     }
   }
 
-  // El PIN es obligatorio en la primera página: si faltara, vuelve en su lugar.
+  // El PIN existe una sola vez en todo el layout (M4): si faltara, vuelve a
+  // la primera página; si hay más de uno, no se guarda.
+  const pinCount = layout.pages.reduce(
+    (n, page) => n + page.blocks.filter((b) => b.type === "pin").length,
+    0,
+  );
+  if (pinCount > 1) {
+    fail(hotelId, "checkin", "El código de cargo (PIN) debe estar una sola vez en todo el diseño.");
+  }
   const first = layout.pages[0];
-  if (first && !first.blocks.some((b) => b.type === "pin")) {
+  if (first && pinCount === 0) {
     first.blocks.splice(1, 0, {
       id: "pin",
       type: "pin",
