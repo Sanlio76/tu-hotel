@@ -8267,3 +8267,15 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - Captura: `qa_portal-paginas-390.png` en `D:\Desktop\IMAGENES`.
 
 **Pendiente:** queda en rama/PR contra `master`, sin publicar (sin migración nueva).
+
+## 2026-12-15 — Publicación de M4: páginas múltiples (8.250)
+
+**Pedido del responsable:** mergear y publicar el paso M4.
+
+**Hecho comprobado:**
+- Migraciones: M4 no trae migración nueva; `db:migrate` sin pendientes en la base de producción.
+- Merge: PR #152 (`60cde3b`) contra `master`, con CI en verde.
+- Publicación: `npm run deploy:cloudflare` OK. **Worker `b2e0a405`** (`b2e0a405-7667-42c6-be92-50496cab69db`).
+- Smoke en producción: `/` → 307 a `/login`, `/login` 200, `/h/demo-giraldilla` 200, `/sw.js` 200.
+
+**Estado:** E.175 queda **publicada** con este Worker. Sin cambios de código después del deploy salvo este registro (rama de solo documentación).
