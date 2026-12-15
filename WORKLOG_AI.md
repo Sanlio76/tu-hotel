@@ -7803,3 +7803,26 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - Publicado desde `master` actualizado con `npm run deploy:cloudflare`. Worker `6fb4b6a9`.
 - **Comprobación en producción:** `/` 307 a `/login`, `/login` 200, `/dashboard` 307 a `/login`, `/h/demo-giraldilla` 200 y `/h/demo-giraldilla/reservar` 200.
 - **Suite E2E completa:** no se corrió. Antes del merge: `typecheck`, `lint`, `npm test` (418 + 370), `build`, E2E puntual `raiz-login` y CI del PR #129, todo OK.
+
+## 2026-12-14 — Opción «Mostrar encabezado» en el editor (8.228)
+
+**Pedido del responsable:** que el encabezado fijo del sitio público se pueda apagar desde el editor, sin romper tema ni tipografías. Tarea chica, en rama nueva y con PR, sin publicar. **Rama:** `muse-encabezado-editor`.
+
+**Hecho comprobado:**
+- El encabezado vivía en `src/app/h/[slug]/layout.tsx`, compartido por las páginas del hotel (editor) y por las del sistema (`/reservar`, `/agenda`, `/privacidad`, check-in, Mi estadía). Un layout no recibe la ruta, así que apagarlo solo en las del hotel sin duplicarlo pide leer la ruta en un componente cliente.
+- La vista previa (`/preview/[hotelId]`) arma su propio encabezado fijo en `preview-client.tsx`, separado del layout público.
+
+**Cambios:**
+- **Modelo:** `WebsiteContent.showHeader?: boolean` (si falta o es `true`, se muestra: los sitios existentes no cambian) + helper `siteHeaderEnabled(content)`.
+- **Validación del servidor:** `showHeader: z.boolean().optional()` en `websiteContentSchema` (se acepta ausente/true/false y se rechaza cualquier otro tipo).
+- **Layout público:** el encabezado se extrae a una constante y lo muestra u oculta `SiteHeaderGate` (nuevo, cliente, con `usePathname()`): con la opción apagada se oculta solo en las páginas del hotel (inicio y demás del editor, también en dominio propio); las páginas del sistema lo muestran siempre. El tema, las fuentes y el pie quedan en el layout, sin cambios.
+- **Editor:** interruptor «Mostrar el encabezado del sitio» en la sección de estilo (riel «Estilo» y panel sin selección), con aviso corto: sin encabezado se pierden el nombre, el menú, el selector de idioma y el botón Reservar de arriba, y el hotel puede armar los suyos con botones; las páginas del sistema lo mantienen.
+- **Vista previa:** el encabezado falso de `/preview/[hotelId]` respeta la misma opción, así vista previa y sitio público coinciden.
+- Sin migración: la opción viaja en el JSON de contenido ya existente.
+
+**Verificación:**
+- `npm run typecheck` y `npm run lint` sin errores.
+- `npm test`: 420 unitarias + 370 de base, todas OK (2 casos nuevos: schema acepta/rechaza `showHeader` y `siteHeaderEnabled` por defecto).
+- `npm run build` OK. E2E nueva `site-header`: apaga el encabezado en el editor, guarda y publica; en `/h/demo-giraldilla` no hay encabezado (sin banner ni enlace a `/reservar`) y en `/h/demo-giraldilla/reservar` sí aparece. 1 OK.
+
+**Pendiente:** queda en rama/PR, sin publicar ni desplegar.

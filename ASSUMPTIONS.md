@@ -147,3 +147,9 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Regla actual:** `/` redirige siempre a `/login`, haya sesión o no. La página `/login` no detecta una sesión ya abierta: muestra el formulario. Al enviarlo, `signIn` lleva al panel según el tipo de cuenta, sin bucle (`/` → `/login` se queda en `/login`).
 - **Impacto si cambia:** si se quiere que una persona con sesión entre directo al panel desde `/`, hay que decidir dónde se detecta la sesión (raíz o `/login`) como cambio nuevo; hoy no ocurre.
+
+## A-78 — Sin encabezado se pierde el selector de idioma (por ahora)
+
+- **Supuesto:** con «Mostrar el encabezado del sitio» apagado, las páginas del hotel quedan sin selector de idioma ES/EN (solo lo mantienen las páginas del sistema). El hotel puede armar su navegación con botones en el lienzo, pero hoy no hay forma de ofrecer el cambio de idioma dentro de esas páginas.
+- **Regla:** `showHeader` ausente o `true` = encabezado visible (los sitios existentes no cambian, incluido el idioma). El pie del sitio y la política de privacidad se mantienen siempre.
+- **Impacto si cambia:** si un hotel apagado necesita atender en dos idiomas, hay que decidir una vía propia (por ejemplo un objeto/botón de idioma en el lienzo o mantener el selector en otro lugar): es un cambio nuevo, no esta opción.

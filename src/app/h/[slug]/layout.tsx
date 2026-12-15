@@ -7,10 +7,11 @@ import { legalDataComplete } from "@/lib/legal-privacy-template";
 import { SITE_FONT_VARIABLES } from "@/lib/site-font-google";
 import { publicBasePath } from "@/lib/site-domain";
 import { parseLang, T } from "@/lib/translations";
-import { contentPages, getPublicHotel, navItems } from "@/lib/website";
+import { contentPages, getPublicHotel, navItems, siteHeaderEnabled } from "@/lib/website";
 import type { WebsiteContent } from "@/lib/website";
 
 import { LanguageSwitcher } from "./language-switcher";
+import { SiteHeaderGate } from "./site-header-gate";
 import { SiteNav } from "./site-nav";
 
 // Las fuentes self-hosted (Fraunces, Inter, …) se cargan en
@@ -103,28 +104,32 @@ export default async function HotelLayout({
 
   const basePath = await publicBasePath(slug);
 
+  const header = (
+    <header className="sticky top-0 z-10 border-b border-stone-200/70 bg-[var(--site-background)]/90 backdrop-blur">
+      <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 px-6 py-3.5">
+        <Link
+          href={basePath || "/"}
+          className="text-lg font-semibold tracking-tight text-[var(--site-primary)]"
+        >
+          {hotel.name}
+        </Link>
+        {pages.length > 1 && <SiteNav basePath={basePath} pages={pages} homeSlug={homeSlug} />}
+        <div className="flex items-center gap-3">
+          <LanguageSwitcher lang={lang} />
+          <Link
+            href={`/h/${slug}/reservar`}
+            className="rounded-lg bg-[var(--site-primary)] px-4 py-1.5 text-sm font-medium text-white transition-colors hover:opacity-90"
+          >
+            {t.reservar}
+          </Link>
+        </div>
+      </div>
+    </header>
+  );
+
   return (
     <div className={`${SITE_FONT_VARIABLES} flex min-h-dvh flex-col`} style={themeStyle}>
-      <header className="sticky top-0 z-10 border-b border-stone-200/70 bg-[var(--site-background)]/90 backdrop-blur">
-        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 px-6 py-3.5">
-          <Link
-            href={basePath || "/"}
-            className="text-lg font-semibold tracking-tight text-[var(--site-primary)]"
-          >
-            {hotel.name}
-          </Link>
-          {pages.length > 1 && <SiteNav basePath={basePath} pages={pages} homeSlug={homeSlug} />}
-          <div className="flex items-center gap-3">
-            <LanguageSwitcher lang={lang} />
-            <Link
-              href={`/h/${slug}/reservar`}
-              className="rounded-lg bg-[var(--site-primary)] px-4 py-1.5 text-sm font-medium text-white transition-colors hover:opacity-90"
-            >
-              {t.reservar}
-            </Link>
-          </div>
-        </div>
-      </header>
+      <SiteHeaderGate enabled={siteHeaderEnabled(hotel.content)}>{header}</SiteHeaderGate>
 
       <main className="flex-1">{children}</main>
 

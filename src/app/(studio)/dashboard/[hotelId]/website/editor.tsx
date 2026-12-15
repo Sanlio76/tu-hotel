@@ -20,6 +20,7 @@ import { CAROUSEL_STYLES } from "@/lib/carousel-styles";
 import {
   DEFAULT_CANVAS,
   contentPages,
+  siteHeaderEnabled,
   type Canvas,
   type CanvasObject,
   type CarouselImage,
@@ -2128,6 +2129,26 @@ export function WebsiteEditor({
                       <option value="sans">Sin serif (moderna)</option>
                       <option value="serif">Con serif (clásica)</option>
                     </select>
+                  </label>
+
+                  <label className="mt-3 flex items-start gap-2 text-[11px] font-medium text-stone-600">
+                    <input
+                      type="checkbox"
+                      checked={siteHeaderEnabled(draft)}
+                      onChange={(e) =>
+                        applyDraft({ ...draftRef.current, showHeader: e.target.checked }, false)
+                      }
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-brand-800"
+                    />
+                    <span>
+                      Mostrar el encabezado del sitio
+                      <span className="mt-0.5 block font-normal leading-snug text-stone-400">
+                        Con el encabezado apagado, tus páginas no muestran el nombre del hotel, el
+                        menú, el selector de idioma ni el botón Reservar de arriba: podés armar los
+                        tuyos con botones. Las páginas del sistema (reservar, agenda, privacidad,
+                        check-in y Mi estadía) lo mantienen siempre.
+                      </span>
+                    </span>
                   </label>
 
                   <div className="mt-3">
