@@ -42,11 +42,20 @@ export async function POST(request: NextRequest) {
 
   const admin = createAdminClient();
 
-  const { data: booking } = await admin
+  // El código es único POR hotel: si la preferencia trae el hotel (flujos
+  // nuevos), se filtra por él para no confundir reservas con el mismo código
+  // en hoteles distintos. Sin el parámetro, se mantiene el comportamiento
+  // anterior (las preferencias ya creadas siguen confirmando).
+  const hotelParam = url.searchParams.get("hotel") ?? "";
+  const bookingQuery = admin
     .from("bookings")
     .select("id, hotel_id, status, total_cents, deposit_cents")
-    .eq("code", code)
-    .maybeSingle();
+    .eq("code", code);
+  const { data: booking } = await (
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(hotelParam)
+      ? bookingQuery.eq("hotel_id", hotelParam)
+      : bookingQuery
+  ).maybeSingle();
 
   if (!booking || booking.status !== "pending") {
     // Idempotente: si no existe o ya se procesó, no hacemos nada.
