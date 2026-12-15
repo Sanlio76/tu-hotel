@@ -1,0 +1,302 @@
+{
+  "id": "galeria",
+  "name": "Galería",
+  "description": "Página completa pensada para mostrar imágenes: cabecera oscura, grillas de espacios, detalles y reserva.",
+  "category": "Galería",
+  "theme": {
+    "primary": "#1d3b3a",
+    "accent": "#c58f3d",
+    "background": "#f5f2ea",
+    "text": "#24302c",
+    "font": "sans"
+  },
+  "canvas": {
+    "width": 1200,
+    "height": 3400,
+    "background": "#f5f2ea",
+    "objects": [
+      {
+        "id": "ga-top",
+        "type": "shape",
+        "shape": "rect",
+        "x": 0,
+        "y": 0,
+        "w": 1200,
+        "h": 280,
+        "fill": "#1d3b3a"
+      },
+      {
+        "id": "ga-title",
+        "type": "text",
+        "x": 80,
+        "y": 70,
+        "w": 1040,
+        "h": 90,
+        "text": "Conocé nuestros espacios",
+        "fontSize": 52,
+        "color": "#ffffff",
+        "bold": true
+      },
+      {
+        "id": "ga-sub",
+        "type": "text",
+        "x": 80,
+        "y": 170,
+        "w": 900,
+        "h": 50,
+        "text": "Cada rincón pensado para tu descanso",
+        "fontSize": 22,
+        "color": "#e9e2d2"
+      },
+      {
+        "id": "ga-1",
+        "type": "image",
+        "x": 80,
+        "y": 340,
+        "w": 500,
+        "h": 320,
+        "alt": "Exterior",
+        "placeholder": true
+      },
+      {
+        "id": "ga-2",
+        "type": "image",
+        "x": 620,
+        "y": 340,
+        "w": 500,
+        "h": 320,
+        "alt": "Suite",
+        "placeholder": true
+      },
+      {
+        "id": "ga-label-1",
+        "type": "text",
+        "x": 80,
+        "y": 670,
+        "w": 500,
+        "h": 40,
+        "text": "Fachada",
+        "fontSize": 18,
+        "color": "#1d3b3a",
+        "align": "center"
+      },
+      {
+        "id": "ga-label-2",
+        "type": "text",
+        "x": 620,
+        "y": 670,
+        "w": 500,
+        "h": 40,
+        "text": "Suite",
+        "fontSize": 18,
+        "color": "#1d3b3a",
+        "align": "center"
+      },
+      {
+        "id": "ga-3",
+        "type": "image",
+        "x": 80,
+        "y": 740,
+        "w": 500,
+        "h": 320,
+        "alt": "Pileta",
+        "placeholder": true
+      },
+      {
+        "id": "ga-4",
+        "type": "image",
+        "x": 620,
+        "y": 740,
+        "w": 500,
+        "h": 320,
+        "alt": "Desayuno",
+        "placeholder": true
+      },
+      {
+        "id": "ga-label-3",
+        "type": "text",
+        "x": 80,
+        "y": 1070,
+        "w": 500,
+        "h": 40,
+        "text": "Pileta",
+        "fontSize": 18,
+        "color": "#1d3b3a",
+        "align": "center"
+      },
+      {
+        "id": "ga-label-4",
+        "type": "text",
+        "x": 620,
+        "y": 1070,
+        "w": 500,
+        "h": 40,
+        "text": "Desayuno",
+        "fontSize": 18,
+        "color": "#1d3b3a",
+        "align": "center"
+      },
+      {
+        "id": "ga-details-kicker",
+        "type": "text",
+        "x": 80,
+        "y": 1160,
+        "w": 1040,
+        "h": 32,
+        "text": "DETALLES",
+        "fontSize": 14,
+        "color": "#c58f3d",
+        "bold": true
+      },
+      {
+        "id": "ga-details-title",
+        "type": "text",
+        "x": 80,
+        "y": 1200,
+        "w": 1040,
+        "h": 76,
+        "text": "Pequeños grandes detalles",
+        "fontSize": 46,
+        "color": "#1d3b3a",
+        "bold": true
+      },
+      {
+        "id": "ga-details-sub",
+        "type": "text",
+        "x": 80,
+        "y": 1282,
+        "w": 1040,
+        "h": 70,
+        "text": "Textiles, luz y silencio: lo que se nota cuando uno se queda un poco más.",
+        "fontSize": 20,
+        "color": "#24302c"
+      },
+      {
+        "id": "ga-5",
+        "type": "image",
+        "x": 80,
+        "y": 1370,
+        "w": 320,
+        "h": 240,
+        "alt": "Detalle de habitación",
+        "placeholder": true
+      },
+      {
+        "id": "ga-6",
+        "type": "image",
+        "x": 440,
+        "y": 1370,
+        "w": 320,
+        "h": 240,
+        "alt": "Jardín",
+        "placeholder": true
+      },
+      {
+        "id": "ga-7",
+        "type": "image",
+        "x": 800,
+        "y": 1370,
+        "w": 320,
+        "h": 240,
+        "alt": "Mesa",
+        "placeholder": true
+      },
+      {
+        "id": "ga-band-book",
+        "type": "shape",
+        "shape": "rect",
+        "x": 0,
+        "y": 1740,
+        "w": 1200,
+        "h": 1480,
+        "fill": "#ebe6da"
+      },
+      {
+        "id": "ga-book-kicker",
+        "type": "text",
+        "x": 80,
+        "y": 1800,
+        "w": 600,
+        "h": 32,
+        "text": "RESERVAS",
+        "fontSize": 14,
+        "color": "#c58f3d",
+        "bold": true
+      },
+      {
+        "id": "ga-book-title",
+        "type": "text",
+        "x": 80,
+        "y": 1840,
+        "w": 600,
+        "h": 76,
+        "text": "Reservá tu estadía",
+        "fontSize": 46,
+        "color": "#1d3b3a",
+        "bold": true
+      },
+      {
+        "id": "ga-book-sub",
+        "type": "text",
+        "x": 80,
+        "y": 1922,
+        "w": 600,
+        "h": 70,
+        "text": "Consultá fechas y elegí el espacio que mejor se ajuste a tu viaje.",
+        "fontSize": 20,
+        "color": "#24302c"
+      },
+      {
+        "id": "ga-booking",
+        "type": "booking",
+        "x": 80,
+        "y": 2010,
+        "w": 600,
+        "h": 760
+      },
+      {
+        "id": "ga-contact",
+        "type": "text",
+        "x": 720,
+        "y": 1960,
+        "w": 400,
+        "h": 300,
+        "text": "Contacto\n+54 2241 00-0000\nreservas@tuhotel.com\nAv. Costanera s/n",
+        "fontSize": 20,
+        "color": "#24302c"
+      },
+      {
+        "id": "ga-side",
+        "type": "image",
+        "x": 720,
+        "y": 2320,
+        "w": 400,
+        "h": 360,
+        "alt": "Jardín al atardecer",
+        "placeholder": true
+      },
+      {
+        "id": "ga-footer",
+        "type": "shape",
+        "shape": "rect",
+        "x": 0,
+        "y": 3260,
+        "w": 1200,
+        "h": 140,
+        "fill": "#24302c"
+      },
+      {
+        "id": "ga-foot",
+        "type": "text",
+        "x": 80,
+        "y": 3300,
+        "w": 1040,
+        "h": 60,
+        "text": "Tu hotel · Chascomús · datos ficticios de demostración",
+        "fontSize": 14,
+        "color": "#f8f4eb",
+        "align": "center"
+      }
+    ]
+  }
+}

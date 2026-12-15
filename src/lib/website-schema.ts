@@ -105,6 +105,8 @@ const objectSchema = z
       .regex(/^[A-Za-z0-9_-]*$/)
       .optional(),
     videoProvider: z.enum(["youtube", "vimeo"]).optional(),
+    // Marcador de foto sin cargar (plantillas): recuadro tintado en el editor.
+    placeholder: z.boolean().optional(),
     // Versión celular (aditivo: el contenido viejo no los trae)
     mobileHidden: z.boolean().optional(),
     mobileOrder: z.number().finite().int().min(-9999).max(9999).optional(),

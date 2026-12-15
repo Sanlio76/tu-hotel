@@ -2077,6 +2077,35 @@ export function CanvasEditor({
                         {obj.label?.trim() || "Reservar"}
                       </div>
                     )
+                  ) : obj.placeholder ? (
+                    <div
+                      data-testid="photo-placeholder"
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                        display: "flex",
+                        flexDirection: "column",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 6,
+                        background: "#e8e2d4",
+                        border: "2px dashed #b98a2e",
+                        borderRadius: obj.radius ?? 0,
+                        color: "#8a6520",
+                        padding: 12,
+                        textAlign: "center",
+                        pointerEvents: "none",
+                        boxSizing: "border-box",
+                      }}
+                    >
+                      <span aria-hidden="true" style={{ fontSize: 22, lineHeight: 1 }}>
+                        🖼
+                      </span>
+                      <span style={{ fontSize: 13, fontWeight: 600 }}>
+                        {obj.alt?.trim() || "Foto por cargar"}
+                      </span>
+                      <span style={{ fontSize: 11, opacity: 0.75 }}>Falta tu foto</span>
+                    </div>
                   ) : obj.url ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img

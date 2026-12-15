@@ -111,6 +111,12 @@ export type CanvasObject = {
   // video (YouTube/Vimeo): solo el identificador extraído del enlace pegado.
   videoId?: string;
   videoProvider?: "youtube" | "vimeo";
+  /**
+   * Marcador de foto sin cargar (plantillas de sitio): el editor lo dibuja
+   * como recuadro tintado con el `alt` («qué foto va») en vez de una imagen.
+   * Opcional y compatible hacia atrás: los objetos viejos no lo traen.
+   */
+  placeholder?: boolean;
 };
 
 /** Giro efectivo de un objeto (0 si falta o está fuera de rango). */

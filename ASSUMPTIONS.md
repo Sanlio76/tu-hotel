@@ -198,7 +198,12 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Nota:** hoy «Vector / SVG» del editor sube el archivo como **imagen**, no como trazo; el parser aplica a objetos `path` ya guardados solo con `d`.
 - **Impacto si cambia:** si se quiere editar arcos o subrutas, o importar un SVG como trazo editable (no como imagen), hace falta ampliar el parser o convertir el archivo a puntos: es un cambio nuevo, no un ajuste de esta tarea.
 
-## A-87 — Login bilingüe con la cookie `lang` existente
+## A-87 — Plantillas por carpeta: índice generado y fotos como marcadores
+
+- **Supuesto:** agregar una plantilla es crear `src/plantillas-sitio/<id>/plantilla.json`, correr `npm run plantilla:indice` (regenera el `index.ts` estático) y `npm run plantilla:validar`. Las fotos de plantilla nunca llevan URL (ni picsum): van como `placeholder: true` con el `alt` descriptivo, y el hotel las reemplaza al crear su sitio. El ancho habitual es 1200 (la `minimal` heredada conserva 1100 para no cambiar cómo se ve).
+- **Impacto si cambia:** si algún día se quiere empaquetar plantillas con fotos reales incluidas, hay que decidir dónde viven esos binarios (repo vs. storage) y cómo los referencia el JSON; el cargador y la validación ya separan «marcador sin url» de «foto cargada» por el campo `placeholder`.
+
+## A-88 — Login bilingüe con la cookie `lang` existente
 
 - **Supuesto:** el selector ES/EN del login reutiliza el mecanismo de idioma ya existente del proyecto: la cookie `lang` (la misma que usa el sitio público), leída en el servidor con `parseLang` (sin cookie = español). Los textos viven en un diccionario es/en dentro de `src/app/login/page.tsx`, no en el diccionario general de traducciones.
 - **Impacto si cambia:** si el login necesitara su propio idioma separado del sitio público, hay que decidir otra cookie; hoy el idioma elegido en el login queda para todo el sitio en ese navegador.

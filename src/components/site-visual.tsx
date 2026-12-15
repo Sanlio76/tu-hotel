@@ -273,7 +273,29 @@ export function SiteVisual({
           </div>
         );
       case "image":
-        return obj.url ? (
+        return obj.placeholder ? (
+          <div
+            key={obj.id}
+            style={{
+              width: "100%",
+              aspectRatio: `${obj.w} / ${obj.h}`,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              background: "#e8e2d4",
+              border: "2px dashed #b98a2e",
+              borderRadius: obj.radius ?? 12,
+              color: "#8a6520",
+              fontSize: 13,
+              fontWeight: 600,
+              textAlign: "center",
+              padding: 12,
+              boxSizing: "border-box",
+            }}
+          >
+            {obj.alt?.trim() || "Foto por cargar"}
+          </div>
+        ) : obj.url ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             key={obj.id}
@@ -512,7 +534,28 @@ export function SiteVisual({
               {obj.text}
             </div>
           ) : obj.type === "image" ? (
-            obj.url ? (
+            obj.placeholder ? (
+              <div
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  background: "#e8e2d4",
+                  border: "2px dashed #b98a2e",
+                  borderRadius: obj.radius ? `${(obj.radius / w) * 100}cqw` : undefined,
+                  color: "#8a6520",
+                  fontSize: `${(16 / w) * 100}cqw`,
+                  fontWeight: 600,
+                  textAlign: "center",
+                  padding: "2%",
+                  boxSizing: "border-box",
+                }}
+              >
+                {obj.alt?.trim() || "Foto por cargar"}
+              </div>
+            ) : obj.url ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={obj.url}
