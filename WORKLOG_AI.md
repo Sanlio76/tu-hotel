@@ -8234,3 +8234,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - Captura: `qa_one-time-code-mi-estadia-390.png` en `D:\Desktop\IMAGENES`.
 
 **Pendiente:** queda en rama/PR apilado, sin publicar. La 0135 está aplicada en el compartido **con autorización** (solo esquema/funciones, sin datos reales); antes de publicar hay que confirmar que 0132–0135 también estén en el entorno productivo que corresponda. Los PR #146 (M6), #147 (M2), #148 (M3) y #149 (M5) siguen abiertos; este va contra la rama de M5.
+
+## 2026-12-15 — Publicación de la pila del Paquete 26 (M6+M2+M3+M5+M7, 8.248)
+
+**Pedido del responsable:** empezar por las migraciones, después la prueba E2E y, si todo estaba OK, mergear y publicar.
+
+**Hecho comprobado:**
+- Migraciones: la base configurada en `.env.local` es la misma que usa el Worker publicado (mismo proyecto Supabase en `wrangler.jsonc`) y `npm run db:migrate` reportó **0 pendientes**: las 0129–0135 ya estaban aplicadas en ese entorno (0132/0133 en M6, 0134 en M2 y 0135 en M7, todas con autorización previa en su paso).
+- E2E sobre la punta de la pila (contiene los cinco pasos): **10/10 OK** —`guest-portal-editor`, `guest-portal-media`, `guest-portal-templates`, `guest-one-time-code`, `guest-companions`, `guest-pin`, `guest-checkin-portal`, `guest-portal-content`, `room-charges`, `settings`— (más `build` OK).
+- Merge en orden con base re-apuntada a `master` en cada paso: #146 (`1ed8b7d`), #147 (`0e5f338`), #148 (`11d1df1`), #149 (`ef23b88`) y #150 (`89a5763`). `master` quedó en el árbol idéntico a la punta probada.
+- Publicación: `npm run deploy:cloudflare` (build + chequeo + `wrangler deploy`) OK. **Worker `9dfee211`** (`9dfee211-190c-4c04-8b06-e36a4c986dc9`), con los mismos triggers (zone `*.tuhotel.app`, dominio `tuhotel.app`, cron diario).
+- Smoke en producción: `/` → 307 a `/login`, `/login` 200, `/h/demo-giraldilla` 200, `/sw.js` 200.
+
+**Estado:** E.169 (M1) y E.170/E.171/E.172/E.173/E.174 quedan **publicados** con este Worker. Sin cambios de código después del deploy salvo este registro (rama de solo documentación).
