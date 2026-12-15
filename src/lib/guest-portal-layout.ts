@@ -342,6 +342,44 @@ export function newGuestPortalBlock(type: NewGuestPortalBlockType, id: string): 
   }
 }
 
+/**
+ * Aplica una plantilla sobre el diseño actual (Paquete 26, M5): gana el
+ * layout de la plantilla (orden y bloques propios nuevos), pero se conserva
+ * lo ya cargado que vive dentro de los bloques wifi y pdf —red/clave y
+ * archivo— emparejando por orden entre los del mismo tipo. Los horarios,
+ * reglas e información no se tocan porque su contenido vive en
+ * Configuración, fuera del layout. Devuelve el layout ya normalizado.
+ */
+export function mergePortalTemplate(
+  current: GuestPortalLayout,
+  template: GuestPortalLayout,
+): GuestPortalLayout {
+  const actuales = current.pages.flatMap((p) => p.blocks);
+  const wifis = actuales.filter((b) => b.type === "wifi");
+  const pdfs = actuales.filter((b) => b.type === "pdf");
+  let wifiIdx = 0;
+  let pdfIdx = 0;
+
+  const pages = template.pages.map((page) => ({
+    ...page,
+    blocks: page.blocks.map((block) => {
+      if (block.type === "wifi") {
+        const previo = wifis[wifiIdx++];
+        return previo ? { ...block, network: previo.network, password: previo.password } : block;
+      }
+      if (block.type === "pdf") {
+        const previo = pdfs[pdfIdx++];
+        return previo && previo.url && previo.url !== "https://"
+          ? { ...block, url: previo.url, name: previo.name, size: previo.size }
+          : block;
+      }
+      return block;
+    }),
+  }));
+
+  return normalizeGuestPortalLayout({ v: 1, pages });
+}
+
 /** Título del bloque en el idioma pedido (fallback al español), o null si no tiene. */
 export function blockTitle(block: GuestPortalBlock, lang: "es" | "en"): string | null {
   return pickLocalized(block.title_es, block.title_en, lang);

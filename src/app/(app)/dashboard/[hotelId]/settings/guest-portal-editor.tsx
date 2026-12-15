@@ -14,6 +14,7 @@ import { MAX_PDF_BYTES } from "@/lib/pdf-upload";
 import {
   guestPortalLayoutSchema,
   isDeletableGuestPortalBlock,
+  mergePortalTemplate,
   moveGuestPortalBlock,
   newGuestPortalBlock,
   nextGuestPortalBlockId,
@@ -23,8 +24,10 @@ import {
   setGuestPortalBlockVisible,
   type GuestPortalBlock,
   type GuestPortalLayout,
+  type GuestPortalPageLayout,
   type NewGuestPortalBlockType,
 } from "@/lib/guest-portal-layout";
+import type { PortalTemplate } from "@/lib/portal-templates";
 
 import { saveGuestPortalLayout } from "./actions";
 
@@ -79,6 +82,7 @@ export function GuestPortalEditor({
   hotelId,
   canManage,
   initialLayout,
+  templates,
   hotelName,
   bookingCode,
   guestUrl,
@@ -87,14 +91,35 @@ export function GuestPortalEditor({
   hotelId: string;
   canManage: boolean;
   initialLayout: GuestPortalLayout;
+  templates: PortalTemplate[];
   hotelName: string;
   bookingCode: string | null;
   guestUrl: string | null;
   previewCtx: PortalBlockContext;
 }) {
-  const initialBlocks = initialLayout.pages[0]?.blocks ?? [];
-  const [blocks, setBlocks] = useState<GuestPortalBlock[]>(initialBlocks);
-  const [selectedId, setSelectedId] = useState<string | null>(initialBlocks[0]?.id ?? null);
+  const firstPage: GuestPortalPageLayout = initialLayout.pages[0] ?? {
+    id: "mi-estadia",
+    name_es: "Mi estadía",
+    blocks: [],
+  };
+  const [page0, setPage0] = useState<GuestPortalPageLayout>(firstPage);
+  const [extraPages, setExtraPages] = useState<GuestPortalPageLayout[]>(initialLayout.pages.slice(1));
+  const blocks = page0.blocks;
+  const setBlocks = (
+    updater: GuestPortalBlock[] | ((prev: GuestPortalBlock[]) => GuestPortalBlock[]),
+  ) =>
+    setPage0((prev) => ({
+      ...prev,
+      blocks: typeof updater === "function" ? updater(prev.blocks) : updater,
+    }));
+  const [selectedId, setSelectedId] = useState<string | null>(firstPage.blocks[0]?.id ?? null);
+  const [showTemplates, setShowTemplates] = useState(false);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(templates[0]?.id ?? null);
+  const [confirmApply, setConfirmApply] = useState(false);
+  const [undoSnapshot, setUndoSnapshot] = useState<{
+    page0: GuestPortalPageLayout;
+    extraPages: GuestPortalPageLayout[];
+  } | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -103,17 +128,39 @@ export function GuestPortalEditor({
   const [uploadError, setUploadError] = useState<{ blockId: string; message: string } | null>(null);
 
   const selected = blocks.find((b) => b.id === selectedId) ?? null;
-  const dirty = JSON.stringify(blocks) !== JSON.stringify(initialBlocks);
 
   const layoutToSave = useMemo(
-    () =>
-      normalizeGuestPortalLayout({
-        ...initialLayout,
-        pages: initialLayout.pages.map((page, i) => (i === 0 ? { ...page, blocks } : page)),
-      }),
-    [blocks, initialLayout],
+    () => normalizeGuestPortalLayout({ v: 1, pages: [page0, ...extraPages] }),
+    [page0, extraPages],
   );
   const layoutJson = JSON.stringify(layoutToSave);
+  const initialLayoutJson = useMemo(
+    () => JSON.stringify(normalizeGuestPortalLayout(initialLayout)),
+    [initialLayout],
+  );
+  const dirty = layoutJson !== initialLayoutJson;
+
+  const selectedTemplate = templates.find((t) => t.id === selectedTemplateId) ?? templates[0] ?? null;
+
+  function applyTemplate(tpl: PortalTemplate) {
+    setUndoSnapshot({ page0, extraPages });
+    const merged = mergePortalTemplate({ v: 1, pages: [page0, ...extraPages] }, tpl.layout);
+    const nextFirst = merged.pages[0] ?? page0;
+    setPage0(nextFirst);
+    setExtraPages(merged.pages.slice(1));
+    setSelectedId(nextFirst.blocks[0]?.id ?? null);
+    setConfirmApply(false);
+    setShowTemplates(false);
+    setFormError(null);
+  }
+
+  function undoTemplate() {
+    if (!undoSnapshot) return;
+    setPage0(undoSnapshot.page0);
+    setExtraPages(undoSnapshot.extraPages);
+    setSelectedId(undoSnapshot.page0.blocks[0]?.id ?? null);
+    setUndoSnapshot(null);
+  }
 
   useEffect(() => {
     if (!dirty) return;
@@ -211,6 +258,7 @@ export function GuestPortalEditor({
       );
       return;
     }
+    setUndoSnapshot(null);
     setSaving(true);
   }
 
@@ -220,6 +268,139 @@ export function GuestPortalEditor({
     <div data-testid="guest-portal-editor" className="mt-4">
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0">
+          {canManage && (
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowTemplates((v) => !v);
+                  setConfirmApply(false);
+                }}
+                aria-expanded={showTemplates}
+                className={buttonClass("secondary", "lg")}
+              >
+                Cambiar plantilla
+              </button>
+              {undoSnapshot && (
+                <>
+                  <span className="text-sm text-stone-600">
+                    Plantilla aplicada sin guardar.
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="portal-template-undo"
+                    onClick={undoTemplate}
+                    className="inline-flex min-h-11 items-center rounded-lg border border-amber-400 bg-amber-50 px-3 text-sm font-semibold text-amber-900 hover:bg-amber-100"
+                  >
+                    Deshacer
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+
+          {showTemplates && canManage && (
+            <section
+              data-testid="portal-templates-panel"
+              className="mb-4 rounded-xl border border-stone-300 bg-stone-50 p-4"
+            >
+              <h3 className="text-sm font-semibold text-stone-900">Plantillas del portal</h3>
+              <p className="mt-1 text-xs text-stone-600">
+                Elegí una y mirá cómo queda tu primera página. Al aplicar se conserva
+                lo ya cargado en horarios, reglas, PDF y wifi.
+              </p>
+              <div className="mt-3 grid gap-4 md:grid-cols-[minmax(0,1fr)_340px]">
+                <ul className="space-y-2">
+                  {templates.map((tpl) => (
+                    <li key={tpl.id}>
+                      <button
+                        type="button"
+                        aria-pressed={tpl.id === selectedTemplate?.id}
+                        onClick={() => {
+                          setSelectedTemplateId(tpl.id);
+                          setConfirmApply(false);
+                        }}
+                        className={`w-full rounded-xl border bg-white p-3 text-left transition-colors ${
+                          tpl.id === selectedTemplate?.id
+                            ? "border-brand-800 shadow-sm"
+                            : "border-stone-200 hover:border-stone-400"
+                        }`}
+                      >
+                        <span className="block text-sm font-semibold text-stone-900">{tpl.name}</span>
+                        <span className="mt-0.5 block text-xs text-stone-600">{tpl.description}</span>
+                        <span className="mt-1 block text-xs text-stone-500">
+                          {tpl.layout.pages.length === 1
+                            ? "1 página"
+                            : `${tpl.layout.pages.length} páginas: ${tpl.layout.pages.map((p) => p.name_es).join(" · ")}`}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <div>
+                  <div className="mx-auto w-[340px] max-w-full rounded-[1.6rem] border border-stone-300 bg-stone-900 p-2 shadow-sm">
+                    <div
+                      data-testid="portal-template-preview"
+                      aria-hidden="true"
+                      className="max-h-[420px] space-y-4 overflow-y-auto rounded-[1.2rem] bg-[#faf7f2] px-4 py-5"
+                    >
+                      {selectedTemplate?.layout.pages[0]?.blocks
+                        .filter((b) => b.visible)
+                        .map((block) => (
+                          <PortalBlockView key={block.id} block={block} ctx={previewCtx} />
+                        ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {confirmApply && selectedTemplate ? (
+                <div className="mt-4 rounded-lg border border-amber-300 bg-amber-50 px-3 py-3">
+                  <p className="text-sm text-amber-900">
+                    Al aplicar «{selectedTemplate.name}» cambia el orden de los bloques y
+                    se reemplazan los bloques propios (textos, fotos y enlaces). Se
+                    conserva lo ya cargado en horarios, reglas, PDF y wifi. Podés
+                    deshacer hasta guardar el diseño.
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => applyTemplate(selectedTemplate)}
+                      className="inline-flex min-h-11 items-center rounded-lg bg-stone-900 px-4 text-sm font-semibold text-white"
+                    >
+                      Sí, aplicar plantilla
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmApply(false)}
+                      className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 bg-white px-4 text-sm font-medium text-stone-700"
+                    >
+                      No, volver
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={!selectedTemplate}
+                    onClick={() => setConfirmApply(true)}
+                    className="inline-flex min-h-11 items-center rounded-lg bg-stone-900 px-4 text-sm font-semibold text-white disabled:opacity-40"
+                  >
+                    Aplicar plantilla
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowTemplates(false)}
+                    className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 bg-white px-4 text-sm font-medium text-stone-700"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              )}
+            </section>
+          )}
+
           <ul className="space-y-2">
             {blocks.map((block, index) => {
               const title = pickLocalized(block.title_es, block.title_en, "es") ?? TYPE_LABEL[block.type];

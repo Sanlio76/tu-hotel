@@ -1,0 +1,23 @@
+{
+  "id": "blanco",
+  "name": "Blanco",
+  "description": "Solo los bloques fijos, en el orden habitual de siempre.",
+  "layout": {
+    "v": 1,
+    "pages": [
+      {
+        "id": "mi-estadia",
+        "name_es": "Mi estadía",
+        "name_en": "My stay",
+        "blocks": [
+          { "id": "horarios", "type": "horarios", "visible": true, "for_companions": true, "title_es": "Horarios de ingreso y salida", "title_en": "Check-in and check-out times" },
+          { "id": "pin", "type": "pin", "visible": true, "for_companions": false, "title_es": "Código de cargo", "title_en": "Room charge code" },
+          { "id": "checkin", "type": "checkin", "visible": true, "for_companions": true, "title_es": "Check-in", "title_en": "Check-in" },
+          { "id": "reglas", "type": "reglas", "visible": true, "for_companions": true, "title_es": "Reglas del hotel", "title_en": "House rules" },
+          { "id": "info", "type": "info", "visible": true, "for_companions": true, "title_es": "Información para huéspedes", "title_en": "Guest information" },
+          { "id": "agenda", "type": "agenda", "visible": true, "for_companions": true, "title_es": "Actividades", "title_en": "Activities" }
+        ]
+      }
+    ]
+  }
+}
