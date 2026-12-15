@@ -207,3 +207,9 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** el selector ES/EN del login reutiliza el mecanismo de idioma ya existente del proyecto: la cookie `lang` (la misma que usa el sitio público), leída en el servidor con `parseLang` (sin cookie = español). Los textos viven en un diccionario es/en dentro de `src/app/login/page.tsx`, no en el diccionario general de traducciones.
 - **Impacto si cambia:** si el login necesitara su propio idioma separado del sitio público, hay que decidir otra cookie; hoy el idioma elegido en el login queda para todo el sitio en ese navegador.
+
+## A-89 — Layout de bloques del portal: default equivalente y PIN forzado visible
+
+- **Supuesto:** sin layout guardado, el portal genera en memoria el layout por defecto (una página «Mi estadía»: horarios, pin, checkin, reglas, info, agenda) y muestra solo bloques con contenido, sin cambiar cómo se ve hoy (los horarios pasan de adentro del resumen a su propio bloque). El bloque PIN **nunca se oculta**: el servidor fuerza `visible: true` y `for_companions: false` aunque el layout guardado diga otra cosa; el bloque check-in queda `for_companions: true` (pensado solo para el pase QR, paso M6). La sección wifi fija actual convive con un eventual bloque `wifi` del layout (la pantalla de edición, en pasos siguientes, decidirá cómo se combinan).
+- **Estado de la migración:** la 0132 está preparada y probada en la base efímera local, pero **no aplicada en remoto** por pedido del responsable. Hasta aplicarla (con aviso/autorización), el guardado del layout falla en staging/producción; el portal ya lee el layout de `settings` (o el RPC nuevo) y cae al default ante cualquier dato inválido.
+- **Impacto si cambia:** si el PIN debiera poder ocultarse por hotel, hay que reabrir la regla del punto 4 de este paso (hoy es forzado en el servidor, no solo en la UI).

@@ -1,0 +1,174 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  defaultGuestPortalLayout,
+  guestPortalLayoutSchema,
+  normalizeGuestPortalLayout,
+  pickLocalized,
+  resolveGuestPortalLayout,
+  visibleBlocks,
+} from "@/lib/guest-portal-layout";
+
+describe("guestPortalLayoutSchema", () => {
+  it("acepta el layout por defecto y un layout con bloques nuevos", () => {
+    expect(guestPortalLayoutSchema.safeParse(defaultGuestPortalLayout()).success).toBe(true);
+
+    const custom = {
+      v: 1,
+      pages: [
+        {
+          id: "principal",
+          name_es: "Mi estadía",
+          blocks: [
+            { id: "b1", type: "texto", visible: true, title_es: "Bienvenida", body_es: "Hola." },
+            { id: "b2", type: "wifi", visible: true, network: "HotelWifi", password: "clave123" },
+            { id: "b3", type: "enlace", visible: false, label_es: "Reservar", url: "https://hotel.test/reservar" },
+            { id: "b4", type: "telefonos", visible: true, items: [{ label_es: "Recepción", phone: "+54 9 11 5555 0000" }] },
+            { id: "b5", type: "foto", visible: true, url: "https://hotel.test/foto.jpg", alt_es: "Foto de la fachada" },
+            { id: "b6", type: "pdf", visible: true, url: "https://hotel.test/reglas.pdf", label_es: "Reglas (PDF)" },
+            { id: "b7", type: "enlace", visible: true, label_es: "Llamar", url: "tel:+5491155550000" },
+          ],
+        },
+      ],
+    };
+    expect(guestPortalLayoutSchema.safeParse(custom).success).toBe(true);
+  });
+
+  it("rechaza más de 5 páginas, más de 30 bloques y textos largos", () => {
+    const pagina = { id: "p1", name_es: "P", blocks: [] };
+    expect(
+      guestPortalLayoutSchema.safeParse({ v: 1, pages: Array.from({ length: 6 }, (_, i) => ({ ...pagina, id: `p${i}` })) }).success,
+    ).toBe(false);
+
+    const muchos = Array.from({ length: 31 }, (_, i) => ({
+      id: `b${i}`,
+      type: "texto",
+      visible: true,
+      title_es: "",
+      body_es: "x",
+    }));
+    expect(
+      guestPortalLayoutSchema.safeParse({ v: 1, pages: [{ id: "p1", name_es: "P", blocks: muchos }] }).success,
+    ).toBe(false);
+
+    expect(
+      guestPortalLayoutSchema.safeParse({
+        v: 1,
+        pages: [{ id: "p1", name_es: "P", blocks: [{ id: "b1", type: "texto", visible: true, body_es: "x".repeat(4001) }] }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it("rechaza URLs no permitidas y scripts en cualquier texto", () => {
+    const conEnlace = (url: string) => ({
+      v: 1,
+      pages: [
+        {
+          id: "p1",
+          name_es: "P",
+          blocks: [{ id: "b1", type: "enlace", visible: true, label_es: "Ir", url }],
+        },
+      ],
+    });
+    expect(guestPortalLayoutSchema.safeParse(conEnlace("http://hotel.test/x")).success).toBe(false);
+    expect(guestPortalLayoutSchema.safeParse(conEnlace("javascript:alert(1)")).success).toBe(false);
+    expect(guestPortalLayoutSchema.safeParse(conEnlace("https://hotel.test/x")).success).toBe(true);
+    expect(guestPortalLayoutSchema.safeParse(conEnlace("tel:+5491155550000")).success).toBe(true);
+    expect(guestPortalLayoutSchema.safeParse(conEnlace("https://wa.me/5491155550000")).success).toBe(true);
+
+    expect(
+      guestPortalLayoutSchema.safeParse({
+        v: 1,
+        pages: [
+          {
+            id: "p1",
+            name_es: "P",
+            blocks: [{ id: "b1", type: "texto", visible: true, body_es: "<script>alert(1)</script>" }],
+          },
+        ],
+      }).success,
+    ).toBe(false);
+  });
+
+  it("rechaza tipos desconocidos y campos extra", () => {
+    expect(
+      guestPortalLayoutSchema.safeParse({
+        v: 1,
+        pages: [{ id: "p1", name_es: "P", blocks: [{ id: "b1", type: "html", visible: true }] }],
+      }).success,
+    ).toBe(false);
+    expect(
+      guestPortalLayoutSchema.safeParse({
+        v: 1,
+        pages: [{ id: "p1", name_es: "P", blocks: [{ id: "b1", type: "pin", visible: true, onclick: "x" }] }],
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe("layout por defecto y normalización", () => {
+  it("el default equivale a hoy: una página, orden horarios→pin→checkin→reglas→info→agenda", () => {
+    const layout = defaultGuestPortalLayout();
+    expect(layout.pages).toHaveLength(1);
+    expect(layout.pages[0].name_es).toBe("Mi estadía");
+    expect(layout.pages[0].blocks.map((b) => b.type)).toEqual([
+      "horarios",
+      "pin",
+      "checkin",
+      "reglas",
+      "info",
+      "agenda",
+    ]);
+    const pin = layout.pages[0].blocks.find((b) => b.type === "pin");
+    expect(pin).toMatchObject({ visible: true, for_companions: false });
+    const checkin = layout.pages[0].blocks.find((b) => b.type === "checkin");
+    expect(checkin).toMatchObject({ visible: true, for_companions: true });
+  });
+
+  it("normalize fuerza pin siempre visible y for_companions fijo", () => {
+    const layout = defaultGuestPortalLayout();
+    layout.pages[0].blocks = layout.pages[0].blocks.map((b) =>
+      b.type === "pin"
+        ? { ...b, visible: false, for_companions: true }
+        : b.type === "checkin"
+          ? { ...b, for_companions: false }
+          : b,
+    );
+    const out = normalizeGuestPortalLayout(layout);
+    expect(out.pages[0].blocks.find((b) => b.type === "pin")).toMatchObject({
+      visible: true,
+      for_companions: false,
+    });
+    expect(out.pages[0].blocks.find((b) => b.type === "checkin")?.for_companions).toBe(true);
+  });
+
+  it("resolve cae al default ante basura y visibleBlocks filtra ocultos", () => {
+    expect(resolveGuestPortalLayout(null).pages[0].blocks.map((b) => b.type)).toContain("pin");
+    expect(resolveGuestPortalLayout({ v: 99 }).pages[0].id).toBe("mi-estadia");
+    const layout = resolveGuestPortalLayout({
+      v: 1,
+      pages: [
+        {
+          id: "p1",
+          name_es: "P",
+          blocks: [
+            { id: "b1", type: "pin", visible: false },
+            { id: "b2", type: "texto", visible: false, body_es: "x" },
+            { id: "b3", type: "info", visible: true },
+          ],
+        },
+      ],
+    });
+    // El pin se fuerza visible aunque el layout lo oculte (punto 4 del paso).
+    expect(visibleBlocks(layout.pages[0]).map((b) => b.id)).toEqual(["b1", "b3"]);
+  });
+});
+
+describe("pickLocalized", () => {
+  it("cae al otro idioma cuando falta el pedido", () => {
+    expect(pickLocalized("Hola", "Hello", "en")).toBe("Hello");
+    expect(pickLocalized("Hola", null, "en")).toBe("Hola");
+    expect(pickLocalized(null, "Hello", "es")).toBe("Hello");
+    expect(pickLocalized("", "  ", "es")).toBeNull();
+  });
+});

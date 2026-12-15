@@ -83,7 +83,11 @@ afterAll(async () => {
 
 type PortalInfo = {
   ok: boolean;
-  hotel?: { wifi_ssid?: string | null; wifi_password?: string | null };
+  hotel?: {
+    wifi_ssid?: string | null;
+    wifi_password?: string | null;
+    guest_portal_layout?: { v?: number; pages?: Array<{ name_es?: string }> } | null;
+  };
   booking?: {
     code?: string;
     balance_cents?: number;
@@ -422,5 +426,69 @@ describe("portal del huésped + seña (0075)", () => {
     expect(await pendiente()).toBe(true);
     expect(await revelar()).toMatch(/^\d{6}$/);
     expect(await revelar()).toBeNull();
+  });
+
+  it("layout del portal (0132): settings.manage guarda, audita sin contenido y el portal lo devuelve", async () => {
+    const layout = {
+      v: 1,
+      pages: [
+        {
+          id: "mi-estadia",
+          name_es: "Mi estadía",
+          blocks: [
+            { id: "pin", type: "pin", visible: true, for_companions: false, title_es: "Código de cargo" },
+            { id: "t1", type: "texto", visible: true, body_es: "QA Contenido Layout único" },
+          ],
+        },
+      ],
+    };
+    const guardar = (quien: string, l: unknown) =>
+      asUserCommitting(quien, (c) =>
+        c.query("select public.set_hotel_guest_portal_layout($1::uuid, $2::jsonb)", [
+          hotelId,
+          JSON.stringify(l),
+        ]),
+      );
+
+    expect(await expectSqlError(() => guardar(RECEPTION, layout))).toBe("42501");
+
+    await guardar(ADMIN, layout);
+    const { rows } = await client.query<{ nombre: string | null }>(
+      "select settings->'guest_portal_layout'->'pages'->0->>'name_es' as nombre from public.hotels where id = $1",
+      [hotelId],
+    );
+    expect(rows[0].nombre).toBe("Mi estadía");
+
+    const { rows: audit } = await client.query<{ detail: Record<string, unknown> }>(
+      `select detail from public.audit_log
+        where hotel_id = $1 and entity = 'settings' order by id desc limit 1`,
+      [hotelId],
+    );
+    expect(audit[0].detail.guest_portal_pages).toBe(1);
+    expect(JSON.stringify(audit[0].detail)).not.toContain("QA Contenido Layout único");
+
+    const grande = {
+      ...layout,
+      pages: [{ ...layout.pages[0], blocks: [{ id: "t1", type: "texto", visible: true, body_es: "x".repeat(62000) }] }],
+    };
+    expect(await expectSqlError(() => guardar(ADMIN, grande))).toBe("23514");
+    expect(await expectSqlError(() => guardar(ADMIN, { v: 2, pages: [] }))).toBe("23514");
+
+    const { rows: guestRows } = await client.query<{ id: string }>(
+      `insert into public.guests (hotel_id, full_name, email)
+       values ($1, 'QA Layout Portal', 'qa-layout-portal@demo.local') returning id`,
+      [hotelId],
+    );
+    const { rows: bookingRows } = await client.query<{ token: string }>(
+      `insert into public.bookings (hotel_id, code, guest_id, check_in, check_out, status, total_cents)
+       values ($1, 'PORTAL-LAYOUT', $2, (now() at time zone 'UTC')::date,
+               (now() at time zone 'UTC')::date + 2, 'checked_in', 50000)
+       returning checkin_token as token`,
+      [hotelId, guestRows[0].id],
+    );
+    const info = await portal(bookingRows[0].token);
+    expect(info.ok).toBe(true);
+    expect(info.hotel?.guest_portal_layout?.v).toBe(1);
+    expect(info.hotel?.guest_portal_layout?.pages?.[0]?.name_es).toBe("Mi estadía");
   });
 });
