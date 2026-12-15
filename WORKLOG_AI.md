@@ -7958,7 +7958,7 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - `npm run build` OK. E2E nueva `object-video`: agrega un video desde el riel, un enlace inválido muestra el aviso, uno válido de YouTube pone la portada en el lienzo, guarda con texto alternativo y publica; en el sitio público (390 px y escritorio) se ve la fachada y al tocar reproducir carga `youtube-nocookie.com/embed/…`. 1 OK.
 
 **Pendiente:** queda en rama/PR apilado sobre giro de objetos, sin publicar. Las migraciones 0129/0130/0131 siguen sin aplicar en remoto (requisito previo para publicar la pila); este cambio no agrega migración.
-## 2026-12-14 — Opción «Mostrar encabezado» en el editor (8.228)
+## 2026-12-14 — Opción «Mostrar encabezado» en el editor (8.235)
 
 **Pedido del responsable:** que el encabezado fijo del sitio público se pueda apagar desde el editor, sin romper tema ni tipografías. Tarea chica, en rama nueva y con PR, sin publicar. **Rama:** `muse-encabezado-editor`.
 
@@ -7978,7 +7978,7 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - `npm run typecheck` y `npm run lint` sin errores.
 - `npm test`: 420 unitarias + 370 de base, todas OK (2 casos nuevos: schema acepta/rechaza `showHeader` y `siteHeaderEnabled` por defecto).
 - `npm run build` OK. E2E nueva `site-header`: apaga el encabezado en el editor, guarda y publica; en `/h/demo-giraldilla` no hay encabezado (sin banner ni enlace a `/reservar`) y en `/h/demo-giraldilla/reservar` sí aparece. 1 OK.
-## 2026-12-14 — Puntos de anclaje de la pluma (8.228)
+## 2026-12-14 — Puntos de anclaje de la pluma (8.236)
 
 **Pedido del responsable:** en el editor, al terminar un trazo con la pluma o al seleccionarlo, ver los puntos de anclaje como en Illustrator, sin depender del doble clic. Tarea chica, en rama nueva y con PR, sin publicar. **Rama:** `muse-puntos-pluma`.
 
@@ -7992,7 +7992,7 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **`canvas-editor.tsx` — al seleccionar:** un trazo seleccionado solo con la herramienta de selección muestra sus círculos de anclaje (también los recuperados de `d`); las manijas de curva se muestran solo en el punto elegido, como hasta ahora. Arrastrar un punto lo mueve y lo elige; el clic en el cuerpo del objeto resetea el punto elegido.
 - **`canvas-editor.tsx` — botón visible:** la barra negra de la selección incluye «Editar puntos» para un trazo (antes no mostraba nada para `path`). Entra al modo nodos sin doble clic; se sale con «Listo», Esc o clic fuera (ya funcionaba: Esc en el teclado y clic en el lienzo/otro objeto salen del modo).
 - **Ayuda actualizada:** el panel de propiedades del trazo ya no dice «doble clic» (explica puntos visibles, «Editar puntos», clic para agregar, Supr y Esc/clic fuera); también se actualizaron la ayuda flotante de la pluma y la barra de edición de nodos.
-- **`canvas-geometry.ts` — trazos solo con `d`:** nueva `pointsFromPathData` (M, L, H, V, C, Q, Z absolutos y relativos) que recupera los puntos **solo para dibujarlos en el editor**, sin tocar lo guardado. Los `pts` se materializan recién al arrastrar un punto o manija, con un `d` equivalente. Arcos (A), S/T y subrutas múltiples devuelven `null`: esos trazos se siguen viendo igual, pero sin puntos editables (ver A-78).
+- **`canvas-geometry.ts` — trazos solo con `d`:** nueva `pointsFromPathData` (M, L, H, V, C, Q, Z absolutos y relativos) que recupera los puntos **solo para dibujarlos en el editor**, sin tocar lo guardado. Los `pts` se materializan recién al arrastrar un punto o manija, con un `d` equivalente. Arcos (A), S/T y subrutas múltiples devuelven `null`: esos trazos se siguen viendo igual, pero sin puntos editables (ver A-86).
 - **Sin cambios de modelo de datos:** `pts`/`d`/`closed` quedan como estaban; el sitio público sigue rendereando desde `d`, así que los trazos existentes se ven igual hasta que alguien los edita en el editor.
 - **`e2e/editor.spec.ts`:** el recorrido de la pluma ahora dibuja una curva (arrastre para curvar), comprueba que al terminar aparecen los 3 puntos con el último elegido («Nodo 3 de 3»), mueve el último punto y verifica que el `d` del trazo cambia; después sale con «Listo», reselecciona (puntos visibles), entra con «Editar puntos» y sale con Esc.
 
@@ -8002,3 +8002,28 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - `npm run build` OK. E2E puntual del editor (el test que dibuja el trazo): 1 OK.
 
 **Pendiente:** queda en rama/PR, sin publicar ni desplegar.
+
+## 2026-12-15 — Publicación de los PR #131 a #139 (8.237)
+
+**Pedido del responsable:** «Hacé una suite completa, si está todo bien, mergeá y publicá»; para las migraciones, «Sí, aplicalas».
+- **Qué se publicó:**
+  - #131, puntos de anclaje (E.166);
+  - #132, mostrar u ocultar el encabezado (E.165);
+  - #133 a #137, Paquete 24 «Mi estadía», pasos 1, 1b, 2, 3 y 4 (E.158 a E.162);
+  - #138, girar objetos (E.163);
+  - #139, video de YouTube y Vimeo (E.164).
+- **Integración:**
+  - Se juntaron los 9 PR en una rama de prueba.
+  - Los conflictos fueron de los registros, resueltos conservando las dos partes, y dos líneas de `import` (`editor.tsx` y `website-schema.test.ts`), resueltas dejando ambos nombres.
+  - `typecheck` y `lint` OK; build OK.
+  - `npm test`: 440 unitarias y 373 de base, todas OK.
+- **Migraciones `0129`, `0130` y `0131`** aplicadas en la base compartida con autorización. Solo crean o reemplazan funciones, sin cambiar parámetros. Producción respondió normal después de aplicarlas.
+- **Suite E2E completa** sobre la rama de prueba: 95 OK y 1 omitida (28 min).
+- **Merge:**
+  - se mergeó #131;
+  - #132 se puso al día con `master` y se mergeó;
+  - #134 a #139 se apuntaron a `master` y se mergeó #139, que contiene la cadena, así que GitHub dio por mergeados #133 a #138.
+  - El código de `master` (`ee85027`) es idéntico al de la rama probada; solo cambia el orden de entradas en los registros.
+- **Publicación:** `npm run deploy:cloudflare` desde `master`, Worker `6da343c3`. Responden: `/login` 200, `/dashboard` 307, `/h/demo-giraldilla` 200, `/h/demo-giraldilla/reservar` 200 y `/sw.js` 200.
+- **Registros:** #131 y #132 repetían E.158, D-230, A-78 y 8.228. Se renumeraron: encabezado como E.165, D-237, A-85 y 8.235; puntos de anclaje como E.166, D-238, A-86 y 8.236.
+- **Nota:** la rama `muse-video-objeto` está abierta en la carpeta de trabajo `plataforma-muse`; no se tocó esa carpeta.
