@@ -326,6 +326,34 @@ export async function saveGuestCompanionsLimit(formData: FormData) {
  * El editor manda el layout completo en JSON; acá se valida con el mismo
  * esquema del portal, se normaliza (PIN fijo) y se exige el bloque PIN.
  */
+/** Códigos de un solo uso para autorizar pedidos (Paquete 26, M7): encendido, vencimiento y tope. */
+export async function saveOneTimeChargeCodeConfig(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "settings", "manage");
+
+  const enabled = formData.get("oneTimeCodesEnabled") === "on";
+  const ttl = Number(String(formData.get("oneTimeCodeTtlMinutes") ?? ""));
+  if (!Number.isInteger(ttl) || ttl < 30 || ttl > 240) {
+    fail(hotelId, "cobros", "El vencimiento del código debe estar entre 30 y 240 minutos.");
+  }
+  const maxRaw = String(formData.get("oneTimeCodeMaxPesos") ?? "").trim();
+  const maxCents = maxRaw === "" ? null : Math.round(Number(maxRaw) * 100);
+  if (maxCents !== null && (!Number.isInteger(maxCents) || maxCents <= 0)) {
+    fail(hotelId, "cobros", "El tope del código debe ser mayor a cero o quedar vacío (sin tope).");
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_hotel_one_time_charge_code_config", {
+    p_hotel_id: hotelId,
+    p_enabled: enabled,
+    p_ttl_minutes: ttl,
+    p_max_cents: maxCents,
+  });
+
+  if (error) fail(hotelId, "cobros", error.message);
+  ok(hotelId, "cobros", "Códigos de un solo uso guardados");
+}
+
 export async function saveGuestPortalLayout(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");
   await requirePermission(hotelId, "settings", "manage");

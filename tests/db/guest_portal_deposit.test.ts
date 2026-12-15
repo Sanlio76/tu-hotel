@@ -642,4 +642,313 @@ describe("portal del huésped + seña (0075)", () => {
     expect(auditJson).not.toContain(segundo.token);
     expect(acompBookingId).toBeTruthy();
   });
+
+  it("código de un solo uso (0135): un solo uso, tope, vencimiento, anulado, otra reserva/hotel, simultáneos, bloqueo, hash y permisos", async () => {
+    const WRONG = "00000000-0000-4000-8000-000000000001";
+    const LOCKED = "00000000-0000-4000-8000-000000000002";
+    const OUTSIDER = "c9c9c9c9-c9c9-4c9c-8c9c-c9c9c9c9c9c9";
+    await createUser(OUTSIDER, "portal-outsider@demo.local");
+
+    type Codigo = { id: string; code: string; max_amount_cents: number | null; companion_id: string | null };
+    const crearCodigo = async (tok: string, compId: string | null = null): Promise<Codigo> =>
+      (
+        await asAnonCommitting(async (c) =>
+          c.query<{ r: Codigo }>(
+            "select public.create_one_time_charge_code($1::uuid, $2::uuid) as r",
+            [tok, compId],
+          ),
+        )
+      ).rows[0].r;
+    const cargoManual = async (bId: string, monto: number, pin: string): Promise<string> =>
+      (
+        await asUserCommitting(RECEPTION, async (c) => {
+          const r = await c.query<{ add_booking_charge: string }>(
+            "select public.add_booking_charge($1::uuid, 'Pedido QA', $2, false, $3, 'acompanante', 'telefono_habitacion') as add_booking_charge",
+            [bId, monto, pin],
+          );
+          return r.rows[0];
+        })
+      ).add_booking_charge;
+    const estadoCodigo = async (id: string) => {
+      const { rows } = await client.query<{
+        used_at: string | null;
+        used_charge_id: string | null;
+        revoked_at: string | null;
+        code_hash: string;
+        companion_id: string | null;
+      }>(
+        "select used_at, used_charge_id, revoked_at, code_hash, companion_id from public.room_charge_one_time_codes where id = $1",
+        [id],
+      );
+      return rows[0];
+    };
+
+    // Configuración: solo settings.manage; vencimiento 30–240; tope > 0 o null.
+    expect(
+      await expectSqlError(() =>
+        asUserCommitting(RECEPTION, (c) =>
+          c.query("select public.set_hotel_one_time_charge_code_config($1::uuid, true, 120, 5000)", [
+            hotelId,
+          ]),
+        ),
+      ),
+    ).toBe("42501");
+    expect(
+      await expectSqlError(() =>
+        asUserCommitting(ADMIN, (c) =>
+          c.query("select public.set_hotel_one_time_charge_code_config($1::uuid, true, 10, 5000)", [
+            hotelId,
+          ]),
+        ),
+      ),
+    ).toBe("23514");
+    await asUserCommitting(ADMIN, async (c) => {
+      await c.query("select public.set_hotel_one_time_charge_code_config($1::uuid, true, 120, 5000)", [
+        hotelId,
+      ]);
+      await c.query("select public.set_hotel_pos_config($1::uuid, false, true)", [hotelId]);
+    });
+
+    // Reserva en curso con PIN real emitido.
+    const { rows: guestRows } = await client.query<{ id: string }>(
+      `insert into public.guests (hotel_id, full_name, email)
+       values ($1, 'Titular Código', 'qa-once@demo.local') returning id`,
+      [hotelId],
+    );
+    async function reservaEnCurso(code: string): Promise<{ id: string; token: string }> {
+      const { rows } = await client.query<{ id: string; token: string }>(
+        `insert into public.bookings (hotel_id, code, guest_id, check_in, check_out, status, total_cents)
+         values ($1, $2, $3, (now() at time zone 'UTC')::date,
+                 (now() at time zone 'UTC')::date + 2, 'checked_in', 50000)
+         returning id, checkin_token as token`,
+        [hotelId, code, guestRows[0].id],
+      );
+      return rows[0];
+    }
+    const bk = await reservaEnCurso("PORTAL-OTC1");
+    const elPin = (
+      await asUserCommitting(RECEPTION, async (c) => {
+        const r = await c.query<{ pin: string }>("select public.issue_charge_pin($1::uuid) as pin", [
+          bk.id,
+        ]);
+        return r.rows[0];
+      })
+    ).pin;
+
+    // Acompañante de la reserva para el código dirigido.
+    const { rows: compRows } = await client.query<{ id: string }>(
+      `insert into public.guest_portal_companions (hotel_id, booking_id, label, token, expires_at)
+       values ($1, $2, 'Grupo QA', $3, now() + interval '2 days') returning id`,
+      [hotelId, bk.id, "c".repeat(64)],
+    );
+    const companionId = compRows[0].id;
+
+    // Crear: código de 4 dígitos, solo hash salado en la base, auditoría sin código.
+    const codigo1 = await crearCodigo(bk.token);
+    expect(codigo1.code).toMatch(/^\d{4}$/);
+    expect(codigo1.max_amount_cents).toBe(5000);
+    const fila1 = await estadoCodigo(codigo1.id);
+    expect(fila1.code_hash).not.toBe(codigo1.code);
+    expect(fila1.code_hash).toHaveLength(64);
+    const { rows: hashRows } = await client.query<{ ok: boolean }>(
+      `select encode(sha256(convert_to($1::text || ':' || $2, 'UTF8')), 'hex') = $3 as ok`,
+      [codigo1.id, codigo1.code, fila1.code_hash],
+    );
+    expect(hashRows[0].ok).toBe(true);
+    const { rows: auditRows } = await client.query<{ detail: Record<string, unknown> }>(
+      `select detail from public.audit_log
+        where hotel_id = $1 and entity = 'one_time_charge_code' order by id desc limit 1`,
+      [hotelId],
+    );
+    expect(auditRows[0].detail).not.toHaveProperty("code");
+    expect(auditRows[0].detail).toMatchObject({ authorized_by: "titular", booking: "PORTAL-OTC1" });
+
+    // Un solo uso: el primer cargo pasa y queda ligado; el segundo no.
+    const charge1 = await cargoManual(bk.id, 3000, codigo1.code);
+    expect(charge1).not.toBe(WRONG);
+    expect(charge1).not.toBe(LOCKED);
+    const fila1Usada = await estadoCodigo(codigo1.id);
+    expect(fila1Usada.used_charge_id).toBe(charge1);
+    expect(fila1Usada.used_at).not.toBeNull();
+    const { rows: chargeRows } = await client.query<{ one_time_code_id: string | null }>(
+      "select one_time_code_id from public.booking_charges where id = $1",
+      [charge1],
+    );
+    expect(chargeRows[0].one_time_code_id).toBe(codigo1.id);
+    expect(await cargoManual(bk.id, 1000, codigo1.code)).toBe(WRONG);
+
+    // Con el PIN real sigue funcionando (y reinicia intentos).
+    const pinCharge = (
+      await asUserCommitting(RECEPTION, async (c) => {
+        const r = await c.query<{ add_booking_charge: string }>(
+          "select public.add_booking_charge($1::uuid, 'Cargo con PIN', 1000, false, $2, 'titular', 'mostrador') as add_booking_charge",
+          [bk.id, elPin],
+        );
+        return r.rows[0];
+      })
+    ).add_booking_charge;
+    expect(pinCharge).not.toBe(WRONG);
+
+    // Tope: por encima falla sin gastar el código; al tope exacto pasa.
+    const codigo2 = await crearCodigo(bk.token);
+    expect(
+      await expectSqlError(() => cargoManual(bk.id, 5001, codigo2.code)),
+    ).toBe("23514");
+    expect((await estadoCodigo(codigo2.id)).used_at).toBeNull();
+    expect(await cargoManual(bk.id, 5000, codigo2.code)).not.toBe(WRONG);
+
+    // Dirigido a un acompañante: el POS lo acepta como el PIN y lo consume.
+    const { rows: pointRows } = await client.query<{ id: string }>(
+      "insert into public.pos_points (hotel_id, name) values ($1, 'Bar QA OTC') returning id",
+      [hotelId],
+    );
+    const { rows: prodRows } = await client.query<{ id: string }>(
+      `insert into public.pos_products (hotel_id, point_id, category, name, price_cents)
+       values ($1, $2, 'Bebidas', 'Café QA', 1000) returning id`,
+      [hotelId, pointRows[0].id],
+    );
+    const codigoComp = await crearCodigo(bk.token, companionId);
+    expect(codigoComp.companion_id).toBe(companionId);
+    const saleId = (
+      await asUserCommitting(RECEPTION, async (c) => {
+        const r = await c.query<{ create_pos_sale: string }>(
+          `select public.create_pos_sale($1::uuid, $2::uuid, $3::jsonb, 'charge', null, $4::uuid, 'Código', false, $5, 'acompanante', 'mostrador', null) as create_pos_sale`,
+          [hotelId, pointRows[0].id, JSON.stringify([{ product_id: prodRows[0].id, quantity: 1 }]), bk.id, codigoComp.code],
+        );
+        return r.rows[0];
+      })
+    ).create_pos_sale;
+    expect(saleId).not.toBe(WRONG);
+    expect((await estadoCodigo(codigoComp.id)).used_charge_id).not.toBeNull();
+    // Acompañante revocado o de otra reserva: no se puede crear el código.
+    expect(
+      await expectSqlError(() => crearCodigo("00000000-0000-0000-0000-000000000000")),
+    ).toBe("P0002");
+
+    // Dos usos simultáneos: pasa exactamente uno.
+    const codigoConc = await crearCodigo(bk.token);
+    const resultados = await Promise.allSettled([
+      cargoManual(bk.id, 1000, codigoConc.code),
+      cargoManual(bk.id, 1000, codigoConc.code),
+    ]);
+    const pasaron = resultados.filter(
+      (r) => r.status === "fulfilled" && r.value !== WRONG && r.value !== LOCKED,
+    );
+    expect(pasaron).toHaveLength(1);
+    const { rows: concRows } = await client.query<{ count: string }>(
+      "select count(*)::text as count from public.booking_charges where booking_id = $1 and one_time_code_id = $2",
+      [bk.id, codigoConc.id],
+    );
+    expect(concRows[0].count).toBe("1");
+
+    // Vencido: no pasa y no se gasta.
+    const codigoVencido = await crearCodigo(bk.token);
+    await client.query(
+      "update public.room_charge_one_time_codes set expires_at = now() - interval '1 minute' where id = $1",
+      [codigoVencido.id],
+    );
+    expect(await cargoManual(bk.id, 1000, codigoVencido.code)).toBe(WRONG);
+    expect((await estadoCodigo(codigoVencido.id)).used_at).toBeNull();
+
+    // Anulado por el titular: no pasa.
+    const codigoAnulado = await crearCodigo(bk.token);
+    const revocado = (
+      await asAnonCommitting(async (c) => {
+        const r = await c.query<{ r: { revoked: boolean } }>(
+          "select public.revoke_one_time_charge_code($1::uuid, $2::uuid) as r",
+          [bk.token, codigoAnulado.id],
+        );
+        return r.rows[0];
+      })
+    ).r;
+    expect(revocado.revoked).toBe(true);
+    expect(await cargoManual(bk.id, 1000, codigoAnulado.code)).toBe(WRONG);
+
+    // Otra reserva (mismo hotel): el código no vale ahí, y sigue vivo para la suya.
+    const bk2 = await reservaEnCurso("PORTAL-OTC2");
+    await asUserCommitting(RECEPTION, (c) =>
+      c.query("select public.issue_charge_pin($1::uuid)", [bk2.id]),
+    );
+    const codigoAjeno = await crearCodigo(bk.token);
+    expect(await cargoManual(bk2.id, 1000, codigoAjeno.code)).toBe(WRONG);
+    expect((await estadoCodigo(codigoAjeno.id)).used_at).toBeNull();
+    expect(await cargoManual(bk.id, 1000, codigoAjeno.code)).not.toBe(WRONG);
+
+    // Otro hotel: tampoco vale.
+    const hotelB = await createHotel(client, "portal-b-once", "Hotel Portal B");
+    await client.query("update public.hotels set published = true, timezone = 'UTC' where id = $1", [
+      hotelB,
+    ]);
+    const { rows: guestB } = await client.query<{ id: string }>(
+      `insert into public.guests (hotel_id, full_name, email)
+       values ($1, 'Titular B', 'qa-once-b@demo.local') returning id`,
+      [hotelB],
+    );
+    const { rows: bkBRows } = await client.query<{ id: string }>(
+      `insert into public.bookings (hotel_id, code, guest_id, check_in, check_out, status, total_cents)
+       values ($1, 'PORTAL-B1', $2, (now() at time zone 'UTC')::date,
+               (now() at time zone 'UTC')::date + 1, 'checked_in', 10000)
+       returning id`,
+      [hotelB, guestB[0].id],
+    );
+    await addMember(client, hotelB, ADMIN, "hotel_admin");
+    await asUserCommitting(ADMIN, (c) =>
+      c.query("select public.set_hotel_pos_config($1::uuid, false, true)", [hotelB]),
+    );
+    await addMember(client, hotelB, RECEPTION, "reception");
+    const codigoB = await crearCodigo(bk.token);
+    expect(
+      await expectSqlError(() => cargoManual(bkBRows[0].id, 1000, codigoB.code)),
+    ).toBe("23514");
+    expect((await estadoCodigo(codigoB.id)).used_at).toBeNull();
+
+    // Bloqueo por intentos compartido con el PIN: 5 fallos bloquean todo.
+    const bk3 = await reservaEnCurso("PORTAL-OTC3");
+    await asUserCommitting(RECEPTION, (c) =>
+      c.query("select public.issue_charge_pin($1::uuid)", [bk3.id]),
+    );
+    for (let i = 0; i < 5; i++) {
+      expect(await cargoManual(bk3.id, 1000, `900${i}`)).toBe(WRONG);
+    }
+    const { rows: lockRows } = await client.query<{ locked: string | null }>(
+      "select charge_pin_locked_at as locked from public.bookings where id = $1",
+      [bk3.id],
+    );
+    expect(lockRows[0].locked).not.toBeNull();
+    const codigoBloqueado = await crearCodigo(bk3.token);
+    expect(await cargoManual(bk3.id, 1000, codigoBloqueado.code)).toBe(LOCKED);
+    expect((await estadoCodigo(codigoBloqueado.id)).used_at).toBeNull();
+
+    // Función apagada: no se crean ni se usan códigos.
+    const codigoPreApagado = await crearCodigo(bk.token);
+    await asUserCommitting(ADMIN, (c) =>
+      c.query("select public.set_hotel_one_time_charge_code_config($1::uuid, false, 120, 5000)", [
+        hotelId,
+      ]),
+    );
+    expect(await expectSqlError(() => crearCodigo(bk.token))).toBe("23514");
+    expect(await cargoManual(bk.id, 1000, codigoPreApagado.code)).toBe(WRONG);
+
+    // Sin permiso de cargos no se carga nada, ni con código válido.
+    await asUserCommitting(ADMIN, (c) =>
+      c.query("select public.set_hotel_one_time_charge_code_config($1::uuid, true, 120, 5000)", [
+        hotelId,
+      ]),
+    );
+    const codigoPermiso = await crearCodigo(bk.token);
+    expect(
+      await expectSqlError(() =>
+        asUserCommitting(OUTSIDER, async (c) => {
+          await c.query(
+            "select public.add_booking_charge($1::uuid, 'Pedido QA', 1000, false, $2, 'acompanante', 'mostrador')",
+            [bk.id, codigoPermiso.code],
+          );
+        }),
+      ),
+    ).toBe("42501");
+
+    await asUserCommitting(ADMIN, (c) =>
+      c.query("select public.set_hotel_pos_config($1::uuid, false, false)", [hotelId]),
+    );
+  });
 });

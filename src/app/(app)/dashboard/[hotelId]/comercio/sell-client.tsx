@@ -53,6 +53,7 @@ export function SellPanel({
   inHouse,
   chargeRequiresAdult = false,
   chargeRequiresPin = false,
+  oneTimeCodesEnabled = false,
   addMode = "tap",
 }: {
   hotelId: string;
@@ -62,6 +63,7 @@ export function SellPanel({
   inHouse: InHouse[];
   chargeRequiresAdult?: boolean;
   chargeRequiresPin?: boolean;
+  oneTimeCodesEnabled?: boolean;
   /** tap: tocar el producto suma 1 al pedido. bulk: cantidad elegida + Agregar. */
   addMode?: "tap" | "bulk";
 }) {
@@ -197,7 +199,8 @@ export function SellPanel({
         requestedBy !== "" &&
         requestChannel !== "" &&
         (!chargeRequiresAdult || adultConfirmed) &&
-        (!chargeRequiresPin || /^\d{6}$/.test(chargePin.trim()))));
+        (!chargeRequiresPin ||
+          (oneTimeCodesEnabled ? /^\d{4}$|^\d{6}$/ : /^\d{6}$/).test(chargePin.trim()))));
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
@@ -597,7 +600,7 @@ export function SellPanel({
                 className="rounded-lg border border-stone-300 px-3 py-2.5 text-base outline-none focus:border-stone-900"
               />
             </label>
-            {chargeRequiresPin && (
+            {(chargeRequiresPin || oneTimeCodesEnabled) && (
               <label className="flex flex-col gap-1 text-sm font-medium text-stone-700">
                 Código de cargo de la habitación
                 <input
@@ -605,14 +608,19 @@ export function SellPanel({
                   onChange={(e) =>
                     setChargePin(e.target.value.replace(/\D+/g, "").slice(0, 6))
                   }
-                  placeholder="6 dígitos (tarjeta del huésped)"
+                  placeholder={
+                    oneTimeCodesEnabled
+                      ? "PIN 6 dígitos o código de 4 dígitos"
+                      : "6 dígitos (tarjeta del huésped)"
+                  }
                   inputMode="numeric"
                   autoComplete="off"
                   className="rounded-lg border border-stone-300 px-3 py-2.5 text-base tracking-widest outline-none focus:border-stone-900"
                 />
                 <span className="text-xs font-normal text-stone-500">
                   Pedilo a quien carga el consumo: es el código secreto de esta
-                  estadía, entregado al titular en el check-in.
+                  estadía, entregado al titular en el check-in. Un acompañante puede
+                  darte su código de 4 dígitos de un solo uso.
                 </span>
               </label>
             )}

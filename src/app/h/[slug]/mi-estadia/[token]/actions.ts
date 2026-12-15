@@ -53,6 +53,58 @@ export async function revokePortalCompanion(
   return {};
 }
 
+export type OneTimeCodeItem = {
+  id: string;
+  companion_id: string | null;
+  companion_label: string | null;
+  max_amount_cents: number | null;
+  currency: string;
+  expires_at: string;
+  created_at: string;
+};
+
+export type CreatedOneTimeCode = {
+  id: string;
+  code: string;
+  expires_at: string;
+  max_amount_cents: number | null;
+  currency: string;
+  companion_id: string | null;
+};
+
+/** Crea un código de un solo uso para autorizar un pedido (Paquete 26, M7). */
+export async function createOneTimeChargeCode(
+  token: string,
+  companionId: string | null,
+): Promise<{ created?: CreatedOneTimeCode; error?: string }> {
+  if (!UUID_RE.test(token)) return { error: "Token inválido." };
+  if (companionId !== null && !UUID_RE.test(companionId)) return { error: "Datos inválidos." };
+  const supabase = createAnonClient();
+  const { data, error } = await supabase.rpc("create_one_time_charge_code", {
+    p_titular_token: token,
+    p_companion_id: companionId,
+  });
+  if (error) return { error: error.message };
+  const c = data as CreatedOneTimeCode;
+  if (!/^\d{4}$/.test(c.code ?? "")) return { error: "No se pudo crear el código." };
+  return { created: c };
+}
+
+/** Anula un código de un solo uso propio todavía sin usar. */
+export async function revokeOneTimeChargeCode(
+  token: string,
+  codeId: string,
+): Promise<{ error?: string }> {
+  if (!UUID_RE.test(token) || !UUID_RE.test(codeId)) return { error: "Datos inválidos." };
+  const supabase = createAnonClient();
+  const { error } = await supabase.rpc("revoke_one_time_charge_code", {
+    p_titular_token: token,
+    p_code_id: codeId,
+  });
+  if (error) return { error: error.message };
+  return {};
+}
+
 /** Muestra una sola vez el código de cargo reemitido (0111); la base lo borra al leerlo. */
 export async function revealStayPin(_prev: RevealState, formData: FormData): Promise<RevealState> {
   const token = String(formData.get("token") ?? "");
