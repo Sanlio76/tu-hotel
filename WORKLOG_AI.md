@@ -8298,3 +8298,17 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck/lint OK; unitarias nuevas del limiter (2); DB locales de los archivos tocados (membership_roles con la guarda y la revocación real, guest_portal_deposit con IP/moneda, payments, pos_charges, room_charges_first_stage, isolation) **54 OK**; build OK; E2E afectadas (panels, team, settings, room-charges, guest-one-time-code) **9 passed** contra el compartido sin la 0136 (el código nuevo no depende de la migración).
 
 **Pendiente de decisión:** aplicar la 0136 en el compartido y desplegar (recién ahí merge+publicar); `MFA_ENFORCEMENT_ENABLED` en el Worker (H1); `APP_ENV=staging` en producción (J1, decisión de producto); dependencias con `audit fix --force` (I4, tarea propia); commitear `docs/manuales/` (Q2b).
+
+## 2026-12-15 — Publicación de las correcciones Fase B tanda 1 (8.252)
+
+**Pedido del responsable:** aplicar (la 0136 y el resto del paso) y después no tocar código.
+
+**Hecho comprobado:**
+- Migración **0136 aplicada** en el entorno compartido/producción (`db:migrate`: 1 aplicada), con autorización del responsable en esta tanda.
+- Merge: PR #154 (`5920502`) contra `master`, CI en verde.
+- Publicación: `npm run deploy:cloudflare` OK. **Worker `33fa5960`** (`33fa5960-6335-43db-9ae4-7210e57bcb0e`).
+- Smoke en producción: `/` → 307 a `/login`, `/login` 200, `/h/demo-giraldilla` 200, `/sw.js` 200.
+
+**Estado:** E.176 queda **publicada** con este Worker. Desde acá rige de nuevo el modo solo lectura de la etapa de pruebas: sin cambios de código hasta nueva confirmación (salvo este registro documental).
+
+**Pendiente de decisión (sin cambios aplicados):** `MFA_ENFORCEMENT_ENABLED` en el Worker (H1); `APP_ENV` staging→production (J1); dependencias con `audit fix --force` (I4); commitear `docs/manuales/` (Q2b); Fase C exploratoria.
