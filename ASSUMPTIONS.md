@@ -166,3 +166,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** el PIN de cargo (inicial y reemitido) queda pendiente de ver en «Mi estadía» por **48 horas** desde su emisión; el huésped lo ve **una sola vez** con botón (mostrarlo lo borra). Si vence o ya se mostró, el portal explica que recepción lo reemite con motivo (ya existía y está auditado). Nunca se guarda en claro de forma permanente: el hash + bloqueo por intentos siguen siendo la verificación.
 - **Estado de las migraciones:** 0129, 0130 y 0131 están preparadas y probadas en la base efímera local, pero **ninguna está aplicada en remoto** por pedido del responsable. Hasta aplicar la 0131, el PIN inicial no queda pendiente en staging/producción (solo la reemisión, como hasta hoy).
 - **Impacto si cambia:** si el responsable prefiere ver el PIN varias veces, hace falta guardarlo cifrado (no solo con hash) y reabrir la decisión de seguridad del punto 3.1 del paquete; si prefiere otro vencimiento, se ajusta el intervalo en `stay_pin_pending`/`reveal_stay_pin`.
+
+## A-81 — Actividades en el portal: hasta 5 próximos, con el criterio de la agenda pública
+
+- **Supuesto:** la sección «Actividades» del portal muestra como máximo los 5 próximos eventos ya ordenados por la agenda pública (destacado pago → destacado del hotel → próxima fecha), en lista compacta con fecha y lugar, y enlaza cada uno a su página pública. Sin módulo Agenda activo, sin ciudad o sin próximos eventos no se muestra nada (ni título vacío).
+- **Impacto si cambia:** si se quieren más eventos o tarjetas con foto, alcanza con ajustar el corte y reusar `EventPreviewCard` como en la agenda pública; el criterio de visibilidad (módulo + próximos) no cambia.

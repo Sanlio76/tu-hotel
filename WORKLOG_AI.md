@@ -7872,3 +7872,24 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - `npm run build` OK. E2E del flujo completo (`guest-pin`): check-in desde Reservas (tarjeta con el PIN) → sembrado del pendiente como lo va a dejar la 0131 → el huésped lo ve una vez con los horarios en el resumen → segunda visita sin PIN y con la explicación de reemisión → recepción reemite con motivo → el huésped lo ve una vez más. Más `room-charges` (regresión del texto del botón y de la reemisión): 2 OK. La emisión inicial automática contra el entorno compartido requiere la 0131 aplicada; por eso la E2E siembra el pendiente y la emisión real se verifica en la prueba de DB local.
 
 **Pendiente:** queda en rama/PR apilado sobre el Paso 1b, sin publicar. **La migración 0131 no está aplicada en ningún entorno remoto** (tampoco la 0129/0130): aplicar las tres, con aviso/autorización del responsable, es requisito previo para publicar.
+
+## 2026-12-14 — Paquete 24, Paso 3: agenda de actividades en «Mi estadía» (8.231)
+
+**Pedido del responsable:** solo el Paso 3: sección/pestaña «Actividades» en el portal con los próximos eventos de la agenda del hotel, reutilizando la agenda pública, con el estilo del portal y bilingüe; sin módulo Agenda o sin próximos eventos, la sección no se muestra. Sin cambios de permisos ni de base, sin publicar. Rama nueva apilada sobre el Paso 2 (PR #135, todavía abierto). **Rama:** `muse-mi-estadia-agenda`.
+
+**Hecho comprobado:**
+- La agenda pública (`/h/[slug]/agenda`) ya resuelve todo esto: `fetchCityAgenda` trae solo publicados con próxima ocurrencia no terminada (orden destacado pago → destacado del hotel → próxima fecha), el módulo Agenda nace apagado (`isModuleEnabled`: requiere configurado + habilitado) y sin ciudad no hay eventos.
+- El portal ya leía `hotels.settings` tras validar el token; la ciudad y los módulos del hotel salen de la misma fila pública.
+
+**Cambios (solo `src/app/h/[slug]/mi-estadia/[token]/page.tsx`):**
+- Tras validar el token, si el hotel tiene el módulo Agenda activo y ciudad cargada, se leen los próximos eventos con el mismo `fetchCityAgenda` (cliente anónimo) de la agenda pública.
+- Sección «Actividades» (después del wifi y antes de consumos) con hasta 5 eventos: título (inglés si el huésped eligió inglés y el evento lo tiene), próxima fecha con el mismo formato de la agenda pública y lugar. Cada evento enlaza a su página pública `/h/[slug]/agenda/{id}`; abajo, enlace a la agenda completa.
+- Sin módulo activo, sin ciudad o sin próximos eventos, **la sección no se muestra**. Sin cambios de permisos ni de base: no hay migración en este paso. La sección no registra vistas (el contador sigue en la agenda pública/detalle, como hoy).
+
+**Verificación:**
+- `npm run typecheck` y `npm run lint` sin errores.
+- `npm test`: 425 unitarias + 373 de base, todas OK (sin pruebas nuevas: no hay lógica nueva fuera de la página).
+- `npm run build` OK. E2E nueva `guest-agenda`: con un evento ficticio publicado, el portal muestra «Actividades» y el enlace al detalle (390 y 1440 px), el inglés muestra el título en inglés, y al apagar el módulo Agenda la sección desaparece; más `guest-portal-content` (Paso 1) en verde. 2 OK.
+- Capturas: `D:\Desktop\IMAGENES\qa_mi-estadia-agenda-390.png` (390 px) y `qa_mi-estadia-agenda-1440.png` (1440 px).
+
+**Pendiente:** queda en rama/PR apilado sobre el Paso 2, sin publicar. Las migraciones 0129/0130/0131 siguen sin aplicar en remoto (requisito previo para publicar la pila).

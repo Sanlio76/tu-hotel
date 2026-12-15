@@ -2,7 +2,10 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { formatOccurrence } from "@/lib/agenda/display";
+import { fetchCityAgenda } from "@/lib/agenda/public";
 import { formatPdfSize, parseGuestRulesPdf } from "@/lib/guest-rules-pdf";
+import { isModuleEnabled } from "@/lib/hotel-modules";
 import { parseLang, T } from "@/lib/translations";
 import { createAnonClient } from "@/lib/supabase/anon";
 
@@ -17,6 +20,7 @@ type PortalInfo = {
     id: string;
     name: string;
     slug: string;
+    timezone?: string;
     address: string | null;
     whatsapp: string | null;
     email: string | null;
@@ -95,10 +99,31 @@ export default async function GuestPortalPage({
   // El inglés es opcional: si falta en el idioma del huésped, se muestra el otro.
   const { data: hotelSettingsRow } = await supabase
     .from("hotels")
-    .select("settings")
+    .select("settings, city, enabled_modules")
     .eq("slug", slug)
     .maybeSingle();
   const guestSettings = (hotelSettingsRow?.settings ?? {}) as Record<string, unknown>;
+
+  // Agenda de actividades (Paquete 24, Paso 3): mismos datos y mismo criterio
+  // que la agenda pública del hotel. Sin módulo Agenda activo (o sin ciudad,
+  // o sin próximos eventos) la sección no se muestra.
+  const agendaCity = hotelSettingsRow?.city ?? null;
+  const agendaEnabled =
+    !!agendaCity &&
+    isModuleEnabled(
+      {
+        enabledModules: (hotelSettingsRow?.enabled_modules ?? []) as string[],
+        modulesConfigured: guestSettings.modules_configured === true,
+      },
+      "agenda",
+    );
+  const agendaEvents = agendaEnabled
+    ? await fetchCityAgenda(supabase, {
+        city: agendaCity,
+        hotelId: info.hotel.id,
+        timezone: info.hotel.timezone ?? "America/Argentina/Buenos_Aires",
+      })
+    : [];
   const guestText = (keyEs: string, keyEn: string): string | null => {
     const es =
       typeof guestSettings[keyEs] === "string" && guestSettings[keyEs].trim()
@@ -289,6 +314,51 @@ export default async function GuestPortalPage({
           <p className="mt-2 text-sm text-stone-500">{t.wifiSoloEstadia}</p>
         )}
       </section>
+
+      {agendaEvents.length > 0 && (
+        <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+          <h2 className="font-semibold text-[var(--site-primary)]">
+            {lang === "en" ? "Activities" : "Actividades"}
+          </h2>
+          <ul className="mt-2 divide-y divide-stone-100">
+            {agendaEvents.slice(0, 5).map((event) => {
+              const title = lang === "en" && event.title_en ? event.title_en : event.title;
+              const dateText = event.nextOccurrence
+                ? formatOccurrence(
+                    event.nextOccurrence.starts_at,
+                    event.nextOccurrence.ends_at,
+                    info.hotel?.timezone ?? "America/Argentina/Buenos_Aires",
+                    lang === "en" ? "en-US" : "es-AR",
+                  )
+                : null;
+              return (
+                <li key={event.id}>
+                  <Link
+                    href={`/h/${slug}/agenda/${event.id}`}
+                    className="flex items-center justify-between gap-3 py-3"
+                  >
+                    <span className="min-w-0">
+                      <span className="block font-medium text-stone-900">{title}</span>
+                      <span className="block text-sm text-stone-500">
+                        {[dateText, event.venue_name].filter(Boolean).join(" · ")}
+                      </span>
+                    </span>
+                    <span aria-hidden="true" className="text-[var(--site-primary)]">
+                      →
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+          <Link
+            href={`/h/${slug}/agenda`}
+            className="mt-1 inline-block text-sm font-medium text-[var(--site-primary)] underline hover:opacity-80"
+          >
+            {t.agendaTitulo}
+          </Link>
+        </section>
+      )}
 
       <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
         <h2 className="font-semibold text-[var(--site-primary)]">{t.consumos}</h2>
