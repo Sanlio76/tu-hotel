@@ -8,6 +8,7 @@ import {
   isCurveNode,
   pathFromPoints,
   pathScale,
+  pointsFromPathData,
   pointOnSegment,
   round,
   splitSegment,
@@ -616,6 +617,9 @@ export function CanvasEditor({
       setPenDrag(null);
       setPenCursor(null);
       setTool("select");
+      // Recién dibujado: queda en edición de nodos, con el último punto elegido.
+      setNodeEditId(obj.id);
+      setSelectedNode(local.length - 1);
     },
     [penPoints, objects, onChange, onSelect],
   );
@@ -750,6 +754,8 @@ export function CanvasEditor({
       ids = grupo.every((id) => selectedIds.includes(id)) ? selectedIds : grupo;
     }
     onSelect(ids);
+    // Al seleccionar de nuevo, ningún nodo queda elegido (sin manijas hasta tocar un punto).
+    setSelectedNode(null);
     if (!ids.includes(obj.id)) return;
 
     // Alt+arrastrar: se arrastran copias y el original queda donde estaba.
@@ -922,6 +928,34 @@ export function CanvasEditor({
     setDragNode(null);
   }
 
+  /** Puntos de un trazo: los guardados (`pts`) o los recuperados de su `d` (solo lectura). */
+  function parsedPath(obj: CanvasObject): { pts: PathPoint[]; closed: boolean } | null {
+    if (obj.pts) return { pts: obj.pts, closed: obj.closed ?? false };
+    if (!obj.d) return null;
+    return pointsFromPathData(obj.d);
+  }
+
+  function pathPoints(obj: CanvasObject): PathPoint[] | null {
+    return parsedPath(obj)?.pts ?? null;
+  }
+
+  /** Al primer arrastre de un trazo que solo traía `d`, se le materializan los `pts` (su `d` no cambia). */
+  function ensurePathPts(obj: CanvasObject, pts: PathPoint[]) {
+    if (obj.pts) return;
+    const parsed = pointsFromPathData(obj.d ?? "");
+    const closed = parsed?.closed ?? obj.closed ?? false;
+    update(obj.id, { pts, closed, d: obj.d ?? pathFromPoints(pts, closed) });
+  }
+
+  function enterNodeEdit(obj: CanvasObject, index: number | null = null) {
+    if (obj.type !== "path" || obj.locked) return;
+    const pts = pathPoints(obj);
+    if (!pts || pts.length === 0) return;
+    onSelect([obj.id]);
+    setNodeEditId(obj.id);
+    setSelectedNode(index != null && pts[index] ? index : null);
+  }
+
   function startGuide(e: React.PointerEvent, axis: "x" | "y") {
     e.preventDefault();
     e.stopPropagation();
@@ -952,29 +986,34 @@ export function CanvasEditor({
   }
 
   function applyPathPoints(obj: CanvasObject, pts: PathPoint[]) {
+    const closed = parsedPath(obj)?.closed ?? obj.closed ?? false;
     update(obj.id, {
       pts,
-      d: pathFromPoints(pts, obj.closed ?? false),
+      closed,
+      d: pathFromPoints(pts, closed),
     });
   }
 
   function startNodeDrag(e: React.PointerEvent, obj: CanvasObject, index: number) {
-    if (!obj.pts) return;
+    const pts = pathPoints(obj);
+    if (!pts || !pts[index]) return;
     e.preventDefault();
     e.stopPropagation();
+    ensurePathPts(obj, pts);
     onSelect([obj.id]);
     setSelectedNode(index);
     setDragNode({
       id: obj.id,
       index,
       start: toCanvas(e),
-      orig: obj.pts[index],
+      orig: pts[index],
     });
     capturePointer(e.currentTarget as Element, e.pointerId);
   }
 
   function moveNode(e: React.PointerEvent, obj: CanvasObject) {
-    if (!dragNode || dragNode.id !== obj.id || !obj.pts) return;
+    const pts = pathPoints(obj);
+    if (!dragNode || dragNode.id !== obj.id || !pts) return;
     const p = toCanvas(e);
     const { sx, sy } = pathScale(obj);
     const dx = (p.x - dragNode.start.x) / sx;
@@ -989,7 +1028,7 @@ export function CanvasEditor({
     };
     applyPathPoints(
       obj,
-      obj.pts.map((pt, i) => (i === dragNode.index ? moved : pt)),
+      pts.map((pt, i) => (i === dragNode.index ? moved : pt)),
     );
   }
 
@@ -1000,7 +1039,8 @@ export function CanvasEditor({
 
   /** Clic sobre el trazo: agrega un nodo en el punto más cercano del segmento más cercano. */
   function addNodeAt(e: React.MouseEvent, obj: CanvasObject) {
-    if (!obj.pts || obj.pts.length < 2) return;
+    const allPts = pathPoints(obj);
+    if (!allPts || allPts.length < 2) return;
     e.preventDefault();
     e.stopPropagation();
     const p = toCanvas(e);
@@ -1008,12 +1048,12 @@ export function CanvasEditor({
     const lx = (p.x - obj.x) / sx;
     const ly = (p.y - obj.y) / sy;
 
-    const n = obj.pts.length;
+    const n = allPts.length;
     const segments = obj.closed ? n : n - 1;
     let best = { dist: Infinity, index: 0, t: 0.5 };
     for (let i = 0; i < segments; i++) {
-      const a = obj.pts[i];
-      const b = obj.pts[(i + 1) % n];
+      const a = allPts[i];
+      const b = allPts[(i + 1) % n];
       for (let k = 1; k < 24; k++) {
         const t = k / 24;
         const q = pointOnSegment(a, b, t);
@@ -1026,8 +1066,8 @@ export function CanvasEditor({
 
     // afinar el punto dentro del tramo elegido
     {
-      const a = obj.pts[best.index];
-      const b = obj.pts[(best.index + 1) % n];
+      const a = allPts[best.index];
+      const b = allPts[(best.index + 1) % n];
       for (let k = -4; k <= 4; k++) {
         const t = Math.min(0.98, Math.max(0.02, best.t + k / 96));
         const q = pointOnSegment(a, b, t);
@@ -1037,10 +1077,10 @@ export function CanvasEditor({
     }
 
     // dividir el segmento en dos: si era curva, conserva la forma
-    const a = obj.pts[best.index];
-    const b = obj.pts[(best.index + 1) % n];
+    const a = allPts[best.index];
+    const b = allPts[(best.index + 1) % n];
     const { mid, a2, b2 } = splitSegment(a, b, best.t);
-    const pts = [...obj.pts];
+    const pts = [...allPts];
     pts[best.index] = a2;
     pts[(best.index + 1) % n] = b2;
     pts.splice(best.index + 1, 0, mid);
@@ -1051,10 +1091,11 @@ export function CanvasEditor({
   function deleteNode() {
     if (!nodeEditId || selectedNode == null) return;
     const obj = objects.find((o) => o.id === nodeEditId);
-    if (!obj?.pts || obj.pts.length <= 2) return;
+    const pts = obj ? pathPoints(obj) : null;
+    if (!obj || !pts || pts.length <= 2) return;
     applyPathPoints(
       obj,
-      obj.pts.filter((_, i) => i !== selectedNode),
+      pts.filter((_, i) => i !== selectedNode),
     );
     setSelectedNode(null);
   }
@@ -1062,8 +1103,8 @@ export function CanvasEditor({
   /** Convierte el nodo elegido en curva: manejadores suaves según la dirección de sus vecinos. */
   function makeCurve() {
     const obj = nodeEditId ? objects.find((o) => o.id === nodeEditId) : undefined;
-    if (!obj?.pts || selectedNode == null) return;
-    const pts = obj.pts;
+    const pts = obj ? pathPoints(obj) : null;
+    if (!obj || !pts || selectedNode == null) return;
     const n = pts.length;
     const i = selectedNode;
     if (n < 2 || i >= n) return;
@@ -1099,8 +1140,9 @@ export function CanvasEditor({
   /** Doble clic en un nodo: alterna entre curva y esquina. */
   function toggleNodeCurve() {
     const obj = nodeEditId ? objects.find((o) => o.id === nodeEditId) : undefined;
-    if (!obj?.pts || selectedNode == null) return;
-    const pt = obj.pts[selectedNode];
+    const pts = obj ? pathPoints(obj) : null;
+    if (!obj || !pts || selectedNode == null) return;
+    const pt = pts[selectedNode];
     if (!pt) return;
     if (isCurveNode(pt)) makeCorner();
     else makeCurve();
@@ -1109,28 +1151,32 @@ export function CanvasEditor({
   /** Convierte el nodo elegido en esquina: quita los manejadores. */
   function makeCorner() {
     const obj = nodeEditId ? objects.find((o) => o.id === nodeEditId) : undefined;
-    if (!obj?.pts || selectedNode == null) return;
-    const cur = obj.pts[selectedNode];
+    const pts = obj ? pathPoints(obj) : null;
+    if (!obj || !pts || selectedNode == null) return;
+    const cur = pts[selectedNode];
     if (!cur) return;
     const updated: PathPoint = { x: cur.x, y: cur.y };
     applyPathPoints(
       obj,
-      obj.pts.map((pt, j) => (j === selectedNode ? updated : pt)),
+      pts.map((pt, j) => (j === selectedNode ? updated : pt)),
     );
   }
 
   function startHandleDrag(e: React.PointerEvent, obj: CanvasObject, index: number, side: "c1" | "c2") {
-    if (!obj.pts) return;
+    const pts = pathPoints(obj);
+    if (!pts || !pts[index]) return;
     e.preventDefault();
     e.stopPropagation();
+    ensurePathPts(obj, pts);
     setSelectedNode(index);
-    setDragHandle({ id: obj.id, index, side, orig: obj.pts[index] });
+    setDragHandle({ id: obj.id, index, side, orig: pts[index] });
     capturePointer(e.currentTarget as Element, e.pointerId);
   }
 
   /** Arrastra una manija; sin Alt la manija opuesta se refleja (curva suave). */
   function moveHandle(e: React.PointerEvent, obj: CanvasObject) {
-    if (!dragHandle || dragHandle.id !== obj.id || !obj.pts) return;
+    const pts = pathPoints(obj);
+    if (!dragHandle || dragHandle.id !== obj.id || !pts) return;
     const p = toCanvas(e);
     const { sx, sy } = pathScale(obj);
     const lx = (p.x - obj.x) / sx;
@@ -1168,7 +1214,7 @@ export function CanvasEditor({
     }
     applyPathPoints(
       obj,
-      obj.pts.map((pt, i) => (i === dragHandle.index ? actualizada : pt)),
+      pts.map((pt, i) => (i === dragHandle.index ? actualizada : pt)),
     );
   }
 
@@ -1181,14 +1227,15 @@ export function CanvasEditor({
   function nodeEditBar() {
     if (!nodeEditId) return null;
     const obj = objects.find((o) => o.id === nodeEditId);
-    const total = obj?.pts?.length ?? 0;
-    const cur = obj?.pts && selectedNode != null ? obj.pts[selectedNode] : null;
+    const pts = obj ? pathPoints(obj) : null;
+    const total = pts?.length ?? 0;
+    const cur = pts && selectedNode != null ? pts[selectedNode] : null;
     const curva = cur ? isCurveNode(cur) : false;
     return (
       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-900">
         <span>
           Editando nodos: arrastrá un punto para moverlo, clic sobre el trazo agrega uno, Supr borra el
-          punto elegido y Esc sale.
+          punto elegido y Esc o clic fuera sale.
         </span>
         <span className="rounded bg-white px-1.5 py-0.5 font-medium text-stone-700">
           {cur
@@ -1377,11 +1424,30 @@ export function CanvasEditor({
    * se esconde mientras se arrastra, se redimensiona o se edita un trazo.
    */
   function selectionToolbar(): ReactNode {
-    if (!renderSelectionToolbar || selectedIds.length !== 1) return null;
+    if (selectedIds.length !== 1) return null;
     if (tool !== "select" || drag || resize || marquee || nodeEditId) return null;
     const obj = objects.find((o) => o.id === selectedIds[0]);
     if (!obj) return null;
-    const content = renderSelectionToolbar(obj);
+    const editorContent = renderSelectionToolbar?.(obj);
+    const pts = obj.type === "path" && !obj.locked ? pathPoints(obj) : null;
+    const pathButton = pts ? (
+      <button
+        type="button"
+        onClick={() => enterNodeEdit(obj, selectedNode)}
+        className="h-7 rounded px-2 text-xs hover:bg-white/15"
+        title="Editar los puntos de anclaje del trazo"
+      >
+        Editar puntos
+      </button>
+    ) : null;
+    const content = pathButton ? (
+      <>
+        {pathButton}
+        {editorContent}
+      </>
+    ) : (
+      editorContent
+    );
     if (!content) return null;
     const bar = 40;
     const gap = 8;
@@ -1616,7 +1682,15 @@ export function CanvasEditor({
                 touchAction: "none",
               }}
             >
-              {objects.map((obj) => (
+              {objects.map((obj) => {
+                const pts = pathPoints(obj);
+                const showPoints =
+                  !obj.locked &&
+                  !!pts &&
+                  pts.length > 0 &&
+                  (nodeEditId === obj.id ||
+                    (tool === "select" && selectedIds.length === 1 && selectedIds[0] === obj.id));
+                return (
                 <div
                   key={obj.id}
                   data-canvas-object={obj.type}
@@ -1632,8 +1706,7 @@ export function CanvasEditor({
                     } else if (obj.type === "button") {
                       setEditingId(obj.id);
                     } else if (obj.type === "path") {
-                      setNodeEditId(obj.id);
-                      setSelectedNode(null);
+                      enterNodeEdit(obj);
                     }
                   }}
                   style={{
@@ -1871,7 +1944,7 @@ export function CanvasEditor({
                     />
                   ) : null}
 
-                  {nodeEditId === obj.id && obj.pts && (
+                  {showPoints && pts && (
                     <svg
                       width="100%"
                       height="100%"
@@ -1884,8 +1957,8 @@ export function CanvasEditor({
                     >
                       {(() => {
                         const idx = selectedNode;
-                        if (idx == null) return null;
-                        const pt = obj.pts[idx];
+                        if (idx == null || !pts) return null;
+                        const pt = pts[idx];
                         if (!pt) return null;
                         const { sx, sy } = pathScale(obj);
                         const nx = pt.x * sx;
@@ -1930,11 +2003,13 @@ export function CanvasEditor({
                           </>
                         );
                       })()}
-                      {obj.pts.map((pt, i) => {
+                      {(pts ?? []).map((pt, i) => {
                         const { sx, sy } = pathScale(obj);
                         return (
                           <circle
                             key={i}
+                            data-testid="path-node"
+                            data-node-index={i}
                             cx={pt.x * sx}
                             cy={pt.y * sy}
                             r={4 / scale}
@@ -2007,7 +2082,8 @@ export function CanvasEditor({
                     </span>
                   )}
                 </div>
-              ))}
+                );
+              })}
 
               {/* vista previa de selección por área */}
               {marquee && (
@@ -2181,7 +2257,7 @@ export function CanvasEditor({
             {tool === "text" && <span>Hacé clic o arrastrá en el lienzo para ubicar la caja de texto.</span>}
             {tool === "shape" && <span>Hacé clic o arrastrá en el lienzo para dibujar la forma.</span>}
             {tool === "pen" && (
-              <span>Clic para agregar puntos; arrastrá desde un punto para curvar. Enter termina, Esc cancela.</span>
+              <span>Clic para agregar puntos; arrastrá desde un punto para curvar. Enter termina y deja el trazo en edición de nodos, Esc cancela.</span>
             )}
             {tool === "pen" && penPoints.length >= 2 && (
               <button

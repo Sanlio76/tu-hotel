@@ -147,3 +147,10 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Regla actual:** `/` redirige siempre a `/login`, haya sesión o no. La página `/login` no detecta una sesión ya abierta: muestra el formulario. Al enviarlo, `signIn` lleva al panel según el tipo de cuenta, sin bucle (`/` → `/login` se queda en `/login`).
 - **Impacto si cambia:** si se quiere que una persona con sesión entre directo al panel desde `/`, hay que decidir dónde se detecta la sesión (raíz o `/login`) como cambio nuevo; hoy no ocurre.
+
+## A-78 — Puntos de anclaje al seleccionar y trazos guardados solo con `d`
+
+- **Regla:** un trazo (`path`) seleccionado solo con la herramienta de selección muestra sus círculos; las manijas aparecen solo en el punto elegido. Al terminar de dibujarlo con la pluma entra directo al modo nodos con el último punto elegido. El botón «Editar puntos» de la barra de selección entra al modo nodos sin doble clic; se sale con «Listo», Esc o clic fuera.
+- **Trazos solo con `d`:** `pointsFromPathData` recupera los puntos para mostrarlos (M, L, H, V, C, Q, Z absolutos y relativos) sin modificar lo guardado; los `pts` se escriben recién al arrastrar un punto o una manija, con un `d` equivalente. Arcos (A), S/T y subrutas múltiples no se pueden representar como `pts`: esos trazos se siguen mostrando igual, pero sin puntos editables.
+- **Nota:** hoy «Vector / SVG» del editor sube el archivo como **imagen**, no como trazo; el parser aplica a objetos `path` ya guardados solo con `d`.
+- **Impacto si cambia:** si se quiere editar arcos o subrutas, o importar un SVG como trazo editable (no como imagen), hace falta ampliar el parser o convertir el archivo a puntos: es un cambio nuevo, no un ajuste de esta tarea.
