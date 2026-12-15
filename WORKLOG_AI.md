@@ -7826,3 +7826,27 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - Capturas del portal en `D:\Desktop\IMAGENES\qa_mi-estadia-390.png` (390 px) y `qa_mi-estadia-1440.png` (1440 px).
 
 **Pendiente:** queda en rama/PR, sin publicar. **La migración 0129 no está aplicada en ningún entorno remoto**: aplicarla (con aviso/autorización del responsable) es requisito previo para publicar y para que el guardado de esta sección funcione en staging/producción.
+
+## 2026-12-14 — Paquete 24, Paso 1b: PDF de reglas descargable (8.229)
+
+**Pedido del responsable:** solo el Paso 1b: PDF de reglas del hotel descargable desde «Mi estadía», con subir/reemplazar/quitar en Configuración → Check-in y portal (inglés opcional), subida segura y auditoría. Rama nueva apilada sobre la del Paso 1 (PR #133, todavía abierto), PR apilado, sin publicar. **Si hace falta migración, avisar antes de aplicarla.** **Rama:** `muse-mi-estadia-pdf`.
+
+**Hecho comprobado:**
+- `/api/upload` solo aceptaba imágenes (bucket `website`/`agenda`) y video (solo `agenda`); el tipo `pdf` caía en la validación de imagen y se rechazaba.
+- El proxy bufferiza el body con límite de 10 MB por defecto (`proxyClientMaxBodySize`): un PDF de 10 MB ya llega truncado al handler (lo confirmó la E2E: el archivo de más de 10 MB volvía 500 en vez de 400).
+
+**Cambios:**
+- **`src/lib/pdf-upload.ts`:** `validatePdf` — solo `application/pdf` + extensión `.pdf` + firma `%PDF-` verificada por bytes, máximo 10 MB. Sin ejecutar ni procesar el contenido.
+- **`/api/upload`:** tipo `pdf` solo para el bucket `website`, carpeta `{hotelId}/reglas/`, nombre con `safeUploadName`. Autorización en servidor **antes** de validar el archivo: para `pdf` exige `settings.manage` del hotel (no `website.edit`); para el resto, el permiso de siempre.
+- **`next.config.ts`:** `experimental.proxyClientMaxBodySize: "25mb"` para que el body no se trunque (cubre PDF de 10 MB y video de agenda de 20 MB).
+- **Migración `0130_guest_rules_pdf.sql` (preparada, NO aplicada en remoto):** `set_hotel_guest_rules_pdf(hotel, idioma, pdf|null)` guarda en `hotels.settings` los metadatos por idioma (`guest_rules_pdf_es/en`: url, path, name, size, updated_at), valida idioma, path bajo `{hotelId}/reglas/`, tamaño ≤10 MB y nombre limpio, y audita quién sube/reemplaza/quita (acción `uploaded`/`replaced`/`removed`, sin guardar el contenido ni el archivo). **Sin aplicarla, el registro del PDF desde Configuración falla en staging/producción** (la subida a storage sí funciona).
+- **Configuración → Check-in y portal:** sección «Reglas del hotel (PDF)» con un campo por idioma (subir/reemplazar/quitar, con confirmación para quitar). Al reemplazar o quitar, la acción del servidor borra el archivo viejo de storage si corresponde.
+- **Portal «Mi estadía»:** la sección de reglas suma el botón «Descargar reglas del hotel (PDF)» con nombre, tamaño y fecha, del idioma del huésped o del otro si falta ese. Sin PDF cargado, el botón no se muestra (si hay texto corto de reglas, la sección sigue mostrándose).
+
+**Verificación:**
+- `npm run typecheck` y `npm run lint` sin errores.
+- `npm test`: 425 unitarias + 372 de base, todas OK. Unitarias nuevas de `validatePdf`/`parseGuestRulesPdf`/`formatPdfSize`; prueba de DB de la 0130 en la base efímera local (sin `settings.manage` no registra, valida idioma/path/tamaño, reemplaza y quita con auditoría `replaced`/`removed` sin el contenido).
+- `npm run build` OK. E2E del área (3 OK): `guest-rules-pdf` — un `.pdf` falso se rechaza (400), uno de más de 10 MB se rechaza (400), subir al hotel ajeno da 403, un PDF real sube a `{hotelId}/reglas/`, el portal muestra el botón con nombre/tamaño/fecha y el enlace descarga el PDF correcto (`%PDF-`), Configuración muestra el archivo y sin PDF el botón desaparece — más `guest-portal-content` (Paso 1) y `settings` en verde. El guardado por UI contra el entorno compartido requiere la 0130 aplicada; por eso la E2E siembra los metadatos por base y prueba la subida por API.
+- Capturas: `D:\Desktop\IMAGENES\qa_mi-estadia-pdf-390.png` (390 px) y `qa_mi-estadia-pdf-1440.png` (1440 px).
+
+**Pendiente:** queda en rama/PR apilado sobre el Paso 1, sin publicar. **La migración 0130 no está aplicada en ningún entorno remoto** (tampoco la 0129 del Paso 1): aplicar ambas, con aviso/autorización del responsable, es requisito previo para publicar y para que el guardado funcione en staging/producción.

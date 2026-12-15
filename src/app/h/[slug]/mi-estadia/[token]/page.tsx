@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { formatPdfSize, parseGuestRulesPdf } from "@/lib/guest-rules-pdf";
 import { parseLang, T } from "@/lib/translations";
 import { createAnonClient } from "@/lib/supabase/anon";
 
@@ -110,6 +111,10 @@ export default async function GuestPortalPage({
   };
   const guestInfo = guestText("guest_info_es", "guest_info_en");
   const guestRules = guestText("guest_rules_es", "guest_rules_en");
+  // PDF de reglas (Paso 1b): el del idioma del huésped o, si falta, el otro.
+  const pdfEs = parseGuestRulesPdf(guestSettings.guest_rules_pdf_es);
+  const pdfEn = parseGuestRulesPdf(guestSettings.guest_rules_pdf_en);
+  const rulesPdf = lang === "en" ? pdfEn ?? pdfEs : pdfEs ?? pdfEn;
   const checkinTime =
     typeof guestSettings.guest_checkin_time === "string" && guestSettings.guest_checkin_time
       ? guestSettings.guest_checkin_time
@@ -202,12 +207,29 @@ export default async function GuestPortalPage({
         </section>
       )}
 
-      {guestRules && (
+      {(guestRules || rulesPdf) && (
         <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
           <h2 className="font-semibold text-[var(--site-primary)]">
             {lang === "en" ? "House rules" : "Reglas del hotel"}
           </h2>
-          <p className="mt-2 whitespace-pre-wrap text-sm text-stone-700">{guestRules}</p>
+          {guestRules && (
+            <p className="mt-2 whitespace-pre-wrap text-sm text-stone-700">{guestRules}</p>
+          )}
+          {rulesPdf && (
+            <a
+              href={rulesPdf.url}
+              download
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 inline-block rounded-lg bg-[var(--site-primary)] px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+            >
+              {lang === "en" ? "Download hotel rules (PDF)" : "Descargar reglas del hotel (PDF)"}
+              <span className="block text-xs font-normal opacity-80">
+                {rulesPdf.name} · {formatPdfSize(rulesPdf.size, lang)} ·{" "}
+                {formatDate(rulesPdf.updated_at.slice(0, 10), lang)}
+              </span>
+            </a>
+          )}
         </section>
       )}
 

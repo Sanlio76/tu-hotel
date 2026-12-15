@@ -42,7 +42,11 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // El proxy bufferiza el body (máx. 10 MB por defecto): las subidas de PDF
+  // (10 MB) y de video de agenda (20 MB) necesitan más margen para no truncarse.
+  experimental: {
+    proxyClientMaxBodySize: "25mb",
+  },
   headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

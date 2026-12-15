@@ -9,6 +9,7 @@ import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { Field, inputClass } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
+import { parseGuestRulesPdf, type GuestRulesPdf } from "@/lib/guest-rules-pdf";
 import {
   removeDomain,
   removePaymentAccount,
@@ -30,6 +31,7 @@ import {
   saveTicketWidth,
   startMpConnect,
 } from "./actions";
+import { RulesPdfField } from "./rules-pdf-field";
 
 
 const DAY_NAMES = [
@@ -63,6 +65,8 @@ type HotelSettings = {
   guest_rules_en?: string | null;
   guest_checkin_time?: string | null;
   guest_checkout_time?: string | null;
+  guest_rules_pdf_es?: GuestRulesPdf | null;
+  guest_rules_pdf_en?: GuestRulesPdf | null;
   deposit_percent?: number | null;
   deposit_min_cents?: number | null;
   pay_at_hotel_allowed?: boolean | null;
@@ -1289,6 +1293,29 @@ export default async function SettingsPage({
             </button>
           )}
         </form>
+      </section>
+      <section className={sectionClass("checkin")}>
+        <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Reglas del hotel (PDF)</h2>
+        <p className="mt-1 text-sm text-stone-600">
+          PDF descargable desde «Mi estadía». El inglés es opcional: si falta un
+          idioma, el portal ofrece el otro. Solo PDF de hasta 10 MB.
+        </p>
+        <div className="mt-4 space-y-3">
+          <RulesPdfField
+            hotelId={hotelId}
+            lang="es"
+            label="PDF en español"
+            initialPdf={parseGuestRulesPdf(settings.guest_rules_pdf_es)}
+            canManage={canManage}
+          />
+          <RulesPdfField
+            hotelId={hotelId}
+            lang="en"
+            label="PDF en inglés (opcional)"
+            initialPdf={parseGuestRulesPdf(settings.guest_rules_pdf_en)}
+            canManage={canManage}
+          />
+        </div>
       </section>
     </div>
   );

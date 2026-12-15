@@ -8,6 +8,7 @@ import {
 import { isAppError } from "@/lib/errors";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { safeUploadName, validateImage } from "@/lib/image-upload";
+import { validatePdf } from "@/lib/pdf-upload";
 
 /**
  * Sube una imagen a un bucket público (`website` para hoteles con
@@ -20,6 +21,7 @@ export async function POST(request: Request) {
     const formData = await request.formData();
     const bucket = String(formData.get("bucket") ?? "website");
     const hotelId = String(formData.get("hotelId") ?? "");
+    const kind = String(formData.get("kind") ?? "image");
 
     // Autorizar antes de mirar el archivo: un llamador sin permiso no debe
     // poder hacer que el servidor parsee o valide su contenido.
@@ -33,7 +35,12 @@ export async function POST(request: Request) {
         agendaOrganizerId = String(formData.get("folder") ?? "").trim() || "plataforma";
       }
     } else if (bucket === "website") {
-      await requirePermission(hotelId, "website", "edit");
+      // El PDF de reglas es configuración del hotel: pide settings.manage, no website.edit.
+      if (kind === "pdf") {
+        await requirePermission(hotelId, "settings", "manage");
+      } else {
+        await requirePermission(hotelId, "website", "edit");
+      }
     } else {
       return NextResponse.json({ error: "Bucket inválido." }, { status: 400 });
     }
@@ -44,7 +51,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Falta el archivo." }, { status: 400 });
     }
 
-    const kind = String(formData.get("kind") ?? "image");
     let mime = "";
     if (kind === "video") {
       // Video de evento: solo bucket agenda, mp4/webm, máx. 20 MB.
@@ -62,6 +68,17 @@ export async function POST(request: Request) {
         );
       }
       mime = ext === "webm" ? "video/webm" : "video/mp4";
+    } else if (kind === "pdf") {
+      // PDF de reglas del hotel (Paquete 24, Paso 1b): solo bucket website,
+      // application/pdf + .pdf + firma %PDF-, máx. 10 MB. Sin procesar el contenido.
+      if (bucket !== "website") {
+        return NextResponse.json({ error: "El PDF se sube al bucket del sitio." }, { status: 400 });
+      }
+      const validation = await validatePdf(file);
+      if (!validation.ok) {
+        return NextResponse.json({ error: validation.error }, { status: 400 });
+      }
+      mime = validation.mime;
     } else {
       const validation = await validateImage(file);
       if (!validation.ok) {
@@ -73,7 +90,7 @@ export async function POST(request: Request) {
     const admin = createAdminClient();
     const safeName = safeUploadName(file.name);
     const folder = bucket === "agenda" ? agendaOrganizerId : hotelId;
-    const subdir = kind === "video" ? "videos" : "";
+    const subdir = kind === "video" ? "videos" : kind === "pdf" ? "reglas" : "";
     const path = subdir
       ? `${folder}/${subdir}/${Date.now()}-${safeName}`
       : `${folder}/${Date.now()}-${safeName}`;

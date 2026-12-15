@@ -280,4 +280,79 @@ describe("portal del huésped + seña (0075)", () => {
     );
     expect(despues[0].info_es).toBeNull();
   });
+
+  it("PDF de reglas (0130): settings.manage registra, reemplaza y quita por idioma, con auditoría", async () => {
+    const pdf = (path: string, name: string, size: number) => ({
+      url: `https://example.test/storage/${path}`,
+      path,
+      name,
+      size,
+      updated_at: "2026-12-14T10:00:00.000Z",
+    });
+    const guardar = (lang: string, p: unknown) =>
+      asUserCommitting(ADMIN, (c) =>
+        c.query("select public.set_hotel_guest_rules_pdf($1::uuid, $2, $3::jsonb)", [
+          hotelId,
+          lang,
+          p === null ? null : JSON.stringify(p),
+        ]),
+      );
+
+    const sinPermiso = await expectSqlError(() =>
+      asUserCommitting(RECEPTION, (c) =>
+        c.query("select public.set_hotel_guest_rules_pdf($1::uuid, 'es', $2::jsonb)", [
+          hotelId,
+          JSON.stringify(pdf(`${hotelId}/reglas/1-reglas.pdf`, "Reglas.pdf", 2048)),
+        ]),
+      ),
+    );
+    expect(sinPermiso).toBe("42501");
+
+    await guardar("es", { ...pdf(`${hotelId}/reglas/1-reglas.pdf`, "Reglas.pdf", 2048), extra: "fuera" });
+    const { rows } = await client.query<{
+      name: string | null;
+      size: string | null;
+      extra: string | null;
+    }>(
+      `select settings->'guest_rules_pdf_es'->>'name' as name,
+              settings->'guest_rules_pdf_es'->>'size' as size,
+              settings->'guest_rules_pdf_es'->>'extra' as extra
+         from public.hotels where id = $1`,
+      [hotelId],
+    );
+    expect(rows[0]).toEqual({ name: "Reglas.pdf", size: "2048", extra: null });
+
+    expect(await expectSqlError(() => guardar("fr", pdf(`${hotelId}/reglas/1-x.pdf`, "X.pdf", 10)))).toBe("23514");
+    expect(
+      await expectSqlError(() =>
+        guardar("es", pdf("otra-hotel/reglas/1-reglas.pdf", "Reglas.pdf", 2048)),
+      ),
+    ).toBe("23514");
+    expect(
+      await expectSqlError(() =>
+        guardar("es", pdf(`${hotelId}/reglas/1-reglas.pdf`, "Reglas.pdf", 20_000_000)),
+      ),
+    ).toBe("23514");
+
+    await guardar("es", pdf(`${hotelId}/reglas/2-reglas.pdf`, "Reglas v2.pdf", 3000));
+    const { rows: auditReplace } = await client.query<{ detail: Record<string, unknown> }>(
+      `select detail from public.audit_log
+        where hotel_id = $1 and entity = 'settings' order by id desc limit 1`,
+      [hotelId],
+    );
+    expect(auditReplace[0].detail.guest_rules_pdf_action).toBe("replaced");
+
+    await guardar("es", null);
+    const { rows: despues } = await client.query<{ pdf: unknown }>(
+      "select settings->'guest_rules_pdf_es' as pdf from public.hotels where id = $1",
+      [hotelId],
+    );
+    expect(despues[0].pdf).toBeNull();
+    const { rows: auditRemove } = await client.query<{ detail: Record<string, unknown> }>(
+      `select detail from public.audit_log
+        where hotel_id = $1 and entity = 'settings' order by id desc limit 1`,
+      [hotelId],
+    );
+    expect(auditRemove[0].detail.guest_rules_pdf_action).toBe("removed");
+  });
 });
