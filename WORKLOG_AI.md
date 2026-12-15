@@ -8082,3 +8082,11 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - Captura de escritorio en `D:\Desktop\IMAGENES\qa_login-1440.png` (1440 px).
 
 **Pendiente:** queda en rama/PR, sin publicar.
+
+## 2026-12-15 — Publicación de E.168 (8.241)
+
+**Pedido del responsable:** «mergea y publica» (tras resolver el conflicto del PR #141 renumerando sus registros a 8.240/D-240/A-88/E.168).
+- PR #141 mergeado (`c9fd6b3`). Sin migraciones nuevas en el merge (solo presentación del login y registros).
+- Publicado desde `master` actualizado con `npm run deploy:cloudflare`. Worker `f70913e3`.
+- **Comprobación en producción:** `/` 307 a `/login`, `/login` 200 (con el panel izquierdo nuevo en el HTML), `/dashboard` 307, `/h/demo-giraldilla` 200, `/h/demo-giraldilla/reservar` 200 y `/sw.js` 200.
+- Antes del merge: `typecheck`, `lint`, `npm test` (440 + 373), build, E2E `raiz-login` y CI del PR, todo OK.
