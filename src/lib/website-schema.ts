@@ -146,6 +146,8 @@ export const websiteContentSchema = z
       })
       .passthrough(),
     siteType: z.enum(["single", "multi"]).optional(),
+    // Encabezado del sitio público: si falta, se muestra (sitios existentes sin cambios).
+    showHeader: z.boolean().optional(),
     canvas: canvasSchema,
     pages: z.array(pageSchema).min(1).max(20).optional(),
     // Menú de navegación opcional: orden y nombre visible de las páginas.
