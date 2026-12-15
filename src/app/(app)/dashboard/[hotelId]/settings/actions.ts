@@ -15,7 +15,14 @@ import {
   randomUrlToken,
   sha256Hex,
 } from "@/lib/mp-oauth";
+import { isAppError } from "@/lib/errors";
+import {
+  parseGuestRulesPdf,
+  type GuestRulesPdf,
+} from "@/lib/guest-rules-pdf";
+import { MAX_PDF_BYTES } from "@/lib/pdf-upload";
 import { siteRootDomain } from "@/lib/site-domain";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 const DAYS = [1, 2, 3, 4, 5, 6, 7] as const;
@@ -268,6 +275,119 @@ export async function saveHotelGuestPortalConfig(formData: FormData) {
 
   if (error) fail(hotelId, "checkin", error.message);
   ok(hotelId, "checkin", "Portal del huésped guardado");
+}
+
+/** Guarda información para huéspedes, reglas cortas y horarios de «Mi estadía» (Paquete 24, Paso 1). */
+export async function saveHotelGuestPortalContent(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "settings", "manage");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_hotel_guest_portal_content", {
+    p_hotel_id: hotelId,
+    p_guest_info_es: String(formData.get("guestInfoEs") ?? "").trim() || null,
+    p_guest_info_en: String(formData.get("guestInfoEn") ?? "").trim() || null,
+    p_guest_rules_es: String(formData.get("guestRulesEs") ?? "").trim() || null,
+    p_guest_rules_en: String(formData.get("guestRulesEn") ?? "").trim() || null,
+    p_checkin_time: String(formData.get("guestCheckinTime") ?? "").trim() || null,
+    p_checkout_time: String(formData.get("guestCheckoutTime") ?? "").trim() || null,
+  });
+
+  if (error) fail(hotelId, "checkin", error.message);
+  ok(hotelId, "checkin", "Información para huéspedes guardada");
+}
+
+export type GuestRulesPdfResult = { ok: true } | { error: string };
+
+function rulesPdfKey(lang: "es" | "en"): string {
+  return lang === "es" ? "guest_rules_pdf_es" : "guest_rules_pdf_en";
+}
+
+async function currentRulesPdf(hotelId: string, lang: "es" | "en"): Promise<GuestRulesPdf | null> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("hotels")
+    .select("settings")
+    .eq("id", hotelId)
+    .maybeSingle();
+  const settings = (data?.settings ?? {}) as Record<string, unknown>;
+  return parseGuestRulesPdf(settings[rulesPdfKey(lang)]);
+}
+
+/**
+ * Registra el PDF de reglas recién subido (Paquete 24, Paso 1b). Lo llama el
+ * componente cliente después de subir el archivo a storage; la auditoría de
+ * quién sube/reemplaza la hace la función SQL, sin guardar el contenido.
+ */
+export async function setGuestRulesPdf(
+  hotelId: string,
+  lang: "es" | "en",
+  pdf: GuestRulesPdf,
+): Promise<GuestRulesPdfResult> {
+  try {
+    await requirePermission(hotelId, "settings", "manage");
+    const parsed = parseGuestRulesPdf(pdf);
+    if (
+      !parsed ||
+      parsed.size > MAX_PDF_BYTES ||
+      !parsed.path.startsWith(`${hotelId}/reglas/`)
+    ) {
+      return { error: "Datos del PDF inválidos." };
+    }
+
+    const prev = await currentRulesPdf(hotelId, lang);
+    const supabase = await createClient();
+    const { error } = await supabase.rpc("set_hotel_guest_rules_pdf", {
+      p_hotel_id: hotelId,
+      p_lang: lang,
+      p_pdf: parsed,
+    });
+    if (error) return { error: error.message };
+
+    if (prev && prev.path !== parsed.path) {
+      try {
+        await createAdminClient().storage.from("website").remove([prev.path]);
+      } catch {
+        // El archivo viejo queda huérfano en storage; la referencia ya cambió.
+      }
+    }
+    revalidatePath(`/dashboard/${hotelId}/settings`);
+    return { ok: true };
+  } catch (error) {
+    if (isAppError(error)) return { error: error.message };
+    return { error: "No se pudo guardar el PDF." };
+  }
+}
+
+/** Quita el PDF de reglas de un idioma (audita la baja en la función SQL). */
+export async function removeGuestRulesPdf(
+  hotelId: string,
+  lang: "es" | "en",
+): Promise<GuestRulesPdfResult> {
+  try {
+    await requirePermission(hotelId, "settings", "manage");
+    const prev = await currentRulesPdf(hotelId, lang);
+    const supabase = await createClient();
+    const { error } = await supabase.rpc("set_hotel_guest_rules_pdf", {
+      p_hotel_id: hotelId,
+      p_lang: lang,
+      p_pdf: null,
+    });
+    if (error) return { error: error.message };
+
+    if (prev) {
+      try {
+        await createAdminClient().storage.from("website").remove([prev.path]);
+      } catch {
+        // La referencia ya se quitó; el archivo puede quedar huérfano.
+      }
+    }
+    revalidatePath(`/dashboard/${hotelId}/settings`);
+    return { ok: true };
+  } catch (error) {
+    if (isAppError(error)) return { error: error.message };
+    return { error: "No se pudo quitar el PDF." };
+  }
 }
 
 /** Guarda la seña online: porcentaje (o total) y mínimo en pesos. */

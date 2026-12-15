@@ -7804,6 +7804,160 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Comprobación en producción:** `/` 307 a `/login`, `/login` 200, `/dashboard` 307 a `/login`, `/h/demo-giraldilla` 200 y `/h/demo-giraldilla/reservar` 200.
 - **Suite E2E completa:** no se corrió. Antes del merge: `typecheck`, `lint`, `npm test` (418 + 370), `build`, E2E puntual `raiz-login` y CI del PR #129, todo OK.
 
+## 2026-12-14 — Paquete 24, Paso 1: contenido del hotel para «Mi estadía» (8.228)
+
+**Pedido del responsable:** solo el Paso 1 del Paquete 24 (`docs/paquetes/Paquete-24-mi-estadia-completo.md`): información para huéspedes, horarios de ingreso y salida y texto corto de reglas, con pantalla en Configuración → Check-in y portal y mostrados en el portal actual. Español, inglés opcional. Sin publicar y **sin aplicar la migración en ningún entorno remoto sin avisar antes**. **Rama:** `muse-mi-estadia-contenido`.
+
+**Hecho comprobado:**
+- El portal (`/h/[slug]/mi-estadia/[token]`) ya mostraba reserva, fechas, cómo llegar, wifi en estadía, consumos y saldo; no mostraba horarios ni contenido del hotel.
+- La configuración del portal ya se guarda con `set_hotel_guest_portal_config` (0075): permiso `settings.manage`, miembro del hotel y auditoría sin secretos. El Paso 1 reutiliza exactamente ese patrón.
+- Nota de alcance: el documento del Paquete 24 estaba en la carpeta principal y no en esta rama; se leyó de ahí.
+
+**Cambios:**
+- **Migración `0129_guest_portal_content.sql` (preparada, NO aplicada en remoto):** nueva función `set_hotel_guest_portal_content` que guarda en `hotels.settings` las claves `guest_info_es/en`, `guest_rules_es/en`, `guest_checkin_time` y `guest_checkout_time`. Valida largos (info 4000, reglas 2000) y horarios `HH:MM`; vaciar un campo lo quita de verdad. Misma seguridad que 0075 (miembro + `settings.manage`, `security definer`, auditoría indicando qué campos quedaron cargados, sin guardar el contenido). **Hasta aplicarla con aviso/autorización, el botón de guardado de esta sección nueva no funciona en staging/producción.**
+- **Configuración → Check-in y portal:** sección nueva «Información para huéspedes» (formulario propio, mismo permiso y auditoría): horarios de ingreso/salida, información en español e inglés opcional y reglas cortas en español e inglés opcional. Texto simple con saltos de línea (decisión más simple del punto 3.3 del paquete) y límites de largo en la pantalla y en la base.
+- **Portal «Mi estadía»:** el resumen muestra la hora junto a cada fecha si está cargada; aparecen las secciones «Información para huéspedes» y «Reglas del hotel» solo si tienen contenido. El inglés se muestra si el huésped eligió inglés y hay texto en inglés; si falta, se cae al español (y viceversa). Sin contenido cargado no se muestra ningún título vacío.
+- **Lectura en el portal:** tras validar el token con el RPC actual (`guest_portal_info`, sin cambios), la página lee estas claves públicas del hotel desde `hotels.settings` (sin datos personales; el wifi sigue saliendo solo por el RPC y solo durante la estadía). Así la visualización no depende de aplicar la migración, y el guardado queda auditado por la función nueva.
+
+**Verificación:**
+- `npm run typecheck` y `npm run lint` sin errores.
+- `npm test`: 418 unitarias + 371 de base, todas OK. La prueba de DB nueva (en `guest_portal_deposit.test.ts`, con la 0129 aplicada solo en la base efímera local) comprueba: sin `settings.manage` no guarda (42501), con permiso guarda las claves y horarios, un horario inválido se rechaza (23514), la auditoría queda sin el texto cargado y vaciar un campo lo quita.
+- `npm run build` OK. E2E del área: `guest-portal-content` (portal en español con horarios, inglés con fallback de reglas, sin contenido no hay secciones, y la pantalla de Configuración muestra los valores) y `settings` (regresión de la pestaña Check-in y portal), 2 OK. El guardado por UI contra el entorno compartido requiere la 0129 aplicada; por eso la E2E siembra el contenido por base y la pantalla solo se verifica en lectura.
+- Capturas del portal en `D:\Desktop\IMAGENES\qa_mi-estadia-390.png` (390 px) y `qa_mi-estadia-1440.png` (1440 px).
+
+**Pendiente:** queda en rama/PR, sin publicar. **La migración 0129 no está aplicada en ningún entorno remoto**: aplicarla (con aviso/autorización del responsable) es requisito previo para publicar y para que el guardado de esta sección funcione en staging/producción.
+
+## 2026-12-14 — Paquete 24, Paso 1b: PDF de reglas descargable (8.229)
+
+**Pedido del responsable:** solo el Paso 1b: PDF de reglas del hotel descargable desde «Mi estadía», con subir/reemplazar/quitar en Configuración → Check-in y portal (inglés opcional), subida segura y auditoría. Rama nueva apilada sobre la del Paso 1 (PR #133, todavía abierto), PR apilado, sin publicar. **Si hace falta migración, avisar antes de aplicarla.** **Rama:** `muse-mi-estadia-pdf`.
+
+**Hecho comprobado:**
+- `/api/upload` solo aceptaba imágenes (bucket `website`/`agenda`) y video (solo `agenda`); el tipo `pdf` caía en la validación de imagen y se rechazaba.
+- El proxy bufferiza el body con límite de 10 MB por defecto (`proxyClientMaxBodySize`): un PDF de 10 MB ya llega truncado al handler (lo confirmó la E2E: el archivo de más de 10 MB volvía 500 en vez de 400).
+
+**Cambios:**
+- **`src/lib/pdf-upload.ts`:** `validatePdf` — solo `application/pdf` + extensión `.pdf` + firma `%PDF-` verificada por bytes, máximo 10 MB. Sin ejecutar ni procesar el contenido.
+- **`/api/upload`:** tipo `pdf` solo para el bucket `website`, carpeta `{hotelId}/reglas/`, nombre con `safeUploadName`. Autorización en servidor **antes** de validar el archivo: para `pdf` exige `settings.manage` del hotel (no `website.edit`); para el resto, el permiso de siempre.
+- **`next.config.ts`:** `experimental.proxyClientMaxBodySize: "25mb"` para que el body no se trunque (cubre PDF de 10 MB y video de agenda de 20 MB).
+- **Migración `0130_guest_rules_pdf.sql` (preparada, NO aplicada en remoto):** `set_hotel_guest_rules_pdf(hotel, idioma, pdf|null)` guarda en `hotels.settings` los metadatos por idioma (`guest_rules_pdf_es/en`: url, path, name, size, updated_at), valida idioma, path bajo `{hotelId}/reglas/`, tamaño ≤10 MB y nombre limpio, y audita quién sube/reemplaza/quita (acción `uploaded`/`replaced`/`removed`, sin guardar el contenido ni el archivo). **Sin aplicarla, el registro del PDF desde Configuración falla en staging/producción** (la subida a storage sí funciona).
+- **Configuración → Check-in y portal:** sección «Reglas del hotel (PDF)» con un campo por idioma (subir/reemplazar/quitar, con confirmación para quitar). Al reemplazar o quitar, la acción del servidor borra el archivo viejo de storage si corresponde.
+- **Portal «Mi estadía»:** la sección de reglas suma el botón «Descargar reglas del hotel (PDF)» con nombre, tamaño y fecha, del idioma del huésped o del otro si falta ese. Sin PDF cargado, el botón no se muestra (si hay texto corto de reglas, la sección sigue mostrándose).
+
+**Verificación:**
+- `npm run typecheck` y `npm run lint` sin errores.
+- `npm test`: 425 unitarias + 372 de base, todas OK. Unitarias nuevas de `validatePdf`/`parseGuestRulesPdf`/`formatPdfSize`; prueba de DB de la 0130 en la base efímera local (sin `settings.manage` no registra, valida idioma/path/tamaño, reemplaza y quita con auditoría `replaced`/`removed` sin el contenido).
+- `npm run build` OK. E2E del área (3 OK): `guest-rules-pdf` — un `.pdf` falso se rechaza (400), uno de más de 10 MB se rechaza (400), subir al hotel ajeno da 403, un PDF real sube a `{hotelId}/reglas/`, el portal muestra el botón con nombre/tamaño/fecha y el enlace descarga el PDF correcto (`%PDF-`), Configuración muestra el archivo y sin PDF el botón desaparece — más `guest-portal-content` (Paso 1) y `settings` en verde. El guardado por UI contra el entorno compartido requiere la 0130 aplicada; por eso la E2E siembra los metadatos por base y prueba la subida por API.
+- Capturas: `D:\Desktop\IMAGENES\qa_mi-estadia-pdf-390.png` (390 px) y `qa_mi-estadia-pdf-1440.png` (1440 px).
+
+**Pendiente:** queda en rama/PR apilado sobre el Paso 1, sin publicar. **La migración 0130 no está aplicada en ningún entorno remoto** (tampoco la 0129 del Paso 1): aplicar ambas, con aviso/autorización del responsable, es requisito previo para publicar y para que el guardado funcione en staging/producción.
+
+## 2026-12-14 — Paquete 24, Paso 2: PIN en «Mi estadía» y horarios en el resumen (8.230)
+
+**Pedido del responsable:** solo el Paso 2: el PIN del check-in inicial debe verse en «Mi estadía» (nadie lo guardó en claro; se mantiene el hash y la protección contra intentos). Rama nueva apilada sobre el Paso 1b (PR #134, todavía abierto), PR apilado, sin publicar; avisar antes de aplicar cualquier migración. **Rama:** `muse-mi-estadia-pin`.
+
+**Hecho comprobado (verificación pedida):**
+- La **primera emisión no dejaba pendiente**: `issue_charge_pin` (0111) solo guardaba `charge_pin_hash` y devolvía el PIN a recepción; `charge_pin_pending` solo se seteaba en `reissue_charge_pin`. Por eso el portal solo mostraba el PIN tras una reemisión.
+- Los horarios de ingreso/salida en el resumen ya los había hecho el Paso 1 (se muestran junto a las fechas si están cargados); este paso no los toca.
+
+**Cambios (migración `0131_pin_pendiente_inicial.sql`, preparada y NO aplicada en remoto):**
+- `issue_charge_pin` ahora también deja `charge_pin_pending` + `charge_pin_pending_at` (misma emisión que usa el check-in de recepción, reservas y llegada web). El PIN en claro queda solo en esa columna temporal: nunca fue legible por `authenticated`/`anon` (0111 les revocó la columna) y el hash sigue siendo la verificación permanente, con bloqueo a los 5 intentos (0072) intacto.
+- **Vencimiento 48 h:** `stay_pin_pending` solo devuelve verdadero si el pendiente no venció; `reveal_stay_pin` vence y limpia el pendiente sin mostrarlo (audita `charge_pin_pending_expired`) y al mostrarlo lo borra (audita `charge_pin_revealed`, como hoy). La reemisión existente (con motivo, auditada) también vence a las 48 h desde que se emite.
+- `guest_portal_info` suma `booking.has_charge_pin` (sin exponer el hash).
+- **Portal:** el título/botón del PIN ahora son genéricos («Tu código de cargo» / «Ver mi código», sirven para la emisión inicial y para la reemisión; se actualizó la E2E de cargos que buscaba el texto viejo). Cuando ya no hay PIN para ver pero la reserva tiene uno, el portal lo explica: si lo perdió, recepción se lo reemite con motivo y lo vuelve a ver una vez.
+- **Hasta aplicar la 0131 con aviso/autorización, el PIN inicial no queda pendiente en staging/producción** (sigue solo la reemisión, como hoy).
+
+**Verificación:**
+- `npm run typecheck` y `npm run lint` sin errores.
+- `npm test`: 425 unitarias + 373 de base, todas OK. La prueba de DB nueva (base efímera local, con la 0131) recorre: check-in → pendiente visible y `has_charge_pin` → revelar una vez (mismo PIN) → segunda revelación `null` → reemisión → vencido a las 49 h ya no aparece en `stay_pin_pending` ni se revela y el pendiente queda limpio → nueva reemisión → se ve una vez más.
+- `npm run build` OK. E2E del flujo completo (`guest-pin`): check-in desde Reservas (tarjeta con el PIN) → sembrado del pendiente como lo va a dejar la 0131 → el huésped lo ve una vez con los horarios en el resumen → segunda visita sin PIN y con la explicación de reemisión → recepción reemite con motivo → el huésped lo ve una vez más. Más `room-charges` (regresión del texto del botón y de la reemisión): 2 OK. La emisión inicial automática contra el entorno compartido requiere la 0131 aplicada; por eso la E2E siembra el pendiente y la emisión real se verifica en la prueba de DB local.
+
+**Pendiente:** queda en rama/PR apilado sobre el Paso 1b, sin publicar. **La migración 0131 no está aplicada en ningún entorno remoto** (tampoco la 0129/0130): aplicar las tres, con aviso/autorización del responsable, es requisito previo para publicar.
+
+## 2026-12-14 — Paquete 24, Paso 3: agenda de actividades en «Mi estadía» (8.231)
+
+**Pedido del responsable:** solo el Paso 3: sección/pestaña «Actividades» en el portal con los próximos eventos de la agenda del hotel, reutilizando la agenda pública, con el estilo del portal y bilingüe; sin módulo Agenda o sin próximos eventos, la sección no se muestra. Sin cambios de permisos ni de base, sin publicar. Rama nueva apilada sobre el Paso 2 (PR #135, todavía abierto). **Rama:** `muse-mi-estadia-agenda`.
+
+**Hecho comprobado:**
+- La agenda pública (`/h/[slug]/agenda`) ya resuelve todo esto: `fetchCityAgenda` trae solo publicados con próxima ocurrencia no terminada (orden destacado pago → destacado del hotel → próxima fecha), el módulo Agenda nace apagado (`isModuleEnabled`: requiere configurado + habilitado) y sin ciudad no hay eventos.
+- El portal ya leía `hotels.settings` tras validar el token; la ciudad y los módulos del hotel salen de la misma fila pública.
+
+**Cambios (solo `src/app/h/[slug]/mi-estadia/[token]/page.tsx`):**
+- Tras validar el token, si el hotel tiene el módulo Agenda activo y ciudad cargada, se leen los próximos eventos con el mismo `fetchCityAgenda` (cliente anónimo) de la agenda pública.
+- Sección «Actividades» (después del wifi y antes de consumos) con hasta 5 eventos: título (inglés si el huésped eligió inglés y el evento lo tiene), próxima fecha con el mismo formato de la agenda pública y lugar. Cada evento enlaza a su página pública `/h/[slug]/agenda/{id}`; abajo, enlace a la agenda completa.
+- Sin módulo activo, sin ciudad o sin próximos eventos, **la sección no se muestra**. Sin cambios de permisos ni de base: no hay migración en este paso. La sección no registra vistas (el contador sigue en la agenda pública/detalle, como hoy).
+
+**Verificación:**
+- `npm run typecheck` y `npm run lint` sin errores.
+- `npm test`: 425 unitarias + 373 de base, todas OK (sin pruebas nuevas: no hay lógica nueva fuera de la página).
+- `npm run build` OK. E2E nueva `guest-agenda`: con un evento ficticio publicado, el portal muestra «Actividades» y el enlace al detalle (390 y 1440 px), el inglés muestra el título en inglés, y al apagar el módulo Agenda la sección desaparece; más `guest-portal-content` (Paso 1) en verde. 2 OK.
+- Capturas: `D:\Desktop\IMAGENES\qa_mi-estadia-agenda-390.png` (390 px) y `qa_mi-estadia-agenda-1440.png` (1440 px).
+
+**Pendiente:** queda en rama/PR apilado sobre el Paso 2, sin publicar. Las migraciones 0129/0130/0131 siguen sin aplicar en remoto (requisito previo para publicar la pila).
+
+## 2026-12-14 — Paquete 24, Paso 4: check-in unificado con «Mi estadía» (8.232)
+
+**Pedido del responsable:** solo el Paso 4: el check-in dentro del portal, bilingüe y con los colores del hotel, y la ruta vieja `/checkin/{token}` funcionando y llevando al portal sin perder enlace ni QR. Rama nueva apilada sobre el Paso 3 (PR #136, todavía abierto), PR apilado, sin publicar. **Rama:** `muse-mi-estadia-checkin`.
+
+**Hecho comprobado:**
+- La página vieja era un solo server component en español con verde de plataforma (`bg-brand-800`), que ya consumía `web_checkin_info` (datos, documento requerido/etiqueta, estado del pase de D-186) y guardaba con `submitWebCheckin`. El QR codifica la ruta de recepción (`receptionBookingPath`), no la del check-in público.
+- Los enlaces de pago de Mercado Pago vuelven a `/checkin/{token}?pago=…`: esos enlaces ya enviados tienen que seguir funcionando.
+
+**Cambios (sin migración ni cambios de datos):**
+- **Sección «Check-in» dentro del portal** (nuevo `checkin-section.tsx`, mismo contenido que la página vieja): datos de las personas (nombre, documento opcional según la configuración del hotel), aviso de privacidad si el hotel tiene datos legales cargados, avisos de pago/guardado, espera del pase (sin confirmar / sin seña / cancelada) y pase QR con «Guardar como PDF». Todo bilingüe (español idéntico al anterior, inglés nuevo) y con los colores del hotel (`--site-primary`); los textos y `data-testid` (`pass-qr`, `pass-waiting`) se conservan, por eso la E2E vieja sigue verde.
+- **Ruta vieja:** `/h/{slug}/checkin/{token}` ahora solo redirige a `/h/{slug}/mi-estadia/{token}#checkin`, conservando `ok`/`error`/`pago` en la query. Los QR ya impresos/guardados apuntan a recepción (no cambiaron) y los enlaces viejos (incluidos los retornos de pago) aterrizan en la sección correcta del portal.
+- El guardado sigue siendo `submitWebCheckin` (mismo token, mismos RPC `web_checkin_info`/`submit_web_checkin` y mismas reglas de documento/pago de siempre); al volver, el action redirige a la ruta vieja, que reenvía al portal con el aviso.
+
+**Verificación:**
+- `npm run typecheck` y `npm run lint` sin errores.
+- `npm test`: 425 unitarias + 373 de base, todas OK (sin cambios de base en este paso).
+- `npm run build` OK. E2E (3 OK): `guest-checkin-portal` — la ruta vieja redirige al portal, se cargan los datos y aparece el QR en 390 y 1440 px, al volver a entrar el QR sigue, y en inglés se ve «Your check-in QR» / «Save as PDF» — más `checkin-pass` (flujo completo viejo, ahora vía redirect: sin seña no hay QR, «paga en el hotel» lo habilita, cancelada lo apaga) y `guest-portal-content` (Paso 1).
+- Capturas: `D:\Desktop\IMAGENES\qa_mi-estadia-checkin-390.png` (390 px) y `qa_mi-estadia-checkin-1440.png` (1440 px).
+
+**Pendiente:** queda en rama/PR apilado sobre el Paso 3, sin publicar. Las migraciones 0129/0130/0131 siguen sin aplicar en remoto (requisito previo para publicar la pila).
+
+## 2026-12-14 — Girar objetos en el editor del sitio (8.233)
+
+**Pedido del responsable:** tarea mediana en rama nueva y PR, apilada sobre la pila del Paquete 24 (los PR anteriores siguen abiertos): que los objetos del lienzo se puedan girar sobre su centro, con manija, campo numérico, deshacer/rehacer y dibujo igual en público y vista previa. Sin migración y sin publicar. **Rama:** `muse-giro-objetos`.
+
+**Hecho comprobado:**
+- Ningún objeto guardaba ángulo; el modelo, la validación del servidor y el dibujo (editor, vista previa y público) no conocían rotación.
+- Mover ya era traslación de `x`/`y` (el giro no lo afecta); redimensionar trabajaba en ejes del lienzo. Selección múltiple, agrupar y alinear operan sobre la caja sin girar.
+
+**Cambios:**
+- **Modelo y validación:** `CanvasObject.rotation?` (grados, −180 a 180; ausente o 0 = sin giro, los objetos existentes no cambian) + `rotationOf()` (0 por defecto, acotado) en `website-model.ts`, y `rotation: number −180..180` opcional en `websiteContentSchema`. Sin migración: viaja en el JSON de contenido existente.
+- **Editor — manija de giro:** sobre el objeto seleccionado (no bloqueado), manija redonda arriba del borde superior con su línea guía, como en Figma/Illustrator (el glifo se contra-rota para leerse siempre). Arrastrar gira sobre el centro del objeto (el centro en pantalla se toma del `getBoundingClientRect`, invariante al giro); **Mayús ajusta a pasos de 15°** y **doble clic vuelve a 0°**. Los bloqueados no muestran manija ni se giran.
+- **Editor — campo «Giro (°)»:** en «Posición y tamaño» del panel de propiedades de cualquier objeto (acotado −180..180, deshabilitado si está bloqueado).
+- **Resize con giro:** el arrastre de manijas se transforma al eje local del objeto (rotar el delta por −ángulo) antes de aplicar la lógica existente (mínimos, Mayús proporcional y Alt desde el centro se conservan). Mover, alinear, agrupar y selección múltiple siguen con la caja sin girar; la caja de selección y las manijas rotan con el objeto porque viven dentro de su `div` transformado.
+- **Dibujo:** editor, vista previa y sitio público aplican `transform: rotate()` sobre el centro del objeto (`site-visual.tsx`, rama de escritorio). En celular (pila reacomodada) el objeto conserva el giro **solo si, girado, cabe en el ancho del lienzo** (`mobileRotation` en `site-mobile.ts`); si no cabe, se muestra sin girar (ver A-83).
+- **Deshacer/rehacer:** `rotation` entró en los campos continuos del historial, así arrastrar la manija o tipear el giro es un solo paso de deshacer (los snapshots ya incluían el campo al clonar objetos).
+
+**Verificación:**
+- `npm run typecheck` y `npm run lint` sin errores.
+- `npm test`: 428 unitarias + 373 de base, todas OK. Unitarias nuevas: schema acepta `rotation` ausente y en rango (−180..180) y rechaza fuera de rango/no numérica; `rotationOf` por defecto y acotado; `mobileRotation` conserva el giro solo si cabe.
+- `npm run build` OK. E2E nueva `object-rotation`: selecciona un texto, la manija aparece, el campo lleva el objeto a 30° (matriz en el lienzo), deshacer/rehacer vuelve/restaura el giro, arrastrar la manija con Mayús a la derecha deja 90°, doble clic vuelve a 0°, se deja en 30°, guarda y publica, y el sitio público muestra `rotate(30deg)`. 1 OK.
+
+**Pendiente:** queda en rama/PR apilado sobre el Paso 4 del Paquete 24, sin publicar. Las migraciones 0129/0130/0131 siguen sin aplicar en remoto (requisito previo para publicar la pila); este cambio no agrega migración.
+
+## 2026-12-14 — Elemento «Video» de YouTube y Vimeo en el editor (8.234)
+
+**Pedido del responsable:** tarea mediana en rama nueva y PR, apilada sobre la pila anterior (los PR #131–#138 siguen abiertos): nuevo tipo de objeto `video` que se agrega desde el riel «Agregar», con enlace pegado por el hotel, extracción estricta del identificador y reproductor armado por el sistema. Sin migración y sin publicar. **Rama:** `muse-video-objeto`.
+
+**Hecho comprobado:**
+- La CSP ya permite los dos dominios del reproductor en `frame-src` (`https://www.youtube-nocookie.com https://player.vimeo.com`, verificado en `next.config.ts`): **no se amplió**.
+- No existía tipo `video`: el modelo, el schema, el lienzo, el panel y el dibujo público no lo conocían (el video de agenda va por el bucket `agenda`, otra vía).
+
+**Cambios:**
+- **Modelo y validación:** `CanvasObject.type` suma `"video"` con `videoId` + `videoProvider` opcionales; el schema los valida (enum de proveedor e id con caracteres seguros). Sin migración: viaja en el JSON de contenido existente.
+- **Extractor estricto (`src/lib/video-embed.ts`):** `parseVideoUrl` acepta solo `youtube.com/watch?v=…`, `/shorts/`, `/embed/`, `/live/`, `youtu.be/{id}` (ids de 11 caracteres `[A-Za-z0-9_-]`) y `vimeo.com/{id}` / `player.vimeo.com/video/{id}` (ids numéricos), http/https, sin credenciales. Cualquier otra cosa (hosts parecidos, ids con comillas/espacios, `javascript:`, rutas raras) devuelve `null`. El sistema arma la dirección del reproductor (`youtube-nocookie.com/embed/…` o `player.vimeo.com/video/…`): **nunca se guarda ni se muestra código pegado ni otra dirección**.
+- **Editor:** ítem «Video» en el riel «Agregar» (controlador del lienzo `addVideo`, objeto 560×315 16:9 seleccionado al crearlo, como los demás: se mueve, redimensiona y alinea igual). En el lienzo se ve la portada y un marcador de video, **sin reproducir**. Panel de propiedades: sección «Video» con el campo «Enlace de YouTube o Vimeo» (un enlace inválido muestra un aviso claro y no guarda nada; vacío quita el video) y «Texto alternativo» editable.
+- **Sitio público y vista previa:** fachada click-to-load — primero portada (miniatura de YouTube cuando existe; Vimeo sin miniatura determinista va con fondo y botón) con botón de reproducir; recién al tocar se carga el iframe. Proporción 16:9 siempre y se adapta al celular (misma pila reacomodada). El texto alternativo es el `alt` de la portada y el título del reproductor.
+
+**Verificación:**
+- `npm run typecheck` y `npm run lint` sin errores.
+- `npm test`: 434 unitarias + 373 de base, todas OK. Unitarias nuevas del extractor: enlaces válidos (watch con parámetros, youtu.be con `?si=`, shorts, embed, live, Vimeo y player), inválidos e intentos de inyección (hosts parecidos, ids con comillas/`onclick`, credenciales embebidas, `javascript:`), URLs del reproductor siempre en los dominios de la CSP y `videoRefOf` estricto.
+- `npm run build` OK. E2E nueva `object-video`: agrega un video desde el riel, un enlace inválido muestra el aviso, uno válido de YouTube pone la portada en el lienzo, guarda con texto alternativo y publica; en el sitio público (390 px y escritorio) se ve la fachada y al tocar reproducir carga `youtube-nocookie.com/embed/…`. 1 OK.
+
+**Pendiente:** queda en rama/PR apilado sobre giro de objetos, sin publicar. Las migraciones 0129/0130/0131 siguen sin aplicar en remoto (requisito previo para publicar la pila); este cambio no agrega migración.
 ## 2026-12-14 — Opción «Mostrar encabezado» en el editor (8.228)
 
 **Pedido del responsable:** que el encabezado fijo del sitio público se pueda apagar desde el editor, sin romper tema ni tipografías. Tarea chica, en rama nueva y con PR, sin publicar. **Rama:** `muse-encabezado-editor`.

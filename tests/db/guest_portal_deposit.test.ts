@@ -3,6 +3,7 @@ import type { Client } from "pg";
 
 import {
   asAnon,
+  asAnonCommitting,
   asServiceCommitting,
   asUser,
   asUserCommitting,
@@ -17,6 +18,7 @@ let catId: string;
 let roomId: string;
 
 const ADMIN = "b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1";
+const RECEPTION = "d4d4d4d4-d4d4-4d4d-8d4d-d4d4d4d4d4d4";
 
 async function createUser(id: string, email: string) {
   await client.query(
@@ -33,12 +35,14 @@ async function createUser(id: string, email: string) {
 beforeAll(async () => {
   client = await superuserClient();
   await createUser(ADMIN, "portal-admin@demo.local");
+  await createUser(RECEPTION, "portal-reception@demo.local");
   hotelId = await createHotel(client, "portal-a", "Hotel Portal A");
   await client.query(
     "update public.hotels set published = true, timezone = 'UTC' where id = $1",
     [hotelId],
   );
   await addMember(client, hotelId, ADMIN, "hotel_admin");
+  await addMember(client, hotelId, RECEPTION, "reception");
 
   catId = (
     await client.query<{ id: string }>(
@@ -72,15 +76,20 @@ afterAll(async () => {
   await client.query("delete from public.room_categories where hotel_id = $1", [hotelId]);
   await client.query("delete from public.memberships where hotel_id = $1", [hotelId]);
   await client.query("delete from public.roles where hotel_id = $1", [hotelId]);
-  await client.query("delete from public.profiles where id = $1", [ADMIN]);
-  await client.query("delete from auth.users where id = $1", [ADMIN]);
+  await client.query("delete from public.profiles where id = any($1::uuid[])", [[ADMIN, RECEPTION]]);
+  await client.query("delete from auth.users where id = any($1::uuid[])", [[ADMIN, RECEPTION]]);
   await client.end();
 });
 
 type PortalInfo = {
   ok: boolean;
   hotel?: { wifi_ssid?: string | null; wifi_password?: string | null };
-  booking?: { code?: string; balance_cents?: number; deposit_cents?: number | null };
+  booking?: {
+    code?: string;
+    balance_cents?: number;
+    deposit_cents?: number | null;
+    has_charge_pin?: boolean;
+  };
   charges?: Array<{ description: string }>;
 };
 
@@ -215,5 +224,203 @@ describe("portal del huésped + seña (0075)", () => {
     );
     const expired = await portal(expiredRows[0].token);
     expect(expired.ok).toBe(false);
+  });
+
+  it("contenido del portal (0129): settings.manage guarda, sin permiso no, y audita sin el texto", async () => {
+    const sinPermiso = await expectSqlError(() =>
+      asUserCommitting(RECEPTION, (c) =>
+        c.query(
+          "select public.set_hotel_guest_portal_content($1::uuid, 'Información QA', null, null, null, null, null)",
+          [hotelId],
+        ),
+      ),
+    );
+    expect(sinPermiso).toBe("42501");
+
+    const guardar = (es: string | null, en: string | null, ci: string | null) =>
+      asUserCommitting(ADMIN, (c) =>
+        c.query(
+          "select public.set_hotel_guest_portal_content($1::uuid, $2, $3, $4, $5, $6, $7)",
+          [hotelId, es, en, "Sin fumar adentro", null, ci, "11:00"],
+        ),
+      );
+    await guardar("Desayuno de 8 a 10", "Breakfast from 8 to 10", "15:00");
+
+    const { rows } = await client.query<{
+      info_es: string | null;
+      info_en: string | null;
+      rules_en: string | null;
+      ci: string | null;
+      co: string | null;
+    }>(
+      `select settings->>'guest_info_es' as info_es, settings->>'guest_info_en' as info_en,
+              settings->>'guest_rules_en' as rules_en, settings->>'guest_checkin_time' as ci,
+              settings->>'guest_checkout_time' as co
+         from public.hotels where id = $1`,
+      [hotelId],
+    );
+    expect(rows[0]).toMatchObject({
+      info_es: "Desayuno de 8 a 10",
+      info_en: "Breakfast from 8 to 10",
+      rules_en: null,
+      ci: "15:00",
+      co: "11:00",
+    });
+
+    const horarioInvalido = await expectSqlError(() => guardar("Desayuno de 8 a 10", null, "25:00"));
+    expect(horarioInvalido).toBe("23514");
+
+    const { rows: audit } = await client.query<{ detail: Record<string, unknown> }>(
+      `select detail from public.audit_log
+        where hotel_id = $1 and entity = 'settings' order by id desc limit 1`,
+      [hotelId],
+    );
+    expect(audit[0].detail.guest_info_es_set).toBe(true);
+    expect(JSON.stringify(audit[0].detail)).not.toContain("Desayuno");
+
+    // Vaciar un campo lo quita de settings (no queda el texto viejo).
+    await guardar("", "Breakfast from 8 to 10", "15:00");
+    const { rows: despues } = await client.query<{ info_es: string | null }>(
+      "select settings->>'guest_info_es' as info_es from public.hotels where id = $1",
+      [hotelId],
+    );
+    expect(despues[0].info_es).toBeNull();
+  });
+
+  it("PDF de reglas (0130): settings.manage registra, reemplaza y quita por idioma, con auditoría", async () => {
+    const pdf = (path: string, name: string, size: number) => ({
+      url: `https://example.test/storage/${path}`,
+      path,
+      name,
+      size,
+      updated_at: "2026-12-14T10:00:00.000Z",
+    });
+    const guardar = (lang: string, p: unknown) =>
+      asUserCommitting(ADMIN, (c) =>
+        c.query("select public.set_hotel_guest_rules_pdf($1::uuid, $2, $3::jsonb)", [
+          hotelId,
+          lang,
+          p === null ? null : JSON.stringify(p),
+        ]),
+      );
+
+    const sinPermiso = await expectSqlError(() =>
+      asUserCommitting(RECEPTION, (c) =>
+        c.query("select public.set_hotel_guest_rules_pdf($1::uuid, 'es', $2::jsonb)", [
+          hotelId,
+          JSON.stringify(pdf(`${hotelId}/reglas/1-reglas.pdf`, "Reglas.pdf", 2048)),
+        ]),
+      ),
+    );
+    expect(sinPermiso).toBe("42501");
+
+    await guardar("es", { ...pdf(`${hotelId}/reglas/1-reglas.pdf`, "Reglas.pdf", 2048), extra: "fuera" });
+    const { rows } = await client.query<{
+      name: string | null;
+      size: string | null;
+      extra: string | null;
+    }>(
+      `select settings->'guest_rules_pdf_es'->>'name' as name,
+              settings->'guest_rules_pdf_es'->>'size' as size,
+              settings->'guest_rules_pdf_es'->>'extra' as extra
+         from public.hotels where id = $1`,
+      [hotelId],
+    );
+    expect(rows[0]).toEqual({ name: "Reglas.pdf", size: "2048", extra: null });
+
+    expect(await expectSqlError(() => guardar("fr", pdf(`${hotelId}/reglas/1-x.pdf`, "X.pdf", 10)))).toBe("23514");
+    expect(
+      await expectSqlError(() =>
+        guardar("es", pdf("otra-hotel/reglas/1-reglas.pdf", "Reglas.pdf", 2048)),
+      ),
+    ).toBe("23514");
+    expect(
+      await expectSqlError(() =>
+        guardar("es", pdf(`${hotelId}/reglas/1-reglas.pdf`, "Reglas.pdf", 20_000_000)),
+      ),
+    ).toBe("23514");
+
+    await guardar("es", pdf(`${hotelId}/reglas/2-reglas.pdf`, "Reglas v2.pdf", 3000));
+    const { rows: auditReplace } = await client.query<{ detail: Record<string, unknown> }>(
+      `select detail from public.audit_log
+        where hotel_id = $1 and entity = 'settings' order by id desc limit 1`,
+      [hotelId],
+    );
+    expect(auditReplace[0].detail.guest_rules_pdf_action).toBe("replaced");
+
+    await guardar("es", null);
+    const { rows: despues } = await client.query<{ pdf: unknown }>(
+      "select settings->'guest_rules_pdf_es' as pdf from public.hotels where id = $1",
+      [hotelId],
+    );
+    expect(despues[0].pdf).toBeNull();
+    const { rows: auditRemove } = await client.query<{ detail: Record<string, unknown> }>(
+      `select detail from public.audit_log
+        where hotel_id = $1 and entity = 'settings' order by id desc limit 1`,
+      [hotelId],
+    );
+    expect(auditRemove[0].detail.guest_rules_pdf_action).toBe("removed");
+  });
+
+  it("PIN inicial (0131): queda pendiente una sola vez, vence a las 48 h y la reemisión vuelve a mostrarlo", async () => {
+    const { rows: guestRows } = await client.query<{ id: string }>(
+      `insert into public.guests (hotel_id, full_name, email)
+       values ($1, 'QA Pin Inicial', 'qa-pin-inicial@demo.local') returning id`,
+      [hotelId],
+    );
+    const { rows: bookingRows } = await client.query<{ id: string; token: string }>(
+      `insert into public.bookings (hotel_id, code, guest_id, check_in, check_out, status, total_cents)
+       values ($1, 'PORTAL-PIN', $2, (now() at time zone 'UTC')::date,
+               (now() at time zone 'UTC')::date + 2, 'confirmed', 50000)
+       returning id, checkin_token as token`,
+      [hotelId, guestRows[0].id],
+    );
+    const pinBookingId = bookingRows[0].id;
+    const pinToken = bookingRows[0].token;
+
+    // Check-in: emite el PIN y lo deja pendiente de ver en el portal.
+    const { rows: issued } = await asUserCommitting(ADMIN, (c) =>
+      c.query<{ pin: string }>("select public.check_in_booking($1) as pin", [pinBookingId]),
+    );
+    expect(issued[0].pin).toMatch(/^\d{6}$/);
+
+    const info = await portal(pinToken);
+    expect(info.ok).toBe(true);
+    expect(info.booking?.has_charge_pin).toBe(true);
+
+    const pendiente = async () =>
+      (await asAnon(async (c) => (await c.query<{ p: boolean }>("select public.stay_pin_pending($1) as p", [pinToken])).rows[0].p));
+    const revelar = async () =>
+      (await asAnonCommitting(async (c) => (await c.query<{ p: string | null }>("select public.reveal_stay_pin($1) as p", [pinToken])).rows[0].p));
+
+    expect(await pendiente()).toBe(true);
+    expect(await revelar()).toBe(issued[0].pin);
+    expect(await revelar()).toBeNull();
+    expect(await pendiente()).toBe(false);
+
+    // Reemisión: vuelve a quedar pendiente; vencido a las 48 h ya no se muestra.
+    await asUserCommitting(ADMIN, (c) =>
+      c.query("select public.reissue_charge_pin($1, 'Perdió la tarjeta (QA)')", [pinBookingId]),
+    );
+    expect(await pendiente()).toBe(true);
+    await client.query(
+      "update public.bookings set charge_pin_pending_at = now() - interval '49 hours' where id = $1",
+      [pinBookingId],
+    );
+    expect(await pendiente()).toBe(false);
+    expect(await revelar()).toBeNull();
+    const { rows: limpio } = await client.query<{ pendiente: string | null }>(
+      "select charge_pin_pending as pendiente from public.bookings where id = $1",
+      [pinBookingId],
+    );
+    expect(limpio[0].pendiente).toBeNull();
+
+    // Nueva reemisión: se vuelve a ver una sola vez.
+    await asUserCommitting(ADMIN, (c) =>
+      c.query("select public.reissue_charge_pin($1, 'La volvió a perder (QA)')", [pinBookingId]),
+    );
+    expect(await pendiente()).toBe(true);
+    expect(await revelar()).toMatch(/^\d{6}$/);
+    expect(await revelar()).toBeNull();
   });
 });

@@ -148,6 +148,44 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Regla actual:** `/` redirige siempre a `/login`, haya sesión o no. La página `/login` no detecta una sesión ya abierta: muestra el formulario. Al enviarlo, `signIn` lleva al panel según el tipo de cuenta, sin bucle (`/` → `/login` se queda en `/login`).
 - **Impacto si cambia:** si se quiere que una persona con sesión entre directo al panel desde `/`, hay que decidir dónde se detecta la sesión (raíz o `/login`) como cambio nuevo; hoy no ocurre.
 
+## A-78 — Contenido de «Mi estadía»: texto simple, inglés con fallback y migración sin aplicar
+
+- **Supuesto:** la información para huéspedes y las reglas cortas son texto simple con saltos de línea (sin formato ni lista de ítems con título): es lo más simple del punto 3.3 del Paquete 24. Límites: 4000 caracteres la información, 2000 las reglas, horarios `HH:MM` de 24 h.
+- **Supuesto:** el inglés es opcional con fallback en ambos sentidos (si falta en el idioma del huésped, se muestra el otro texto). Si una sección no tiene contenido en ningún idioma, no se muestra; los horarios aparecen junto a las fechas solo si están cargados.
+- **Estado de la migración:** la 0129 está preparada y probada en la base efímera local, pero **no aplicada en ningún entorno remoto** por pedido del responsable. Hasta aplicarla (con aviso/autorización), «Guardar información para huéspedes» falla en staging/producción; el portal ya puede mostrar el contenido si las claves están en `hotels.settings`.
+- **Impacto si cambia:** si el hotel necesita formato (títulos, listas) o un texto por idioma obligatorio, hay que ampliar el campo y la pantalla; alcanza con tocar la sección de Configuración y el render del portal, sin tocar la reserva ni el token.
+
+## A-79 — PDF de reglas: subida segura y migración 0130 sin aplicar
+
+- **Regla:** el PDF de reglas solo se sube por `/api/upload` tipo `pdf` al bucket `website`, carpeta `{hotelId}/reglas/`, con `settings.manage` verificado en servidor antes de validar el archivo. Se exige `application/pdf`, extensión `.pdf`, firma `%PDF-` y máximo 10 MB; el contenido no se ejecuta ni se procesa. Los metadatos (`url`, `path`, `name`, `size`, `updated_at`) se guardan por idioma en `hotels.settings` con auditoría de quién sube, reemplaza o quita (sin contenido).
+- **Estado de las migraciones:** la 0129 (Paso 1) y la 0130 (este paso) están preparadas y probadas en la base efímera local, pero **ninguna está aplicada en remoto** por pedido del responsable. Hasta aplicarlas (con aviso/autorización), el guardado de ambas secciones falla en staging/producción; la subida del archivo a storage sí funciona, y el portal ya muestra el botón si los metadatos están en `settings`.
+- **Impacto si cambia:** si se quiere aceptar otros formatos (o un límite distinto de 10 MB), hay que tocar `validatePdf`, el límite del proxy en `next.config.ts` y la validación SQL a la vez; la firma por bytes no se relaja.
+
+## A-80 — PIN pendiente 48 horas, una sola vista (Paquete 24, Paso 2)
+
+- **Supuesto:** el PIN de cargo (inicial y reemitido) queda pendiente de ver en «Mi estadía» por **48 horas** desde su emisión; el huésped lo ve **una sola vez** con botón (mostrarlo lo borra). Si vence o ya se mostró, el portal explica que recepción lo reemite con motivo (ya existía y está auditado). Nunca se guarda en claro de forma permanente: el hash + bloqueo por intentos siguen siendo la verificación.
+- **Estado de las migraciones:** 0129, 0130 y 0131 están preparadas y probadas en la base efímera local, pero **ninguna está aplicada en remoto** por pedido del responsable. Hasta aplicar la 0131, el PIN inicial no queda pendiente en staging/producción (solo la reemisión, como hasta hoy).
+- **Impacto si cambia:** si el responsable prefiere ver el PIN varias veces, hace falta guardarlo cifrado (no solo con hash) y reabrir la decisión de seguridad del punto 3.1 del paquete; si prefiere otro vencimiento, se ajusta el intervalo en `stay_pin_pending`/`reveal_stay_pin`.
+
+## A-81 — Actividades en el portal: hasta 5 próximos, con el criterio de la agenda pública
+
+- **Supuesto:** la sección «Actividades» del portal muestra como máximo los 5 próximos eventos ya ordenados por la agenda pública (destacado pago → destacado del hotel → próxima fecha), en lista compacta con fecha y lugar, y enlaza cada uno a su página pública. Sin módulo Agenda activo, sin ciudad o sin próximos eventos no se muestra nada (ni título vacío).
+- **Impacto si cambia:** si se quieren más eventos o tarjetas con foto, alcanza con ajustar el corte y reusar `EventPreviewCard` como en la agenda pública; el criterio de visibilidad (módulo + próximos) no cambia.
+
+## A-82 — La ruta vieja de check-in redirige al portal; el QR no cambia
+
+- **Supuesto:** `/h/{slug}/checkin/{token}` redirige (conservando `ok`/`error`/`pago`) a la sección «Check-in» de `/h/{slug}/mi-estadia/{token}`. Los QR ya entregados no se tocan: codifican la ruta de recepción (`receptionBookingPath`), y los enlaces viejos (incluidos los retornos de pago) siguen llegando por la redirección. El QR nuevo dentro del portal codifica lo mismo de siempre.
+- **Impacto si cambia:** si algún día se quiere que el QR codifique la URL del portal, hay que verificar antes que el escáner de recepción lea el token desde esa ruta; hoy no hace falta tocarlo.
+
+## A-83 — Giro en celular solo si el objeto girado cabe
+
+- **Supuesto:** en la pila celular, un objeto conserva su giro solo si, girado, su ancho (w·|cos| + h·|sin|, en unidades del lienzo) cabe en el ancho del lienzo; si no cabe, se muestra **sin girar** en celular (en escritorio y vista previa de escritorio siempre se dibuja girado). El criterio se decide por objeto (`mobileRotation`).
+- **Impacto si cambia:** si se prefiere achicar el objeto girado para que entre en vez de quitarle el giro, hay que tocar la pila celular (`buildMobileStack`/render móvil) y su criterio de ajuste, no el modelo.
+
+## A-84 — Video: solo se guarda el identificador; portada de Vimeo sin miniatura
+
+- **Supuesto:** del enlace pegado solo se guarda `{videoProvider, videoId}` ya validados; el reproductor se arma siempre en `youtube-nocookie.com`/`player.vimeo.com` (los dominios que la CSP ya permitía en `frame-src`, sin ampliarla). La portada es click-to-load: en YouTube se usa su miniatura determinista (`i.ytimg.com`); en Vimeo no hay miniatura sin llamar a su API oEmbed, así que la fachada va con fondo oscuro y botón de reproducir. El texto alternativo (editable) es el `alt` de la portada y el `title` del reproductor.
+- **Impacto si cambia:** si se quiere la miniatura real de Vimeo, hay que resolverla en servidor (oEmbed) al guardar o al mostrar, con su propio criterio de privacidad; el modelo (proveedor+id) no cambia.
 ## A-78 — Sin encabezado se pierde el selector de idioma (por ahora)
 
 - **Supuesto:** con «Mostrar el encabezado del sitio» apagado, las páginas del hotel quedan sin selector de idioma ES/EN (solo lo mantienen las páginas del sistema). El hotel puede armar su navegación con botones en el lienzo, pero hoy no hay forma de ofrecer el cambio de idioma dentro de esas páginas.

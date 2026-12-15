@@ -2,9 +2,14 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { formatOccurrence } from "@/lib/agenda/display";
+import { fetchCityAgenda } from "@/lib/agenda/public";
+import { formatPdfSize, parseGuestRulesPdf } from "@/lib/guest-rules-pdf";
+import { isModuleEnabled } from "@/lib/hotel-modules";
 import { parseLang, T } from "@/lib/translations";
 import { createAnonClient } from "@/lib/supabase/anon";
 
+import { CheckinSection } from "./checkin-section";
 import { StayPin } from "./stay-pin";
 
 const UUID_RE =
@@ -16,6 +21,7 @@ type PortalInfo = {
     id: string;
     name: string;
     slug: string;
+    timezone?: string;
     address: string | null;
     whatsapp: string | null;
     email: string | null;
@@ -32,6 +38,7 @@ type PortalInfo = {
     status: string;
     total_cents: number;
     deposit_cents: number | null;
+    has_charge_pin?: boolean;
     paid_cents: number;
     balance_cents: number;
     room_codes: string[];
@@ -67,10 +74,13 @@ function nightsBetween(checkin: string, checkout: string): number {
 /** Portal del huésped: misma ruta con token que el check-in web, bilingüe. */
 export default async function GuestPortalPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string; token: string }>;
+  searchParams: Promise<{ ok?: string; error?: string; pago?: string }>;
 }) {
   const { slug, token } = await params;
+  const { ok, error, pago } = await searchParams;
   if (!UUID_RE.test(token)) notFound();
 
   const cookieStore = await cookies();
@@ -86,6 +96,63 @@ export default async function GuestPortalPage({
   if (!info.ok || !info.hotel || !info.booking || info.hotel.slug !== slug) {
     notFound();
   }
+
+  // Contenido del hotel para el portal (Paquete 24, Paso 1): información para
+  // huéspedes, reglas cortas y horarios, guardados en hotels.settings. Es
+  // información del hotel (sin datos personales): se lee tras validar el token.
+  // El inglés es opcional: si falta en el idioma del huésped, se muestra el otro.
+  const { data: hotelSettingsRow } = await supabase
+    .from("hotels")
+    .select("settings, city, enabled_modules")
+    .eq("slug", slug)
+    .maybeSingle();
+  const guestSettings = (hotelSettingsRow?.settings ?? {}) as Record<string, unknown>;
+
+  // Agenda de actividades (Paquete 24, Paso 3): mismos datos y mismo criterio
+  // que la agenda pública del hotel. Sin módulo Agenda activo (o sin ciudad,
+  // o sin próximos eventos) la sección no se muestra.
+  const agendaCity = hotelSettingsRow?.city ?? null;
+  const agendaEnabled =
+    !!agendaCity &&
+    isModuleEnabled(
+      {
+        enabledModules: (hotelSettingsRow?.enabled_modules ?? []) as string[],
+        modulesConfigured: guestSettings.modules_configured === true,
+      },
+      "agenda",
+    );
+  const agendaEvents = agendaEnabled
+    ? await fetchCityAgenda(supabase, {
+        city: agendaCity,
+        hotelId: info.hotel.id,
+        timezone: info.hotel.timezone ?? "America/Argentina/Buenos_Aires",
+      })
+    : [];
+  const guestText = (keyEs: string, keyEn: string): string | null => {
+    const es =
+      typeof guestSettings[keyEs] === "string" && guestSettings[keyEs].trim()
+        ? (guestSettings[keyEs] as string)
+        : null;
+    const en =
+      typeof guestSettings[keyEn] === "string" && guestSettings[keyEn].trim()
+        ? (guestSettings[keyEn] as string)
+        : null;
+    return lang === "en" ? en ?? es : es ?? en;
+  };
+  const guestInfo = guestText("guest_info_es", "guest_info_en");
+  const guestRules = guestText("guest_rules_es", "guest_rules_en");
+  // PDF de reglas (Paso 1b): el del idioma del huésped o, si falta, el otro.
+  const pdfEs = parseGuestRulesPdf(guestSettings.guest_rules_pdf_es);
+  const pdfEn = parseGuestRulesPdf(guestSettings.guest_rules_pdf_en);
+  const rulesPdf = lang === "en" ? pdfEn ?? pdfEs : pdfEs ?? pdfEn;
+  const checkinTime =
+    typeof guestSettings.guest_checkin_time === "string" && guestSettings.guest_checkin_time
+      ? guestSettings.guest_checkin_time
+      : null;
+  const checkoutTime =
+    typeof guestSettings.guest_checkout_time === "string" && guestSettings.guest_checkout_time
+      ? guestSettings.guest_checkout_time
+      : null;
 
   const { hotel, booking } = info;
   const charges = info.charges ?? [];
@@ -118,7 +185,23 @@ export default async function GuestPortalPage({
         {t.miEstadia}
       </h1>
 
-      {pinPending === true && <StayPin token={token} lang={lang === "en" ? "en" : "es"} />}
+      {pinPending === true ? (
+        <StayPin token={token} lang={lang === "en" ? "en" : "es"} />
+      ) : (booking.has_charge_pin ?? booking.status === "checked_in") ? (
+        <section
+          data-testid="stay-pin-gone"
+          className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm"
+        >
+          <h2 className="font-semibold text-[var(--site-primary)]">
+            {lang === "en" ? "Room charge code" : "Código de cargo"}
+          </h2>
+          <p className="mt-2 text-sm text-stone-700">
+            {lang === "en"
+              ? "Your code was already shown once. If you lost it, ask reception for a new one: they will reissue it and you will see it here once again."
+              : "Tu código ya se mostró una vez. Si lo perdiste, pedí uno nuevo en recepción: te lo reemiten y lo vas a ver acá una sola vez más."}
+          </p>
+        </section>
+      ) : null}
 
       <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -141,19 +224,62 @@ export default async function GuestPortalPage({
             <dt className="text-xs uppercase tracking-wide text-stone-500">
               {t.ingreso}
             </dt>
-            <dd className="font-medium">{formatDate(booking.check_in, lang)}</dd>
+            <dd className="font-medium">
+              {formatDate(booking.check_in, lang)}
+              {checkinTime ? ` · ${checkinTime}` : ""}
+            </dd>
           </div>
           <div>
             <dt className="text-xs uppercase tracking-wide text-stone-500">
               {t.salida}
             </dt>
-            <dd className="font-medium">{formatDate(booking.check_out, lang)}</dd>
+            <dd className="font-medium">
+              {formatDate(booking.check_out, lang)}
+              {checkoutTime ? ` · ${checkoutTime}` : ""}
+            </dd>
           </div>
         </dl>
         <p className="mt-2 text-xs text-stone-500">
           {nights} {nights === 1 ? t.noche : t.noches}
         </p>
       </section>
+
+      <CheckinSection slug={slug} token={token} lang={lang} ok={ok} error={error} pago={pago} />
+
+      {guestInfo && (
+        <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+          <h2 className="font-semibold text-[var(--site-primary)]">
+            {lang === "en" ? "Guest information" : "Información para huéspedes"}
+          </h2>
+          <p className="mt-2 whitespace-pre-wrap text-sm text-stone-700">{guestInfo}</p>
+        </section>
+      )}
+
+      {(guestRules || rulesPdf) && (
+        <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+          <h2 className="font-semibold text-[var(--site-primary)]">
+            {lang === "en" ? "House rules" : "Reglas del hotel"}
+          </h2>
+          {guestRules && (
+            <p className="mt-2 whitespace-pre-wrap text-sm text-stone-700">{guestRules}</p>
+          )}
+          {rulesPdf && (
+            <a
+              href={rulesPdf.url}
+              download
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 inline-block rounded-lg bg-[var(--site-primary)] px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+            >
+              {lang === "en" ? "Download hotel rules (PDF)" : "Descargar reglas del hotel (PDF)"}
+              <span className="block text-xs font-normal opacity-80">
+                {rulesPdf.name} · {formatPdfSize(rulesPdf.size, lang)} ·{" "}
+                {formatDate(rulesPdf.updated_at.slice(0, 10), lang)}
+              </span>
+            </a>
+          )}
+        </section>
+      )}
 
       {(hotel.address || hotel.arrival_instructions) && (
         <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
@@ -194,6 +320,51 @@ export default async function GuestPortalPage({
           <p className="mt-2 text-sm text-stone-500">{t.wifiSoloEstadia}</p>
         )}
       </section>
+
+      {agendaEvents.length > 0 && (
+        <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+          <h2 className="font-semibold text-[var(--site-primary)]">
+            {lang === "en" ? "Activities" : "Actividades"}
+          </h2>
+          <ul className="mt-2 divide-y divide-stone-100">
+            {agendaEvents.slice(0, 5).map((event) => {
+              const title = lang === "en" && event.title_en ? event.title_en : event.title;
+              const dateText = event.nextOccurrence
+                ? formatOccurrence(
+                    event.nextOccurrence.starts_at,
+                    event.nextOccurrence.ends_at,
+                    info.hotel?.timezone ?? "America/Argentina/Buenos_Aires",
+                    lang === "en" ? "en-US" : "es-AR",
+                  )
+                : null;
+              return (
+                <li key={event.id}>
+                  <Link
+                    href={`/h/${slug}/agenda/${event.id}`}
+                    className="flex items-center justify-between gap-3 py-3"
+                  >
+                    <span className="min-w-0">
+                      <span className="block font-medium text-stone-900">{title}</span>
+                      <span className="block text-sm text-stone-500">
+                        {[dateText, event.venue_name].filter(Boolean).join(" · ")}
+                      </span>
+                    </span>
+                    <span aria-hidden="true" className="text-[var(--site-primary)]">
+                      →
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+          <Link
+            href={`/h/${slug}/agenda`}
+            className="mt-1 inline-block text-sm font-medium text-[var(--site-primary)] underline hover:opacity-80"
+          >
+            {t.agendaTitulo}
+          </Link>
+        </section>
+      )}
 
       <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
         <h2 className="font-semibold text-[var(--site-primary)]">{t.consumos}</h2>

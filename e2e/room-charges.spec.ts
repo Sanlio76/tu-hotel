@@ -119,7 +119,7 @@ test.describe("cargos a la habitación, primera etapa (D-189)", () => {
       const stay = `/h/${hotel!.slug}/mi-estadia/${booking!.checkin_token}`;
       await page.goto(stay);
       await page.goto(stay);
-      await page.getByRole("button", { name: "Ver mi código nuevo" }).click();
+      await page.getByRole("button", { name: "Ver mi código" }).click();
       await expect(page.getByTestId("stay-pin-value")).toHaveText(/^\d{6}$/, { timeout: 20000 });
       await page.goto(stay);
       await expect(page.getByTestId("stay-pin")).toHaveCount(0);

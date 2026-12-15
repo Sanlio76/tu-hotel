@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { SITE_TEMPLATES } from "@/lib/site-templates";
-import { siteHeaderEnabled, type WebsiteContent } from "@/lib/website-model";
+import { mobileRotation } from "@/lib/site-mobile";
+import { rotationOf, siteHeaderEnabled, type CanvasObject, type WebsiteContent } from "@/lib/website-model";
 import { websiteContentSchema } from "@/lib/website-schema";
 
 function contenido(objeto: Record<string, unknown>) {
@@ -80,6 +81,48 @@ describe("websiteContentSchema", () => {
         ).toBeLessThanOrEqual(plantilla.canvas.height);
       }
     }
+  });
+
+  it("acepta rotation ausente y en rango, y rechaza fuera de rango o no numérica", () => {
+    expect(websiteContentSchema.safeParse(contenido(basico)).success).toBe(true);
+    for (const rotation of [-180, -45, 0, 30, 180]) {
+      const r = websiteContentSchema.safeParse(contenido({ ...basico, rotation }));
+      expect(r.success, `rotation=${rotation}`).toBe(true);
+      if (r.success && rotation !== 0) {
+        expect(r.data.canvas.objects[0].rotation).toBe(rotation);
+      }
+    }
+    for (const rotation of [-181, 181, "30", Number.NaN]) {
+      expect(
+        websiteContentSchema.safeParse(contenido({ ...basico, rotation })).success,
+        `rotation=${String(rotation)}`,
+      ).toBe(false);
+    }
+  });
+
+  it("rotationOf devuelve 0 por defecto y acota el rango", () => {
+    expect(rotationOf({})).toBe(0);
+    expect(rotationOf({ rotation: 0 })).toBe(0);
+    expect(rotationOf({ rotation: -45 })).toBe(-45);
+    expect(rotationOf({ rotation: 270 })).toBe(180);
+    expect(rotationOf({ rotation: Number.NaN })).toBe(0);
+  });
+
+  it("mobileRotation conserva el giro solo si el objeto girado cabe en el lienzo", () => {
+    const obj = {
+      id: "o",
+      type: "text",
+      x: 0,
+      y: 0,
+      w: 600,
+      h: 200,
+      text: "QA",
+    } as CanvasObject;
+    expect(mobileRotation(obj, 1000)).toBe(0);
+    expect(mobileRotation({ ...obj, rotation: 30 }, 1000)).toBe(30);
+    // 600·cos45 + 200·sin45 ≈ 566: no cabe en un lienzo de 500.
+    expect(mobileRotation({ ...obj, rotation: 45 }, 500)).toBe(0);
+    expect(mobileRotation({ ...obj, rotation: 45 }, 1000)).toBe(45);
   });
 
   it("acepta campos opcionales de paths y bloqueo", () => {

@@ -15,6 +15,8 @@ import {
 } from "@/lib/canvas-geometry";
 import { formatCm, PX_PER_CM } from "@/lib/canvas-units";
 import { carouselStyleLabel } from "@/lib/carousel-styles";
+import { rotationOf } from "@/lib/website-model";
+import { videoRefOf, videoThumbnailUrl } from "@/lib/video-embed";
 import type { CanvasObject, PathPoint, ShapeKind } from "@/lib/website";
 
 type Guide = { axis: "x" | "y"; pos: number };
@@ -187,6 +189,7 @@ export type CanvasController = {
   addBooking: () => void;
   addButton: () => void;
   addCarousel: () => void;
+  addVideo: () => void;
   zoomIn: () => void;
   zoomOut: () => void;
   fitWidth: () => void;
@@ -273,6 +276,12 @@ export function CanvasEditor({
     index: number;
     start: { x: number; y: number };
     orig: PathPoint;
+  } | null>(null);
+  const [dragRotate, setDragRotate] = useState<{
+    id: string;
+    center: { x: number; y: number };
+    startAngle: number;
+    orig: number;
   } | null>(null);
   const [guidesV, setGuidesV] = useState<number[]>([]);
   const [guidesH, setGuidesH] = useState<number[]>([]);
@@ -385,6 +394,7 @@ export function CanvasEditor({
     addBooking: () => addBookingAt(),
     addButton: () => addButtonAt(),
     addCarousel,
+    addVideo,
     zoomIn: () => zoomBy(1.2),
     zoomOut: () => zoomBy(1 / 1.2),
     fitWidth,
@@ -550,6 +560,23 @@ export function CanvasEditor({
         url: `https://picsum.photos/seed/carrusel-${base}-${n}/1200/800`,
         alt: `Foto ${n}`,
       })),
+    };
+    onChange([...objects, obj]);
+    onSelect([obj.id]);
+  }
+
+  function addVideo() {
+    const w = 560;
+    const h = 315;
+    const c = viewportCenter(w, h);
+    const obj: CanvasObject = {
+      id: newObjectId(),
+      type: "video",
+      x: c.x,
+      y: c.y,
+      w,
+      h,
+      alt: "",
     };
     onChange([...objects, obj]);
     onSelect([obj.id]);
@@ -859,8 +886,17 @@ export function CanvasEditor({
 
   function moveResize(e: React.PointerEvent) {
     if (!resize) return;
-    const dx = (e.clientX - resize.startX) / scale;
-    const dy = (e.clientY - resize.startY) / scale;
+    let dx = (e.clientX - resize.startX) / scale;
+    let dy = (e.clientY - resize.startY) / scale;
+    // Con giro, el arrastre se interpreta en el eje local del objeto.
+    const rot = rotationOf(objects.find((o) => o.id === resize.id) ?? { rotation: 0 });
+    if (rot !== 0) {
+      const rad = (rot * Math.PI) / 180;
+      const lx = dx * Math.cos(rad) + dy * Math.sin(rad);
+      const ly = -dx * Math.sin(rad) + dy * Math.cos(rad);
+      dx = lx;
+      dy = ly;
+    }
     const { orig, handle } = resize;
     let left = orig.x;
     let right = orig.x + orig.w;
@@ -920,6 +956,45 @@ export function CanvasEditor({
 
   function endResize() {
     setResize(null);
+  }
+
+  function startRotate(e: React.PointerEvent, obj: CanvasObject) {
+    if (obj.locked) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onSelect([obj.id]);
+    const el = e.currentTarget.closest<HTMLElement>("[data-canvas-object]");
+    const rect = el?.getBoundingClientRect();
+    const center = rect
+      ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+      : { x: e.clientX, y: e.clientY };
+    setDragRotate({
+      id: obj.id,
+      center,
+      startAngle: (Math.atan2(e.clientY - center.y, e.clientX - center.x) * 180) / Math.PI,
+      orig: rotationOf(obj),
+    });
+    capturePointer(e.currentTarget as Element, e.pointerId);
+  }
+
+  function moveRotate(e: React.PointerEvent, obj: CanvasObject) {
+    if (!dragRotate || dragRotate.id !== obj.id) return;
+    const angle = (Math.atan2(e.clientY - dragRotate.center.y, e.clientX - dragRotate.center.x) * 180) / Math.PI;
+    const delta = (((angle - dragRotate.startAngle + 540) % 360) - 180);
+    let next = (((dragRotate.orig + delta + 540) % 360) - 180);
+    if (e.shiftKey) next = (((Math.round(next / 15) * 15 + 540) % 360) - 180);
+    update(obj.id, { rotation: Math.round(next) });
+  }
+
+  function endRotate(e: React.PointerEvent) {
+    e.stopPropagation();
+    setDragRotate(null);
+  }
+
+  function resetRotation(e: React.MouseEvent, obj: CanvasObject) {
+    e.stopPropagation();
+    if (obj.locked) return;
+    update(obj.id, { rotation: 0 });
   }
 
   function exitNodeEdit() {
@@ -1715,6 +1790,8 @@ export function CanvasEditor({
                     top: obj.y,
                     width: obj.w,
                     height: obj.h,
+                    transform: rotationOf(obj) ? `rotate(${rotationOf(obj)}deg)` : undefined,
+                    transformOrigin: "center",
                     cursor: tool === "select" ? (obj.locked ? "default" : "move") : "crosshair",
                     // un objeto bloqueado no recibe clics: se elige desde Capas
                     pointerEvents: tool === "select" && !obj.locked ? "auto" : "none",
@@ -1883,6 +1960,78 @@ export function CanvasEditor({
                         vectorEffect="non-scaling-stroke"
                       />
                     </svg>
+                  ) : obj.type === "video" ? (
+                    (() => {
+                      const ref = videoRefOf(obj);
+                      const thumb = ref ? videoThumbnailUrl(ref) : null;
+                      return (
+                        <div
+                          data-testid="video-cover-editor"
+                          style={{
+                            width: "100%",
+                            height: "100%",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            background: "#111827",
+                            borderRadius: 12,
+                            overflow: "hidden",
+                            position: "relative",
+                            pointerEvents: "none",
+                          }}
+                        >
+                          {thumb && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={thumb}
+                              alt={obj.alt ?? ""}
+                              style={{
+                                position: "absolute",
+                                inset: 0,
+                                width: "100%",
+                                height: "100%",
+                                objectFit: "cover",
+                                opacity: 0.85,
+                              }}
+                            />
+                          )}
+                          <span
+                            aria-hidden="true"
+                            style={{
+                              position: "relative",
+                              width: 44,
+                              height: 44,
+                              borderRadius: 9999,
+                              background: "rgba(17, 24, 39, 0.82)",
+                              color: "#fff",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              fontSize: 16,
+                            }}
+                          >
+                            ▶
+                          </span>
+                          <span
+                            style={{
+                              position: "absolute",
+                              left: 10,
+                              bottom: 8,
+                              color: "#fff",
+                              fontSize: 11,
+                              fontWeight: 600,
+                              textShadow: "0 1px 4px rgba(0,0,0,0.7)",
+                            }}
+                          >
+                            {ref
+                              ? ref.provider === "youtube"
+                                ? "YouTube"
+                                : "Vimeo"
+                              : "Pegá un enlace de YouTube o Vimeo"}
+                          </span>
+                        </div>
+                      );
+                    })()
                   ) : obj.type === "button" ? (
                     editingId === obj.id ? (
                       <textarea
@@ -2033,6 +2182,53 @@ export function CanvasEditor({
 
                   {selectedIds.length === 1 && selectedIds[0] === obj.id && !obj.locked && nodeEditId !== obj.id && (
                     <>
+                      <div
+                        style={{
+                          position: "absolute",
+                          left: "50%",
+                          top: -12,
+                          width: 1,
+                          height: 12,
+                          background: "#b98a2e",
+                          transform: "translateX(-50%)",
+                        }}
+                      />
+                      <div
+                        data-testid="rotation-handle"
+                        title="Girar (Mayús = pasos de 15° · doble clic vuelve a 0°)"
+                        onPointerDown={(e) => startRotate(e, obj)}
+                        onPointerMove={(e) => moveRotate(e, obj)}
+                        onPointerUp={endRotate}
+                        onDoubleClick={(e) => resetRotation(e, obj)}
+                        style={{
+                          position: "absolute",
+                          left: "50%",
+                          top: -28,
+                          width: 16,
+                          height: 16,
+                          borderRadius: 9999,
+                          background: "#fff",
+                          border: "1.5px solid #b98a2e",
+                          cursor: "grab",
+                          zIndex: 6,
+                          transform: "translateX(-50%)",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          touchAction: "none",
+                        }}
+                      >
+                        <span
+                          style={{
+                            fontSize: 10,
+                            lineHeight: 1,
+                            color: "#b98a2e",
+                            transform: `rotate(${-rotationOf(obj)}deg)`,
+                          }}
+                        >
+                          ⟳
+                        </span>
+                      </div>
                       {RESIZE_HANDLES.map((h) => (
                         <div
                           key={h.handle}

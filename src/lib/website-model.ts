@@ -55,7 +55,7 @@ export type PathPoint = {
 
 export type CanvasObject = {
   id: string;
-  type: "text" | "image" | "booking" | "shape" | "path" | "carousel" | "button";
+  type: "text" | "image" | "booking" | "shape" | "path" | "carousel" | "button" | "video";
   x: number;
   y: number;
   w: number;
@@ -103,7 +103,22 @@ export type CanvasObject = {
   mobileOrder?: number;
   /** Grupo: los objetos con el mismo valor se seleccionan y mueven juntos. */
   groupId?: string;
+  /**
+   * Giro del objeto en grados (−180 a 180), sobre su centro.
+   * Si falta o es 0, no gira: los objetos existentes no cambian.
+   */
+  rotation?: number;
+  // video (YouTube/Vimeo): solo el identificador extraído del enlace pegado.
+  videoId?: string;
+  videoProvider?: "youtube" | "vimeo";
 };
+
+/** Giro efectivo de un objeto (0 si falta o está fuera de rango). */
+export function rotationOf(obj: { rotation?: number }): number {
+  const r = obj.rotation;
+  if (typeof r !== "number" || !Number.isFinite(r) || r === 0) return 0;
+  return Math.max(-180, Math.min(180, r));
+}
 
 export type Canvas = {
   width: number;

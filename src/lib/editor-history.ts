@@ -7,7 +7,7 @@ export const COALESCE_MS = 400;
 export const HISTORY_LIMIT = 60;
 
 /** Campos que se consideran "continuos" (se pueden agrupar mientras se arrastra o se tipea). */
-const CONTINUOUS_FIELDS = new Set(["x", "y", "w", "h", "text", "pts", "d", "fontSize"]);
+const CONTINUOUS_FIELDS = new Set(["x", "y", "w", "h", "text", "pts", "d", "fontSize", "rotation"]);
 
 /**
  * Clave que identifica un cambio continuo (mover, redimensionar, tipear, ajustar
