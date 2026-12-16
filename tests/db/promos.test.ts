@@ -170,6 +170,9 @@ describe("promos y combos (0119)", () => {
       normal_cents: 30000,
       promo_id: null,
       promo_name: null,
+      // 0137: columnas de extras (sin extras cargados, en cero).
+      extras_per_stay_cents: 0,
+      extras_per_night_cents: 0,
     } as unknown as Quote);
   });
 

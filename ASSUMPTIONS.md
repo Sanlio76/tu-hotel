@@ -318,3 +318,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** en la suite DB (una sola base embebida por corrida), el `id` de usuario define también el perfil: si un archivo deja `is_platform_admin=true` y otro reutiliza el UUID con inserción `on conflict do nothing`, el segundo hereda el privilegio (flake de E.190). Los UUID compartidos que quedan son seguros solo porque sus plantillas hacen upsert del flag correcto en cada `beforeAll` o porque ningún archivo los pone `true`.
 - **Impacto si cambia:** al copiar una plantilla `createUser` a un archivo nuevo, hay que usar UUID propios (o el patrón con upsert del flag) y borrar en el `afterAll` todos los perfiles creados **dentro de los tests**, no solo los del `beforeAll` — el olvido de `PLATFORM2`/`ADMIN2` fue la causa raíz del flake.
+
+## A-111 — M5: extras planos por habitación, sin descuento de promos
+
+- **Supuesto:** los extras se cobran planos por habitación (la bandeja una vez por estadía, la limpieza por noche) sin importar personas, y las promos no los descuentan (el descuento/paquete aplica solo al precio nocturno, que sigue en `normal_cents`). La moneda es la de la tarifa al crear el extra (las tarifas no cambian de moneda después).
+- **Impacto si cambia:** si un hotel quiere extras por persona o que la promo alcance también a los extras, hay que sumar una dimensión por-persona o mover los extras dentro de `normal_cents` (con la consiguiente revisión de cómo se muestra el detalle en M6/M7).
