@@ -8685,3 +8685,33 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Subconsultas:** por sección se hace `max(1, ceil(filas/1000) + (1 si el total es múltiplo exacto de 1000))` pedidos. Hotel chico: ≈38 (31 secciones × 1 + archivos + sesión/auditoría). Peor caso modelado (5.000 reservas → 6, 10.000 huéspedes → 11, 10.000 huéspedes de check-in → 11, 6.000 líneas de reserva → 7, 7.500 pagos → 8, 5.000 cargos → 6, POS y resto proporcionales, 200 archivos → ~3 listados): **≈93 en total** (85 de tablas + ~3 de archivos + 5 de sesión/auditoría/consulta del hotel). El plan desplegado es **Workers Paid** (contratado el 11/12/2026; `wrangler.jsonc` lo declara con CPU de 60 s y sin `limits.subrequests`), cuyo límite vigente es **10.000 subconsultas por invocación** (default desde feb/2026; antes 1.000). El peor caso modelado está ~100× por debajo del límite actual y ~10× por debajo del anterior: **no hace falta cambiar nada**. Contingencia si algún día hicieran falta >10.000 páginas (~10 millones de filas): subir `limits.subrequests` en `wrangler.jsonc` (configurable hasta 10M en Paid) o generar el archivo con un job previo a Storage; no implementado.
 
 **Pendiente:** nada implementado (tarea de solo lectura). Si el responsable quiere mínimo privilegio en el archivo, en tarea separada se puede redactar también `wifi_password` y `verification`.
+
+## 2026-12-16 — Verificación pre-publicación (M10+M11): suite E2E completa una sola vez (8.280)
+
+**Contexto:** verificación pedida por el responsable antes de publicar M10+M11. Sin publicar ni desplegar, sin cambios de código. La suite corrió sobre `master` actualizado (commit `c182e9b`) desde el checkout `plataforma`; solo se registra este resultado.
+
+**Hecho comprobado:**
+- **Previo:** `master` local actualizado con `origin/master` y limpio en ambos árboles (commit `c182e9b`); base remota con **140 migraciones aplicadas y 0 pendientes**. Respaldo previo: par `tuhotel-20261216-081801` (`public` 1.355.638 bytes + `auth` 5.444 bytes, manifiestos presentes).
+- **Suite completa, una sola corrida** (`npm run test:e2e`): **109 passed, 4 failed, 3 skipped** (116 tests; 33,3 min de tests más el build). No se repitió ningún test fallido.
+- **Fallas, una por línea:**
+  1. `editor.spec` «tres páginas: enlaces públicos, selección por área, redimensión y copiar/pegar» — **timeout de 30 s** excedido en la corrida serial completa. *Nuevo en esta corrida*; compatible con flake de contexto/timing (sin cambios recientes en selección, redimensión ni copiar/pegar del editor).
+  2. `lodging.spec` «Doble $100.000/$130.000 y la 102…» — `sibling` null: busca otra habitación del tipo **sin tarifa propia** y el demo ya no tiene ninguna. **Conocido.**
+  3. `panels.spec` «Se cierra con Esc, con la X y con Cancelar…» — tras Cancelar → «Cerrar sin guardar», la URL quedó en `?tab=promos&nuevo=1` y no volvió a `?tab=promos` en 10 s (+ timeout de 30 s). *Nuevo en esta corrida.*
+  4. `rooms-rate.spec` «elegir Otra tarifa…» — `room!.id` null: no hay habitación con `rate_id` nulo en el demo. **Conocido.**
+- **Flakes históricos que no reaparecieron:** `calendar` (clic y arrastre) y `team` (Personas · Roles) **pasaron** en esta corrida.
+- **Skipped (3):** `rates-occupancy` principal (conocido: misma selección de habitación), `panel` recepción y `backup` recepción (credencial opcional ausente en el entorno).
+- **Demo después de la suite (antes → después, sin corregir nada):** habitaciones 7→7 (código QA 0→0) · bloqueos QA 0→0 (total 1→0: el único preexistente se limpió durante la corrida) · promos activas 0→0 · tarifas activas 4→4 y **QA Auto activas 0→0** (el arreglo de limpieza del test de M8 se mantiene) · reservas QA/MOV activas 104→104 y canceladas 60→61 (total 256→258) · huéspedes 252→254 (demo.local 82→83, incluye el usuario que el test de equipo crea y no siempre elimina) · plantillas guardadas del sitio 0→0.
+
+**Pendiente de decisión:** publicar M10+M11 (el Worker vigente `811c00ac…` todavía no los incluye; las migraciones 0139/0140 ya están aplicadas en remoto, 140/0). Si se quiere, en tareas separadas y con autorización: re-correr aislados `editor` (tres páginas) y `panels`, y corregir la selección de habitación sin tarifa propia en `lodging`/`rooms-rate`/`rates-occupancy`.
+
+## 2026-12-16 — Re-corridas aisladas de editor y panels (seguimiento de 8.280) (8.281)
+
+**Contexto:** seguimiento de la verificación pre-publicación (8.280), sin publicar ni cambiar código de la app. Una sola corrida aislada por test, sin repetir.
+
+**Hecho comprobado:**
+- `editor.spec` «tres páginas: enlaces públicos, selección por área, redimensión y copiar/pegar»: **passed** (18,0 s el test).
+- `panels.spec` «Se cierra con Esc, con la X y con Cancelar; avisa si hay cambios; el foco queda adentro»: **passed** (19,1 s el test).
+- Los dos fallos de la suite completa **no se reprodujeron aislados**: quedan clasificados como flakes de contexto/timing de la corrida serial completa (timeout de 30 s en el editor; URL que no volvía a `?tab=promos` en tiempo en panels), no como defectos determinísticos. Como ninguno volvió a fallar, no correspondió la comparación git pedida (era condicional a una nueva falla).
+- **Demo después de ambas corridas (antes → después, sin corregir nada):** habitaciones 7→7 (código QA 0→0) · bloqueos 0→0 (QA 0→0) · promos activas 0→0 (QA 0→0) · tarifas activas 4→4 (QA Auto 0→0; QA totales 0→0) · plantillas guardadas del sitio 0→0 (QA Propia 0→0). **Sin restos de prueba.**
+
+**Pendiente de decisión:** publicar M10+M11 (el Worker vigente `811c00ac…` todavía no los incluye; las migraciones 0139/0140 ya están aplicadas en remoto, 140/0). Los fallos conocidos `lodging`/`rooms-rate` (y el skip de `rates-occupancy`) por selección de habitación sin tarifa propia siguen igual, para tarea separada si se autoriza.
