@@ -6,7 +6,14 @@ import { redirect } from "next/navigation";
 import { requirePermission } from "@/lib/auth/session";
 import { findPossibleDuplicates } from "@/lib/guest-duplicate";
 import { parseAges } from "@/lib/occupancy";
+import {
+  isPaymentMode,
+  isValidPaymentAmountCents,
+  paymentTypeForMode,
+  pesosToCents,
+} from "@/lib/payment-registration";
 import { can } from "@/lib/permissions";
+import { registerPaymentForBooking } from "@/lib/register-payment";
 import { isValidStayRange, pickCheapestFreeRoom, unavailableRooms } from "@/lib/room-availability";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -26,6 +33,16 @@ function failList(hotelId: string, message: string): never {
 function ok(hotelId: string, message: string): never {
   revalidatePath(`/dashboard/${hotelId}/bookings`);
   redirect(`/dashboard/${hotelId}/bookings?ok=${encodeURIComponent(message)}`);
+}
+
+/** Reserva creada pero el pago no se pudo registrar: no se pierde la reserva. */
+function createdButPaymentFailed(hotelId: string, bookingId: string): never {
+  revalidatePath(`/dashboard/${hotelId}/bookings/cuenta/${bookingId}`);
+  redirect(
+    `/dashboard/${hotelId}/bookings/cuenta/${bookingId}?error=${encodeURIComponent(
+      "La reserva se creó, pero el pago no se registró; registralo desde la cuenta.",
+    )}`,
+  );
 }
 
 export async function createBooking(formData: FormData) {
@@ -152,6 +169,7 @@ export async function createBooking(formData: FormData) {
     });
 
   let autoRoomCode: string | null = null;
+  let bookingId: string | null = null;
   if (isAuto) {
     // La exclusión de la base corta la carrera (23P01/40P01): se reintenta con
     // la siguiente habitación libre más barata (la RPC es atómica por intento).
@@ -167,9 +185,10 @@ export async function createBooking(formData: FormData) {
       if (resolved.status === "error") {
         failNew(hotelId, resolved.message);
       }
-      const { error } = await attemptCreate([resolved.roomId]);
+      const { data: createdId, error } = await attemptCreate([resolved.roomId]);
       if (!error) {
         autoRoomCode = resolved.code;
+        bookingId = (createdId as string) ?? null;
         break;
       }
       if (error.code === "23P01" || error.code === "40P01") {
@@ -179,8 +198,9 @@ export async function createBooking(formData: FormData) {
       failNew(hotelId, error.message);
     }
   } else {
-    const { error } = await attemptCreate(roomIds);
+    const { data: createdId, error } = await attemptCreate(roomIds);
     if (error) failNew(hotelId, error.message);
+    bookingId = (createdId as string) ?? null;
   }
 
   // Huésped nuevo con documento cargado: completarlo en su ficha (la RPC no lo recibe).
@@ -191,6 +211,27 @@ export async function createBooking(formData: FormData) {
       .eq("hotel_id", hotelId)
       .eq("email", normalizedEmail)
       .is("document", null);
+  }
+
+  // Pago opcional al tomar la reserva (M12): ninguno (por defecto), seña o total.
+  const paymentMode = String(formData.get("paymentMode") ?? "none");
+  if (paymentMode !== "none" && isPaymentMode(paymentMode)) {
+    const amountCents = pesosToCents(String(formData.get("paymentAmountPesos") ?? "0"));
+    const type = paymentTypeForMode(paymentMode);
+    const method = String(formData.get("paymentMethod") ?? "cash");
+
+    if (!bookingId || !isValidPaymentAmountCents(amountCents)) {
+      createdButPaymentFailed(hotelId, bookingId ?? "");
+    } else {
+      const result = await registerPaymentForBooking({
+        hotelId,
+        bookingId,
+        amountCents,
+        method,
+        type,
+      });
+      if (!result.ok) createdButPaymentFailed(hotelId, bookingId);
+    }
   }
 
   ok(hotelId, autoRoomCode ? `Reserva creada · Habitación ${autoRoomCode} asignada automáticamente` : "Reserva creada");

@@ -7,11 +7,40 @@ import { requirePermission } from "@/lib/auth/session";
 import { noticeChargeToGuest } from "@/lib/charge-notice";
 import { formatMoney } from "@/lib/format";
 import { parseAges } from "@/lib/occupancy";
+import { isValidPaymentAmountCents, pesosToCents } from "@/lib/payment-registration";
+import { registerPaymentForBooking } from "@/lib/register-payment";
 import { createClient } from "@/lib/supabase/server";
 
 function back(hotelId: string, bookingId: string, key: "ok" | "error", message: string): never {
   revalidatePath(`/dashboard/${hotelId}/bookings/cuenta/${bookingId}`);
   redirect(`/dashboard/${hotelId}/bookings/cuenta/${bookingId}?${key}=${encodeURIComponent(message)}`);
+}
+
+/**
+ * Registra un pago desde la cuenta de la reserva (M12). El importe debe ser
+ * mayor a 0 y no mayor al saldo pendiente (lo valida la base); el tipo se
+ * infiere: cubre el saldo → `full`, si no → `partial`.
+ */
+export async function registerAccountPayment(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  const bookingId = String(formData.get("bookingId") ?? "");
+  const amountCents = pesosToCents(String(formData.get("amountPesos") ?? "0"));
+  const method = String(formData.get("method") ?? "cash");
+
+  if (!bookingId || !isValidPaymentAmountCents(amountCents)) {
+    back(hotelId, bookingId, "error", "Importe inválido.");
+  }
+
+  const result = await registerPaymentForBooking({
+    hotelId,
+    bookingId,
+    amountCents,
+    method,
+    type: null,
+  });
+  if (!result.ok) back(hotelId, bookingId, "error", result.message);
+
+  back(hotelId, bookingId, "ok", "Pago registrado.");
 }
 
 /** Cargo por daño descubierto después del check-out (D-190): encargado, motivo e incidencia. */

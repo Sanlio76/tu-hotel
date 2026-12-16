@@ -136,6 +136,12 @@ export function GuestsAndPrice({
 
   return (
     <div ref={rootRef} className="space-y-3">
+      {/* Total en centavos para el bloque «Registrar pago ahora» (M12). */}
+      <input
+        type="hidden"
+        name="newBookingTotalCents"
+        value={quoteOk ? quoteOk.totalCents : 0}
+      />
       <div className="grid grid-cols-2 gap-3">
         <label className="text-xs text-stone-600">
           Adultos

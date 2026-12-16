@@ -1,0 +1,108 @@
+-- 0141 — Registrar pagos al tomar la reserva y después (M12, E.202).
+--
+-- Problema: un pago solo se registraba en Recepción (check-in → seña;
+-- salida → parcial). No había forma de anotar la seña o el total al reservar
+-- por teléfono ni desde la cuenta de la reserva.
+--
+-- Solución: una sola RPC `register_booking_payment` que valida en la base
+-- (permiso, reserva del hotel, importe > 0 y no mayor al saldo pendiente,
+-- método y tipo válidos), inserta el pago con el actor y la fecha del
+-- momento, y audita el acto sin datos personales. NO cambia el estado de la
+-- reserva: registrar o no un pago no altera la confirmación (M12 punto 6).
+--
+-- Tipos (enum 0027): seña → `deposit`; total → `full`; importe parcial desde
+-- la cuenta → `partial` (se infiere si el importe cubre el saldo). No se
+-- agregan valores al enum.
+
+create or replace function public.register_booking_payment(
+  p_booking_id   uuid,
+  p_amount_cents integer,
+  p_method       text,
+  p_type         text default null
+)
+returns integer
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_hotel_id uuid;
+  v_code     text;
+  v_status   text;
+  v_balance  integer;
+  v_type     text;
+begin
+  select b.hotel_id, b.code, b.status
+    into v_hotel_id, v_code, v_status
+  from public.bookings b
+  where b.id = p_booking_id
+  for update;
+
+  if v_hotel_id is null then
+    raise exception 'Reserva no encontrada' using errcode = 'no_data_found';
+  end if;
+
+  if not (public.is_platform_admin() or public.has_permission(v_hotel_id, 'payments', 'create')) then
+    raise exception 'Permiso insuficiente para registrar pagos' using errcode = 'insufficient_privilege';
+  end if;
+
+  if p_amount_cents is null or p_amount_cents <= 0 then
+    raise exception 'El importe debe ser mayor a 0' using errcode = 'check_violation';
+  end if;
+
+  if p_method is null or p_method not in ('cash', 'debit', 'credit', 'transfer', 'qr', 'other') then
+    raise exception 'Método de pago inválido' using errcode = 'check_violation';
+  end if;
+
+  v_type := p_type;
+  if v_type is null then
+    v_type := case when p_amount_cents >= (
+      select b.total_cents
+        + coalesce((select sum(c.amount_cents) from public.booking_charges c
+                    where c.booking_id = b.id and c.voided_at is null), 0)
+        - coalesce((select sum(p.amount_cents) from public.payments p
+                    where p.booking_id = b.id), 0)
+      from public.bookings b where b.id = p_booking_id
+    ) then 'full' else 'partial' end;
+  end if;
+
+  if v_type not in ('deposit', 'partial', 'full') then
+    raise exception 'Tipo de pago inválido' using errcode = 'check_violation';
+  end if;
+
+  -- Saldo pendiente = alojamiento + consumos vigentes - pagos (0060).
+  select b.total_cents
+    + coalesce((select sum(c.amount_cents) from public.booking_charges c
+                where c.booking_id = b.id and c.voided_at is null), 0)
+    - coalesce((select sum(p.amount_cents) from public.payments p
+                where p.booking_id = b.id), 0)
+    into v_balance
+  from public.bookings b where b.id = p_booking_id;
+
+  if p_amount_cents > v_balance then
+    raise exception 'El importe supera el saldo pendiente de la reserva'
+      using errcode = 'check_violation';
+  end if;
+
+  insert into public.payments
+    (hotel_id, booking_id, amount_cents, method, type, created_by)
+  values
+    (v_hotel_id, p_booking_id, p_amount_cents, p_method, v_type, auth.uid());
+
+  perform public.log_audit(v_hotel_id, 'create', 'payment', p_booking_id::text,
+    jsonb_build_object(
+      'code', v_code,
+      'method', p_method,
+      'type', v_type,
+      'amount_cents', p_amount_cents
+    ));
+
+  return v_balance - p_amount_cents;
+end;
+$$;
+
+comment on function public.register_booking_payment(uuid, integer, text, text) is
+  'Registra un pago de una reserva validando permiso payments.create, importe mayor a 0 y no mayor al saldo pendiente. Audita sin datos personales y NO cambia el estado de la reserva.';
+
+revoke all on function public.register_booking_payment(uuid, integer, text, text) from public, anon;
+grant execute on function public.register_booking_payment(uuid, integer, text, text) to authenticated;

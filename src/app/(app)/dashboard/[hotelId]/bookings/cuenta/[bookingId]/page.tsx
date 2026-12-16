@@ -13,6 +13,7 @@ import { PrintButton } from "@/components/ui/print-button";
 import { CopyCheckinLink } from "../../../reception/copy-checkin-link";
 import { addPostCheckoutCharge, changeBookingGuests } from "./account-actions";
 import { emailPass, setPayAtHotel, whatsappPass } from "./pass-actions";
+import { RegisterPaymentForm } from "./register-payment-form";
 
 type PassStatus = {
   ready: boolean;
@@ -134,6 +135,7 @@ export default async function BookingAccountPage({
   const { data: passData } = await supabase.rpc("booking_pass_status", { p_booking_id: row.id });
   const pass = passData as PassStatus | null;
   const canAuthorize = can(hotel.permissions, "bookings", "authorize");
+  const canPay = can(hotel.permissions, "payments", "create");
   const open = ["pending", "confirmed", "checked_in"].includes(row.status);
   // Personas (Paquete 23): se cambian mientras la reserva no empezó.
   const canChangeGuests =
@@ -441,6 +443,38 @@ export default async function BookingAccountPage({
           )}
         </section>
       )}
+
+      <section
+        data-testid="payments-panel"
+        className="mx-auto max-w-2xl space-y-3 rounded-2xl border border-stone-200 bg-white p-5 print:hidden"
+      >
+        <h2 className="text-base font-semibold">Pagos y saldo</h2>
+        {row.payments.length === 0 ? (
+          <p className="text-sm text-stone-600">Todavía no hay pagos registrados.</p>
+        ) : (
+          <ul className="space-y-1.5 text-sm">
+            {row.payments.map((p, i) => (
+              <li key={i} className="flex justify-between gap-3">
+                <span>
+                  {formatDateEsAr(p.created_at.slice(0, 10))} · {METHOD_LABEL[p.method] ?? p.method}
+                </span>
+                <span>{pesos(p.amount_cents)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="flex justify-between border-t border-stone-200 pt-2 text-sm font-semibold">
+          <span>Saldo pendiente</span>
+          <span data-testid="pending-balance">{pesos(summary.balanceCents)}</span>
+        </p>
+        {canPay && summary.balanceCents > 0 && (
+          <RegisterPaymentForm
+            hotelId={hotelId}
+            bookingId={row.id}
+            balanceCents={summary.balanceCents}
+          />
+        )}
+      </section>
 
       <div className="mx-auto max-w-2xl rounded-2xl border border-stone-200 bg-white p-6 print:border-0 print:shadow-none">
         <h1 className="text-center text-lg font-semibold">

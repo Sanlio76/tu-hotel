@@ -12,6 +12,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { createBooking } from "../actions";
 import { GuestFields } from "./guest-fields";
 import { GuestsAndPrice } from "./guests-and-price";
+import { PaymentNowFields } from "./payment-now-fields";
 import { RoomCheckboxList } from "./room-list";
 
 
@@ -71,6 +72,7 @@ export default async function NewBookingPage({
 
   const { hotelId } = await params;
   const hotel = await requirePermission(hotelId, "bookings", "create");
+  const canPay = can(hotel.permissions, "payments", "create");
   const supabase = await createClient();
 
   const selectedRoomIds = Array.from(
@@ -265,6 +267,8 @@ export default async function NewBookingPage({
               className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
             />
           </label>
+
+          {canPay && <PaymentNowFields />}
         </section>
 
         <section className="space-y-3 rounded-xl border border-stone-200 bg-white p-5">
