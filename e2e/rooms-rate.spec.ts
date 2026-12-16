@@ -15,13 +15,16 @@ const admin = createClient(
 
 let roomId: string | null = null;
 let rateId: string | null = null;
+let createdRoom = false;
 
 test.afterEach(async () => {
   // Limpieza siempre: la habitación vuelve a la tarifa de su tipo y la tarifa de prueba se archiva.
-  if (roomId) await admin.from("rooms").update({ rate_id: null }).eq("id", roomId);
+  if (roomId && createdRoom) await admin.from("rooms").delete().eq("id", roomId);
+  else if (roomId) await admin.from("rooms").update({ rate_id: null }).eq("id", roomId);
   if (rateId) await admin.from("rates").update({ archived_at: new Date().toISOString() }).eq("id", rateId);
   roomId = null;
   rateId = null;
+  createdRoom = false;
 });
 
 test.describe("cuánto cobra una habitación, desde su panel (D-203, Paquete 20)", () => {
@@ -30,7 +33,7 @@ test.describe("cuánto cobra una habitación, desde su panel (D-203, Paquete 20)
     const { data: hotel } = await admin.from("hotels").select("id").eq("slug", "demo-giraldilla").single();
     const hotelId = hotel!.id as string;
 
-    const { data: room } = await admin
+    let { data: room } = await admin
       .from("rooms")
       .select("id, code")
       .eq("hotel_id", hotelId)
@@ -41,6 +44,27 @@ test.describe("cuánto cobra una habitación, desde su panel (D-203, Paquete 20)
       .order("sort_order", { ascending: false })
       .limit(1)
       .single();
+    if (!room) {
+      const { data: category } = await admin
+        .from("room_categories")
+        .select("id")
+        .eq("hotel_id", hotelId)
+        .eq("status", "active")
+        .order("sort_order")
+        .limit(1)
+        .single();
+      expect(category).toBeTruthy();
+      const code = `QA${String(Date.now()).slice(-6)}`;
+      const { data: created, error } = await admin
+        .from("rooms")
+        .insert({ hotel_id: hotelId, category_id: category!.id, code, sort_order: 999 })
+        .select("id, code")
+        .single();
+      expect(error).toBeNull();
+      expect(created).toBeTruthy();
+      room = created;
+      createdRoom = true;
+    }
     roomId = room!.id;
 
     // Tarifa ya creada (en la pestaña Tarifas), sin uso.

@@ -114,11 +114,14 @@ test.describe("Alojamiento y tarifas (Paquete 20)", () => {
 
   test.describe("caso del Paquete 20", () => {
     let restore: (() => Promise<void>) | null = null;
+    let createdSiblingId: string | null = null;
 
     test.afterEach(async () => {
       // Restaura siempre la tarifa del tipo, el tipo y la habitación 102 del hotel demo.
       if (restore) await restore();
       restore = null;
+      if (createdSiblingId) await admin.from("rooms").delete().eq("id", createdSiblingId);
+      createdSiblingId = null;
     });
 
     test("Doble $100.000 / $130.000 y la 102 con precio propio; las reservas hechas conservan su precio", async ({
@@ -143,7 +146,7 @@ test.describe("Alojamiento y tarifas (Paquete 20)", () => {
         .eq("hotel_id", hotelId)
         .eq("code", "102")
         .single();
-      const { data: sibling } = await admin
+      let { data: sibling } = await admin
         .from("rooms")
         .select("code")
         .eq("hotel_id", hotelId)
@@ -154,6 +157,18 @@ test.describe("Alojamiento y tarifas (Paquete 20)", () => {
         .neq("code", "102")
         .limit(1)
         .single();
+      if (!sibling) {
+        const code = `QA${String(Date.now()).slice(-6)}`;
+        const { data: created, error } = await admin
+          .from("rooms")
+          .insert({ hotel_id: hotelId, category_id: cat!.id, code, sort_order: 999 })
+          .select("id, code")
+          .single();
+        expect(error).toBeNull();
+        expect(created).toBeTruthy();
+        createdSiblingId = created!.id;
+        sibling = { code: created!.code };
+      }
       restore = async () => {
         await admin
           .from("rates")

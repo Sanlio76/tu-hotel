@@ -8823,3 +8823,24 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Pendientes antes de publicar:** respaldar `public` y `auth` con manifiestos verificados; después de integrar, actualizar `master` y correr la suite completa exactamente una vez. No se hizo merge ni deploy en esta entrada.
 - **Pendientes heredados de E.201:** revisar los fallos conocidos de `lodging`/`rooms-rate`, el caso omitido en `rates-occupancy` por habitación sin tarifa propia, y flakes de `calendar`/`team` anotados en 8.274.
 - **Decisiones y supuestos:** no se agregan decisiones de producto ni supuestos configurables nuevos.
+
+## 2026-12-16 — Integración de M12/M13 y suite completa (8.291)
+
+**Pedido del responsable:** preparar para publicación en el día; mergear #182 y después #183 si los E2E de pagos pasan. No publicar hasta tener el respaldo nuevo y la suite completa una vez sobre `master` actualizado.
+- **E2E de pagos antes del merge:** 3/3 pasaron en staging/demo (seña al crear, registro del saldo desde la cuenta, anulación con motivo en pantalla).
+- **Merges:** #182 mergeado en `master` (`e3676ad`). GitHub no reapuntó #183 automáticamente: a pedido del responsable se cambió base de `m12-registrar-pagos` a `master`; #183 mergeado (`f84a03f`). #183 incluyó commit `22e7ec5` con las correcciones E2E. Los PR quedaron integrados en el orden acordado.
+- **Respaldo nuevo de staging:** par creado el 16/12 en `D:\Respaldos\tuhotel`: `tuhotel-20261216-110902.dump` (SHA-256 `4dea4adda5f75bab6a096236a539c71012228c3f5373262219da44edee34d2f8`) y `tuhotel-auth-20261216-110902.dump` (SHA-256 `dfd972edbd28fd292e795713d9877d6a0e0f82a042239addf12ca697ee2c2299`); ambos hashes coinciden con sus manifiestos. Este respaldo aún no tiene una segunda copia fuera de esta PC.
+- **Suite completa, una sola corrida:** `npm run test:e2e` sobre `master` `f84a03f`, build y TypeScript OK; resultado **113 passed, 3 skipped, 3 failed**. Fallos: `calendar.spec.ts:178` no aparece «Nueva reserva» tras clic/arrastre; `lodging.spec.ts:124` no encuentra habitación hermana (null); `rooms-rate.spec.ts:28` no encuentra habitación activa (null). Los dos últimos confirman pendientes heredados de E.201; un caso de `rates-occupancy` quedó omitido. `team` pasó en esta corrida. No se repitió la suite ni los casos fallidos.
+- **Cierre seguro:** el `global-setup` confirmó cero residuos QA previos y restauró el contenido del sitio demo al final. No se reaplicaron las migraciones 0141/0142. No se hizo deploy ni se tocó el Worker.
+- **Estado:** #182/#183 ya están mergeados, pero **no publicar todavía**: la suite completa registró tres fallos; queda resolverlos o recibir decisión expresa sobre publicarlos con esta evidencia. Antes de una publicación posterior, preparar el checklist manual de pagos y confirmar la segunda copia del respaldo conforme a `docs/RESPALDOS.md`.
+- **Decisiones y supuestos:** sin decisiones de producto ni supuestos configurables nuevos.
+
+## 2026-12-16 — Corrección aislada de tres fallos E2E (8.292)
+
+**Pedido del responsable:** corregir los tres fallos de la corrida completa 8.291; volver a ejecutar solo los casos afectados.
+- **Calendario:** el test de arrastre atraviesa explícitamente las celdas intermedias para disparar `mouseenter` en celdas estrechas.
+- **Alojamiento:** cuando no existe una habitación hermana apropiada, la prueba crea una habitación QA temporal de la categoría y la borra en `afterEach`.
+- **Otra tarifa:** cuando no queda una habitación activa elegible, la prueba crea una habitación QA temporal en una categoría activa y la elimina al finalizar; los registros existentes conservan su configuración.
+- **Verificación:** `npx tsc --noEmit --incremental false` OK. Los tres casos dirigidos en staging/demo pasaron (3/3): arrastre de calendario, Paquete 20 de alojamiento y «Otra tarifa». El `global-setup` informó cero residuos QA previos y restauró el contenido del sitio demo.
+- **Alcance:** la suite completa no se repitió. Los cambios están locales y sin commit/push; no hubo deploy ni cambios en migraciones o base remota fuera de las operaciones QA de estos E2E.
+- **Pendiente para publicación:** suite completa aún reportada en 8.291 (113 passed, 3 skipped, 3 failed) y un caso de `rates-occupancy` omitido; verificar la segunda copia del respaldo y preparar el checklist manual de pagos antes de publicar.
