@@ -268,3 +268,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** derivar la referencia congela el precio del momento como equivalente en dólares al dólar entero más cercano usando la cotización vigente del hotel; a partir de ahí el aviso compara contra esa foto (si el hotel quiere otra referencia objetivo, la carga a mano como hasta hoy). La derivación nunca modifica el precio en pesos.
 - **Impacto si cambia:** si se quiere referencia viva (precio en US$ fijo y precio en pesos derivado), es otro modelo de precios (cotización automática de tarifas) y excede el aviso actual.
+
+## A-101 — Paquete 27 paso 1: conflicto por tarifa efectiva en habitaciones
+
+- **Supuesto:** «ya usa otra tarifa» en una habitación es su tarifa EFECTIVA (la propia o la heredada del tipo, vía `hotel_room_prices`): asignarle una tarifa propia distinta cambia lo que cobra esa habitación y por eso confirma, aunque su `rate_id` directo esté vacío. Las habitaciones con precio propio (`base_price_cents`) quedan fuera del conflicto (asignarles tarifa no cambia su precio). El aviso suave de nombre («semana»/«fin de») se muestra solo en el alta, no al editar.
+- **Impacto si cambia:** si se quiere conflicto solo cuando la habitación/tipo tiene tarifa DIRECTA cargada, basta pasar `rooms.rate_id` en vez de la efectiva en `rates-tab.tsx` (`roomItems`); el diálogo y las unitarias no cambian.
