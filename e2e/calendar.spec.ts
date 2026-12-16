@@ -262,9 +262,16 @@ test.describe("calendario", () => {
       expect(boxA && boxB).toBeTruthy();
       await page.mouse.move(boxA!.x + boxA!.width / 2, boxA!.y + boxA!.height / 2);
       await page.mouse.down();
-      await page.mouse.move(boxB!.x + boxB!.width / 2, boxB!.y + boxB!.height / 2, {
-        steps: 12,
-      });
+      // Cruza cada celda explícitamente: un salto largo puede pasar por encima
+      // de las celdas estrechas sin disparar mouseenter en Chromium.
+      for (const day of [plusDays(today, 93), dayB]) {
+        const cell = page.locator(
+          `a[href*="/bookings/new"][href*="roomId=${room!.id}"][href*="checkIn=${day}"]`,
+        ).first();
+        const box = await cell.boundingBox();
+        expect(box).toBeTruthy();
+        await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+      }
       await page.mouse.up();
       await expect(page.getByRole("heading", { name: "Nueva reserva" })).toBeVisible({
         timeout: 10_000,
