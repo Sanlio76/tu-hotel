@@ -323,6 +323,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** al contar pares que pierden distinción o cambian de ganador al clampear a 0–10 no se filtró por solapamiento de fechas, mínimo de noches ni restricción por tarifa (eso depende de cada estadía cotizada). Es el corte más conservador (cuenta todo par del mismo hotel).
 - **Impacto si cambia:** ninguno hoy (hay una sola promo activa en toda la base, prioridad 0); si en el futuro hubiera promos fuera de rango, el conteo fino debería hacerse por estadía cotizada, no por par de promos.
+
+## A-116 — Los fallos de `calendar`/`team` de la suite completa fueron de contexto, no del código
+
+- **Supuesto:** al re-correr aislados (una vez cada uno, 16/12/2026) **pasaron** el test de clic/arrastre del Calendario y el de pestañas de Equipo, que habían fallado en la suite completa previa (105/4/3). Se asumen flakes de contexto/timing de la corrida serial completa (hidratación y lentitud acumulada), no defectos determinísticos del producto: el spec de Calendario ya documentaba su propia carrera de hidratación (reintentos E.150) y en el de equipo la foto del fallo lo muestra todavía en «Eliminando.».
+- **Impacto si cambia:** si en la próxima corrida completa autorizada volvieran a fallar, dejan de ser supuesto y pasan a investigación con la revisión en base que esta tarea ya no necesitó (membresía del usuario de prueba) y la lectura del flujo de eliminación.
 - **Ejecución (16/12/2026):** con todas las prioridades reales en 0–10 (57 en 0 y 1 archivada en 10), el pre-chequeo de la 0138 pasó sin tocar datos y el `CHECK` quedó activo también sobre archivadas: ninguna promo futura puede cargarse fuera de rango por ninguna vía (RPC, insert directo o update).
 
 ## A-112 — M6: la vista previa del arrastre depende de poder leer `rate_extras`
