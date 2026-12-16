@@ -8703,3 +8703,15 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Demo después de la suite (antes → después, sin corregir nada):** habitaciones 7→7 (código QA 0→0) · bloqueos QA 0→0 (total 1→0: el único preexistente se limpió durante la corrida) · promos activas 0→0 · tarifas activas 4→4 y **QA Auto activas 0→0** (el arreglo de limpieza del test de M8 se mantiene) · reservas QA/MOV activas 104→104 y canceladas 60→61 (total 256→258) · huéspedes 252→254 (demo.local 82→83, incluye el usuario que el test de equipo crea y no siempre elimina) · plantillas guardadas del sitio 0→0.
 
 **Pendiente de decisión:** publicar M10+M11 (el Worker vigente `811c00ac…` todavía no los incluye; las migraciones 0139/0140 ya están aplicadas en remoto, 140/0). Si se quiere, en tareas separadas y con autorización: re-correr aislados `editor` (tres páginas) y `panels`, y corregir la selección de habitación sin tarifa propia en `lodging`/`rooms-rate`/`rates-occupancy`.
+
+## 2026-12-16 — Re-corridas aisladas de editor y panels (seguimiento de 8.280) (8.281)
+
+**Contexto:** seguimiento de la verificación pre-publicación (8.280), sin publicar ni cambiar código de la app. Una sola corrida aislada por test, sin repetir.
+
+**Hecho comprobado:**
+- `editor.spec` «tres páginas: enlaces públicos, selección por área, redimensión y copiar/pegar»: **passed** (18,0 s el test).
+- `panels.spec` «Se cierra con Esc, con la X y con Cancelar; avisa si hay cambios; el foco queda adentro»: **passed** (19,1 s el test).
+- Los dos fallos de la suite completa **no se reprodujeron aislados**: quedan clasificados como flakes de contexto/timing de la corrida serial completa (timeout de 30 s en el editor; URL que no volvía a `?tab=promos` en tiempo en panels), no como defectos determinísticos. Como ninguno volvió a fallar, no correspondió la comparación git pedida (era condicional a una nueva falla).
+- **Demo después de ambas corridas (antes → después, sin corregir nada):** habitaciones 7→7 (código QA 0→0) · bloqueos 0→0 (QA 0→0) · promos activas 0→0 (QA 0→0) · tarifas activas 4→4 (QA Auto 0→0; QA totales 0→0) · plantillas guardadas del sitio 0→0 (QA Propia 0→0). **Sin restos de prueba.**
+
+**Pendiente de decisión:** publicar M10+M11 (el Worker vigente `811c00ac…` todavía no los incluye; las migraciones 0139/0140 ya están aplicadas en remoto, 140/0). Los fallos conocidos `lodging`/`rooms-rate` (y el skip de `rates-occupancy`) por selección de habitación sin tarifa propia siguen igual, para tarea separada si se autoriza.
