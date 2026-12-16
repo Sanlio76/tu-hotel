@@ -517,7 +517,7 @@ export function BookingInteractionProvider({
             </dl>
 
             <div className="mt-5 flex flex-wrap gap-2">
-              <Button href={`/dashboard/${hotelId}/bookings#booking-${panelLine.code}`} size="sm">
+              <Button href={`/dashboard/${hotelId}/bookings/cuenta/${panelLine.bookingId}`} size="sm">
                 Abrir reserva
               </Button>
               {canOperate && panelLine.status === "confirmed" && (

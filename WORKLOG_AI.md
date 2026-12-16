@@ -8313,6 +8313,73 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente de decisión (sin cambios aplicados):** `MFA_ENFORCEMENT_ENABLED` en el Worker (H1); `APP_ENV` staging→production (J1); dependencias con `audit fix --force` (I4); commitear `docs/manuales/` (Q2b); Fase C exploratoria.
 
+## 2026-12-15 — Correcciones de accesibilidad (tanda 2, 8.253)
+
+**Contexto:** propuesta de la sección 22 del cuaderno de pruebas (`DATOS PARA CLAUD.txt` fuera del repo), aprobada por el responsable. Rama `correcciones-accesibilidad` desde `master`, **sin mergear ni publicar** hasta nuevo OK. Sin migración.
+
+**Cambios (solo markup/clases):**
+- Form rápido de reserva de la home (`site-block.tsx`): `aria-label` en nombre, email, categoría, ingreso y salida (claves `t.*` existentes ES/EN); texto de ayuda a `text-stone-600`.
+- Tarjetas de evento en Agenda (`agenda/page.tsx`, dos listados): `aria-label` con el título del evento en cada `<Link>`.
+- Contraste: pie de demostración del login y ES/EN inactivo del selector de idioma a `text-stone-600`.
+
+**Verificación:** typecheck/lint OK; build OK; E2E `public`, `raiz-login`, `guest-agenda`, `site-header` = **11 passed**; Lighthouse local sobre la build: `/login` A11y **100** (antes 96) y home del hotel demo **96** (antes 86; quedan solo contrastes propios del tema del sitio demo, a revisar aparte).
+
+**Pendiente de decisión:** mergear y desplegar esta rama; resto igual que en 8.252.
+
+## 2026-12-15 — Corrección: «Abrir reserva» del Calendario va a la ficha (8.254)
+
+**Contexto:** ítem 10 de la lista del responsable en la etapa de pruebas (cuaderno fuera del repo): al abrir una reserva en el Calendario no redirigía a esa reserva. Rama `correcciones-reserva-calendario` desde `master`, **sin mergear ni publicar** hasta nuevo OK. Sin migración. (El 8.253 de accesibilidad vive en su propia rama en espera.)
+
+**Hecho comprobado (causa raíz):** el clic abre el panel rápido (por diseño) y su botón «Abrir reserva» apuntaba a `/bookings#booking-{código}`; la lista muestra 25 por página en la pestaña «Todas», así que si la reserva no estaba en esa primera página el ancla no existía en el DOM y no había salto (verificado en vivo: elemento ausente, scroll 0).
+
+**Cambio (opción A elegida por el responsable):** los tres destinos «Abrir reserva» del Calendario van ahora directo a la ficha/cuenta (`/bookings/cuenta/{bookingId}`): el del panel rápido (`booking-drag.tsx`) y los dos de `calendar-view.tsx` (segmento sin línea y listado de la vista por habitación). El ancla de la lista sigue existiendo para quien llega desde ahí.
+
+**Verificación:** typecheck/lint/build OK; E2E `calendar` + `calendar-move` = **4 passed**, con aserción nueva en `calendar.spec.ts` (clic en la barra → panel «Abrir reserva» → URL de la cuenta de esa reserva y nombre visible).
+
+**Pendiente de decisión:** mergear y desplegar esta rama (puede ir junto con la tanda de accesibilidad en espera si se quiere un solo deploy); resto igual que en 8.252.
+
+## 2026-12-15 — Módulo propio del portal + edición visual y plantillas multipágina (8.255)
+
+**Contexto:** ítem 15 de la lista del responsable («todo junto»): el editor del portal estaba enterrado en Configuración → Check-in y portal, la multipágina no se encontraba, y las plantillas se veían iguales porque la vista previa solo mostraba la primera página. Rama `portal-modulo-visual` desde `master`, **sin mergear ni publicar** hasta nuevo OK. Sin migración. (Numeración continúa la de las ramas en espera 8.253/8.254.)
+
+**Cambios:**
+- **Módulo propio** «Portal del huésped» en el menú lateral del hotel (grupo Gestión, junto a Sitio web), ruta `/dashboard/{hotelId}/portal`. La página reutiliza el editor completo alimentado por `getGuestPortalEditorData` (nueva librería compartida con los datos que antes calculaba la página de Configuración). En Configuración queda una tarjeta-enlace («Abrir el editor del portal») en lugar del editor embebido.
+- **Guardado:** `saveGuestPortalLayout` ahora avisa y vuelve al módulo (`/portal?ok|error=…`, con revalidación de ambas rutas).
+- **Edición más visual (estilo sitio web):** la vista previa del teléfono es clicable —tocar un bloque lo selecciona (anillo), lo despliega en el panel de edición y se desplaza hasta él— y **arrastrable**: la manija de cada fila y cada bloque del teléfono aceptan drag & drop para reordenar (con indicador y atenuado del origen; los botones ↑/↓ siguen como alternativa con teclado). La vista previa dejó de ser `aria-hidden` (los bloques son botones con nombre accesible).
+- **Plantillas multipágina:** el selector muestra chips por página y la vista previa renderiza la página elegida (antes solo la primera), el texto introductorio dice «sus páginas»; apart y cabañas se distinguen ahora por sus páginas 2–3 sin aplicar.
+
+**Verificación:** typecheck/lint/build OK; E2E actualizadas a la nueva ruta —`guest-portal-editor`, `guest-portal-templates`, `guest-portal-pages` (3, con la aserción de URL al guardar ahora en `/portal`) y `guest-portal-media` + `settings` + `sidebar` en verde (total de la tanda: sin fallos).
+
+**Pendiente de decisión:** mergear y desplegar esta rama (puede ir junto con accesibilidad y calendario en un solo deploy); resto igual que en 8.252.
+
+## 2026-12-15 — Aviso por dólar: derivar la referencia desde el precio actual (8.256)
+
+**Contexto:** ítem 19 de la lista del responsable (etapa de pruebas): la referencia en dólares se cargaba a mano por tarifa y sin ella el aviso nunca dispara. El responsable eligió la opción A. Rama `usd-referencia-auto` desde `master`, **sin mergear ni publicar** hasta nuevo OK. Sin migración.
+
+**Cambios:**
+- `deriveReferenceUsdCents` en `lib/usd-alert.ts` (pura): convierte el precio actual con la cotización elegida y redondea al dólar entero más cercano (mínimo US$ 1); cambia la REFERENCIA, nunca el precio.
+- Acción `deriveRateReferenceUsd` (rates.edit): refresca cotizaciones si están viejas, elige la vigente con `pickQuote` (fuente vs manual, la más nueva), deriva, y guarda con la RPC existente `set_rate_reference_usd` (auditada). Sin cotización o sin precio, avisa y no toca nada.
+- UI: botón «Usar el precio actual como referencia» en el grupo «Aviso por dólar (opcional)» del panel de cada tarifa, junto al campo manual existente.
+
+**Verificación:** typecheck/lint/build OK (hubo que limpiar caché `.next` de otra rama para el build); unitarias nuevas de la derivación; E2E `usd-alert` = **2 passed** (la nueva: cotización manual $1000 → derivar → referencia guardada en DB igual al cálculo y precio intacto).
+
+**Pendiente de decisión:** mergear y desplegar esta rama (puede ir con accesibilidad/calendario/módulo portal en un solo deploy); opción B («Aplicar sugerido») no implementada, a definir si se quiere.
+
+## 2026-12-15 — Paquete 27, paso 1: confirmar antes de reemplazar la tarifa de una habitación o tipo (8.257)
+
+**Contexto:** pedido del responsable (audios del 15/12/2026) sobre Habitaciones → Tarifas. El responsable creó «Entre semana» y «Fin de semana» como dos tarifas y las aplicó a las mismas habitaciones: la segunda pisó a la primera en silencio, porque una habitación usa UNA tarifa (con precio de semana, de fin de semana y por cantidad de personas dentro de ella misma). Rama `tarifas-confirmar-asignacion` desde `master`, **sin mergear ni publicar, sin migración**. Numeración 8.257/D-253/A-101/E.181 suponiendo que los PR en espera (#156–#159: 8.253–8.256) se mergean primero.
+
+**Cambios:**
+- **Confirmación de reemplazo (paso 1):** nuevo `src/lib/rate-assignment.ts` (puro: `findRateConflicts` + `formatRateConflicts`, p. ej. «Las habitaciones 2, 6 y 7 ya usan “Entre semana”. Si seguís, pasan a usar “Fin de semana”.», agrupado por tarifa y por habitación/tipo) y nuevo `rooms/rate-assign-form.tsx`: si lo marcado ya usa OTRA tarifa, el botón pasa a `ConfirmSubmit` («Sí, aplicar igual») listando cuáles; sin conflicto aplica directo como antes. Cancelar no envía nada. La asignación sigue siendo la RPC auditada `assign_rate` (sin cambios); el dinero no se toca (solo cambia qué tarifa aplica; las reservas hechas conservan su precio).
+- **Detección:** tipos por su `rate_id` directo; habitaciones por la tarifa EFECTIVA (`hotel_room_prices`: propia o la de su tipo). Las habitaciones con precio propio (`base_price_cents`) no generan conflicto (una tarifa asignada no cambia su precio).
+- **Texto fijo (paso 2):** arriba de la lista, «Cada habitación usa una sola tarifa. Cargá el precio de entre semana y el de fin de semana en la misma tarifa (y por cantidad de personas, si corresponde)».
+- **Aviso suave al crear (paso 3):** nuevo `rooms/rate-name-input.tsx` en el alta: si el nombre contiene «semana» o «fin de» y ya existe otra tarifa parecida, sugiere completar el fin de semana en la existente. No bloquea. En edición no se muestra.
+- **Uso visible (paso 4):** la columna «Se aplica a» ahora lista también los códigos: «Tipo Doble · 2 habitaciones (2, 6)».
+
+**Verificación:** typecheck/lint/build OK. `npm test`: unitarias **482/482** (5 nuevas de `rate-assignment`); DB **377/378** con 1 flake ajeno (`guests_dedup`: esperaba 42501, recibió 23514; aislada pasa 6/6). E2E solo `e2e/rates.spec.ts`: la 1.ª corrida dio 2 fallas en la selección de habitación (el demo quedó con tarifa propia en las 7 habitaciones, sin ninguna «libre» como suponía el test preexistente); se hizo robusta (guarda tarifa/precio originales, limpia y restaura siempre en `afterEach`) y la 2.ª corrida: **3 passed** (crear/asignar, el nuevo de conflicto —cancelar no aplica y confirmar sí, con texto fijo y códigos en la lista— y fin de semana). Datos ficticios; sin secretos en el repo.
+
+**Pendiente de decisión:** mergear y publicar (junto con #156–#159 si se quiere un solo deploy); el aviso suave de nombre solo se probó en unitarias de conflictos (sin E2E propia, para no correr la suite dos veces).**
+
 ## 2026-12-15 — M1: respaldo manual de la base (`pg_dump` a carpeta fuera del repo) (8.258)
 
 **Contexto:** primer paso ejecutable del `PLAN_MUSE.md` tras M0 (informe solo lectura aprobado: no quedó trabajo de extras de Claude Code en ninguna carpeta). Hay una sola base (producción) y sin plan pago no hay respaldos automáticos. Rama `m1-respaldo-db` desde `master`, **sin mergear ni publicar, sin migración y sin E2E** (sin flujo de pantalla, D-223). Numeración 8.258/D-254/A-102/E.182 suponiendo que los PR en espera (#156–#160: 8.253–8.257) se mergean primero.

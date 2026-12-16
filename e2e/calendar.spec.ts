@@ -146,6 +146,19 @@ test.describe("calendario", () => {
       await expect(
         page.getByText(panelName).filter({ visible: true }).first(),
       ).toBeVisible();
+
+      // Clic en la barra: abre el panel rápido y «Abrir reserva» va directo a
+      // la ficha/cuenta de ESA reserva (no a la lista con ancla).
+      await page.getByText(panelName).filter({ visible: true }).first().click();
+      const dialog = page.locator('[role="dialog"]', { hasText: panelName });
+      await expect(dialog.getByRole("link", { name: "Abrir reserva" })).toBeVisible({
+        timeout: 20_000,
+      });
+      await dialog.getByRole("link", { name: "Abrir reserva" }).click();
+      await expect(page).toHaveURL(
+        new RegExp(`/bookings/cuenta/${panelBookingId}$`),
+      );
+      await expect(page.getByText(panelName).first()).toBeVisible();
     } finally {
       for (const id of [webBookingId, panelBookingId]) {
         if (!id) continue;
