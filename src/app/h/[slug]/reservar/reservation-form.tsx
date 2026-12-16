@@ -3,10 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 
 import { MAX_CHILD_AGE, maxTierGuests, tiersSummary, type OccupancyTier } from "@/lib/occupancy";
-import { stayPrice, withoutPromoCents, type WeekendConfig } from "@/lib/stay-price";
+import { promoSavingsCents, stayPrice, withoutPromoCents, type WeekendConfig } from "@/lib/stay-price";
 import type { StayQuote } from "@/lib/website";
 
 import { quoteWebStay, submitWebBooking, type WebStayQuote } from "../actions";
+
+function formatDay(iso: string): string {
+  const [y, m, d] = iso.split("-");
+  return `${d}/${m}/${y}`;
+}
 
 function formatPesos(cents: number): string {
   return (cents / 100).toLocaleString("es-AR", {
@@ -126,25 +131,49 @@ export function ReservationForm({
       : 0
     : (quote?.total_cents ?? local?.total ?? 0);
   // Precio sin promo para el tachado: lo nocturno normal + los extras (la promo no los descuenta).
-  const normal = withChildren
+  const rawNormal = withChildren
     ? childReady && childQuote.ok
-      ? withoutPromoCents({
-          totalCents: childQuote.totalCents,
-          normalCents: childQuote.normalCents,
-          extrasPerStayCents: childQuote.extrasPerStayCents,
-          extrasPerNightCents: childQuote.extrasPerNightCents,
-        })
+      ? childQuote.normalCents
       : null
-    : quote?.normal_cents != null
-      ? withoutPromoCents({
-          totalCents: quote.total_cents ?? 0,
-          normalCents: quote.normal_cents,
-          extrasPerStayCents: quote.extras_per_stay_cents,
-          extrasPerNightCents: quote.extras_per_night_cents,
-        })
-      : null;
+    : (quote?.normal_cents ?? null);
+  const normal =
+    rawNormal === null
+      ? null
+      : withoutPromoCents({
+          totalCents: total,
+          normalCents: rawNormal,
+          extrasPerStayCents: withChildren
+            ? childReady && childQuote.ok
+              ? childQuote.extrasPerStayCents
+              : 0
+            : (quote?.extras_per_stay_cents ?? 0),
+          extrasPerNightCents: withChildren
+            ? childReady && childQuote.ok
+              ? childQuote.extrasPerNightCents
+              : 0
+            : (quote?.extras_per_night_cents ?? 0),
+        });
   const promoName = withChildren ? (childReady && childQuote.ok ? childQuote.promoName : null) : (quote?.promo_name ?? null);
   const priceReady = !withChildren || (childReady && childQuote.ok);
+  // Detalle (M7): líneas nocturnas locales solo sin menores (con menores el
+  // cálculo fino por edad lo hace la base); extras y descuento salen de la cotización.
+  const detalleLines = !withChildren && local && !local.missingTier ? local.lines : null;
+  const extrasStayCents = withChildren
+    ? childReady && childQuote.ok
+      ? childQuote.extrasPerStayCents
+      : 0
+    : (quote?.extras_per_stay_cents ?? 0);
+  const extrasNightCents = withChildren
+    ? childReady && childQuote.ok
+      ? childQuote.extrasPerNightCents
+      : 0
+    : (quote?.extras_per_night_cents ?? 0);
+  const savingsCents = promoSavingsCents({
+    totalCents: total,
+    normalCents: rawNormal,
+    extrasPerStayCents: extrasStayCents,
+    extrasPerNightCents: extrasNightCents,
+  });
   const setChildren = (count: number) =>
     setAges((current) => Array.from({ length: Math.max(0, count) }, (_, i) => current[i] ?? ""));
   const depositDue =
@@ -256,6 +285,43 @@ export function ReservationForm({
           )}
         </span>
       </div>
+      {priceReady && !noPrice && ((detalleLines && detalleLines.length > 0) || extrasStayCents > 0 || extrasNightCents > 0 || savingsCents > 0) && (
+        <details className="text-sm text-stone-600">
+          <summary className="cursor-pointer font-medium text-stone-700">{t.detallePrecio}</summary>
+          <ul className="mt-2 space-y-1">
+            {(detalleLines ?? []).map((l) => (
+              <li key={l.date} className="flex items-center justify-between gap-2">
+                <span>
+                  {formatDay(l.date)} · {l.weekend ? t.finDeSemana : t.entreSemana}
+                  {l.guests !== null ? ` · ${l.guests}` : ""}
+                  {l.tierLabel ? ` · ${l.tierLabel}` : ""}
+                </span>
+                <span>{formatPesos(l.totalCents)}</span>
+              </li>
+            ))}
+          </ul>
+          {extrasStayCents > 0 && (
+            <p className="mt-1 flex items-center justify-between gap-2">
+              <span>{t.extrasPorEstadia}</span>
+              <span>{formatPesos(extrasStayCents)}</span>
+            </p>
+          )}
+          {extrasNightCents > 0 && nights > 0 && (
+            <p className="flex items-center justify-between gap-2">
+              <span>
+                {t.extrasPorNoche} · {formatPesos(Math.round(extrasNightCents / nights))} × {nights}
+              </span>
+              <span>{formatPesos(extrasNightCents)}</span>
+            </p>
+          )}
+          {savingsCents > 0 && (
+            <p className="flex items-center justify-between gap-2">
+              <span>{t.descuentoPromo}</span>
+              <span>−{formatPesos(savingsCents)}</span>
+            </p>
+          )}
+        </details>
+      )}
       {noPrice && (
         <p role="alert" className="text-sm text-red-700">
           {t.sinPrecioPersonas}

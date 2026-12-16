@@ -324,6 +324,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** la vista previa del Calendario suma los extras de la tarifa destino leyendo `rate_extras` con la sesión del usuario (RLS `rates.view`). Un rol sin `rates.view` (p. ej. recepción acotada) ve la vista previa sin extras, aunque el precio cobrado al confirmar —que calcula la base— sí los incluye. En la web, la lista usa la cotización singular por tipo (equivalente a la plural con adultos = 0/1 en la base) para tener los extras del renglón más barato.
 - **Impacto si cambia:** si se exige que la vista previa nunca difiera del cobro para ningún rol, hay que exponer los agregados por tarifa desde una función security definer con permiso de lectura (decisión de permisos nueva, fuera de este paso).
 
+## A-113 — M7: el detalle nocturno es el espejo TS; con menores manda la base sin líneas
+
+- **Supuesto:** las líneas por noche se calculan con `stayPrice` (mismo espejo que ya usaba la web y el arrastre) y el total mostrado sigue siendo el de la base; si ambas difirieran, manda la base. Con menores por edad cargados no se muestran las líneas locales (evitaría un detalle que no suma el total), pero sí los extras y el descuento de la cotización exacta.
+- **Impacto si cambia:** si se quiere el detalle también con menores, la base debería devolver las líneas por noche (función nueva o columnas en la cotización, con migración) en vez de recalcularlas en el cliente.
+
 ## A-111 — M5: extras planos por habitación, sin descuento de promos
 
 - **Supuesto:** los extras se cobran planos por habitación (la bandeja una vez por estadía, la limpieza por noche) sin importar personas, y las promos no los descuentan (el descuento/paquete aplica solo al precio nocturno, que sigue en `normal_cents`). La moneda es la de la tarifa al crear el extra (las tarifas no cambian de moneda después).

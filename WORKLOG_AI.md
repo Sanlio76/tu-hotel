@@ -8532,6 +8532,20 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente de decisión:** mergear este PR (con #170 antes, por la numeración); recién ahí sigue M7 (detalle del cálculo). La publicación sigue sin hacerse.
 
+## 2026-12-16 — M7: detalle del cálculo noche por noche en panel y web (8.270)
+
+**Contexto:** `PLAN_MUSE.md` paso M7, desde `master` con #171 mergeado. Rama `m7-detalle-calculo`, sin mergear ni publicar, **sin migración** (la cotización existente manda: el total ni el sin-promo cambian, solo se muestran desglosados).
+
+**Cambios:**
+- `stay-price.ts`: `stayPrice` devuelve además `lines` (fecha, semana/fin de semana, personas, tramo usado y precio de esa noche sin extras) y sigue aceptando los extras como renglón aparte en el total. Sin tramo: `missingTier` con `lines` vacío (la presentación muestra el mensaje claro existente, no un error genérico).
+- **Panel («Nueva reserva»):** `GuestsAndPrice` muestra «Detalle del precio» con una línea por noche (fecha dd/mm/aaaa, tipo de noche, personas y tramo cuando aplica), los extras por estadía/por noche ya multiplicados y el descuento de promo; la página pasa precios por habitación y la configuración de fin de semana. Con menores cargados se omiten solo las líneas nocturnas (el cálculo fino por edad es de la base; extras y descuento sí se muestran).
+- **Web (lista y formulario):** la lista usa las claves i18n nuevas (`detallePrecio`, `entreSemana`, `finDeSemana`, `extrasPorEstadia`, `extrasPorNoche`, `descuentoPromo` en ES/EN) en un `<details>` con las líneas locales, los extras de la cotización y el descuento; con menores se muestran extras/descuento sin las líneas locales.
+- El arrastre del Calendario no cambia de comportamiento (ya sumaba extras en la vista previa desde M6; las líneas nuevas no lo afectan).
+
+**Verificación:** typecheck/lint OK; `npm test` unitarias **501/501** (nuevas de `stay-price`: viernes→domingo con 2 personas = 2 noches de fin de semana con persona extra incluida, domingo→domingo suma noche por noche, extras fuera de las líneas pero dentro del total, tramo/falta de tramo, y el helper de presentación con/sin promo y con/sin extras) y DB **388/388**. E2E solo del panel de reservas (`rates-occupancy.spec.ts`): el test de extras de M6 extendido **passed** — detalle visible con el tramo «1-2 pers.», extras por estadía y por noche, mensaje claro «La tarifa no tiene precio para esa cantidad de personas.» al pedir 5 con tramos hasta 4, y lo mostrado = lo cobrado ($1.500)—; el test preexistente del archivo sigue *skipped* por su selección de habitación (ajeno a M7). La web no se corrió en E2E por instrucción del paso (solo panel); su cálculo comparte `stayPrice` y el helper con unitarias.
+
+**Pendiente de decisión:** mergear este PR; publicar cuando se pida. Sigue M8 en el orden del plan.
+
 ## 2026-12-16 — M5: extras de tarifa, parte 1 — tabla, RPCs y cotización (migración 0137, sin UI) (8.267)
 
 **Contexto:** `PLAN_MUSE.md` paso M5, desde cero según M0 (sin trabajo reutilizable de extras). Rama `m5-extras-db-calculo` desde `master` (`6ea8449`, con #166–#169 ya mergeados), sin mergear ni publicar. **La migración 0137 está probada solo en la base local embebida: NO se aplicó en la remota** y espera OK expreso para eso. Sin UI en este paso.

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { MAX_CHILD_AGE } from "@/lib/occupancy";
+import { stayPrice, type NightPrices, type WeekendConfig } from "@/lib/stay-price";
 
 import { quoteNewBooking, type NewBookingQuote } from "../actions";
 
@@ -11,6 +12,11 @@ const fieldClass =
 
 const pesos = (cents: number) =>
   (cents / 100).toLocaleString("es-AR", { style: "currency", currency: "ARS" });
+
+const formatDay = (iso: string) => {
+  const [y, m, d] = iso.split("-");
+  return `${d}/${m}/${y}`;
+};
 
 /**
  * Adultos, menores con su edad y precio en vivo de «Nueva reserva» (Paquete
@@ -22,12 +28,16 @@ export function GuestsAndPrice({
   initialAges,
   initialChildren,
   hasChildBands,
+  weekendConfig,
+  roomsPricing = [],
 }: {
   hotelId: string;
   initialAdults: number;
   initialAges: number[];
   initialChildren: number;
   hasChildBands: boolean;
+  weekendConfig?: WeekendConfig;
+  roomsPricing?: Array<{ roomId: string; prices: NightPrices }>;
 }) {
   const [adults, setAdults] = useState(initialAdults);
   const [ages, setAges] = useState<string[]>(() => {
@@ -35,6 +45,9 @@ export function GuestsAndPrice({
     return Array.from({ length: count }, (_, i) => (initialAges[i] !== undefined ? String(initialAges[i]) : ""));
   });
   const [quote, setQuote] = useState<NewBookingQuote | null>(null);
+  const [stayMeta, setStayMeta] = useState<{ checkIn: string; checkOut: string; roomIds: string[]; adults: number } | null>(
+    null,
+  );
   const [loading, setLoading] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const requestRef = useRef(0);
@@ -50,6 +63,12 @@ export function GuestsAndPrice({
       .map(Number);
     const id = ++requestRef.current;
     setLoading(true);
+    setStayMeta({
+      checkIn: String(data.get("checkIn") ?? ""),
+      checkOut: String(data.get("checkOut") ?? ""),
+      roomIds: data.getAll("roomId").map(String),
+      adults: Number(data.get("adults") ?? 1),
+    });
     const result = await quoteNewBooking({
       hotelId,
       checkIn: String(data.get("checkIn") ?? ""),
@@ -87,6 +106,31 @@ export function GuestsAndPrice({
       const n = Math.min(10, Math.max(0, count));
       return Array.from({ length: n }, (_, i) => current[i] ?? "");
     });
+
+  // Detalle (M7): líneas nocturnas solo con una habitación y sin menores
+  // (con menores el cálculo fino por edad lo hace la base y no se duplica acá).
+  const quoteOk = quote !== null && quote.ok ? quote : null;
+  const singlePricing =
+    quoteOk && stayMeta && stayMeta.roomIds.length === 1
+      ? roomsPricing.find((r) => r.roomId === stayMeta.roomIds[0])
+      : undefined;
+  const priced =
+    quoteOk && singlePricing && stayMeta && weekendConfig && ages.length === 0
+      ? stayPrice(
+          singlePricing.prices,
+          stayMeta.checkIn,
+          stayMeta.checkOut,
+          quoteOk.byGuests ? stayMeta.adults : null,
+          weekendConfig,
+        )
+      : null;
+  const nightLines = priced && !priced.missingTier ? priced.lines : null;
+  const extrasStayCents = quoteOk ? quoteOk.rooms.reduce((s, r) => s + r.extrasPerStayCents, 0) : 0;
+  const extrasNightCents = quoteOk ? quoteOk.rooms.reduce((s, r) => s + r.extrasPerNightCents, 0) : 0;
+  const promoSavings = quoteOk ? Math.max(0, quoteOk.withoutPromoCents - quoteOk.totalCents) : 0;
+  const hasDetalle =
+    quoteOk !== null &&
+    ((nightLines && nightLines.length > 0) || extrasStayCents > 0 || extrasNightCents > 0 || promoSavings > 0);
 
   return (
     <div ref={rootRef} className="space-y-3">
@@ -167,6 +211,43 @@ export function GuestsAndPrice({
               <p className="text-xs text-stone-500">
                 Con promo: {quote.rooms.filter((r) => r.promoName).map((r) => `${r.code} · ${r.promoName}`).join(", ")}
               </p>
+            )}
+            {hasDetalle && (
+              <div className="space-y-1 border-t border-stone-200 pt-2 text-xs text-stone-600">
+                <p className="font-medium text-stone-700">Detalle del precio</p>
+                {nightLines &&
+                  nightLines.map((l) => (
+                    <p key={l.date} className="flex items-center justify-between gap-2">
+                      <span>
+                        {formatDay(l.date)} · {l.weekend ? "Fin de semana" : "Entre semana"}
+                        {l.guests !== null ? ` · ${l.guests} ${l.guests === 1 ? "persona" : "personas"}` : ""}
+                        {l.tierLabel ? ` · ${l.tierLabel}` : ""}
+                      </span>
+                      <span>{pesos(l.totalCents)}</span>
+                    </p>
+                  ))}
+                {extrasStayCents > 0 && (
+                  <p className="flex items-center justify-between gap-2">
+                    <span>Extras por estadía</span>
+                    <span>{pesos(extrasStayCents)}</span>
+                  </p>
+                )}
+                {extrasNightCents > 0 && nightLines && nightLines.length > 0 && (
+                  <p className="flex items-center justify-between gap-2">
+                    <span>
+                      Extras por noche · {pesos(Math.round(extrasNightCents / nightLines.length))} ×{" "}
+                      {nightLines.length}
+                    </span>
+                    <span>{pesos(extrasNightCents)}</span>
+                  </p>
+                )}
+                {promoSavings > 0 && (
+                  <p className="flex items-center justify-between gap-2">
+                    <span>Descuento promo</span>
+                    <span>−{pesos(promoSavings)}</span>
+                  </p>
+                )}
+              </div>
             )}
             {!quote.byGuests && quote.rooms.length > 1 && (
               <p className="text-xs text-amber-700">

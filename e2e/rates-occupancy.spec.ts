@@ -187,6 +187,19 @@ test.describe("tarifas por cantidad de personas (Paquete 23)", () => {
       // 2 noches tramo 1-2 ($500/noche) + bandeja $100 una vez + limpieza $200 x2 = $1.500.
       if (exact) await expect(shown).toHaveText(money(150000), { timeout: 20_000 });
       const shownText = (await shown.innerText()).trim();
+      if (exact) {
+        // M7: detalle noche por noche + extras por modo, y mensaje claro sin tramo.
+        await expect(page.getByText("Detalle del precio")).toBeVisible();
+        await expect(page.getByText(/1-2 pers\./).first()).toBeVisible();
+        await expect(page.getByText(/Extras por estadía/)).toBeVisible();
+        await expect(page.getByText(/Extras por noche/)).toBeVisible();
+        await page.getByLabel("Adultos").fill("5");
+        await expect(
+          page.getByText("La tarifa no tiene precio para esa cantidad de personas."),
+        ).toBeVisible({ timeout: 20_000 });
+        await page.getByLabel("Adultos").fill("2");
+        await expect(shown).toHaveText(money(150000), { timeout: 20_000 });
+      }
       await page.getByRole("button", { name: "Crear reserva" }).click();
       await expect(page.getByText("Reserva creada")).toBeVisible({ timeout: 30_000 });
       const { data: booking } = await admin
