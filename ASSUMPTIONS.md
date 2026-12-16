@@ -283,3 +283,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** el botón del pie del `SidePanel` no puede usar `useFormStatus` porque vive fuera del `<form>` que envía (asociado por `form="…"`): el panel sigue el envío con `onSubmitCapture` y rehabilita el botón al cambiar la ruta o a los 15 s como red de seguridad si una acción volviera sin redirigir. En el traslado, el `SearchSelect` de destino no lleva `required` (un `required` sobre el input oculto bloquea la validación del navegador sin foco posible): si no se elige destino, el servidor ya respondía «Elegí la habitación destino.» y se conserva ese camino.
 - **Impacto si cambia:** si algún formulario del panel dejara de redirigir al terminar (ok/error por estado), el botón quedaría deshabilitado hasta el timeout de 15 s; y si se quiere validación en el cliente para el destino, hay que hacerla sobre el input visible del `SearchSelect`, no sobre el oculto.
+
+## A-104 — M3: «check-in» del huésped es la sección de `mi-estadia` (ruta `checkin`)
+
+- **Supuesto:** las páginas de huésped con encabezado reducido son los segmentos reales `mi-estadia` y `checkin` (esta última es la ruta vieja que redirige a `mi-estadia#checkin`); la lista histórica del gate decía «check-in», segmento que nunca existió como ruta, así que la página de redirección seguía la configuración del sitio en vez de forzarse. El pie del layout (nombre del hotel + línea legal/demostración) se conserva en todas las páginas: la duplicación señalada era solo entre encabezado y breadcrumb superior del portal.
+- **Impacto si cambia:** si algún día nace una ruta `/check-in/…` propia, hay que sumarla a `GUEST_SEGMENTS`; si el pie también debe reducirse en el portal, es otro cambio de layout fuera de este paso.

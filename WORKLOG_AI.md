@@ -8412,3 +8412,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck/lint OK. `npm test`: unitarias **491/491**; DB **377/378** con el flake conocido de `guests_dedup` (aislada 6/6). E2E del área tocada, una vez por spec: `rooms-create` **1 passed** (nuevo: botón deshabilitado con la action demorada a propósito, alta única en DB, segundo intento con el mismo código → aviso claro sin `23505`; más color de texto del buscador global y del `SearchSelect` y `colorScheme` claro —sus corridas previas destaparon que el `color-scheme` en `:root` no llegaba al CSS compilado y un localizador ambiguo del propio test, corregidos—), `transfer-in-house` **1 passed** (destino elegido buscando por tipo), `editor` (test nuevo acotado) **1 passed** («← Panel» mide 32 px con borde en escritorio, ≥44 px en teléfono y vuelve al panel).
 
 **Pendiente de decisión:** mergear este PR; publicar la tanda mergeada + M2 cuando el responsable lo pida (hoy `master` está mergeado pero el Worker publicado sigue siendo el anterior).
+
+## 2026-12-15 — M3: encabezado reducido en el portal del huésped (8.260)
+
+**Contexto:** `PLAN_MUSE.md` paso M3, tras mergear #162 por instrucción del responsable (`master` en `d50706a`, sin publicar). Rama `m3-encabezado-portal`, sin mergear ni publicar, sin migración.
+
+**Cambios:**
+- `layout.tsx` del sitio público arma además un encabezado reducido (mismo contenedor sticky: nombre del hotel como enlace al sitio + `LanguageSwitcher`, sin botón Reservar ni `SiteNav`) y lo pasa como `reducedHeader` al gate.
+- `site-header-gate.tsx`: segmentos de huésped (`mi-estadia` y `checkin` —la ruta vieja que redirige a `mi-estadia#checkin`; el histórico «check-in» de la lista nunca fue ruta—) muestran siempre el reducido, aunque el hotel apague el encabezado de su sitio. Las demás páginas del sistema (`reservar`, `agenda`, `privacidad`) conservan el encabezado completo siempre; las del hotel siguen según `siteHeaderEnabled`.
+- Portal `mi-estadia/[token]`: fuera el breadcrumb superior con el nombre del hotel (duplicaba la marca del encabezado, ahora reducido).
+
+**Verificación:** typecheck/lint/build OK; `npm test` unitarias **491/491** y DB **378/378**. E2E `guest-portal-pages` **2 passed**: en el portal se afirma el banner reducido (un solo enlace —el nombre del hotel—, botones ES/EN visibles, sin enlace repetido en `main`), y que `/reservar` conserva el botón Reservar (encabezado completo); el resto del spec (pestañas, ancla `#checkin`, acompañante, idiomas) sigue igual.
+
+**Pendiente de decisión:** mergear este PR; publicar `master` (hoy mergeado hasta M2, sin desplegar: el Worker vigente es el de la tanda 1) cuando se pida.
