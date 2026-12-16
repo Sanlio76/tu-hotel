@@ -248,3 +248,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** un hotel nunca queda sin Administrador del hotel activo por una baja/demote desde el panel (el admin global también está atado por la misma guarda en la base; su vía de recuperación es asignar otro admin antes o reactivar). Cambiar el rol primario por la vía de rol único (`hotel_set_staff_membership`) reemplaza las filas de `membership_roles` por el nuevo primario: esa vía equivale ahora a una asignación de un solo rol (para multi-rol está `set_membership_roles`).
 - **Impacto si cambia:** si algún día se permite explícitamente dejar un hotel sin admin del hotel (p. ej. traspaso total al admin global), hay que relajar la guarda de la 0136 en ambas RPC.
+
+## A-101 — Paquete 27 paso 1: conflicto por tarifa efectiva en habitaciones
+
+- **Supuesto:** «ya usa otra tarifa» en una habitación es su tarifa EFECTIVA (la propia o la heredada del tipo, vía `hotel_room_prices`): asignarle una tarifa propia distinta cambia lo que cobra esa habitación y por eso confirma, aunque su `rate_id` directo esté vacío. Las habitaciones con precio propio (`base_price_cents`) quedan fuera del conflicto (asignarles tarifa no cambia su precio). El aviso suave de nombre («semana»/«fin de») se muestra solo en el alta, no al editar.
+- **Impacto si cambia:** si se quiere conflicto solo cuando la habitación/tipo tiene tarifa DIRECTA cargada, basta pasar `rooms.rate_id` en vez de la efectiva en `rates-tab.tsx` (`roomItems`); el diálogo y las unitarias no cambian.

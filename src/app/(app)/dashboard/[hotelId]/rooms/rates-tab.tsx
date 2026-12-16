@@ -5,16 +5,16 @@ import { formatMoney } from "@/lib/format";
 import { childBandsSummary, tiersSummary } from "@/lib/occupancy";
 import { can } from "@/lib/permissions";
 import { MIXED_STAY_RULES, NIGHT_LABELS } from "@/lib/stay-price";
+import type { RateAssignmentItem } from "@/lib/rate-assignment";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Field, inputClass } from "@/components/ui/field";
+import { inputClass } from "@/components/ui/field";
 import { FilterTable } from "@/components/ui/filter-table";
 import { primaryActionClass } from "@/components/ui/page-template";
 import { PanelGroup, SidePanel } from "@/components/ui/side-panel";
 
 import {
   archiveRate,
-  assignRate,
   createRate,
   setChildAgeBands,
   setRateReferenceUsd,
@@ -24,6 +24,8 @@ import {
 import { ChildBandsFields } from "./child-bands-fields";
 import { loadLodgingBase, type RateRow } from "./lodging-data";
 import { lodgingHref, nightsText, type LodgingParams } from "./lodging-url";
+import { RateAssignForm } from "./rate-assign-form";
+import { RateNameInput } from "./rate-name-input";
 import { RatePricingFields } from "./rate-pricing-fields";
 import { UsdAlertSection } from "./usd-alert-section";
 
@@ -40,16 +42,17 @@ function RateFields({
   rate,
   weekendText,
   maxOccupancy,
+  existingNames = [],
 }: {
   rate?: RateRow;
   weekendText: string;
   maxOccupancy: number | null;
+  /** Solo en el alta: nombres para el aviso suave de tarifas «de semana» (paso 3). */
+  existingNames?: string[];
 }) {
   return (
     <>
-      <Field label="Nombre" required>
-        <input name="name" required minLength={2} maxLength={80} defaultValue={rate?.name} className={inputClass} />
-      </Field>
+      <RateNameInput defaultValue={rate?.name} existingNames={existingNames} />
       <RatePricingFields
         initialMode={rate?.pricing_mode}
         initialTiers={rate?.occupancy}
@@ -92,18 +95,49 @@ export async function RatesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
   );
   // Habitaciones que hoy cobran cada tarifa (la propia o la de su tipo; sin precio propio).
   const roomsByRate = new Map<string, number>();
+  const roomCodesByRate = new Map<string, string[]>();
+  const roomCodeById = new Map(rooms.map((r) => [r.id, r.code]));
+  const priceByRoom = new Map<string, RoomPrice>();
   for (const p of (priceRows ?? []) as RoomPrice[]) {
+    priceByRoom.set(p.room_id, p);
     if (p.rate_id && (p.source === "room_rate" || p.source === "category_rate")) {
       roomsByRate.set(p.rate_id, (roomsByRate.get(p.rate_id) ?? 0) + 1);
+      const code = roomCodeById.get(p.room_id);
+      if (code) roomCodesByRate.set(p.rate_id, [...(roomCodesByRate.get(p.rate_id) ?? []), code]);
     }
   }
+  // Ítems para «Aplicar esta tarifa a…» (paso 1): cada tipo con su tarifa
+  // directa y cada habitación con la tarifa EFECTIVA que usa hoy (la propia o
+  // la de su tipo), para detectar reemplazos. Las de precio propio no usan
+  // tarifa: figuran sin conflicto.
+  const rateNameById = new Map(rates.map((r) => [r.id, r.name]));
+  const categoryItems: RateAssignmentItem[] = categories.map((c) => ({
+    id: c.id,
+    label: c.name,
+    kind: "category",
+    currentRateId: c.rate_id,
+    currentRateName: c.rate_id ? (rateNameById.get(c.rate_id) ?? null) : null,
+  }));
+  const roomItems: RateAssignmentItem[] = rooms.map((r) => {
+    const p = r.base_price_cents === null ? priceByRoom.get(r.id) : undefined;
+    const effectiveId =
+      p && p.rate_id && (p.source === "room_rate" || p.source === "category_rate") ? p.rate_id : null;
+    return {
+      id: r.id,
+      label: r.code,
+      kind: "room" as const,
+      currentRateId: effectiveId,
+      currentRateName: effectiveId ? (rateNameById.get(effectiveId) ?? null) : null,
+    };
+  });
   const weekendText = nightsText(weekend.weekendNights);
   const weekdayText = nightsText([1, 2, 3, 4, 5, 6, 7].filter((n) => !weekend.weekendNights.includes(n)));
   const appliesTo = (rate: RateRow) => {
     const types = categories.filter((c) => c.rate_id === rate.id).map((c) => `Tipo ${c.name}`);
     const count = roomsByRate.get(rate.id) ?? 0;
-    const parts = [...types, `${count} ${count === 1 ? "habitación" : "habitaciones"}`];
-    return parts.join(" · ");
+    const codes = roomCodesByRate.get(rate.id) ?? [];
+    const roomPart = `${count} ${count === 1 ? "habitación" : "habitaciones"}${codes.length > 0 ? ` (${codes.join(", ")})` : ""}`;
+    return [...types, roomPart].join(" · ");
   };
   const inUse = (rate: RateRow) =>
     categories.some((c) => c.rate_id === rate.id) || (roomsByRate.get(rate.id) ?? 0) > 0;
@@ -122,6 +156,10 @@ export async function RatesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
 
   return (
     <>
+      <p className="text-sm text-stone-600">
+        Cada habitación usa una sola tarifa. Cargá el precio de entre semana y el de fin de semana en la misma
+        tarifa (y por cantidad de personas, si corresponde).
+      </p>
       <FilterTable
         rows={rates}
         rowKey={(rate) => rate.id}
@@ -301,7 +339,11 @@ export async function RatesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
           <form id="rate-new" action={createRate} className="space-y-6">
             <input type="hidden" name="hotelId" value={hotelId} />
             <PanelGroup title="Precios">
-              <RateFields weekendText={weekendText} maxOccupancy={null} />
+              <RateFields
+                weekendText={weekendText}
+                maxOccupancy={null}
+                existingNames={rates.map((r) => r.name)}
+              />
             </PanelGroup>
           </form>
         </SidePanel>
@@ -341,43 +383,13 @@ export async function RatesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
           </form>
 
           <PanelGroup title="Aplicar esta tarifa a…">
-            <form action={assignRate} className="space-y-3">
-              <input type="hidden" name="hotelId" value={hotelId} />
-              <input type="hidden" name="rateId" value={editing.id} />
-              {categories.length > 0 && (
-                <fieldset>
-                  <legend className="text-sm text-stone-700">Tipos de habitación</legend>
-                  <div className="mt-1 flex flex-wrap gap-x-4">
-                    {categories.map((c) => (
-                      <label key={c.id} className="inline-flex min-h-11 items-center gap-1.5 text-sm">
-                        <input type="checkbox" name="categoryIds" value={c.id} />
-                        {c.name}
-                        {c.rate_id === editing.id && <span className="text-xs text-stone-400">(ya la usa)</span>}
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-              )}
-              {rooms.length > 0 && (
-                <fieldset>
-                  <legend className="text-sm text-stone-700">Habitaciones (tarifa propia)</legend>
-                  <div className="mt-1 flex max-h-40 flex-wrap gap-x-4 overflow-y-auto">
-                    {rooms.map((r) => (
-                      <label key={r.id} className="inline-flex min-h-11 items-center gap-1.5 text-sm">
-                        <input type="checkbox" name="roomIds" value={r.id} aria-label={`Habitación ${r.code}`} />
-                        {r.code}
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-              )}
-              <button
-                type="submit"
-                className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 px-4 text-sm font-medium hover:bg-stone-100"
-              >
-                Aplicar a lo marcado
-              </button>
-            </form>
+            <RateAssignForm
+              hotelId={hotelId}
+              rateId={editing.id}
+              rateName={editing.name}
+              categories={categoryItems}
+              rooms={roomItems}
+            />
           </PanelGroup>
 
           <PanelGroup title="Aviso por dólar (opcional)">

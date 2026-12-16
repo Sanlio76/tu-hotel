@@ -8312,3 +8312,18 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Estado:** E.176 queda **publicada** con este Worker. Desde acá rige de nuevo el modo solo lectura de la etapa de pruebas: sin cambios de código hasta nueva confirmación (salvo este registro documental).
 
 **Pendiente de decisión (sin cambios aplicados):** `MFA_ENFORCEMENT_ENABLED` en el Worker (H1); `APP_ENV` staging→production (J1); dependencias con `audit fix --force` (I4); commitear `docs/manuales/` (Q2b); Fase C exploratoria.
+
+## 2026-12-15 — Paquete 27, paso 1: confirmar antes de reemplazar la tarifa de una habitación o tipo (8.257)
+
+**Contexto:** pedido del responsable (audios del 15/12/2026) sobre Habitaciones → Tarifas. El responsable creó «Entre semana» y «Fin de semana» como dos tarifas y las aplicó a las mismas habitaciones: la segunda pisó a la primera en silencio, porque una habitación usa UNA tarifa (con precio de semana, de fin de semana y por cantidad de personas dentro de ella misma). Rama `tarifas-confirmar-asignacion` desde `master`, **sin mergear ni publicar, sin migración**. Numeración 8.257/D-253/A-101/E.181 suponiendo que los PR en espera (#156–#159: 8.253–8.256) se mergean primero.
+
+**Cambios:**
+- **Confirmación de reemplazo (paso 1):** nuevo `src/lib/rate-assignment.ts` (puro: `findRateConflicts` + `formatRateConflicts`, p. ej. «Las habitaciones 2, 6 y 7 ya usan “Entre semana”. Si seguís, pasan a usar “Fin de semana”.», agrupado por tarifa y por habitación/tipo) y nuevo `rooms/rate-assign-form.tsx`: si lo marcado ya usa OTRA tarifa, el botón pasa a `ConfirmSubmit` («Sí, aplicar igual») listando cuáles; sin conflicto aplica directo como antes. Cancelar no envía nada. La asignación sigue siendo la RPC auditada `assign_rate` (sin cambios); el dinero no se toca (solo cambia qué tarifa aplica; las reservas hechas conservan su precio).
+- **Detección:** tipos por su `rate_id` directo; habitaciones por la tarifa EFECTIVA (`hotel_room_prices`: propia o la de su tipo). Las habitaciones con precio propio (`base_price_cents`) no generan conflicto (una tarifa asignada no cambia su precio).
+- **Texto fijo (paso 2):** arriba de la lista, «Cada habitación usa una sola tarifa. Cargá el precio de entre semana y el de fin de semana en la misma tarifa (y por cantidad de personas, si corresponde)».
+- **Aviso suave al crear (paso 3):** nuevo `rooms/rate-name-input.tsx` en el alta: si el nombre contiene «semana» o «fin de» y ya existe otra tarifa parecida, sugiere completar el fin de semana en la existente. No bloquea. En edición no se muestra.
+- **Uso visible (paso 4):** la columna «Se aplica a» ahora lista también los códigos: «Tipo Doble · 2 habitaciones (2, 6)».
+
+**Verificación:** typecheck/lint/build OK. `npm test`: unitarias **482/482** (5 nuevas de `rate-assignment`); DB **377/378** con 1 flake ajeno (`guests_dedup`: esperaba 42501, recibió 23514; aislada pasa 6/6). E2E solo `e2e/rates.spec.ts`: la 1.ª corrida dio 2 fallas en la selección de habitación (el demo quedó con tarifa propia en las 7 habitaciones, sin ninguna «libre» como suponía el test preexistente); se hizo robusta (guarda tarifa/precio originales, limpia y restaura siempre en `afterEach`) y la 2.ª corrida: **3 passed** (crear/asignar, el nuevo de conflicto —cancelar no aplica y confirmar sí, con texto fijo y códigos en la lista— y fin de semana). Datos ficticios; sin secretos en el repo.
+
+**Pendiente de decisión:** mergear y publicar (junto con #156–#159 si se quiere un solo deploy); el aviso suave de nombre solo se probó en unitarias de conflictos (sin E2E propia, para no correr la suite dos veces).**
