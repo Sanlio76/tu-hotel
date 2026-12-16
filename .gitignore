@@ -49,3 +49,8 @@ test-results/
 *.local
 tmp/
 temp/
+
+# Respaldos de base (nunca versionar: contienen los datos completos)
+backups/
+*.dump
+*.dump.json

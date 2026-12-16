@@ -273,3 +273,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** «ya usa otra tarifa» en una habitación es su tarifa EFECTIVA (la propia o la heredada del tipo, vía `hotel_room_prices`): asignarle una tarifa propia distinta cambia lo que cobra esa habitación y por eso confirma, aunque su `rate_id` directo esté vacío. Las habitaciones con precio propio (`base_price_cents`) quedan fuera del conflicto (asignarles tarifa no cambia su precio). El aviso suave de nombre («semana»/«fin de») se muestra solo en el alta, no al editar.
 - **Impacto si cambia:** si se quiere conflicto solo cuando la habitación/tipo tiene tarifa DIRECTA cargada, basta pasar `rooms.rate_id` en vez de la efectiva en `rates-tab.tsx` (`roomItems`); el diálogo y las unitarias no cambian.
+
+## A-102 — M1: el respaldo cubre `public`; `auth` y Storage van aparte
+
+- **Supuesto:** recuperar el sistema desde este volcado significa: proyecto/base destino con sus esquemas administrados por Supabase, usuarios de `auth` recreados con los mismos UUID (las FK de `public` los referencian), `pg_restore` del esquema `public`, y restauración separada de los archivos del Storage. El archivo `.dump` es confidencial (datos personales completos) aunque no incluye hashes de contraseñas.
+- **Impacto si cambia:** si se quiere un único artefacto de desastre total (incluidos usuarios `auth`), hay que sumar un volcado aparte del esquema `auth` con su procedimiento de restauración sobre el `auth` de Supabase destino (los roles y objetos son de Supabase: no restaura tal cual en un PostgreSQL pelado) y el respaldo de buckets.
