@@ -258,3 +258,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** desde el Calendario, «abrir una reserva» significa ir a su ficha/cuenta, no a buscarla en la lista paginada. El panel rápido al hacer clic en la barra se mantiene (resumen + acciones), y su botón decide el destino directo. El ancla `#booking-{código}` de la lista sigue existiendo para los enlaces que ya la usan por otros caminos.
 - **Impacto si cambia:** si se quiere volver a la lista como destino, hay que resolver antes la paginación (tab+page correctos) o el ancla seguirá fallando fuera de la primera página.
+
+## A-99 — Editor del portal: módulo propio, teléfono clicable y arrastre
+
+- **Supuesto:** la edición visual del portal es clic-en-el-teléfono para seleccionar + arrastre HTML5 para reordenar (lista y teléfono), manteniendo los botones ↑/↓ como vía con teclado; no se clonó el lienzo libre del editor de sitio web porque los bloques del portal son una pila vertical, no objetos sobre un canvas. La vista previa de plantillas muestra una página por vez (chips), no todas juntas.
+- **Impacto si cambia:** si se quiere edición sobre lienzo libre (posiciones, tamaños), eso es otro modelo de layout y excede el esquema de bloques actual.
