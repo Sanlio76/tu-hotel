@@ -82,6 +82,19 @@ export function stayNights(checkIn: string, checkOut: string): string[] {
 /** Extras de la tarifa (0137): por estadía una vez + por noche por cada noche. */
 export type StayExtras = { perStayCents?: number; perNightCents?: number };
 
+/** Una noche del detalle (M7): fecha, tipo de noche, personas/tramo usados y su importe. */
+export type StayNightLine = {
+  date: string;
+  weekend: boolean;
+  guests: number | null;
+  tierLabel: string | null;
+  /** Precio de la noche (o del tramo) de esa noche, sin personas extra ni menores fijos. */
+  nightCents: number;
+  /** Persona extra + menores de monto fijo de esa noche. */
+  peopleCents: number;
+  totalCents: number;
+};
+
 export function stayPrice(
   prices: NightPrices,
   checkIn: string,
@@ -90,7 +103,7 @@ export function stayPrice(
   config: WeekendConfig,
   children: ChildPricing = { asAdult: 0, fixedCents: 0 },
   extras: StayExtras = {},
-): { total: number; nights: number; weekendNights: number; missingTier: boolean } {
+): { total: number; nights: number; weekendNights: number; missingTier: boolean; lines: StayNightLine[] } {
   const nights = stayNights(checkIn, checkOut);
   const guests = adults === null ? null : adults + children.asAdult;
   const childFixed = adults === null ? 0 : children.fixedCents;
@@ -99,31 +112,51 @@ export function stayPrice(
     : null;
   const tier = tiers ? (guests === null ? tiers[0] : tierFor(tiers, guests)) : null;
   if (tiers && !tier) {
-    return { total: 0, nights: nights.length, weekendNights: 0, missingTier: true };
+    return { total: 0, nights: nights.length, weekendNights: 0, missingTier: true, lines: [] };
   }
+  const tierLabel = tier
+    ? tier.min_guests === tier.max_guests
+      ? `${tier.min_guests} pers.`
+      : `${tier.min_guests}-${tier.max_guests} pers.`
+    : null;
   const isWeekend = nights.map((d) => config.weekendNights.includes(isoWeekday(d)));
   const weekendCount = isWeekend.filter(Boolean).length;
   const mixed = weekendCount > 0 && weekendCount < nights.length;
 
   let total = 0;
-  nights.forEach((_, i) => {
+  const lines: StayNightLine[] = [];
+  nights.forEach((date, i) => {
     let weekend = isWeekend[i];
     if (mixed && config.rule === "all_weekday") weekend = false;
     if (mixed && config.rule === "all_weekend") weekend = true;
+    let nightCents: number;
+    let peopleCents: number;
     if (tier) {
-      total += (weekend ? (tier.weekend_night_cents ?? tier.night_cents) : tier.night_cents) + childFixed;
-      return;
+      nightCents = weekend ? (tier.weekend_night_cents ?? tier.night_cents) : tier.night_cents;
+      peopleCents = childFixed;
+    } else {
+      nightCents = weekend ? prices.weekendNight : prices.weekdayNight;
+      const extra = weekend ? prices.weekendExtra : prices.weekdayExtra;
+      peopleCents =
+        guests === null ? 0 : (extra > 0 ? extra : nightCents) * Math.max(0, guests - 1) + childFixed;
     }
-    const night = weekend ? prices.weekendNight : prices.weekdayNight;
-    const extra = weekend ? prices.weekendExtra : prices.weekdayExtra;
-    total += night;
-    if (guests !== null) total += (extra > 0 ? extra : night) * Math.max(0, guests - 1) + childFixed;
+    total += nightCents + peopleCents;
+    lines.push({
+      date,
+      weekend,
+      guests,
+      tierLabel,
+      nightCents,
+      peopleCents,
+      totalCents: nightCents + peopleCents,
+    });
   });
   // Extras como renglones aparte de la tarifa (0137): por estadía una vez y
   // por noche por cada noche, sin importar personas. Sin tramo no hay precio
-  // (el retorno anticipado de arriba ya cortó con total 0).
+  // (el retorno anticipado de arriba ya cortó con total 0). No van en las
+  // líneas nocturnas: se muestran como renglones propios (M7).
   total += (extras.perStayCents ?? 0) + (extras.perNightCents ?? 0) * nights.length;
-  return { total, nights: nights.length, weekendNights: weekendCount, missingTier: false };
+  return { total, nights: nights.length, weekendNights: weekendCount, missingTier: false, lines };
 }
 
 /**

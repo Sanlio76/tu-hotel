@@ -5,7 +5,7 @@ import { can } from "@/lib/permissions";
 import { findPossibleDuplicates } from "@/lib/guest-duplicate";
 import { parseAges, tiersSummary } from "@/lib/occupancy";
 import { createClient } from "@/lib/supabase/server";
-import { getRoomPrices } from "@/lib/room-prices";
+import { getRoomPrices, getWeekendConfig } from "@/lib/room-prices";
 import { DuplicateGuestDialog } from "@/components/duplicate-guest-dialog";
 import { PageHeader } from "@/components/ui/page-header";
 
@@ -131,6 +131,7 @@ export default async function NewBookingPage({
 
   const rooms = (roomsData ?? []) as unknown as RoomRow[];
   const prices = await getRoomPrices(supabase, hotelId);
+  const weekendConfig = await getWeekendConfig(supabase, hotelId);
   const { count: childBandCount } = await supabase
     .from("child_age_bands")
     .select("id", { count: "exact", head: true })
@@ -203,6 +204,20 @@ export default async function NewBookingPage({
             initialAges={initialAges}
             initialChildren={Math.max(0, Number(children ?? "0") || 0)}
             hasChildBands={(childBandCount ?? 0) > 0}
+            weekendConfig={weekendConfig}
+            roomsPricing={rooms.map((room) => {
+              const p = prices.get(room.id);
+              return {
+                roomId: room.id,
+                prices: {
+                  weekdayNight: p?.night_cents ?? 0,
+                  weekdayExtra: p?.extra_guest_cents ?? 0,
+                  weekendNight: p?.weekend_night_cents ?? p?.night_cents ?? 0,
+                  weekendExtra: p?.weekend_extra_cents ?? 0,
+                  occupancy: p?.occupancy ?? null,
+                },
+              };
+            })}
           />
           <div className="grid grid-cols-1 gap-3">
             <label className="text-xs text-stone-600">

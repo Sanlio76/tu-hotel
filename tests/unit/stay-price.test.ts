@@ -41,7 +41,49 @@ describe("stayPrice (D-199, E.130)", () => {
 
   it("cada noche con su precio: jueves a lunes = 2 de semana + 2 de fin de semana", () => {
     const r = stayPrice(PRICES, "2099-01-01", "2099-01-05", null, FRI_SAT);
-    expect(r).toEqual({ total: 10000 * 2 + 15000 * 2, nights: 4, weekendNights: 2, missingTier: false });
+    expect(r).toEqual({
+      total: 10000 * 2 + 15000 * 2,
+      nights: 4,
+      weekendNights: 2,
+      missingTier: false,
+      lines: [
+        { date: "2099-01-01", weekend: false, guests: null, tierLabel: null, nightCents: 10000, peopleCents: 0, totalCents: 10000 },
+        { date: "2099-01-02", weekend: true, guests: null, tierLabel: null, nightCents: 15000, peopleCents: 0, totalCents: 15000 },
+        { date: "2099-01-03", weekend: true, guests: null, tierLabel: null, nightCents: 15000, peopleCents: 0, totalCents: 15000 },
+        { date: "2099-01-04", weekend: false, guests: null, tierLabel: null, nightCents: 10000, peopleCents: 0, totalCents: 10000 },
+      ],
+    });
+  });
+
+  it("detalle M7: viernes a domingo con 2 personas = 2 noches de fin de semana, persona extra incluida", () => {
+    const r = stayPrice(PRICES, "2099-01-02", "2099-01-04", 2, FRI_SAT);
+    expect(r.nights).toBe(2);
+    expect(r.weekendNights).toBe(2);
+    expect(r.lines.map((l) => [l.date, l.weekend, l.guests, l.totalCents])).toEqual([
+      ["2099-01-02", true, 2, 30000],
+      ["2099-01-03", true, 2, 30000],
+    ]);
+    expect(r.total).toBe(60000);
+  });
+
+  it("detalle M7: domingo a domingo suma noche por noche (5 de semana + 2 de fin de semana)", () => {
+    const r = stayPrice(PRICES, "2099-01-04", "2099-01-11", null, FRI_SAT);
+    expect(r.lines).toHaveLength(7);
+    expect(r.lines.filter((l) => l.weekend).map((l) => l.date)).toEqual(["2099-01-09", "2099-01-10"]);
+    expect(r.lines.reduce((sum, l) => sum + l.totalCents, 0)).toBe(r.total);
+    expect(r.total).toBe(10000 * 5 + 15000 * 2);
+  });
+
+  it("detalle M7: el tramo usado y las personas quedan en cada línea; sin tramo no hay líneas", () => {
+    const tiers = [
+      { min_guests: 1, max_guests: 2, night_cents: 50000, weekend_night_cents: 60000 },
+      { min_guests: 3, max_guests: 4, night_cents: 75000, weekend_night_cents: null },
+    ];
+    const prices = { ...PRICES, occupancy: tiers };
+    const r = stayPrice(prices, "2099-01-05", "2099-01-07", 3, FRI_SAT);
+    expect(r.lines[0]).toMatchObject({ guests: 3, tierLabel: "3-4 pers.", nightCents: 75000, totalCents: 75000 });
+    const missing = stayPrice(prices, "2099-01-05", "2099-01-07", 5, FRI_SAT);
+    expect(missing).toMatchObject({ total: 0, missingTier: true, lines: [] });
   });
 
   it("persona extra 0 en fin de semana = igual a la noche de fin de semana", () => {
@@ -84,6 +126,10 @@ describe("stayPrice (D-199, E.130)", () => {
     expect(stayPrice(PRICES, "2099-01-05", "2099-01-06", 2, FRI_SAT, undefined, extras).total).toBe(763000);
     // Sin extras (default), igual que antes.
     expect(stayPrice(PRICES, "2099-01-05", "2099-01-06", 1, FRI_SAT).total).toBe(10000);
+    // Las líneas nocturnas no incluyen los extras (van como renglones aparte).
+    const withExtras = stayPrice(PRICES, "2099-01-05", "2099-01-08", 1, FRI_SAT, undefined, extras);
+    expect(withExtras.lines.reduce((sum, l) => sum + l.totalCents, 0)).toBe(30000);
+    expect(withExtras.total).toBe(1780000);
   });
 });
 
