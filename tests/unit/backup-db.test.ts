@@ -1,3 +1,5 @@
+import path from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import {
@@ -64,10 +66,11 @@ describe("backupFileName", () => {
 
 describe("isInsideDir", () => {
   it("detecta carpetas dentro, el mismo dir y hermanos con prefijo parecido", () => {
-    expect(isInsideDir("D:\\repo\\backups", "D:\\repo")).toBe(true);
-    expect(isInsideDir("D:\\repo", "D:\\repo")).toBe(true);
-    expect(isInsideDir("D:\\repo-backups", "D:\\repo")).toBe(false);
-    expect(isInsideDir("D:\\Respaldos\\tuhotel", "D:\\repo")).toBe(false);
+    // Rutas relativas con el separador del host: el mismo test corre en Windows y en el CI Linux.
+    expect(isInsideDir(path.join("repo", "backups"), "repo")).toBe(true);
+    expect(isInsideDir("repo", "repo")).toBe(true);
+    expect(isInsideDir("repo-backups", "repo")).toBe(false);
+    expect(isInsideDir(path.join("Respaldos", "tuhotel"), "repo")).toBe(false);
   });
 });
 
