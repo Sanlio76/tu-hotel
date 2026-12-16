@@ -248,3 +248,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** un hotel nunca queda sin Administrador del hotel activo por una baja/demote desde el panel (el admin global también está atado por la misma guarda en la base; su vía de recuperación es asignar otro admin antes o reactivar). Cambiar el rol primario por la vía de rol único (`hotel_set_staff_membership`) reemplaza las filas de `membership_roles` por el nuevo primario: esa vía equivale ahora a una asignación de un solo rol (para multi-rol está `set_membership_roles`).
 - **Impacto si cambia:** si algún día se permite explícitamente dejar un hotel sin admin del hotel (p. ej. traspaso total al admin global), hay que relajar la guarda de la 0136 en ambas RPC.
+
+## A-102 — M1: el respaldo cubre `public`; `auth` y Storage van aparte
+
+- **Supuesto:** recuperar el sistema desde este volcado significa: proyecto/base destino con sus esquemas administrados por Supabase, usuarios de `auth` recreados con los mismos UUID (las FK de `public` los referencian), `pg_restore` del esquema `public`, y restauración separada de los archivos del Storage. El archivo `.dump` es confidencial (datos personales completos) aunque no incluye hashes de contraseñas.
+- **Impacto si cambia:** si se quiere un único artefacto de desastre total (incluidos usuarios `auth`), hay que sumar un volcado aparte del esquema `auth` con su procedimiento de restauración sobre el `auth` de Supabase destino (los roles y objetos son de Supabase: no restaura tal cual en un PostgreSQL pelado) y el respaldo de buckets.

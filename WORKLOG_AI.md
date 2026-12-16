@@ -8312,3 +8312,22 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Estado:** E.176 queda **publicada** con este Worker. Desde acá rige de nuevo el modo solo lectura de la etapa de pruebas: sin cambios de código hasta nueva confirmación (salvo este registro documental).
 
 **Pendiente de decisión (sin cambios aplicados):** `MFA_ENFORCEMENT_ENABLED` en el Worker (H1); `APP_ENV` staging→production (J1); dependencias con `audit fix --force` (I4); commitear `docs/manuales/` (Q2b); Fase C exploratoria.
+
+## 2026-12-15 — M1: respaldo manual de la base (`pg_dump` a carpeta fuera del repo) (8.258)
+
+**Contexto:** primer paso ejecutable del `PLAN_MUSE.md` tras M0 (informe solo lectura aprobado: no quedó trabajo de extras de Claude Code en ninguna carpeta). Hay una sola base (producción) y sin plan pago no hay respaldos automáticos. Rama `m1-respaldo-db` desde `master`, **sin mergear ni publicar, sin migración y sin E2E** (sin flujo de pantalla, D-223). Numeración 8.258/D-254/A-102/E.182 suponiendo que los PR en espera (#156–#160: 8.253–8.257) se mergean primero.
+
+**Cambios:**
+- `scripts/backup-db.ts` (`npm run db:backup`): ejecuta `pg_dump` en formato custom (comprimido) del esquema `public` hacia `BACKUP_DIR` (obligatorio y **fuera del repositorio**: el script se niega a guardar adentro), con archivo `tuhotel-AAAAMMDD-HHMMSS.dump` + manifiesto `.json` (tamaño y SHA-256). La conexión sale de `BACKUP_DATABASE_URL` (`.env.local`, nunca versionada): la contraseña viaja por variables libpq (`PGPASSWORD`), nunca en argumentos ni en la salida, y todo mensaje se redacta. Falla claro (exit 1, sin conectar) si falta `BACKUP_DATABASE_URL`, si falta `BACKUP_DIR`, si `BACKUP_DIR` está dentro del repo o si `pg_dump` no existe (admite `PG_BIN_DIR`).
+- `.env.example`: variables `BACKUP_DATABASE_URL`/`BACKUP_DIR`/`PG_BIN_DIR` comentadas, sin valores.
+- `.gitignore`: `backups/`, `*.dump`, `*.dump.json` (los `.env*` ya estaban cubiertos).
+- `docs/RESPALDOS.md`: qué incluye (solo `public`) y qué no (`auth`/`storage`/`vault` y los archivos del Storage), instalación de herramientas, configuración, frecuencia (semanal y antes de cada migración), dónde guardar dos copias y cómo restaurar (incluida la secuencia verificada: recrear usuarios `auth` con los mismos ids **antes** de `pg_restore`, si no las FK a `auth.users` no se crean aunque los datos carguen).
+
+**Verificación (hecho comprobado):**
+- typecheck/lint OK; unitarias nuevas de los helpers puros (parseo de la cadena sin filtrar el valor, `PGPASSWORD` fuera de argv, nombre de archivo, guarda de carpeta fuera del repo, redacción): **8 passed**.
+- `npm test`: unitarias **485/485** y DB **378/378** (en un primer intento la unitaria `no-mojibake` dio timeout de 5 s bajo carga de la verificación en segundo plano; al rerun, verde).
+- Modos de falla probados: sin `BACKUP_DATABASE_URL`, sin `BACKUP_DIR` y con `BACKUP_DIR` dentro del repo → exit 1 con mensaje claro y sin conectar.
+- Herramientas: en esta PC no había `pg_dump` y el instalador winget falló sin administrador (código 1); con autorización del responsable se instalaron las herramientas oficiales de PostgreSQL en scope de usuario vía Scoop (quedan documentadas ambas vías).
+- **Respaldo y restauración reales:** se corrió el script contra la base vigente (inyectando `BACKUP_DATABASE_URL` desde `DATABASE_URL` sin imprimirla; un solo volcado): `tuhotel-20261215-230359.dump` (**1.317.603 bytes**, SHA-256 del manifiesto coincidente), conservado en `D:\Respaldos\tuhotel\` (fuera del repo). Restauración en un PostgreSQL local descartable (cluster temporal ya eliminado): los conteos de las **56 tablas de `public` coincidieron fila por fila** con el origen (hoteles 5, habitaciones 13, tarifas 97, reservas 268). `pg_restore` terminó con errores solo de creación de FK hacia `auth.users` (usuarios inexistentes en la base local vacía); con usuarios recreados antes, ese paso cierra (ver A-102).
+
+**Pendiente de decisión:** mergear/publicar con la tanda en espera; cargar en `.env.local` los valores reales de `BACKUP_DATABASE_URL`/`BACKUP_DIR` para la rutina (la prueba los inyectó por entorno, sin escribirlos); definir el respaldo aparte de los archivos del Storage (buckets), que este volcado no cubre.
