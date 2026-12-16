@@ -253,3 +253,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** los nombres accesibles se toman de las claves `t.*` ya traducidas ES/EN (sin strings nuevos); el pie del sitio público no se fuerza a un gris fijo porque hereda el tema de cada hotel (un tema oscuro lo rompería): ese contraste se revisa por tema cuando se tematicen los sitios demo/reales.
 - **Impacto si cambia:** si Lighthouse vuelve a marcar contraste en el pie con un tema concreto, la corrección es por tema (variable `--site-text` del hotel), no global.
+
+## A-98 — «Abrir reserva» desde el Calendario: ficha directa en vez de ancla en la lista
+
+- **Supuesto:** desde el Calendario, «abrir una reserva» significa ir a su ficha/cuenta, no a buscarla en la lista paginada. El panel rápido al hacer clic en la barra se mantiene (resumen + acciones), y su botón decide el destino directo. El ancla `#booking-{código}` de la lista sigue existiendo para los enlaces que ya la usan por otros caminos.
+- **Impacto si cambia:** si se quiere volver a la lista como destino, hay que resolver antes la paginación (tab+page correctos) o el ancla seguirá fallando fuera de la primera página.
