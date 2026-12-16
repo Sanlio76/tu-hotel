@@ -248,3 +248,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** un hotel nunca queda sin Administrador del hotel activo por una baja/demote desde el panel (el admin global también está atado por la misma guarda en la base; su vía de recuperación es asignar otro admin antes o reactivar). Cambiar el rol primario por la vía de rol único (`hotel_set_staff_membership`) reemplaza las filas de `membership_roles` por el nuevo primario: esa vía equivale ahora a una asignación de un solo rol (para multi-rol está `set_membership_roles`).
 - **Impacto si cambia:** si algún día se permite explícitamente dejar un hotel sin admin del hotel (p. ej. traspaso total al admin global), hay que relajar la guarda de la 0136 en ambas RPC.
+
+## A-100 — Aviso por dólar: referencia derivable desde el precio actual
+
+- **Supuesto:** derivar la referencia congela el precio del momento como equivalente en dólares al dólar entero más cercano usando la cotización vigente del hotel; a partir de ahí el aviso compara contra esa foto (si el hotel quiere otra referencia objetivo, la carga a mano como hasta hoy). La derivación nunca modifica el precio en pesos.
+- **Impacto si cambia:** si se quiere referencia viva (precio en US$ fijo y precio en pesos derivado), es otro modelo de precios (cotización automática de tarifas) y excede el aviso actual.

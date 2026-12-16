@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { asUsdKind, checkRate, parseDolarApi, pickQuote, type UsdQuote } from "@/lib/usd-alert";
+import {
+  asUsdKind,
+  checkRate,
+  deriveReferenceUsdCents,
+  parseDolarApi,
+  pickQuote,
+  type UsdQuote,
+} from "@/lib/usd-alert";
 
 const quote: UsdQuote = { sellCents: 165_500, source: "dolarapi", quotedAt: "2026-12-11T18:55:00.000Z" };
 
@@ -24,6 +31,20 @@ describe("parseDolarApi (E.132)", () => {
   it("tipo desconocido vuelve a oficial", () => {
     expect(asUsdKind("blue")).toBe("blue");
     expect(asUsdKind("x")).toBe("oficial");
+  });
+});
+
+describe("deriveReferenceUsdCents", () => {
+  it("convierte el precio actual al dólar entero más cercano (mínimo US$ 1)", () => {
+    // $165.500 por noche con dólar a $1.655 -> US$ 100 exactos.
+    expect(deriveReferenceUsdCents(16_550_000, 165_500)).toBe(10_000);
+    // $100.000 por noche con dólar a $1.000 -> US$ 100.
+    expect(deriveReferenceUsdCents(10_000_000, 100_000)).toBe(10_000);
+    // Redondeo al dólar más cercano y piso de US$ 1.
+    expect(deriveReferenceUsdCents(1_654_000, 1_655_00)).toBe(1_000);
+    expect(deriveReferenceUsdCents(50_000, 165_500)).toBe(100);
+    expect(deriveReferenceUsdCents(0, 165_500)).toBe(0);
+    expect(deriveReferenceUsdCents(10_000, 0)).toBe(0);
   });
 });
 

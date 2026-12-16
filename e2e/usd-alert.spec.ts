@@ -90,4 +90,66 @@ test.describe("aviso por dólar (D-199, E.132)", () => {
     const { data: after } = await admin.from("rates").select("night_cents").eq("id", rateId).single();
     expect(after!.night_cents).toBe(rate!.night_cents);
   });
+
+  test("derivar la referencia desde el precio actual: guarda el equivalente en dólares sin tocar el precio", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const { data: hotel } = await admin
+      .from("hotels")
+      .select("id, usd_rate_kind, usd_alert_margin_percent, usd_manual_cents, usd_manual_at")
+      .eq("slug", "demo-giraldilla")
+      .single();
+    hotelId = hotel!.id;
+    original = {
+      usd_rate_kind: hotel!.usd_rate_kind,
+      usd_alert_margin_percent: hotel!.usd_alert_margin_percent,
+      usd_manual_cents: hotel!.usd_manual_cents,
+      usd_manual_at: hotel!.usd_manual_at,
+    };
+    const { data: rate } = await admin
+      .from("rates")
+      .select("id, name, night_cents, reference_usd_cents")
+      .eq("hotel_id", hotelId)
+      .is("archived_at", null)
+      .order("name")
+      .limit(1)
+      .single();
+    rateId = rate!.id;
+    originalReference = rate!.reference_usd_cents;
+    // Sin referencia previa: el botón la deriva desde el precio actual.
+    await admin.from("rates").update({ reference_usd_cents: null }).eq("id", rateId);
+
+    await login(page, DEMO.owner.email, DEMO.owner.password);
+    await page.goto(`/dashboard/${hotelId}/rooms?tab=tarifas`);
+    const section = page.getByRole("group", { name: "Aviso por dólar" });
+    await expect(section).toBeVisible();
+    if (!(await section.evaluate((el) => (el as HTMLDetailsElement).open))) {
+      await section.getByText("Aviso por dólar", { exact: true }).click();
+    }
+    // Cotización a mano $1000 (más nueva que la de la fuente: manda esta).
+    await section.getByLabel(/Cotización a mano/).fill("1000");
+    await section.getByRole("button", { name: "Cargar cotización" }).click();
+    await expect(page.getByText("Cotización a mano guardada")).toBeVisible({
+      timeout: 30_000,
+    });
+
+    await page.getByRole("link", { name: rate!.name, exact: true }).click();
+    const panel = page.getByRole("dialog", { name: rate!.name });
+    await panel
+      .getByRole("button", { name: "Usar el precio actual como referencia" })
+      .click();
+    await expect(page.getByText(/Referencia derivada del precio actual/)).toBeVisible({
+      timeout: 30_000,
+    });
+
+    const expectedUsdCents = Math.max(100, Math.round(rate!.night_cents / 100_000) * 100);
+    const { data: after } = await admin
+      .from("rates")
+      .select("night_cents, reference_usd_cents")
+      .eq("id", rateId)
+      .single();
+    expect(after!.reference_usd_cents).toBe(expectedUsdCents);
+    expect(after!.night_cents).toBe(rate!.night_cents);
+  });
 });

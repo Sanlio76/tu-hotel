@@ -16,6 +16,7 @@ import {
   archiveRate,
   assignRate,
   createRate,
+  deriveRateReferenceUsd,
   setChildAgeBands,
   setRateReferenceUsd,
   setWeekendSettings,
@@ -402,6 +403,16 @@ export async function RatesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
                 className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 px-4 text-sm font-medium hover:bg-stone-100"
               >
                 Guardar referencia
+              </button>
+            </form>
+            <form action={deriveRateReferenceUsd} className="mt-2">
+              <input type="hidden" name="hotelId" value={hotelId} />
+              <input type="hidden" name="rateId" value={editing.id} />
+              <button
+                type="submit"
+                className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 px-4 text-sm font-medium hover:bg-stone-100"
+              >
+                Usar el precio actual como referencia
               </button>
             </form>
             <p className="text-xs text-stone-500">
