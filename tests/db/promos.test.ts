@@ -294,6 +294,35 @@ describe("promos y combos (0119)", () => {
     expect(audit.rows[0].n).toBeGreaterThanOrEqual(promoIds.length);
   });
 
+  it("prioridad 0–10 (0138): límites aceptados; 11 y -1 rechazados por la RPC y por el CHECK", async () => {
+    const lo = await savePromo(ADMIN, { name: "Prio cero", kind: "discount", percent: 10, priority: 0 });
+    const hi = await savePromo(ADMIN, { name: "Prio diez", kind: "discount", percent: 10, priority: 10 });
+    expect(lo).toBeTruthy();
+    expect(hi).toBeTruthy();
+
+    expect(
+      await expectSqlError(() => savePromo(ADMIN, { name: "Prio once", kind: "discount", percent: 10, priority: 11 })),
+    ).toBe("23514");
+    expect(
+      await expectSqlError(() => savePromo(ADMIN, { name: "Prio menos uno", kind: "discount", percent: 10, priority: -1 })),
+    ).toBe("23514");
+
+    // El CHECK también corta por fuera de la RPC (update e insert directo, también archivadas).
+    expect(
+      await expectSqlError(() => client.query("update public.promos set priority = 11 where id = $1", [lo])),
+    ).toBe("23514");
+    expect(
+      await expectSqlError(() =>
+        client.query(
+          `insert into public.promos (hotel_id, name, kind, discount_percent, priority, archived_at)
+           values ($1, 'Prio archivada mala', 'discount', 10, -1, now())`,
+          [hotelId],
+        ),
+      ),
+    ).toBe("23514");
+    await archiveAll();
+  });
+
   it("la web pública recibe la estimación con la promo", async () => {
     await savePromo(ADMIN, { name: "Web", kind: "discount", percent: 10 });
     const rows = await asAnon(async (c) =>

@@ -323,6 +323,7 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** al contar pares que pierden distinción o cambian de ganador al clampear a 0–10 no se filtró por solapamiento de fechas, mínimo de noches ni restricción por tarifa (eso depende de cada estadía cotizada). Es el corte más conservador (cuenta todo par del mismo hotel).
 - **Impacto si cambia:** ninguno hoy (hay una sola promo activa en toda la base, prioridad 0); si en el futuro hubiera promos fuera de rango, el conteo fino debería hacerse por estadía cotizada, no por par de promos.
+- **Ejecución (16/12/2026):** con todas las prioridades reales en 0–10 (57 en 0 y 1 archivada en 10), el pre-chequeo de la 0138 pasó sin tocar datos y el `CHECK` quedó activo también sobre archivadas: ninguna promo futura puede cargarse fuera de rango por ninguna vía (RPC, insert directo o update).
 
 ## A-112 — M6: la vista previa del arrastre depende de poder leer `rate_extras`
 

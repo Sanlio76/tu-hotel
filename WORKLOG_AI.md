@@ -8600,3 +8600,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Supuesto:** los «pares que hoy se distinguen solo por valores >10» se contaron a nivel par de promos del mismo hotel sin filtrar por solapamiento de fechas/tarifas (el solapamiento real depende de cada estadía); con una sola promo activa en toda la base el conteo es 0 bajo cualquier definición razonable.
 
 **Pendiente de decisión (paso 2, detenido):** con OK del responsable — migración que clampee prioridades fuera de 0–10 **fallando** (no recortando en silencio) si surgieran empates nuevos, `CHECK 0–10`, y UI con mínimo 0 / máximo 10 + ayudas. Aparte, la corrección de «Promo 2» en el demo queda para otra autorización (no se tocó nada). Verificación: typecheck/lint de la rama; el script corre en solo lectura (SELECT) contra la base configurada.
+
+## 2026-12-16 — M9 paso 2: migración 0138 aplicada en remoto (prioridad 0–10) + UI (8.273)
+
+**Contexto:** paso 2 autorizado por el responsable, sobre esta misma rama del PR #174 (sin mergear ni publicar). Secuencia de salvaguardas cumplida en orden: arreglo y verificación local → respaldo → conteo previo → aplicación → verificación posterior.
+
+**Cambios:**
+- **Migración `0138_promo_priority_range.sql`:** pre-chequeos que **fallan con mensaje claro sin tocar datos** si hubiera valores fuera de rango o pares de promos activas que empatarían al clampear; recién entonces `CHECK (priority between 0 and 10)` en `promos`. `save_promo` recreada idéntica a la 0119 más la validación de rango con el mensaje «La prioridad va de 0 a 10». Sin `UPDATE` de datos en la migración.
+- **UI (`promo-fields.tsx` + `rates/promos/actions.ts`):** input de prioridad `min=0 max=10`, ayuda «De 0 a 10. Si aplican dos promos, gana la de mayor prioridad» y validación en el servidor con el mismo mensaje exacto antes de la RPC.
+- **Tests:** DB en `promos.test.ts` (límites 0 y 10 aceptados; 11 y −1 rechazados por la RPC y por el `CHECK`, incluso en update e insert archivado) y E2E de la pantalla de promos (ayuda visible, 10 se guarda, 11 queda fuera de rango sin tocar la promo guardada; promos de prueba archivadas al terminar).
+
+**Evidencia:** typecheck/lint OK; `npm test` unitarias **504/504** y DB **392/392** (con la 0138 aplicada desde cero en la base local embebida); E2E `promos` **2 passed** contra el remoto todavía sin la migración (la validación de pantalla/servidor TS ya regía). **Respaldo previo:** par `tuhotel-20261216-044813` (`public` 1.337.397 bytes + `auth` 5.450 bytes, manifiestos verificados). **Conteo previo:** única pendiente la 0138; 58 promos en total (57 prioridad 0 —56 previas más la del E2E recién archivada— y 1 archivada en 10), 1 activa. **Aplicación:** `db:migrate` el **16/12/2026 04:50:07–04:50:11 (-03:00)**, 1 migración, exit 0. **Verificación posterior:** constraint `promos_priority_range` presente (`CHECK priority 0..10`); conteo y prioridades **idénticos** (58 total, suma 10, 1 activa; distribución 0×57 + 10×1) y auditoría repetida sin cambios.
+
+**Pendiente:** el OK para mergear el PR #170…(#174) y publicar cuando se pida; la corrección de «Promo 2» sigue sin aplicar (no era parte de esta autorización).

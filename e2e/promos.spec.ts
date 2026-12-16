@@ -109,4 +109,54 @@ test.describe("promos y estadía mínima (D-199, E.131)", () => {
       .is("archived_at", null);
     expect(count).toBe(0);
   });
+
+  test("M9: prioridad acotada a 0–10 (ayuda visible, 10 se guarda y 11 no pasa)", async ({ page }) => {
+    test.setTimeout(120_000);
+    const { data: hotel } = await admin.from("hotels").select("id").eq("slug", "demo-giraldilla").single();
+    hotelId = hotel!.id;
+    const name = `QA Prio ${Date.now()}`;
+    try {
+      await login(page, DEMO.owner.email, DEMO.owner.password);
+      await page.goto(`/dashboard/${hotelId}/rooms?tab=promos`);
+      await page.getByRole("link", { name: "+ Nueva promo" }).click();
+      const form = page.getByRole("dialog", { name: "Nueva promo" });
+      await form.getByLabel(/^Nombre/).fill(name);
+      await form.getByLabel("Tipo").selectOption("discount");
+      await form.getByRole("spinbutton", { name: "Descuento (%)" }).fill("10");
+      await expect(
+        form.getByText("De 0 a 10. Si aplican dos promos, gana la de mayor prioridad"),
+      ).toBeVisible();
+      const priority = form.getByLabel(/^Prioridad/);
+      await expect(priority).toHaveAttribute("min", "0");
+      await expect(priority).toHaveAttribute("max", "10");
+      await priority.fill("10");
+      await form.getByLabel(/^Desde/).fill(isoPlus(200));
+      await form.getByLabel(/^Hasta/).fill(isoPlus(203));
+      await form.getByRole("button", { name: "Crear promo" }).click();
+      await expect(page.getByText(`Promo «${name}» guardada`)).toBeVisible({ timeout: 20_000 });
+
+      // 11 no pasa: el campo queda fuera de rango y la promo sigue con prioridad 10.
+      await page.getByRole("link", { name: `Promo ${name}`, exact: true }).click();
+      const panel = page.getByRole("dialog", { name });
+      const editPriority = panel.getByLabel(/^Prioridad/);
+      await editPriority.fill("11");
+      const overflow = await editPriority.evaluate((el) => (el as HTMLInputElement).validity.rangeOverflow);
+      expect(overflow).toBe(true);
+      const { data: saved } = await admin
+        .from("promos")
+        .select("priority")
+        .eq("hotel_id", hotelId)
+        .eq("name", name)
+        .is("archived_at", null)
+        .single();
+      expect(saved!.priority).toBe(10);
+    } finally {
+      await admin
+        .from("promos")
+        .update({ archived_at: new Date().toISOString() })
+        .eq("hotel_id", hotelId)
+        .eq("name", name)
+        .is("archived_at", null);
+    }
+  });
 });

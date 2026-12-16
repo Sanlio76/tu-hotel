@@ -55,6 +55,9 @@ export async function savePromo(formData: FormData) {
   if ([nights, price, percent, priority, minNights].some((v) => v === undefined)) {
     fail(hotelId, "Revisá los números de la promo.");
   }
+  if (typeof priority === "number" && (priority < 0 || priority > 10)) {
+    fail(hotelId, "La prioridad va de 0 a 10");
+  }
   const name = text(formData, "name");
 
   const supabase = await createClient();
