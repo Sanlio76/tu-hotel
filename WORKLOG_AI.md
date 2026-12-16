@@ -8801,3 +8801,15 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Prueba de base:** tras anular, la base permite cobrar otra vez el total (saldo recalculado).
 - **Verificación:** `typecheck` y `lint` OK; `npm test` 513 unitarias y 411 de base.
 - **E2E:** no se corrió; las migraciones 0141 y 0142 no están aplicadas en remoto.
+
+## 2026-12-16 — 0141 y 0142 aplicadas en remoto; E2E de pagos (8.289)
+
+**Pedido del responsable:** autorizó aplicar 0141 y 0142 con el respaldo ya hecho, verificar y correr una vez los E2E puntuales. Sin publicar.
+- **Antes:** la base remota llegaba hasta la 0140 y en la rama solo faltaban 0141 y 0142. El respaldo no se pudo comprobar desde acá (`BACKUP_DIR` no está en `.env.local`); se tomó la confirmación del responsable.
+- **Aplicación:** `npm run db:migrate` aplicó las dos, sin errores (13:40 UTC).
+- **Verificación (solo lectura):** ambas en `schema_migrations`; existen `register_booking_payment(uuid, integer, text)` y `void_booking_payment(uuid, text)` (authenticated sí, anon no); los cuatro CHECK de `payments`, el índice único `payments_reversal_unique` y la policy de insert están como se esperaba. Producción responde.
+- **E2E (`booking-payments` y `void-payment`), una sola corrida: 3 de 3 fallaron, por las pruebas.**
+  - Saldo (2 casos): la prueba espera `$600` / `$2.500` sin espacio y la pantalla muestra `$ 600` / `$ 2.500`. Los pasos posteriores (registrar en la cuenta y anular) quedaron sin probar en pantalla.
+  - Nueva reserva con seña: `waitForURL(/\/bookings/)` ya coincide con `/bookings/new`, así que consulta antes de que la reserva exista. En la base la reserva se creó bien: confirmada, con una seña de 1000 centavos por transferencia.
+- **Limpieza:** la reserva QA que quedó confirmada en la demo se canceló a mano.
+- **Pendiente:** corregir las dos pruebas y repetirlas, con autorización.
