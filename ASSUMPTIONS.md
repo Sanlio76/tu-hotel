@@ -298,3 +298,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** para que `public` restaure con sus FK y las cuentas conserven sus ids alcanza con los datos de `auth.users` y `auth.identities`; sesiones/refresh tokens no viajan (todos vuelven a entrar) y los factores MFA quedan fuera a propósito (tras restaurar, quien usaba doble factor lo re-inscribe). Que las credenciales restauradas sirvan depende de que el destino corra la misma configuración de `auth` (GoTrue) que el origen; si no, habrá reseteo de claves.
 - **Impacto si cambia:** si en el futuro se quiere restaurar también el segundo factor sin re-inscripción, hay que sumar las tablas `auth.mfa_*` que correspondan al volcado y su orden de restauración (después de `auth.users`, antes de `public`).
+
+## A-109 — Correcciones de datos autorizadas: respaldo + ids exactos + transacción única verificada
+
+- **Supuesto:** una corrección de datos acotada (D-261) es segura si cumple la secuencia aplicada el 16/12/2026: respaldo completo previo con manifiestos, re-verificación de solo lectura fila por fila (estado, hotel, huérfana, dependientes en 0), borrado por ids exactos en una transacción con conteo de filas verificado antes del commit, y control posterior (huérfanas en 0, totales esperados). Ningún filtro amplio ni escritura fuera de ese alcance.
+- **Impacto si cambia:** si el volumen creciera (miles de filas), el mismo patrón sigue aplicando pero con ventana de mantenimiento y una corrida de prueba previa sobre el subconjunto; y cualquier duda en la verificación previa detiene la corrección (como se instruyó en esta tarea).

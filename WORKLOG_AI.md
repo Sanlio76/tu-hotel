@@ -8452,3 +8452,18 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Restauración completa en PostgreSQL local descartable** (cluster y volcados de prueba eliminados al terminar; el guión de prueba necesitó dos correcciones propias —log de `pg_ctl` compartido y crear el esquema `auth`— antes de la corrida limpia): respaldo real solo lectura (conteos origen: `auth.users` 14, `auth.identities` 14, hoteles 5, habitaciones 13, tarifas 105, reservas 268) con ambos manifiestos SHA-256 coincidentes (`public` 1.318.924 bytes; `auth` 5.460) y aviso sensible en pantalla. Restaurado **auth primero** (exit 0, conteos 14/14 idénticos) y **después `public`**: las **18 FK hacia `auth.users` se crearon** (cero errores de ese tipo; en M1 no se creaban) y las tablas clave de `public` coincidieron (5/13/105/268). El restore de `public` local solo reportó 2 errores ajenos a `auth` (el esquema `public` ya existía en la base recién creada, y 1 FK de `bookings` que ya fallaba igual en la prueba de M1).
 
 **Pendiente de decisión:** mergear este PR; cargar en `.env.local` los valores reales de `BACKUP_DATABASE_URL`/`BACKUP_DIR` para la rutina (la prueba los inyectó por entorno, sin escribirlos) y ejecutar la primera prueba de restauración mensual agendada en la doc; el respaldo de buckets del Storage sigue como procedimiento manual hasta que se pida el script. Después sigue M5.
+
+## 2026-12-16 — Corrección autorizada: borradas las 14 reservas huérfanas del demo (opción A de E.187) (8.265)
+
+**Contexto:** el responsable autorizó esta única corrección de datos en la base remota (sin publicar), limitada a las 14 canceladas huérfanas diagnosticadas en E.187/E.188 (códigos `MOV-DBG*`, sin líneas ni pagos). Rama `eliminar-huerfanas-bookings` desde `master`, sin mergear ni publicar. Numeración suponiendo que #166/#167 (8.263/8.264) se mergean primero. No se tocó código.
+
+**Hecho comprobado (en este orden):**
+1. **Respaldo previo completo:** `npm run db:backup` OK — `tuhotel-20261216-015509.dump` (**1.318.924 bytes**) y `tuhotel-auth-20261216-015509.dump` (**5.460 bytes**), ambos con manifiesto en `D:\Respaldos\tuhotel\` (solo nombres y tamaños verificados; sin contenido).
+2. **Re-verificación de solo lectura:** las 14 por id exacto seguían siendo todas `cancelled`, del hotel demo, con `guest_id` inexistente, y el conjunto huérfano actual era exactamente esas 14. Dependientes en **0** en las 8 tablas con FK hacia `bookings` (`booking_rooms`, `payments`, `booking_charges`, `booking_guests`, `pos_sales`, `shift_notes`, `guest_portal_companions`, `room_charge_one_time_codes`). Total de reservas antes: **268**.
+3. **Borrado en una sola transacción** por id exacto (filas bloqueadas `FOR UPDATE` durante el chequeo y el borrado): `rowCount = 14`, confirmado. Sin filtro amplio.
+4. **Control posterior:** total de reservas **254**, ids restantes **0**, huérfanas **0** en las 3 FK de `bookings` (`created_by`, `guest_id`, `hotel_id`).
+5. `docs/RESPALDOS.md`: la excepción de `bookings_guest_id_fkey` quedó marcada como resuelta (con la consulta de conteo de huérfanas para futuros restores).
+
+**Decisión registrada (D-261):** «Sin SQL de escritura ad-hoc sobre producción; todo cambio de datos va por tarea autorizada, con respaldo previo».
+
+**Pendiente:** mergear este PR de registros; la publicación sigue sin hacerse. Verificación de la rama: typecheck/lint y `npm test` en la corrida del PR (solo docs).
