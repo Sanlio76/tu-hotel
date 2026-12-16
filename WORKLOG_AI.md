@@ -8638,3 +8638,14 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Arreglo de la limpieza del test de M8 (`rates-occupancy.spec.ts`):** el `finally` borraba la tarifa de prueba **antes** de deslinkar la habitación, el borrado fallaba por FK y supabase-js lo perdía en silencio (así quedaron las 3 de arriba, una por corrida). Ahora deslinka/restaura las habitaciones primero, después borra la tarifa verificando `error` y `deleted.length === 1` (falla visible si no puede). Verificado corriendo el test de M8 una vez: **passed** y el conteo de tarifas QA Auto activas quedó en **0** (la creada en esa corrida fue borrada por el arreglo). typecheck/lint OK.
 
 **Pendiente de decisión:** mergear este PR (con #175 antes, por la numeración); la publicación sigue sin hacerse. Los flakes de suite completa de `calendar`/`team` quedan como conocidos a vigilar en la próxima corrida completa autorizada.
+
+## 2026-12-16 — Publicación desde `master` (Worker `811c00ac…`)
+
+**Contexto:** publicación autorizada por el responsable, y solo eso (sin cambios de código en este paso).
+
+**Hecho comprobado:**
+- **Previo:** `master` local actualizado con `origin/master` y limpio (commit `78f0ae1`); base remota con **138 migraciones aplicadas y 0 pendientes** (confirmado por catálogo antes de publicar). La versión vigente hasta este momento era la **`33fa5960-6335-43db-9ae4-7210e57bcb0e`** (100%, según `wrangler deployments list`): queda anotada como punto de vuelta por si hace falta revertir.
+- **Publicación:** `npm run deploy:cloudflare` desde `master` el **16/12/2026, 06:15:40–06:20:41 (-03:00)**, exit 0. **Nueva versión del Worker: `811c00ac-a451-4737-ae15-fff94e40dd7e`** (plataforma-tuhotel, dominios `tuhotel.app` y `*.tuhotel.app`, cron diario de MP).
+- **Smoke por HTTP (solo códigos):** `GET /login` → **200**; `GET /h/demo-giraldilla` → **200**; `GET /` → 307 a `/login` (esperado).
+
+**Pendiente:** nada de esta publicación; el registro va en rama de docs sin mergear hasta OK. La suite E2E completa previa (8.274) y los flakes/actions anotadas ahí siguen como estado conocido.
