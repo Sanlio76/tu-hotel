@@ -210,7 +210,12 @@ export async function createRoom(formData: FormData) {
     floor,
   });
 
-  if (error) fail(hotelId, error.message);
+  if (error) {
+    // Doble envío o código repetido: la unicidad (hotel_id, code) responde 23505.
+    // Nada de mostrar el error crudo de la base.
+    if (error.code === "23505") fail(hotelId, `La habitación ${code} ya estaba creada.`);
+    fail(hotelId, error.message);
+  }
   ok(hotelId, "Habitación creada");
 }
 
@@ -250,7 +255,11 @@ export async function createRoomRange(formData: FormData) {
   const { error } = await supabase
     .from("rooms")
     .insert(codes.map((code) => ({ hotel_id: hotelId, code, category_id: categoryId, floor })));
-  if (error) fail(hotelId, error.message);
+  if (error) {
+    // Carrera con el chequeo previo (o doble envío): mismo aviso claro, sin error crudo.
+    if (error.code === "23505") fail(hotelId, "Alguna habitación del rango ya estaba creada. No se creó ninguna.");
+    fail(hotelId, error.message);
+  }
   ok(hotelId, codes.length === 1 ? "Habitación creada" : `${codes.length} habitaciones creadas (${codes[0]} a ${codes[codes.length - 1]})`);
 }
 

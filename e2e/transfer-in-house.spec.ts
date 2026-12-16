@@ -29,8 +29,14 @@ test("traslado por tramos desde una incidencia en una habitación ocupada (D-188
   const to = addDays(today, 2);
 
   // Dos habitaciones libres de ayer a pasado mañana (sin reservas ni bloqueos).
-  const [{ data: rooms }, { data: busy }, { data: blocks }] = await Promise.all([
-    admin.from("rooms").select("id, code, clean_status").eq("hotel_id", hotelId).eq("status", "active").order("code"),
+  const [{ data: rooms }, { data: categories }, { data: busy }, { data: blocks }] = await Promise.all([
+    admin
+      .from("rooms")
+      .select("id, code, clean_status, category_id")
+      .eq("hotel_id", hotelId)
+      .eq("status", "active")
+      .order("code"),
+    admin.from("room_categories").select("id, name").eq("hotel_id", hotelId),
     admin
       .from("booking_rooms")
       .select("room_id")
@@ -88,7 +94,12 @@ test("traslado por tramos desde una incidencia en una habitación ocupada (D-188
 
     await expect(page.getByRole("heading", { name: "Trasladar huéspedes" })).toBeVisible({ timeout: 30_000 });
     await expect(page.locator('textarea[name="reason"]')).toHaveValue(`Mantenimiento: ${description}`);
-    await page.selectOption('select[name="newRoomId"]', target.id);
+    // M2: el destino se elige con el buscador (por tipo si la habitación tiene, si no por código).
+    const targetCategory = (categories ?? []).find((c) => c.id === target.category_id);
+    const picker = page.getByRole("combobox", { name: "Habitación destino" });
+    await picker.click();
+    await picker.fill(targetCategory?.name ?? target.code);
+    await page.getByRole("button", { name: new RegExp(`Habitación ${target.code}`) }).click();
     await page.getByRole("button", { name: "Trasladar", exact: true }).click();
 
     await expect(page.getByText(`trasladada de la ${origin.code} a la ${target.code}`)).toBeVisible({

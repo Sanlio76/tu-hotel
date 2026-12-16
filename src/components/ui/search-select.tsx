@@ -222,7 +222,7 @@ export function SearchSelect({
           onKeyDown={onInputKeyDown}
           className={
             inputClassName ??
-            "w-full rounded-lg border border-stone-300 bg-white px-3 py-2 pr-8 text-base outline-none focus:border-stone-900 disabled:bg-stone-100 sm:text-sm"
+            "w-full rounded-lg border border-stone-300 bg-white px-3 py-2 pr-8 text-base text-stone-900 outline-none focus:border-stone-900 disabled:bg-stone-100 sm:text-sm"
           }
         />
         {selectedValue && allowEmpty && !disabled && (

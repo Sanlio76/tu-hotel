@@ -1557,7 +1557,7 @@ export function WebsiteEditor({
             href="/dashboard"
             onClick={leaveToPanel}
             aria-label="Volver al panel"
-            className="rounded-lg px-2 py-1 text-sm text-stone-600 hover:bg-stone-100"
+            className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 bg-white px-2.5 text-sm font-medium text-stone-700 hover:bg-stone-100"
           >
             ←
           </Link>
@@ -2229,7 +2229,7 @@ export function WebsiteEditor({
         <Link
           href="/dashboard"
           onClick={leaveToPanel}
-          className="rounded-lg px-2 py-1 text-xs font-medium text-stone-600 hover:bg-stone-100"
+          className="inline-flex h-8 items-center rounded-lg border border-stone-300 bg-white px-2.5 text-xs font-medium text-stone-700 hover:bg-stone-100"
         >
           ← Panel
         </Link>

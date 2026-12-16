@@ -151,7 +151,7 @@ export function GlobalSearch({ hotelId }: { hotelId: string | null }) {
                 placeholder="Buscar código de reserva, huésped o habitación…"
                 aria-label="Buscar en el hotel"
                 autoComplete="off"
-                className="min-h-14 flex-1 text-base outline-none placeholder:text-stone-400"
+                className="min-h-14 flex-1 bg-white text-base text-stone-900 outline-none placeholder:text-stone-400"
               />
               <kbd className="hidden shrink-0 rounded border border-stone-300 px-1.5 py-0.5 text-[10px] font-medium text-stone-500 sm:block">
                 ESC

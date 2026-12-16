@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { Alert } from "@/components/ui/alert";
 import { PageHeader } from "@/components/ui/page-header";
+import { SearchSelect } from "@/components/ui/search-select";
 import { requirePermission } from "@/lib/auth/session";
 import { formatStayRange } from "@/lib/date-format";
 import { titleCaseName } from "@/lib/format";
@@ -66,8 +67,14 @@ export default async function TransferPage({
   }
 
   // Habitaciones libres desde hoy hasta la salida de este tramo.
-  const [{ data: rooms }, { data: busy }, { data: blocks }] = await Promise.all([
-    supabase.from("rooms").select("id, code").eq("hotel_id", hotelId).eq("status", "active").order("code"),
+  const [{ data: rooms }, { data: categories }, { data: busy }, { data: blocks }] = await Promise.all([
+    supabase
+      .from("rooms")
+      .select("id, code, category_id")
+      .eq("hotel_id", hotelId)
+      .eq("status", "active")
+      .order("code"),
+    supabase.from("room_categories").select("id, name").eq("hotel_id", hotelId).order("name"),
     supabase
       .from("booking_rooms")
       .select("room_id")
@@ -85,6 +92,7 @@ export default async function TransferPage({
   const hotelBlocked = (blocks ?? []).some((b) => b.room_id === null);
   const taken = new Set([...(busy ?? []).map((b) => b.room_id), ...(blocks ?? []).map((b) => b.room_id)]);
   const free = hotelBlocked ? [] : (rooms ?? []).filter((r) => r.id !== line.room_id && !taken.has(r.id));
+  const categoryNameById = new Map(((categories ?? []) as Array<{ id: string; name: string }>).map((c) => [c.id, c.name]));
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -121,16 +129,20 @@ export default async function TransferPage({
             {free.length === 0 ? (
               <span className="text-red-800">No hay habitaciones libres hasta la salida de este tramo.</span>
             ) : (
-              <select name="newRoomId" required className={fieldClass} defaultValue="">
-                <option value="" disabled>
-                  Elegí una habitación libre
-                </option>
-                {free.map((room) => (
-                  <option key={room.id} value={room.id}>
-                    Habitación {room.code}
-                  </option>
-                ))}
-              </select>
+              <SearchSelect
+                name="newRoomId"
+                placeholder="Elegí una habitación libre"
+                aria-label="Habitación destino"
+                options={free.map((room) => {
+                  const categoryName = room.category_id ? categoryNameById.get(room.category_id) : undefined;
+                  return {
+                    value: room.id,
+                    label: `Habitación ${room.code}`,
+                    description: categoryName,
+                    keywords: `${room.code} ${categoryName ?? ""}`,
+                  };
+                })}
+              />
             )}
           </label>
 

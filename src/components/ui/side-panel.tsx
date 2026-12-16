@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { buttonClass } from "@/components/ui/button";
@@ -44,9 +44,23 @@ export function SidePanel({
   footer?: ReactNode;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const dialogRef = useRef<HTMLElement>(null);
   const [dirty, setDirty] = useState(false);
   const [askClose, setAskClose] = useState(false);
+  // M2 (doble clic): el botón del pie va FUERA del <form> (asociado por `form=`),
+  // así que `useFormStatus` —que solo ve formularios ancestros— no lo deshabilita.
+  // El panel sigue el envío de cualquiera de sus formularios (onSubmitCapture) y
+  // deshabilita el botón principal mientras procesa; se rehabilita al cambiar la
+  // ruta (la acción redirige) o a los 15 s como red de seguridad.
+  const [submitting, setSubmitting] = useState(false);
+  const [submittedPath, setSubmittedPath] = useState<string | null>(null);
+  const isSubmitting = submitting && submittedPath === pathname;
+  useEffect(() => {
+    if (!submitting) return;
+    const timer = setTimeout(() => setSubmitting(false), 15_000);
+    return () => clearTimeout(timer);
+  }, [submitting]);
 
   const leave = useCallback(() => {
     router.push(closeHref, { scroll: false });
@@ -132,7 +146,11 @@ export function SidePanel({
         data-panel-size={size}
         onInput={() => setDirty(true)}
         onChange={() => setDirty(true)}
-        onSubmitCapture={() => setDirty(false)}
+        onSubmitCapture={() => {
+          setDirty(false);
+          setSubmittedPath(pathname);
+          setSubmitting(true);
+        }}
         className={`relative flex h-full w-full min-w-0 flex-col overflow-x-hidden bg-white shadow-xl outline-none ${
           wide ? "sm:h-auto sm:max-h-[90vh] sm:w-[min(760px,94vw)] sm:rounded-2xl" : "sm:w-[min(480px,100vw)]"
         }`}
@@ -171,7 +189,12 @@ export function SidePanel({
           ) : null}
           <div className="flex flex-wrap items-center gap-3">
             {submit ? (
-              <button type="submit" form={submit.form} className={`${buttonClass("primary", "lg")} flex-1`}>
+              <button
+                type="submit"
+                form={submit.form}
+                disabled={isSubmitting}
+                className={`${buttonClass("primary", "lg")} flex-1`}
+              >
                 {submit.label}
               </button>
             ) : null}
