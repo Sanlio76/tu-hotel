@@ -298,3 +298,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** para que `public` restaure con sus FK y las cuentas conserven sus ids alcanza con los datos de `auth.users` y `auth.identities`; sesiones/refresh tokens no viajan (todos vuelven a entrar) y los factores MFA quedan fuera a propósito (tras restaurar, quien usaba doble factor lo re-inscribe). Que las credenciales restauradas sirvan depende de que el destino corra la misma configuración de `auth` (GoTrue) que el origen; si no, habrá reseteo de claves.
 - **Impacto si cambia:** si en el futuro se quiere restaurar también el segundo factor sin re-inscripción, hay que sumar las tablas `auth.mfa_*` que correspondan al volcado y su orden de restauración (después de `auth.users`, antes de `public`).
+
+## A-110 — Tests DB: el perfil `is_platform_admin` es estado global entre archivos
+
+- **Supuesto:** en la suite DB (una sola base embebida por corrida), el `id` de usuario define también el perfil: si un archivo deja `is_platform_admin=true` y otro reutiliza el UUID con inserción `on conflict do nothing`, el segundo hereda el privilegio (flake de E.190). Los UUID compartidos que quedan son seguros solo porque sus plantillas hacen upsert del flag correcto en cada `beforeAll` o porque ningún archivo los pone `true`.
+- **Impacto si cambia:** al copiar una plantilla `createUser` a un archivo nuevo, hay que usar UUID propios (o el patrón con upsert del flag) y borrar en el `afterAll` todos los perfiles creados **dentro de los tests**, no solo los del `beforeAll` — el olvido de `PLATFORM2`/`ADMIN2` fue la causa raíz del flake.

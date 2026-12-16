@@ -17,7 +17,7 @@ let categoryRateId: string;
 let groupRateId: string;
 let roomId: string;
 
-const ROOMS_EDITOR = "c1111111-1111-4111-8111-111111111111"; // rooms.edit + rates.view
+const ROOMS_EDITOR = "70000004-0004-4700-8700-000000000004"; // rooms.edit + rates.view
 const ROOMS_ONLY = "c2222222-2222-4222-8222-222222222222"; // rooms.edit sin rates.view
 const VIEWER = "c3333333-3333-4333-8333-333333333333"; // rates.view sin rooms.edit
 

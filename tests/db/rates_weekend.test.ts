@@ -13,7 +13,7 @@ let rateId: string;
 let room: string;
 let roomOwn: string;
 
-const ADMIN = "e1111111-1111-4111-8111-111111111111";
+const ADMIN = "70000008-0008-4700-8700-000000000008";
 const RECEP = "e2222222-2222-4222-8222-222222222222";
 
 async function createUser(id: string, email: string) {

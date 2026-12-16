@@ -18,7 +18,7 @@ let room103: string;
 let primaryGuestId: string;
 
 const ADMIN = "76767676-7676-4767-8767-767676767676";
-const HOUSEKEEPING = "78787878-7878-4787-8787-787878787878";
+const HOUSEKEEPING = "70000001-0001-4700-8700-000000000001";
 const EMAIL = "principal@demo.local";
 
 async function createUser(id: string, email: string) {

@@ -23,7 +23,7 @@ let roomGroupA: string; // recibe una tarifa de grupo
 let roomGroupB: string; // tarifa de grupo + persona extra propia
 let otherRoom: string;
 
-const ADMIN = "d1111111-1111-4111-8111-111111111111";
+const ADMIN = "70000007-0007-4700-8700-000000000007";
 const RECEP = "d2222222-2222-4222-8222-222222222222";
 const OTHER = "d3333333-3333-4333-8333-333333333333";
 
