@@ -201,4 +201,39 @@ describe("void_booking_payment (0142)", () => {
     // Reserva distinta.
     expect(await expectSqlError(() => insertBad([hotelA, otherBooking, -4000, "ARS", "cash", paymentId]))).toBe("23514");
   });
+
+  it("CHECK de tabla: una reversal coherente se inserta; negativo suelto y reversal sin referencia fallan", async () => {
+    const bookingId = await makeBooking(hotelA, "QA-VOID-CHECK", 10000);
+    const paymentId = await makePayment(hotelA, bookingId, 4000);
+
+    // Reversal coherente directa (superuser, bypass RLS): se inserta bien.
+    const { rows: rev } = await client.query<{ id: string }>(
+      `insert into public.payments (hotel_id, booking_id, amount_cents, currency, method, type, note, reverses_payment_id)
+       values ($1, $2, -4000, 'ARS', 'cash', 'reversal', 'm', $3) returning id`,
+      [hotelA, bookingId, paymentId],
+    );
+    expect(rev).toHaveLength(1);
+
+    // Negativo sin referencia: viola el CHECK de amount_cents.
+    expect(
+      await expectSqlError(() =>
+        client.query(
+          `insert into public.payments (hotel_id, booking_id, amount_cents, currency, method, type)
+           values ($1, $2, -1000, 'ARS', 'cash', 'deposit')`,
+          [hotelA, bookingId],
+        ),
+      ),
+    ).toBe("23514");
+
+    // Tipo reversal sin referencia: viola el CHECK de equivalencia.
+    expect(
+      await expectSqlError(() =>
+        client.query(
+          `insert into public.payments (hotel_id, booking_id, amount_cents, currency, method, type)
+           values ($1, $2, 1000, 'ARS', 'cash', 'reversal')`,
+          [hotelA, bookingId],
+        ),
+      ),
+    ).toBe("23514");
+  });
 });

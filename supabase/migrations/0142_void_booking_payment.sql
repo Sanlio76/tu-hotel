@@ -44,6 +44,11 @@ alter table public.payments drop constraint if exists payments_amount_cents_chec
 alter table public.payments add constraint payments_amount_cents_check
   check (amount_cents > 0 or (amount_cents < 0 and reverses_payment_id is not null));
 
+-- Coherencia tipo ↔ referencia: `reversal` si y solo si hay reverses_payment_id.
+alter table public.payments drop constraint if exists payments_reversal_type_check;
+alter table public.payments add constraint payments_reversal_type_check
+  check ((type = 'reversal') = (reverses_payment_id is not null));
+
 -- Un pago se anula una sola vez.
 create unique index payments_reversal_unique on public.payments (reverses_payment_id)
   where reverses_payment_id is not null;
@@ -126,10 +131,10 @@ declare
   v_payment public.payments;
   v_reason  text := nullif(btrim(coalesce(p_reason, '')), '');
 begin
+  -- Localizar el pago (sin lock) para conocer la reserva y el hotel.
   select * into v_payment
   from public.payments
-  where id = p_payment_id
-  for update;
+  where id = p_payment_id;
 
   if v_payment.id is null then
     raise exception 'Pago no encontrado' using errcode = 'no_data_found';
@@ -151,9 +156,15 @@ begin
     raise exception 'Este pago ya fue anulado' using errcode = 'check_violation';
   end if;
 
-  -- Bloqueo de la reserva, igual que en register_booking_payment (0141), para
-  -- serializar el saldo con altas simultáneas.
+  -- Bloquear PRIMERO la reserva y DESPUÉS el pago, en el mismo orden que
+  -- register_booking_payment (0141), para evitar deadlocks con altas
+  -- simultáneas.
   perform 1 from public.bookings where id = v_payment.booking_id for update;
+
+  select * into v_payment
+  from public.payments
+  where id = p_payment_id
+  for update;
 
   insert into public.payments
     (hotel_id, booking_id, amount_cents, currency, method, type, note, reverses_payment_id, created_by)

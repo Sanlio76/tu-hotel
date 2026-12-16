@@ -66,6 +66,7 @@ export function VoidPaymentControl({
         maxLength={200}
         className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-red-700"
       />
+      <p className="text-xs text-stone-500">No incluyas datos personales del huésped.</p>
       <div className="flex flex-wrap items-center gap-2">
         <ConfirmSubmit
           label="Anular pago"

@@ -8777,3 +8777,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Pruebas (local):** unitarias `payment-types` 2 passed; DB `void_booking_payment` 4 passed (insert directo de anulación prohibido por RLS; anulación ok con reversal/auditoría/saldo neto; permiso/motivo/doble/anulación-de-anulación/otro hotel rechazados; trigger rechaza reversal incoherente en importe/moneda/método/reserva). `npm test`: **513 unitarias + 410 DB**; typecheck y lint OK. E2E `void-payment.spec.ts` (cuenta, una vez) escrito con guard de skip hasta aplicar la 0142 en remoto: **no corrido**.
 
 **Pendiente:** revisar el SQL de 0142 (y 0141, que aún no se aplicó); al autorizar, aplicar 0141 + 0142 en remoto (con respaldo previo) y correr los E2E (registro y anulación) una vez cada uno.
+
+## 2026-12-16 — M13 (ajuste): orden de bloqueo, CHECK de equivalencia y ayuda del motivo (8.287)
+
+**Contexto:** ajustes del responsable sobre la 0142 (misma rama `m13-anular-pagos`, sin aplicar nada).
+
+**Hecho comprobado:**
+- **Nombres de CHECK confirmados en la base local** (`pg_constraint` del Postgres embebido): `payments_amount_cents_check`, `payments_method_check`, `payments_type_check` (sin duplicados tras la 0142) → los `DROP CONSTRAINT` son correctos.
+- **`void_booking_payment`:** ahora bloquea **primero la reserva** (`perform ... from bookings ... for update`) y **después el pago** (`select ... for update`), en el mismo orden que `register_booking_payment`; la validación de doble anulación se mantiene.
+- **CHECK de equivalencia:** `(type = 'reversal') = (reverses_payment_id is not null)` (constraint `payments_reversal_type_check`).
+- **UI:** texto de ayuda bajo el motivo «No incluyas datos personales del huésped.».
+- **Pruebas:** DB `void_booking_payment` **5 passed** (nuevo: reversal coherente se inserta; negativo suelto y reversal sin referencia fallan por CHECK). `npm test` **513 unitarias + 411 DB**; typecheck y lint OK.
+
+**Pendiente:** revisión final del SQL de 0142; autorizar aplicación de 0141+0142 en remoto y correr los E2E.
