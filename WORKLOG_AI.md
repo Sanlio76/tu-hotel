@@ -8715,3 +8715,14 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Demo después de ambas corridas (antes → después, sin corregir nada):** habitaciones 7→7 (código QA 0→0) · bloqueos 0→0 (QA 0→0) · promos activas 0→0 (QA 0→0) · tarifas activas 4→4 (QA Auto 0→0; QA totales 0→0) · plantillas guardadas del sitio 0→0 (QA Propia 0→0). **Sin restos de prueba.**
 
 **Pendiente de decisión:** publicar M10+M11 (el Worker vigente `811c00ac…` todavía no los incluye; las migraciones 0139/0140 ya están aplicadas en remoto, 140/0). Los fallos conocidos `lodging`/`rooms-rate` (y el skip de `rates-occupancy`) por selección de habitación sin tarifa propia siguen igual, para tarea separada si se autoriza.
+
+## 2026-12-16 — Publicación de M10+M11 desde `master` (Worker `d3f1fef0…`)
+
+**Contexto:** publicación autorizada por el responsable, y solo eso (sin cambios de código en este paso).
+
+**Hecho comprobado:**
+- **Previo:** `master` local actualizado con `origin/master` y limpio en ambos árboles (commit `6bb29c0`); base remota con **140 migraciones aplicadas y 0 pendientes**. La versión vigente hasta este momento era la **`811c00ac-a451-4737-ae15-fff94e40dd7e`** (100%, según `wrangler deployments list`): queda anotada como punto de vuelta por si hace falta revertir.
+- **Publicación:** `npm run deploy:cloudflare` desde `master` el **16/12/2026, 09:13:18–09:15:26 (-03:00)**, exit 0. **Nueva versión del Worker: `d3f1fef0-a53b-4267-926b-59f353f98619`**. Incluye M10 (plantillas propias del sitio) y M11 (respaldo de datos del hotel); las migraciones 0139 y 0140 ya estaban aplicadas en la base.
+- **Smoke por HTTP (solo códigos):** `GET /login` → **200**; `GET /h/demo-giraldilla` → **200**; `GET /` → 307 a `/login` (esperado).
+
+**Pendiente:** nada de esta publicación; el registro va en rama de docs sin mergear hasta OK. La verificación previa completa quedó en 8.280/8.281 (suite 109/4/3 con re-corridas aisladas en verde).
