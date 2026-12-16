@@ -8613,3 +8613,17 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Evidencia:** typecheck/lint OK; `npm test` unitarias **504/504** y DB **392/392** (con la 0138 aplicada desde cero en la base local embebida); E2E `promos` **2 passed** contra el remoto todavía sin la migración (la validación de pantalla/servidor TS ya regía). **Respaldo previo:** par `tuhotel-20261216-044813` (`public` 1.337.397 bytes + `auth` 5.450 bytes, manifiestos verificados). **Conteo previo:** única pendiente la 0138; 58 promos en total (57 prioridad 0 —56 previas más la del E2E recién archivada— y 1 archivada en 10), 1 activa. **Aplicación:** `db:migrate` el **16/12/2026 04:50:07–04:50:11 (-03:00)**, 1 migración, exit 0. **Verificación posterior:** constraint `promos_priority_range` presente (`CHECK priority 0..10`); conteo y prioridades **idénticos** (58 total, suma 10, 1 activa; distribución 0×57 + 10×1) y auditoría repetida sin cambios.
 
 **Pendiente:** el OK para mergear el PR #170…(#174) y publicar cuando se pida; la corrección de «Promo 2» sigue sin aplicar (no era parte de esta autorización).
+
+## 2026-12-16 — Verificación pre-publicación: suite E2E completa una sola vez (8.274)
+
+**Contexto:** corrida única de `npm run test:e2e` sobre `master` (`0720280`, verificado actualizado en local y limpio salvo `docs/` sin versionar preexistentes), sin publicar ni desplegar, sin cambios de código. **138 migraciones aplicadas en remoto, 0 pendientes.** Respaldo previo: par `tuhotel-20261216-050154` (`public` 1.336.989 bytes + `auth` 5.450 bytes, manifiestos verificados).
+
+**Resultado: 105 passed, 4 failed, 3 skipped** (112 tests, 30,9 min, una sola corrida; no se repitió ninguna):
+- **Skipped (conocidos):** `rates-occupancy` principal (su selección exige una habitación sin tarifa propia y el demo ya no tiene ninguna: el incidente de diciembre les asignó tarifa a todas), `mp-connect` (entorno) y `panel` recepción-sin-configuración (credencial opcional ausente).
+- **Fallados:**
+  1. `calendar.spec` «clic y arrastre en celdas libres precargan la reserva nueva» — el arrastre no llega a «Nueva reserva» en 60 s de reintentos; compatible con el flake de timing/hidratación ya documentado en el propio spec (E.150), sin cambios de M6–M9 en el manejo del arrastre: **nuevo en esta corrida, no atribuido**.
+  2. `lodging.spec` «Doble $100.000/$130.000 y la 102 con precio propio» — `sibling` null al buscar otra habitación del tipo sin tarifa propia: **misma causa conocida** que el skip de `rates-occupancy` (estado del demo).
+  3. `rooms-rate.spec` «elegir Otra tarifa…» — habitación buscada con `rate_id` nulo inexistente (`room!.id`): **misma causa conocida**.
+  4. `team.spec` «pestañas Personas · Roles…» — tras «Sí, eliminar», el usuario sigue visible (2 apariciones del email) y el botón quedó en «Eliminando.»; sin cambios recientes en equipo: **nuevo en esta corrida, compatible con lentitud/flake de timing**, a confirmar con una corrida aislada autorizada.
+
+**Demo después de la suite (conteos antes → después, sin corregir nada):** habitaciones 7→7 (código QA 0→0), bloqueos QA 0→0, promos activas 1→1 (QA activas 0→0), tarifas QA activas **2→3** (las `QA Auto *` de las corridas del test de M8: su `finally` borra la tarifa antes de deslinkar la habitación y el borrado falla en silencio — hallazgo de limpieza del test, no de la app), reservas QA/MOV activas 27→27 y canceladas 59→60, huéspedes QA 238→240 (incluye el usuario que el test de equipo no logró eliminar). Nada de esto se corrigió, por instrucción.
