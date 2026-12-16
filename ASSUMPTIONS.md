@@ -263,3 +263,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** la edición visual del portal es clic-en-el-teléfono para seleccionar + arrastre HTML5 para reordenar (lista y teléfono), manteniendo los botones ↑/↓ como vía con teclado; no se clonó el lienzo libre del editor de sitio web porque los bloques del portal son una pila vertical, no objetos sobre un canvas. La vista previa de plantillas muestra una página por vez (chips), no todas juntas.
 - **Impacto si cambia:** si se quiere edición sobre lienzo libre (posiciones, tamaños), eso es otro modelo de layout y excede el esquema de bloques actual.
+
+## A-100 — Aviso por dólar: referencia derivable desde el precio actual
+
+- **Supuesto:** derivar la referencia congela el precio del momento como equivalente en dólares al dólar entero más cercano usando la cotización vigente del hotel; a partir de ahí el aviso compara contra esa foto (si el hotel quiere otra referencia objetivo, la carga a mano como hasta hoy). La derivación nunca modifica el precio en pesos.
+- **Impacto si cambia:** si se quiere referencia viva (precio en US$ fijo y precio en pesos derivado), es otro modelo de precios (cotización automática de tarifas) y excede el aviso actual.

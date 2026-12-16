@@ -90,6 +90,19 @@ export function pickQuote(
   return fromManual ?? fromAuto;
 }
 
+/**
+ * Deriva la referencia en dólares desde el precio actual (opción A de la
+ * etapa de pruebas): convierte night_cents con la cotización elegida y
+ * redondea al dólar entero más cercano (mínimo US$ 1). Cambia la REFERENCIA,
+ * nunca el precio.
+ */
+export function deriveReferenceUsdCents(nightCents: number, sellCents: number): number {
+  if (!Number.isFinite(nightCents) || !Number.isFinite(sellCents) || nightCents <= 0 || sellCents <= 0) {
+    return 0;
+  }
+  return Math.max(100, Math.round(nightCents / sellCents) * 100);
+}
+
 export type RateCheck =
   | { status: "no_reference" }
   | { status: "no_quote" }

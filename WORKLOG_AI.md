@@ -8351,3 +8351,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck/lint/build OK; E2E actualizadas a la nueva ruta —`guest-portal-editor`, `guest-portal-templates`, `guest-portal-pages` (3, con la aserción de URL al guardar ahora en `/portal`) y `guest-portal-media` + `settings` + `sidebar` en verde (total de la tanda: sin fallos).
 
 **Pendiente de decisión:** mergear y desplegar esta rama (puede ir junto con accesibilidad y calendario en un solo deploy); resto igual que en 8.252.
+
+## 2026-12-15 — Aviso por dólar: derivar la referencia desde el precio actual (8.256)
+
+**Contexto:** ítem 19 de la lista del responsable (etapa de pruebas): la referencia en dólares se cargaba a mano por tarifa y sin ella el aviso nunca dispara. El responsable eligió la opción A. Rama `usd-referencia-auto` desde `master`, **sin mergear ni publicar** hasta nuevo OK. Sin migración.
+
+**Cambios:**
+- `deriveReferenceUsdCents` en `lib/usd-alert.ts` (pura): convierte el precio actual con la cotización elegida y redondea al dólar entero más cercano (mínimo US$ 1); cambia la REFERENCIA, nunca el precio.
+- Acción `deriveRateReferenceUsd` (rates.edit): refresca cotizaciones si están viejas, elige la vigente con `pickQuote` (fuente vs manual, la más nueva), deriva, y guarda con la RPC existente `set_rate_reference_usd` (auditada). Sin cotización o sin precio, avisa y no toca nada.
+- UI: botón «Usar el precio actual como referencia» en el grupo «Aviso por dólar (opcional)» del panel de cada tarifa, junto al campo manual existente.
+
+**Verificación:** typecheck/lint/build OK (hubo que limpiar caché `.next` de otra rama para el build); unitarias nuevas de la derivación; E2E `usd-alert` = **2 passed** (la nueva: cotización manual $1000 → derivar → referencia guardada en DB igual al cálculo y precio intacto).
+
+**Pendiente de decisión:** mergear y desplegar esta rama (puede ir con accesibilidad/calendario/módulo portal en un solo deploy); opción B («Aplicar sugerido») no implementada, a definir si se quiere.
