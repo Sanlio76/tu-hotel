@@ -529,8 +529,8 @@ export async function CalendarView({
         <DraggableSegment
           line={dragLine}
           href={
-            canViewBookings && b.code
-              ? `/dashboard/${hotelId}/bookings#booking-${b.code}`
+            canViewBookings && b.bookingId
+              ? `/dashboard/${hotelId}/bookings/cuenta/${b.bookingId}`
               : undefined
           }
           title={bookingTitle(b)}
@@ -547,7 +547,11 @@ export async function CalendarView({
     if (canViewBookings && b.code) {
       return (
         <Link
-          href={`/dashboard/${hotelId}/bookings#booking-${b.code}`}
+          href={
+            b.bookingId
+              ? `/dashboard/${hotelId}/bookings/cuenta/${b.bookingId}`
+              : `/dashboard/${hotelId}/bookings#booking-${b.code}`
+          }
           title={bookingTitle(b)}
           className={`${className} ${compact ? "" : "hover:opacity-90"}`}
           style={style}
@@ -1258,9 +1262,13 @@ export async function CalendarView({
                           {STATUS_LABEL[b.status] ?? b.status}
                         </p>
                       </div>
-                      {canViewBookings && b.code && (
+                      {canViewBookings && (b.bookingId || b.code) && (
                         <Link
-                          href={`/dashboard/${hotelId}/bookings#booking-${b.code}`}
+                          href={
+                            b.bookingId
+                              ? `/dashboard/${hotelId}/bookings/cuenta/${b.bookingId}`
+                              : `/dashboard/${hotelId}/bookings#booking-${b.code}`
+                          }
                           className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium hover:bg-stone-100"
                         >
                           Abrir reserva

@@ -193,7 +193,7 @@ export default async function LoginPage({
           </div>
         </div>
 
-        <p className="pb-2 text-center text-xs text-stone-500">{t.demoFooter}</p>
+        <p className="pb-2 text-center text-xs text-stone-600">{t.demoFooter}</p>
       </section>
     </main>
   );

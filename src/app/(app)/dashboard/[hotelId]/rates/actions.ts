@@ -14,7 +14,8 @@ import {
   type PricingMode,
 } from "@/lib/occupancy";
 import { asMixedStayRule } from "@/lib/stay-price";
-import { asUsdKind } from "@/lib/usd-alert";
+import { asUsdKind, deriveReferenceUsdCents, pickQuote } from "@/lib/usd-alert";
+import { refreshUsdQuotesIfStale } from "@/lib/usd-quotes";
 import { createClient } from "@/lib/supabase/server";
 
 /** Tarifas (D-199, E.129): todo pasa por funciones de la base, auditadas. */
@@ -240,6 +241,74 @@ export async function setRateReferenceUsd(formData: FormData) {
   });
   if (error) fail(hotelId, error.message);
   ok(hotelId, "Precio de referencia en dólares guardado. Los precios no cambiaron.");
+}
+
+/**
+ * Deriva la referencia en dólares desde el precio actual de la tarifa
+ * (opción A de la etapa de pruebas): usa la cotización vigente del aviso
+ * (fuente o manual, la más nueva) y guarda el equivalente redondeado al
+ * dólar entero. Cambia la REFERENCIA, nunca el precio.
+ */
+export async function deriveRateReferenceUsd(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "rates", "edit");
+  const rateId = String(formData.get("rateId") ?? "");
+
+  await refreshUsdQuotesIfStale();
+
+  const supabase = await createClient();
+  const [{ data: hotelRow }, { data: rateRow }] = await Promise.all([
+    supabase
+      .from("hotels")
+      .select("usd_rate_kind, usd_manual_cents, usd_manual_at")
+      .eq("id", hotelId)
+      .single(),
+    supabase
+      .from("rates")
+      .select("night_cents")
+      .eq("id", rateId)
+      .eq("hotel_id", hotelId)
+      .maybeSingle(),
+  ]);
+  if (!rateRow || !(rateRow.night_cents > 0)) {
+    fail(hotelId, "La tarifa no tiene un precio por noche para derivar la referencia.");
+  }
+
+  const kind = asUsdKind(hotelRow?.usd_rate_kind);
+  const { data: autoQuote } = await supabase
+    .from("usd_quotes")
+    .select("sell_cents, quoted_at")
+    .eq("kind", kind)
+    .maybeSingle();
+  const quote = pickQuote(
+    autoQuote
+      ? {
+          sell_cents: autoQuote.sell_cents as number,
+          quoted_at: autoQuote.quoted_at as string,
+        }
+      : null,
+    {
+      cents: (hotelRow?.usd_manual_cents as number | null) ?? null,
+      at: (hotelRow?.usd_manual_at as string | null) ?? null,
+    },
+  );
+  if (!quote) {
+    fail(hotelId, "No hay cotización del dólar para derivar la referencia. Cargá una a mano en el aviso por dólar.");
+  }
+
+  const usdCents = deriveReferenceUsdCents(rateRow!.night_cents, quote!.sellCents);
+  if (usdCents <= 0) {
+    fail(hotelId, "No se pudo derivar la referencia desde el precio actual.");
+  }
+  const { error } = await supabase.rpc("set_rate_reference_usd", {
+    p_rate_id: rateId,
+    p_usd_cents: usdCents,
+  });
+  if (error) fail(hotelId, error.message);
+  ok(
+    hotelId,
+    `Referencia derivada del precio actual: US$ ${(usdCents / 100).toLocaleString("es-AR")}. El precio no cambió.`,
+  );
 }
 
 export async function setUsdAlertSettings(formData: FormData) {

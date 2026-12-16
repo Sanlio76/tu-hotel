@@ -133,6 +133,9 @@ export function GuestPortalEditor({
   } | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
+  const [templatePageIdx, setTemplatePageIdx] = useState(0);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState<"image" | "pdf" | null>(null);
@@ -308,6 +311,28 @@ export function GuestPortalEditor({
     setBlocks(next);
     setConfirmDeleteId(null);
     if (selectedId === id) setSelectedId(next[0]?.id ?? null);
+  }
+
+  function reorderBlocksTo(targetId: string) {
+    if (!dragId || dragId === targetId) return;
+    setBlocks((prev) => {
+      const from = prev.findIndex((b) => b.id === dragId);
+      const to = prev.findIndex((b) => b.id === targetId);
+      if (from < 0 || to < 0) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next;
+    });
+  }
+
+  function selectBlockAndScroll(id: string) {
+    setSelectedId(id);
+    window.setTimeout(() => {
+      document
+        .getElementById("portal-block-editor")
+        ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, 60);
   }
 
   function onSubmit(e: React.FormEvent) {
@@ -522,7 +547,7 @@ export function GuestPortalEditor({
             >
               <h3 className="text-sm font-semibold text-stone-900">Plantillas del portal</h3>
               <p className="mt-1 text-xs text-stone-600">
-                Elegí una y mirá cómo queda tu primera página. Al aplicar se conserva
+                Elegí una y mirá cómo quedan sus páginas. Al aplicar se conserva
                 lo ya cargado en horarios, reglas, PDF y wifi.
               </p>
               <div className="mt-3 grid gap-4 md:grid-cols-[minmax(0,1fr)_340px]">
@@ -534,6 +559,7 @@ export function GuestPortalEditor({
                         aria-pressed={tpl.id === selectedTemplate?.id}
                         onClick={() => {
                           setSelectedTemplateId(tpl.id);
+                          setTemplatePageIdx(0);
                           setConfirmApply(false);
                         }}
                         className={`w-full rounded-xl border bg-white p-3 text-left transition-colors ${
@@ -554,13 +580,36 @@ export function GuestPortalEditor({
                   ))}
                 </ul>
                 <div>
+                  {selectedTemplate && selectedTemplate.layout.pages.length > 1 && (
+                    <div
+                      className="mb-2 flex flex-wrap justify-center gap-1.5"
+                      role="group"
+                      aria-label="Página de la plantilla a previsualizar"
+                    >
+                      {selectedTemplate.layout.pages.map((page, idx) => (
+                        <button
+                          key={page.id}
+                          type="button"
+                          aria-pressed={idx === templatePageIdx}
+                          onClick={() => setTemplatePageIdx(idx)}
+                          className={`inline-flex min-h-11 items-center rounded-full border px-3 text-xs font-medium transition-colors ${
+                            idx === templatePageIdx
+                              ? "border-brand-800 bg-brand-800 text-white"
+                              : "border-stone-300 bg-white text-stone-700 hover:bg-stone-50"
+                          }`}
+                        >
+                          {page.name_es}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   <div className="mx-auto w-[340px] max-w-full rounded-[1.6rem] border border-stone-300 bg-stone-900 p-2 shadow-sm">
                     <div
                       data-testid="portal-template-preview"
                       aria-hidden="true"
                       className="max-h-[420px] space-y-4 overflow-y-auto rounded-[1.2rem] bg-[#faf7f2] px-4 py-5"
                     >
-                      {selectedTemplate?.layout.pages[0]?.blocks
+                      {selectedTemplate?.layout.pages[templatePageIdx]?.blocks
                         .filter((b) => b.visible)
                         .map((block) => (
                           <PortalBlockView key={block.id} block={block} ctx={previewCtx} />
@@ -629,14 +678,40 @@ export function GuestPortalEditor({
                   data-block-id={block.id}
                   data-block-type={block.type}
                   onClick={() => setSelectedId(block.id)}
+                  draggable={canManage}
+                  onDragStart={(e) => {
+                    setDragId(block.id);
+                    e.dataTransfer.setData("text/plain", block.id);
+                    e.dataTransfer.effectAllowed = "move";
+                  }}
+                  onDragEnd={() => {
+                    setDragId(null);
+                    setDragOverId(null);
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = "move";
+                    setDragOverId(block.id);
+                  }}
+                  onDragLeave={() =>
+                    setDragOverId((cur) => (cur === block.id ? null : cur))
+                  }
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    reorderBlocksTo(block.id);
+                    setDragId(null);
+                    setDragOverId(null);
+                  }}
                   className={`rounded-xl border bg-white p-2 transition-colors ${
                     isSelected ? "border-brand-800 shadow-sm" : "border-stone-200"
+                  } ${dragOverId === block.id && dragId !== block.id ? "ring-2 ring-brand-800" : ""} ${
+                    dragId === block.id ? "opacity-60" : ""
                   }`}
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <span
                       aria-hidden="true"
-                      title="Arrastrar (opcional): usá Subir/Bajar"
+                      title="Arrastrar para reordenar (o usá Subir/Bajar)"
                       className="cursor-grab px-1 text-stone-400 select-none"
                     >
                       ⠿
@@ -775,8 +850,9 @@ export function GuestPortalEditor({
 
           {selected && (
             <section
+              id="portal-block-editor"
               data-testid="portal-block-editor"
-              className="mt-5 rounded-xl border border-stone-200 bg-white p-4"
+              className="mt-5 scroll-mt-24 rounded-xl border border-stone-200 bg-white p-4"
             >
               <h3 className="text-sm font-semibold text-stone-900">
                 Editar bloque: {TYPE_LABEL[selected.type]}
@@ -1283,6 +1359,7 @@ export function GuestPortalEditor({
           <h3 className="text-sm font-semibold text-stone-900">Vista previa</h3>
           <p className="mt-1 text-xs text-stone-500">
             Así lo ve el huésped en su celular, con el contenido actual del hotel.
+            Tocá un bloque para editarlo; arrastrá para reordenar.
           </p>
           <div
             data-testid="portal-editor-phone"
@@ -1290,7 +1367,6 @@ export function GuestPortalEditor({
           >
             <div
               data-testid="portal-editor-preview"
-              aria-hidden="true"
               className="max-h-[640px] space-y-4 overflow-y-auto rounded-[1.6rem] bg-[#faf7f2] px-4 py-5"
             >
               <div>
@@ -1303,7 +1379,50 @@ export function GuestPortalEditor({
                 )}
               </div>
               {previewBlocks.map((block) => (
-                <PortalBlockView key={block.id} block={block} ctx={previewCtx} />
+                <div
+                  key={block.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Editar bloque ${pickLocalized(block.title_es, block.title_en, "es") ?? TYPE_LABEL[block.type]}`}
+                  onClick={() => selectBlockAndScroll(block.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      selectBlockAndScroll(block.id);
+                    }
+                  }}
+                  draggable={canManage}
+                  onDragStart={(e) => {
+                    setDragId(block.id);
+                    e.dataTransfer.setData("text/plain", block.id);
+                    e.dataTransfer.effectAllowed = "move";
+                  }}
+                  onDragEnd={() => {
+                    setDragId(null);
+                    setDragOverId(null);
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = "move";
+                    setDragOverId(block.id);
+                  }}
+                  onDragLeave={() =>
+                    setDragOverId((cur) => (cur === block.id ? null : cur))
+                  }
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    reorderBlocksTo(block.id);
+                    setDragId(null);
+                    setDragOverId(null);
+                  }}
+                  className={`cursor-pointer rounded-2xl transition-shadow ${
+                    block.id === selectedId ? "ring-2 ring-brand-800 ring-offset-2" : ""
+                  } ${dragOverId === block.id && dragId !== block.id ? "ring-2 ring-brand-500 ring-offset-2" : ""} ${
+                    dragId === block.id ? "opacity-60" : ""
+                  }`}
+                >
+                  <PortalBlockView block={block} ctx={previewCtx} />
+                </div>
               ))}
               {previewBlocks.length === 0 && (
                 <p className="text-sm text-stone-500">Sin bloques visibles.</p>
