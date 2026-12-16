@@ -248,3 +248,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** un hotel nunca queda sin Administrador del hotel activo por una baja/demote desde el panel (el admin global también está atado por la misma guarda en la base; su vía de recuperación es asignar otro admin antes o reactivar). Cambiar el rol primario por la vía de rol único (`hotel_set_staff_membership`) reemplaza las filas de `membership_roles` por el nuevo primario: esa vía equivale ahora a una asignación de un solo rol (para multi-rol está `set_membership_roles`).
 - **Impacto si cambia:** si algún día se permite explícitamente dejar un hotel sin admin del hotel (p. ej. traspaso total al admin global), hay que relajar la guarda de la 0136 en ambas RPC.
+
+## A-97 — Accesibilidad: aria-labels con traducciones existentes y contraste lateral
+
+- **Supuesto:** los nombres accesibles se toman de las claves `t.*` ya traducidas ES/EN (sin strings nuevos); el pie del sitio público no se fuerza a un gris fijo porque hereda el tema de cada hotel (un tema oscuro lo rompería): ese contraste se revisa por tema cuando se tematicen los sitios demo/reales.
+- **Impacto si cambia:** si Lighthouse vuelve a marcar contraste en el pie con un tema concreto, la corrección es por tema (variable `--site-text` del hotel), no global.
