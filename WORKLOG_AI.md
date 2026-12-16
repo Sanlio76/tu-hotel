@@ -8844,3 +8844,29 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Verificación:** `npx tsc --noEmit --incremental false` OK. Los tres casos dirigidos en staging/demo pasaron (3/3): arrastre de calendario, Paquete 20 de alojamiento y «Otra tarifa». El `global-setup` informó cero residuos QA previos y restauró el contenido del sitio demo.
 - **Alcance:** la suite completa no se repitió. Los cambios están locales y sin commit/push; no hubo deploy ni cambios en migraciones o base remota fuera de las operaciones QA de estos E2E.
 - **Pendiente para publicación:** suite completa aún reportada en 8.291 (113 passed, 3 skipped, 3 failed) y un caso de `rates-occupancy` omitido; verificar la segunda copia del respaldo y preparar el checklist manual de pagos antes de publicar.
+
+## 2026-12-16 — Publicación de M12+M13 desde `master` (Worker `4887f13a…`) (8.293)
+
+**Contexto:** publicación grande pedida por el responsable («armá todo y hacelo»): integra M12 (registrar pagos) y M13 (anular pagos) ya mergeados (#182 `e3676ad`, #183 `f84a03f`).
+
+**Hecho comprobado:**
+- **Previo:** `master` actualizado y limpio en `b11b9b8` (incluye el PR #184 de fixes E2E heredados, solo tests/registro; el código de app publicado es el de `f84a03f`). Base remota: **142 migraciones aplicadas, 0 pendientes** (0141 y 0142 ya aplicadas y verificadas en 8.289). Versión vigente hasta ahora: **`d3f1fef0-a53b-4267-926b-59f353f98619`** (100%), anotada como punto de vuelta.
+- **Respaldo nuevo:** par `tuhotel-20261216-194228` (`public` 1.401.950 bytes + `auth` 5.448 bytes), SHA-256 coincidente con manifiestos. Hay además el par de las 11:09 (`110902`) de la verificación; la **segunda copia fuera de esta PC sigue pendiente** (acción manual del responsable, `docs/RESPALDOS.md`).
+- **Suite completa (evidencia de esta publicación):** corrida una sola vez sobre `master` `f84a03f` en 8.291: **113 passed, 3 skipped, 3 failed** (fallos heredados de `calendar`/`lodging`/`rooms-rate`, ajenos a pagos; `team` pasó). Los 3 casos se corrigieron y pasaron aislados **3/3** en 8.292 (PR #184); la suite no se repitió (regla de una corrida). E2E de pagos en staging/demo: **3/3 passed** en 8.290 (seña al crear, registro desde la cuenta, anulación). **No verificado en esta publicación:** un caso de `rates-occupancy` sigue omitido por su condición de tarifa.
+- **Demo al publicar (solo lectura):** habitaciones 7 (QA 0) · bloqueos 0 · promos activas 0 («Promo 2» activa: **0**, sin acción) · tarifas activas 4 (QA 0) · reservas 277 · huéspedes 273 · pagos demo 252 (anulaciones 4) · plantillas guardadas 1. Sin residuos QA.
+- **Pendientes heredados (estado al publicar, sin cambios en esta tanda):** `MFA_ENFORCEMENT_ENABLED` sigue sin definir (2FA desactivado, D-080); `APP_ENV` sigue en `staging` en `wrangler.jsonc` (igual que las publicaciones anteriores; pasar a `production` es decisión de producto aparte y el check de deploy exigiría MFA+Sentry); `npm audit fix --force` no aplicado (tarea propia); `docs/manuales/` sigue sin versionar.
+- **Publicación:** `npm run deploy:cloudflare` desde `master` el **16/12/2026, 19:44:01–19:47:22 (-03:00)**, exit 0. **Nueva versión del Worker: `4887f13a-e6a9-4e81-8b20-fa50978af714`** (incluye M12+M13). Smoke HTTP: `/login` **200**, `/h/demo-giraldilla` **200**, `/` 307 a `/login`.
+
+**Checklist manual de pagos (preparado para staging/demo; los ítems con E2E/DB ya tienen evidencia automática):**
+1. Nueva reserva por teléfono con **seña**: bloque «Registrar pago ahora» → Seña, importe + método, confirmación con importe/método → en la cuenta figura pago tipo seña y saldo = total − seña; la reserva queda confirmada sin check-in. *(E2E verde, 8.290)*
+2. **Total** al reservar: «Total» precarga el saldo cotizado; al confirmar queda pago total y saldo $0. *(E2E/DB)*
+3. **Sin `payments.create`:** el bloque y el formulario de la cuenta no aparecen (y la RPC responde 403). *(DB)*
+4. **Registro desde la cuenta:** botón «Total pendiente» precarga el saldo; importe parcial baja el saldo; método e importe se confirman antes de guardar. *(E2E verde)*
+5. **Importe > saldo / 0:** mensaje claro y ningún pago insertado. *(DB)*
+6. **Reserva cancelada/vencida/no-show:** no admite pagos (mensaje de la base); una finalizada con saldo sí cobra. *(DB)*
+7. **Anular (solo administración):** botón «Anular» con motivo obligatorio (≥3 caracteres, sin datos personales) + confirmación (importe/método/fecha); el original queda tachado «Anulado: motivo», la anulación figura negativa y el saldo vuelve. *(E2E verde)*
+8. **Doble anulación / anular una anulación:** rechazadas con mensaje («ya fue anulado» / «No se puede anular una anulación»). *(DB)*
+9. **Reserva creada pero pago fallido:** no se pierde; aviso para registrarlo desde la cuenta. *(código + DB)*
+10. **Auditoría:** en `/admin` se ven el alta y la anulación (quién, cuándo, código, importe, motivo) sin datos personales del huésped. *(DB)*
+
+**Pendiente:** mergear este registro; segunda copia del respaldo fuera de la PC; decisiones heredadas (`MFA_ENFORCEMENT_ENABLED`, `APP_ENV=production`, dependencias) como tareas propias.
