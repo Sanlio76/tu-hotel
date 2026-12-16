@@ -306,6 +306,18 @@ describe("extras de tarifa (0137)", () => {
     ).toBe("42501");
     expect(await expectSqlError(() => createExtra(OTHER, rateId, "Extra ajeno", 100, "per_stay"))).toBe("42501");
 
+    // El detalle por renglón es de uso interno (lo invoca la cotización security definer):
+    // ni anon ni authenticated pueden ejecutarlo directo.
+    expect(
+      await expectSqlError(() =>
+        asUser(ADMIN, async (c) => {
+          await c.query("select * from public.room_stay_extras_quote($1, '2099-01-05'::date, '2099-01-06'::date)", [
+            roomId,
+          ]);
+        }),
+      ),
+    ).toBe("42501");
+
     const { rows: asOther } = await asUser(OTHER, async (c) =>
       c.query("select count(*)::text as n from public.rate_extras where hotel_id = $1", [hotelId]),
     );

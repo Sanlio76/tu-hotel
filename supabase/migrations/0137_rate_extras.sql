@@ -227,8 +227,10 @@ $$;
 comment on function public.room_stay_extras_quote(uuid, date, date) is
   'Renglones de extras de una estadía en una habitación (tarifa efectiva): por estadía una vez, por noche multiplicado. Fuente única para el detalle y para room_stay_quote_people.';
 
-revoke all on function public.room_stay_extras_quote(uuid, date, date) from public;
-grant execute on function public.room_stay_extras_quote(uuid, date, date) to anon, authenticated, service_role;
+-- Sin EXECUTE para anon/authenticated: solo la invoca room_stay_quote_people
+-- (security definer, corre como owner). El detalle visible lo lee el servidor
+-- a través de las funciones de cotización, no llamando a esta directo.
+revoke all on function public.room_stay_extras_quote(uuid, date, date) from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Cotización única con extras (recreación; solo cambian las columnas nuevas)
