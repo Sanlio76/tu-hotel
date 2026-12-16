@@ -327,11 +327,6 @@ export default async function GuestPortalPage({
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-4 px-6 py-10">
-      <p className="text-sm text-stone-500">
-        <Link href={`/h/${slug}`} className="hover:text-stone-900">
-          {hotel.name}
-        </Link>
-      </p>
       <h1 className="text-3xl font-semibold tracking-tight text-[var(--site-primary)]">
         {t.miEstadia}
       </h1>

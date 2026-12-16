@@ -104,15 +104,19 @@ export default async function HotelLayout({
 
   const basePath = await publicBasePath(slug);
 
+  const hotelNameLink = (
+    <Link
+      href={basePath || "/"}
+      className="text-lg font-semibold tracking-tight text-[var(--site-primary)]"
+    >
+      {hotel.name}
+    </Link>
+  );
+
   const header = (
     <header className="sticky top-0 z-10 border-b border-stone-200/70 bg-[var(--site-background)]/90 backdrop-blur">
       <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 px-6 py-3.5">
-        <Link
-          href={basePath || "/"}
-          className="text-lg font-semibold tracking-tight text-[var(--site-primary)]"
-        >
-          {hotel.name}
-        </Link>
+        {hotelNameLink}
         {pages.length > 1 && <SiteNav basePath={basePath} pages={pages} homeSlug={homeSlug} />}
         <div className="flex items-center gap-3">
           <LanguageSwitcher lang={lang} />
@@ -127,9 +131,22 @@ export default async function HotelLayout({
     </header>
   );
 
+  // M3: portal del huésped (mi-estadia/checkin) con encabezado reducido:
+  // solo el nombre del hotel (enlace al sitio) y el selector de idioma.
+  const guestHeader = (
+    <header className="sticky top-0 z-10 border-b border-stone-200/70 bg-[var(--site-background)]/90 backdrop-blur">
+      <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 px-6 py-3.5">
+        {hotelNameLink}
+        <LanguageSwitcher lang={lang} />
+      </div>
+    </header>
+  );
+
   return (
     <div className={`${SITE_FONT_VARIABLES} flex min-h-dvh flex-col`} style={themeStyle}>
-      <SiteHeaderGate enabled={siteHeaderEnabled(hotel.content)}>{header}</SiteHeaderGate>
+      <SiteHeaderGate enabled={siteHeaderEnabled(hotel.content)} reducedHeader={guestHeader}>
+        {header}
+      </SiteHeaderGate>
 
       <main className="flex-1">{children}</main>
 

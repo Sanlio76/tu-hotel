@@ -62,11 +62,12 @@ test.describe("Portal multipágina (Paquete 26, M4)", () => {
     const db = admin();
     const { data: hotel } = await db
       .from("hotels")
-      .select("id, slug, settings")
+      .select("id, slug, settings, name")
       .eq("slug", "demo-giraldilla")
       .single();
     const hotelId = hotel!.id as string;
     const slug = hotel!.slug as string;
+    const hotelName = hotel!.name as string;
     const origSettings = (hotel!.settings ?? {}) as Record<string, unknown>;
 
     let bookingId: string | null = null;
@@ -170,6 +171,13 @@ test.describe("Portal multipágina (Paquete 26, M4)", () => {
       // Portal: pestañas, navegación con URL compartible.
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(stay);
+      // M3: encabezado reducido del huésped —nombre del hotel e idioma, sin
+      // Reservar ni navegación del sitio— y sin el nombre repetido como breadcrumb.
+      const banner = page.getByRole("banner");
+      await expect(banner.getByRole("link", { name: hotelName })).toBeVisible();
+      await expect(banner.getByRole("button", { name: "ES" })).toBeVisible();
+      await expect(banner.getByRole("link")).toHaveCount(1);
+      await expect(page.getByRole("main").getByRole("link", { name: hotelName })).toHaveCount(0);
       await expect(page.getByTestId("portal-page-tabs")).toBeVisible();
       await expect(page.getByText("Texto página uno QA")).toBeVisible();
       await page.getByRole("link", { name: "Servicios QA" }).click();
@@ -177,6 +185,11 @@ test.describe("Portal multipágina (Paquete 26, M4)", () => {
       await expect(page.getByText("Texto servicios QA")).toBeVisible();
       await expect(page.getByText("Texto qué hacer QA")).toBeVisible();
       await expect(page.getByRole("heading", { name: "Check-in" })).toBeVisible();
+      // M3: las demás páginas del sistema conservan el encabezado completo.
+      await page.goto(`/h/${slug}/reservar`);
+      await expect(page.getByRole("banner").getByRole("link", { name: "Reservar" })).toBeVisible();
+      await page.goto(`${stay}?p=${serviciosId}`);
+      await expect(page.getByText("Texto servicios QA")).toBeVisible();
       await page.screenshot({ path: `${CAPTURAS}/qa_portal-paginas-390.png` });
 
       // Id inexistente: muestra la primera página.
