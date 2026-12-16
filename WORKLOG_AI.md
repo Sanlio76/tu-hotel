@@ -8488,3 +8488,18 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Recomendación (sin aplicar):** (1) decidir A–D de E.187 para las 14 (verificadas sin líneas ni pagos: la A es la más simple); (2) en el runbook mensual de restauración, sumar el conteo de huérfanas por FK como chequeo previo; (3) corregir el flake en una tarea aparte (UUID único para `PLATFORM2` o limpiar su perfil en el `afterAll`, y/o que `createUser` de `guests_dedup` fuerce `is_platform_admin=false`).
 
 **Pendiente de decisión:** mergear este PR; elegir A–D (E.187) y si se agenda el arreglo del flake. Verificación: typecheck/lint OK (sin cambios de código); el par de tests DB reproducido arriba es la evidencia del flake.
+
+## 2026-12-16 — Corrección autorizada: borradas las 14 reservas huérfanas del demo (opción A de E.187) (8.265)
+
+**Contexto:** el responsable autorizó esta única corrección de datos en la base remota (sin publicar), limitada a las 14 canceladas huérfanas diagnosticadas en E.187/E.188 (códigos `MOV-DBG*`, sin líneas ni pagos). Rama `eliminar-huerfanas-bookings` desde `master`, sin mergear ni publicar. Numeración suponiendo que #166/#167 (8.263/8.264) se mergean primero. No se tocó código.
+
+**Hecho comprobado (en este orden):**
+1. **Respaldo previo completo:** `npm run db:backup` OK — `tuhotel-20261216-015509.dump` (**1.318.924 bytes**) y `tuhotel-auth-20261216-015509.dump` (**5.460 bytes**), ambos con manifiesto en `D:\Respaldos\tuhotel\` (solo nombres y tamaños verificados; sin contenido).
+2. **Re-verificación de solo lectura:** las 14 por id exacto seguían siendo todas `cancelled`, del hotel demo, con `guest_id` inexistente, y el conjunto huérfano actual era exactamente esas 14. Dependientes en **0** en las 8 tablas con FK hacia `bookings` (`booking_rooms`, `payments`, `booking_charges`, `booking_guests`, `pos_sales`, `shift_notes`, `guest_portal_companions`, `room_charge_one_time_codes`). Total de reservas antes: **268**.
+3. **Borrado en una sola transacción** por id exacto (filas bloqueadas `FOR UPDATE` durante el chequeo y el borrado): `rowCount = 14`, confirmado. Sin filtro amplio.
+4. **Control posterior:** total de reservas **254**, ids restantes **0**, huérfanas **0** en las 3 FK de `bookings` (`created_by`, `guest_id`, `hotel_id`).
+5. `docs/RESPALDOS.md`: la excepción de `bookings_guest_id_fkey` quedó marcada como resuelta (con la consulta de conteo de huérfanas para futuros restores).
+
+**Decisión registrada (D-261):** «Sin SQL de escritura ad-hoc sobre producción; todo cambio de datos va por tarea autorizada, con respaldo previo».
+
+**Pendiente:** mergear este PR de registros; la publicación sigue sin hacerse. Verificación de la rama: typecheck/lint y `npm test` en la corrida del PR (solo docs).

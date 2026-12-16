@@ -179,6 +179,18 @@ psql "postgres://..." -c "select count(*) from pg_constraint where contype='f' a
 > 268), y las claves foráneas hacia `auth.users` **sí se crearon** (18, sin errores de
 > ese tipo; en M1, sin el archivo de `auth`, no se creaban). En M1 las 56 tablas de
 > `public` también habían coincidido fila por fila.
+>
+> **Actualización (16/12/2026): la excepción de `bookings_guest_id_fkey` ya no aplica.**
+> Había 14 reservas canceladas del demo huérfanas (7 huéspedes inexistentes) que
+> impedían crear esa FK al restaurar. Con respaldo previo del mismo día
+> (`tuhotel-20261216-015509.dump`, 1.318.924 bytes, y su par de `auth`, 5.460 bytes,
+> ambos con manifiesto) se re-verificó que seguían siendo exactamente esas 14 —todas
+> canceladas, del demo, sin líneas, pagos, cargos ni ningún otro dependiente— y se
+> borraron por id exacto en una sola transacción (14 filas). Control posterior:
+> **0 huérfanas en las 3 FK de `bookings`** y total de reservas 268 → 254. Si en una
+> restauración futura volviera a fallar esa FK, contar huérfanas antes de tocar nada:
+> `select count(*) from bookings b where b.guest_id is not null and not exists
+> (select 1 from guests g where g.id = b.guest_id)`.
 
 ### Prueba de restauración periódica (recomendada)
 

@@ -308,3 +308,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** las 14 reservas `MOV-DBG1/2` (12/12/2026, sin líneas ni pagos, de a pares por `guest_id`) se insertaron —o quedaron al borrar huéspedes— mediante SQL directo con `session_replication_role=replica` o triggers deshabilitados, fuera del repo (no hay rastro de `MOV-DBG` en código ni historial). No se puede distinguir entre «insertar con ids inventados» y «borrar huéspedes después» con los datos actuales; a efectos de corrección da lo mismo.
 - **Impacto si cambia:** si apareciera evidencia de otra vía (p. ej. un script ya borrado), habría que revisar esa vía; con lo que hay en el repo, ninguna vía de la app puede producirlas en un hotel real.
+
+## A-109 — Correcciones de datos autorizadas: respaldo + ids exactos + transacción única verificada
+
+- **Supuesto:** una corrección de datos acotada (D-261) es segura si cumple la secuencia aplicada el 16/12/2026: respaldo completo previo con manifiestos, re-verificación de solo lectura fila por fila (estado, hotel, huérfana, dependientes en 0), borrado por ids exactos en una transacción con conteo de filas verificado antes del commit, y control posterior (huérfanas en 0, totales esperados). Ningún filtro amplio ni escritura fuera de ese alcance.
+- **Impacto si cambia:** si el volumen creciera (miles de filas), el mismo patrón sigue aplicando pero con ventana de mantenimiento y una corrida de prueba previa sobre el subconjunto; y cualquier duda en la verificación previa detiene la corrección (como se instruyó en esta tarea).
