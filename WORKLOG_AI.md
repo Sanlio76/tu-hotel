@@ -8726,3 +8726,42 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Smoke por HTTP (solo códigos):** `GET /login` → **200**; `GET /h/demo-giraldilla` → **200**; `GET /` → 307 a `/login` (esperado).
 
 **Pendiente:** nada de esta publicación; el registro va en rama de docs sin mergear hasta OK. La verificación previa completa quedó en 8.280/8.281 (suite 109/4/3 con re-corridas aisladas en verde).
+
+## 2026-12-16 — M12: registrar pagos al tomar la reserva y después (migración 0141 en PR, sin aplicar en remoto) (8.283)
+
+**Contexto:** paso M12 del plan. Código en la rama `m12-registrar-pagos`, **sin mergear ni publicar**. La migración 0141 se escribió y probó SOLO en la base local (embedded Postgres de `npm run test:db`); **NO se aplicó en remoto** (regla de protección): queda en el PR para revisión del responsable antes de autorizar su aplicación.
+
+**Hecho comprobado:**
+- **Problema resuelto:** un pago ya se puede registrar al tomar la reserva (seña o total) y después, desde la cuenta de la reserva.
+- **Base (0141):** RPC `register_booking_payment(p_booking_id, p_amount_cents, p_method, p_type)` — SECURITY DEFINER que valida permiso `payments.create` (o admin global), reserva del hotel, importe > 0, método y tipo dentro del enum de `payments`, e **importe no mayor al saldo pendiente** (alojamiento + consumos vigentes − pagos). Inserta el pago con `created_by = auth.uid()` y fecha/hora del momento, y audita con `log_audit` (solo código de reserva, método, tipo e importe: **sin datos personales**). **NO cambia el estado de la reserva.** Tipos: seña → `deposit`; total → `full`; si no viene tipo, la base infiere `full` si cubre el saldo o `partial` si no. No se agregaron valores al enum (ya existía `deposit`/`partial`/`full`).
+- **Servidor:** `registerPaymentForBooking` (chequeo de servidor + llamada a la RPC, autoridad en la base). `createBooking` captura el id retornado por `create_booking` y, si el usuario eligió «seña» o «total», registra el pago; si la reserva se crea pero el pago falla, redirige a la cuenta con «La reserva se creó, pero el pago no se registró; registralo desde la cuenta» (no se pierde la reserva). Nueva acción `registerAccountPayment` para la cuenta.
+- **UI:** bloque opcional «Registrar pago ahora» en Nueva reserva (ninguno/seña/total; «total» precarga el saldo cotizado; visible solo con `payments.create`). En la cuenta: sección «Pagos y saldo» que lista los pagos, muestra el saldo pendiente y el formulario «Registrar pago» con botón «Total pendiente» (precarga el saldo), visible con `payments.create` y saldo > 0.
+- **Pruebas:** unitarias nuevas `payment-registration` (importe a centavos, importe > 0, tipos/modos/métodos) **5 passed**; DB nuevas `register_booking_payment` (pago parcial sin cambiar estado, `full` inferido y `deposit` explícito, rechazo de importe > saldo / 0 / negativo / método inválido, otro hotel y sin permiso 42501, reserva inexistente P0002, auditoría sin datos personales) **5 passed** (la 0141 se aplica en el setup local). `npm test` completo: **512 unitarias + 404 DB**, todo verde; typecheck y lint OK. E2E `booking-payments.spec.ts` (nueva reserva con seña; cuenta con «Total pendiente») escritos con guard que los salta hasta que la 0141 esté en remoto: **no corridos** (requieren la migración en remoto).
+
+**Punto 5 (corrección de pagos):** no existe forma de corregir un pago equivocado con un movimiento compensatorio. Los pagos son inmutables (`block_payment_mutation`, sin UPDATE/DELETE) y el permiso `payments.authorize` está definido pero sin RPC/UI que lo use. **No se construyó**; queda para decisión del responsable.
+
+**Pendiente:** revisar el SQL de 0141; si se autoriza, aplicarla en remoto (con respaldo previo) y recién ahí correr el E2E una vez por test. Luego merge y publicación con pedido expreso.
+
+## 2026-12-16 — M12 (ajuste): tipo calculado por la base, cancelada rechazada y confirmación previa (8.284)
+
+**Contexto:** ajuste pedido por el responsable sobre la rama del PR #182, antes de aplicar nada en remoto. La 0141 sigue **sin aplicar en remoto** (probada solo en la base local de tests).
+
+**Hecho comprobado:**
+- **SQL:** `register_booking_payment` pasa a 3 parámetros (se quita `p_type`; `drop function if exists` de la firma anterior de 4). Rechaza una reserva **cancelada** (`check_violation`, «La reserva está cancelada y no se puede registrar un pago»); una finalizada (`checked_out`) con saldo **sí** puede cobrarse. El **tipo lo calcula la base**: `deposit` si la reserva todavía no tuvo check-in (`status` no es `checked_in`/`checked_out`) y el pago no cubre el saldo; `full` si el importe cubre exactamente el saldo; `partial` en el resto.
+- **Cliente:** `registerPaymentForBooking` ya no recibe ni envía tipo (la RPC calcula); se retiraron `PaymentType`/`isPaymentType`/`paymentTypeForMode` de `payment-registration.ts` (quedan las validaciones de importe y el modo de pantalla). `createBooking` y `registerAccountPayment` llaman sin tipo. El probe del E2E se actualizó a la firma de 3 parámetros.
+- **Confirmación previa (ConfirmSubmit):** en Nueva reserva, el botón «Crear reserva» (`CreateBookingSubmit`) pide confirmar con importe y método cuando hay pago elegido (seña/total), y envía directo si es «ninguno». En la cuenta, «Registrar pago» confirma con importe y método antes de guardar.
+- **Pruebas:** unitarias de pagos **4 passed**; DB de la RPC **6 passed** (nuevo: cancelada rechazada y tipo calculado —`deposit` sin check-in, `full` exacto, `partial` con check-in y en finalizada—; se mantienen importe > saldo, otro hotel y sin permiso); `npm test` completo: **511 unitarias + 405 DB**; typecheck y lint OK. El E2E quedó actualizado al flujo en dos pasos (confirmar) y sigue con guard de skip hasta aplicar la 0141 en remoto.
+
+**Pendiente:** revisar el SQL final de 0141 (en el PR #182); si se autoriza, aplicarla en remoto (con respaldo previo) y recién ahí correr el E2E una vez por test.
+
+## 2026-12-16 — M12 (ajuste 2, solo lectura de código): estados que bloquean pago y moneda del hotel (8.285)
+
+**Contexto:** el responsable revisó la 0141 y, antes de aplicarla, pidió (solo leyendo código) la lista real de estados de `bookings.status` y de dónde sale la moneda del pago. Se ajustó la 0141 (sin aplicar nada en remoto) y se pasó al diagnóstico de M13.
+
+**Hecho comprobado:**
+- **Estados de `bookings.status`** (CHECK en 0012): `pending, confirmed, cancelled, expired, checked_in, checked_out, no_show`. Bloquean el pago además de `cancelled`: `expired` (venció y liberó habitaciones, sin estadía cobrable) y `no_show` (habitaciones canceladas/liberadas; no hay cargo de no-show que cobrar — el cargo por daño es solo post-check-out). Permiten: `pending`, `confirmed`, `checked_in`, `checked_out`.
+- **Moneda:** `payments.currency` existe (`char(3) not null default 'ARS'`) y la 0141 no la seteaba → quedaba fija en `ARS`. Ajuste: la RPC ahora toma `hotels.currency` (0001) y la usa en el insert.
+- **Cambios en 0141:** el rechazo pasó de `status = 'cancelled'` a `status in ('cancelled', 'expired', 'no_show')` con mensaje claro por estado, y el insert suma `currency` desde `hotels.currency`.
+- **Pruebas (local):** DB de la RPC **7 passed** (nuevos: vencida/no-show rechazadas y moneda del hotel —hotel con `currency='USD'` deja pago en `USD`); `npm test` **511 unitarias + 406 DB**; typecheck y lint OK.
+
+**Pendiente:** autorización para aplicar la 0141 en remoto (con respaldo previo) y correr el E2E una vez por test. Sigue el diagnóstico de M13 paso 1 (sin cambios).
