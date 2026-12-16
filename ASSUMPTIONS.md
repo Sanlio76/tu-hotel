@@ -248,3 +248,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** un hotel nunca queda sin Administrador del hotel activo por una baja/demote desde el panel (el admin global también está atado por la misma guarda en la base; su vía de recuperación es asignar otro admin antes o reactivar). Cambiar el rol primario por la vía de rol único (`hotel_set_staff_membership`) reemplaza las filas de `membership_roles` por el nuevo primario: esa vía equivale ahora a una asignación de un solo rol (para multi-rol está `set_membership_roles`).
 - **Impacto si cambia:** si algún día se permite explícitamente dejar un hotel sin admin del hotel (p. ej. traspaso total al admin global), hay que relajar la guarda de la 0136 en ambas RPC.
+
+## A-98 — «Abrir reserva» desde el Calendario: ficha directa en vez de ancla en la lista
+
+- **Supuesto:** desde el Calendario, «abrir una reserva» significa ir a su ficha/cuenta, no a buscarla en la lista paginada. El panel rápido al hacer clic en la barra se mantiene (resumen + acciones), y su botón decide el destino directo. El ancla `#booking-{código}` de la lista sigue existiendo para los enlaces que ya la usan por otros caminos.
+- **Impacto si cambia:** si se quiere volver a la lista como destino, hay que resolver antes la paginación (tab+page correctos) o el ancla seguirá fallando fuera de la primera página.

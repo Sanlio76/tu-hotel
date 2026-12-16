@@ -8312,3 +8312,15 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Estado:** E.176 queda **publicada** con este Worker. Desde acá rige de nuevo el modo solo lectura de la etapa de pruebas: sin cambios de código hasta nueva confirmación (salvo este registro documental).
 
 **Pendiente de decisión (sin cambios aplicados):** `MFA_ENFORCEMENT_ENABLED` en el Worker (H1); `APP_ENV` staging→production (J1); dependencias con `audit fix --force` (I4); commitear `docs/manuales/` (Q2b); Fase C exploratoria.
+
+## 2026-12-15 — Corrección: «Abrir reserva» del Calendario va a la ficha (8.254)
+
+**Contexto:** ítem 10 de la lista del responsable en la etapa de pruebas (cuaderno fuera del repo): al abrir una reserva en el Calendario no redirigía a esa reserva. Rama `correcciones-reserva-calendario` desde `master`, **sin mergear ni publicar** hasta nuevo OK. Sin migración. (El 8.253 de accesibilidad vive en su propia rama en espera.)
+
+**Hecho comprobado (causa raíz):** el clic abre el panel rápido (por diseño) y su botón «Abrir reserva» apuntaba a `/bookings#booking-{código}`; la lista muestra 25 por página en la pestaña «Todas», así que si la reserva no estaba en esa primera página el ancla no existía en el DOM y no había salto (verificado en vivo: elemento ausente, scroll 0).
+
+**Cambio (opción A elegida por el responsable):** los tres destinos «Abrir reserva» del Calendario van ahora directo a la ficha/cuenta (`/bookings/cuenta/{bookingId}`): el del panel rápido (`booking-drag.tsx`) y los dos de `calendar-view.tsx` (segmento sin línea y listado de la vista por habitación). El ancla de la lista sigue existiendo para quien llega desde ahí.
+
+**Verificación:** typecheck/lint/build OK; E2E `calendar` + `calendar-move` = **4 passed**, con aserción nueva en `calendar.spec.ts` (clic en la barra → panel «Abrir reserva» → URL de la cuenta de esa reserva y nombre visible).
+
+**Pendiente de decisión:** mergear y desplegar esta rama (puede ir junto con la tanda de accesibilidad en espera si se quiere un solo deploy); resto igual que en 8.252.
