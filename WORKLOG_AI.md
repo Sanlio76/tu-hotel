@@ -8519,6 +8519,19 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente de decisión:** mergear este PR (con #166–#168 antes, por la numeración de registros). Sin cambios de app ni de base.
 
+## 2026-12-16 — M6: pantalla de extras en Tarifas + precios sin promo con extras en toda la presentación (8.269)
+
+**Contexto:** `PLAN_MUSE.md` paso M6 más la corrección pedida sobre presentación de precios con extras, desde `master` con #170 mergeado. Rama `m6-extras-ui`, sin mergear ni publicar, **sin migración nueva** (la 0137 ya está aplicada en remoto).
+
+**Cambios:**
+- **Tarifas (UI de extras):** columna «Extras» en la lista (nombre, importe y modo por tarifa, o «Sin extras») y grupo «Extras» en el editor de la tarifa: alta (`create_rate_extra`), edición inline por `?extra=` (`update_rate_extra`, con `key` propia para remontar limpio al cambiar de formulario) y archivo con `ConfirmSubmit` (`archive_rate_extra`). Importe en pesos en pantalla → centavos en la base (`parseCents`), textos en español, mensajes de éxito/error conservando el panel abierto (redirect directo a la pestaña con `edit=`).
+- **Presentación sin promo = normal + extras:** helper puro en `stay-price.ts` (`withoutPromoCents`/`promoSavingsCents`, con unitarias). Aplicado en: el tachado de la lista y del formulario de **reserva web** (`reservar/page.tsx` pasa a cotizar con la función singular `public_category_quote`, que trae los extras; el formulario usa las de la categoría elegida y las del action `quoteWebStay`), **«Nueva reserva» del panel** (`quoteNewBooking` suma `withoutPromoCents` y la pantalla tacha ese monto cuando hay promo) y el **arrastre del Calendario** (`stayPrice` acepta extras opcionales; `booking-drag` los pasa y `calendar-view` carga los extras activos por tarifa —con precio propio, cero—). `occupancy.ts` revisado: solo clasifica tramos, no calcula totales, no requirió cambios.
+- **Tests:** unitarias nuevas de `stay-price` (helper con/sin promo y con/sin extras; `stayPrice` con extras por estadía/noche y sin tramo). E2E: en `rates.spec.ts`, CRUD de extras sobre tarifa de prueba (crear por estadía y por noche, editar importe, archivar con confirmación, verlos en la lista; la tarifa y sus extras se limpian al terminar). En `rates-occupancy.spec.ts`, «Nueva reserva» con una tarifa de prueba con extras creados por DB: lo mostrado ($1.500 = $1.000 de 2 noches + $100 estadía + $400 de limpieza) es lo cobrado en la reserva creada; selección de habitación con snapshot/limpiar/restaurar (patrón de `rates.spec.ts`) porque el demo ya no tiene habitaciones sin tarifa propia — el test preexistente del archivo queda *skipped* por su selección vieja, ajeno a este cambio —.
+
+**Verificación:** typecheck/lint OK; `npm test`: unitarias **492/492** y DB **388/388**. E2E del área tocada: `rates.spec.ts` **5 passed** (la primera corrida destapó una carrera del propio test al editar —escribía antes de que montara el formulario de edición: se corrigió esperando el botón y acotando el selector, y los forms llevan `key` para remontar—) y el test nuevo del panel en `rates-occupancy` **1 passed** (+1 skipped preexistente).
+
+**Pendiente de decisión:** mergear este PR (con #170 antes, por la numeración); recién ahí sigue M7 (detalle del cálculo). La publicación sigue sin hacerse.
+
 ## 2026-12-16 — M5: extras de tarifa, parte 1 — tabla, RPCs y cotización (migración 0137, sin UI) (8.267)
 
 **Contexto:** `PLAN_MUSE.md` paso M5, desde cero según M0 (sin trabajo reutilizable de extras). Rama `m5-extras-db-calculo` desde `master` (`6ea8449`, con #166–#169 ya mergeados), sin mergear ni publicar. **La migración 0137 está probada solo en la base local embebida: NO se aplicó en la remota** y espera OK expreso para eso. Sin UI en este paso.

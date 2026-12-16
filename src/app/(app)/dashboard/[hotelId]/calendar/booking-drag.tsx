@@ -54,6 +54,9 @@ export type DragRoom = {
   weekendExtra: number;
   /** Tramos por cantidad de personas (Paquete 23); null = persona extra. */
   occupancy: OccupancyTier[] | null;
+  /** Extras de la tarifa efectiva de la habitación (0137): por estadía y por noche. */
+  extrasPerStayCents?: number;
+  extrasPerNightCents?: number;
 };
 
 /**
@@ -82,6 +85,7 @@ function previewLinePrice(
     line.pricedByGuests ? line.adults : null,
     weekend,
     line.pricedByGuests ? { asAdult: line.childAsAdult, fixedCents: line.childFixedCents } : undefined,
+    { perStayCents: room.extrasPerStayCents ?? 0, perNightCents: room.extrasPerNightCents ?? 0 },
   ).total;
 }
 

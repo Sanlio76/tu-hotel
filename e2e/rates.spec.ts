@@ -323,6 +323,93 @@ test.describe("tarifas (D-199, E.129; pestaña Tarifas del Paquete 20)", () => {
     expect(after!.archived_at).toBeTruthy();
   });
 
+  test("extras de la tarifa: crear, editar y archivar desde el panel; se ven en la lista (M6)", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const { data: hotel } = await admin
+      .from("hotels")
+      .select("id")
+      .eq("slug", "demo-giraldilla")
+      .single();
+    hotelId = hotel!.id;
+    const name = `QA Extras ${Date.now()}`;
+    createdRateName = name;
+    let rateId: string | null = null;
+
+    try {
+      await login(page, DEMO.owner.email, DEMO.owner.password);
+      await page.goto(`/dashboard/${hotelId}/rooms?tab=tarifas`);
+      await page.getByRole("link", { name: "+ Nueva tarifa" }).click();
+      const createPanel = page.getByRole("dialog", { name: "Nueva tarifa" });
+      await createPanel.getByLabel("Nombre").fill(name);
+      await createPanel.getByLabel("Entre semana, por noche ($)").fill("10000");
+      await createPanel.getByRole("button", { name: "Crear tarifa" }).click();
+      await expect(page.getByText(`Tarifa «${name}» creada`)).toBeVisible({ timeout: 20_000 });
+      const { data: rate } = await admin
+        .from("rates")
+        .select("id")
+        .eq("hotel_id", hotelId)
+        .eq("name", name)
+        .is("archived_at", null)
+        .single();
+      rateId = rate!.id as string;
+
+      await page.getByRole("link", { name, exact: true }).click();
+      const panel = page.getByRole("dialog", { name });
+      await expect(panel).toBeVisible();
+
+      // Crear por estadía.
+      await panel.getByLabel("Nombre del extra").fill("Bandeja QA");
+      await panel.getByLabel("Importe ($)").fill("2500");
+      await panel.getByRole("button", { name: "Agregar extra" }).click();
+      await expect(page.getByText("Extra «Bandeja QA» agregado a la tarifa")).toBeVisible({
+        timeout: 20_000,
+      });
+      await expect(panel.getByText(/Bandeja QA/)).toBeVisible();
+      await expect(panel.getByText(/2\.500/)).toBeVisible();
+
+      // Crear por noche.
+      await panel.getByLabel("Nombre del extra").fill("Limpieza QA");
+      await panel.getByLabel("Importe ($)").fill("5000");
+      await panel.getByLabel("Modo").selectOption("per_night");
+      await panel.getByRole("button", { name: "Agregar extra" }).click();
+      await expect(page.getByText("Extra «Limpieza QA» agregado a la tarifa")).toBeVisible({
+        timeout: 20_000,
+      });
+
+      // Editar el de estadía (importe 2500 -> 3000). Esperar el formulario de
+      // edición antes de escribir (si no, se escribe en el de alta).
+      await panel.getByRole("link", { name: "Editar extra Bandeja QA" }).click();
+      await expect(panel.getByRole("button", { name: "Guardar extra" })).toBeVisible();
+      await panel.getByLabel("Nombre del extra").fill("Bandeja QA");
+      await panel.locator('input[name="amountPesos"]').fill("3000");
+      await panel.getByRole("button", { name: "Guardar extra" }).click();
+      await expect(page.getByText("Extra «Bandeja QA» actualizado")).toBeVisible({ timeout: 20_000 });
+      await expect(panel.getByText(/3\.000/)).toBeVisible();
+
+      // Archivar el de noche con confirmación.
+      const nightRow = panel.locator("li", { hasText: "Limpieza QA" });
+      await nightRow.getByRole("button", { name: "Archivar" }).click();
+      await expect(panel.getByText(/¿Archivar el extra «Limpieza QA»/)).toBeVisible();
+      await panel.getByRole("button", { name: "Sí, archivar" }).click();
+      await expect(page.getByText(/Extra archivado/)).toBeVisible({ timeout: 20_000 });
+      await expect(panel.locator("li", { hasText: "Limpieza QA" })).toHaveCount(0);
+
+      // La lista de tarifas muestra los extras vigentes.
+      await page.goto(`/dashboard/${hotelId}/rooms?tab=tarifas`);
+      const row = page
+        .getByRole("row")
+        .filter({ has: page.getByRole("link", { name, exact: true }) });
+      await expect(row).toContainText("Bandeja QA");
+      await expect(row).toContainText(/3\.000/);
+      await expect(row).toContainText("por estadía");
+      await expect(row).not.toContainText("Limpieza QA");
+    } finally {
+      if (rateId) await admin.from("rate_extras").delete().eq("rate_id", rateId);
+    }
+  });
+
   test("fin de semana: el hotel elige las noches y la regla de estadía mixta (E.130)", async ({
     page,
   }) => {

@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { stayPrice } from "@/lib/stay-price";
+import { stayPrice, withoutPromoCents } from "@/lib/stay-price";
 import Link from "next/link";
 
 import { hotelToday } from "@/lib/hotel-today";
@@ -9,6 +9,7 @@ import { categoryPhotoUrl } from "@/lib/room-category";
 import {
   getAvailability,
   getPublicCategories,
+  getPublicCategoryQuote,
   getPublicCategoryQuotes,
   type StayQuote,
   getPublicHotel,
@@ -74,6 +75,27 @@ export default async function ReservarPage({
   const byCategory = new Map(availability.map((row) => [row.category_id, row]));
 
   const selectedCategory = categories.find((c) => c.id === category) ?? null;
+
+  // Cotización singular por tipo (0137): es la que trae los extras por separado,
+  // necesarios para tachar el precio sin promo correcto (normal + extras).
+  const listQuotes = new Map<string, StayQuote | null>();
+  if (nights > 0 && nights <= 60) {
+    const singulars = await Promise.all(
+      categories.map((c) => getPublicCategoryQuote(hotel.id, c.id, checkin!, checkout!, 0)),
+    );
+    categories.forEach((c, i) => listQuotes.set(c.id, singulars[i]));
+  }
+  const selectedQuotes: StayQuote[] =
+    selectedCategory && nights > 0 && nights <= 60
+      ? (
+          await Promise.all(
+            Array.from(
+              { length: Math.min(20, Math.max(1, selectedCategory.max_occupancy || 1)) + 1 },
+              (_, adults) => getPublicCategoryQuote(hotel.id, selectedCategory.id, checkin!, checkout!, adults),
+            ),
+          )
+        ).filter((q): q is StayQuote => q !== null)
+      : [];
 
   // Montos de la reserva recién creada (seña vs. total) para el paso de pago.
   let createdBooking: { total_cents: number; deposit_cents: number | null } | null = null;
@@ -222,6 +244,7 @@ export default async function ReservarPage({
             {categories.map((cat) => {
               const av = byCategory.get(cat.id);
               const free = av?.available_rooms ?? 0;
+              const listQuote = listQuotes.get(cat.id) ?? quotes.get(cat.id)?.find((q) => q.adults === 0);
               // Estimación «desde», noche por noche con fin de semana (E.130).
               const localTotal = stayPrice(
                 {
@@ -235,9 +258,24 @@ export default async function ReservarPage({
                 checkout!,
                 null,
                 cat.weekend,
+                undefined,
+                {
+                  perStayCents: listQuote?.extras_per_stay_cents ?? 0,
+                  perNightCents:
+                    nights > 0 && listQuote?.extras_per_night_cents
+                      ? Math.round(listQuote.extras_per_night_cents / nights)
+                      : 0,
+                },
               ).total;
-              const listQuote = quotes.get(cat.id)?.find((q) => q.adults === 0);
               const total = listQuote?.total_cents ?? localTotal;
+              const sinPromo = listQuote
+                ? withoutPromoCents({
+                    totalCents: listQuote.total_cents ?? 0,
+                    normalCents: listQuote.normal_cents,
+                    extrasPerStayCents: listQuote.extras_per_stay_cents,
+                    extrasPerNightCents: listQuote.extras_per_night_cents,
+                  })
+                : null;
               return (
                 <div
                   key={cat.id}
@@ -281,10 +319,10 @@ export default async function ReservarPage({
                         <span className="font-semibold">
                           {t.desde} {pesos(total)}
                         </span>
-                        {listQuote?.promo_name && listQuote.normal_cents != null && listQuote.normal_cents > total && (
+                        {listQuote?.promo_name && sinPromo != null && sinPromo > total && (
                           <>
                             {" "}
-                            <span className="text-stone-400 line-through">{pesos(listQuote.normal_cents)}</span>{" "}
+                            <span className="text-stone-400 line-through">{pesos(sinPromo)}</span>{" "}
                             <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
                               {listQuote.promo_name}
                             </span>
@@ -336,7 +374,7 @@ export default async function ReservarPage({
               max_occupancy: selectedCategory.max_occupancy,
               occupancy: selectedCategory.occupancy,
             }}
-            quotes={quotes.get(selectedCategory.id) ?? []}
+            quotes={selectedQuotes.length > 0 ? selectedQuotes : (quotes.get(selectedCategory.id) ?? [])}
             t={t as unknown as Record<string, string>}
             depositPercent={
               typeof hotel.settings.deposit_percent === "number"

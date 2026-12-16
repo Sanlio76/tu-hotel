@@ -311,6 +311,91 @@ export async function deriveRateReferenceUsd(formData: FormData) {
   );
 }
 
+/**
+ * Extras de una tarifa (M6, migración 0137): todo por las RPC auditadas.
+ * La vuelta conserva el panel de la tarifa abierto (`edit`), directo a la
+ * pestaña (la ruta legada `/rates` solo conserva ok/error).
+ */
+function extrasRedirect(hotelId: string, rateId: string, key: "ok" | "error", message: string, extraId?: string): never {
+  const params = new URLSearchParams({ tab: "tarifas", [key]: message });
+  if (rateId) params.set("edit", rateId);
+  if (extraId) params.set("extra", extraId);
+  redirect(`/dashboard/${hotelId}/rooms?${params.toString()}`);
+}
+
+function extrasFail(hotelId: string, rateId: string, message: string, extraId?: string): never {
+  extrasRedirect(hotelId, rateId, "error", message, extraId);
+}
+
+function extrasOk(hotelId: string, rateId: string, message: string): never {
+  revalidatePath(`/dashboard/${hotelId}/rates`);
+  revalidatePath(`/dashboard/${hotelId}/rooms`);
+  extrasRedirect(hotelId, rateId, "ok", message);
+}
+
+type ExtraInput = { name: string; amountCents: number; mode: string };
+
+function parseExtraInput(formData: FormData, hotelId: string, rateId: string, extraId?: string): ExtraInput {
+  const name = String(formData.get("name") ?? "").trim();
+  if (name.length < 2 || name.length > 80) {
+    extrasFail(hotelId, rateId, "El nombre del extra debe tener entre 2 y 80 caracteres.", extraId);
+  }
+  const amountCents = parseCents(formData.get("amountPesos"), false);
+  if (amountCents === null) {
+    extrasFail(hotelId, rateId, "Poné el importe del extra en pesos.", extraId);
+  }
+  const mode = String(formData.get("mode") ?? "");
+  if (mode !== "per_stay" && mode !== "per_night") {
+    extrasFail(hotelId, rateId, "Elegí si el extra es por estadía o por noche.", extraId);
+  }
+  return { name, amountCents: amountCents!, mode };
+}
+
+export async function createRateExtra(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "rates", "edit");
+  const rateId = String(formData.get("rateId") ?? "");
+  const input = parseExtraInput(formData, hotelId, rateId);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("create_rate_extra", {
+    p_rate_id: rateId,
+    p_name: input.name,
+    p_amount_cents: input.amountCents,
+    p_mode: input.mode,
+  });
+  if (error) extrasFail(hotelId, rateId, error.message);
+  extrasOk(hotelId, rateId, `Extra «${input.name}» agregado a la tarifa`);
+}
+
+export async function updateRateExtra(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "rates", "edit");
+  const rateId = String(formData.get("rateId") ?? "");
+  const extraId = String(formData.get("extraId") ?? "");
+  const input = parseExtraInput(formData, hotelId, rateId, extraId);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("update_rate_extra", {
+    p_extra_id: extraId,
+    p_name: input.name,
+    p_amount_cents: input.amountCents,
+    p_mode: input.mode,
+  });
+  if (error) extrasFail(hotelId, rateId, error.message, extraId);
+  extrasOk(hotelId, rateId, `Extra «${input.name}» actualizado`);
+}
+
+export async function archiveRateExtra(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "rates", "edit");
+  const rateId = String(formData.get("rateId") ?? "");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("archive_rate_extra", {
+    p_extra_id: String(formData.get("extraId") ?? ""),
+  });
+  if (error) extrasFail(hotelId, rateId, error.message);
+  extrasOk(hotelId, rateId, "Extra archivado. Deja de sumarse a las reservas nuevas.");
+}
+
 export async function setUsdAlertSettings(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");
   await requirePermission(hotelId, "rates", "edit");
