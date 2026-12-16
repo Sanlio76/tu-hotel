@@ -36,6 +36,11 @@ const money = (cents: number) => new RegExp((cents / 100).toLocaleString("es-AR"
 let hotelId = "";
 let rateName: string | null = null;
 let roomId: string | null = null;
+let originalRoomTest: {
+  rate_id: string | null;
+  base_price_cents: number | null;
+  extra_guest_cents: number | null;
+} | null = null;
 const bookingIds: string[] = [];
 const emails: string[] = [];
 
@@ -49,7 +54,12 @@ async function removeBookings() {
 
 test.afterEach(async () => {
   await removeBookings();
-  if (roomId) await admin.from("rooms").update({ rate_id: null }).eq("id", roomId);
+  if (roomId && originalRoomTest) {
+    await admin.from("rooms").update(originalRoomTest).eq("id", roomId);
+  } else if (roomId) {
+    await admin.from("rooms").update({ rate_id: null }).eq("id", roomId);
+  }
+  originalRoomTest = null;
   if (hotelId) await admin.from("room_blocks").delete().eq("hotel_id", hotelId).eq("reason", BLOCK_REASON);
   if (hotelId && rateName) {
     await admin
@@ -91,6 +101,108 @@ async function createOccupancyRate(page: Page, name: string) {
 }
 
 test.describe("tarifas por cantidad de personas (Paquete 23)", () => {
+  test("M6: «Nueva reserva» suma los extras de la tarifa de prueba en lo mostrado y lo cobrado", async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const { data: hotel } = await admin.from("hotels").select("id").eq("slug", "demo-giraldilla").single();
+    hotelId = hotel!.id as string;
+    const { data: room } = await admin
+      .from("rooms")
+      .select("id, code, category_id, rate_id, base_price_cents, extra_guest_cents")
+      .eq("hotel_id", hotelId)
+      .eq("status", "active")
+      .order("sort_order")
+      .limit(1)
+      .single();
+    test.skip(!room, "El demo no tiene una habitación activa para esta prueba.");
+    // Snapshot + limpieza (el demo ya no tiene habitaciones sin tarifa propia):
+    // se restaura en afterEach, como en rates.spec.ts.
+    originalRoomTest = {
+      rate_id: room!.rate_id as string | null,
+      base_price_cents: room!.base_price_cents as number | null,
+      extra_guest_cents: room!.extra_guest_cents as number | null,
+    };
+    await admin
+      .from("rooms")
+      .update({ rate_id: null, base_price_cents: null, extra_guest_cents: null })
+      .eq("id", room!.id);
+    const { checkIn, checkOut } = weekdayStay();
+
+    await login(page, DEMO.owner.email, DEMO.owner.password);
+    rateName = `QA Extras Panel ${Date.now()}`;
+    let rateId = "";
+    try {
+      await createOccupancyRate(page, rateName);
+      const { data: rate } = await admin
+        .from("rates")
+        .select("id, currency")
+        .eq("hotel_id", hotelId)
+        .eq("name", rateName)
+        .is("archived_at", null)
+        .single();
+      rateId = rate!.id as string;
+      roomId = room!.id as string;
+      await admin.from("rooms").update({ rate_id: rateId }).eq("id", roomId);
+      // Extras sobre la tarifa de prueba (se borran al terminar).
+      const { error: extrasError } = await admin.from("rate_extras").insert([
+        {
+          hotel_id: hotelId,
+          rate_id: rateId,
+          name: "Bandeja QA",
+          amount_cents: 10000,
+          currency: rate!.currency as string,
+          mode: "per_stay",
+        },
+        {
+          hotel_id: hotelId,
+          rate_id: rateId,
+          name: "Limpieza QA",
+          amount_cents: 20000,
+          currency: rate!.currency as string,
+          mode: "per_night",
+        },
+      ]);
+      expect(extrasError).toBeNull();
+
+      // Promo que pudiera aplicar a esta tarifa (sin restricción por tarifa o ligada a ella).
+      const { data: promos } = await admin
+        .from("promos")
+        .select("id, promo_rates(rate_id)")
+        .eq("hotel_id", hotelId)
+        .is("archived_at", null);
+      const exact =
+        (promos ?? []).filter((p) => {
+          const linked = (p.promo_rates ?? []) as Array<{ rate_id: string }>;
+          return linked.length === 0 || linked.some((x) => x.rate_id === rateId);
+        }).length === 0;
+
+      const email = `extras-panel-${Date.now()}@demo.local`;
+      emails.push(email);
+      await page.goto(`/dashboard/${hotelId}/bookings/new?roomId=${roomId}&checkIn=${checkIn}&checkOut=${checkOut}`);
+      await page.locator('input[name="guestName"]').fill("QA Extras Panel");
+      await page.locator('input[name="guestEmail"]').fill(email);
+      await page.getByLabel("Adultos").fill("2");
+      const shown = page.getByTestId("new-booking-total");
+      // 2 noches tramo 1-2 ($500/noche) + bandeja $100 una vez + limpieza $200 x2 = $1.500.
+      if (exact) await expect(shown).toHaveText(money(150000), { timeout: 20_000 });
+      const shownText = (await shown.innerText()).trim();
+      await page.getByRole("button", { name: "Crear reserva" }).click();
+      await expect(page.getByText("Reserva creada")).toBeVisible({ timeout: 30_000 });
+      const { data: booking } = await admin
+        .from("bookings")
+        .select("id, total_cents, guests!inner(email)")
+        .eq("hotel_id", hotelId)
+        .eq("guests.email", email)
+        .single();
+      bookingIds.push(booking!.id as string);
+      expect(shownText).toMatch(money(booking!.total_cents as number));
+      if (exact) expect(booking!.total_cents).toBe(150000);
+    } finally {
+      if (rateId) await admin.from("rate_extras").delete().eq("rate_id", rateId);
+    }
+  });
+
   test("Panel y web cobran el tramo de 2, 3 y 4 personas; lo mostrado es lo cobrado", async ({ page }) => {
     test.setTimeout(300_000);
     const { data: hotel } = await admin.from("hotels").select("id").eq("slug", "demo-giraldilla").single();

@@ -319,6 +319,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** en la suite DB (una sola base embebida por corrida), el `id` de usuario define también el perfil: si un archivo deja `is_platform_admin=true` y otro reutiliza el UUID con inserción `on conflict do nothing`, el segundo hereda el privilegio (flake de E.190). Los UUID compartidos que quedan son seguros solo porque sus plantillas hacen upsert del flag correcto en cada `beforeAll` o porque ningún archivo los pone `true`.
 - **Impacto si cambia:** al copiar una plantilla `createUser` a un archivo nuevo, hay que usar UUID propios (o el patrón con upsert del flag) y borrar en el `afterAll` todos los perfiles creados **dentro de los tests**, no solo los del `beforeAll` — el olvido de `PLATFORM2`/`ADMIN2` fue la causa raíz del flake.
 
+## A-112 — M6: la vista previa del arrastre depende de poder leer `rate_extras`
+
+- **Supuesto:** la vista previa del Calendario suma los extras de la tarifa destino leyendo `rate_extras` con la sesión del usuario (RLS `rates.view`). Un rol sin `rates.view` (p. ej. recepción acotada) ve la vista previa sin extras, aunque el precio cobrado al confirmar —que calcula la base— sí los incluye. En la web, la lista usa la cotización singular por tipo (equivalente a la plural con adultos = 0/1 en la base) para tener los extras del renglón más barato.
+- **Impacto si cambia:** si se exige que la vista previa nunca difiera del cobro para ningún rol, hay que exponer los agregados por tarifa desde una función security definer con permiso de lectura (decisión de permisos nueva, fuera de este paso).
+
 ## A-111 — M5: extras planos por habitación, sin descuento de promos
 
 - **Supuesto:** los extras se cobran planos por habitación (la bandeja una vez por estadía, la limpieza por noche) sin importar personas, y las promos no los descuentan (el descuento/paquete aplica solo al precio nocturno, que sigue en `normal_cents`). La moneda es la de la tarifa al crear el extra (las tarifas no cambian de moneda después).

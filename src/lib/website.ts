@@ -278,6 +278,9 @@ export type StayQuote = {
   total_cents: number | null;
   normal_cents: number | null;
   promo_name: string | null;
+  /** Extras de la tarifa (0137); ausentes en la estimación plural (`public_category_quotes`). */
+  extras_per_stay_cents?: number | null;
+  extras_per_night_cents?: number | null;
 };
 
 /**
@@ -303,4 +306,28 @@ export async function getPublicCategoryQuotes(
     out.set(category_id, [...(out.get(category_id) ?? []), quote]);
   }
   return out;
+}
+
+/**
+ * Cotización exacta de un tipo (`public_category_quote`, 0137): trae los
+ * renglones de extras por separado, que la estimación plural no expone.
+ * `adults = 0` cotiza como 1 en la base (sin persona extra / primer tramo).
+ */
+export async function getPublicCategoryQuote(
+  hotelId: string,
+  categoryId: string,
+  checkIn: string,
+  checkOut: string,
+  adults: number,
+): Promise<StayQuote | null> {
+  const supabase = createAnonClient();
+  const { data } = await supabase.rpc("public_category_quote", {
+    p_hotel_id: hotelId,
+    p_category_id: categoryId,
+    p_check_in: checkIn,
+    p_check_out: checkOut,
+    p_adults: adults,
+  });
+  const row = ((data ?? []) as Array<Omit<StayQuote, "adults">>)[0];
+  return row ? { ...row, adults } : null;
 }

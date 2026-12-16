@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { MAX_CHILD_AGE, maxTierGuests, tiersSummary, type OccupancyTier } from "@/lib/occupancy";
-import { stayPrice, type WeekendConfig } from "@/lib/stay-price";
+import { stayPrice, withoutPromoCents, type WeekendConfig } from "@/lib/stay-price";
 import type { StayQuote } from "@/lib/website";
 
 import { quoteWebStay, submitWebBooking, type WebStayQuote } from "../actions";
@@ -105,6 +105,12 @@ export function ReservationForm({
           checkout,
           adults,
           category.weekend,
+          undefined,
+          {
+            perStayCents: quote?.extras_per_stay_cents ?? 0,
+            perNightCents:
+              nights > 0 && quote?.extras_per_night_cents ? Math.round(quote.extras_per_night_cents / nights) : 0,
+          },
         )
       : null;
   const withChildren = ages.length > 0;
@@ -119,7 +125,24 @@ export function ReservationForm({
       ? childQuote.totalCents
       : 0
     : (quote?.total_cents ?? local?.total ?? 0);
-  const normal = withChildren ? (childReady && childQuote.ok ? childQuote.normalCents : null) : (quote?.normal_cents ?? null);
+  // Precio sin promo para el tachado: lo nocturno normal + los extras (la promo no los descuenta).
+  const normal = withChildren
+    ? childReady && childQuote.ok
+      ? withoutPromoCents({
+          totalCents: childQuote.totalCents,
+          normalCents: childQuote.normalCents,
+          extrasPerStayCents: childQuote.extrasPerStayCents,
+          extrasPerNightCents: childQuote.extrasPerNightCents,
+        })
+      : null
+    : quote?.normal_cents != null
+      ? withoutPromoCents({
+          totalCents: quote.total_cents ?? 0,
+          normalCents: quote.normal_cents,
+          extrasPerStayCents: quote.extras_per_stay_cents,
+          extrasPerNightCents: quote.extras_per_night_cents,
+        })
+      : null;
   const promoName = withChildren ? (childReady && childQuote.ok ? childQuote.promoName : null) : (quote?.promo_name ?? null);
   const priceReady = !withChildren || (childReady && childQuote.ok);
   const setChildren = (count: number) =>

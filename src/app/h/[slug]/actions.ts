@@ -312,7 +312,14 @@ export async function initiateWebPayment(formData: FormData) {
 }
 
 export type WebStayQuote =
-  | { ok: true; totalCents: number; normalCents: number; promoName: string | null }
+  | {
+      ok: true;
+      totalCents: number;
+      normalCents: number;
+      promoName: string | null;
+      extrasPerStayCents: number;
+      extrasPerNightCents: number;
+    }
   | { ok: false; message: string };
 
 /**
@@ -339,8 +346,21 @@ export async function quoteWebStay(input: {
     p_children_ages: ages.length > 0 ? ages : null,
   });
   if (error) return { ok: false, message: error.message };
-  const row = ((data ?? []) as Array<{ total_cents: number | null; normal_cents: number | null; promo_name: string | null }>)[0];
+  const row = ((data ?? []) as Array<{
+    total_cents: number | null;
+    normal_cents: number | null;
+    promo_name: string | null;
+    extras_per_stay_cents: number | null;
+    extras_per_night_cents: number | null;
+  }>)[0];
   if (!row) return { ok: false, message: "" };
   if (row.total_cents === null) return { ok: false, message: "no-price" };
-  return { ok: true, totalCents: row.total_cents, normalCents: row.normal_cents ?? row.total_cents, promoName: row.promo_name };
+  return {
+    ok: true,
+    totalCents: row.total_cents,
+    normalCents: row.normal_cents ?? row.total_cents,
+    promoName: row.promo_name,
+    extrasPerStayCents: row.extras_per_stay_cents ?? 0,
+    extrasPerNightCents: row.extras_per_night_cents ?? 0,
+  };
 }

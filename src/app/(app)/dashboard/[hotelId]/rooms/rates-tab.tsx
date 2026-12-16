@@ -8,19 +8,22 @@ import { MIXED_STAY_RULES, NIGHT_LABELS } from "@/lib/stay-price";
 import type { RateAssignmentItem } from "@/lib/rate-assignment";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { EmptyState } from "@/components/ui/empty-state";
-import { inputClass } from "@/components/ui/field";
+import { Field, inputClass } from "@/components/ui/field";
 import { FilterTable } from "@/components/ui/filter-table";
 import { primaryActionClass } from "@/components/ui/page-template";
 import { PanelGroup, SidePanel } from "@/components/ui/side-panel";
 
 import {
   archiveRate,
+  archiveRateExtra,
   createRate,
+  createRateExtra,
   deriveRateReferenceUsd,
   setChildAgeBands,
   setRateReferenceUsd,
   setWeekendSettings,
   updateRate,
+  updateRateExtra,
 } from "../rates/actions";
 import { ChildBandsFields } from "./child-bands-fields";
 import { loadLodgingBase, type RateRow } from "./lodging-data";
@@ -32,6 +35,17 @@ import { UsdAlertSection } from "./usd-alert-section";
 
 type RoomPrice = { room_id: string; rate_id: string | null; source: string };
 type RoomRow = { id: string; code: string; status: string; base_price_cents: number | null };
+type ExtraRow = {
+  id: string;
+  rate_id: string;
+  name: string;
+  amount_cents: number;
+  currency: string;
+  mode: string;
+};
+
+const extraModeLabel = (mode: string) => (mode === "per_night" ? "por noche" : "por estadía");
+const extraText = (e: ExtraRow) => `${e.name} ${formatMoney(e.amount_cents)} (${extraModeLabel(e.mode)})`;
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -78,7 +92,7 @@ export async function RatesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
   const canEdit = can(hotel.permissions, "rates", "edit");
 
   const { supabase, categories, rates, weekend, childBands } = await loadLodgingBase(hotel);
-  const [{ data: roomData }, { data: priceRows }, { data: usdData }] = await Promise.all([
+  const [{ data: roomData }, { data: priceRows }, { data: usdData }, { data: extrasData }] = await Promise.all([
     supabase
       .from("rooms")
       .select("id, code, status, base_price_cents")
@@ -86,7 +100,17 @@ export async function RatesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
       .order("sort_order", { ascending: true }),
     supabase.rpc("hotel_room_prices", { p_hotel_id: hotelId }),
     supabase.from("rates").select("id, reference_usd_cents").eq("hotel_id", hotelId).is("archived_at", null),
+    supabase
+      .from("rate_extras")
+      .select("id, rate_id, name, amount_cents, currency, mode")
+      .eq("hotel_id", hotelId)
+      .is("archived_at", null)
+      .order("created_at", { ascending: true }),
   ]);
+  const extrasByRate = new Map<string, ExtraRow[]>();
+  for (const e of (extrasData ?? []) as ExtraRow[]) {
+    extrasByRate.set(e.rate_id, [...(extrasByRate.get(e.rate_id) ?? []), e]);
+  }
   const rooms = (roomData ?? []) as RoomRow[];
   const usdByRate = new Map(
     ((usdData ?? []) as Array<{ id: string; reference_usd_cents: number | null }>).map((r) => [
@@ -181,6 +205,8 @@ export async function RatesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
 
   const closeHref = lodgingHref(hotelId, { tab: "tarifas" });
   const editing = query.edit ? rates.find((r) => r.id === query.edit) : undefined;
+  const editingExtras = editing ? (extrasByRate.get(editing.id) ?? []) : [];
+  const editingExtra = query.extra ? editingExtras.find((e) => e.id === query.extra) : undefined;
   const changingWeekend = query.cambiar === "finde" && canEdit;
   const changingChildren = query.cambiar === "menores" && canEdit;
   const byOccupancy = (rate: RateRow) => rate.pricing_mode === "by_occupancy" && rate.occupancy.length > 0;
@@ -228,6 +254,18 @@ export async function RatesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
               ) : (
                 <span className="text-stone-400">{formatMoney(rate.night_cents)} · igual</span>
               ),
+          },
+          {
+            key: "extras",
+            label: "Extras",
+            render: (rate) => {
+              const extras = extrasByRate.get(rate.id) ?? [];
+              return extras.length > 0 ? (
+                <span className="text-stone-600">{extras.map((e) => extraText(e)).join(" · ")}</span>
+              ) : (
+                <span className="text-stone-400">Sin extras</span>
+              );
+            },
           },
           {
             key: "applies",
@@ -430,6 +468,118 @@ export async function RatesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
               </p>
             </PanelGroup>
           </form>
+
+          <PanelGroup title="Extras">
+            {editingExtras.length === 0 ? (
+              <p className="text-sm text-stone-600">
+                Esta tarifa no tiene extras. Agregá servicios como el desayuno o la limpieza: se suman a las
+                reservas nuevas como renglones aparte.
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {editingExtras.map((e) => (
+                  <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <span className="text-stone-700">
+                      <span className="font-medium">{e.name}</span> · {formatMoney(e.amount_cents)} ·{" "}
+                      {extraModeLabel(e.mode)}
+                    </span>
+                    <span className="flex items-center gap-2">
+                      <Link
+                        href={lodgingHref(hotelId, { tab: "tarifas", edit: editing.id, extra: e.id })}
+                        scroll={false}
+                        aria-label={`Editar extra ${e.name}`}
+                        className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-brand-800 hover:underline"
+                      >
+                        Editar
+                      </Link>
+                      <form action={archiveRateExtra}>
+                        <input type="hidden" name="hotelId" value={hotelId} />
+                        <input type="hidden" name="rateId" value={editing.id} />
+                        <input type="hidden" name="extraId" value={e.id} />
+                        <ConfirmSubmit
+                          label="Archivar"
+                          question={`¿Archivar el extra «${e.name}»? Deja de sumarse a las reservas nuevas; las ya hechas conservan su precio.`}
+                          confirmLabel="Sí, archivar"
+                        />
+                      </form>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {editingExtra ? (
+              <form key={editingExtra.id} action={updateRateExtra} className="space-y-3 border-t border-stone-200 pt-3">
+                <input type="hidden" name="hotelId" value={hotelId} />
+                <input type="hidden" name="rateId" value={editing.id} />
+                <input type="hidden" name="extraId" value={editingExtra.id} />
+                <Field label="Nombre del extra" required>
+                  <input
+                    name="name"
+                    required
+                    minLength={2}
+                    maxLength={80}
+                    defaultValue={editingExtra.name}
+                    className={inputClass}
+                  />
+                </Field>
+                <Field label="Importe ($)" required>
+                  <input
+                    name="amountPesos"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    required
+                    defaultValue={editingExtra.amount_cents / 100}
+                    className={inputClass}
+                  />
+                </Field>
+                <Field label="Modo" required>
+                  <select name="mode" defaultValue={editingExtra.mode} className={inputClass}>
+                    <option value="per_stay">Por estadía (una vez)</option>
+                    <option value="per_night">Por noche</option>
+                  </select>
+                </Field>
+                <div className="flex flex-wrap gap-2">
+                  <button type="submit" className={primaryActionClass}>
+                    Guardar extra
+                  </button>
+                  <Link
+                    href={lodgingHref(hotelId, { tab: "tarifas", edit: editing.id })}
+                    scroll={false}
+                    className="inline-flex min-h-11 items-center rounded-lg px-4 text-sm text-stone-600 hover:bg-stone-100"
+                  >
+                    Cancelar
+                  </Link>
+                </div>
+              </form>
+            ) : (
+              <form key="nuevo" action={createRateExtra} className="space-y-3 border-t border-stone-200 pt-3">
+                <input type="hidden" name="hotelId" value={hotelId} />
+                <input type="hidden" name="rateId" value={editing.id} />
+                <Field label="Nombre del extra" required>
+                  <input name="name" required minLength={2} maxLength={80} className={inputClass} />
+                </Field>
+                <Field label="Importe ($)" required>
+                  <input name="amountPesos" type="number" min="0" step="0.01" required className={inputClass} />
+                </Field>
+                <Field label="Modo" required>
+                  <select name="mode" defaultValue="per_stay" className={inputClass}>
+                    <option value="per_stay">Por estadía (una vez)</option>
+                    <option value="per_night">Por noche</option>
+                  </select>
+                </Field>
+                <button
+                  type="submit"
+                  className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 px-4 text-sm font-medium hover:bg-stone-100"
+                >
+                  Agregar extra
+                </button>
+              </form>
+            )}
+            <p className="text-xs text-stone-500">
+              Los extras no reciben el descuento de las promos. Las reservas ya hechas conservan su precio.
+            </p>
+          </PanelGroup>
 
           <PanelGroup title="Aplicar esta tarifa a…">
             <RateAssignForm

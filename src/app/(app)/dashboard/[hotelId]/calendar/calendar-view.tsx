@@ -435,16 +435,40 @@ export async function CalendarView({
   const roomPrices = canUpdateBooking
     ? await getRoomPrices(supabase, hotelId)
     : new Map<string, RoomPrice>();
-  const dragRooms = rooms.map((r) => ({
-    id: r.id,
-    code: r.code,
-    categoryName: r.room_categories?.name ?? "Sin tipo",
-    effectiveBase: roomPrices.get(r.id)?.night_cents ?? 0,
-    effectiveExtra: roomPrices.get(r.id)?.extra_guest_cents ?? 0,
-    weekendBase: roomPrices.get(r.id)?.weekend_night_cents ?? 0,
-    weekendExtra: roomPrices.get(r.id)?.weekend_extra_cents ?? 0,
-    occupancy: roomPrices.get(r.id)?.occupancy ?? null,
-  }));
+  // Extras por tarifa (0137) para la vista previa del arrastre. Si el rol no
+  // puede leer rate_extras (RLS rates.view), la vista previa queda sin extras
+  // pero el precio cobrado (base) no cambia.
+  const extrasByRate = new Map<string, { perStayCents: number; perNightCents: number }>();
+  if (canUpdateBooking) {
+    const { data: extraRows } = await supabase
+      .from("rate_extras")
+      .select("rate_id, amount_cents, mode")
+      .eq("hotel_id", hotelId)
+      .is("archived_at", null);
+    for (const e of (extraRows ?? []) as Array<{ rate_id: string; amount_cents: number; mode: string }>) {
+      const agg = extrasByRate.get(e.rate_id) ?? { perStayCents: 0, perNightCents: 0 };
+      if (e.mode === "per_stay") agg.perStayCents += e.amount_cents;
+      else agg.perNightCents += e.amount_cents;
+      extrasByRate.set(e.rate_id, agg);
+    }
+  }
+  const dragRooms = rooms.map((r) => {
+    const price = roomPrices.get(r.id);
+    const extras =
+      price?.rate_id && r.base_price_cents === null ? extrasByRate.get(price.rate_id) : undefined;
+    return {
+      id: r.id,
+      code: r.code,
+      categoryName: r.room_categories?.name ?? "Sin tipo",
+      effectiveBase: price?.night_cents ?? 0,
+      effectiveExtra: price?.extra_guest_cents ?? 0,
+      weekendBase: price?.weekend_night_cents ?? 0,
+      weekendExtra: price?.weekend_extra_cents ?? 0,
+      occupancy: price?.occupancy ?? null,
+      extrasPerStayCents: extras?.perStayCents ?? 0,
+      extrasPerNightCents: extras?.perNightCents ?? 0,
+    };
+  });
   const weekendConfig = await getWeekendConfig(supabase, hotelId);
 
   const hotelBlockedDay = (day: string) =>

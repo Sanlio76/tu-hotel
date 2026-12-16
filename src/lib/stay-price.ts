@@ -79,6 +79,9 @@ export function stayNights(checkIn: string, checkOut: string): string[] {
  * Los menores que cuentan como adulto suman personas; los de monto fijo suman
  * por noche.
  */
+/** Extras de la tarifa (0137): por estadía una vez + por noche por cada noche. */
+export type StayExtras = { perStayCents?: number; perNightCents?: number };
+
 export function stayPrice(
   prices: NightPrices,
   checkIn: string,
@@ -86,6 +89,7 @@ export function stayPrice(
   adults: number | null,
   config: WeekendConfig,
   children: ChildPricing = { asAdult: 0, fixedCents: 0 },
+  extras: StayExtras = {},
 ): { total: number; nights: number; weekendNights: number; missingTier: boolean } {
   const nights = stayNights(checkIn, checkOut);
   const guests = adults === null ? null : adults + children.asAdult;
@@ -115,7 +119,34 @@ export function stayPrice(
     total += night;
     if (guests !== null) total += (extra > 0 ? extra : night) * Math.max(0, guests - 1) + childFixed;
   });
+  // Extras como renglones aparte de la tarifa (0137): por estadía una vez y
+  // por noche por cada noche, sin importar personas. Sin tramo no hay precio
+  // (el retorno anticipado de arriba ya cortó con total 0).
+  total += (extras.perStayCents ?? 0) + (extras.perNightCents ?? 0) * nights.length;
   return { total, nights: nights.length, weekendNights: weekendCount, missingTier: false };
+}
+
+/**
+ * Precio sin promo de una cotización de la base (0137): `normal_cents` solo
+ * trae lo nocturno (la promo no descuenta extras), así que el precio tachado
+ * correcto es normal + los extras de la tarifa.
+ */
+export type QuoteAmounts = {
+  totalCents: number;
+  normalCents: number | null;
+  extrasPerStayCents?: number | null;
+  extrasPerNightCents?: number | null;
+};
+
+export function withoutPromoCents(quote: QuoteAmounts): number | null {
+  if (quote.normalCents === null) return null;
+  return quote.normalCents + (quote.extrasPerStayCents ?? 0) + (quote.extrasPerNightCents ?? 0);
+}
+
+/** Ahorro de la promo respecto del precio sin promo (con extras incluidos en ambos lados). */
+export function promoSavingsCents(quote: QuoteAmounts): number {
+  const without = withoutPromoCents(quote);
+  return without === null ? 0 : Math.max(0, without - quote.totalCents);
 }
 
 export function asMixedStayRule(value: unknown): MixedStayRule {

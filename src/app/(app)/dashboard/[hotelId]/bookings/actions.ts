@@ -438,8 +438,17 @@ export type NewBookingQuote =
   | {
       ok: true;
       totalCents: number;
+      /** Sin promo: normal nocturno + extras de cada habitación (0137). */
+      withoutPromoCents: number;
       byGuests: boolean;
-      rooms: Array<{ code: string; totalCents: number | null; normalCents: number | null; promoName: string | null }>;
+      rooms: Array<{
+        code: string;
+        totalCents: number | null;
+        normalCents: number | null;
+        promoName: string | null;
+        extrasPerStayCents: number;
+        extrasPerNightCents: number;
+      }>;
     }
   | { ok: false; message: string };
 
@@ -475,6 +484,8 @@ export async function quoteNewBooking(input: {
     normal_cents: number | null;
     promo_name: string | null;
     by_guests: boolean;
+    extras_per_stay_cents: number | null;
+    extras_per_night_cents: number | null;
   }>;
   if (rows.some((r) => r.total_cents === null)) {
     return { ok: false, message: "La tarifa no tiene precio para esa cantidad de personas." };
@@ -482,12 +493,18 @@ export async function quoteNewBooking(input: {
   return {
     ok: true,
     totalCents: rows.reduce((sum, r) => sum + (r.total_cents ?? 0), 0),
+    withoutPromoCents: rows.reduce(
+      (sum, r) => sum + (r.normal_cents ?? 0) + (r.extras_per_stay_cents ?? 0) + (r.extras_per_night_cents ?? 0),
+      0,
+    ),
     byGuests: rows[0]?.by_guests ?? false,
     rooms: rows.map((r) => ({
       code: r.room_code,
       totalCents: r.total_cents,
       normalCents: r.normal_cents,
       promoName: r.promo_name,
+      extrasPerStayCents: r.extras_per_stay_cents ?? 0,
+      extrasPerNightCents: r.extras_per_night_cents ?? 0,
     })),
   };
 }

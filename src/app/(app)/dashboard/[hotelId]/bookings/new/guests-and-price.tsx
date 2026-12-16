@@ -155,6 +155,11 @@ export function GuestsAndPrice({
             <p className="flex items-center justify-between">
               <span className="text-stone-600">Total de la estadía</span>
               <span data-testid="new-booking-total" className="text-base font-semibold">
+                {quote.rooms.some((r) => r.promoName) && quote.withoutPromoCents > quote.totalCents && (
+                  <span className="mr-2 text-sm font-normal text-stone-400 line-through">
+                    {pesos(quote.withoutPromoCents)}
+                  </span>
+                )}
                 {pesos(quote.totalCents)}
               </span>
             </p>

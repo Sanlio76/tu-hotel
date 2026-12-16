@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   asMixedStayRule,
   isoWeekday,
+  promoSavingsCents,
   stayNights,
   stayPrice,
+  withoutPromoCents,
   type NightPrices,
 } from "@/lib/stay-price";
 
@@ -73,5 +75,49 @@ describe("stayPrice (D-199, E.130)", () => {
   it("valor desconocido de regla = cada noche con su precio", () => {
     expect(asMixedStayRule("x")).toBe("per_night");
     expect(asMixedStayRule("all_weekend")).toBe("all_weekend");
+  });
+
+  it("extras (0137): por estadía una vez y por noche por cada noche, sin importar personas", () => {
+    const extras = { perStayCents: 250000, perNightCents: 500000 };
+    expect(stayPrice(PRICES, "2099-01-05", "2099-01-06", 1, FRI_SAT, undefined, extras).total).toBe(760000);
+    expect(stayPrice(PRICES, "2099-01-05", "2099-01-08", 1, FRI_SAT, undefined, extras).total).toBe(1780000);
+    expect(stayPrice(PRICES, "2099-01-05", "2099-01-06", 2, FRI_SAT, undefined, extras).total).toBe(763000);
+    // Sin extras (default), igual que antes.
+    expect(stayPrice(PRICES, "2099-01-05", "2099-01-06", 1, FRI_SAT).total).toBe(10000);
+  });
+});
+
+describe("presentación con extras y promo (0137)", () => {
+  it("sin promo ni extras: sin promo = normal y ahorro 0", () => {
+    const q = { totalCents: 30000, normalCents: 30000 };
+    expect(withoutPromoCents(q)).toBe(30000);
+    expect(promoSavingsCents(q)).toBe(0);
+  });
+
+  it("con promo y sin extras: el tachado es el normal y ahorra la diferencia", () => {
+    const q = { totalCents: 27000, normalCents: 30000 };
+    expect(withoutPromoCents(q)).toBe(30000);
+    expect(promoSavingsCents(q)).toBe(3000);
+  });
+
+  it("con extras y sin promo: sin promo suma los extras y no hay ahorro", () => {
+    const q = { totalCents: 760000, normalCents: 10000, extrasPerStayCents: 250000, extrasPerNightCents: 500000 };
+    expect(withoutPromoCents(q)).toBe(760000);
+    expect(promoSavingsCents(q)).toBe(0);
+  });
+
+  it("con promo y extras: la promo solo descuenta lo nocturno (ahorro sobre normal, extras enteros)", () => {
+    // Noche 10000 con 10% dto = 9000; extras 250000 + 500000 sin descontar.
+    const q = { totalCents: 759000, normalCents: 10000, extrasPerStayCents: 250000, extrasPerNightCents: 500000 };
+    expect(withoutPromoCents(q)).toBe(760000);
+    expect(promoSavingsCents(q)).toBe(1000);
+  });
+
+  it("normal null (sin precio) => sin promo null y ahorro 0; extras null cuentan 0", () => {
+    expect(withoutPromoCents({ totalCents: 0, normalCents: null, extrasPerStayCents: 250000 })).toBeNull();
+    expect(promoSavingsCents({ totalCents: 0, normalCents: null })).toBe(0);
+    expect(
+      withoutPromoCents({ totalCents: 10000, normalCents: 10000, extrasPerStayCents: null, extrasPerNightCents: null }),
+    ).toBe(10000);
   });
 });

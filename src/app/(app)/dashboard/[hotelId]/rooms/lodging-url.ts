@@ -13,6 +13,8 @@ export const LODGING_TABS: LodgingTab[] = ["habitaciones", "tipos", "tarifas", "
 export type LodgingParams = {
   tab?: string;
   edit?: string;
+  /** Extra en edición dentro del panel de su tarifa (M6). */
+  extra?: string;
   nuevo?: string;
   /** Panel «Cargar varias a la vez» (E.137). */
   varias?: string;
