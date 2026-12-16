@@ -8453,6 +8453,57 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente de decisión:** mergear este PR; cargar en `.env.local` los valores reales de `BACKUP_DATABASE_URL`/`BACKUP_DIR` para la rutina (la prueba los inyectó por entorno, sin escribirlos) y ejecutar la primera prueba de restauración mensual agendada en la doc; el respaldo de buckets del Storage sigue como procedimiento manual hasta que se pida el script. Después sigue M5.
 
+## 2026-12-16 — Diagnóstico solo lectura: la FK de `bookings` que falla al restaurar (8.263)
+
+**Contexto:** pedido del responsable tras M1b —al restaurar, fallaba la creación de 1 FK de `bookings`—. Tarea de **solo lectura sobre la base** (conteos/catálogo y `pg_dump` de lectura para la reproducción local; nada se escribió en remoto) y sin cambios de código: solo este registro y `docs/RESPALDOS.md`. Rama `m1b-fk-bookings-diagnostico`, sin mergear ni publicar.
+
+**Hecho comprobado:**
+- La FK es **`bookings_guest_id_fkey`**: `public.bookings(guest_id)` → `public.guests(id)` `ON DELETE RESTRICT` (definición completa en el catálogo). Es 1 de las 3 FK de `bookings` (las otras —`created_by`→`auth.users`, `hotel_id`→`hotels`— no tienen huérfanas).
+- Mensaje literal reproducido en la restauración local (PostgreSQL descartable, ya eliminado), además del `La orden era: ALTER TABLE ONLY public.bookings ADD CONSTRAINT bookings_guest_id_fkey …`:
+  `ERROR: insert or update on table "bookings" violates foreign key constraint "bookings_guest_id_fkey"` · `DETALLE: Key (guest_id)=(e8b47baa-19e4-42c1-9da8-ba82d0e41558) is not present in table "guests".`
+- **Hay huérfanas en el origen: 14 reservas** `cancelled` del hotel demo que referencian **7 `guest_id` inexistentes** (2 reservas por huésped; entradas/salidas ene-2027), sobre 268 reservas y 251 huéspedes en total. `guest_id` faltantes: `e17ea8d4…`, `259c523b…`, `2983bf41…`, `fc0cab88…`, `ea22ff27…`, `e8b47baa…`, `3d50ab10…` (ids completos en el informe al responsable). Las otras dos FK de `bookings` tienen 0 huérfanas.
+- No es orden de restauración (la FK se crea al final, con `guests` ya cargada), ni extensión faltante, ni esquema ajeno: los datos de `public` cargan completos y solo falta esa constraint. La constraint figura **validada** (`convalidated=true`) pese a las huérfanas actuales.
+- `docs/RESPALDOS.md` suma la excepción conocida con este diagnóstico y las opciones; typecheck/lint OK y `npm test` unitarias **492/492**, DB **377/378** con el flake conocido de `guests_dedup` (aislada 6/6; solo se tocaron docs).
+
+**Supuesto:** que la FK esté validada con huérfanas presentes indica que esos huéspedes desaparecieron **después** de la validación eludiendo la enforced de la FK (p. ej. borrados con triggers deshabilitados en alguna limpieza/dedup); el mecanismo exacto no se determinó con consultas de solo lectura y no hace falta para decidir.
+
+**Pregunta abierta / pendiente de decisión (sin corregir nada):** qué hacer con las 14 canceladas huérfanas — **A)** borrarlas tras revisar líneas/pagos asociados; **B)** recrear los 7 huéspedes faltantes mínimos; **C)** reapuntarlas a un huésped genérico del hotel; **D)** dejar el origen y aceptar esa FK ausente al restaurar (con la salida de emergencia de excluir la constraint del TOC hasta decidir). Hasta elegir, toda restauración reportará ese único error.
+
+## 2026-12-16 — Diagnóstico solo lectura: cómo pudieron quedar huérfanos 7 huéspedes del demo (8.264)
+
+**Contexto:** seguimiento de E.187 (las 14 canceladas huérfanas). Tarea de solo lectura (sin escribir en la base remota ni cambios de código; solo estos registros). Rama `diagnostico-huerfanas-guests` desde `master`, sin mergear ni publicar. Numeración suponiendo que #166 (8.263) se mergea primero.
+
+**Hecho comprobado — inventario de todo lo que borra `guests` en el repo:**
+- **App (producción): nada borra huéspedes.** En `src/` no hay ningún `.from("guests").delete()`; lo único es la fusión: `guests/actions.ts:168` llama `merge_guests`, que en `0067:102` **reasigna todas las reservas** del duplicado a la ficha principal (sin filtro de estado) y recién en `0067:112` borra el duplicado, en la misma transacción. La limpieza inicial de la propia migración hace lo mismo (`0067:42-43` reasigna, `:52` borra). Como la única FK hacia `guests` es `bookings_guest_id_fkey` (`0012:10`), ese camino **no puede** dejar huérfanas: si quedara alguna reserva sin reasignar, el `delete` final falla y se revierte todo. Ejecutable en cualquier hotel por quien tenga `guests.edit` (o admin global).
+- **E2E (PostgREST contra el demo):** el `global-setup.ts:314-338` borra primero `booking_rooms` y `bookings` y después los huéspedes (orden correcto). Los `finally` de ~24 specs hacen `admin.from("guests").delete()` (p. ej. `guest-pin.spec.ts:155`, `guest-companions.spec.ts:133`, `reception.spec.ts:239`, `transfer-in-house.spec.ts:128`): vía PostgREST, la FK `RESTRICT` **impide** borrar un huésped con reservas (aunque estén canceladas) — el error se ignora y el huésped queda, no al revés —. `calendar-move.spec.ts:210-218` ni siquiera borra el huésped (cancela la reserva si el pago impide borrarla). Alcance: solo el hotel demo (`global-setup.ts:8` exige `demo-giraldilla`; credenciales demo en `e2e/helpers.ts:34-40`).
+- **Tests DB locales:** `delete from public.guests …` en `afterAll` de `agenda_isolation:94`, `bookings:87`, `concurrency:41`, `guests:47`, `guests_dedup:92`, `hotel_today:46`, `room_occupancy:74`, `room_price_overrides:89`, `rules:104`, `web_booking:92` — solo contra el PostgreSQL embebido local (`vitest.db.config.mts` + su `global-setup`), nunca contra remoto, y tras borrar reservas/hotel.
+- **`scripts/verify-staging.ts:120-127`:** borra primero las reservas QA y después los huéspedes QA (PostgREST, orden correcto); es una herramienta manual del operador contra el entorno configurado (staging demo).
+- **Inexistente en todo el repo:** `session_replication_role`, `DISABLE TRIGGER` y `TRUNCATE` de tablas (grep en 0; lo único es el `revoke … truncate` de `audit_log` en `0002:171` y clases CSS `truncate`).
+- **Las huérfanas mismas:** códigos `MOV-DBG1/2-<ts>` (12/12/2026 01:40–01:44 UTC, de a pares por huésped, sin líneas de habitación ni pagos). `MOV-DBG` **no existe en el repo ni en su historial** (`git log -S` vacío). Las `MOV-E2E` del spec vigente (`calendar-move.spec.ts:96-108`) sí tienen huésped existente — ese spec no borra huéspedes —.
+
+**Flake de `guests_dedup` (reproducido):** corriendo `membership_roles.test.ts` + `guests_dedup.test.ts` juntos en la base local embebida, este último falla `23514 ≠ 42501` en `:258` (aislado pasa 6/6). Mecanismo en el código: ambos reutilizan el UUID `78787878-…` (`membership_roles:175` como `PLATFORM2`, al que pone `is_platform_admin=true` en `:179-181`; su `afterAll:79-84` borra perfiles solo de `[ADMIN, MULTI, MANAGER]`, **no** el de `PLATFORM2`); después, `createUser` de `guests_dedup:29-33` inserta el perfil `on conflict do nothing` y conserva el `true`. Así, `merge_guests` supera el chequeo de permiso (`0067:91-96`, vía `is_platform_admin()`) y corta en el de hoteles distintos (`:98-100`, `23514`). Es un problema de aislamiento entre tests locales (mismo UUID + limpieza incompleta; `pos_categories:12` también reutiliza el UUID): **no tiene relación con las huérfanas remotas** ni ejecuta contra remoto.
+
+**Conclusión (supuesto fundado, sin comprobación de la sesión exacta):** ninguna vía de la app, de E2E por PostgREST, de tests locales ni de scripts puede dejar huérfanas — todas chocan con la FK o reasignan antes —. Lo único compatible con la evidencia (`MOV-DBG` fuera del repo, sin líneas, pares por huésped, huéspedes ausentes pese a la FK validada) es una **sesión SQL ad-hoc del 12/12 que insertó esas reservas con `guest_id` inventados o borró huéspedes con la FK deshabilitada** (`session_replication_role=replica` / triggers off, solo posible con SQL directo de superusuario). Impacto: **solo el demo** —sin impacto en hoteles reales por las vías de la app—.
+
+**Recomendación (sin aplicar):** (1) decidir A–D de E.187 para las 14 (verificadas sin líneas ni pagos: la A es la más simple); (2) en el runbook mensual de restauración, sumar el conteo de huérfanas por FK como chequeo previo; (3) corregir el flake en una tarea aparte (UUID único para `PLATFORM2` o limpiar su perfil en el `afterAll`, y/o que `createUser` de `guests_dedup` fuerce `is_platform_admin=false`).
+
+**Pendiente de decisión:** mergear este PR; elegir A–D (E.187) y si se agenda el arreglo del flake. Verificación: typecheck/lint OK (sin cambios de código); el par de tests DB reproducido arriba es la evidencia del flake.
+
+## 2026-12-16 — Corrección autorizada: borradas las 14 reservas huérfanas del demo (opción A de E.187) (8.265)
+
+**Contexto:** el responsable autorizó esta única corrección de datos en la base remota (sin publicar), limitada a las 14 canceladas huérfanas diagnosticadas en E.187/E.188 (códigos `MOV-DBG*`, sin líneas ni pagos). Rama `eliminar-huerfanas-bookings` desde `master`, sin mergear ni publicar. Numeración suponiendo que #166/#167 (8.263/8.264) se mergean primero. No se tocó código.
+
+**Hecho comprobado (en este orden):**
+1. **Respaldo previo completo:** `npm run db:backup` OK — `tuhotel-20261216-015509.dump` (**1.318.924 bytes**) y `tuhotel-auth-20261216-015509.dump` (**5.460 bytes**), ambos con manifiesto en `D:\Respaldos\tuhotel\` (solo nombres y tamaños verificados; sin contenido).
+2. **Re-verificación de solo lectura:** las 14 por id exacto seguían siendo todas `cancelled`, del hotel demo, con `guest_id` inexistente, y el conjunto huérfano actual era exactamente esas 14. Dependientes en **0** en las 8 tablas con FK hacia `bookings` (`booking_rooms`, `payments`, `booking_charges`, `booking_guests`, `pos_sales`, `shift_notes`, `guest_portal_companions`, `room_charge_one_time_codes`). Total de reservas antes: **268**.
+3. **Borrado en una sola transacción** por id exacto (filas bloqueadas `FOR UPDATE` durante el chequeo y el borrado): `rowCount = 14`, confirmado. Sin filtro amplio.
+4. **Control posterior:** total de reservas **254**, ids restantes **0**, huérfanas **0** en las 3 FK de `bookings` (`created_by`, `guest_id`, `hotel_id`).
+5. `docs/RESPALDOS.md`: la excepción de `bookings_guest_id_fkey` quedó marcada como resuelta (con la consulta de conteo de huérfanas para futuros restores).
+
+**Decisión registrada (D-261):** «Sin SQL de escritura ad-hoc sobre producción; todo cambio de datos va por tarea autorizada, con respaldo previo».
+
+**Pendiente:** mergear este PR de registros; la publicación sigue sin hacerse. Verificación de la rama: typecheck/lint y `npm test` en la corrida del PR (solo docs).
+
 ## 2026-12-16 — Tests DB: muertos los UUID compartidos que filtraban `is_platform_admin` (flake de `guests_dedup`, E.190)
 
 **Contexto:** el flake conocido de la suite DB (pasaba aislado 6/6, fallaba en la corrida completa) ya reproducido en E.188 como contaminación entre archivos por UUID de usuario reutilizado. Tarea solo-tests (sin código de app ni base remota): rama `fix-flake-uuids-tests` desde `master`, sin mergear ni publicar. Numeración suponiendo que #166–#168 se mergean primero.

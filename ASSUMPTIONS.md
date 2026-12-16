@@ -299,6 +299,21 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** para que `public` restaure con sus FK y las cuentas conserven sus ids alcanza con los datos de `auth.users` y `auth.identities`; sesiones/refresh tokens no viajan (todos vuelven a entrar) y los factores MFA quedan fuera a propósito (tras restaurar, quien usaba doble factor lo re-inscribe). Que las credenciales restauradas sirvan depende de que el destino corra la misma configuración de `auth` (GoTrue) que el origen; si no, habrá reseteo de claves.
 - **Impacto si cambia:** si en el futuro se quiere restaurar también el segundo factor sin re-inscripción, hay que sumar las tablas `auth.mfa_*` que correspondan al volcado y su orden de restauración (después de `auth.users`, antes de `public`).
 
+## A-107 — Huérfanas en `bookings` con la FK validada: los huéspedes se borraron eludiendo la FK
+
+- **Supuesto:** `bookings_guest_id_fkey` está validada (`convalidated=true`) y aun así hay 14 reservas canceladas del demo cuyo `guest_id` no existe: esos huéspedes se eliminaron después de la validación con la FK no enforced (triggers deshabilitados o `session_replication_role=replica` en alguna limpieza/dedup). El mecanismo exacto no se comprobó (solo lectura) y no bloquea la decisión de corrección.
+- **Impacto si cambia:** si la causa fuera otra (p. ej. restauraciones previas con la FK ausente que luego se validó mal), las opciones de corrección son las mismas (borrar/recrear/reapuntar/aceptar), pero convendría revisar cómo se borran huéspedes referenciados para que no se repita.
+
+## A-108 — Las huérfanas `MOV-DBG` nacieron de una sesión SQL ad-hoc con la FK deshabilitada
+
+- **Supuesto:** las 14 reservas `MOV-DBG1/2` (12/12/2026, sin líneas ni pagos, de a pares por `guest_id`) se insertaron —o quedaron al borrar huéspedes— mediante SQL directo con `session_replication_role=replica` o triggers deshabilitados, fuera del repo (no hay rastro de `MOV-DBG` en código ni historial). No se puede distinguir entre «insertar con ids inventados» y «borrar huéspedes después» con los datos actuales; a efectos de corrección da lo mismo.
+- **Impacto si cambia:** si apareciera evidencia de otra vía (p. ej. un script ya borrado), habría que revisar esa vía; con lo que hay en el repo, ninguna vía de la app puede producirlas en un hotel real.
+
+## A-109 — Correcciones de datos autorizadas: respaldo + ids exactos + transacción única verificada
+
+- **Supuesto:** una corrección de datos acotada (D-261) es segura si cumple la secuencia aplicada el 16/12/2026: respaldo completo previo con manifiestos, re-verificación de solo lectura fila por fila (estado, hotel, huérfana, dependientes en 0), borrado por ids exactos en una transacción con conteo de filas verificado antes del commit, y control posterior (huérfanas en 0, totales esperados). Ningún filtro amplio ni escritura fuera de ese alcance.
+- **Impacto si cambia:** si el volumen creciera (miles de filas), el mismo patrón sigue aplicando pero con ventana de mantenimiento y una corrida de prueba previa sobre el subconjunto; y cualquier duda en la verificación previa detiene la corrección (como se instruyó en esta tarea).
+
 ## A-110 — Tests DB: el perfil `is_platform_admin` es estado global entre archivos
 
 - **Supuesto:** en la suite DB (una sola base embebida por corrida), el `id` de usuario define también el perfil: si un archivo deja `is_platform_admin=true` y otro reutiliza el UUID con inserción `on conflict do nothing`, el segundo hereda el privilegio (flake de E.190). Los UUID compartidos que quedan son seguros solo porque sus plantillas hacen upsert del flag correcto en cada `beforeAll` o porque ningún archivo los pone `true`.
