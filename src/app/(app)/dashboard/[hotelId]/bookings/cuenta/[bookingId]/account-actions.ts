@@ -11,6 +11,9 @@ import { isValidPaymentAmountCents, pesosToCents } from "@/lib/payment-registrat
 import { registerPaymentForBooking } from "@/lib/register-payment";
 import { createClient } from "@/lib/supabase/server";
 
+const VOID_REASON_MIN = 3;
+const VOID_REASON_MAX = 200;
+
 function back(hotelId: string, bookingId: string, key: "ok" | "error", message: string): never {
   revalidatePath(`/dashboard/${hotelId}/bookings/cuenta/${bookingId}`);
   redirect(`/dashboard/${hotelId}/bookings/cuenta/${bookingId}?${key}=${encodeURIComponent(message)}`);
@@ -41,6 +44,34 @@ export async function registerAccountPayment(formData: FormData) {
   if (!result.ok) back(hotelId, bookingId, "error", result.message);
 
   back(hotelId, bookingId, "ok", "Pago registrado.");
+}
+
+/**
+ * Anula un pago desde la cuenta de la reserva (M13): movimiento compensatorio
+ * con motivo obligatorio. La autoridad es la RPC `void_booking_payment`
+ * (0142), que exige `payments.authorize`.
+ */
+export async function voidAccountPayment(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  const bookingId = String(formData.get("bookingId") ?? "");
+  const paymentId = String(formData.get("paymentId") ?? "");
+  const reason = String(formData.get("reason") ?? "").trim();
+
+  if (!paymentId || reason.length < VOID_REASON_MIN) {
+    back(hotelId, bookingId, "error", `Indicá el motivo de la anulación (mínimo ${VOID_REASON_MIN} caracteres).`);
+  }
+  if (reason.length > VOID_REASON_MAX) {
+    back(hotelId, bookingId, "error", `El motivo no puede superar los ${VOID_REASON_MAX} caracteres.`);
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("void_booking_payment", {
+    p_payment_id: paymentId,
+    p_reason: reason,
+  });
+  if (error) back(hotelId, bookingId, "error", error.message);
+
+  back(hotelId, bookingId, "ok", "Pago anulado. El importe vuelve al saldo.");
 }
 
 /** Cargo por daño descubierto después del check-out (D-190): encargado, motivo e incidencia. */

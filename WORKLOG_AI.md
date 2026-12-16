@@ -8765,3 +8765,61 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Pruebas (local):** DB de la RPC **7 passed** (nuevos: vencida/no-show rechazadas y moneda del hotel —hotel con `currency='USD'` deja pago en `USD`); `npm test` **511 unitarias + 406 DB**; typecheck y lint OK.
 
 **Pendiente:** autorización para aplicar la 0141 en remoto (con respaldo previo) y correr el E2E una vez por test. Sigue el diagnóstico de M13 paso 1 (sin cambios).
+
+## 2026-12-16 — M13: anular pagos por movimiento compensatorio (migración 0142 en PR, sin aplicar) (8.286)
+
+**Contexto:** M13 aprobado por el responsable (diseño con importe negativo, `void_booking_payment` y tipo `reversal`). Código en la rama `m13-anular-pagos` (desde `m12-registrar-pagos`), **sin mergear ni publicar**. La 0142 se escribió y probó solo en la base local; **NO se aplicó en remoto**.
+
+**Hecho comprobado:**
+- **Diagnóstico (8.285 previo):** `payments` es inmutable (triggers `payments_no_update`/`no_delete`), `amount_cents > 0` (sin negativos), `type in (deposit/partial/full)`, sin índice único; todos los consumidores suman `sum(amount_cents)`; `payments.authorize` solo lo tiene `hotel_admin`. Propuesta aprobada: fila `reversal` con importe negativo = −(original), lo que hace que saldo/cuenta/recepción/calendario/pase/reportes/exportaciones/respaldo den el neto correcto sin tocarlos.
+- **0142:** `payments` suma `reverses_payment_id` + `unique (id, hotel_id)` + FK compuesta `(reverses_payment_id, hotel_id) → payments(id, hotel_id)`; `type` ampliado a `reversal`; CHECK de `amount_cents` relajado a `> 0` **o** `(< 0 y reverses_payment_id not null)`; índice único parcial `payments_reversal_unique` (un pago se anula una sola vez); policy RLS de insert restringida a pagos normales (`amount_cents > 0`, `type <> 'reversal'`, `reverses_payment_id is null`) para que nadie con `payments.create` se saltee `payments.authorize`; trigger `payments_reversal_guard` (BEFORE INSERT) que exige misma reserva, importe exactamente opuesto, misma moneda y mismo método; RPC `void_booking_payment(p_payment_id, p_reason)` (SECURITY DEFINER) con `payments.authorize`, `for update` del pago y de la reserva, motivo 3–200, no anular una anulación ni re-anular, y auditoría sin datos personales (código de reserva, importe, moneda, motivo).
+- **UI (cuenta):** etiqueta de tipo (`paymentTypeLabel`, `reversal` → «Anulación»); la lista de pagos muestra el tipo y el pago original **tachado** con «Anulado: motivo» cuando tiene reversal, y la fila de anulación con su motivo; botón «Anular» (solo `payments.authorize`) con diálogo de motivo + `ConfirmSubmit` que muestra importe, método y fecha; el saldo pendiente se recalcula solo (suma neta).
+- **Pruebas (local):** unitarias `payment-types` 2 passed; DB `void_booking_payment` 4 passed (insert directo de anulación prohibido por RLS; anulación ok con reversal/auditoría/saldo neto; permiso/motivo/doble/anulación-de-anulación/otro hotel rechazados; trigger rechaza reversal incoherente en importe/moneda/método/reserva). `npm test`: **513 unitarias + 410 DB**; typecheck y lint OK. E2E `void-payment.spec.ts` (cuenta, una vez) escrito con guard de skip hasta aplicar la 0142 en remoto: **no corrido**.
+
+**Pendiente:** revisar el SQL de 0142 (y 0141, que aún no se aplicó); al autorizar, aplicar 0141 + 0142 en remoto (con respaldo previo) y correr los E2E (registro y anulación) una vez cada uno.
+
+## 2026-12-16 — M13 (ajuste): orden de bloqueo, CHECK de equivalencia y ayuda del motivo (8.287)
+
+**Contexto:** ajustes del responsable sobre la 0142 (misma rama `m13-anular-pagos`, sin aplicar nada).
+
+**Hecho comprobado:**
+- **Nombres de CHECK confirmados en la base local** (`pg_constraint` del Postgres embebido): `payments_amount_cents_check`, `payments_method_check`, `payments_type_check` (sin duplicados tras la 0142) → los `DROP CONSTRAINT` son correctos.
+- **`void_booking_payment`:** ahora bloquea **primero la reserva** (`perform ... from bookings ... for update`) y **después el pago** (`select ... for update`), en el mismo orden que `register_booking_payment`; la validación de doble anulación se mantiene.
+- **CHECK de equivalencia:** `(type = 'reversal') = (reverses_payment_id is not null)` (constraint `payments_reversal_type_check`).
+- **UI:** texto de ayuda bajo el motivo «No incluyas datos personales del huésped.».
+- **Pruebas:** DB `void_booking_payment` **5 passed** (nuevo: reversal coherente se inserta; negativo suelto y reversal sin referencia fallan por CHECK). `npm test` **513 unitarias + 411 DB**; typecheck y lint OK.
+
+**Pendiente:** revisión final del SQL de 0142; autorizar aplicación de 0141+0142 en remoto y correr los E2E.
+
+## 2026-12-16 — M13: cierre de la revisión (8.288)
+
+**Pedido del responsable:** cerrar M13 sin aplicar nada en remoto ni publicar.
+- **0142:** el chequeo «Este pago ya fue anulado» (y «No se puede anular una anulación») quedó después de bloquear la reserva y el pago, en ese orden. Los cambios estaban sin commitear en la carpeta `plataforma-muse`; se copiaron a una rama local, sin tocar esa carpeta.
+- **Nombres de CHECK:** confirmados en la base local (`pg_constraint`): `payments_type_check` y `payments_amount_cents_check`, sin duplicados tras la 0142.
+- **0141, sin cambios:** ya bloquea `cancelled`, `expired` y `no_show`, e inserta con `hotels.currency` (las reservas no tienen moneda propia).
+- **UI:** ayuda bajo el motivo, «Anular» solo con `payments.authorize` y confirmación, original tachado con «Anulado» y motivo, etiqueta «Anulación».
+- **Prueba de base:** tras anular, la base permite cobrar otra vez el total (saldo recalculado).
+- **Verificación:** `typecheck` y `lint` OK; `npm test` 513 unitarias y 411 de base.
+- **E2E:** no se corrió; las migraciones 0141 y 0142 no están aplicadas en remoto.
+
+## 2026-12-16 — 0141 y 0142 aplicadas en remoto; E2E de pagos (8.289)
+
+**Pedido del responsable:** autorizó aplicar 0141 y 0142 con el respaldo ya hecho, verificar y correr una vez los E2E puntuales. Sin publicar.
+- **Antes:** la base remota llegaba hasta la 0140 y en la rama solo faltaban 0141 y 0142. El respaldo no se pudo comprobar desde acá (`BACKUP_DIR` no está en `.env.local`); se tomó la confirmación del responsable.
+- **Aplicación:** `npm run db:migrate` aplicó las dos, sin errores (13:40 UTC).
+- **Verificación (solo lectura):** ambas en `schema_migrations`; existen `register_booking_payment(uuid, integer, text)` y `void_booking_payment(uuid, text)` (authenticated sí, anon no); los cuatro CHECK de `payments`, el índice único `payments_reversal_unique` y la policy de insert están como se esperaba. Producción responde.
+- **E2E (`booking-payments` y `void-payment`), una sola corrida: 3 de 3 fallaron, por las pruebas.**
+  - Saldo (2 casos): la prueba espera `$600` / `$2.500` sin espacio y la pantalla muestra `$ 600` / `$ 2.500`. Los pasos posteriores (registrar en la cuenta y anular) quedaron sin probar en pantalla.
+  - Nueva reserva con seña: `waitForURL(/\/bookings/)` ya coincide con `/bookings/new`, así que consulta antes de que la reserva exista. En la base la reserva se creó bien: confirmada, con una seña de 1000 centavos por transferencia.
+- **Limpieza:** la reserva QA que quedó confirmada en la demo se canceló a mano.
+- **Pendiente:** corregir las dos pruebas y repetirlas, con autorización.
+
+## 2026-12-16 — E2E de pagos corregidos y verificados en staging (8.290)
+
+**Pedido del responsable:** preparar M12/M13 para presentación/publicación; con E2E verdes, integrar #182 y después #183. Publicación aún no autorizada; antes requiere respaldo nuevo y suite completa única sobre `master` actualizado.
+- **E.202/E.203:** se corrigió la tolerancia al espacio entre símbolo e importe. En el E2E de creación, se espera el redirect de éxito `/bookings?ok=` (la acción lo emite solo después de persistir la reserva y completar la RPC del pago), evitando que `/bookings/new` satisfaga la espera.
+- **E2E staging/demo:** `booking-payments` y `void-payment`, 3/3 passed: seña al crear, registro del saldo desde la cuenta y anulación con motivo desde la cuenta; saldo y movimientos verificados. `global-setup` reportó 0 restos previos y restauró el contenido del sitio al terminar.
+- **Estado GitHub consultado:** #182 abierto, CI verde, base `master`, mergeable; #183 abierto, CI verde, base `m12-registrar-pagos`, mergeable. La cabeza de #183 contiene a #182; se confirmó previamente que GitHub los mantiene apilados.
+- **Pendientes antes de publicar:** respaldar `public` y `auth` con manifiestos verificados; después de integrar, actualizar `master` y correr la suite completa exactamente una vez. No se hizo merge ni deploy en esta entrada.
+- **Pendientes heredados de E.201:** revisar los fallos conocidos de `lodging`/`rooms-rate`, el caso omitido en `rates-occupancy` por habitación sin tarifa propia, y flakes de `calendar`/`team` anotados en 8.274.
+- **Decisiones y supuestos:** no se agregan decisiones de producto ni supuestos configurables nuevos.
