@@ -319,6 +319,12 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** en la suite DB (una sola base embebida por corrida), el `id` de usuario define también el perfil: si un archivo deja `is_platform_admin=true` y otro reutiliza el UUID con inserción `on conflict do nothing`, el segundo hereda el privilegio (flake de E.190). Los UUID compartidos que quedan son seguros solo porque sus plantillas hacen upsert del flag correcto en cada `beforeAll` o porque ningún archivo los pone `true`.
 - **Impacto si cambia:** al copiar una plantilla `createUser` a un archivo nuevo, hay que usar UUID propios (o el patrón con upsert del flag) y borrar en el `afterAll` todos los perfiles creados **dentro de los tests**, no solo los del `beforeAll` — el olvido de `PLATFORM2`/`ADMIN2` fue la causa raíz del flake.
 
+## A-115 — M9 paso 1: «pares en riesgo» sin filtro de solapamiento (no cambia el resultado)
+
+- **Supuesto:** al contar pares que pierden distinción o cambian de ganador al clampear a 0–10 no se filtró por solapamiento de fechas, mínimo de noches ni restricción por tarifa (eso depende de cada estadía cotizada). Es el corte más conservador (cuenta todo par del mismo hotel).
+- **Impacto si cambia:** ninguno hoy (hay una sola promo activa en toda la base, prioridad 0); si en el futuro hubiera promos fuera de rango, el conteo fino debería hacerse por estadía cotizada, no por par de promos.
+- **Ejecución (16/12/2026):** con todas las prioridades reales en 0–10 (57 en 0 y 1 archivada en 10), el pre-chequeo de la 0138 pasó sin tocar datos y el `CHECK` quedó activo también sobre archivadas: ninguna promo futura puede cargarse fuera de rango por ninguna vía (RPC, insert directo o update).
+
 ## A-112 — M6: la vista previa del arrastre depende de poder leer `rate_extras`
 
 - **Supuesto:** la vista previa del Calendario suma los extras de la tarifa destino leyendo `rate_extras` con la sesión del usuario (RLS `rates.view`). Un rol sin `rates.view` (p. ej. recepción acotada) ve la vista previa sin extras, aunque el precio cobrado al confirmar —que calcula la base— sí los incluye. En la web, la lista usa la cotización singular por tipo (equivalente a la plural con adultos = 0/1 en la base) para tener los extras del renglón más barato.

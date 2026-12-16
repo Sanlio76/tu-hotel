@@ -8586,3 +8586,30 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Verificación posterior en remoto:** existe `rate_extras` con sus 11 columnas; `room_stay_quote_people`, `panel_booking_quote` y `public_category_quote` devuelven las columnas de extras; `room_stay_extras_quote` existe y `has_function_privilege` confirma EXECUTE **false** para `anon` y `authenticated`. Las 3 cotizaciones repetidas dieron **total y normal idénticos** a los de control, promo igual (`Promo 2` en la primera) y extras en 0; total de reservas sin cambios (254).
 
 **Pendiente:** el OK del responsable para mergear el PR #170 (este registro va en la misma rama); publicar recién cuando se pida. Con la 0137 aplicada, M6 (pantalla de extras) puede apoyarse en las RPCs de esta migración.
+
+## 2026-12-16 — M9 paso 1 (solo lectura): auditoría de prioridades de promos y diagnóstico de «Promo 2» (8.272)
+
+**Contexto:** `PLAN_MUSE.md` paso M9, paso 1 únicamente (contar y mostrar; el paso 2 —migración a la escala 0–10— espera OK expreso). Solo lectura sobre la base: script nuevo `scripts/audit-promo-priorities.ts` (`npm run audit:promos`) + consultas de diagnóstico. Rama `m9-auditoria-promos` desde `master` con #173 mergeado, sin mergear ni publicar.
+
+**Hecho comprobado:**
+- **En toda la base hay 1 sola promo activa:** la del demo (`demo-giraldilla`), prioridad **0** (dentro de rango). Por hotel (activas): demo 1, y 0 en `demo-otro-hotel`, `lagiraldilla`, `prueba` y `prueba2`. Totales: <0 = 0, >10 = 0, pares que pierden distinción al clampear a 0–10 = 0, pares cuyo ganador cambiaría = 0. **El paso 2 no tiene nada que clampear hoy.**
+- **Promos del demo:** 1 activa y 55 archivadas (restos de tests `QA Promo …`, todas descuento 10% con prioridad 0, ya archivadas). La única activa es **«Promo 2»**: paquete de **3 noches por $250.000** (`package_price_cents` 25.000.000), `extra_at_rate`, prioridad 0, sin vigencia acotada ni mínimo de noches, base `stay`, sin restricción por tarifa.
+- **«Promo 2» es un error de carga, no un error de cálculo:** la hab. 101 cotiza $20.000/noche por tramo 1–2 personas (normal de 3 noches con 2 adultos = $60.000); el paquete sale $250.000 (4,2×) y la cotización lo aplica tal cual (1 noche $20.000 sin promo, 2 noches $40.000, 3 noches $250.000, 4 noches $270.000 = paquete + 1 noche suelta). Un precio de paquete pensado como promoción no puede costar más que el doble del precio regular de las mismas noches; lo cargado es incompatible con cualquier intención promocional razonable (no se confirma el valor que se quiso cargar).
+- El cálculo en sí es fiel a lo configurado: un paquete cobra su precio fijo por las noches cubiertas más los adicionales por persona (acá $0 en el tramo 1–2), sin comparar contra el precio normal.
+
+**Supuesto:** los «pares que hoy se distinguen solo por valores >10» se contaron a nivel par de promos del mismo hotel sin filtrar por solapamiento de fechas/tarifas (el solapamiento real depende de cada estadía); con una sola promo activa en toda la base el conteo es 0 bajo cualquier definición razonable.
+
+**Pendiente de decisión (paso 2, detenido):** con OK del responsable — migración que clampee prioridades fuera de 0–10 **fallando** (no recortando en silencio) si surgieran empates nuevos, `CHECK 0–10`, y UI con mínimo 0 / máximo 10 + ayudas. Aparte, la corrección de «Promo 2» en el demo queda para otra autorización (no se tocó nada). Verificación: typecheck/lint de la rama; el script corre en solo lectura (SELECT) contra la base configurada.
+
+## 2026-12-16 — M9 paso 2: migración 0138 aplicada en remoto (prioridad 0–10) + UI (8.273)
+
+**Contexto:** paso 2 autorizado por el responsable, sobre esta misma rama del PR #174 (sin mergear ni publicar). Secuencia de salvaguardas cumplida en orden: arreglo y verificación local → respaldo → conteo previo → aplicación → verificación posterior.
+
+**Cambios:**
+- **Migración `0138_promo_priority_range.sql`:** pre-chequeos que **fallan con mensaje claro sin tocar datos** si hubiera valores fuera de rango o pares de promos activas que empatarían al clampear; recién entonces `CHECK (priority between 0 and 10)` en `promos`. `save_promo` recreada idéntica a la 0119 más la validación de rango con el mensaje «La prioridad va de 0 a 10». Sin `UPDATE` de datos en la migración.
+- **UI (`promo-fields.tsx` + `rates/promos/actions.ts`):** input de prioridad `min=0 max=10`, ayuda «De 0 a 10. Si aplican dos promos, gana la de mayor prioridad» y validación en el servidor con el mismo mensaje exacto antes de la RPC.
+- **Tests:** DB en `promos.test.ts` (límites 0 y 10 aceptados; 11 y −1 rechazados por la RPC y por el `CHECK`, incluso en update e insert archivado) y E2E de la pantalla de promos (ayuda visible, 10 se guarda, 11 queda fuera de rango sin tocar la promo guardada; promos de prueba archivadas al terminar).
+
+**Evidencia:** typecheck/lint OK; `npm test` unitarias **504/504** y DB **392/392** (con la 0138 aplicada desde cero en la base local embebida); E2E `promos` **2 passed** contra el remoto todavía sin la migración (la validación de pantalla/servidor TS ya regía). **Respaldo previo:** par `tuhotel-20261216-044813` (`public` 1.337.397 bytes + `auth` 5.450 bytes, manifiestos verificados). **Conteo previo:** única pendiente la 0138; 58 promos en total (57 prioridad 0 —56 previas más la del E2E recién archivada— y 1 archivada en 10), 1 activa. **Aplicación:** `db:migrate` el **16/12/2026 04:50:07–04:50:11 (-03:00)**, 1 migración, exit 0. **Verificación posterior:** constraint `promos_priority_range` presente (`CHECK priority 0..10`); conteo y prioridades **idénticos** (58 total, suma 10, 1 activa; distribución 0×57 + 10×1) y auditoría repetida sin cambios.
+
+**Pendiente:** el OK para mergear el PR #170…(#174) y publicar cuando se pida; la corrección de «Promo 2» sigue sin aplicar (no era parte de esta autorización).

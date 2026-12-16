@@ -15,6 +15,7 @@
     "test:e2e": "npm run build && playwright test",
     "db:migrate": "tsx scripts/migrate-cli.ts",
     "db:backup": "tsx scripts/backup-db.ts",
+    "audit:promos": "tsx scripts/audit-promo-priorities.ts",
     "seed:demo": "tsx scripts/seed-demo.ts",
     "env:check": "tsx scripts/check-env.ts",
     "build:cloudflare": "opennextjs-cloudflare build && tsx scripts/worker-env.ts",

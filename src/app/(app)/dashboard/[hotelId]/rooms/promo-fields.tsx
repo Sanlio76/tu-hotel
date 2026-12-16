@@ -57,15 +57,16 @@ export function PromoFields({
             <input
               name="priority"
               type="number"
-              min="-1000"
-              max="1000"
+              min="0"
+              max="10"
+              step="1"
               defaultValue={promo?.priority ?? 0}
               aria-describedby={priorityHelpId}
               className={inputClass}
             />
           </Field>
           <p id={priorityHelpId} className="text-xs text-stone-500 sm:col-span-2">
-            Si aplican dos, gana la mayor.
+            De 0 a 10. Si aplican dos promos, gana la de mayor prioridad
           </p>
         </div>
       </PanelGroup>
