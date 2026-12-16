@@ -8453,6 +8453,22 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente de decisión:** mergear este PR; cargar en `.env.local` los valores reales de `BACKUP_DATABASE_URL`/`BACKUP_DIR` para la rutina (la prueba los inyectó por entorno, sin escribirlos) y ejecutar la primera prueba de restauración mensual agendada en la doc; el respaldo de buckets del Storage sigue como procedimiento manual hasta que se pida el script. Después sigue M5.
 
+## 2026-12-16 — Diagnóstico solo lectura: la FK de `bookings` que falla al restaurar (8.263)
+
+**Contexto:** pedido del responsable tras M1b —al restaurar, fallaba la creación de 1 FK de `bookings`—. Tarea de **solo lectura sobre la base** (conteos/catálogo y `pg_dump` de lectura para la reproducción local; nada se escribió en remoto) y sin cambios de código: solo este registro y `docs/RESPALDOS.md`. Rama `m1b-fk-bookings-diagnostico`, sin mergear ni publicar.
+
+**Hecho comprobado:**
+- La FK es **`bookings_guest_id_fkey`**: `public.bookings(guest_id)` → `public.guests(id)` `ON DELETE RESTRICT` (definición completa en el catálogo). Es 1 de las 3 FK de `bookings` (las otras —`created_by`→`auth.users`, `hotel_id`→`hotels`— no tienen huérfanas).
+- Mensaje literal reproducido en la restauración local (PostgreSQL descartable, ya eliminado), además del `La orden era: ALTER TABLE ONLY public.bookings ADD CONSTRAINT bookings_guest_id_fkey …`:
+  `ERROR: insert or update on table "bookings" violates foreign key constraint "bookings_guest_id_fkey"` · `DETALLE: Key (guest_id)=(e8b47baa-19e4-42c1-9da8-ba82d0e41558) is not present in table "guests".`
+- **Hay huérfanas en el origen: 14 reservas** `cancelled` del hotel demo que referencian **7 `guest_id` inexistentes** (2 reservas por huésped; entradas/salidas ene-2027), sobre 268 reservas y 251 huéspedes en total. `guest_id` faltantes: `e17ea8d4…`, `259c523b…`, `2983bf41…`, `fc0cab88…`, `ea22ff27…`, `e8b47baa…`, `3d50ab10…` (ids completos en el informe al responsable). Las otras dos FK de `bookings` tienen 0 huérfanas.
+- No es orden de restauración (la FK se crea al final, con `guests` ya cargada), ni extensión faltante, ni esquema ajeno: los datos de `public` cargan completos y solo falta esa constraint. La constraint figura **validada** (`convalidated=true`) pese a las huérfanas actuales.
+- `docs/RESPALDOS.md` suma la excepción conocida con este diagnóstico y las opciones; typecheck/lint OK y `npm test` unitarias **492/492**, DB **377/378** con el flake conocido de `guests_dedup` (aislada 6/6; solo se tocaron docs).
+
+**Supuesto:** que la FK esté validada con huérfanas presentes indica que esos huéspedes desaparecieron **después** de la validación eludiendo la enforced de la FK (p. ej. borrados con triggers deshabilitados en alguna limpieza/dedup); el mecanismo exacto no se determinó con consultas de solo lectura y no hace falta para decidir.
+
+**Pregunta abierta / pendiente de decisión (sin corregir nada):** qué hacer con las 14 canceladas huérfanas — **A)** borrarlas tras revisar líneas/pagos asociados; **B)** recrear los 7 huéspedes faltantes mínimos; **C)** reapuntarlas a un huésped genérico del hotel; **D)** dejar el origen y aceptar esa FK ausente al restaurar (con la salida de emergencia de excluir la constraint del TOC hasta decidir). Hasta elegir, toda restauración reportará ese único error.
+
 ## 2026-12-16 — Diagnóstico solo lectura: cómo pudieron quedar huérfanos 7 huéspedes del demo (8.264)
 
 **Contexto:** seguimiento de E.187 (las 14 canceladas huérfanas). Tarea de solo lectura (sin escribir en la base remota ni cambios de código; solo estos registros). Rama `diagnostico-huerfanas-guests` desde `master`, sin mergear ni publicar. Numeración suponiendo que #166 (8.263) se mergea primero.

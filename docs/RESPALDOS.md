@@ -155,6 +155,22 @@ psql "postgres://..." -c "select (select count(*) from auth.users),(select count
 psql "postgres://..." -c "select count(*) from pg_constraint where contype='f' and confrelid='auth.users'::regclass;"
 ```
 
+> **Excepción conocida en la restauración de `public` (diagnóstico del 16/12/2026, sin
+> corregir —decisión pendiente del responsable):** la creación de la FK
+> `bookings_guest_id_fkey` (`public.bookings.guest_id` → `public.guests(id)`) falla
+> porque **en el origen ya hay 14 reservas huérfanas** (todas `cancelled`, del hotel
+> demo, sin el huésped referenciado: 7 `guest_id` inexistentes × 2 reservas). El error
+> literal al restaurar es `insert or update on table "bookings" violates foreign key
+> constraint "bookings_guest_id_fkey"` con detalle `Key (guest_id)=(…) is not present
+> in table "guests"`. Los datos cargan completos; lo único que no se crea es esa FK.
+> No es orden de restauración ni extensión faltante. Opciones sobre la mesa (ninguna
+> aplicada): **A)** borrar esas 14 reservas canceladas tras revisar sus líneas/pagos
+> asociados; **B)** recrear los 7 huéspedes faltantes mínimos; **C)** reapuntarlas a un
+> huésped genérico del hotel; **D)** dejar el origen como está y aceptar que esa FK no
+> se cree al restaurar (salida de emergencia: restaurar excluyendo esa constraint del
+> TOC con `pg_restore -l` hasta decidir). Hasta que se decida, todo restore va a
+> reportar ese único error de FK además de los avisos esperables.
+>
 > Verificado en M1/M1b (15–16/12/2026): respaldo real contra la base vigente y
 > restauración completa en un PostgreSQL local descartable (eliminado al terminar)
 > siguiendo este orden —**auth primero, `public` después**—: conteos de origen y
