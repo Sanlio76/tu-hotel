@@ -259,6 +259,70 @@ test.describe("tarifas (D-199, E.129; pestaña Tarifas del Paquete 20)", () => {
     ).toContainText(`(${room!.code})`);
   });
 
+  test("archivar tarifa: en uso se ve deshabilitado con el conteo y accesos directos; sin uso archiva (M4)", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const { data: hotel } = await admin
+      .from("hotels")
+      .select("id, currency")
+      .eq("slug", "demo-giraldilla")
+      .single();
+    hotelId = hotel!.id;
+    const room = await pickRoomForRateTest(hotel!.id);
+
+    const name = `QA Archivar ${Date.now()}`;
+    extraCreatedRateNames = [name];
+    const currency = (hotel!.currency as string | null) ?? "ARS";
+    const { data: rate } = await admin
+      .from("rates")
+      .insert({ hotel_id: hotelId, name, night_cents: 3_333_300, extra_guest_cents: 0, currency })
+      .select("id")
+      .single();
+    expect(rate).toBeTruthy();
+    await admin.from("rooms").update({ rate_id: rate!.id }).eq("id", room.id);
+
+    await login(page, DEMO.owner.email, DEMO.owner.password);
+    await page.goto(`/dashboard/${hotelId}/rooms?tab=tarifas`);
+    const row = page
+      .getByRole("row")
+      .filter({ has: page.getByRole("link", { name, exact: true }) });
+    await expect(row).toContainText(`(${room.code})`);
+
+    // Acceso directo desde la lista: el código abre la habitación.
+    await row.getByRole("link", { name: String(room.code), exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`tab=habitaciones.*edit=${room.id}`));
+    await expect(page.getByRole("dialog", { name: `Habitación ${room.code}` })).toBeVisible({
+      timeout: 20_000,
+    });
+
+    // En uso: Archivar siempre visible pero deshabilitado, con el conteo.
+    await page.goto(`/dashboard/${hotelId}/rooms?tab=tarifas&edit=${rate!.id}`);
+    const panel = page.getByRole("dialog", { name });
+    await expect(panel.getByRole("button", { name: "Archivar esta tarifa" })).toBeDisabled();
+    await expect(
+      panel.getByText(/Está en uso en 0 tipos y 1 habitación: asigná otra tarifa antes/),
+    ).toBeVisible();
+
+    // Sin uso: archiva con confirmación (baja lógica).
+    await admin.from("rooms").update({ rate_id: null }).eq("id", room.id);
+    await page.goto(`/dashboard/${hotelId}/rooms?tab=tarifas&edit=${rate!.id}`);
+    const panel2 = page.getByRole("dialog", { name });
+    const archiveButton = panel2.getByRole("button", { name: "Archivar esta tarifa" });
+    await expect(archiveButton).toBeEnabled();
+    await archiveButton.click();
+    await expect(panel2.getByText(/¿Archivar/)).toBeVisible();
+    await panel2.getByRole("button", { name: "Sí, archivar" }).click();
+    await expect(page.getByText("Tarifa archivada")).toBeVisible({ timeout: 30_000 });
+
+    const { data: after } = await admin
+      .from("rates")
+      .select("archived_at")
+      .eq("id", rate!.id)
+      .single();
+    expect(after!.archived_at).toBeTruthy();
+  });
+
   test("fin de semana: el hotel elige las noches y la regla de estadía mixta (E.130)", async ({
     page,
   }) => {

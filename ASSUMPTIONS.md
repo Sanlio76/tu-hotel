@@ -288,3 +288,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** las páginas de huésped con encabezado reducido son los segmentos reales `mi-estadia` y `checkin` (esta última es la ruta vieja que redirige a `mi-estadia#checkin`); la lista histórica del gate decía «check-in», segmento que nunca existió como ruta, así que la página de redirección seguía la configuración del sitio en vez de forzarse. El pie del layout (nombre del hotel + línea legal/demostración) se conserva en todas las páginas: la duplicación señalada era solo entre encabezado y breadcrumb superior del portal.
 - **Impacto si cambia:** si algún día nace una ruta `/check-in/…` propia, hay que sumarla a `GUEST_SEGMENTS`; si el pie también debe reducirse en el portal, es otro cambio de layout fuera de este paso.
+
+## A-105 — M4: conteos de «está en uso» (tipos directos, habitaciones efectivas)
+
+- **Supuesto:** N son los tipos con esa tarifa asignada directamente (`room_categories.rate_id`) y M las habitaciones que hoy cobran esa tarifa (propia o heredada, sin precio propio; el mismo conteo que la columna «Se aplica a» y que bloquea `archive_rate`). La explicación singulariza («1 tipo», «1 habitación») sobre la plantilla del plan.
+- **Impacto si cambia:** si M contara solo habitaciones con tarifa propia (sin heredar), el texto podría decir 0 con la tarifa igualmente en uso vía un tipo; la fuente de verdad sigue siendo `archive_rate` en la base.

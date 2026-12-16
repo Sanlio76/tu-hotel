@@ -96,7 +96,7 @@ export async function RatesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
   );
   // Habitaciones que hoy cobran cada tarifa (la propia o la de su tipo; sin precio propio).
   const roomsByRate = new Map<string, number>();
-  const roomCodesByRate = new Map<string, string[]>();
+  const roomRefsByRate = new Map<string, Array<{ id: string; code: string }>>();
   const roomCodeById = new Map(rooms.map((r) => [r.id, r.code]));
   const priceByRoom = new Map<string, RoomPrice>();
   for (const p of (priceRows ?? []) as RoomPrice[]) {
@@ -104,7 +104,7 @@ export async function RatesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
     if (p.rate_id && (p.source === "room_rate" || p.source === "category_rate")) {
       roomsByRate.set(p.rate_id, (roomsByRate.get(p.rate_id) ?? 0) + 1);
       const code = roomCodeById.get(p.room_id);
-      if (code) roomCodesByRate.set(p.rate_id, [...(roomCodesByRate.get(p.rate_id) ?? []), code]);
+      if (code) roomRefsByRate.set(p.rate_id, [...(roomRefsByRate.get(p.rate_id) ?? []), { id: p.room_id, code }]);
     }
   }
   // Ítems para «Aplicar esta tarifa a…» (paso 1): cada tipo con su tarifa
@@ -136,9 +136,45 @@ export async function RatesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
   const appliesTo = (rate: RateRow) => {
     const types = categories.filter((c) => c.rate_id === rate.id).map((c) => `Tipo ${c.name}`);
     const count = roomsByRate.get(rate.id) ?? 0;
-    const codes = roomCodesByRate.get(rate.id) ?? [];
+    const codes = (roomRefsByRate.get(rate.id) ?? []).map((r) => r.code);
     const roomPart = `${count} ${count === 1 ? "habitación" : "habitaciones"}${codes.length > 0 ? ` (${codes.join(", ")})` : ""}`;
     return [...types, roomPart].join(" · ");
+  };
+  // M4: la columna «Se aplica a» enlaza directo al tipo y a cada habitación
+  // que usa la tarifa, para poder reasignarlas sin buscarlas a mano.
+  const appliesToCell = (rate: RateRow) => {
+    const usedTypes = categories.filter((c) => c.rate_id === rate.id);
+    const refs = roomRefsByRate.get(rate.id) ?? [];
+    const count = roomsByRate.get(rate.id) ?? 0;
+    const linkClass = "font-medium text-stone-800 underline decoration-stone-300 underline-offset-2 hover:text-brand-800";
+    return (
+      <span className="text-stone-600">
+        {usedTypes.map((c, i) => (
+          <span key={c.id}>
+            {i > 0 ? " · " : null}
+            <Link href={lodgingHref(hotelId, { tab: "tipos", edit: c.id })} className={linkClass}>
+              Tipo {c.name}
+            </Link>
+          </span>
+        ))}
+        {usedTypes.length > 0 ? " · " : null}
+        {count} {count === 1 ? "habitación" : "habitaciones"}
+        {refs.length > 0 && (
+          <>
+            {" ("}
+            {refs.map((r, i) => (
+              <span key={r.id}>
+                {i > 0 ? ", " : null}
+                <Link href={lodgingHref(hotelId, { tab: "habitaciones", edit: r.id })} className={linkClass}>
+                  {r.code}
+                </Link>
+              </span>
+            ))}
+            )
+          </>
+        )}
+      </span>
+    );
   };
   const inUse = (rate: RateRow) =>
     categories.some((c) => c.rate_id === rate.id) || (roomsByRate.get(rate.id) ?? 0) > 0;
@@ -196,12 +232,9 @@ export async function RatesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
           {
             key: "applies",
             label: "Se aplica a",
+            plain: true,
             render: (rate) =>
-              inUse(rate) ? (
-                <span className="text-stone-600">{appliesTo(rate)}</span>
-              ) : (
-                <span className="text-amber-700">Sin uso</span>
-              ),
+              inUse(rate) ? appliesToCell(rate) : <span className="text-amber-700">Sin uso</span>,
           },
         ]}
         empty={
@@ -357,19 +390,34 @@ export async function RatesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
           closeHref={closeHref}
           submit={{ form: "rate-edit", label: "Guardar cambios" }}
           danger={
-            <>
-              {!inUse(editing) && (
-                <form action={archiveRate}>
-                  <input type="hidden" name="hotelId" value={hotelId} />
-                  <input type="hidden" name="rateId" value={editing.id} />
-                  <ConfirmSubmit
-                    label="Archivar esta tarifa"
-                    question={`¿Archivar «${editing.name}»? No se usa en ningún tipo ni habitación; las reservas hechas no cambian.`}
-                    confirmLabel="Sí, archivar"
-                  />
-                </form>
-              )}
-            </>
+            inUse(editing) ? (
+              <div>
+                <button
+                  type="button"
+                  disabled
+                  className="inline-flex min-h-11 cursor-not-allowed items-center rounded-lg border border-stone-200 px-3 text-sm font-medium text-stone-400"
+                >
+                  Archivar esta tarifa
+                </button>
+                <p className="mt-1 text-xs text-stone-600">
+                  Está en uso en {categories.filter((c) => c.rate_id === editing.id).length}{" "}
+                  {categories.filter((c) => c.rate_id === editing.id).length === 1 ? "tipo" : "tipos"} y{" "}
+                  {roomsByRate.get(editing.id) ?? 0}{" "}
+                  {(roomsByRate.get(editing.id) ?? 0) === 1 ? "habitación" : "habitaciones"}: asigná otra tarifa
+                  antes
+                </p>
+              </div>
+            ) : (
+              <form action={archiveRate}>
+                <input type="hidden" name="hotelId" value={hotelId} />
+                <input type="hidden" name="rateId" value={editing.id} />
+                <ConfirmSubmit
+                  label="Archivar esta tarifa"
+                  question={`¿Archivar «${editing.name}»? No se usa en ningún tipo ni habitación; las reservas hechas no cambian.`}
+                  confirmLabel="Sí, archivar"
+                />
+              </form>
+            )
           }
         >
           <form id="rate-edit" action={updateRate} className="space-y-6">

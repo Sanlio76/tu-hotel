@@ -6,6 +6,8 @@ export type FilterTableColumn<T> = {
   label: string;
   render: (row: T) => ReactNode;
   className?: string;
+  /** La celda lleva sus propios enlaces: no envolverla en el enlace de la fila (evita `<a>` anidados). */
+  plain?: boolean;
 };
 
 /**
@@ -111,9 +113,9 @@ export function FilterTable<T>({
                     {columns.map((col, index) => (
                       <td
                         key={col.key}
-                        className={href ? col.className : `px-4 py-3 align-middle ${col.className ?? ""}`}
+                        className={href && !col.plain ? col.className : `px-4 py-3 align-middle ${col.className ?? ""}`}
                       >
-                        {href ? (
+                        {href && !col.plain ? (
                           <Link
                             href={href}
                             scroll={false}
