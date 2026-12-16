@@ -8518,3 +8518,30 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck/lint OK. Trío `membership_roles` + `guests_dedup` + `pos_categories` en verde (17 passed). **`npm test` tres veces seguidas, todas en verde: 492 unitarias + 378 DB en cada corrida** (antes: 377/378 con el flake en la mayoría de las corridas).
 
 **Pendiente de decisión:** mergear este PR (con #166–#168 antes, por la numeración de registros). Sin cambios de app ni de base.
+
+## 2026-12-16 — M5: extras de tarifa, parte 1 — tabla, RPCs y cotización (migración 0137, sin UI) (8.267)
+
+**Contexto:** `PLAN_MUSE.md` paso M5, desde cero según M0 (sin trabajo reutilizable de extras). Rama `m5-extras-db-calculo` desde `master` (`6ea8449`, con #166–#169 ya mergeados), sin mergear ni publicar. **La migración 0137 está probada solo en la base local embebida: NO se aplicó en la remota** y espera OK expreso para eso. Sin UI en este paso.
+
+**Cambios (migración `0137_rate_extras.sql`, aditiva):**
+- Tabla `rate_extras`: `hotel_id` (FK hotels), `rate_id` con FK compuesta al mismo hotel (`rates(id, hotel_id)`), `name` 2–80, `amount_cents` ≥ 0 en centavos + `currency char(3)` (foto de la moneda de la tarifa al crear), `mode` `per_stay`/`per_night`, `archived_at` (baja lógica), `created_by`/timestamps. Único índice activo por `(rate_id, lower(name))`. RLS: lectura para miembros con `rates.view` (mismo criterio que `rates`); sin policies de escritura directa.
+- RPCs con `rates.edit` + auditoría sin datos personales (`create_rate_extra` —devuelve id, moneda desde la tarifa—, `update_rate_extra` —antes/después—, `archive_rate_extra`), espejo de `create_rate`/`set_rate_pricing`.
+- `room_stay_extras_quote(room, in, out)`: renglones por extra activo de la tarifa efectiva (propia o del tipo; habitación con precio propio = sin extras), `per_stay` una vez y `per_night` × noches. Es la única fuente del detalle.
+- Cotización única: `room_stay_quote_people` recreada con dos columnas nuevas al final (`extras_per_stay_cents`, `extras_per_night_cents` ya multiplicado), incluidas en `total_cents` y **fuera de `normal_cents`** (la promo descuenta solo lo nocturno; los extras van enteros, también con paquete). `room_stay_quote` (6 columnas), `panel_booking_quote` y `public_category_quote` (columnas de extras agregadas) recreadas en el mismo orden; `room_stay_price` sin cambio de firma (su total ahora incluye extras). Sin extras cargados, todo cotiza igual que antes; las reservas hechas conservan su total guardado (no se recalcula nada).
+- Tests: `tests/db/rate_extras.test.ts` (10) y ajuste de la expectativa de forma en `promos.test.ts` (la única que comparaba el objeto exacto de `room_stay_quote`).
+
+**Verificación:** typecheck/lint OK. `npm test`: unitarias **492/492** (sin cambios TS: la lógica nueva es SQL) y DB **388/388** en verde, incluida la suite nueva: 1 y 3 noches con ambos modos, detalle por renglón, panel y web con los mismos totales, precio propio sin extras, tarifa propia con solo sus extras, snapshot de reserva intacto tras cargar extras, duplicado/modo/importe inválidos, permisos (sin `rates.edit` → 42501; otro hotel no lee), edición y archivo con recreación del nombre, y promo del 10% que no descuenta extras (total 759000 = 9000 + 750000 la primera noche).
+
+**Pendiente de decisión:** autorizar la aplicación de la 0137 en la base remota (recién ahí el cálculo nuevo rige en producción) y mergear este PR; después sigue M6 (pantalla de extras en Tarifas).
+
+## 2026-12-16 — Migración 0137 aplicada en remoto con salvaguardas (8.268)
+
+**Contexto:** autorización acotada del responsable para aplicar la 0137 (sobre la rama del PR #170, sin mergear ni publicar). Secuencia: (1) en la rama, revocado el `EXECUTE` de `room_stay_extras_quote` para `anon`/`authenticated` (solo la invoca `room_stay_quote_people`, security definer; el test nuevo afirma el `42501` al llamarla como authenticated) con typecheck/lint/`npm test` en verde (492 + 388) y subido al PR; (2) respaldo completo; (3) cotizaciones de control pre-aplicación; (4) aplicación; (5) verificación posterior. Nada más se tocó.
+
+**Evidencia:**
+- **Respaldo previo:** `tuhotel-20261216-024909.dump` (**1.317.747 bytes**) y `tuhotel-auth-20261216-024909.dump` (**5.460 bytes**), ambos con manifiesto en `D:\Respaldos\tuhotel\`.
+- **Control previo (solo lectura, 3 estadías del demo, 2 adultos):** hab. 101 del 27 al 30/12/2026 (entre semana; la cotización ya traía la promo «Promo 2»: total 25.000.000, normal 6.000.000), hab. 102 del 24 al 26/12/2026 (con fin de semana: 4.000.000 en ambos), hab. 103 del 13 al 15/01/2027 (sin promo disponible en 120 días para esa habitación: 4.000.000 en ambos). Antes de aplicar se confirmó que la **única** migración pendiente en remoto era la 0137 (136 aplicadas).
+- **Aplicación:** `npm run db:migrate` el **16/12/2026 a las 02:51:27–02:51:31 (-03:00)**: «Migraciones aplicadas (1): 0137_rate_extras.sql», exit 0, sin reintentos.
+- **Verificación posterior en remoto:** existe `rate_extras` con sus 11 columnas; `room_stay_quote_people`, `panel_booking_quote` y `public_category_quote` devuelven las columnas de extras; `room_stay_extras_quote` existe y `has_function_privilege` confirma EXECUTE **false** para `anon` y `authenticated`. Las 3 cotizaciones repetidas dieron **total y normal idénticos** a los de control, promo igual (`Promo 2` en la primera) y extras en 0; total de reservas sin cambios (254).
+
+**Pendiente:** el OK del responsable para mergear el PR #170 (este registro va en la misma rama); publicar recién cuando se pida. Con la 0137 aplicada, M6 (pantalla de extras) puede apoyarse en las RPCs de esta migración.
