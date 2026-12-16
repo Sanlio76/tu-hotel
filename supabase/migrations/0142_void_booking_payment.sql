@@ -148,14 +148,6 @@ begin
     raise exception 'Indicá el motivo de la anulación (entre 3 y 200 caracteres)' using errcode = 'check_violation';
   end if;
 
-  if v_payment.type = 'reversal' then
-    raise exception 'No se puede anular una anulación' using errcode = 'check_violation';
-  end if;
-
-  if exists (select 1 from public.payments where reverses_payment_id = v_payment.id) then
-    raise exception 'Este pago ya fue anulado' using errcode = 'check_violation';
-  end if;
-
   -- Bloquear PRIMERO la reserva y DESPUÉS el pago, en el mismo orden que
   -- register_booking_payment (0141), para evitar deadlocks con altas
   -- simultáneas.
@@ -165,6 +157,16 @@ begin
   from public.payments
   where id = p_payment_id
   for update;
+
+  -- Revalidar el estado del pago BAJO lock (autoridad ante concurrencia):
+  -- no anular una anulación y no re-anular un pago ya anulado.
+  if v_payment.type = 'reversal' then
+    raise exception 'No se puede anular una anulación' using errcode = 'check_violation';
+  end if;
+
+  if exists (select 1 from public.payments where reverses_payment_id = v_payment.id) then
+    raise exception 'Este pago ya fue anulado' using errcode = 'check_violation';
+  end if;
 
   insert into public.payments
     (hotel_id, booking_id, amount_cents, currency, method, type, note, reverses_payment_id, created_by)

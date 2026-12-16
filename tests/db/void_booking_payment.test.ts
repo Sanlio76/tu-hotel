@@ -58,6 +58,15 @@ function voidPayment(user: string, paymentId: string, reason: string) {
   );
 }
 
+async function expectErrorMessage(fn: () => Promise<unknown>): Promise<string> {
+  try {
+    await fn();
+  } catch (error) {
+    return (error as Error).message;
+  }
+  throw new Error("Se esperaba un error de base de datos y no ocurrió.");
+}
+
 beforeAll(async () => {
   client = await superuserClient();
   await createUser(ADMIN, "void-admin@demo.local");
@@ -143,6 +152,16 @@ describe("void_booking_payment (0142)", () => {
     );
     expect(net[0].net).toBe(0);
 
+    // El saldo que ve la base vuelve al total: se puede cobrar todo de nuevo.
+    const left = await asUserCommitting(RECEP, async (c) => {
+      const { rows } = await c.query<{ left: number }>(
+        "select public.register_booking_payment($1, 10000, 'cash') as left",
+        [bookingId],
+      );
+      return rows[0].left;
+    });
+    expect(left).toBe(0);
+
     // Auditoría sin datos personales.
     const { rows: audit } = await client.query<{ detail_text: string }>(
       `select detail::text as detail_text from public.audit_log
@@ -169,8 +188,11 @@ describe("void_booking_payment (0142)", () => {
 
     // Anulación válida.
     await voidPayment(ADMIN, paymentId, "Motivo válido");
-    // Doble anulación.
+    // Doble anulación: código y mensaje.
     expect(await expectSqlError(() => voidPayment(ADMIN, paymentId, "Otra vez"))).toBe("23514");
+    expect(await expectErrorMessage(() => voidPayment(ADMIN, paymentId, "Otra vez"))).toContain(
+      "ya fue anulado",
+    );
 
     // Anular una anulación: localizo la fila reversal.
     const { rows: reversalRows } = await client.query<{ id: string }>(
@@ -178,6 +200,9 @@ describe("void_booking_payment (0142)", () => {
       [bookingId],
     );
     expect(await expectSqlError(() => voidPayment(ADMIN, reversalRows[0].id, "Motivo válido"))).toBe("23514");
+    expect(await expectErrorMessage(() => voidPayment(ADMIN, reversalRows[0].id, "Motivo válido"))).toContain(
+      "No se puede anular una anulación",
+    );
   });
 
   it("el trigger rechaza una reversal incoherente (importe, moneda, método o reserva)", async () => {

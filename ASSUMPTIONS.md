@@ -375,3 +375,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** anular un pago inserta un movimiento compensatorio (fila `reversal` de importe opuesto) que corrige el saldo y los reportes, pero **no** genera una devolución de dinero real ni toca Mercado Pago/POS: si el cobro fue real, la devolución sigue siendo un proceso aparte. La anulación solo la hace quien tiene `payments.authorize` (administración), con motivo, y el pago original permanece visible; una vez anulado no se puede volver a anular ni anular la propia anulación (lo garantiza la base).
 - **Impacto si cambia:** si se quisiera registrar una devolución real (p. ej. contra el webhook de Mercado Pago), habría que decidir un flujo aparte que no pise el saldo ya corregido por el reversal.
+
+## A-122 — Una anulación resta del cobrado del día en que se hace
+
+- **Supuesto:** la anulación es un movimiento nuevo con su propia fecha, así que resta de lo cobrado del día en que se anula, no del día del pago original. Los reportes de días anteriores no cambian; un día puede dar neto negativo.
+- **Impacto si cambia:** habría que fechar la anulación con el día del pago original (o agregar una fecha contable) y eso reescribiría cierres de días ya vistos.

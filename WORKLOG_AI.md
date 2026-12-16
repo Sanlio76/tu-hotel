@@ -8790,3 +8790,14 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Pruebas:** DB `void_booking_payment` **5 passed** (nuevo: reversal coherente se inserta; negativo suelto y reversal sin referencia fallan por CHECK). `npm test` **513 unitarias + 411 DB**; typecheck y lint OK.
 
 **Pendiente:** revisión final del SQL de 0142; autorizar aplicación de 0141+0142 en remoto y correr los E2E.
+
+## 2026-12-16 — M13: cierre de la revisión (8.288)
+
+**Pedido del responsable:** cerrar M13 sin aplicar nada en remoto ni publicar.
+- **0142:** el chequeo «Este pago ya fue anulado» (y «No se puede anular una anulación») quedó después de bloquear la reserva y el pago, en ese orden. Los cambios estaban sin commitear en la carpeta `plataforma-muse`; se copiaron a una rama local, sin tocar esa carpeta.
+- **Nombres de CHECK:** confirmados en la base local (`pg_constraint`): `payments_type_check` y `payments_amount_cents_check`, sin duplicados tras la 0142.
+- **0141, sin cambios:** ya bloquea `cancelled`, `expired` y `no_show`, e inserta con `hotels.currency` (las reservas no tienen moneda propia).
+- **UI:** ayuda bajo el motivo, «Anular» solo con `payments.authorize` y confirmación, original tachado con «Anulado» y motivo, etiqueta «Anulación».
+- **Prueba de base:** tras anular, la base permite cobrar otra vez el total (saldo recalculado).
+- **Verificación:** `typecheck` y `lint` OK; `npm test` 513 unitarias y 411 de base.
+- **E2E:** no se corrió; las migraciones 0141 y 0142 no están aplicadas en remoto.
