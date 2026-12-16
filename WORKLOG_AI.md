@@ -8741,3 +8741,15 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Punto 5 (corrección de pagos):** no existe forma de corregir un pago equivocado con un movimiento compensatorio. Los pagos son inmutables (`block_payment_mutation`, sin UPDATE/DELETE) y el permiso `payments.authorize` está definido pero sin RPC/UI que lo use. **No se construyó**; queda para decisión del responsable.
 
 **Pendiente:** revisar el SQL de 0141; si se autoriza, aplicarla en remoto (con respaldo previo) y recién ahí correr el E2E una vez por test. Luego merge y publicación con pedido expreso.
+
+## 2026-12-16 — M12 (ajuste): tipo calculado por la base, cancelada rechazada y confirmación previa (8.284)
+
+**Contexto:** ajuste pedido por el responsable sobre la rama del PR #182, antes de aplicar nada en remoto. La 0141 sigue **sin aplicar en remoto** (probada solo en la base local de tests).
+
+**Hecho comprobado:**
+- **SQL:** `register_booking_payment` pasa a 3 parámetros (se quita `p_type`; `drop function if exists` de la firma anterior de 4). Rechaza una reserva **cancelada** (`check_violation`, «La reserva está cancelada y no se puede registrar un pago»); una finalizada (`checked_out`) con saldo **sí** puede cobrarse. El **tipo lo calcula la base**: `deposit` si la reserva todavía no tuvo check-in (`status` no es `checked_in`/`checked_out`) y el pago no cubre el saldo; `full` si el importe cubre exactamente el saldo; `partial` en el resto.
+- **Cliente:** `registerPaymentForBooking` ya no recibe ni envía tipo (la RPC calcula); se retiraron `PaymentType`/`isPaymentType`/`paymentTypeForMode` de `payment-registration.ts` (quedan las validaciones de importe y el modo de pantalla). `createBooking` y `registerAccountPayment` llaman sin tipo. El probe del E2E se actualizó a la firma de 3 parámetros.
+- **Confirmación previa (ConfirmSubmit):** en Nueva reserva, el botón «Crear reserva» (`CreateBookingSubmit`) pide confirmar con importe y método cuando hay pago elegido (seña/total), y envía directo si es «ninguno». En la cuenta, «Registrar pago» confirma con importe y método antes de guardar.
+- **Pruebas:** unitarias de pagos **4 passed**; DB de la RPC **6 passed** (nuevo: cancelada rechazada y tipo calculado —`deposit` sin check-in, `full` exacto, `partial` con check-in y en finalizada—; se mantienen importe > saldo, otro hotel y sin permiso); `npm test` completo: **511 unitarias + 405 DB**; typecheck y lint OK. El E2E quedó actualizado al flujo en dos pasos (confirmar) y sigue con guard de skip hasta aplicar la 0141 en remoto.
+
+**Pendiente:** revisar el SQL final de 0141 (en el PR #182); si se autoriza, aplicarla en remoto (con respaldo previo) y recién ahí correr el E2E una vez por test.

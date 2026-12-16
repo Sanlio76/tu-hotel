@@ -28,23 +28,36 @@ async function createUser(id: string, email: string) {
   );
 }
 
-async function makeBooking(hotelId: string, code: string, totalCents: number): Promise<string> {
+async function makeBooking(
+  hotelId: string,
+  code: string,
+  totalCents: number,
+  status = "confirmed",
+): Promise<string> {
   const { rows } = await client.query<{ id: string }>(
-    `insert into public.bookings (hotel_id, code, check_in, check_out, total_cents)
-     values ($1, $2, '2027-01-01', '2027-01-03', $3) returning id`,
-    [hotelId, code, totalCents],
+    `insert into public.bookings (hotel_id, code, check_in, check_out, total_cents, status)
+     values ($1, $2, '2027-01-01', '2027-01-03', $3, $4) returning id`,
+    [hotelId, code, totalCents, status],
   );
   return rows[0].id;
 }
 
-async function pay(user: string, bookingId: string, amountCents: number, method = "cash", type: string | null = null): Promise<number> {
+async function pay(user: string, bookingId: string, amountCents: number, method = "cash"): Promise<number> {
   return asUserCommitting(user, async (c) => {
     const { rows } = await c.query<{ balance: number }>(
-      "select public.register_booking_payment($1, $2, $3, $4) as balance",
-      [bookingId, amountCents, method, type],
+      "select public.register_booking_payment($1, $2, $3) as balance",
+      [bookingId, amountCents, method],
     );
     return rows[0].balance;
   });
+}
+
+async function paymentTypeOf(bookingId: string): Promise<string> {
+  const { rows } = await client.query<{ type: string }>(
+    "select type from public.payments where booking_id = $1 order by created_at desc limit 1",
+    [bookingId],
+  );
+  return rows[0].type;
 }
 
 beforeAll(async () => {
@@ -72,7 +85,7 @@ afterAll(async () => {
 });
 
 describe("register_booking_payment (0141)", () => {
-  it("registra un pago parcial, no cambia el estado y devuelve el saldo restante", async () => {
+  it("registra un pago sin check-in como deposit, no cambia el estado y devuelve el saldo restante", async () => {
     const bookingId = await makeBooking(hotelA, "QA-PAY-OK", 10000);
 
     const balance = await pay(ADMIN, bookingId, 4000);
@@ -83,7 +96,7 @@ describe("register_booking_payment (0141)", () => {
       [bookingId],
     );
     expect(payments).toHaveLength(1);
-    expect(payments[0]).toMatchObject({ amount_cents: 4000, method: "cash", type: "partial", created_by: ADMIN });
+    expect(payments[0]).toMatchObject({ amount_cents: 4000, method: "cash", type: "deposit", created_by: ADMIN });
 
     const { rows: booking } = await client.query<{ status: string }>(
       "select status from public.bookings where id = $1",
@@ -92,22 +105,43 @@ describe("register_booking_payment (0141)", () => {
     expect(booking[0].status).toBe("confirmed");
   });
 
-  it("infiere full al cubrir el saldo y respeta el tipo deposit explícito", async () => {
-    const fullBooking = await makeBooking(hotelA, "QA-PAY-FULL", 10000);
-    await pay(ADMIN, fullBooking, 10000);
-    const { rows: fullRows } = await client.query<{ type: string }>(
-      "select type from public.payments where booking_id = $1",
-      [fullBooking],
-    );
-    expect(fullRows[0].type).toBe("full");
+  it("calcula el tipo en la base: deposit sin check-in, full al cubrir el saldo, partial ya con check-in (y la finalizada con saldo cobra)", async () => {
+    // Sin check-in y pago menor al saldo → deposit.
+    const dep = await makeBooking(hotelA, "QA-PAY-DEP", 10000);
+    await pay(ADMIN, dep, 3000, "transfer");
+    expect(await paymentTypeOf(dep)).toBe("deposit");
 
-    const depositBooking = await makeBooking(hotelA, "QA-PAY-DEP", 10000);
-    await pay(ADMIN, depositBooking, 3000, "transfer", "deposit");
-    const { rows: depRows } = await client.query<{ type: string; method: string }>(
-      "select type, method from public.payments where booking_id = $1",
-      [depositBooking],
+    // Cubre exactamente el saldo → full (aunque todavía no hubo check-in).
+    const full = await makeBooking(hotelA, "QA-PAY-FULL", 10000);
+    await pay(ADMIN, full, 10000);
+    expect(await paymentTypeOf(full)).toBe("full");
+
+    // Ya con check-in y pago menor al saldo → partial.
+    const inHouse = await makeBooking(hotelA, "QA-PAY-IN", 10000, "checked_in");
+    await pay(ADMIN, inHouse, 3000);
+    expect(await paymentTypeOf(inHouse)).toBe("partial");
+
+    // Finalizada (checked_out) con saldo: puede cobrarse; parcial → partial.
+    const done = await makeBooking(hotelA, "QA-PAY-OUT", 10000, "checked_out");
+    expect(await pay(ADMIN, done, 3000)).toBe(7000);
+    expect(await paymentTypeOf(done)).toBe("partial");
+
+    // Finalizada que cubre el saldo exacto → full.
+    const doneFull = await makeBooking(hotelA, "QA-PAY-OUTFULL", 10000, "checked_out");
+    await pay(ADMIN, doneFull, 10000);
+    expect(await paymentTypeOf(doneFull)).toBe("full");
+  });
+
+  it("rechaza una reserva cancelada", async () => {
+    const bookingId = await makeBooking(hotelA, "QA-PAY-CXL", 10000, "cancelled");
+
+    expect(await expectSqlError(() => pay(ADMIN, bookingId, 4000))).toBe("23514");
+
+    const { rows } = await client.query<{ n: number }>(
+      "select count(*)::int as n from public.payments where booking_id = $1",
+      [bookingId],
     );
-    expect(depRows[0]).toMatchObject({ type: "deposit", method: "transfer" });
+    expect(rows[0].n).toBe(0);
   });
 
   it("rechaza importes inválidos: mayor al saldo, 0 y negativo", async () => {
@@ -154,6 +188,7 @@ describe("register_booking_payment (0141)", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].detail_text).toContain("QA-PAY-AUDIT");
     expect(rows[0].detail_text).toContain('"amount_cents"');
+    expect(rows[0].detail_text).toContain('"deposit"'); // tipo calculado por la base
     // Sin datos personales: no nombra huéspedes ni emails.
     expect(rows[0].detail_text).not.toMatch(/full_name|email|phone|guest/i);
   });

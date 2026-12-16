@@ -9,7 +9,6 @@ import { parseAges } from "@/lib/occupancy";
 import {
   isPaymentMode,
   isValidPaymentAmountCents,
-  paymentTypeForMode,
   pesosToCents,
 } from "@/lib/payment-registration";
 import { can } from "@/lib/permissions";
@@ -217,7 +216,6 @@ export async function createBooking(formData: FormData) {
   const paymentMode = String(formData.get("paymentMode") ?? "none");
   if (paymentMode !== "none" && isPaymentMode(paymentMode)) {
     const amountCents = pesosToCents(String(formData.get("paymentAmountPesos") ?? "0"));
-    const type = paymentTypeForMode(paymentMode);
     const method = String(formData.get("paymentMethod") ?? "cash");
 
     if (!bookingId || !isValidPaymentAmountCents(amountCents)) {
@@ -228,7 +226,6 @@ export async function createBooking(formData: FormData) {
         bookingId,
         amountCents,
         method,
-        type,
       });
       if (!result.ok) createdButPaymentFailed(hotelId, bookingId);
     }

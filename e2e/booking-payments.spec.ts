@@ -34,7 +34,6 @@ async function paymentRpcAvailable(admin: SupabaseClient): Promise<boolean> {
     p_booking_id: "00000000-0000-4000-8000-000000000000",
     p_amount_cents: 1,
     p_method: "cash",
-    p_type: null,
   });
   if (!error) return true;
   return !/Could not find the function/i.test(error.message);
@@ -80,7 +79,10 @@ test.describe("registrar pagos al tomar la reserva y después (M12)", () => {
       await page.getByRole("radio", { name: "Seña" }).check();
       await page.locator('input[name="paymentAmountPesos"]').fill("10");
       await page.locator('select[name="paymentMethod"]').selectOption("transfer");
+      // Confirmación previa con importe y método (ConfirmSubmit en dos pasos).
       await page.getByRole("button", { name: "Crear reserva" }).click();
+      await expect(page.getByText(/registrar un pago de/)).toBeVisible();
+      await page.getByRole("button", { name: "Sí, crear y registrar el pago" }).click();
 
       await page.waitForURL(/\/bookings/, { timeout: 30_000 });
 
@@ -172,7 +174,10 @@ test.describe("registrar pagos al tomar la reserva y después (M12)", () => {
       await page.getByRole("button", { name: /Total pendiente/ }).click();
       await expect(page.locator('input[name="amountPesos"]')).toHaveValue("2500.00");
       await page.locator('select[name="method"]').selectOption("cash");
-      await page.getByRole("button", { name: "Registrar pago" }).click();
+      // Confirmación previa con importe y método (ConfirmSubmit en dos pasos).
+      await page.getByRole("button", { name: "Registrar pago", exact: true }).click();
+      await expect(page.getByText(/Registrar un pago de/)).toBeVisible();
+      await page.getByRole("button", { name: "Sí, registrar pago" }).click();
 
       await expect(page.getByText("Pago registrado.")).toBeVisible({ timeout: 30_000 });
       await expect(page.getByTestId("pending-balance")).toHaveText("$0");

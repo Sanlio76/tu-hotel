@@ -10,6 +10,7 @@ import { DuplicateGuestDialog } from "@/components/duplicate-guest-dialog";
 import { PageHeader } from "@/components/ui/page-header";
 
 import { createBooking } from "../actions";
+import { CreateBookingSubmit } from "./create-booking-submit";
 import { GuestFields } from "./guest-fields";
 import { GuestsAndPrice } from "./guests-and-price";
 import { PaymentNowFields } from "./payment-now-fields";
@@ -322,12 +323,7 @@ export default async function NewBookingPage({
             />
           )}
 
-          <button
-            type="submit"
-            className="w-full rounded-lg bg-brand-800 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-700"
-          >
-            Crear reserva
-          </button>
+          <CreateBookingSubmit />
         </section>
       </form>
 

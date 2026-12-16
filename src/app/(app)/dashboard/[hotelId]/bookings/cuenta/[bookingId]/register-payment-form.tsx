@@ -2,15 +2,17 @@
 
 import { useState } from "react";
 
+import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { formatMoney } from "@/lib/format";
-import { PAYMENT_METHODS } from "@/lib/payment-methods";
+import { PAYMENT_METHODS, paymentMethodLabel } from "@/lib/payment-methods";
 
 import { registerAccountPayment } from "./account-actions";
 
 /**
  * Formulario «Registrar pago» de la cuenta de la reserva (M12). El botón
- * «Total pendiente» precarga el saldo; el importe y el método se validan en
- * el servidor y en la base (importe > 0 y no mayor al saldo pendiente).
+ * «Total pendiente» precarga el saldo; antes de guardar pide confirmación
+ * con el importe y el método (ConfirmSubmit). El importe y el método se
+ * validan en el servidor y en la base (importe > 0 y no mayor al saldo).
  */
 export function RegisterPaymentForm({
   hotelId,
@@ -22,6 +24,8 @@ export function RegisterPaymentForm({
   balanceCents: number;
 }) {
   const [amountPesos, setAmountPesos] = useState("");
+  const [method, setMethod] = useState("cash");
+  const amountCents = Math.round((Number(amountPesos) || 0) * 100);
 
   return (
     <form action={registerAccountPayment} className="flex flex-wrap items-end gap-3">
@@ -45,7 +49,8 @@ export function RegisterPaymentForm({
         Método de pago
         <select
           name="method"
-          defaultValue="cash"
+          value={method}
+          onChange={(e) => setMethod(e.target.value)}
           className="mt-1 block w-40 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-900"
         >
           {PAYMENT_METHODS.map((m) => (
@@ -62,12 +67,16 @@ export function RegisterPaymentForm({
       >
         Total pendiente ({formatMoney(balanceCents)})
       </button>
-      <button
-        type="submit"
-        className="inline-flex min-h-11 items-center rounded-lg bg-brand-800 px-4 text-sm font-medium text-white hover:bg-brand-700"
-      >
-        Registrar pago
-      </button>
+      <ConfirmSubmit
+        label="Registrar pago"
+        question={
+          amountCents > 0
+            ? `¿Registrar un pago de ${formatMoney(amountCents)} por ${paymentMethodLabel(method)}?`
+            : "Completá el importe para registrar el pago."
+        }
+        confirmLabel="Sí, registrar pago"
+        look="button"
+      />
     </form>
   );
 }

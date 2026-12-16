@@ -18,8 +18,9 @@ function back(hotelId: string, bookingId: string, key: "ok" | "error", message: 
 
 /**
  * Registra un pago desde la cuenta de la reserva (M12). El importe debe ser
- * mayor a 0 y no mayor al saldo pendiente (lo valida la base); el tipo se
- * infiere: cubre el saldo → `full`, si no → `partial`.
+ * mayor a 0 y no mayor al saldo pendiente (lo valida la base); el tipo lo
+ * calcula la base (`deposit` sin check-in, `full` al cubrir el saldo,
+ * `partial` en el resto).
  */
 export async function registerAccountPayment(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");
@@ -36,7 +37,6 @@ export async function registerAccountPayment(formData: FormData) {
     bookingId,
     amountCents,
     method,
-    type: null,
   });
   if (!result.ok) back(hotelId, bookingId, "error", result.message);
 

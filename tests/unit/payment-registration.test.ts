@@ -3,9 +3,7 @@ import { describe, expect, it } from "vitest";
 import { isPaymentMethod, PAYMENT_METHODS, paymentMethodLabel } from "@/lib/payment-methods";
 import {
   isPaymentMode,
-  isPaymentType,
   isValidPaymentAmountCents,
-  paymentTypeForMode,
   pesosToCents,
 } from "@/lib/payment-registration";
 
@@ -27,22 +25,11 @@ describe("registro de pagos (M12): validaciones puras", () => {
     expect(isValidPaymentAmountCents(NaN)).toBe(false);
   });
 
-  it("tipos y modos de pago válidos", () => {
-    expect(isPaymentType("deposit")).toBe(true);
-    expect(isPaymentType("partial")).toBe(true);
-    expect(isPaymentType("full")).toBe(true);
-    expect(isPaymentType("refund")).toBe(false);
-
+  it("modos de pantalla válidos (ninguno/seña/total); el tipo lo calcula la base", () => {
     expect(isPaymentMode("none")).toBe(true);
     expect(isPaymentMode("deposit")).toBe(true);
     expect(isPaymentMode("full")).toBe(true);
     expect(isPaymentMode("partial")).toBe(false);
-  });
-
-  it("paymentTypeForMode: seña → deposit; total y ninguno → null (la base infiere)", () => {
-    expect(paymentTypeForMode("deposit")).toBe("deposit");
-    expect(paymentTypeForMode("full")).toBeNull();
-    expect(paymentTypeForMode("none")).toBeNull();
   });
 
   it("métodos de pago: misma lista que Recepción y label por valor", () => {

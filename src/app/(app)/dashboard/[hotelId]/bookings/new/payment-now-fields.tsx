@@ -113,8 +113,8 @@ export function PaymentNowFields() {
           </label>
           {mode === "full" && totalCents > 0 && (
             <p className="text-xs text-stone-500 sm:col-span-2">
-              Total de la estadía: {pesos(totalCents)}. Si el importe es menor, se registra
-              como pago parcial.
+              Total de la estadía: {pesos(totalCents)}. El tipo del pago (seña, parcial o
+              total) lo calcula el sistema al guardar, según el saldo.
             </p>
           )}
         </div>
