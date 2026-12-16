@@ -3,6 +3,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  AUTH_DATA_TABLES,
+  authBackupFileName,
   backupFileName,
   isInsideDir,
   libpqEnv,
@@ -61,6 +63,12 @@ describe("libpqEnv", () => {
 describe("backupFileName", () => {
   it("AAAAMMDD-HHMMSS en hora local, con ceros", () => {
     expect(backupFileName(new Date(2026, 11, 5, 3, 4, 5))).toBe("tuhotel-20261205-030405.dump");
+  });
+
+  it("el archivo de auth comparte el sello y lleva su propio nombre; tablas mínimas de auth", () => {
+    const date = new Date(2026, 11, 5, 3, 4, 5);
+    expect(authBackupFileName(date)).toBe("tuhotel-auth-20261205-030405.dump");
+    expect(AUTH_DATA_TABLES).toEqual(["auth.users", "auth.identities"]);
   });
 });
 

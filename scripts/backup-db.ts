@@ -1,8 +1,10 @@
 /**
- * Respaldo manual de la base (M1): ejecuta `pg_dump` (formato custom,
- * comprimido) del esquema `public` y deja el archivo en `BACKUP_DIR`, una
- * carpeta FUERA del repositorio. Solo lectura sobre la base: `pg_dump` no
- * modifica datos.
+ * Respaldo manual de la base (M1/M1b): ejecuta `pg_dump` (formato custom,
+ * comprimido) del esquema `public` y —en un archivo aparte, solo datos— de
+ * `auth.users`/`auth.identities`, y deja ambos en `BACKUP_DIR`, una carpeta
+ * FUERA del repositorio. Solo lectura sobre la base: `pg_dump` no modifica
+ * datos. Ambos volcados van a temporales `.tmp` y solo se renombran a su
+ * nombre final si los dos salen bien (si uno falla, no queda ningún archivo).
  *
  * Configuración en `.env.local` (nunca versionado, nunca se imprime):
  * - `BACKUP_DATABASE_URL`: cadena `postgresql://` (Session pooler, puerto 5432).
@@ -13,7 +15,15 @@
  */
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { createReadStream, existsSync, mkdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  createReadStream,
+  existsSync,
+  mkdirSync,
+  renameSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -74,12 +84,24 @@ export function libpqEnv(
   return env;
 }
 
-/** Nombre del archivo: `tuhotel-AAAAMMDD-HHMMSS.dump` (hora local). */
-export function backupFileName(date: Date): string {
+/** Tablas de `auth` que viajan solo-datos (M1b): lo mínimo para restaurar los usuarios con los mismos ids. */
+export const AUTH_DATA_TABLES = ["auth.users", "auth.identities"] as const;
+
+function backupStamp(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   const day = `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}`;
   const time = `${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
-  return `tuhotel-${day}-${time}.dump`;
+  return `${day}-${time}`;
+}
+
+/** Nombre del archivo de `public`: `tuhotel-AAAAMMDD-HHMMSS.dump` (hora local). */
+export function backupFileName(date: Date): string {
+  return `tuhotel-${backupStamp(date)}.dump`;
+}
+
+/** Nombre del archivo aparte de datos de `auth`: `tuhotel-auth-AAAAMMDD-HHMMSS.dump`. */
+export function authBackupFileName(date: Date): string {
+  return `tuhotel-auth-${backupStamp(date)}.dump`;
 }
 
 /** `true` si `child` está dentro de `parent` (o es `parent` mismo). */
@@ -147,6 +169,54 @@ function sha256File(file: string): Promise<string> {
   });
 }
 
+/** Vuelca a un archivo temporal; ante cualquier falla lanza un error sin secretos (el llamador limpia). */
+async function dumpToTemp(
+  pgDump: string,
+  args: string[],
+  tmpFile: string,
+  label: string,
+  childEnv: Record<string, string | undefined>,
+): Promise<void> {
+  const result = await run(pgDump, [...args, `--file=${tmpFile}`], childEnv).catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") {
+        throw new Error("No se encontró pg_dump en esta PC (ver docs/RESPALDOS.md).");
+      }
+      throw error;
+    },
+  );
+  if (result.code !== 0) {
+    const hint =
+      label === "auth"
+        ? "\nEl rol de BACKUP_DATABASE_URL no pudo leer auth.users/auth.identities (¿tiene permiso sobre el esquema auth?)."
+        : "";
+    throw new Error(
+      `pg_dump falló al volcar ${label} (código ${result.code}).${hint}\nÚltimo mensaje, sin secretos:\n${result.stderr.trim().slice(-2000)}`,
+    );
+  }
+}
+
+/** Manifiesto JSON al lado del volcado: tamaño + SHA-256, sin ningún dato de la base. */
+async function writeManifest(
+  file: string,
+  version: string,
+  extra: Record<string, unknown>,
+): Promise<{ size: number; sha256: string }> {
+  const { size } = statSync(file);
+  const sha256 = await sha256File(file);
+  const manifest = {
+    archivo: path.basename(file),
+    fecha: new Date().toISOString(),
+    tamanoBytes: size,
+    sha256,
+    formato: "pg_dump custom (comprimido)",
+    pgDumpVersion: version,
+    ...extra,
+  };
+  writeFileSync(`${file}.json`, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
+  return { size, sha256 };
+}
+
 async function main() {
   if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
@@ -202,47 +272,70 @@ async function main() {
   }
 
   mkdirSync(backupDir, { recursive: true });
-  let outfile = path.join(backupDir, backupFileName(new Date()));
-  for (let n = 2; existsSync(outfile); n += 1) {
+  const stampNames = { public: backupFileName(new Date()), auth: authBackupFileName(new Date()) };
+  let outfile = path.join(backupDir, stampNames.public);
+  let authOutfile = path.join(backupDir, stampNames.auth);
+  for (let n = 2; existsSync(outfile) || existsSync(authOutfile); n += 1) {
     outfile = outfile.replace(/\.dump$/, `-${n}.dump`);
+    authOutfile = authOutfile.replace(/\.dump$/, `-${n}.dump`);
   }
-
-  const dump = await run(
-    pgDump,
-    ["--format=custom", "--schema=public", `--file=${outfile}`],
-    childEnv,
-  ).catch((error: NodeJS.ErrnoException) => {
-    if (error.code === "ENOENT") {
-      fail("No se encontró pg_dump en esta PC (ver docs/RESPALDOS.md).", secrets);
-    }
-    throw error;
-  });
-  if (dump.code !== 0) {
-    if (existsSync(outfile)) unlinkSync(outfile);
-    fail(
-      `pg_dump falló (código ${dump.code}). Último mensaje, sin secretos:\n${dump.stderr.trim().slice(-2000)}`,
-      secrets,
+  // Ambos volcados a temporales: recién se renombran a su nombre final si
+  // salen bien los dos. Si uno falla no queda ningún archivo a medias.
+  const publicTmp = `${outfile}.tmp`;
+  const authTmp = `${authOutfile}.tmp`;
+  for (const tmp of [publicTmp, authTmp]) {
+    if (existsSync(tmp)) unlinkSync(tmp);
+  }
+  try {
+    await dumpToTemp(
+      pgDump,
+      ["--format=custom", "--schema=public"],
+      publicTmp,
+      "public",
+      childEnv,
     );
+    await dumpToTemp(
+      pgDump,
+      [
+        "--format=custom",
+        "--data-only",
+        ...AUTH_DATA_TABLES.flatMap((table) => ["--table", table]),
+      ],
+      authTmp,
+      "auth",
+      childEnv,
+    );
+  } catch (error) {
+    for (const tmp of [publicTmp, authTmp]) {
+      if (existsSync(tmp)) unlinkSync(tmp);
+    }
+    fail(`No se dejó ningún archivo. ${(error as Error).message}`, secrets);
   }
+  renameSync(publicTmp, outfile);
+  renameSync(authTmp, authOutfile);
 
-  const { size } = statSync(outfile);
-  const sha256 = await sha256File(outfile);
-  const manifest = {
-    archivo: path.basename(outfile),
-    fecha: new Date().toISOString(),
-    tamanoBytes: size,
-    sha256,
-    formato: "pg_dump custom (comprimido)",
+  const pub = await writeManifest(outfile, version, {
     esquemasIncluidos: ["public"],
-    pgDumpVersion: version,
-    nota: "No incluye auth/storage/vault ni archivos del Storage. Ver docs/RESPALDOS.md.",
-  };
-  writeFileSync(`${outfile}.json`, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
+    authArchivo: path.basename(authOutfile),
+    nota: "El esquema public completo. Los usuarios de auth van en el archivo aparte. No incluye archivos del Storage. Ver docs/RESPALDOS.md.",
+  });
+  const auth = await writeManifest(authOutfile, version, {
+    modo: "solo datos",
+    tablasIncluidas: [...AUTH_DATA_TABLES],
+    advertencia:
+      "SENSIBLE: contiene hashes de contraseñas y datos personales. Guardarlo cifrado; no subirlo a ningún sitio público ni compartirlo.",
+    nota: "No incluye MFA (auth.mfa_*), sesiones ni archivos del Storage. Restaurar ANTES que public. Ver docs/RESPALDOS.md.",
+  });
 
   console.log(`✓ Respaldo listo: ${outfile}`);
-  console.log(`  Tamaño: ${(size / 1024 / 1024).toFixed(2)} MB · SHA-256: ${sha256}`);
-  console.log(`  Esquemas incluidos: public (los archivos del Storage NO van en el volcado).`);
-  console.log(`  Detalle: ${outfile}.json`);
+  console.log(`  Tamaño: ${(pub.size / 1024 / 1024).toFixed(2)} MB · SHA-256: ${pub.sha256}`);
+  console.log(`✓ Auth listo (solo datos): ${authOutfile}`);
+  console.log(`  Tamaño: ${(auth.size / 1024 / 1024).toFixed(2)} MB · SHA-256: ${auth.sha256}`);
+  console.log(
+    "⚠ ARCHIVO AUTH SENSIBLE: contiene hashes de contraseñas y datos personales. " +
+      "Guardalo cifrado, no lo subas a ningún sitio público ni lo compartas.",
+  );
+  console.log(`  Detalle: ${outfile}.json · ${authOutfile}.json`);
 }
 
 const isMain =
