@@ -8425,3 +8425,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck/lint/build OK; `npm test` unitarias **491/491** y DB **378/378**. E2E `guest-portal-pages` **2 passed**: en el portal se afirma el banner reducido (un solo enlace —el nombre del hotel—, botones ES/EN visibles, sin enlace repetido en `main`), y que `/reservar` conserva el botón Reservar (encabezado completo); el resto del spec (pestañas, ancla `#checkin`, acompañante, idiomas) sigue igual.
 
 **Pendiente de decisión:** mergear este PR; publicar `master` (hoy mergeado hasta M2, sin desplegar: el Worker vigente es el de la tanda 1) cuando se pida.
+
+## 2026-12-15 — M4: archivar tarifa siempre visible (deshabilitado con explicación si está en uso) (8.261)
+
+**Contexto:** `PLAN_MUSE.md` paso M4, partiendo del `master` con #160 ya mergeado (el aviso de reemplazo de tarifas no se toca). Rama `m4-archivar-tarifa` desde `master` (`fe80259`, incluye M3), sin mergear ni publicar, sin migración.
+
+**Cambios:**
+- Panel de la tarifa (zona destructiva): «Archivar esta tarifa» siempre visible. En uso → botón deshabilitado con «Está en uso en N tipos y M habitaciones: asigná otra tarifa antes» (singular/plural según el conteo; tipos = categorías con esa tarifa, habitaciones = conteo efectivo de siempre). Sin uso → el `ConfirmSubmit` de siempre. Baja lógica, sin tocar `archive_rate`.
+- Lista de tarifas: la columna «Se aplica a» enlaza cada tipo (`Tipo X` → su edición en Tipos) y cada código de habitación (→ su edición en Habitaciones), para reasignar sin buscar a mano.
+- `FilterTable` suma `plain` por columna (celda con enlaces propios sin envolver en el enlace de la fila): la primera versión anidaba `<a>` dentro del enlace estirado de la fila (HTML inválido y clics interceptados, destapado por la E2E); solo «Se aplica a» la usa.
+
+**Verificación:** typecheck/lint/build OK (tras el arreglo de `FilterTable`); `npm test`: unitarias **491/491**; DB **377/378** con el flake conocido de `guests_dedup` (aislada 6/6). E2E `rates` **4 passed**: el test nuevo afirma el botón deshabilitado con «0 tipos y 1 habitación» estando en uso, el acceso directo desde la lista (clic en el código → panel de esa habitación), y que liberada la tarifa se archiva con confirmación quedando `archived_at` cargado; los tests previos (alta, reemplazo Paquete 27, fin de semana) siguen verdes.
+
+**Pendiente de decisión:** mergear este PR; publicar `master` cuando se pida (sigue sin desplegarse desde la tanda 1).

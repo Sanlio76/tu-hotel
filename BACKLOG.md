@@ -343,6 +343,8 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 
 | E.184 | **M3 — Portal del huésped: encabezado reducido** | P2 | Sitio público / Portal | **Hecho en rama (8.260, D-256, A-104), sin mergear ni publicar, sin migración.** En `mi-estadia`/`checkin` el encabezado fijo pasa a solo nombre del hotel (enlace al sitio) + idioma, sin Reservar ni navegación del sitio, siempre visible; `reservar`/`agenda`/`privacidad` conservan el completo y las páginas del hotel su configuración. Fuera el breadcrumb superior repetido del portal. Verificación: typecheck/lint/build, `npm test` (491 unitarias + 378 DB) y E2E `guest-portal-pages` (2 passed: banner reducido con un único enlace y sin duplicado en `main`, control en `/reservar` con encabezado completo, pestañas/ancla/acompañante sin cambios). |
 
+| E.185 | **M4 — Archivar tarifa siempre visible** | P2 | Tarifas | **Hecho en rama (8.261, D-257, A-105), sin mergear ni publicar, sin migración.** «Archivar esta tarifa» siempre visible en el panel: en uso, deshabilitado con «Está en uso en N tipos y M habitaciones: asigná otra tarifa antes»; sin uso, `ConfirmSubmit` de siempre (baja lógica). «Se aplica a» enlaza tipos y habitaciones con su edición; `FilterTable` suma columnas `plain` para no anidar anchors en el enlace de la fila. Verificación: typecheck/lint/build, `npm test` (491 unitarias; DB 377/378 con flake conocido de `guests_dedup`, aislada verde) y E2E `rates` 4 passed (nuevo: deshabilitado con conteo, acceso directo por código, archivar tras liberar). |
+
 Correcciones del editor:
 
 | # | Hallazgo | Estado |
