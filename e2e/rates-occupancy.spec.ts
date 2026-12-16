@@ -250,7 +250,9 @@ test.describe("tarifas por cantidad de personas (Paquete 23)", () => {
       ).toBeVisible({ timeout: 20_000 });
     } finally {
       if (blockIds.length > 0) await admin.from("room_blocks").delete().in("id", blockIds);
-      if (rateIdAuto) await admin.from("rates").delete().eq("id", rateIdAuto);
+      // Primero deslinkar las habitaciones (si la tarifa se borra antes, la FK
+      // lo impide y el error de supabase-js se perdía en silencio, dejando la
+      // tarifa QA activa). Y fallar visible si aun así no se puede borrar.
       for (const s of snapshots) {
         await admin
           .from("rooms")
@@ -262,6 +264,17 @@ test.describe("tarifas por cantidad de personas (Paquete 23)", () => {
           .eq("id", s.id);
       }
       roomId = null;
+      if (rateIdAuto) {
+        const { data: deleted, error: deleteError } = await admin
+          .from("rates")
+          .delete()
+          .eq("id", rateIdAuto)
+          .select("id");
+        if (deleteError) {
+          throw new Error(`No se pudo borrar la tarifa de prueba ${rateIdAuto}: ${deleteError.message}`);
+        }
+        expect(deleted).toHaveLength(1);
+      }
     }
   });
 
