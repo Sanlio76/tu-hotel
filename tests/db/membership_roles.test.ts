@@ -11,6 +11,11 @@ let multiMembershipId: string;
 const ADMIN = "23232323-2323-4232-8232-232323232323";
 const MULTI = "45454545-4545-4454-8545-454545454545";
 const MANAGER = "56565656-5656-4565-8565-565656565656";
+// UUIDs propios de este archivo (no reutilizar los de otros tests: el perfil es
+// global por usuario y un is_platform_admin=true filtrado a otro archivo cambia
+// sus chequeos de permiso — ver E.190).
+const PLATFORM2 = "70000003-0003-4700-8700-000000000003";
+const ADMIN2 = "89898989-8989-4898-8989-898989898989";
 
 async function createUser(id: string, email: string) {
   await client.query(
@@ -77,10 +82,10 @@ afterAll(async () => {
   await client.query("delete from public.memberships where hotel_id = $1", [hotelId]);
   await client.query("delete from public.roles where hotel_id = $1", [hotelId]);
   await client.query("delete from public.profiles where id = any($1::uuid[])", [
-    [ADMIN, MULTI, MANAGER],
+    [ADMIN, MULTI, MANAGER, PLATFORM2, ADMIN2],
   ]);
   await client.query("delete from auth.users where id = any($1::uuid[])", [
-    [ADMIN, MULTI, MANAGER],
+    [ADMIN, MULTI, MANAGER, PLATFORM2, ADMIN2],
   ]);
   await client.end();
 });
@@ -172,8 +177,6 @@ describe("membresías multi-rol (0066)", () => {
   });
 
   it("último Administrador activo: no se puede desactivar ni degradar (0136)", async () => {
-    const PLATFORM2 = "78787878-7878-4787-8787-787878787878";
-    const ADMIN2 = "89898989-8989-4898-8989-898989898989";
     await createUser(PLATFORM2, "multi-platform2@demo.local");
     await createUser(ADMIN2, "multi-admin2@demo.local");
     await client.query("update public.profiles set is_platform_admin = true where id = $1", [

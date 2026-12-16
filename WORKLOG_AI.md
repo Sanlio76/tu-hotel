@@ -8503,3 +8503,18 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Decisión registrada (D-261):** «Sin SQL de escritura ad-hoc sobre producción; todo cambio de datos va por tarea autorizada, con respaldo previo».
 
 **Pendiente:** mergear este PR de registros; la publicación sigue sin hacerse. Verificación de la rama: typecheck/lint y `npm test` en la corrida del PR (solo docs).
+
+## 2026-12-16 — Tests DB: muertos los UUID compartidos que filtraban `is_platform_admin` (flake de `guests_dedup`, E.190)
+
+**Contexto:** el flake conocido de la suite DB (pasaba aislado 6/6, fallaba en la corrida completa) ya reproducido en E.188 como contaminación entre archivos por UUID de usuario reutilizado. Tarea solo-tests (sin código de app ni base remota): rama `fix-flake-uuids-tests` desde `master`, sin mergear ni publicar. Numeración suponiendo que #166–#168 se mergean primero.
+
+**Hecho comprobado (mecanismo):** `membership_roles.test.ts` creaba `PLATFORM2 = 78787878-…` **dentro del test** (`:175`), lo ponía `is_platform_admin=true` (`:179-181`) y su `afterAll` (`:79-84`) borraba perfiles solo de `[ADMIN, MULTI, MANAGER]` — nunca ese ni `ADMIN2` —. `guests_dedup` reutilizaba el mismo UUID como `HOUSEKEEPING` con perfil `on conflict do nothing` (`:29-33`), heredando el `true`: `merge_guests` salteaba el chequeo de permiso (`0067:91-96`) y cortaba en hoteles distintos (`23514` en vez del `42501` esperado en `guests_dedup:258`). Reproducido antes del arreglo corriendo `membership_roles` + `guests_dedup` juntos en la base local embebida (1 failed, `23514≠42501`).
+
+**Cambios (solo `tests/db/`):**
+- `membership_roles`: `PLATFORM2`/`ADMIN2` pasan a constantes del archivo con UUID **únicos** (`70000003-…` / se conserva `8989…`, sin uso en otro archivo) y el `afterAll` ahora también borra sus perfiles y usuarios `auth`.
+- **UUID únicos por archivo** para toda víctima del mismo patrón (usuario no-platform con perfil `do nothing` cuyo UUID otro archivo pone `true`): `guests_dedup` (`HOUSEKEEPING`), `pos_categories` (`RECEP_A`, y también `ADMIN_A`/`ADMIN_B`), `assign_rate_rooms` (`ROOMS_EDITOR`, contra el platform `c111…` de `agenda_public`), `move_booking` (`ADMIN`, mismo origen), `category_own_price` (`ADMIN`, contra `b111…` de `agenda_contacts_video`/`agenda_events`), `rates` (`ADMIN`, contra `d111…` de `agenda_payments`), `rates_weekend` y `usd_alert` (`ADMIN`, contra `e111…` de `pos_point_restrictions`). Nuevos UUID `70000001…70000011…`, sin colisiones en el repo.
+- **Revisados y dejados** (sin el problema): los grupos donde ambos archivos crean el perfil con `do update set is_platform_admin=excluded` en su `beforeAll` (se auto-restablecen en cada corrida: p. ej. platform `a111…` en `agenda_isolation`/`pos_qr_payments`, ambos `true` a propósito), los grupos ambos-`false` sin ningún setter `true` (`f111…`, `2222-6666…`), los UUID centinela `0000…`, y el fixture compartido `fixtures.ts` (upsert con el flag correcto en cada `buildFixture`).
+
+**Verificación:** typecheck/lint OK. Trío `membership_roles` + `guests_dedup` + `pos_categories` en verde (17 passed). **`npm test` tres veces seguidas, todas en verde: 492 unitarias + 378 DB en cada corrida** (antes: 377/378 con el flake en la mayoría de las corridas).
+
+**Pendiente de decisión:** mergear este PR (con #166–#168 antes, por la numeración de registros). Sin cambios de app ni de base.
