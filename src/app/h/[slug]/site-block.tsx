@@ -167,7 +167,7 @@ function Rooms(props: SiteCanvasProps) {
 
       <form action={submitWebBooking} className="mt-3 space-y-2">
         <h3 className="text-sm font-semibold">{t.pagarOnline}</h3>
-        <p className="text-xs text-stone-500">{t.completarFormulario}</p>
+        <p className="text-xs text-stone-600">{t.completarFormulario}</p>
         <input type="hidden" name="slug" value={slug} />
         <input type="hidden" name="hotelId" value={hotelId} />
         <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
@@ -175,6 +175,7 @@ function Rooms(props: SiteCanvasProps) {
         <input
           name="guestName"
           required
+          aria-label={t.nombreCompleto}
           placeholder={t.nombreCompleto}
           className="w-full rounded-lg border border-stone-300 px-3 py-1.5 text-xs outline-none focus:border-stone-900"
         />
@@ -182,11 +183,12 @@ function Rooms(props: SiteCanvasProps) {
           name="guestEmail"
           type="email"
           required
+          aria-label={t.email}
           placeholder={t.email}
           className="w-full rounded-lg border border-stone-300 px-3 py-1.5 text-xs outline-none focus:border-stone-900"
         />
         <div className="grid grid-cols-2 gap-2">
-          <select name="categoryId" required defaultValue="" className="rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs outline-none focus:border-stone-900">
+          <select name="categoryId" required defaultValue="" aria-label={t.elegirHabitacion} className="rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs outline-none focus:border-stone-900">
             <option value="" disabled>
               {t.elegirHabitacion}
             </option>
@@ -206,8 +208,8 @@ function Rooms(props: SiteCanvasProps) {
           </label>
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <input name="checkIn" type="date" required defaultValue={checkin ?? todayISO(timezone)} className="rounded-lg border border-stone-300 px-2 py-1.5 text-xs outline-none focus:border-stone-900" />
-          <input name="checkOut" type="date" required defaultValue={checkout ?? todayISO(timezone)} className="rounded-lg border border-stone-300 px-2 py-1.5 text-xs outline-none focus:border-stone-900" />
+          <input name="checkIn" type="date" required aria-label={t.ingreso} defaultValue={checkin ?? todayISO(timezone)} className="rounded-lg border border-stone-300 px-2 py-1.5 text-xs outline-none focus:border-stone-900" />
+          <input name="checkOut" type="date" required aria-label={t.salida} defaultValue={checkout ?? todayISO(timezone)} className="rounded-lg border border-stone-300 px-2 py-1.5 text-xs outline-none focus:border-stone-900" />
         </div>
         <button
           type="submit"

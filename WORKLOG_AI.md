@@ -8313,6 +8313,31 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente de decisión (sin cambios aplicados):** `MFA_ENFORCEMENT_ENABLED` en el Worker (H1); `APP_ENV` staging→production (J1); dependencias con `audit fix --force` (I4); commitear `docs/manuales/` (Q2b); Fase C exploratoria.
 
+## 2026-12-15 — Correcciones de accesibilidad (tanda 2, 8.253)
+
+**Contexto:** propuesta de la sección 22 del cuaderno de pruebas (`DATOS PARA CLAUD.txt` fuera del repo), aprobada por el responsable. Rama `correcciones-accesibilidad` desde `master`, **sin mergear ni publicar** hasta nuevo OK. Sin migración.
+
+**Cambios (solo markup/clases):**
+- Form rápido de reserva de la home (`site-block.tsx`): `aria-label` en nombre, email, categoría, ingreso y salida (claves `t.*` existentes ES/EN); texto de ayuda a `text-stone-600`.
+- Tarjetas de evento en Agenda (`agenda/page.tsx`, dos listados): `aria-label` con el título del evento en cada `<Link>`.
+- Contraste: pie de demostración del login y ES/EN inactivo del selector de idioma a `text-stone-600`.
+
+**Verificación:** typecheck/lint OK; build OK; E2E `public`, `raiz-login`, `guest-agenda`, `site-header` = **11 passed**; Lighthouse local sobre la build: `/login` A11y **100** (antes 96) y home del hotel demo **96** (antes 86; quedan solo contrastes propios del tema del sitio demo, a revisar aparte).
+
+**Pendiente de decisión:** mergear y desplegar esta rama; resto igual que en 8.252.
+
+## 2026-12-15 — Corrección: «Abrir reserva» del Calendario va a la ficha (8.254)
+
+**Contexto:** ítem 10 de la lista del responsable en la etapa de pruebas (cuaderno fuera del repo): al abrir una reserva en el Calendario no redirigía a esa reserva. Rama `correcciones-reserva-calendario` desde `master`, **sin mergear ni publicar** hasta nuevo OK. Sin migración. (El 8.253 de accesibilidad vive en su propia rama en espera.)
+
+**Hecho comprobado (causa raíz):** el clic abre el panel rápido (por diseño) y su botón «Abrir reserva» apuntaba a `/bookings#booking-{código}`; la lista muestra 25 por página en la pestaña «Todas», así que si la reserva no estaba en esa primera página el ancla no existía en el DOM y no había salto (verificado en vivo: elemento ausente, scroll 0).
+
+**Cambio (opción A elegida por el responsable):** los tres destinos «Abrir reserva» del Calendario van ahora directo a la ficha/cuenta (`/bookings/cuenta/{bookingId}`): el del panel rápido (`booking-drag.tsx`) y los dos de `calendar-view.tsx` (segmento sin línea y listado de la vista por habitación). El ancla de la lista sigue existiendo para quien llega desde ahí.
+
+**Verificación:** typecheck/lint/build OK; E2E `calendar` + `calendar-move` = **4 passed**, con aserción nueva en `calendar.spec.ts` (clic en la barra → panel «Abrir reserva» → URL de la cuenta de esa reserva y nombre visible).
+
+**Pendiente de decisión:** mergear y desplegar esta rama (puede ir junto con la tanda de accesibilidad en espera si se quiere un solo deploy); resto igual que en 8.252.
+
 ## 2026-12-15 — Módulo propio del portal + edición visual y plantillas multipágina (8.255)
 
 **Contexto:** ítem 15 de la lista del responsable («todo junto»): el editor del portal estaba enterrado en Configuración → Check-in y portal, la multipágina no se encontraba, y las plantillas se veían iguales porque la vista previa solo mostraba la primera página. Rama `portal-modulo-visual` desde `master`, **sin mergear ni publicar** hasta nuevo OK. Sin migración. (Numeración continúa la de las ramas en espera 8.253/8.254.)
