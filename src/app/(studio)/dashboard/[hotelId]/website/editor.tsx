@@ -38,6 +38,7 @@ import { previewChannelName, type PreviewMessage } from "@/lib/site-preview";
 import { parseVideoUrl, videoCanonicalUrl, videoRefOf } from "@/lib/video-embed";
 
 import { saveAndPublish, saveDraft, setSitePublished } from "./actions";
+import { createSavedTemplate, deleteSavedTemplate } from "./template-actions";
 import { AssistantPanel } from "./assistant-panel";
 import { CanvasEditor, type CanvasController } from "./canvas-editor";
 import { LinkEditor } from "./link-editor";
@@ -522,6 +523,18 @@ function TemplatePreview({ tpl }: { tpl: SiteTemplate }) {
   );
 }
 
+export type SavedWebsiteTemplate = {
+  id: string;
+  name: string;
+  content: WebsiteContent;
+  created_at: string;
+};
+
+const formatSavedDate = (iso: string) => {
+  const [y, m, d] = iso.slice(0, 10).split("-");
+  return `${d}/${m}/${y}`;
+};
+
 export function WebsiteEditor({
   hotelId,
   hotelName,
@@ -532,6 +545,7 @@ export function WebsiteEditor({
   hasChanges: initialHasChanges,
   aiEnabled = false,
   aiMode = "mock",
+  savedTemplates: initialSavedTemplates = [],
 }: {
   hotelId: string;
   /** Nombre del hotel para la barra superior. */
@@ -547,6 +561,8 @@ export function WebsiteEditor({
   aiEnabled?: boolean;
   /** `openai` si hay proveedor real configurado; `mock` usa solo el motor local. */
   aiMode?: "mock" | "openai";
+  /** Plantillas propias ya guardadas del hotel (M10), más recientes primero. */
+  savedTemplates?: SavedWebsiteTemplate[];
 }) {
   const router = useRouter();
   const [draft, setDraft] = useState<WebsiteContent>(initialDraft);
@@ -561,6 +577,11 @@ export function WebsiteEditor({
   /** Referencia elegida a mano para alinear; si no sigue en la selección se usa el último seleccionado. */
   const [referenceId, setReferenceId] = useState<string | null>(null);
   const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [savedTemplates, setSavedTemplates] = useState<SavedWebsiteTemplate[]>(initialSavedTemplates);
+  const [newTemplateName, setNewTemplateName] = useState("");
+  const [savingTemplate, setSavingTemplate] = useState(false);
+  const [restoreConfirmId, setRestoreConfirmId] = useState<string | null>(null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   /** Primer arranque (sitio vacío): 1 = elegir plantilla, 2 = datos del hotel. */
   const [startStep, setStartStep] = useState<null | 1 | 2>(() => (isBlankSite(initialDraft) ? 1 : null));
   const [startTemplate, setStartTemplate] = useState<string>(SITE_TEMPLATES[0]?.id ?? "blank");
@@ -1861,6 +1882,63 @@ export function WebsiteEditor({
     setSelectedIds([]);
     setTemplatesOpen(false);
     setMessage(`Plantilla "${tpl.name}" aplicada. Guardá el borrador para conservarla.`);
+  }
+
+  /** Guarda el borrador actual como plantilla propia del hotel (M10, máx. 3). */
+  async function saveOwnTemplate() {
+    if (savingTemplate) return;
+    const name = newTemplateName.trim();
+    if (name.length < 2 || name.length > 80) {
+      setMessage("Poné un nombre de 2 a 80 caracteres para tu plantilla.");
+      return;
+    }
+    setSavingTemplate(true);
+    const content = draftRef.current;
+    try {
+      const result = await createSavedTemplate({ hotelId, name, content });
+      if (!result.ok) {
+        setMessage(result.message);
+        return;
+      }
+      setSavedTemplates((prev) =>
+        [{ id: result.id, name, content: JSON.parse(JSON.stringify(content)) as WebsiteContent, created_at: new Date().toISOString() }, ...prev].slice(0, 3),
+      );
+      setNewTemplateName("");
+      setMessage(`Plantilla «${name}» guardada.`);
+    } catch {
+      setMessage("No se pudo guardar la plantilla. Intentá de nuevo.");
+    } finally {
+      setSavingTemplate(false);
+    }
+  }
+
+  /** Restaura una plantilla propia sobre el borrador (con copia de deshacer; no publica). */
+  function restoreSavedTemplate(tpl: SavedWebsiteTemplate) {
+    applyDraft(JSON.parse(JSON.stringify(tpl.content)) as WebsiteContent, false);
+    setActivePage(0);
+    setSelectedIds([]);
+    setRestoreConfirmId(null);
+    setTemplatesOpen(false);
+    setMessage(
+      `Plantilla "${tpl.name}" restaurada en el borrador. Deshacela con Ctrl+Z si no era lo que querías; no se publicó nada.`,
+    );
+  }
+
+  /** Borra una plantilla propia guardada (no afecta al borrador actual). */
+  async function removeSavedTemplate(tpl: SavedWebsiteTemplate) {
+    try {
+      const result = await deleteSavedTemplate({ hotelId, templateId: tpl.id });
+      if (!result.ok) {
+        setMessage(result.message);
+        return;
+      }
+    } catch {
+      setMessage("No se pudo borrar la plantilla. Intentá de nuevo.");
+      return;
+    }
+    setSavedTemplates((prev) => prev.filter((t) => t.id !== tpl.id));
+    setDeleteConfirmId(null);
+    setMessage(`Plantilla «${tpl.name}» borrada.`);
   }
 
   /** Cambia el tipo de sitio: una página o varias páginas. */
@@ -3885,6 +3963,109 @@ export function WebsiteEditor({
               >
                 Cerrar
               </button>
+            </div>
+
+            <div className="mb-5 border-b border-stone-200 pb-4">
+              <h3 className="text-sm font-semibold text-stone-800">Mis plantillas</h3>
+              <p className="mt-0.5 text-xs text-stone-500">
+                Guardá el diseño actual del borrador (máximo 3 por hotel; al guardar la cuarta se borra la más
+                antigua). Restaurar reemplaza el borrador —se puede deshacer— y nunca toca lo publicado.
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <input
+                  aria-label="Nombre de mi plantilla"
+                  value={newTemplateName}
+                  onChange={(e) => setNewTemplateName(e.target.value)}
+                  placeholder="Nombre de mi plantilla"
+                  maxLength={80}
+                  className="min-h-11 min-w-52 flex-1 rounded-lg border border-stone-300 px-3 text-sm outline-none focus:border-brand-800"
+                />
+                <button
+                  type="button"
+                  onClick={() => void saveOwnTemplate()}
+                  disabled={savingTemplate}
+                  className="inline-flex min-h-11 items-center rounded-lg bg-brand-800 px-4 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                >
+                  Guardar mi plantilla
+                </button>
+              </div>
+              {savedTemplates.length === 0 ? (
+                <p className="mt-2 text-xs text-stone-500">Todavía no guardaste plantillas propias.</p>
+              ) : (
+                <ul className="mt-3 space-y-2">
+                  {savedTemplates.map((tpl) => (
+                    <li
+                      key={tpl.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-stone-200 px-3 py-2"
+                    >
+                      <span className="text-sm text-stone-700">
+                        <span className="font-medium">{tpl.name}</span>{" "}
+                        <span className="text-xs text-stone-400">· {formatSavedDate(tpl.created_at)}</span>
+                      </span>
+                      {restoreConfirmId === tpl.id ? (
+                        <span className="flex flex-wrap items-center gap-2 text-xs text-stone-600">
+                          ¿Reemplaza el borrador actual? Se puede deshacer.
+                          <button
+                            type="button"
+                            onClick={() => restoreSavedTemplate(tpl)}
+                            className="inline-flex min-h-11 items-center rounded-lg bg-brand-800 px-3 text-sm font-medium text-white hover:bg-brand-700"
+                          >
+                            Confirmar restauración
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setRestoreConfirmId(null)}
+                            className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 px-3 text-sm hover:bg-stone-100"
+                          >
+                            Cancelar
+                          </button>
+                        </span>
+                      ) : deleteConfirmId === tpl.id ? (
+                        <span className="flex flex-wrap items-center gap-2 text-xs text-stone-600">
+                          ¿Borrar esta plantilla? No afecta al borrador actual.
+                          <button
+                            type="button"
+                            onClick={() => void removeSavedTemplate(tpl)}
+                            className="inline-flex min-h-11 items-center rounded-lg bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-600"
+                          >
+                            Confirmar borrado
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteConfirmId(null)}
+                            className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 px-3 text-sm hover:bg-stone-100"
+                          >
+                            Cancelar
+                          </button>
+                        </span>
+                      ) : (
+                        <span className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDeleteConfirmId(null);
+                              setRestoreConfirmId(tpl.id);
+                            }}
+                            className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 px-3 text-sm font-medium hover:bg-stone-100"
+                          >
+                            Restaurar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRestoreConfirmId(null);
+                              setDeleteConfirmId(tpl.id);
+                            }}
+                            className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 px-3 text-sm font-medium text-red-700 hover:bg-red-50"
+                          >
+                            Borrar
+                          </button>
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

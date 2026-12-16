@@ -829,6 +829,63 @@ test.describe("editor del sitio", () => {
     await expect(page).toHaveURL(/\/dashboard$/);
   });
 
+  test("M10: guardar mi plantilla, restaurarla (con deshacer) y borrarla", async ({ page }) => {
+    test.setTimeout(120_000);
+    const snapshot = await snapshotWebsite();
+    const name = `QA Propia ${Date.now()}`;
+    try {
+      await setDraft(fixtureSite());
+      await login(page, DEMO.owner.email, DEMO.owner.password);
+      await page.goto(`/dashboard/${DEMO_HOTEL_ID}/website`);
+      await expect(page.getByRole("button", { name: "Publicar", exact: true })).toBeVisible();
+
+      await page.getByRole("button", { name: "Más opciones del sitio" }).click();
+      await page.getByRole("menuitem", { name: "Plantillas…" }).click();
+      await expect(page.getByRole("heading", { name: "Plantillas", exact: true })).toBeVisible();
+      await page.getByLabel("Nombre de mi plantilla").fill(name);
+      await page.getByRole("button", { name: "Guardar mi plantilla" }).click();
+      await expect(page.getByText(`Plantilla «${name}» guardada.`)).toBeVisible({ timeout: 20_000 });
+      const { data: saved } = await serviceClient()
+        .from("website_saved_templates")
+        .select("content")
+        .eq("hotel_id", DEMO_HOTEL_ID)
+        .eq("name", name)
+        .single();
+      expect(JSON.stringify(saved!.content)).toContain("QA A");
+
+      // Cambiar el borrador con una plantilla del sistema y después restaurar la propia.
+      await page.getByRole("button", { name: "Usar esta plantilla" }).first().click();
+      await expect(page.getByText(/aplicada\. Guardá el borrador/)).toBeVisible();
+      await page.getByRole("button", { name: "Más opciones del sitio" }).click();
+      await page.getByRole("menuitem", { name: "Plantillas…" }).click();
+      const row = page.locator("li", { hasText: name });
+      await row.getByRole("button", { name: "Restaurar" }).click();
+      await row.getByRole("button", { name: "Confirmar restauración" }).click();
+      await expect(page.getByText(/restaurada en el borrador/)).toBeVisible();
+
+      // Deshacer vuelve a la plantilla del sistema recién aplicada (queda rehacer disponible).
+      await page.getByRole("button", { name: "Deshacer" }).click();
+      await expect(page.getByRole("button", { name: "Rehacer" })).toBeEnabled();
+
+      // Borrar la plantilla guardada (no toca el borrador).
+      await page.getByRole("button", { name: "Más opciones del sitio" }).click();
+      await page.getByRole("menuitem", { name: "Plantillas…" }).click();
+      const row2 = page.locator("li", { hasText: name });
+      await row2.getByRole("button", { name: "Borrar" }).click();
+      await row2.getByRole("button", { name: "Confirmar borrado" }).click();
+      await expect(page.getByText(`Plantilla «${name}» borrada.`)).toBeVisible({ timeout: 20_000 });
+      const { count } = await serviceClient()
+        .from("website_saved_templates")
+        .select("id", { count: "exact", head: true })
+        .eq("hotel_id", DEMO_HOTEL_ID)
+        .eq("name", name);
+      expect(count).toBe(0);
+    } finally {
+      await serviceClient().from("website_saved_templates").delete().eq("name", name);
+      await restoreWebsite(snapshot);
+    }
+  });
+
   test("barrita sobre la selección y menú ⋯", async ({ page }) => {
     const snapshot = await snapshotWebsite();
     try {

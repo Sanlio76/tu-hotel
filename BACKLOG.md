@@ -366,6 +366,8 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 
 | E.197 | **Publicación desde `master` (Worker `811c00ac…`)** | P1 | Publicación | **Publicado el 16/12/2026 06:15–06:20 (-03:00) desde `78f0ae1`** (deploy autorizado, exit 0; rollback point `33fa5960-6335-43db-9ae4-7210e57bcb0e`). Previo: 138 migraciones aplicadas y 0 pendientes en remoto. Smoke HTTP: `/login` 200, `/h/demo-giraldilla` 200, `/` 307 a `/login`. Incluye todo lo mergeado hasta M9 paso 2 y los arreglos de tests/datos posteriores (migraciones 0137 y 0138 ya estaban aplicadas en la base). |
 
+| E.198 | **M10 - Plantillas propias del sitio por hotel (migración 0139)** | P1 | Website editor | **Hecho en rama (8.277, D-270, A-117), sin mergear ni publicar.** El selector «Plantillas» guarda el borrador como plantilla propia (máx. 3 por hotel; la cuarta reemplaza a la más antigua), restaura sobre el borrador con deshacer y nunca publica, y borra sin tocar el borrador; RPCs auditadas con `website.edit` y validación zod al guardar y al leer. **Migración 0139 ya aplicada en la base remota** (139 aplicadas, 0 pendientes; respaldo previo `tuhotel-20261216-071518` verificado por SHA-256): al publicar en el futuro no quedan migraciones por aplicar. Pruebas: DB de plantillas 5 passed, `npm test` unitarias 504 + DB 397, typecheck/lint/build OK, E2E del editor de M10 passed y demo sin residuos (0 plantillas guardadas). El Worker vigente `811c00ac…` todavía no incluye M10. |
+
 Correcciones del editor:
 
 | # | Hallazgo | Estado |

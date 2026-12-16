@@ -8649,3 +8649,15 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Smoke por HTTP (solo códigos):** `GET /login` → **200**; `GET /h/demo-giraldilla` → **200**; `GET /` → 307 a `/login` (esperado).
 
 **Pendiente:** nada de esta publicación; el registro va en rama de docs sin mergear hasta OK. La suite E2E completa previa (8.274) y los flakes/actions anotadas ahí siguen como estado conocido.
+
+## 2026-12-16 — M10: plantillas propias del sitio por hotel (migración 0139 aplicada en remoto) (8.277)
+
+**Contexto:** paso M10 del plan (plantillas propias del sitio, máximo 3 por hotel). Código en la rama `m10-plantillas-propia`, **sin mergear y sin publicar** (el Worker vigente `811c00ac…` no incluye M10). La migración 0139 se aplicó en la base remota con autorización expresa del responsable y respaldo previo, porque la E2E del editor corre contra esa base.
+
+**Hecho comprobado:**
+- **Funcionalidad:** el selector «Plantillas» del editor suma «Mis plantillas»: guardar el borrador actual con nombre de 2 a 80 caracteres (máximo 3 por hotel; al guardar la cuarta se elimina la más antigua en la misma operación), restaurar con confirmación reemplazando el **borrador** con copia de deshacer (Ctrl+Z) y sin publicar nunca, y borrar con confirmación sin tocar el borrador.
+- **Base (0139):** tabla `website_saved_templates` (`hotel_id`, `name`, `content`, `created_by`, `created_at`), RLS de lectura solo para miembros con `website.edit`, RPCs `create_website_template`/`delete_website_template` auditadas sin el contenido (solo nombre e ids). Respaldo previo verificado por SHA-256: par `tuhotel-20261216-071518` (`public` 1.344.902 bytes + `auth` 5.446 bytes). Aplicada el 16/12/2026 (07:18 -03:00); verificación por catálogo: **139 migraciones aplicadas**, tabla con RLS activa, policy de SELECT y las 2 funciones presentes.
+- **Servidor:** las acciones (`template-actions.ts`) exigen `website.edit` y validan el contenido con `websiteContentSchema` antes de llamar a la RPC (mismo patrón de mensajes que `website/actions.ts`); la página del editor valida cada contenido al leerlo y descarta las filas malformadas (defensa en profundidad ante una RPC llamada por fuera de la pantalla).
+- **Pruebas:** `tests/db/website_saved_templates.test.ts` 5 passed en local (límite de 3 con reemplazo de la más antigua, aislamiento y permisos, validaciones, auditoría sin contenido, borrado); `npm test` completo: unitarias **504 passed** y DB **397 passed** (62 archivos, la 0139 incluida en el setup); typecheck y lint OK; build OK; E2E del editor «M10: guardar mi plantilla, restaurarla (con deshacer) y borrarla» **passed** (1 test). Residuo en el demo tras la E2E: **0 plantillas guardadas**.
+
+**Pendiente:** mergear este PR cuando el responsable lo pida; publicar después también con pedido expreso (al publicar ya no quedan migraciones pendientes: la base quedó en 139 aplicadas y 0 pendientes).
