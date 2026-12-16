@@ -293,3 +293,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** N son los tipos con esa tarifa asignada directamente (`room_categories.rate_id`) y M las habitaciones que hoy cobran esa tarifa (propia o heredada, sin precio propio; el mismo conteo que la columna «Se aplica a» y que bloquea `archive_rate`). La explicación singulariza («1 tipo», «1 habitación») sobre la plantilla del plan.
 - **Impacto si cambia:** si M contara solo habitaciones con tarifa propia (sin heredar), el texto podría decir 0 con la tarifa igualmente en uso vía un tipo; la fuente de verdad sigue siendo `archive_rate` en la base.
+
+## A-106 — M1b: alcance mínimo de `auth` (usuarios e identidades, sin sesiones ni MFA)
+
+- **Supuesto:** para que `public` restaure con sus FK y las cuentas conserven sus ids alcanza con los datos de `auth.users` y `auth.identities`; sesiones/refresh tokens no viajan (todos vuelven a entrar) y los factores MFA quedan fuera a propósito (tras restaurar, quien usaba doble factor lo re-inscribe). Que las credenciales restauradas sirvan depende de que el destino corra la misma configuración de `auth` (GoTrue) que el origen; si no, habrá reseteo de claves.
+- **Impacto si cambia:** si en el futuro se quiere restaurar también el segundo factor sin re-inscripción, hay que sumar las tablas `auth.mfa_*` que correspondan al volcado y su orden de restauración (después de `auth.users`, antes de `public`).

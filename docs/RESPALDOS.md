@@ -6,18 +6,28 @@ restauración salvo el archivo que baja este script. El respaldo es de **solo le
 
 ## Qué incluye y qué no
 
-- **Incluye:** el esquema `public` completo —tablas y datos, funciones, políticas RLS,
-  secuencias— en formato custom de `pg_dump` (comprimido, restaurable con `pg_restore`).
-- **No incluye:** los esquemas administrados por Supabase (`auth`, `storage`, `vault`,
-  `realtime`). En un proyecto Supabase nuevo esos esquemas ya vienen creados; los usuarios
-  de `auth` (correos y claves) **no** viajan en este respaldo y hay que recrearlos o
-  restaurarlos por otra vía (panel de Supabase).
+- **Incluye (archivo principal):** el esquema `public` completo —tablas y datos,
+  funciones, políticas RLS, secuencias— en formato custom de `pg_dump` (comprimido,
+  restaurable con `pg_restore`).
+- **Incluye (archivo aparte, solo datos):** `auth.users` y `auth.identities` de
+  `auth` (M1b), para poder restaurar las cuentas **con los mismos ids** antes que
+  `public`. Sin este archivo, los datos de `public` cargan pero las FK hacia
+  `auth.users` no se crean y nadie puede ingresar con su cuenta.
+- **No incluye:** el resto de los esquemas administrados por Supabase (`storage`,
+  `vault`, `realtime`, ni el resto de `auth`: sesiones, refresh tokens y factores
+  MFA **no** viajan —tras restaurar, cada usuario vuelve a entrar y, si usaba doble
+  factor, debe re-inscribirlo—). Esos esquemas ya vienen creados en un proyecto
+  Supabase nuevo; la estructura de `auth.users`/`auth.identities` se recrea aparte
+  si el destino es un PostgreSQL común (ver «base local descartable»).
 - **No incluye los archivos del Storage** (fotos, PDF): el volcado de la base guarda
-  solo sus referencias/URLs. Los archivos hay que respaldarlos aparte (descarga del
-  bucket `website` y los demás buckets que use el hotel).
+  solo sus referencias/URLs. Los archivos hay que respaldarlos aparte (procedimiento
+  recomendado más abajo).
 
-> El archivo `.dump` contiene los datos personales de huéspedes. Guardarlo como un
-> secreto: disco cifrado o nube privada, nunca en el repositorio ni en un chat.
+> ⚠ **El archivo `tuhotel-auth-*.dump` es el más sensible de los dos:** contiene
+> hashes de contraseñas y datos personales. Guardarlo cifrado, no subirlo a ningún
+> sitio público, no compartirlo por chat ni mail, y borrar los temporales de prueba.
+> El `.dump` de `public` también contiene datos personales de huéspedes: mismo trato.
+> Ninguno de los dos va al repositorio (el script además rechaza guardarlos adentro).
 
 ## Requisitos (una sola vez)
 
@@ -52,26 +62,62 @@ imprimen: viajan al proceso `pg_dump` por variables de entorno de libpq, no por 
 npm run db:backup
 ```
 
-Deja `tuhotel-AAAAMMDD-HHMMSS.dump` + un `.json` al lado con tamaño, SHA-256 y versión
-de `pg_dump` usados (para verificar integridad antes de restaurar).
+Deja el par de la misma marca de tiempo, cada uno con su `.json` (tamaño, SHA-256 y
+versión de `pg_dump`):
+
+- `tuhotel-AAAAMMDD-HHMMSS.dump` — esquema `public`.
+- `tuhotel-auth-AAAAMMDD-HHMMSS.dump` — **solo datos** de `auth.users`/`auth.identities`.
+
+Ambos volcados van primero a temporales: solo aparecen con su nombre final si salieron
+bien los dos. Si el rol de la conexión no puede leer las tablas de `auth`, el script
+falla con un mensaje claro y **no deja ningún archivo**. Al terminar avisa en pantalla
+que el archivo de `auth` es sensible (hashes y datos personales).
 
 **Cada cuánto:** una vez por semana **y antes de cada migración** (y antes de cualquier
 deploy que incluya migración). Guardar **dos copias**: la carpeta local y otra fuera de
 esta PC (disco externo o nube privada). Un respaldo que vive solo en el mismo disco que
 la base no protege de nada.
 
+## Archivos del Storage: procedimiento recomendado (no implementado)
+
+Los archivos (fotos de habitaciones, PDF del portal y de reglas, logos) viven en los
+buckets de Supabase Storage y **no** van en los `.dump`. Procedimiento recomendado,
+para ejecutar a mano hasta que exista un script:
+
+1. **Inventario:** en el panel de Supabase (Storage), anotar cada bucket con su
+   configuración (público/privado), cantidad de objetos y tamaño total.
+2. **Descarga manual:** desde el panel, descargar cada bucket (o carpeta por carpeta si
+   el bucket es grande) a la misma carpeta privada de respaldos, conservando la
+   estructura de claves (rutas dentro del bucket).
+3. **Alternativa futura (script de servidor):** listar buckets/objetos paginando con la
+   clave de servicio —solo en un script de servidor, nunca en el navegador— y descargar
+   el árbol completo con manifiesto (ruta, tamaño, SHA-256). Recién se implementa
+   cuando se pida; hasta entonces vale la descarga manual del paso 2.
+4. **Restauración:** recrear los buckets con el mismo nombre y visibilidad, subir los
+   objetos conservando las claves, y verificar cantidad/tamaños contra el inventario
+   del paso 1 abriendo algunas fotos/PDF (portal y reglas).
+5. **Frecuencia:** la misma rutina que la base (semanal y antes de cada migración),
+   guardando los archivos junto a los `.dump` en la copia privada y en la copia fuera
+   de esta PC.
+
 ## Cómo restaurar
 
-### En un proyecto Supabase nuevo o vacío
+### En un proyecto Supabase nuevo o vacío (orden exacto: primero `auth`, después `public`)
 
 1. Crear el proyecto y, en su base, los roles que las políticas usan (`authenticated`,
    `anon`, `service_role` ya existen en Supabase).
-2. **Recrear antes los usuarios de `auth` con los mismos ids** (export del proyecto
-   origen o alta manual con el mismo UUID: los datos de `public` los referencian por FK).
-   Si se restaura sin ellos, los datos cargan igual, pero las claves foráneas hacia
-   `auth.users` no se crean y `pg_restore` termina con errores de ese tipo (verificado
-   en la prueba local de M1).
-3. Restaurar el esquema `public`:
+2. **Restaurar primero los usuarios** (archivo aparte, solo datos; conserva los mismos
+   ids y las contraseñas hasheadas, que solo funcionan si el destino corre la misma
+   configuración de `auth` —si no, habrá que resetear claves—):
+
+   ```powershell
+   pg_restore --data-only --no-owner -d "postgresql://..." tuhotel-auth-20261215-223045.dump
+   ```
+
+   Verificar que la cantidad de usuarios coincide con el origen
+   (`select count(*) from auth.users` / `auth.identities` en ambos lados).
+3. **Recién después, restaurar el esquema `public`** (ahora las FK hacia `auth.users`
+   se crean sin errores de ese tipo):
 
    ```powershell
    pg_restore --no-owner -d "postgresql://..." tuhotel-20261215-223045.dump
@@ -79,30 +125,62 @@ la base no protege de nada.
 
    Si aparecen avisos por roles de Supabase que no existen en destino, son esperables;
    lo importante es que las tablas queden con datos (verificar conteos, abajo).
-4. Volver a descargar el bucket `website` del Storage.
+4. Reconfigurar el proveedor de autenticación del proyecto (URL del sitio, etc.),
+   probar un ingreso real, y recordar que **el segundo factor (MFA) no viaja**: quien
+   lo usaba debe re-inscribirlo. Volver a subir los buckets del Storage.
 
 ### En una base local descartable (prueba o recuperación rápida)
 
 ```powershell
-# 1) Base vacía + roles mínimos, una función auth.uid() de mentira (las políticas de
-#    RLS la referencian; igual que en tests/db/global-setup.ts) y las extensiones
-#    comunes (btree_gist, pgcrypto, pg_trgm).
-# 2) Restaurar (con --disable-triggers los datos cargan completos aunque falten los
-#    usuarios de auth; las FK hacia auth.users no se crean hasta recrearlos):
-pg_restore --no-owner --disable-triggers -d "postgres://postgres@127.0.0.1:5433/respaldo" tuhotel-20261215-223045.dump
-# 3) Verificar conteos contra el origen (deben coincidir):
-psql "postgres://..." -c "select (select count(*) from hotels),(select count(*) from rooms),(select count(*) from bookings),(select count(*) from rates);"
+# 0) Extensiones que la estructura de auth/public puede necesitar:
+#    citext (email), pgcrypto, btree_gist, pg_trgm.
+# 1) Crear la estructura mínima de auth (solo las dos tablas) desde el origen:
+#    primero el esquema (el volcado --table no lo crea solo); los errores de
+#    triggers/funciones propias de Supabase son esperables; en Supabase destino
+#    este paso no hace falta porque el esquema ya existe
+psql "postgres://postgres@127.0.0.1:5433/respaldo" -c "create schema if not exists auth"
+pg_dump --schema-only --table=auth.users --table=auth.identities `
+  -f auth-schema.sql "postgresql://<origen>"
+psql "postgres://postgres@127.0.0.1:5433/respaldo" -f auth-schema.sql
+#    + roles mínimos y una función auth.uid() de mentira (las políticas de RLS la
+#    referencian; igual que en tests/db/global-setup.ts), si el paso 1 no los creó.
+# 2) Primero los datos de auth (los ids se conservan tal cual):
+pg_restore --data-only --no-owner --disable-triggers `
+  -d "postgres://postgres@127.0.0.1:5433/respaldo" tuhotel-auth-20261215-223045.dump
+# 3) Después el esquema public completo:
+pg_restore --no-owner --disable-triggers `
+  -d "postgres://postgres@127.0.0.1:5433/respaldo" tuhotel-20261215-223045.dump
+# 4) Verificar conteos y FK (deben coincidir / existir):
+psql "postgres://..." -c "select (select count(*) from auth.users),(select count(*) from auth.identities),(select count(*) from hotels),(select count(*) from rooms),(select count(*) from bookings),(select count(*) from rates);"
+psql "postgres://..." -c "select count(*) from pg_constraint where contype='f' and confrelid='auth.users'::regclass;"
 ```
 
-> Verificado en M1 (15/12/2026): respaldo real contra la base vigente y restauración en
-> un PostgreSQL local descartable —los conteos de las **56 tablas de `public`**
-> coincidieron fila por fila con el origen (hoteles 5, habitaciones 13, tarifas 97,
-> reservas 268 en esa prueba)—; solo falló la creación de FK hacia `auth.users` por no
-> existir esos usuarios en la base local vacía, como se anticipa arriba.
+> Verificado en M1/M1b (15–16/12/2026): respaldo real contra la base vigente y
+> restauración completa en un PostgreSQL local descartable (eliminado al terminar)
+> siguiendo este orden —**auth primero, `public` después**—: conteos de origen y
+> restaurado idénticos en `auth.users`/`auth.identities` (14 y 14 en esa prueba) y en
+> las tablas clave de `public` (hoteles 5, habitaciones 13, tarifas 105, reservas
+> 268), y las claves foráneas hacia `auth.users` **sí se crearon** (18, sin errores de
+> ese tipo; en M1, sin el archivo de `auth`, no se creaban). En M1 las 56 tablas de
+> `public` también habían coincidido fila por fila.
+
+### Prueba de restauración periódica (recomendada)
+
+Un respaldo que nunca se restauró no es un respaldo:
+
+- **Cada mes** (y siempre antes de una migración grande si la última prueba es vieja):
+  restaurar el último par auth+public en una base local **descartable**, en el orden de
+  arriba, y comparar conteos (`auth.users`, `auth.identities`, hoteles, habitaciones,
+  reservas) y la existencia de FK hacia `auth.users`. Anotar fecha y resultado en el
+  registro privado de respaldos (nunca el contenido), y **eliminar la base de prueba y
+  cualquier volcado temporal al terminar** —en especial el de `auth`, que lleva hashes—.
+- Si la prueba falla, ese respaldo no sirve: generar uno nuevo y repetir antes de
+  confiar en la rutina semanal.
 
 ### Verificar un archivo antes de confiar en él
 
 ```powershell
-# El SHA-256 del .json acompañante debe coincidir con el archivo:
+# El SHA-256 del .json acompañante debe coincidir con el archivo (ambos volcados):
 Get-FileHash tuhotel-20261215-223045.dump -Algorithm SHA256
+Get-FileHash tuhotel-auth-20261215-223045.dump -Algorithm SHA256
 ```
