@@ -303,3 +303,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** `bookings_guest_id_fkey` está validada (`convalidated=true`) y aun así hay 14 reservas canceladas del demo cuyo `guest_id` no existe: esos huéspedes se eliminaron después de la validación con la FK no enforced (triggers deshabilitados o `session_replication_role=replica` en alguna limpieza/dedup). El mecanismo exacto no se comprobó (solo lectura) y no bloquea la decisión de corrección.
 - **Impacto si cambia:** si la causa fuera otra (p. ej. restauraciones previas con la FK ausente que luego se validó mal), las opciones de corrección son las mismas (borrar/recrear/reapuntar/aceptar), pero convendría revisar cómo se borran huéspedes referenciados para que no se repita.
+
+## A-108 — Las huérfanas `MOV-DBG` nacieron de una sesión SQL ad-hoc con la FK deshabilitada
+
+- **Supuesto:** las 14 reservas `MOV-DBG1/2` (12/12/2026, sin líneas ni pagos, de a pares por `guest_id`) se insertaron —o quedaron al borrar huéspedes— mediante SQL directo con `session_replication_role=replica` o triggers deshabilitados, fuera del repo (no hay rastro de `MOV-DBG` en código ni historial). No se puede distinguir entre «insertar con ids inventados» y «borrar huéspedes después» con los datos actuales; a efectos de corrección da lo mismo.
+- **Impacto si cambia:** si apareciera evidencia de otra vía (p. ej. un script ya borrado), habría que revisar esa vía; con lo que hay en el repo, ninguna vía de la app puede producirlas en un hotel real.
