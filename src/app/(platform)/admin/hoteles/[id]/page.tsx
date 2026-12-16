@@ -218,6 +218,24 @@ export default async function AdminHotelDetailPage({
               Entrar a su panel
             </Link>
           </form>
+          <div className="mt-4 border-t border-stone-200 pt-4">
+            <h3 className="text-sm font-semibold text-stone-800">Respaldo de datos del hotel</h3>
+            <p className="mt-1 text-sm text-stone-600">
+              Descarga el mismo JSON que el hotel puede bajar desde Configuración
+              (permiso `backup.download`): configuración, reservas, huéspedes, pagos,
+              POS, contenido y archivos. <strong>Contiene datos personales</strong>; la
+              descarga queda auditada a tu nombre.
+            </p>
+            <p className="mt-3">
+              <a
+                href={`/api/hotels/${hotel.id}/backup`}
+                download
+                className="inline-flex items-center rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+              >
+                Descargar respaldo de mis datos
+              </a>
+            </p>
+          </div>
         </Card>
       )}
 

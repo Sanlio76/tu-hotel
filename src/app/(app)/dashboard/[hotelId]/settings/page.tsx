@@ -163,6 +163,7 @@ export default async function SettingsPage({
 
   const hotel = await requirePermission(hotelId, "settings", "view");
   const canManage = can(hotel.permissions, "settings", "manage");
+  const canBackup = can(hotel.permissions, "backup", "download");
 
   const supabase = await createClient();
 
@@ -317,6 +318,28 @@ export default async function SettingsPage({
             </button>
           )}
         </form>
+      </section>
+      <section className={sectionClass("general")}>
+        <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Respaldo de mis datos</h2>
+        <p className="mt-1 text-sm text-stone-600">
+          Descargás un archivo JSON con la configuración del hotel, tipos y habitaciones,
+          tarifas, promos y extras, reservas con sus huéspedes, pagos y cargos,
+          mantenimiento, ventas de Comercio, el contenido del sitio y del portal y la
+          lista de archivos del hotel. <strong>Contiene datos personales de huéspedes</strong>:
+          guardalo en un lugar seguro y no lo compartas. Los tokens, claves y PINs vienen
+          redactados.
+        </p>
+        {canBackup ? (
+          <p className="mt-4">
+            <a href={`/api/hotels/${hotelId}/backup`} download className={buttonClass("primary", "md")}>
+              Descargar respaldo de mis datos
+            </a>
+          </p>
+        ) : (
+          <p className="mt-4 text-sm text-stone-600">
+            Solo el dueño o un administrador del hotel puede descargar el respaldo.
+          </p>
+        )}
       </section>
       <section className={sectionClass("reservas")}>
         <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Reglas generales del hotel</h2>

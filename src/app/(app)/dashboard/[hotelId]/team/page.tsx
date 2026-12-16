@@ -60,6 +60,7 @@ const PERMISSION_MODULES: Record<string, string> = {
   settings: "Configuración",
   staff: "Equipo",
   audit: "Auditoría",
+  backup: "Respaldo",
 };
 const MODULE_ORDER = Object.keys(PERMISSION_MODULES);
 
