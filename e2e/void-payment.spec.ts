@@ -86,7 +86,7 @@ test.describe("anular pagos desde la cuenta de la reserva (M13)", () => {
       await login(page, DEMO.owner.email, DEMO.owner.password);
       await page.goto(`/dashboard/${hotelId}/bookings/cuenta/${bookingId}`);
 
-      await expect(page.getByTestId("pending-balance")).toHaveText(/\$600/);
+      await expect(page.getByTestId("pending-balance")).toHaveText(/\$\s*600/);
       await expect(page.getByRole("button", { name: "Anular", exact: true })).toBeVisible();
 
       // Abre el diálogo, motivo y confirmación (ConfirmSubmit en dos pasos).
@@ -96,7 +96,7 @@ test.describe("anular pagos desde la cuenta de la reserva (M13)", () => {
       await page.getByRole("button", { name: "Sí, anular pago" }).click();
 
       await expect(page.getByText("Pago anulado.")).toBeVisible({ timeout: 30_000 });
-      await expect(page.getByTestId("pending-balance")).toHaveText(/\$1\.000/);
+      await expect(page.getByTestId("pending-balance")).toHaveText(/\$\s*1\.000/);
       await expect(page.getByText(/Anulado: Error de tipeo/)).toBeVisible();
 
       // La base: original + reversal, neto 0.

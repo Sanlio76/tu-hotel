@@ -84,7 +84,7 @@ test.describe("registrar pagos al tomar la reserva y después (M12)", () => {
       await expect(page.getByText(/registrar un pago de/)).toBeVisible();
       await page.getByRole("button", { name: "Sí, crear y registrar el pago" }).click();
 
-      await page.waitForURL(/\/bookings/, { timeout: 30_000 });
+      await page.waitForURL(/\/bookings\?ok=/, { timeout: 30_000 });
 
       // La reserva recién creada: por el nombre del huésped.
       const { data: byGuest } = await admin
@@ -168,7 +168,7 @@ test.describe("registrar pagos al tomar la reserva y después (M12)", () => {
       await login(page, DEMO.owner.email, DEMO.owner.password);
       await page.goto(`/dashboard/${hotelId}/bookings/cuenta/${bookingId}`);
 
-      await expect(page.getByTestId("pending-balance")).toHaveText(/\$2\.500/);
+      await expect(page.getByTestId("pending-balance")).toHaveText(/\$\s*2\.500/);
       await expect(page.getByRole("button", { name: /Total pendiente/ })).toBeVisible();
 
       await page.getByRole("button", { name: /Total pendiente/ }).click();
@@ -180,7 +180,7 @@ test.describe("registrar pagos al tomar la reserva y después (M12)", () => {
       await page.getByRole("button", { name: "Sí, registrar pago" }).click();
 
       await expect(page.getByText("Pago registrado.")).toBeVisible({ timeout: 30_000 });
-      await expect(page.getByTestId("pending-balance")).toHaveText("$0");
+      await expect(page.getByTestId("pending-balance")).toHaveText(/\$\s*0$/);
 
       const { data: payments } = await admin
         .from("payments")

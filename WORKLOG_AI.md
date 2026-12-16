@@ -8813,3 +8813,13 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
   - Nueva reserva con seña: `waitForURL(/\/bookings/)` ya coincide con `/bookings/new`, así que consulta antes de que la reserva exista. En la base la reserva se creó bien: confirmada, con una seña de 1000 centavos por transferencia.
 - **Limpieza:** la reserva QA que quedó confirmada en la demo se canceló a mano.
 - **Pendiente:** corregir las dos pruebas y repetirlas, con autorización.
+
+## 2026-12-16 — E2E de pagos corregidos y verificados en staging (8.290)
+
+**Pedido del responsable:** preparar M12/M13 para presentación/publicación; con E2E verdes, integrar #182 y después #183. Publicación aún no autorizada; antes requiere respaldo nuevo y suite completa única sobre `master` actualizado.
+- **E.202/E.203:** se corrigió la tolerancia al espacio entre símbolo e importe. En el E2E de creación, se espera el redirect de éxito `/bookings?ok=` (la acción lo emite solo después de persistir la reserva y completar la RPC del pago), evitando que `/bookings/new` satisfaga la espera.
+- **E2E staging/demo:** `booking-payments` y `void-payment`, 3/3 passed: seña al crear, registro del saldo desde la cuenta y anulación con motivo desde la cuenta; saldo y movimientos verificados. `global-setup` reportó 0 restos previos y restauró el contenido del sitio al terminar.
+- **Estado GitHub consultado:** #182 abierto, CI verde, base `master`, mergeable; #183 abierto, CI verde, base `m12-registrar-pagos`, mergeable. La cabeza de #183 contiene a #182; se confirmó previamente que GitHub los mantiene apilados.
+- **Pendientes antes de publicar:** respaldar `public` y `auth` con manifiestos verificados; después de integrar, actualizar `master` y correr la suite completa exactamente una vez. No se hizo merge ni deploy en esta entrada.
+- **Pendientes heredados de E.201:** revisar los fallos conocidos de `lodging`/`rooms-rate`, el caso omitido en `rates-occupancy` por habitación sin tarifa propia, y flakes de `calendar`/`team` anotados en 8.274.
+- **Decisiones y supuestos:** no se agregan decisiones de producto ni supuestos configurables nuevos.
