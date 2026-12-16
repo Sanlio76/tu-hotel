@@ -8312,3 +8312,17 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Estado:** E.176 queda **publicada** con este Worker. Desde acá rige de nuevo el modo solo lectura de la etapa de pruebas: sin cambios de código hasta nueva confirmación (salvo este registro documental).
 
 **Pendiente de decisión (sin cambios aplicados):** `MFA_ENFORCEMENT_ENABLED` en el Worker (H1); `APP_ENV` staging→production (J1); dependencias con `audit fix --force` (I4); commitear `docs/manuales/` (Q2b); Fase C exploratoria.
+
+## 2026-12-15 — Módulo propio del portal + edición visual y plantillas multipágina (8.255)
+
+**Contexto:** ítem 15 de la lista del responsable («todo junto»): el editor del portal estaba enterrado en Configuración → Check-in y portal, la multipágina no se encontraba, y las plantillas se veían iguales porque la vista previa solo mostraba la primera página. Rama `portal-modulo-visual` desde `master`, **sin mergear ni publicar** hasta nuevo OK. Sin migración. (Numeración continúa la de las ramas en espera 8.253/8.254.)
+
+**Cambios:**
+- **Módulo propio** «Portal del huésped» en el menú lateral del hotel (grupo Gestión, junto a Sitio web), ruta `/dashboard/{hotelId}/portal`. La página reutiliza el editor completo alimentado por `getGuestPortalEditorData` (nueva librería compartida con los datos que antes calculaba la página de Configuración). En Configuración queda una tarjeta-enlace («Abrir el editor del portal») en lugar del editor embebido.
+- **Guardado:** `saveGuestPortalLayout` ahora avisa y vuelve al módulo (`/portal?ok|error=…`, con revalidación de ambas rutas).
+- **Edición más visual (estilo sitio web):** la vista previa del teléfono es clicable —tocar un bloque lo selecciona (anillo), lo despliega en el panel de edición y se desplaza hasta él— y **arrastrable**: la manija de cada fila y cada bloque del teléfono aceptan drag & drop para reordenar (con indicador y atenuado del origen; los botones ↑/↓ siguen como alternativa con teclado). La vista previa dejó de ser `aria-hidden` (los bloques son botones con nombre accesible).
+- **Plantillas multipágina:** el selector muestra chips por página y la vista previa renderiza la página elegida (antes solo la primera), el texto introductorio dice «sus páginas»; apart y cabañas se distinguen ahora por sus páginas 2–3 sin aplicar.
+
+**Verificación:** typecheck/lint/build OK; E2E actualizadas a la nueva ruta —`guest-portal-editor`, `guest-portal-templates`, `guest-portal-pages` (3, con la aserción de URL al guardar ahora en `/portal`) y `guest-portal-media` + `settings` + `sidebar` en verde (total de la tanda: sin fallos).
+
+**Pendiente de decisión:** mergear y desplegar esta rama (puede ir junto con accesibilidad y calendario en un solo deploy); resto igual que en 8.252.

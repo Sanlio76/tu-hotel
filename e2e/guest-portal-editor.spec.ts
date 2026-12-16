@@ -85,7 +85,7 @@ test.describe("Configuración: editor por bloques de «Mi estadía» (Paquete 26
 
       await page.setViewportSize({ width: 1440, height: 900 });
       await login(page, DEMO.owner.email, DEMO.owner.password);
-      await page.goto(`/dashboard/${hotelId}/settings?tab=checkin`);
+      await page.goto(`/dashboard/${hotelId}/portal`);
       await expect(page.getByRole("heading", { name: "Portal del huésped", exact: true })).toBeVisible();
       const editor = page.getByTestId("guest-portal-editor");
       await expect(editor).toBeVisible();
@@ -136,7 +136,7 @@ test.describe("Configuración: editor por bloques de «Mi estadía» (Paquete 26
       // Guardar: vuelve a la pestaña con el aviso.
       await page.getByRole("button", { name: "Guardar diseño del portal" }).click();
       await expect(page.getByText("Diseño del portal guardado")).toBeVisible({ timeout: 30_000 });
-      await expect(page).toHaveURL(/tab=checkin/);
+      await expect(page).toHaveURL(/\/portal($|\?)/);
 
       // En móvil el editor se apila: lista arriba, vista previa abajo.
       await page.setViewportSize({ width: 390, height: 844 });
@@ -169,7 +169,7 @@ test.describe("Configuración: editor por bloques de «Mi estadía» (Paquete 26
       await expect(page.getByTestId("stay-pin")).toHaveCount(0);
 
       // Ocultar el texto para todos y guardar: el titular ya no lo ve en el portal.
-      await page.goto(`/dashboard/${hotelId}/settings?tab=checkin`);
+      await page.goto(`/dashboard/${hotelId}/portal`);
       await page.getByRole("button", { name: "Ocultar bloque Bienvenida QA" }).click();
       await page.getByRole("button", { name: "Guardar diseño del portal" }).click();
       await expect(page.getByText("Diseño del portal guardado")).toBeVisible({ timeout: 30_000 });

@@ -248,3 +248,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** un hotel nunca queda sin Administrador del hotel activo por una baja/demote desde el panel (el admin global también está atado por la misma guarda en la base; su vía de recuperación es asignar otro admin antes o reactivar). Cambiar el rol primario por la vía de rol único (`hotel_set_staff_membership`) reemplaza las filas de `membership_roles` por el nuevo primario: esa vía equivale ahora a una asignación de un solo rol (para multi-rol está `set_membership_roles`).
 - **Impacto si cambia:** si algún día se permite explícitamente dejar un hotel sin admin del hotel (p. ej. traspaso total al admin global), hay que relajar la guarda de la 0136 en ambas RPC.
+
+## A-99 — Editor del portal: módulo propio, teléfono clicable y arrastre
+
+- **Supuesto:** la edición visual del portal es clic-en-el-teléfono para seleccionar + arrastre HTML5 para reordenar (lista y teléfono), manteniendo los botones ↑/↓ como vía con teclado; no se clonó el lienzo libre del editor de sitio web porque los bloques del portal son una pila vertical, no objetos sobre un canvas. La vista previa de plantillas muestra una página por vez (chips), no todas juntas.
+- **Impacto si cambia:** si se quiere edición sobre lienzo libre (posiciones, tamaños), eso es otro modelo de layout y excede el esquema de bloques actual.
