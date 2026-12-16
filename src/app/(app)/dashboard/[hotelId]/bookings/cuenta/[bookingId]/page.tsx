@@ -5,6 +5,7 @@ import { requirePermission } from "@/lib/auth/session";
 import { accountSummary } from "@/lib/booking-account";
 import { formatDateEsAr, formatStayRange } from "@/lib/date-format";
 import { can } from "@/lib/permissions";
+import { paymentTypeLabel } from "@/lib/payment-types";
 import { createClient } from "@/lib/supabase/server";
 import { Alert } from "@/components/ui/alert";
 import { pesos } from "@/lib/reports";
@@ -14,6 +15,7 @@ import { CopyCheckinLink } from "../../../reception/copy-checkin-link";
 import { addPostCheckoutCharge, changeBookingGuests } from "./account-actions";
 import { emailPass, setPayAtHotel, whatsappPass } from "./pass-actions";
 import { RegisterPaymentForm } from "./register-payment-form";
+import { VoidPaymentControl } from "./void-payment-control";
 
 type PassStatus = {
   ready: boolean;
@@ -79,7 +81,7 @@ export default async function BookingAccountPage({
   const { data: booking } = await supabase
     .from("bookings")
     .select(
-      "id, code, check_in, check_out, status, total_cents, invoice_number, adults, children, children_ages, checkin_token, pay_at_hotel, pay_at_hotel_reason, guests(full_name, email, phone), booking_rooms(room_id, rooms(code)), payments(amount_cents, created_at, method), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at, created_at, post_checkout, maintenance_ticket_id, charge_reason)",
+      "id, code, check_in, check_out, status, total_cents, invoice_number, adults, children, children_ages, checkin_token, pay_at_hotel, pay_at_hotel_reason, guests(full_name, email, phone), booking_rooms(room_id, rooms(code)), payments(id, amount_cents, created_at, method, type, note, reverses_payment_id), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at, created_at, post_checkout, maintenance_ticket_id, charge_reason)",
     )
     .eq("id", bookingId)
     .eq("hotel_id", hotelId)
@@ -101,7 +103,15 @@ export default async function BookingAccountPage({
     checkin_token: string | null;
     pay_at_hotel: boolean;
     pay_at_hotel_reason: string | null;
-    payments: Array<{ amount_cents: number; created_at: string; method: string }>;
+    payments: Array<{
+      id: string;
+      amount_cents: number;
+      created_at: string;
+      method: string;
+      type: string;
+      note: string | null;
+      reverses_payment_id: string | null;
+    }>;
     booking_charges: Array<{
       id: string;
       description: string;
@@ -136,7 +146,15 @@ export default async function BookingAccountPage({
   const pass = passData as PassStatus | null;
   const canAuthorize = can(hotel.permissions, "bookings", "authorize");
   const canPay = can(hotel.permissions, "payments", "create");
+  const canVoid = can(hotel.permissions, "payments", "authorize");
   const open = ["pending", "confirmed", "checked_in"].includes(row.status);
+  // Pago original anulado: hay una fila reversal que lo apunta.
+  const reversalNoteById = new Map<string, string | null>();
+  for (const p of row.payments) {
+    if (p.reverses_payment_id) reversalNoteById.set(p.reverses_payment_id, p.note);
+  }
+  const paymentAmountText = (cents: number) =>
+    cents < 0 ? `+${pesos(-cents)}` : `−${pesos(cents)}`;
   // Personas (Paquete 23): se cambian mientras la reserva no empezó.
   const canChangeGuests =
     ["pending", "confirmed"].includes(row.status) && can(hotel.permissions, "bookings", "edit");
@@ -453,14 +471,42 @@ export default async function BookingAccountPage({
           <p className="text-sm text-stone-600">Todavía no hay pagos registrados.</p>
         ) : (
           <ul className="space-y-1.5 text-sm">
-            {row.payments.map((p, i) => (
-              <li key={i} className="flex justify-between gap-3">
-                <span>
-                  {formatDateEsAr(p.created_at.slice(0, 10))} · {METHOD_LABEL[p.method] ?? p.method}
-                </span>
-                <span>{pesos(p.amount_cents)}</span>
-              </li>
-            ))}
+            {row.payments.map((p) => {
+              const isReversal = p.reverses_payment_id !== null;
+              const isVoided = !isReversal && reversalNoteById.has(p.id);
+              const label = paymentTypeLabel(p.type);
+              return (
+                <li key={p.id} className="flex items-center justify-between gap-3">
+                  <span className={isVoided ? "text-stone-400 line-through" : ""}>
+                    {formatDateEsAr(p.created_at.slice(0, 10))} · {label}
+                    {!isReversal && ` (${METHOD_LABEL[p.method] ?? p.method})`}
+                    {isVoided && (
+                      <span className="ml-2 text-xs text-stone-500">
+                        Anulado{reversalNoteById.get(p.id) ? `: ${reversalNoteById.get(p.id)}` : ""}
+                      </span>
+                    )}
+                    {isReversal && p.note && (
+                      <span className="block text-xs text-stone-500">Motivo: {p.note}</span>
+                    )}
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <span className={isVoided ? "text-stone-400 line-through" : ""}>
+                      {paymentAmountText(p.amount_cents)}
+                    </span>
+                    {!isReversal && !isVoided && canVoid && (
+                      <VoidPaymentControl
+                        hotelId={hotelId}
+                        bookingId={row.id}
+                        paymentId={p.id}
+                        amountCents={p.amount_cents}
+                        method={p.method}
+                        createdAt={p.created_at}
+                      />
+                    )}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         )}
         <p className="flex justify-between border-t border-stone-200 pt-2 text-sm font-semibold">
@@ -520,15 +566,24 @@ export default async function BookingAccountPage({
               </span>
             </li>
           ))}
-          {row.payments.map((p, i) => (
-            <li key={i} className="flex justify-between gap-3 text-stone-600">
-              <span>
-                {formatDateEsAr(p.created_at.slice(0, 10))} · Pago (
-                {METHOD_LABEL[p.method] ?? p.method})
-              </span>
-              <span>−{pesos(p.amount_cents)}</span>
-            </li>
-          ))}
+          {row.payments.map((p) => {
+            const isReversal = p.reverses_payment_id !== null;
+            const isVoided = !isReversal && reversalNoteById.has(p.id);
+            const label = paymentTypeLabel(p.type);
+            return (
+              <li key={p.id} className="flex justify-between gap-3 text-stone-600">
+                <span className={isVoided ? "text-stone-400 line-through" : ""}>
+                  {formatDateEsAr(p.created_at.slice(0, 10))} · {label}
+                  {!isReversal && ` (${METHOD_LABEL[p.method] ?? p.method})`}
+                  {isVoided ? " · Anulado" : ""}
+                  {isReversal && p.note ? ` · Motivo: ${p.note}` : ""}
+                </span>
+                <span className={isVoided ? "text-stone-400 line-through" : ""}>
+                  {paymentAmountText(p.amount_cents)}
+                </span>
+              </li>
+            );
+          })}
         </ul>
 
         <div className="my-4 border-t border-dashed border-stone-300" />
