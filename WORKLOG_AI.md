@@ -8870,3 +8870,20 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 10. **Auditoría:** en `/admin` se ven el alta y la anulación (quién, cuándo, código, importe, motivo) sin datos personales del huésped. *(DB)*
 
 **Pendiente:** mergear este registro; segunda copia del respaldo fuera de la PC; decisiones heredadas (`MFA_ENFORCEMENT_ENABLED`, `APP_ENV=production`, dependencias) como tareas propias.
+
+## 2026-12-16 — Merge del registro, suite completa sobre `master` y re-publicación (8.294)
+
+**Contexto:** pedido del responsable («mergeá, hacé un test e2e completo y si todo sale bien, publicá»).
+
+**Hecho comprobado:**
+- **Merge:** #185 (registro de la publicación anterior) mergeado a `master` (`8184892`). Sin PRs abiertos tras eso.
+- **Suite completa, una sola corrida** (`npm run test:e2e` sobre `master` `8184892` actualizado y limpio): **115 passed, 1 failed, 3 skipped** (119 tests).
+  - **Falla única:** `calendar` «clic y arrastre en celdas libres precargan la reserva nueva» — el arrastre no llega a «Nueva reserva» (timeout). **Flake conocido** (documentado en el spec): re-corrido aislado una vez → **passed**. No es un defecto nuevo.
+  - **Pagos dentro de la suite:** `booking-payments` (seña al crear + registro desde la cuenta) y `void-payment` (anulación) **pasaron**.
+  - **Skipped conocidos:** `rates-occupancy` principal (selección de habitación sin tarifa propia), `panel` recepción y `backup` recepción (credencial opcional ausente).
+  - No fallaron `lodging` ni `rooms-rate` (los fixes de #184 quedaron verdes dentro de la suite).
+- **Demo antes → después de la suite (sin corregir nada):** habitaciones 7→7 (QA 0→0) · bloqueos 0→0 · promos activas 0→0 · tarifas activas 4→4 (QA 0→0) · reservas 277→282 (QA/MOV activas 104→104) · huéspedes 273→278 · pagos demo 252→258 (anulaciones 4→5) · plantillas 1→1 (QA 0→0). Residuos normales de la corrida, sin restos QA sin limpiar en habitaciones/tarifas/plantillas.
+- **Respaldo fresco pre-publicación:** par `tuhotel-20261216-202824` (`public` 1.411.169 bytes + `auth` 5.458 bytes), SHA-256 coincidente con manifiestos. La segunda copia fuera de la PC sigue pendiente (manual).
+- **Re-publicación:** `npm run deploy:cloudflare` desde `master` el **16/12/2026, 20:30:00–20:31:11 (-03:00)**, exit 0. **Nueva versión del Worker: `29c31a1c-7e1e-4b95-9300-b752c13bbae0`** (el código de app no cambió respecto de `4887f13a…`: solo se mergeó el registro #185 y corrió la suite; punto de vuelta: `4887f13a-e6a9-4e81-8b20-fa50978af714`). Smoke HTTP: `/login` **200**, `/h/demo-giraldilla` **200**, `/` 307 a `/login`.
+
+**Pendiente:** mergear este registro; segunda copia del respaldo fuera de la PC; decisiones heredadas (`MFA_ENFORCEMENT_ENABLED`, `APP_ENV=production`, dependencias, `docs/manuales/`) como tareas propias.
