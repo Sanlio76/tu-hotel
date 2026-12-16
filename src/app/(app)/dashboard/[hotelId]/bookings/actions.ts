@@ -7,7 +7,7 @@ import { requirePermission } from "@/lib/auth/session";
 import { findPossibleDuplicates } from "@/lib/guest-duplicate";
 import { parseAges } from "@/lib/occupancy";
 import { can } from "@/lib/permissions";
-import { isValidStayRange, unavailableRooms } from "@/lib/room-availability";
+import { isValidStayRange, pickCheapestFreeRoom, unavailableRooms } from "@/lib/room-availability";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -35,6 +35,9 @@ export async function createBooking(formData: FormData) {
   const checkIn = String(formData.get("checkIn") ?? "").trim();
   const checkOut = String(formData.get("checkOut") ?? "").trim();
   const roomIds = formData.getAll("roomId").map(String);
+  const roomMode = String(formData.get("roomMode") ?? "manual");
+  const isAuto = roomMode === "auto";
+  const autoCategoryId = String(formData.get("categoryId") ?? "").trim();
   const guestName = String(formData.get("guestName") ?? "").trim();
   const guestEmail = String(formData.get("guestEmail") ?? "").trim();
   const guestPhone = String(formData.get("guestPhone") ?? "").trim();
@@ -50,7 +53,10 @@ export async function createBooking(formData: FormData) {
   if (!guestName) failNew(hotelId, "Completá el nombre del huésped.");
   if (!checkIn || !checkOut) failNew(hotelId, "Completá las fechas.");
   if (checkIn >= checkOut) failNew(hotelId, "La salida debe ser posterior al ingreso.");
-  if (roomIds.length === 0) failNew(hotelId, "Seleccioná al menos una habitación.");
+  if (!isAuto && roomIds.length === 0) failNew(hotelId, "Seleccioná al menos una habitación.");
+  if (isAuto && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(autoCategoryId)) {
+    failNew(hotelId, "Elegí el tipo de habitación para asignar automáticamente.");
+  }
   if (!["confirmed", "pending"].includes(status)) failNew(hotelId, "Estado inválido.");
   if (!Number.isInteger(adults) || adults < 1 || adults > 20) failNew(hotelId, "Revisá la cantidad de adultos.");
   if (childAges === null) failNew(hotelId, "La edad de cada menor va de 0 a 17 años.");
@@ -119,30 +125,63 @@ export async function createBooking(formData: FormData) {
         status,
         notes,
         roomIds: roomIds.join(","),
+        roomMode,
+        categoryId: autoCategoryId,
         dup: candidates.map((c) => c.id).join(","),
       });
       redirect(`/dashboard/${hotelId}/bookings/new?${params.toString()}`);
     }
   }
 
-  const { error } = await supabase.rpc("create_booking", {
-    p_hotel_id: hotelId,
-    p_check_in: checkIn,
-    p_check_out: checkOut,
-    p_room_ids: roomIds,
-    p_guest_id: effectiveGuestId,
-    p_guest_name: effectiveGuestId ? null : guestName,
-    p_guest_email: effectiveGuestId ? null : normalizedEmail || null,
-    p_guest_phone: effectiveGuestId ? null : guestPhone || null,
-    p_adults: adults,
-    p_children: children,
-    p_children_ages: childAges && childAges.length > 0 ? childAges : null,
-    p_origin: origin,
-    p_status: status,
-    p_notes: notes || null,
-  });
+  const attemptCreate = (ids: string[]) =>
+    supabase.rpc("create_booking", {
+      p_hotel_id: hotelId,
+      p_check_in: checkIn,
+      p_check_out: checkOut,
+      p_room_ids: ids,
+      p_guest_id: effectiveGuestId,
+      p_guest_name: effectiveGuestId ? null : guestName,
+      p_guest_email: effectiveGuestId ? null : normalizedEmail || null,
+      p_guest_phone: effectiveGuestId ? null : guestPhone || null,
+      p_adults: adults,
+      p_children: children,
+      p_children_ages: childAges && childAges.length > 0 ? childAges : null,
+      p_origin: origin,
+      p_status: status,
+      p_notes: notes || null,
+    });
 
-  if (error) failNew(hotelId, error.message);
+  let autoRoomCode: string | null = null;
+  if (isAuto) {
+    // La exclusión de la base corta la carrera (23P01/40P01): se reintenta con
+    // la siguiente habitación libre más barata (la RPC es atómica por intento).
+    const excluded = new Set<string>();
+    for (;;) {
+      const resolved = await resolveAutoRoom(hotelId, autoCategoryId, checkIn, checkOut, adults, childAges ?? [], excluded);
+      if (resolved.status === "no-free") {
+        failNew(hotelId, "No hay habitaciones libres de ese tipo para esas fechas.");
+      }
+      if (resolved.status === "no-price") {
+        failNew(hotelId, "La tarifa no tiene precio para esa cantidad de personas.");
+      }
+      if (resolved.status === "error") {
+        failNew(hotelId, resolved.message);
+      }
+      const { error } = await attemptCreate([resolved.roomId]);
+      if (!error) {
+        autoRoomCode = resolved.code;
+        break;
+      }
+      if (error.code === "23P01" || error.code === "40P01") {
+        excluded.add(resolved.roomId);
+        continue;
+      }
+      failNew(hotelId, error.message);
+    }
+  } else {
+    const { error } = await attemptCreate(roomIds);
+    if (error) failNew(hotelId, error.message);
+  }
 
   // Huésped nuevo con documento cargado: completarlo en su ficha (la RPC no lo recibe).
   if (!effectiveGuestId && guestDocument && normalizedEmail) {
@@ -154,7 +193,7 @@ export async function createBooking(formData: FormData) {
       .is("document", null);
   }
 
-  ok(hotelId, "Reserva creada");
+  ok(hotelId, autoRoomCode ? `Reserva creada · Habitación ${autoRoomCode} asignada automáticamente` : "Reserva creada");
 }
 
 export type GuestSuggestion = {
@@ -434,12 +473,109 @@ export async function getRoomAvailability(
   return [...map.entries()].map(([roomId, info]) => ({ roomId, ...info }));
 }
 
+/**
+ * Asignación automática (M8): la habitación libre más barata del tipo, a
+ * igual precio la primera en el orden. La disponibilidad se lee con el
+ * cliente de servicio (mismo criterio que `getRoomAvailability`, filtrando
+ * siempre por hotel) y cada candidata se cotiza con `panel_booking_quote`
+ * (una sola habitación = cobra por personas). La carrera la corta la base:
+ * la restricción de exclusión de `booking_rooms` rechaza la segunda
+ * inserción simultánea (23P01) y el llamador reintenta con la siguiente.
+ */
+type AutoResolve =
+  | { status: "ok"; roomId: string; code: string }
+  | { status: "no-free" }
+  | { status: "no-price" }
+  | { status: "error"; message: string };
+
+async function resolveAutoRoom(
+  hotelId: string,
+  categoryId: string,
+  checkIn: string,
+  checkOut: string,
+  adults: number,
+  childAges: number[],
+  excluded: Set<string>,
+): Promise<AutoResolve> {
+  const admin = createAdminClient();
+  const [roomsRes, linesRes, blocksRes] = await Promise.all([
+    admin
+      .from("rooms")
+      .select("id, code, sort_order")
+      .eq("hotel_id", hotelId)
+      .eq("category_id", categoryId)
+      .eq("status", "active")
+      .order("sort_order", { ascending: true })
+      .order("code", { ascending: true }),
+    admin
+      .from("booking_rooms")
+      .select("room_id, check_in, check_out")
+      .eq("hotel_id", hotelId)
+      .in("status", ["pending", "confirmed"])
+      .lt("check_in", checkOut)
+      .gt("check_out", checkIn),
+    admin
+      .from("room_blocks")
+      .select("room_id, check_in, check_out")
+      .eq("hotel_id", hotelId)
+      .lt("check_in", checkOut)
+      .gt("check_out", checkIn),
+  ]);
+  if (roomsRes.error || linesRes.error || blocksRes.error) {
+    return { status: "error", message: roomsRes.error?.message ?? linesRes.error?.message ?? blocksRes.error?.message ?? "No se pudo revisar la disponibilidad." };
+  }
+  const roomRows = (roomsRes.data ?? []) as Array<{ id: string; code: string; sort_order: number }>;
+  const unavailable = unavailableRooms(
+    roomRows.map((r) => r.id),
+    checkIn,
+    checkOut,
+    (linesRes.data ?? []).map((l) => ({
+      roomId: l.room_id as string,
+      checkIn: l.check_in as string,
+      checkOut: l.check_out as string,
+    })),
+    (blocksRes.data ?? []).map((b) => ({
+      roomId: (b.room_id as string | null) ?? null,
+      checkIn: b.check_in as string,
+      checkOut: b.check_out as string,
+    })),
+  );
+  const free = roomRows.filter((r) => !unavailable.has(r.id) && !excluded.has(r.id));
+  if (free.length === 0) return { status: "no-free" };
+
+  const supabase = await createClient();
+  const quoted = await Promise.all(
+    free.map(async (r) => {
+      const { data, error } = await supabase.rpc("panel_booking_quote", {
+        p_hotel_id: hotelId,
+        p_room_ids: [r.id],
+        p_check_in: checkIn,
+        p_check_out: checkOut,
+        p_adults: adults,
+        p_children_ages: childAges.length > 0 ? childAges : null,
+      });
+      const row = ((data ?? []) as Array<{ total_cents: number | null }>)[0];
+      return {
+        roomId: r.id,
+        code: r.code,
+        sortOrder: r.sort_order,
+        totalCents: error ? null : (row?.total_cents ?? null),
+      };
+    }),
+  );
+  const picked = pickCheapestFreeRoom(quoted);
+  if (!picked) return { status: "no-price" };
+  return { status: "ok", roomId: picked.roomId, code: picked.code };
+}
+
 export type NewBookingQuote =
   | {
       ok: true;
       totalCents: number;
       /** Sin promo: normal nocturno + extras de cada habitación (0137). */
       withoutPromoCents: number;
+      /** Habitación que asignaría el modo automático (M8), si aplica. */
+      autoRoomCode: string | null;
       byGuests: boolean;
       rooms: Array<{
         code: string;
@@ -463,15 +599,44 @@ export async function quoteNewBooking(input: {
   roomIds: string[];
   adults: number;
   childAges: number[];
+  /** Modo automático (M8): tipo del que se resolvería la habitación más barata libre. */
+  autoCategoryId?: string;
 }): Promise<NewBookingQuote> {
   await requirePermission(input.hotelId, "bookings", "create");
-  if (!isValidStayRange(input.checkIn, input.checkOut) || input.roomIds.length === 0) {
+  if (!isValidStayRange(input.checkIn, input.checkOut)) {
+    return { ok: false, message: "" };
+  }
+  let effectiveRoomIds = input.roomIds;
+  let autoRoomCode: string | null = null;
+  if (effectiveRoomIds.length === 0 && input.autoCategoryId) {
+    const resolved = await resolveAutoRoom(
+      input.hotelId,
+      input.autoCategoryId,
+      input.checkIn,
+      input.checkOut,
+      Math.max(1, Math.trunc(input.adults) || 1),
+      input.childAges,
+      new Set(),
+    );
+    if (resolved.status === "no-free") {
+      return { ok: false, message: "No hay habitaciones libres de ese tipo para esas fechas." };
+    }
+    if (resolved.status === "no-price") {
+      return { ok: false, message: "La tarifa no tiene precio para esa cantidad de personas." };
+    }
+    if (resolved.status === "error") {
+      return { ok: false, message: resolved.message };
+    }
+    effectiveRoomIds = [resolved.roomId];
+    autoRoomCode = resolved.code;
+  }
+  if (effectiveRoomIds.length === 0) {
     return { ok: false, message: "" };
   }
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("panel_booking_quote", {
     p_hotel_id: input.hotelId,
-    p_room_ids: input.roomIds,
+    p_room_ids: effectiveRoomIds,
     p_check_in: input.checkIn,
     p_check_out: input.checkOut,
     p_adults: Math.max(1, Math.trunc(input.adults) || 1),
@@ -497,6 +662,7 @@ export async function quoteNewBooking(input: {
       (sum, r) => sum + (r.normal_cents ?? 0) + (r.extras_per_stay_cents ?? 0) + (r.extras_per_night_cents ?? 0),
       0,
     ),
+    autoRoomCode,
     byGuests: rows[0]?.by_guests ?? false,
     rooms: rows.map((r) => ({
       code: r.room_code,

@@ -18,7 +18,8 @@ import { RoomCheckboxList } from "./room-list";
 type RoomRow = {
   id: string;
   code: string;
-  room_categories: { name: string } | null;
+  category_id: string | null;
+  room_categories: { id: string; name: string } | null;
 };
 
 export default async function NewBookingPage({
@@ -43,6 +44,8 @@ export default async function NewBookingPage({
     roomIds?: string;
     dup?: string;
     roomId?: string;
+    roomMode?: string;
+    categoryId?: string;
   }>;
 }) {
   const {
@@ -62,6 +65,8 @@ export default async function NewBookingPage({
     roomIds: roomIdsParam,
     dup,
     roomId: roomIdParam,
+    roomMode: roomModeParam,
+    categoryId: categoryIdParam,
   } = await searchParams;
 
   const { hotelId } = await params;
@@ -88,6 +93,8 @@ export default async function NewBookingPage({
     status: status ?? "confirmed",
     notes: notes ?? "",
     roomIds: selectedRoomIds.join(","),
+    roomMode: roomModeParam ?? "manual",
+    categoryId: categoryIdParam ?? "",
   };
 
   // Pop-up de posible duplicado (mismo nombre/teléfono, otro email).
@@ -124,7 +131,7 @@ export default async function NewBookingPage({
 
   const { data: roomsData } = await supabase
     .from("rooms")
-    .select("id, code, room_categories(name)")
+    .select("id, code, category_id, room_categories(id, name)")
     .eq("hotel_id", hotelId)
     .eq("status", "active")
     .order("sort_order", { ascending: true });
@@ -279,6 +286,11 @@ export default async function NewBookingPage({
           ) : (
             <RoomCheckboxList
               hotelId={hotelId}
+              categories={[...new Map(rooms.flatMap((r) => (r.room_categories ? [[r.room_categories.id, r.room_categories.name] as const] : []))).entries()].map(
+                ([id, name]) => ({ id, name }),
+              )}
+              initialMode={roomModeParam === "auto" ? "auto" : "manual"}
+              initialCategoryId={categoryIdParam ?? ""}
               rooms={rooms.map((room) => {
                 const price = prices.get(room.id);
                 const pesos = (c: number) => `$${(c / 100).toLocaleString("es-AR")}`;

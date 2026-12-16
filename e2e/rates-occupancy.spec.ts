@@ -101,6 +101,170 @@ async function createOccupancyRate(page: Page, name: string) {
 }
 
 test.describe("tarifas por cantidad de personas (Paquete 23)", () => {
+  test("M8: «Asignar automáticamente» elige la habitación libre más barata del tipo (precio propio respetado)", async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const { data: hotel } = await admin
+      .from("hotels")
+      .select("id, currency")
+      .eq("slug", "demo-giraldilla")
+      .single();
+    hotelId = hotel!.id as string;
+    const { checkIn, checkOut } = weekdayStay();
+
+    // Dos habitaciones del mismo tipo: la A con precio propio caro y la B con
+    // una tarifa de prueba barata. La automática debe elegir la B.
+    const { data: roomRows } = await admin
+      .from("rooms")
+      .select("id, code, category_id, rate_id, base_price_cents, extra_guest_cents, room_categories!inner(name)")
+      .eq("hotel_id", hotelId)
+      .eq("status", "active")
+      .not("category_id", "is", null)
+      .order("sort_order", { ascending: true });
+    const byCategory = new Map<string, NonNullable<typeof roomRows>>();
+    for (const r of roomRows ?? []) {
+      const list = byCategory.get(r.category_id as string) ?? [];
+      list.push(r);
+      byCategory.set(r.category_id as string, list);
+    }
+    const pair = [...byCategory.values()].find((list) => list.length >= 2);
+    test.skip(!pair, "El demo no tiene un tipo con dos habitaciones activas.");
+    const [roomA, roomB] = pair!;
+    const categoryName = (roomA.room_categories as unknown as { name: string }).name;
+    const snapshots = [roomA, roomB].map((r) => ({
+      id: r.id as string,
+      rate_id: r.rate_id as string | null,
+      base_price_cents: r.base_price_cents as number | null,
+      extra_guest_cents: r.extra_guest_cents as number | null,
+    }));
+    roomId = roomB.id as string;
+    const rateNameAuto = `QA Auto ${Date.now()}`;
+    let rateIdAuto = "";
+    const blockIds: string[] = [];
+    try {
+      for (const s of snapshots) {
+        await admin
+          .from("rooms")
+          .update({ rate_id: null, base_price_cents: null, extra_guest_cents: null })
+          .eq("id", s.id);
+      }
+      await admin.from("rooms").update({ base_price_cents: 90000, extra_guest_cents: 0 }).eq("id", snapshots[0].id);
+      const { data: rate } = await admin
+        .from("rates")
+        .insert({
+          hotel_id: hotelId,
+          name: rateNameAuto,
+          night_cents: 10000,
+          extra_guest_cents: 0,
+          currency: (hotel!.currency as string) ?? "ARS",
+        })
+        .select("id")
+        .single();
+      rateIdAuto = rate!.id as string;
+      await admin.from("rooms").update({ rate_id: rateIdAuto }).eq("id", snapshots[1].id);
+
+      const { data: promos } = await admin
+        .from("promos")
+        .select("id, promo_rates(rate_id)")
+        .eq("hotel_id", hotelId)
+        .is("archived_at", null);
+      const exact =
+        (promos ?? []).filter((p) => {
+          const linked = (p.promo_rates ?? []) as Array<{ rate_id: string }>;
+          return linked.length === 0 || linked.some((x) => x.rate_id === rateIdAuto);
+        }).length === 0;
+
+      await login(page, DEMO.owner.email, DEMO.owner.password);
+      const email = `auto-panel-${Date.now()}@demo.local`;
+      emails.push(email);
+      await page.goto(`/dashboard/${hotelId}/bookings/new?checkIn=${checkIn}&checkOut=${checkOut}`);
+      await page.locator('input[name="guestName"]').fill("QA Automática");
+      await page.locator('input[name="guestEmail"]').fill(email);
+      await page.getByRole("radio", { name: /Asignar automáticamente/ }).check();
+      const picker = page.getByRole("combobox", { name: "Tipo de habitación" });
+      await picker.click();
+      await picker.fill(categoryName);
+      await page.getByRole("button", { name: categoryName, exact: true }).click();
+      await page.getByLabel("Adultos").fill("2");
+      await expect(page.getByText(`Asignación automática: habitación ${snapshots[1].id ? (pair![1].code as string) : ""}`)).toBeVisible({
+        timeout: 20_000,
+      });
+      const shown = page.getByTestId("new-booking-total");
+      // B: $100/noche, persona extra = noche (extra 0) → 2 noches × $200 = $400.
+      if (exact) await expect(shown).toHaveText(money(40000), { timeout: 20_000 });
+      const shownText = (await shown.innerText()).trim();
+      await page.getByRole("button", { name: "Crear reserva" }).click();
+      await expect(page.getByText(/Reserva creada/)).toBeVisible({ timeout: 30_000 });
+      const { data: booking } = await admin
+        .from("bookings")
+        .select("id, total_cents, guests!inner(email)")
+        .eq("hotel_id", hotelId)
+        .eq("guests.email", email)
+        .single();
+      bookingIds.push(booking!.id as string);
+      expect(shownText).toMatch(money(booking!.total_cents as number));
+      if (exact) expect(booking!.total_cents).toBe(40000);
+      const { data: lines } = await admin
+        .from("booking_rooms")
+        .select("room_id")
+        .eq("booking_id", booking!.id)
+        .single();
+      expect(lines!.room_id).toBe(snapshots[1].id);
+
+      // Sin libres: la B quedó ocupada por la reserva recién creada; bloquear
+      // todas las demás habitaciones activas del tipo.
+      const { data: catRooms } = await admin
+        .from("rooms")
+        .select("id")
+        .eq("hotel_id", hotelId)
+        .eq("category_id", pair![0].category_id as string)
+        .eq("status", "active");
+      for (const r of catRooms ?? []) {
+        if (r.id === snapshots[1].id) continue;
+        const { data: block } = await admin
+          .from("room_blocks")
+          .insert({
+            hotel_id: hotelId,
+            room_id: r.id as string,
+            check_in: checkIn,
+            check_out: checkOut,
+            reason: "QA auto sin libres",
+          })
+          .select("id")
+          .single();
+        blockIds.push(block!.id as string);
+      }
+      const email2 = `auto-panel-2-${Date.now()}@demo.local`;
+      emails.push(email2);
+      await page.goto(`/dashboard/${hotelId}/bookings/new?checkIn=${checkIn}&checkOut=${checkOut}`);
+      await page.locator('input[name="guestName"]').fill("QA Automática Dos");
+      await page.locator('input[name="guestEmail"]').fill(email2);
+      await page.getByRole("radio", { name: /Asignar automáticamente/ }).check();
+      const picker2 = page.getByRole("combobox", { name: "Tipo de habitación" });
+      await picker2.click();
+      await picker2.fill(categoryName);
+      await page.getByRole("button", { name: categoryName, exact: true }).click();
+      await expect(
+        page.getByText("No hay habitaciones libres de ese tipo para esas fechas."),
+      ).toBeVisible({ timeout: 20_000 });
+    } finally {
+      if (blockIds.length > 0) await admin.from("room_blocks").delete().in("id", blockIds);
+      if (rateIdAuto) await admin.from("rates").delete().eq("id", rateIdAuto);
+      for (const s of snapshots) {
+        await admin
+          .from("rooms")
+          .update({
+            rate_id: s.rate_id,
+            base_price_cents: s.base_price_cents,
+            extra_guest_cents: s.extra_guest_cents,
+          })
+          .eq("id", s.id);
+      }
+      roomId = null;
+    }
+  });
+
   test("M6: «Nueva reserva» suma los extras de la tarifa de prueba en lo mostrado y lo cobrado", async ({
     page,
   }) => {

@@ -8546,6 +8546,20 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente de decisión:** mergear este PR; publicar cuando se pida. Sigue M8 en el orden del plan.
 
+## 2026-12-16 — M8: asignación automática de habitación en «Nueva reserva» (8.271)
+
+**Contexto:** `PLAN_MUSE.md` paso M8, desde `master` con #172 mergeado (sin publicar). Rama `m8-asignacion-automatica`, sin mergear ni publicar, **sin migración** (no hizo falta: la protección anti-carrera ya existe en la base).
+
+**Cambios:**
+- **UI (`room-list.tsx` + página):** modo de elección por radios — «Asignar automáticamente» (default manual intacto) con buscador de tipo (`SearchSelect`, tipos con habitaciones activas) y la nota de la regla; el modo manual conserva la lista actual (buscador, deshabilitadas con motivo). `roomMode`/`categoryId` viajan en el form y se preservan en el flujo de duplicados.
+- **Resolver (servidor, `bookings/actions.ts`):** disponibilidad con el mismo criterio que `getRoomAvailability` (reservas pendientes/confirmadas solapadas + bloqueos, vía cliente de servicio filtrando por hotel), cotización de cada libre con `panel_booking_quote` (una habitación, por personas) y elección pura `pickCheapestFreeRoom` en `room-availability.ts` (menor total; a igual precio, menor `sort_order` y luego código; sin precio cotizable no se asigna). El precio propio se respeta solo (entra en la cotización como otra habitación más).
+- **Carrera:** la restricción de exclusión de `booking_rooms` rechaza la segunda inserción simultánea (23P01/40P01); al crear, el servidor reintenta con la siguiente habitación libre más barata (la RPC `create_booking` es atómica por intento) y recién ahí declara «sin libres». Sin libres: mensaje claro («No hay habitaciones libres de ese tipo para esas fechas.»), tanto en la cotización en vivo como al crear. La reserva se puede mover después, como siempre.
+- **Cotización en vivo:** con el modo automático, `quoteNewBooking` resuelve la habitación que se asignaría y la pantalla avisa «Asignación automática: habitación {código}» (el precio mostrado es el de esa habitación).
+
+**Verificación:** typecheck/lint OK; `npm test`: unitarias **504/504** (selector: más barata, empate por orden/código, salta ocupadas y sin precio) y DB **391/391** (suite nueva `auto_assign_room`: totales por habitación con empate y precio propio, conjunto elegible vacío con todo ocupado/bloqueado, y carrera de inserciones solapadas con un solo ganador — la misma garantía que ya cubre `concurrency.test.ts`). E2E solo del panel de reservas (`rates-occupancy.spec.ts`): test nuevo **passed** — con una habitación de precio propio caro y otra con tarifa de prueba barata, la automática asignó la barata, lo mostrado ($400) es lo cobrado, y bloqueando todas las demás del tipo aparece el mensaje sin libres — (la primera corrida destapó que el tipo tenía más de 2 habitaciones y el test bloqueaba solo una; corregido). El test preexistente del archivo sigue *skipped* por su selección de habitación, ajeno a M8.
+
+**Pendiente de decisión:** mergear este PR; publicar cuando se pida (la publicación sigue sin hacerse desde la tanda 1).
+
 ## 2026-12-16 — M5: extras de tarifa, parte 1 — tabla, RPCs y cotización (migración 0137, sin UI) (8.267)
 
 **Contexto:** `PLAN_MUSE.md` paso M5, desde cero según M0 (sin trabajo reutilizable de extras). Rama `m5-extras-db-calculo` desde `master` (`6ea8449`, con #166–#169 ya mergeados), sin mergear ni publicar. **La migración 0137 está probada solo en la base local embebida: NO se aplicó en la remota** y espera OK expreso para eso. Sin UI en este paso.

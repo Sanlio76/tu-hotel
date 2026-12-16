@@ -69,11 +69,13 @@ export function GuestsAndPrice({
       roomIds: data.getAll("roomId").map(String),
       adults: Number(data.get("adults") ?? 1),
     });
+    const roomMode = String(data.get("roomMode") ?? "manual");
     const result = await quoteNewBooking({
       hotelId,
       checkIn: String(data.get("checkIn") ?? ""),
       checkOut: String(data.get("checkOut") ?? ""),
-      roomIds: data.getAll("roomId").map(String),
+      roomIds: roomMode === "auto" ? [] : data.getAll("roomId").map(String),
+      autoCategoryId: roomMode === "auto" ? String(data.get("categoryId") ?? "") || undefined : undefined,
       adults: Number(data.get("adults") ?? 1),
       childAges,
     });
@@ -207,6 +209,9 @@ export function GuestsAndPrice({
                 {pesos(quote.totalCents)}
               </span>
             </p>
+            {quote.autoRoomCode && (
+              <p className="text-xs text-stone-500">Asignación automática: habitación {quote.autoRoomCode}</p>
+            )}
             {quote.rooms.some((r) => r.promoName) && (
               <p className="text-xs text-stone-500">
                 Con promo: {quote.rooms.filter((r) => r.promoName).map((r) => `${r.code} · ${r.promoName}`).join(", ")}
