@@ -87,7 +87,7 @@ test.describe("Portal multipágina (Paquete 26, M4)", () => {
       await mkdir(CAPTURAS, { recursive: true });
       await page.setViewportSize({ width: 1440, height: 900 });
       await login(page, DEMO.owner.email, DEMO.owner.password);
-      await page.goto(`/dashboard/${hotelId}/settings?tab=checkin`);
+      await page.goto(`/dashboard/${hotelId}/portal`);
       const editor = page.getByTestId("guest-portal-editor");
       await expect(editor).toBeVisible({ timeout: 30_000 });
       const panel = page.getByTestId("portal-block-editor");
@@ -136,7 +136,10 @@ test.describe("Portal multipágina (Paquete 26, M4)", () => {
 
       // Mover el bloque check-in de la primera página a Servicios.
       await page.getByTestId("portal-page-tab").first().click();
-      await page.getByRole("button", { name: "Editar bloque Check-in" }).click();
+      await page
+        .locator('[data-testid="portal-block-row"][data-block-type="checkin"]')
+        .getByRole("button", { name: "Editar bloque Check-in" })
+        .click();
       await panel.getByLabel("Mover a otra página").selectOption({ label: "Servicios QA" });
 
       // La primera página no se borra; la tercera (ya vacía) sí, con confirmación.

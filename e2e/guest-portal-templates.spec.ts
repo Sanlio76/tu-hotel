@@ -76,7 +76,7 @@ test.describe("Editor del portal: plantillas (Paquete 26, M5)", () => {
 
       await page.setViewportSize({ width: 1440, height: 900 });
       await login(page, DEMO.owner.email, DEMO.owner.password);
-      await page.goto(`/dashboard/${hotelId}/settings?tab=checkin`);
+      await page.goto(`/dashboard/${hotelId}/portal`);
       const editor = page.getByTestId("guest-portal-editor");
       await expect(editor).toBeVisible({ timeout: 30_000 });
       const panel = page.getByTestId("portal-block-editor");

@@ -226,6 +226,18 @@ const GROUPS: Group[] = [
         ),
       },
       {
+        key: "portal",
+        label: "Portal del huésped",
+        module: "settings",
+        action: "view",
+        icon: (
+          <>
+            <rect x="7" y="2.5" width="10" height="19" rx="2" />
+            <path d="M10.5 18.5h3" />
+          </>
+        ),
+      },
+      {
         key: "settings",
         label: "Configuración",
         module: "settings",

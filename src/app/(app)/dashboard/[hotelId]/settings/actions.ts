@@ -358,21 +358,24 @@ export async function saveGuestPortalLayout(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");
   await requirePermission(hotelId, "settings", "manage");
 
+  // El editor vive en su módulo propio (/portal): los avisos vuelven ahí.
+  const portalFail = (message: string): never => {
+    redirect(
+      `/dashboard/${hotelId}/portal?error=${encodeURIComponent(message)}`,
+    );
+  };
+
   let raw: unknown;
   try {
     raw = JSON.parse(String(formData.get("layout") ?? ""));
   } catch {
-    fail(hotelId, "checkin", "El diseño recibido no es válido. Recargá la página e intentá de nuevo.");
+    portalFail("El diseño recibido no es válido. Recargá la página e intentá de nuevo.");
   }
 
   const parsed = guestPortalLayoutSchema.safeParse(raw);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
-    fail(
-      hotelId,
-      "checkin",
-      `Revisá el diseño: ${issue?.message ?? "hay datos inválidos"}.`,
-    );
+    portalFail(`Revisá el diseño: ${issue?.message ?? "hay datos inválidos"}.`);
   }
 
   const layout = normalizeGuestPortalLayout(parsed.data!);
@@ -380,7 +383,7 @@ export async function saveGuestPortalLayout(formData: FormData) {
   for (const page of layout.pages) {
     const ids = page.blocks.map((b) => b.id);
     if (new Set(ids).size !== ids.length) {
-      fail(hotelId, "checkin", "Hay bloques con el mismo identificador. Recargá la página e intentá de nuevo.");
+      portalFail("Hay bloques con el mismo identificador. Recargá la página e intentá de nuevo.");
     }
   }
 
@@ -391,7 +394,7 @@ export async function saveGuestPortalLayout(formData: FormData) {
     0,
   );
   if (pinCount > 1) {
-    fail(hotelId, "checkin", "El código de cargo (PIN) debe estar una sola vez en todo el diseño.");
+    portalFail("El código de cargo (PIN) debe estar una sola vez en todo el diseño.");
   }
   const first = layout.pages[0];
   if (first && pinCount === 0) {
@@ -411,8 +414,9 @@ export async function saveGuestPortalLayout(formData: FormData) {
     p_layout: layout,
   });
 
-  if (error) fail(hotelId, "checkin", error.message);
-  ok(hotelId, "checkin", "Diseño del portal guardado");
+  if (error) portalFail(error.message);
+  revalidatePath(`/dashboard/${hotelId}/portal`);
+  redirect(`/dashboard/${hotelId}/portal?ok=${encodeURIComponent("Diseño del portal guardado")}`);
 }
 
 export type GuestRulesPdfResult = { ok: true } | { error: string };

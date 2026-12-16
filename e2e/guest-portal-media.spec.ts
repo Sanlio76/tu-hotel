@@ -100,7 +100,7 @@ test.describe("Editor del portal: bloques Foto y PDF (Paquete 26, M3)", () => {
 
       await page.setViewportSize({ width: 1440, height: 900 });
       await login(page, DEMO.owner.email, DEMO.owner.password);
-      await page.goto(`/dashboard/${hotelId}/settings?tab=checkin`);
+      await page.goto(`/dashboard/${hotelId}/portal`);
       const editor = page.getByTestId("guest-portal-editor");
       await expect(editor).toBeVisible({ timeout: 30_000 });
       const panel = page.getByTestId("portal-block-editor");
@@ -188,7 +188,7 @@ test.describe("Editor del portal: bloques Foto y PDF (Paquete 26, M3)", () => {
 
       // --- Baja lógica: quitar el bloque foto no borra el archivo.
       const fotoPath = [...storagePaths].find((p) => p.includes("fachada-qa"))!;
-      await page.goto(`/dashboard/${hotelId}/settings?tab=checkin`);
+      await page.goto(`/dashboard/${hotelId}/portal`);
       const fotoRow = page.locator('[data-block-type="foto"]');
       await fotoRow.getByRole("button", { name: /Borrar bloque/ }).click();
       await fotoRow.getByRole("button", { name: "Sí, borrar" }).click();
