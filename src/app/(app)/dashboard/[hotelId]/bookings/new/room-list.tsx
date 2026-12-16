@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { normalizeSearchText } from "@/components/ui/search-select";
+import { normalizeSearchText, SearchSelect } from "@/components/ui/search-select";
 import { isValidStayRange } from "@/lib/room-availability";
 
 import { getRoomAvailability, type RoomAvailabilityEntry } from "../actions";
@@ -31,11 +31,19 @@ export function RoomCheckboxList({
   hotelId,
   rooms,
   selectedIds,
+  categories = [],
+  initialMode = "manual",
+  initialCategoryId = "",
 }: {
   hotelId: string;
   rooms: RoomOption[];
   selectedIds: string[];
+  categories?: Array<{ id: string; name: string }>;
+  initialMode?: "auto" | "manual";
+  initialCategoryId?: string;
 }) {
+  const [mode, setMode] = useState<"auto" | "manual">(initialMode);
+  const [categoryId, setCategoryId] = useState(initialCategoryId);
   const rootRef = useRef<HTMLDivElement>(null);
   const requestRef = useRef(0);
   const [query, setQuery] = useState("");
@@ -115,6 +123,47 @@ export function RoomCheckboxList({
 
   return (
     <div ref={rootRef} className="space-y-2">
+      <div role="radiogroup" aria-label="Cómo elegir la habitación" className="flex flex-wrap gap-x-5">
+        <label className="inline-flex min-h-11 items-center gap-2 text-sm">
+          <input
+            type="radio"
+            name="roomMode"
+            value="auto"
+            checked={mode === "auto"}
+            onChange={() => setMode("auto")}
+            className="h-4 w-4"
+          />
+          Asignar automáticamente
+        </label>
+        <label className="inline-flex min-h-11 items-center gap-2 text-sm">
+          <input
+            type="radio"
+            name="roomMode"
+            value="manual"
+            checked={mode === "manual"}
+            onChange={() => setMode("manual")}
+            className="h-4 w-4"
+          />
+          Elegir habitaciones
+        </label>
+      </div>
+      {mode === "auto" && (
+        <div className="space-y-2">
+          <SearchSelect
+            name="categoryId"
+            value={categoryId}
+            onValueChange={setCategoryId}
+            placeholder="Elegí un tipo"
+            aria-label="Tipo de habitación"
+            options={categories.map((c) => ({ value: c.id, label: c.name, keywords: c.name }))}
+          />
+          <p className="text-xs text-stone-500">
+            Se asigna la habitación libre más barata del tipo; a igual precio, la primera en el orden. La reserva se
+            puede mover después.
+          </p>
+        </div>
+      )}
+      <div hidden={mode === "auto"} className="space-y-2">
       <input
         type="search"
         value={query}
@@ -192,6 +241,7 @@ export function RoomCheckboxList({
           Mostrando {visibleCount} de {rooms.length} habitaciones.
         </p>
       )}
+      </div>
     </div>
   );
 }

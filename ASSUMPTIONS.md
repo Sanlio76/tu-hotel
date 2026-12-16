@@ -333,4 +333,9 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** los extras se cobran planos por habitación (la bandeja una vez por estadía, la limpieza por noche) sin importar personas, y las promos no los descuentan (el descuento/paquete aplica solo al precio nocturno, que sigue en `normal_cents`). La moneda es la de la tarifa al crear el extra (las tarifas no cambian de moneda después).
 - **Impacto si cambia:** si un hotel quiere extras por persona o que la promo alcance también a los extras, hay que sumar una dimensión por-persona o mover los extras dentro de `normal_cents` (con la consiguiente revisión de cómo se muestra el detalle en M6/M7).
+
+## A-114 — M8: el precio mostrado en automático es una foto; ante una carrera puede cambiar la habitación
+
+- **Supuesto:** la cotización en vivo del modo automático resuelve la habitación al momento de cotizar y avisa su código; si entre esa foto y la creación otra reserva toma esa habitación, la creación reintenta con la siguiente más barata y el total cobrado es el de la habitación finalmente asignada (puede diferir del mostrado solo en ese caso de concurrencia real).
+- **Impacto si cambia:** para que lo mostrado sea siempre lo cobrado incluso bajo carrera haría falta reservar la habitación al cotizar (no deseable) o resolver y crear en una sola operación de base: una función SQL de alta automática requeriría migración nueva con aviso previo, como todo cambio de base.
 - **Ejecución (16/12/2026):** la 0137 quedó aplicada en remoto (02:51 -03:00) con el `EXECUTE` de `room_stay_extras_quote` revocado para `anon`/`authenticated` (verificado `false` en ambas): el detalle por renglón hoy solo llega vía las cotizaciones definer; si M6/M7 necesitan leerlo desde el cliente, habrá que re-otorgarlo con decisión propia.

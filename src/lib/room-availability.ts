@@ -25,6 +25,33 @@ export type RoomBlockLine = {
 
 export type RoomUnavailability = { kind: "booked" | "blocked"; label: string };
 
+/** Una habitación candidata a la asignación automática (M8), ya cotizada. */
+export type AutoAssignCandidate = {
+  roomId: string;
+  code: string;
+  sortOrder: number;
+  /** Total cotizado para la estadía; null = sin precio para esas personas. */
+  totalCents: number | null;
+  unavailable?: boolean;
+};
+
+/**
+ * La habitación libre más barata del tipo: menor total cotizado, y a igual
+ * precio la primera en el orden manual (`sortOrder`, luego código). Las sin
+ * precio cotizable no pueden asignarse; sin candidatas válidas, null.
+ */
+export function pickCheapestFreeRoom<T extends AutoAssignCandidate>(candidates: T[]): T | null {
+  const quotable = candidates.filter((c) => !c.unavailable && c.totalCents !== null);
+  if (quotable.length === 0) return null;
+  return quotable.reduce((best, c) => {
+    if (best === null) return c;
+    if (c.totalCents! < best.totalCents!) return c;
+    if (c.totalCents! > best.totalCents!) return best;
+    if (c.sortOrder !== best.sortOrder) return c.sortOrder < best.sortOrder ? c : best;
+    return c.code < best.code ? c : best;
+  }, null as T | null);
+}
+
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** ¿Es un rango válido (ingreso anterior a salida, formato AAAA-MM-DD)? */

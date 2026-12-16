@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isValidStayRange, unavailableRooms } from "@/lib/room-availability";
+import { isValidStayRange, pickCheapestFreeRoom, unavailableRooms } from "@/lib/room-availability";
 
 const rooms = ["r101", "r102", "r103"];
 
@@ -41,5 +41,41 @@ describe("disponibilidad en Nueva reserva (H16)", () => {
       { roomId: "r101", checkIn: "2026-12-12", checkOut: "2026-12-14" },
     ], [{ roomId: "otra", checkIn: "2026-12-13", checkOut: "2026-12-14" }]);
     expect(map.size).toBe(0);
+  });
+});
+
+describe("asignación automática: la libre más barata (M8)", () => {
+  const cand = (roomId: string, code: string, sortOrder: number, totalCents: number | null, unavailable = false) => ({
+    roomId,
+    code,
+    sortOrder,
+    totalCents,
+    unavailable,
+  });
+
+  it("elige la de menor total, aunque tenga precio propio más alto que otra", () => {
+    const picked = pickCheapestFreeRoom([cand("a", "101", 1, 90000), cand("b", "102", 2, 40000), cand("c", "103", 3, 60000)]);
+    expect(picked?.roomId).toBe("b");
+  });
+
+  it("a igual precio, gana la primera en el orden manual (luego el código)", () => {
+    expect(
+      pickCheapestFreeRoom([cand("b", "102", 2, 40000), cand("a", "101", 1, 40000), cand("c", "103", 1, 40000)])?.roomId,
+    ).toBe("a");
+    expect(
+      pickCheapestFreeRoom([cand("x", "102", 1, 40000), cand("y", "101", 1, 40000)])?.roomId,
+    ).toBe("y");
+  });
+
+  it("saltea ocupadas/bloqueadas y las sin precio cotizable; sin candidatas, null", () => {
+    expect(
+      pickCheapestFreeRoom([
+        cand("a", "101", 1, 10000, true),
+        cand("b", "102", 2, null),
+        cand("c", "103", 3, 50000),
+      ])?.roomId,
+    ).toBe("c");
+    expect(pickCheapestFreeRoom([cand("a", "101", 1, null), cand("b", "102", 2, 10000, true)])).toBeNull();
+    expect(pickCheapestFreeRoom([])).toBeNull();
   });
 });
