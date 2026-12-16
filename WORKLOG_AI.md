@@ -8313,6 +8313,19 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente de decisión (sin cambios aplicados):** `MFA_ENFORCEMENT_ENABLED` en el Worker (H1); `APP_ENV` staging→production (J1); dependencias con `audit fix --force` (I4); commitear `docs/manuales/` (Q2b); Fase C exploratoria.
 
+## 2026-12-15 — Correcciones de accesibilidad (tanda 2, 8.253)
+
+**Contexto:** propuesta de la sección 22 del cuaderno de pruebas (`DATOS PARA CLAUD.txt` fuera del repo), aprobada por el responsable. Rama `correcciones-accesibilidad` desde `master`, **sin mergear ni publicar** hasta nuevo OK. Sin migración.
+
+**Cambios (solo markup/clases):**
+- Form rápido de reserva de la home (`site-block.tsx`): `aria-label` en nombre, email, categoría, ingreso y salida (claves `t.*` existentes ES/EN); texto de ayuda a `text-stone-600`.
+- Tarjetas de evento en Agenda (`agenda/page.tsx`, dos listados): `aria-label` con el título del evento en cada `<Link>`.
+- Contraste: pie de demostración del login y ES/EN inactivo del selector de idioma a `text-stone-600`.
+
+**Verificación:** typecheck/lint OK; build OK; E2E `public`, `raiz-login`, `guest-agenda`, `site-header` = **11 passed**; Lighthouse local sobre la build: `/login` A11y **100** (antes 96) y home del hotel demo **96** (antes 86; quedan solo contrastes propios del tema del sitio demo, a revisar aparte).
+
+**Pendiente de decisión:** mergear y desplegar esta rama; resto igual que en 8.252.
+
 ## 2026-12-15 — Corrección: «Abrir reserva» del Calendario va a la ficha (8.254)
 
 **Contexto:** ítem 10 de la lista del responsable en la etapa de pruebas (cuaderno fuera del repo): al abrir una reserva en el Calendario no redirigía a esa reserva. Rama `correcciones-reserva-calendario` desde `master`, **sin mergear ni publicar** hasta nuevo OK. Sin migración. (El 8.253 de accesibilidad vive en su propia rama en espera.)

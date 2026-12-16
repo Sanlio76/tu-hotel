@@ -15,14 +15,14 @@ export function LanguageSwitcher({ lang }: { lang: "es" | "en" }) {
       <button
         type="button"
         onClick={() => switchLang("es")}
-        className={`rounded px-2 py-1 ${lang === "es" ? "font-semibold text-stone-900" : "text-stone-500 hover:text-stone-900"}`}
+        className={`rounded px-2 py-1 ${lang === "es" ? "font-semibold text-stone-900" : "text-stone-600 hover:text-stone-900"}`}
       >
         ES
       </button>
       <button
         type="button"
         onClick={() => switchLang("en")}
-        className={`rounded px-2 py-1 ${lang === "en" ? "font-semibold text-stone-900" : "text-stone-500 hover:text-stone-900"}`}
+        className={`rounded px-2 py-1 ${lang === "en" ? "font-semibold text-stone-900" : "text-stone-600 hover:text-stone-900"}`}
       >
         EN
       </button>
