@@ -278,3 +278,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** recuperar el sistema desde este volcado significa: proyecto/base destino con sus esquemas administrados por Supabase, usuarios de `auth` recreados con los mismos UUID (las FK de `public` los referencian), `pg_restore` del esquema `public`, y restauración separada de los archivos del Storage. El archivo `.dump` es confidencial (datos personales completos) aunque no incluye hashes de contraseñas.
 - **Impacto si cambia:** si se quiere un único artefacto de desastre total (incluidos usuarios `auth`), hay que sumar un volcado aparte del esquema `auth` con su procedimiento de restauración sobre el `auth` de Supabase destino (los roles y objetos son de Supabase: no restaura tal cual en un PostgreSQL pelado) y el respaldo de buckets.
+
+## A-103 — M2: pending del panel lateral y destino sin `required` en buscadores
+
+- **Supuesto:** el botón del pie del `SidePanel` no puede usar `useFormStatus` porque vive fuera del `<form>` que envía (asociado por `form="…"`): el panel sigue el envío con `onSubmitCapture` y rehabilita el botón al cambiar la ruta o a los 15 s como red de seguridad si una acción volviera sin redirigir. En el traslado, el `SearchSelect` de destino no lleva `required` (un `required` sobre el input oculto bloquea la validación del navegador sin foco posible): si no se elige destino, el servidor ya respondía «Elegí la habitación destino.» y se conserva ese camino.
+- **Impacto si cambia:** si algún formulario del panel dejara de redirigir al terminar (ok/error por estado), el botón quedaría deshabilitado hasta el timeout de 15 s; y si se quiere validación en el cliente para el destino, hay que hacerla sobre el input visible del `SearchSelect`, no sobre el oculto.

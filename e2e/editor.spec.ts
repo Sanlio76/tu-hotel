@@ -799,6 +799,36 @@ test.describe("editor del sitio", () => {
     }
   });
 
+  test("M2: «← Panel» como botón secundario (h-8 en escritorio, ≥44 px en teléfono) y vuelve al panel", async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await login(page, DEMO.owner.email, DEMO.owner.password);
+    await page.goto(`/dashboard/${DEMO_HOTEL_ID}/website`);
+
+    const back = page.getByRole("link", { name: "← Panel" });
+    await expect(back).toBeVisible();
+    const desktopBox = await back.boundingBox();
+    expect(desktopBox).toBeTruthy();
+    expect(desktopBox!.height).toBeGreaterThanOrEqual(30);
+    expect(desktopBox!.height).toBeLessThanOrEqual(34);
+    const border = await back.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return `${style.borderTopWidth} ${style.borderStyle}`;
+    });
+    expect(border).toBe("1px solid");
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const backPhone = page.getByRole("link", { name: "Volver al panel" });
+    await expect(backPhone).toBeVisible();
+    const phoneBox = await backPhone.boundingBox();
+    expect(phoneBox).toBeTruthy();
+    expect(phoneBox!.height).toBeGreaterThanOrEqual(44);
+
+    await backPhone.click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+  });
+
   test("barrita sobre la selección y menú ⋯", async ({ page }) => {
     const snapshot = await snapshotWebsite();
     try {

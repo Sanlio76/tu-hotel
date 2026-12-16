@@ -30,6 +30,13 @@
   --color-tinta: #1c2624;
 }
 
+/* M2: el panel es siempre claro; sin esto, el agente de usuario en modo oscuro
+   pinta el texto de los inputs blanco sobre fondo blanco. Regla separada: el
+   minificador se queda solo con las variables de la regla `:root`. */
+html {
+  color-scheme: light;
+}
+
 :root {
   --site-primary: #134e48;
   --site-accent: #b98a2e;
