@@ -8753,3 +8753,15 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Pruebas:** unitarias de pagos **4 passed**; DB de la RPC **6 passed** (nuevo: cancelada rechazada y tipo calculado —`deposit` sin check-in, `full` exacto, `partial` con check-in y en finalizada—; se mantienen importe > saldo, otro hotel y sin permiso); `npm test` completo: **511 unitarias + 405 DB**; typecheck y lint OK. El E2E quedó actualizado al flujo en dos pasos (confirmar) y sigue con guard de skip hasta aplicar la 0141 en remoto.
 
 **Pendiente:** revisar el SQL final de 0141 (en el PR #182); si se autoriza, aplicarla en remoto (con respaldo previo) y recién ahí correr el E2E una vez por test.
+
+## 2026-12-16 — M12 (ajuste 2, solo lectura de código): estados que bloquean pago y moneda del hotel (8.285)
+
+**Contexto:** el responsable revisó la 0141 y, antes de aplicarla, pidió (solo leyendo código) la lista real de estados de `bookings.status` y de dónde sale la moneda del pago. Se ajustó la 0141 (sin aplicar nada en remoto) y se pasó al diagnóstico de M13.
+
+**Hecho comprobado:**
+- **Estados de `bookings.status`** (CHECK en 0012): `pending, confirmed, cancelled, expired, checked_in, checked_out, no_show`. Bloquean el pago además de `cancelled`: `expired` (venció y liberó habitaciones, sin estadía cobrable) y `no_show` (habitaciones canceladas/liberadas; no hay cargo de no-show que cobrar — el cargo por daño es solo post-check-out). Permiten: `pending`, `confirmed`, `checked_in`, `checked_out`.
+- **Moneda:** `payments.currency` existe (`char(3) not null default 'ARS'`) y la 0141 no la seteaba → quedaba fija en `ARS`. Ajuste: la RPC ahora toma `hotels.currency` (0001) y la usa en el insert.
+- **Cambios en 0141:** el rechazo pasó de `status = 'cancelled'` a `status in ('cancelled', 'expired', 'no_show')` con mensaje claro por estado, y el insert suma `currency` desde `hotels.currency`.
+- **Pruebas (local):** DB de la RPC **7 passed** (nuevos: vencida/no-show rechazadas y moneda del hotel —hotel con `currency='USD'` deja pago en `USD`); `npm test` **511 unitarias + 406 DB**; typecheck y lint OK.
+
+**Pendiente:** autorización para aplicar la 0141 en remoto (con respaldo previo) y correr el E2E una vez por test. Sigue el diagnóstico de M13 paso 1 (sin cambios).

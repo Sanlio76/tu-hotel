@@ -132,16 +132,30 @@ describe("register_booking_payment (0141)", () => {
     expect(await paymentTypeOf(doneFull)).toBe("full");
   });
 
-  it("rechaza una reserva cancelada", async () => {
-    const bookingId = await makeBooking(hotelA, "QA-PAY-CXL", 10000, "cancelled");
+  it("rechaza una reserva cancelada, vencida o con no-show", async () => {
+    for (const status of ["cancelled", "expired", "no_show"]) {
+      const bookingId = await makeBooking(hotelA, `QA-PAY-${status.toUpperCase()}`, 10000, status);
 
-    expect(await expectSqlError(() => pay(ADMIN, bookingId, 4000))).toBe("23514");
+      expect(await expectSqlError(() => pay(ADMIN, bookingId, 4000))).toBe("23514");
 
-    const { rows } = await client.query<{ n: number }>(
-      "select count(*)::int as n from public.payments where booking_id = $1",
+      const { rows } = await client.query<{ n: number }>(
+        "select count(*)::int as n from public.payments where booking_id = $1",
+        [bookingId],
+      );
+      expect(rows[0].n).toBe(0);
+    }
+  });
+
+  it("usa la moneda del hotel (no el default fijo ARS)", async () => {
+    await client.query(`update public.hotels set currency = 'USD' where id = $1`, [hotelB]);
+    const bookingId = await makeBooking(hotelB, "QA-PAY-USD", 10000);
+    await pay(OTHER, bookingId, 3000);
+
+    const { rows } = await client.query<{ currency: string }>(
+      "select currency from public.payments where booking_id = $1",
       [bookingId],
     );
-    expect(rows[0].n).toBe(0);
+    expect(rows[0].currency).toBe("USD");
   });
 
   it("rechaza importes inválidos: mayor al saldo, 0 y negativo", async () => {

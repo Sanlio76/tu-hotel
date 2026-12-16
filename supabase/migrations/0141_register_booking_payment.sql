@@ -5,18 +5,23 @@
 -- por teléfono ni desde la cuenta de la reserva.
 --
 -- Solución: una sola RPC `register_booking_payment` que valida en la base
--- (permiso, reserva del hotel y no cancelada, importe > 0 y no mayor al
--- saldo pendiente, método válido), inserta el pago con el actor y la fecha
--- del momento, y audita el acto sin datos personales. NO cambia el estado de
--- la reserva: registrar o no un pago no altera la confirmación (M12 punto 6).
--- Una reserva cancelada no admite pagos; una finalizada (checked_out) con
--- saldo sí puede cobrarse.
+-- (permiso, reserva del hotel en un estado cobrable, importe > 0 y no mayor
+-- al saldo pendiente, método válido), inserta el pago con el actor y la fecha
+-- del momento y la moneda del hotel, y audita el acto sin datos personales.
+-- NO cambia el estado de la reserva: registrar o no un pago no altera la
+-- confirmación (M12 punto 6).
+--
+-- Estados que NO admiten pagos: `cancelled`, `expired` y `no_show` (no hay
+-- estadía ni cargo cobrable). Sí admiten: `pending`, `confirmed`,
+-- `checked_in` y `checked_out` (una finalizada con saldo puede cobrarse).
 --
 -- El tipo del pago lo calcula la base (sin parámetro del cliente):
 -- * `deposit` si la reserva todavía no tuvo check-in y el pago no cubre el saldo;
 -- * `full` si el importe cubre exactamente el saldo pendiente;
 -- * `partial` en el resto (ya hubo check-in y el pago es menor al saldo).
 -- No se agregan valores al enum (0027 ya tiene deposit/partial/full).
+--
+-- La moneda sale de `hotels.currency` (no del default fijo ARS de la columna).
 
 drop function if exists public.register_booking_payment(uuid, integer, text, text);
 
@@ -34,14 +39,16 @@ declare
   v_hotel_id uuid;
   v_code     text;
   v_status   text;
+  v_currency char(3);
   v_balance  integer;
   v_type     text;
 begin
-  select b.hotel_id, b.code, b.status
-    into v_hotel_id, v_code, v_status
+  select b.hotel_id, b.code, b.status, h.currency
+    into v_hotel_id, v_code, v_status, v_currency
   from public.bookings b
+  join public.hotels h on h.id = b.hotel_id
   where b.id = p_booking_id
-  for update;
+  for update of b;
 
   if v_hotel_id is null then
     raise exception 'Reserva no encontrada' using errcode = 'no_data_found';
@@ -51,8 +58,12 @@ begin
     raise exception 'Permiso insuficiente para registrar pagos' using errcode = 'insufficient_privilege';
   end if;
 
-  if v_status = 'cancelled' then
-    raise exception 'La reserva está cancelada y no se puede registrar un pago'
+  if v_status in ('cancelled', 'expired', 'no_show') then
+    raise exception 'La reserva está % y no admite pagos', case
+        when v_status = 'cancelled' then 'cancelada'
+        when v_status = 'expired' then 'vencida'
+        else 'marcada como no-show'
+      end
       using errcode = 'check_violation';
   end if;
 
@@ -86,9 +97,9 @@ begin
   end;
 
   insert into public.payments
-    (hotel_id, booking_id, amount_cents, method, type, created_by)
+    (hotel_id, booking_id, amount_cents, currency, method, type, created_by)
   values
-    (v_hotel_id, p_booking_id, p_amount_cents, p_method, v_type, auth.uid());
+    (v_hotel_id, p_booking_id, p_amount_cents, v_currency, p_method, v_type, auth.uid());
 
   perform public.log_audit(v_hotel_id, 'create', 'payment', p_booking_id::text,
     jsonb_build_object(
@@ -103,7 +114,7 @@ end;
 $$;
 
 comment on function public.register_booking_payment(uuid, integer, text) is
-  'Registra un pago de una reserva validando permiso payments.create, reserva no cancelada e importe mayor a 0 y no mayor al saldo pendiente. El tipo (deposit/full/partial) lo calcula la base. Audita sin datos personales y NO cambia el estado de la reserva.';
+  'Registra un pago de una reserva validando permiso payments.create, reserva en estado cobrable (no cancelled/expired/no_show) e importe mayor a 0 y no mayor al saldo pendiente. El tipo (deposit/full/partial) lo calcula la base y la moneda sale del hotel. Audita sin datos personales y NO cambia el estado de la reserva.';
 
 revoke all on function public.register_booking_payment(uuid, integer, text) from public, anon;
 grant execute on function public.register_booking_payment(uuid, integer, text) to authenticated;
