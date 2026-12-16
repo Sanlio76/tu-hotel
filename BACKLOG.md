@@ -364,6 +364,8 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 
 | E.196 | **Re-corridas aisladas + limpieza del test de M8 + archivo de tarifas QA Auto del demo** | P2 | Pruebas / Datos demo | **Hecho en rama (8.275, D-268, A-116), sin mergear ni publicar; solo tests y una escritura autorizada.** Re-corridas únicas aisladas: `calendar` (clic/arrastre) **passed** y `team` (Personas · Roles) **passed** — los fallos de la suite completa no se reprodujeron; no hizo falta la revisión en base del usuario de prueba. Tarifas «QA Auto *» activas del demo (3, sin uso): **archivadas por id exacto** con autorización (baja lógica, verificación posterior 0 activas). Limpieza del test de M8 corregida: deslinka/restaura las habitaciones **antes** de borrar su tarifa QA y falla visible si el borrado no devuelve exactamente 1 fila (verificado: el test pasa y no deja ninguna QA Auto activa nueva). |
 
+| E.197 | **Publicación desde `master` (Worker `811c00ac…`)** | P1 | Publicación | **Publicado el 16/12/2026 06:15–06:20 (-03:00) desde `78f0ae1`** (deploy autorizado, exit 0; rollback point `33fa5960-6335-43db-9ae4-7210e57bcb0e`). Previo: 138 migraciones aplicadas y 0 pendientes en remoto. Smoke HTTP: `/login` 200, `/h/demo-giraldilla` 200, `/` 307 a `/login`. Incluye todo lo mergeado hasta M9 paso 2 y los arreglos de tests/datos posteriores (migraciones 0137 y 0138 ya estaban aplicadas en la base). |
+
 Correcciones del editor:
 
 | # | Hallazgo | Estado |
