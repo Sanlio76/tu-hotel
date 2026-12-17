@@ -9113,3 +9113,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Registro:** D-294 y A-127 (D-293/A-126/E.223 son de la rama de notificaciones, aún sin mergear); cierre anotado en `D:\Desktop\DATOS PARA CLAUDE.txt`.
 
 **Pendiente:** revisión del responsable, merge y publicación con autorización aparte (producción sigue en el Worker `4dfc550f…`).
+
+## 2026-12-17 - Merge de notificaciones + portal sin encabezado y publicación (Worker `23e5b342.`) (8.312)
+
+**Contexto:** pedido del responsable («mergeá y publica para poder verlo en el cel») sobre las dos ramas abiertas: notificaciones borrables (8.310, PR #203, con la migración 0147 ya aplicada en remoto) y portal sin encabezado con idioma en la franja (8.311, PR #204). Se mergearon ambas y se publicó una sola vez desde `master`.
+
+**Hecho comprobado:**
+- **Merges:** #203 a `master` (`55638e3`, código `193031f`) y #204 a `master` (`31a2965`, código `68160a0` + merge de convivencia `e531fc8` que resolvió los conflictos de registro conservando ambas entradas: D-293/A-126/E.223/8.310 y D-294/A-127/E.224/8.311). CI verde en ambos PRs.
+- **Previo:** **147 migraciones aplicadas, 0 pendientes** (confirmado por catálogo en solo lectura; la 0147 ya estaba aplicada desde 8.310). Versión vigente: **`4dfc550f-e068-4639-a41b-ea91f71453e3`**, anotada como punto de vuelta.
+- **Respaldo fresco:** par `tuhotel-20261217-101551` (`public` 1.449.457 bytes + `auth` 5.681 bytes), SHA-256 coincidente entre manifiesto, origen `D:\Respaldos\tuhotel` y segunda copia `E:\Respaldos\tuhotel\20261217-101551\`.
+- **Publicación:** `npm run deploy:cloudflare` el **17/12/2026, 10:17:24-10:18:33 (-03:00)**, exit 0, desde `31a2965`. **Nueva versión del Worker: `23e5b342-99d0-41b7-886a-56b89c6f98b0`** (incluye el borrado de notificaciones con baja lógica 0147 y el portal sin encabezado del sitio con ES/EN en la franja). Smoke HTTP: `/login` **200**, `/h/demo-giraldilla` **200**, `/` 307 a `/login`, manifiesto de Mi Estadía **200** `application/manifest+json`. Chequeo de contenido en vivo con RG-000775: la página sirve «Hola, Elias», el selector ES/EN en la franja (`aria-pressed`), las pestañas con subrayado dorado y ningún encabezado renderizado.
+- **TXT:** cierre de la publicación agregado al final de `D:\Desktop\DATOS PARA CLAUDE.txt`.
+
+**Pendiente:** mergear este registro. Siguen como trabajo futuro: pulido de sub-pantallas de Recepción (traslado/escaneo/móvil), resto de módulos sin pasada fina (Limpieza en adelante) y las decisiones heredadas anotadas en 8.307.
