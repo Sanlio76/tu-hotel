@@ -401,6 +401,8 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 
 | E.216 | **Merge #194 (fix E6) + respaldo + publicación (Worker `b5dcb6e3…`)** | P1 | Publicación | **Publicado el 17/12/2026 01:18–01:19 (-03:00) desde `5e07cbb`** (exit 0; rollback `9d37c805-d4c6-4be6-9160-9b7106da664a`). Previo: 145/0 migraciones; respaldo fresco `tuhotel-20261217-011632` verificado por SHA-256 en origen y en `E:`. Smoke HTTP: `/login` 200, `/h/demo-giraldilla` 200, `/` 307 a `/login`. Incluye el fix E6 (404 limpio en Configuración sin permiso y «Sin permiso» en el boundary). Cierre anotado en `D:\Desktop\DATOS PARA CLAUD.txt`. |
 
+| E.217 | **Dependencias: 0 vulnerabilidades (override terser) + manuales versionados** | P2 | Transversal | **Hecho en rama `fix-dependencias-docs` (8.304), sin mergear ni publicar.** De 6 vulnerabilidades (1 crítica/4 moderadas/1 baja) a **0**: `audit fix` sin force + `overrides.terser ^5.51.4` (el `--force` bajaba `@opennextjs/cloudflare` a 0.2.1, breaking — descartado). `docs/manuales/` (3 PDF) agregado al repo. Verificado: typecheck/lint, `npm test` 517+419 y `build:cloudflare` OK. Copia del respaldo confirmada en `D:\Respaldos\tuhotel` con segunda copia en `E:` (verificada por SHA-256). |
+
 Correcciones del editor:
 
 | # | Hallazgo | Estado |
