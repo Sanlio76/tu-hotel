@@ -11,10 +11,10 @@ import type { ReactNode } from "react";
 const SYSTEM_SEGMENTS = ["reservar", "agenda", "privacidad"] as const;
 
 /**
- * Portal del huésped (M3): encabezado reducido (nombre del hotel + idioma,
- * sin Reservar ni navegación del sitio), siempre visible. `checkin` es la
- * ruta vieja que redirige a `mi-estadia#checkin` (el segmento histórico
- * «check-in» de esta lista nunca existió como ruta).
+ * Portal del huésped: SIN encabezado del sitio (pedido del responsable,
+ * 17/12/2026: el nombre repetía el de la franja de bienvenida). Mi Estadía
+ * lleva su propio encabezado visual (franja verde con hotel e idioma);
+ * `checkin` es la ruta vieja que redirige a `mi-estadia#checkin`.
  */
 const GUEST_SEGMENTS = ["mi-estadia", "checkin"] as const;
 
@@ -28,15 +28,13 @@ const GUEST_SEGMENTS = ["mi-estadia", "checkin"] as const;
  *
  * `enabled` es `siteHeaderEnabled(content)`: con el encabezado apagado solo
  * se oculta en las páginas del hotel; en las del sistema se muestra siempre,
- * y en las del huésped se muestra el reducido (`reducedHeader`).
+ * y en las del huésped no se muestra (sin encabezado del sitio).
  */
 export function SiteHeaderGate({
   enabled,
-  reducedHeader,
   children,
 }: {
   enabled: boolean;
-  reducedHeader: ReactNode;
   children: ReactNode;
 }) {
   const pathname = usePathname() ?? "";
@@ -44,7 +42,7 @@ export function SiteHeaderGate({
   // En la app compartida la ruta es /h/{slug}/…; en dominio propio, /… directo.
   const segment = segments[0] === "h" ? segments[2] : segments[0];
   const isGuestPage = segment ? (GUEST_SEGMENTS as readonly string[]).includes(segment) : false;
-  if (isGuestPage) return <>{reducedHeader}</>;
+  if (isGuestPage) return null;
   const isSystemPage = segment ? (SYSTEM_SEGMENTS as readonly string[]).includes(segment) : false;
 
   return enabled || isSystemPage ? <>{children}</> : null;

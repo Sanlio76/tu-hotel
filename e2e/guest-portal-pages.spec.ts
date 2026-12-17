@@ -171,12 +171,12 @@ test.describe("Portal multipágina (Paquete 26, M4)", () => {
       // Portal: pestañas, navegación con URL compartible.
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(stay);
-      // M3: encabezado reducido del huésped —nombre del hotel e idioma, sin
-      // Reservar ni navegación del sitio— y sin el nombre repetido como breadcrumb.
-      const banner = page.getByRole("banner");
-      await expect(banner.getByRole("link", { name: hotelName })).toBeVisible();
-      await expect(banner.getByRole("button", { name: "ES" })).toBeVisible();
-      await expect(banner.getByRole("link")).toHaveCount(1);
+      // Sin encabezado del sitio en el portal (17/12/2026): el nombre del
+      // hotel va como texto chico en la franja de bienvenida (no como enlace)
+      // y el idioma ES/EN vive ahí mismo.
+      await expect(page.getByRole("banner")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "ES", exact: true })).toBeVisible();
+      await expect(page.getByText(hotelName, { exact: true }).first()).toBeVisible();
       await expect(page.getByRole("main").getByRole("link", { name: hotelName })).toHaveCount(0);
       await expect(page.getByTestId("portal-page-tabs")).toBeVisible();
       await expect(page.getByText("Texto página uno QA")).toBeVisible();

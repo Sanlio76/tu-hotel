@@ -9101,3 +9101,15 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Registro:** D-293 y A-126; cierre anotado en `D:\Desktop\DATOS PARA CLAUDE.txt` y captura en `D:\Desktop\diseno-illustrator\capturas\notificaciones-borrar.png`.
 
 **Pendiente:** revisión del responsable, merge y publicación con autorización aparte (la producción sigue con el Worker `4dfc550f…`, que ignora la columna nueva).
+## 2026-12-17 - Portal del huésped sin encabezado del sitio; idioma en la franja (8.311)
+
+**Contexto:** reporte del responsable con captura del portal en celular: se repetía el nombre del hotel (encabezado crema «Hotel Demo Giraldilla» arriba + nombre chico en la franja verde) y el encabezado ocupaba la primera vista. Pedido: que no aparezca ese encabezado y agregar el cambio de idioma ES/EN. Elecciones por chat: ES/EN dentro de la franja verde (arriba a la derecha) y nombre del hotel en chico conservado, como la lámina.
+
+**Hecho comprobado:**
+- **Sin encabezado del sitio en el portal:** `SiteHeaderGate` devuelve `null` en `mi-estadia`/`checkin` (se retiró el encabezado reducido de M3 y su prop `reducedHeader`); el portal abre directo con la franja de bienvenida. Las páginas del sistema (`reservar`, `agenda`, `privacidad`) conservan el encabezado completo y el pie del layout no cambia. La ruta vieja `/checkin` sigue redirigiendo a `mi-estadia#checkin`.
+- **Idioma en la franja:** `LanguageSwitcher` suma la variante `tone="light"` (píldoras claras sobre verde, activo en blanco con texto primario, objetivo táctil 44 px, `aria-pressed`); la variante oscura del sitio público queda igual. El selector vive en la fila superior de la franja, junto al nombre del hotel en chico.
+- **Saludo normalizado:** el primer nombre del titular pasa por `titleCaseName` («ELIAS» → «Elias»), solo presentación.
+- **Verificación:** `typecheck=0`, `lint=0`; E2E focalizados verdes: `site-header` (incluye caso nuevo: 0 banners en el portal, «Hola, Elias» → «Hello, Elias» desde la franja), `guest-pin` y `guest-portal-pages` (aserciones M3 del encabezado reducido actualizadas al comportamiento nuevo). Capturas móviles en `D:\Desktop\diseno-illustrator\capturas\mi-estadia-sin-encabezado-*.png`, incluida la reserva del reporte (RG-000775: «Hola, Elias» / «Hello, Elias», 0 encabezados, `/reservar` conserva el suyo). Sin migración.
+- **Registro:** D-294 y A-127 (D-293/A-126/E.223 son de la rama de notificaciones, aún sin mergear); cierre anotado en `D:\Desktop\DATOS PARA CLAUDE.txt`.
+
+**Pendiente:** revisión del responsable, merge y publicación con autorización aparte (producción sigue en el Worker `4dfc550f…`).

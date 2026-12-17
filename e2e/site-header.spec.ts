@@ -115,4 +115,73 @@ test.describe("encabezado del sitio público", () => {
       await restoreWebsite(snapshot);
     }
   });
+
+  test("el portal del huésped no lleva encabezado del sitio; el idioma vive en la franja", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const db = serviceClient();
+    const today = new Date();
+    const out = new Date(today);
+    out.setDate(out.getDate() + 2);
+    const iso = (d: Date) => d.toISOString().slice(0, 10);
+    let guestId: string | null = null;
+    let bookingId: string | null = null;
+    try {
+      const { data: guest } = await db
+        .from("guests")
+        .insert({
+          hotel_id: DEMO_HOTEL_ID,
+          full_name: "QA Portal Encabezado",
+          email: `qa-portal-enc-${Date.now()}@example.test`,
+        })
+        .select("id")
+        .single();
+      guestId = guest!.id as string;
+      const { data: booking, error: bookingError } = await db
+        .from("bookings")
+        .insert({
+          hotel_id: DEMO_HOTEL_ID,
+          code: `QA-PORTAL-ENC-${Date.now()}`,
+          guest_id: guestId,
+          check_in: iso(today),
+          check_out: iso(out),
+          status: "confirmed",
+          total_cents: 100000,
+          adults: 1,
+          children: 0,
+        })
+        .select("id, checkin_token")
+        .single();
+      if (bookingError) throw new Error(`No se pudo crear la reserva QA: ${bookingError.message}`);
+      bookingId = booking!.id as string;
+      await db.from("booking_guests").insert({
+        hotel_id: DEMO_HOTEL_ID,
+        booking_id: bookingId,
+        position: 1,
+        full_name: "ELIAS QA",
+      });
+
+      await page.context().addCookies([{ name: "lang", value: "es", url: "http://localhost:3100/" }]);
+      await page.goto(`/h/${DEMO_SLUG}/mi-estadia/${booking!.checkin_token}`);
+      // Sin encabezado del sitio (banner) en el portal…
+      await expect(page.getByRole("banner")).toHaveCount(0);
+      // …y el saludo normaliza el nombre («ELIAS» → «Elias»).
+      await expect(page.getByRole("heading", { name: "Hola, Elias" })).toBeVisible();
+      // El idioma se cambia desde la franja verde.
+      const hero = page.locator("section", {
+        has: page.getByRole("heading", { name: "Hola, Elias" }),
+      });
+      await hero.getByRole("button", { name: "EN", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "Hello, Elias" })).toBeVisible({
+        timeout: 15_000,
+      });
+    } finally {
+      if (bookingId) {
+        await db.from("booking_guests").delete().eq("booking_id", bookingId);
+        await db.from("bookings").delete().eq("id", bookingId);
+      }
+      if (guestId) await db.from("guests").delete().eq("id", guestId);
+    }
+  });
 });
