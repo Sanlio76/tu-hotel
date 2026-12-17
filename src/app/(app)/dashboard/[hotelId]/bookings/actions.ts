@@ -143,6 +143,11 @@ export async function createBooking(formData: FormData) {
         roomIds: roomIds.join(","),
         roomMode,
         categoryId: autoCategoryId,
+        // El pago elegido al crear (M12) se preserva: sin esto, confirmar
+        // el duplicado creaba la reserva SIN la seña/total (bug RG-000767).
+        paymentMode: String(formData.get("paymentMode") ?? "none"),
+        paymentAmountPesos: String(formData.get("paymentAmountPesos") ?? ""),
+        paymentMethod: String(formData.get("paymentMethod") ?? "cash"),
         dup: candidates.map((c) => c.id).join(","),
       });
       redirect(`/dashboard/${hotelId}/bookings/new?${params.toString()}`);

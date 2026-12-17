@@ -192,4 +192,83 @@ test.describe("registrar pagos al tomar la reserva y después (M12)", () => {
       await cancelBookingQuietly(admin, bookingId);
     }
   });
+
+  test("posible duplicado: la seña elegida se preserva al confirmar la ficha existente", async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const admin = serviceClient();
+    test.skip(!(await paymentRpcAvailable(admin)), "La migración 0141 no está aplicada en la base remota.");
+
+    const hotelId = await demoHotelId(admin);
+    const { data: room } = await admin
+      .from("rooms")
+      .select("id, code")
+      .eq("hotel_id", hotelId)
+      .eq("status", "active")
+      .order("sort_order", { ascending: true })
+      .limit(1)
+      .single();
+    expect(room).toBeTruthy();
+
+    const stamp = Date.now();
+    const existingName = `QA Duplicado ${stamp}`;
+    const phone = "1100000000";
+    const { data: existingGuest, error: guestError } = await admin
+      .from("guests")
+      .insert({
+        hotel_id: hotelId,
+        full_name: existingName,
+        email: `qa-dup-a-${stamp}@demo.local`,
+        phone,
+      })
+      .select("id")
+      .single();
+    expect(guestError).toBeNull();
+
+    const offset = 3100 + Math.floor(Math.random() * 2000);
+    const today = new Date();
+    const checkIn = plusDays(today, offset);
+    const checkOut = plusDays(today, offset + 2);
+    let createdBookingId: string | null = null;
+
+    try {
+      await login(page, DEMO.owner.email, DEMO.owner.password);
+      await page.goto(`/dashboard/${hotelId}/bookings/new?checkIn=${checkIn}&checkOut=${checkOut}&roomId=${room!.id}`);
+      await page.getByPlaceholder("Nombre completo").fill(existingName);
+      await page.getByPlaceholder("Email (opcional)").fill(`qa-dup-b-${stamp}@demo.local`);
+      await page.locator('input[name="guestPhone"]').fill(phone);
+      await expect(page.getByTestId("new-booking-total")).toBeVisible();
+      await page.getByRole("radio", { name: "Seña" }).check();
+      await page.locator('input[name="paymentAmountPesos"]').fill("10");
+      await page.locator('select[name="paymentMethod"]').selectOption("transfer");
+      await page.getByRole("button", { name: "Crear reserva" }).click();
+      await page.getByRole("button", { name: "Sí, crear y registrar el pago" }).click();
+
+      // Aviso de posible duplicado: la seña elegida debe sobrevivir a la confirmación.
+      // .first(): el teléfono de prueba puede matchear otras fichas QA; la nuestra
+      // tiene dos motivos (nombre + teléfono) y ordena primero.
+      await expect(page.getByRole("button", { name: "Usar esta ficha para la reserva" }).first()).toBeVisible({
+        timeout: 30_000,
+      });
+      await page.getByRole("button", { name: "Usar esta ficha para la reserva" }).first().click();
+      await page.waitForURL(/\/bookings\?ok=/, { timeout: 30_000 });
+
+      const { data: booking } = await admin
+        .from("bookings")
+        .select("id, status, payments(amount_cents, type, method)")
+        .eq("hotel_id", hotelId)
+        .eq("guest_id", existingGuest!.id)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .single();
+      createdBookingId = booking!.id as string;
+      expect(booking!.status).toBe("confirmed");
+      const payments = booking!.payments as Array<{ amount_cents: number; type: string; method: string }>;
+      expect(payments).toHaveLength(1);
+      expect(payments[0]).toMatchObject({ amount_cents: 1000, type: "deposit", method: "transfer" });
+    } finally {
+      if (createdBookingId) await cancelBookingQuietly(admin, createdBookingId);
+    }
+  });
 });
