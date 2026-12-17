@@ -407,6 +407,8 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 
 | E.219 | **Merge #197 (fix duplicado) + respaldo + publicación (Worker `82fa00e7…`)** | P1 | Publicación | **Publicado el 17/12/2026 02:04–02:06 (-03:00) desde `be34ad2`** (exit 0; rollback `7847354e-82b0-4eae-95cc-accaad6938f4`). Previo: 145/0 migraciones; respaldo fresco `tuhotel-20261217-020313` verificado por SHA-256 en origen y en `E:`. Smoke HTTP: `/login` 200, `/h/demo-giraldilla` 200, `/` 307 a `/login`. Incluye el fix: la seña/total elegido al crear se preserva tras el aviso de duplicado. Cierre anotado en `D:\Desktop\DATOS PARA CLAUD.txt`. La seña de RG-000767 ($100.000) no se tocó: se registra desde su cuenta cuando se quiera. |
 
+| E.221 | **Diseño A+N2 (rama `design-a-refinado`, #199) + publicación (Worker `1f345053…`)** | P1 | Diseño / Publicación | **Publicado el 17/12/2026 08:40–08:46 (-03:00) desde `99ee209`** (exit 0; rollback `82fa00e7-5aa9-478a-a5c6-51341c617b0f`). Previo: 146/0 migraciones; respaldo fresco `tuhotel-20261217-083747` verificado por SHA-256 en origen y en `E:`. Incluye: rediseño por módulo (Reservas/Cuenta/Recepción/Huéspedes/Novedades/Calendario, «Llegan pronto», cobro tipo Cuenta en Recepción, WhatsApp+QR de Mi Estadía, tildes de llegada, Mi Estadía instalable) y PIN renovable por el huésped (0146 aplicada antes, 8.306). Smoke: `/login` 200, demo 200, manifiesto 200. Detalle y artefactos en `D:\Desktop\diseno-illustrator\` y `DATOS PARA CLAUDE.txt`. |
+
 Correcciones del editor:
 
 | # | Hallazgo | Estado |
