@@ -1,26 +1,31 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger";
+type Variant = "primary" | "secondary" | "soft" | "ghost" | "danger";
 type Size = "sm" | "md" | "lg";
 
+// Lenguaje A «Actual refinado» (17/12/2026): verde marca brand-800, radios
+// 10px, jerarquía relleno suave/duro y foco visible con anillo brand.
 const VARIANTS: Record<Variant, string> = {
   // Único color de botón principal: brand-800. Deshabilitado = marca apagada.
   primary:
-    "bg-brand-800 text-white hover:bg-brand-700 disabled:bg-brand-800/40 disabled:text-white/80 disabled:cursor-not-allowed",
+    "bg-brand-800 text-white shadow-sm hover:bg-brand-700 disabled:bg-brand-800/40 disabled:text-white/80 disabled:shadow-none disabled:cursor-not-allowed",
   secondary:
-    "border border-stone-300 bg-white text-stone-800 hover:bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed",
+    "border border-stone-300 bg-white text-stone-800 hover:border-stone-400 hover:bg-stone-50 disabled:opacity-40 disabled:cursor-not-allowed",
+  // Énfasis suave sobre fondo claro (p. ej. «total pendiente» junto al primario).
+  soft:
+    "bg-brand-50 text-brand-800 hover:bg-brand-100 disabled:opacity-40 disabled:cursor-not-allowed",
   ghost:
-    "text-stone-700 hover:bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed",
+    "text-brand-800 hover:bg-brand-50 disabled:opacity-40 disabled:cursor-not-allowed",
   danger:
     "border border-red-300 bg-white text-red-700 hover:bg-red-50 disabled:opacity-40 disabled:cursor-not-allowed",
 };
 
 const SIZES: Record<Size, string> = {
-  sm: "px-3 py-1.5 text-xs",
+  sm: "px-3.5 py-1.5 text-xs",
   md: "px-4 py-2 text-sm",
   // Acción principal de una pantalla: objetivo táctil de 44 px (Paquete 20).
-  lg: "min-h-11 px-4 text-sm font-semibold",
+  lg: "min-h-11 px-5 text-sm font-semibold",
 };
 
 /**
@@ -28,7 +33,7 @@ const SIZES: Record<Size, string> = {
  * un `<button form=…>`): la misma fuente que `Button`, sin copiar estilos.
  */
 export function buttonClass(variant: Variant = "primary", size: Size = "md"): string {
-  return `inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors ${SIZES[size]} ${VARIANTS[variant]}`;
+  return `inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 focus-visible:ring-offset-1 ${SIZES[size]} ${VARIANTS[variant]}`;
 }
 
 export function Button({

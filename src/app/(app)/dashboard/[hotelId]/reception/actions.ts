@@ -8,6 +8,7 @@ import { noticeChargeToGuest } from "@/lib/charge-notice";
 import { chargePinFailureMessage } from "@/lib/charge-pin";
 import { parseChargeRequest } from "@/lib/charge-request";
 import { requirePermission } from "@/lib/auth/session";
+import { registerPaymentForBooking } from "@/lib/register-payment";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -17,7 +18,7 @@ function fail(hotelId: string, message: string): never {
   );
 }
 
-const RECEPTION_TABS = ["llegadas", "salidas", "en-casa"] as const;
+const RECEPTION_TABS = ["llegadas", "pronto", "salidas", "en-casa"] as const;
 
 /** Base de redirección: la pantalla móvil si el formulario vino de ahí; si no, Recepción de escritorio. */
 function receptionBase(hotelId: string, formData: FormData): string {
@@ -30,6 +31,94 @@ function receptionBase(hotelId: string, formData: FormData): string {
 function tabParam(formData: FormData): string | null {
   const tab = String(formData.get("tab") ?? "");
   return (RECEPTION_TABS as readonly string[]).includes(tab) ? tab : null;
+}
+
+/**
+ * Guarda nombres/documentos de las personas de una reserva desde Recepción.
+ * La cantidad (adultos/menores y precio) se cambia en la Cuenta (Personas);
+ * acá solo se completan las personas ya previstas, sin tocar llegadas.
+ */
+export async function saveBookingGuests(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "reception", "operate");
+
+  const bookingId = String(formData.get("bookingId") ?? "");
+  const bookingCode = String(formData.get("bookingCode") ?? "").trim();
+  if (!bookingId) fail(hotelId, "Reserva inválida.");
+
+  const supabase = await createClient();
+  const { data: booking, error: bookingError } = await supabase
+    .from("bookings")
+    .select("adults, children, guests(full_name)")
+    .eq("id", bookingId)
+    .eq("hotel_id", hotelId)
+    .maybeSingle();
+  if (bookingError) fail(hotelId, bookingError.message);
+  if (!booking) fail(hotelId, "Reserva no encontrada.");
+
+  const expected = (booking.adults ?? 1) + (booking.children ?? 0);
+  const titularGuest = booking.guests as unknown as
+    | { full_name?: string }
+    | Array<{ full_name?: string }>
+    | null;
+  const titular =
+    (Array.isArray(titularGuest) ? titularGuest[0]?.full_name : titularGuest?.full_name) ?? "";
+
+  const { data: existingRows, error: rowsError } = await supabase
+    .from("booking_guests")
+    .select("id, position, full_name, document_number")
+    .eq("hotel_id", hotelId)
+    .eq("booking_id", bookingId)
+    .order("position", { ascending: true });
+  if (rowsError) fail(hotelId, rowsError.message);
+  const byPosition = new Map(
+    (existingRows ?? []).map((r) => [r.position as number, r]),
+  );
+
+  // Escritura con admin tras el chequeo de permiso de arriba: la RLS de
+  // booking_guests no permite INSERT directo desde la sesión (solo vía RPC).
+  const admin = createAdminClient();
+  for (let pos = 1; pos <= expected; pos += 1) {
+    const name = String(formData.get(`guestName${pos}`) ?? "").trim();
+    const doc = String(formData.get(`guestDoc${pos}`) ?? "").trim();
+    const row = byPosition.get(pos);
+    if (row) {
+      if (name.length >= 2 || doc) {
+        const { error } = await admin
+          .from("booking_guests")
+          .update({
+            full_name: name.length >= 2 ? name : row.full_name,
+            document_number: doc || row.document_number,
+          })
+          .eq("id", row.id)
+          .eq("hotel_id", hotelId)
+          .eq("booking_id", bookingId);
+        if (error) fail(hotelId, error.message);
+      }
+    } else {
+      // Sin fila previa se crea la posición siempre: nombre real si se cargó,
+      // titular de la ficha en la 1, o "Persona N" en el resto. Así el control
+      // de llegadas existe desde el primer guardado; los nombres reales se
+      // completan después (Recepción o el portal del huésped).
+      const fullName =
+        name.length >= 2
+          ? name
+          : pos === 1 && titular.trim().length >= 2
+            ? titular.trim()
+            : `Persona ${pos}`;
+      const { error } = await admin.from("booking_guests").insert({
+        hotel_id: hotelId,
+        booking_id: bookingId,
+        position: pos,
+        full_name: fullName,
+        document_type: "dni",
+        document_number: doc || null,
+      });
+      if (error) fail(hotelId, error.message);
+    }
+  }
+
+  receptionRedirect(hotelId, bookingCode, "Personas actualizadas.", tabParam(formData));
 }
 
 /** Marca la llegada individual de un huésped declarado. */
@@ -179,7 +268,12 @@ export async function issueChargePin(formData: FormData) {
   redirect(`${receptionBase(hotelId, formData)}?${query.toString()}`);
 }
 
-/** Abre WhatsApp al teléfono de la reserva con el enlace de «Mi estadía» (código reemitido). */
+/**
+ * Abre WhatsApp con el enlace de «Mi estadía»: al número tipeado en el momento
+ * si se envió uno válido (el huésped puede no tener teléfono cargado), o al
+ * teléfono de la ficha. `kind=stay` comparte el enlace en general; sin kind,
+ * el mensaje es el de código reemitido.
+ */
 export async function whatsappStayPin(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");
   const hotel = await requirePermission(hotelId, "reception", "operate");
@@ -196,16 +290,22 @@ export async function whatsappStayPin(formData: FormData) {
     | { phone: string | null }
     | null
     | undefined;
-  const digits = (guest?.phone ?? "").replace(/\D/g, "");
+  const manualDigits = String(formData.get("phone") ?? "").replace(/\D/g, "");
+  const digits =
+    manualDigits.length >= 8 ? manualDigits : (guest?.phone ?? "").replace(/\D/g, "");
   if (!data?.checkin_token) fail(hotelId, "La reserva no tiene enlace de «Mi estadía».");
-  if (digits.length < 8) fail(hotelId, "La reserva no tiene un teléfono válido cargado.");
+  if (digits.length < 8)
+    fail(hotelId, "Escribí un celular válido para WhatsApp (o cargá el teléfono del huésped en Huéspedes).");
 
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
   const url = `https://${host}/h/${hotel.hotelSlug}/mi-estadia/${data.checkin_token}`;
   const message =
-    `Hola, te reemitimos el código para cargar consumos a tu habitación (reserva ${data.code}). ` +
-    `Lo ves una sola vez en «Mi estadía»: ${url}`;
+    String(formData.get("kind") ?? "") === "stay"
+      ? `Hola, te compartimos el enlace de tu estadía (reserva ${data.code}). ` +
+        `Ahí ves tu código de cargo y el resumen de tu cuenta: ${url}`
+      : `Hola, te reemitimos el código para cargar consumos a tu habitación (reserva ${data.code}). ` +
+        `Lo ves una sola vez en «Mi estadía»: ${url}`;
   redirect(`https://wa.me/${digits}?text=${encodeURIComponent(message)}`);
 }
 
@@ -338,15 +438,14 @@ export async function registerPayment(formData: FormData) {
   const amountCents = Math.round(amountPesos * 100);
   if (!bookingId || amountCents <= 0) fail(hotelId, "Importe inválido.");
 
-  const supabase = await createClient();
-  const { error } = await supabase.from("payments").insert({
-    hotel_id: hotelId,
-    booking_id: bookingId,
-    amount_cents: amountCents,
+  // Mismo registro que la Cuenta (M12): RPC con validación de saldo y tipo calculado.
+  const result = await registerPaymentForBooking({
+    hotelId,
+    bookingId,
+    amountCents,
     method,
-    type: "partial",
   });
-  if (error) fail(hotelId, error.message);
+  if (!result.ok) fail(hotelId, result.message);
 
   receptionRedirect(hotelId, bookingCode, "Pago registrado", tabParam(formData));
 }

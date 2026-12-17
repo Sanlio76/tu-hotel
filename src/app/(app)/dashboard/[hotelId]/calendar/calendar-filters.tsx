@@ -76,7 +76,7 @@ export function CalendarFilters({
         <select
           value={category}
           onChange={(e) => applyCategory(e.target.value)}
-          className="ml-2 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm outline-none focus:border-stone-900"
+          className="ml-2 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
           aria-label="Tipo de habitación"
         >
           <option value="">Todas</option>
@@ -93,7 +93,7 @@ export function CalendarFilters({
           value={roomq}
           onChange={(e) => setRoomq(e.target.value)}
           placeholder="Código, tipo o huésped…"
-          className="ml-2 w-48 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm outline-none focus:border-stone-900"
+          className="ml-2 w-48 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
           aria-label="Buscar habitación"
         />
       </label>

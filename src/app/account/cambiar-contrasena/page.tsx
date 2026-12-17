@@ -25,7 +25,7 @@ export default async function ChangePasswordPage() {
           elegí una propia: solo vos la vas a conocer.
         </p>
       </div>
-      <div className="rounded-2xl border border-stone-200 bg-white p-6">
+      <div className="rounded-2xl border border-stone-200 bg-white shadow-sm p-6">
         <ChangePasswordForm />
       </div>
       <form action={signOut}>

@@ -116,7 +116,7 @@ export function ListToolbar({
   return (
     <div className="space-y-2">
       <div
-        className="flex flex-wrap items-end gap-2 rounded-xl border border-stone-200 bg-white p-3"
+        className="flex flex-wrap items-end gap-2 rounded-2xl border border-stone-200 bg-white shadow-sm p-3"
         onChange={onFilterChange}
       >
         <div className="min-w-52 flex-1">

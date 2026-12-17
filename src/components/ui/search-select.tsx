@@ -245,7 +245,7 @@ export function SearchSelect({
           id={listId}
           role="listbox"
           aria-label={ariaLabel ?? label ?? "Opciones"}
-          className="absolute left-0 right-0 top-full z-30 mt-1 max-h-60 overflow-y-auto rounded-xl border border-stone-200 bg-white py-1 shadow-lg"
+          className="absolute left-0 right-0 top-full z-30 mt-1 max-h-60 overflow-y-auto rounded-2xl border border-stone-200 bg-white shadow-sm py-1 shadow-lg"
         >
           {onSearch && remoteLoading ? (
             <li className="px-3 py-2.5 text-sm text-stone-500">Buscando…</li>

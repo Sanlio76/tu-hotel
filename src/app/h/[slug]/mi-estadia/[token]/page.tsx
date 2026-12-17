@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -20,10 +21,11 @@ import { createAnonClient } from "@/lib/supabase/anon";
 
 import type { CompanionItem, OneTimeCodeItem } from "./actions";
 import { CheckinAnchorRedirect } from "./checkin-anchor";
+import { InstallStayPrompt } from "./install-prompt";
 import { CheckinSection } from "./checkin-section";
 import { CompanionShare } from "./companions-share";
 import { OneTimeCodeShare } from "./one-time-code-share";
-import { StayPin } from "./stay-pin";
+import { RenewPinButton, StayPin } from "./stay-pin";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -80,6 +82,19 @@ function nightsBetween(checkin: string, checkout: string): number {
   const a = new Date(`${checkin}T00:00:00Z`).getTime();
   const b = new Date(`${checkout}T00:00:00Z`).getTime();
   return Math.max(0, Math.round((b - a) / 86_400_000));
+}
+
+/** Manifiesto acotado a esta estadía + modo app en iOS (instalación desde el enlace). */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string; token: string }>;
+}): Promise<Metadata> {
+  const { slug, token } = await params;
+  return {
+    manifest: `/h/${slug}/mi-estadia/${token}/manifest.webmanifest`,
+    appleWebApp: { capable: true, title: "Mi Estadía", statusBarStyle: "default" },
+  };
 }
 
 /** Portal del huésped: misma ruta con token que el check-in web, bilingüe. */
@@ -309,8 +324,9 @@ export default async function GuestPortalPage({
         <p className="mt-2 text-sm text-stone-700">
           {lang === "en"
             ? "Your code was already shown once. If you lost it, ask reception for a new one: they will reissue it and you will see it here once again."
-            : "Tu código ya se mostró una vez. Si lo perdiste, pedí uno nuevo en recepción: te lo reemiten y lo vas a ver acá una sola vez más."}
+            : "Tu código ya se mostró una vez. Si lo perdiste, pedí uno nuevo en recepción o genera uno nuevo acá (el anterior deja de funcionar):"}
         </p>
+        <RenewPinButton token={token} lang={lang === "en" ? "en" : "es"} />
       </section>
     );
   const checkinSlot = (
@@ -327,6 +343,7 @@ export default async function GuestPortalPage({
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-4 px-6 py-10">
+      <InstallStayPrompt lang={lang === "en" ? "en" : "es"} />
       <h1 className="text-3xl font-semibold tracking-tight text-[var(--site-primary)]">
         {t.miEstadia}
       </h1>

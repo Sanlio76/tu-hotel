@@ -128,7 +128,7 @@ export function GlobalSearch({ hotelId }: { hotelId: string | null }) {
             role="dialog"
             aria-modal="true"
             aria-label="Buscar en el hotel"
-            className="w-full max-w-xl overflow-hidden rounded-2xl bg-white shadow-xl"
+            className="w-full max-w-xl overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm shadow-xl"
           >
             <div className="flex items-center gap-2 border-b border-stone-200 px-4">
               <svg

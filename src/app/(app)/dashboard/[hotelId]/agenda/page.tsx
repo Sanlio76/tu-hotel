@@ -187,7 +187,7 @@ export default async function HotelAgendaPage({
           }
         />
       ) : (
-        <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white">
+        <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
           {events.map((event) => (
             <li key={event.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-4">
               <div className="flex min-w-0 gap-4">

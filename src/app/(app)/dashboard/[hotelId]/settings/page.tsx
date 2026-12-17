@@ -158,10 +158,10 @@ export default async function SettingsPage({
   ] as const;
   const activeTab = SETTINGS_TABS.some((t) => t.id === tab) ? (tab as string) : "general";
   const sectionClass = (tabId: string) =>
-    activeTab === tabId ? "space-y-4 rounded-2xl border border-stone-200 bg-white p-5" : "hidden";
+    activeTab === tabId ? "space-y-4 rounded-2xl border border-stone-200 bg-white shadow-sm p-5" : "hidden";
   // «Opciones avanzadas» (glosario único): lo que casi no se toca va plegado.
   const advancedClass = (tabId: string) =>
-    activeTab === tabId ? "group rounded-2xl border border-stone-200 bg-white p-5" : "hidden";
+    activeTab === tabId ? "group rounded-2xl border border-stone-200 bg-white shadow-sm p-5" : "hidden";
 
   let hotel: Awaited<ReturnType<typeof requirePermission>>;
   try {
@@ -608,7 +608,7 @@ export default async function SettingsPage({
                 </p>
               </form>
             )}
-            <details className="mt-4 rounded-xl border border-stone-200 p-4" open={Boolean(paymentAccount)}>
+            <details className="mt-4 rounded-2xl border border-stone-200 p-4" open={Boolean(paymentAccount)}>
               <summary className="cursor-pointer text-sm font-medium text-stone-700">
                 Cargar claves a mano (opciones avanzadas)
               </summary>

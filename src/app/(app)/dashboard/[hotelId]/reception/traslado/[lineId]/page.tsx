@@ -108,7 +108,7 @@ export default async function TransferPage({
 
       {error && <Alert tone="error">{error}</Alert>}
 
-      <section className="rounded-2xl border border-stone-200 bg-white p-5 text-sm">
+      <section className="rounded-2xl border border-stone-200 bg-white shadow-sm p-5 text-sm">
         <p className="font-mono text-xs text-stone-500">{line.bookings.code}</p>
         <p className="font-medium">{titleCaseName(line.bookings.guests?.full_name) || "—"}</p>
         <p className="text-stone-600">
@@ -119,7 +119,7 @@ export default async function TransferPage({
       {!movable ? (
         <Alert tone="warning">Solo se trasladan reservas con huéspedes en casa que todavía tienen noches por delante.</Alert>
       ) : (
-        <form action={transferGuests} className="grid gap-4 rounded-2xl border border-stone-200 bg-white p-5">
+        <form action={transferGuests} className="grid gap-4 rounded-2xl border border-stone-200 bg-white shadow-sm p-5">
           <input type="hidden" name="hotelId" value={hotelId} />
           <input type="hidden" name="lineId" value={line.id} />
           {ticket && <input type="hidden" name="ticketId" value={ticket} />}

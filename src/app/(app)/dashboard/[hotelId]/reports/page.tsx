@@ -211,7 +211,7 @@ export default async function ReportsPage({
         />
       </section>
 
-      <section className="space-y-3 rounded-2xl border border-stone-200 bg-white p-5">
+      <section className="space-y-3 rounded-2xl border border-stone-200 bg-white shadow-sm p-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Arqueo diario</h2>
           <form method="get" className="flex items-end gap-2">
@@ -292,7 +292,7 @@ export default async function ReportsPage({
         </div>
 
         {report.owner.daily.length > 0 && (
-          <div className="rounded-xl border border-stone-200 bg-white p-4">
+          <div className="rounded-2xl border border-stone-200 bg-white shadow-sm p-4">
             <h3 className="text-sm font-semibold text-stone-800">
               Ocupación diaria (%)
             </h3>
@@ -327,7 +327,7 @@ export default async function ReportsPage({
         )}
 
         {report.owner.by_origin.length > 0 && (
-          <div className="rounded-xl border border-stone-200 bg-white p-4">
+          <div className="rounded-2xl border border-stone-200 bg-white shadow-sm p-4">
             <h3 className="text-sm font-semibold text-stone-800">Reservas por origen</h3>
             <ul className="mt-3 space-y-2 text-sm">
               {report.owner.by_origin.map((row) => {
@@ -365,11 +365,11 @@ export default async function ReportsPage({
       <section className="space-y-3">
         <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Ocupación por día</h2>
         {owner.daily.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
+          <p className="rounded-2xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
             Sin datos en el período.
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
+          <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white shadow-sm">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-stone-200 bg-brand-50 text-left">
@@ -399,11 +399,11 @@ export default async function ReportsPage({
       <section className="space-y-3">
         <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Llegadas y salidas</h2>
         {report.arrivals.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
+          <p className="rounded-2xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
             Sin datos en el período.
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
+          <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white shadow-sm">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-stone-200 bg-brand-50 text-left">
@@ -473,7 +473,7 @@ export default async function ReportsPage({
               {block.rows.length === 0 ? (
                 <p className="text-sm text-stone-500">Sin ventas en el período.</p>
               ) : (
-                <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white text-sm">
+                <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm text-sm">
                   {block.rows.map((r) => (
                     <li
                       key={r.label}

@@ -9,7 +9,7 @@ export function StatCard({
   hint?: string;
 }) {
   return (
-    <div className="rounded-2xl border border-stone-200 bg-white p-4">
+    <div className="rounded-2xl border border-stone-200 bg-white shadow-sm p-4">
       <p className="text-xs font-medium uppercase tracking-wide text-stone-500">
         {label}
       </p>

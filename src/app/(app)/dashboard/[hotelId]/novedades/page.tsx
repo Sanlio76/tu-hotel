@@ -168,7 +168,7 @@ export default async function ShiftNotesPage({
       {canCreate && (
         <form
           action={createShiftNote}
-          className="grid max-w-2xl gap-3 rounded-2xl border border-stone-200 bg-white p-6"
+          className="grid max-w-2xl gap-3 rounded-2xl border border-stone-200 bg-white shadow-sm p-6"
         >
           <h2 className="text-base font-semibold text-stone-900">Nueva novedad</h2>
           <input type="hidden" name="hotelId" value={hotelId} />
@@ -263,24 +263,46 @@ export default async function ShiftNotesPage({
           }
         />
       ) : (
-        <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white">
+        <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
           {notes.map((note) => (
-            <li key={note.id} className={`px-5 py-4 ${note.resolved_at ? "opacity-60" : ""}`}>
+            <li
+              key={note.id}
+              className={`relative px-5 py-4 ${note.resolved_at ? "opacity-60" : ""}`}
+            >
+              <span
+                aria-hidden="true"
+                className={`absolute top-0 bottom-0 left-0 w-2 ${
+                  note.resolved_at
+                    ? "bg-stone-300"
+                    : note.priority === "important"
+                      ? "bg-red-700"
+                      : "bg-amber-600"
+                }`}
+              />
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <p className="whitespace-pre-wrap text-sm">{note.body}</p>
                   <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-stone-500">
                     {note.priority === "important" && (
-                      <Badge tone="danger">Importante</Badge>
+                      <Badge tone="danger" solid>
+                        Importante
+                      </Badge>
                     )}
                     {note.room_id && (
-                      <span>Hab. {roomCodeById.get(note.room_id) ?? "?"}</span>
+                      <span className="font-mono font-bold text-brand-800">
+                        Hab. {roomCodeById.get(note.room_id) ?? "?"}
+                      </span>
                     )}
                     {note.booking_id && (
-                      <span>{bookingCodeById.get(note.booking_id) ?? "Reserva"}</span>
+                      <span className="font-mono font-medium text-stone-700">
+                        {bookingCodeById.get(note.booking_id) ?? "Reserva"}
+                      </span>
                     )}
                     <span>
-                      {formatWhen(note.created_at, hotel.timezone)} ·{" "}
+                      <span className="font-mono tabular-nums">
+                        {formatWhen(note.created_at, hotel.timezone)}
+                      </span>{" "}
+                      ·{" "}
                       {note.created_by
                         ? (nameByUser.get(note.created_by) ?? "Usuario")
                         : "—"}
@@ -314,7 +336,9 @@ export default async function ShiftNotesPage({
                   </form>
                 )}
                 {!note.resolved_at && (
-                  <Badge tone="warning">Pendiente</Badge>
+                  <Badge tone="warning" solid>
+                    Pendiente
+                  </Badge>
                 )}
               </div>
             </li>

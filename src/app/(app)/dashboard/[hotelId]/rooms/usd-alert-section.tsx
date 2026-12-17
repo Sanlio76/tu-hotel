@@ -88,7 +88,7 @@ export async function UsdAlertSection({
   return (
     <details
       aria-labelledby="aviso-dolar"
-      className="group space-y-4 rounded-2xl border border-stone-200 bg-white p-5"
+      className="group space-y-4 rounded-2xl border border-stone-200 bg-white shadow-sm p-5"
       open={outdated.length > 0}
     >
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3">

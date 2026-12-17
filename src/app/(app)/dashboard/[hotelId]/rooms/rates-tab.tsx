@@ -290,7 +290,7 @@ export async function RatesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
         }
       />
 
-      <section aria-labelledby="fin-de-semana" className="rounded-2xl border border-stone-200 bg-white p-5">
+      <section aria-labelledby="fin-de-semana" className="rounded-2xl border border-stone-200 bg-white shadow-sm p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <h2 id="fin-de-semana" className="text-base font-semibold text-stone-900">
@@ -361,7 +361,7 @@ export async function RatesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
         )}
       </section>
 
-      <section aria-labelledby="menores" className="rounded-2xl border border-stone-200 bg-white p-5">
+      <section aria-labelledby="menores" className="rounded-2xl border border-stone-200 bg-white shadow-sm p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <h2 id="menores" className="text-base font-semibold text-stone-900">

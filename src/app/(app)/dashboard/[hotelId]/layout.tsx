@@ -33,7 +33,7 @@ export default async function HotelLayout({
         <div
           role="status"
           data-testid="onboarding-banner"
-          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"
         >
           <p>
             <strong>Configuración inicial: faltan {state.missingCount} de 4 pasos.</strong> Hasta terminarla no se

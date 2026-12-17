@@ -10,8 +10,12 @@ import { createClient } from "@/lib/supabase/server";
 import { Alert } from "@/components/ui/alert";
 import { pesos } from "@/lib/reports";
 import { PrintButton } from "@/components/ui/print-button";
+import { buttonClass } from "@/components/ui/button";
 
 import { CopyCheckinLink } from "../../../reception/copy-checkin-link";
+import { addBookingCharge, voidBookingCharge } from "../../../reception/actions";
+import { ChargeRequestFields } from "@/components/charge-request-fields";
+import { chargeRequestLabel } from "@/lib/charge-request";
 import { addPostCheckoutCharge, changeBookingGuests } from "./account-actions";
 import { emailPass, setPayAtHotel, whatsappPass } from "./pass-actions";
 import { RegisterPaymentForm } from "./register-payment-form";
@@ -81,7 +85,7 @@ export default async function BookingAccountPage({
   const { data: booking } = await supabase
     .from("bookings")
     .select(
-      "id, code, check_in, check_out, status, total_cents, invoice_number, adults, children, children_ages, checkin_token, pay_at_hotel, pay_at_hotel_reason, guests(full_name, email, phone), booking_rooms(room_id, rooms(code)), payments(id, amount_cents, created_at, method, type, note, reverses_payment_id), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at, created_at, post_checkout, maintenance_ticket_id, charge_reason)",
+      "id, code, check_in, check_out, status, total_cents, invoice_number, adults, children, children_ages, checkin_token, pay_at_hotel, pay_at_hotel_reason, guests(full_name, email, phone), booking_rooms(room_id, rooms(code)), payments(id, amount_cents, created_at, method, type, note, reverses_payment_id), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at, created_at, post_checkout, maintenance_ticket_id, charge_reason, requested_by, request_channel, one_time_code_id)",
     )
     .eq("id", bookingId)
     .eq("hotel_id", hotelId)
@@ -123,6 +127,9 @@ export default async function BookingAccountPage({
       post_checkout: boolean;
       maintenance_ticket_id: string | null;
       charge_reason: string | null;
+      requested_by: string | null;
+      request_channel: string | null;
+      one_time_code_id: string | null;
     }>;
     guests:
       | { full_name: string; email: string | null; phone: string | null }
@@ -180,18 +187,31 @@ export default async function BookingAccountPage({
     created_at: string;
     rooms: { code: string } | null;
   }>;
-  const { data: settingsRow } = canPostCheckout
-    ? await supabase.from("hotels").select("settings").eq("id", hotelId).maybeSingle()
-    : { data: null };
+  const { data: settingsRow } = await supabase
+    .from("hotels")
+    .select("settings")
+    .eq("id", hotelId)
+    .maybeSingle();
   const postCheckoutDays =
     Number((settingsRow?.settings as { post_checkout_charge_days?: number } | null)?.post_checkout_charge_days ?? 7);
+  const canAddCharge = can(hotel.permissions, "charges", "add");
+  const canVoidCharge = can(hotel.permissions, "charges", "void");
+  const chargeRequiresAdult =
+    ((settingsRow?.settings ?? {}) as { pos_charge_requires_adult?: boolean | null })
+      .pos_charge_requires_adult ?? false;
+  const chargeRequiresPin =
+    ((settingsRow?.settings ?? {}) as { pos_charge_requires_pin?: boolean | null })
+      .pos_charge_requires_pin ?? false;
+  const oneTimeCodesEnabled =
+    ((settingsRow?.settings ?? {}) as { one_time_charge_codes_enabled?: boolean | null })
+      .one_time_charge_codes_enabled ?? false;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <Link
           href={`/dashboard/${hotelId}/bookings#booking-${row.code}`}
-          className="text-sm text-stone-600 underline hover:text-stone-900"
+          className={buttonClass("secondary", "sm")}
         >
           ← Volver a la reserva
         </Link>
@@ -207,7 +227,7 @@ export default async function BookingAccountPage({
                 href={stayPath}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium transition-colors hover:bg-stone-100"
+                className={buttonClass("secondary", "sm")}
               >
                 Ver como huésped
               </Link>
@@ -223,7 +243,7 @@ export default async function BookingAccountPage({
       <section
         id="personas"
         aria-labelledby="personas-titulo"
-        className="space-y-3 rounded-xl border border-stone-200 bg-white p-5 print:hidden"
+        className="mx-auto max-w-2xl space-y-3 rounded-2xl border border-stone-200 bg-white shadow-sm p-5 print:hidden"
       >
         <h2 id="personas-titulo" className="text-base font-semibold">
           Personas
@@ -247,15 +267,12 @@ export default async function BookingAccountPage({
               ya pagado no cambia.
             </p>
             <div className="flex flex-wrap gap-2">
-              <button
-                type="submit"
-                className="inline-flex min-h-11 items-center rounded-lg bg-stone-900 px-4 text-sm font-medium text-white hover:bg-stone-700"
-              >
+              <button type="submit" className={buttonClass("primary", "lg")}>
                 Confirmar el cambio
               </button>
               <Link
                 href={`/dashboard/${hotelId}/bookings/cuenta/${row.id}`}
-                className="inline-flex min-h-11 items-center rounded-lg px-4 text-sm text-stone-600 hover:bg-stone-100"
+                className={buttonClass("ghost", "lg")}
               >
                 Cancelar
               </Link>
@@ -274,7 +291,7 @@ export default async function BookingAccountPage({
                   min="1"
                   max="20"
                   defaultValue={row.adults}
-                  className="mt-1 block w-20 rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+                  className="mt-1 block w-20 rounded-lg border border-stone-300 px-3 py-2 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
                 />
               </label>
               <label className="text-xs text-stone-600">
@@ -284,13 +301,10 @@ export default async function BookingAccountPage({
                   inputMode="numeric"
                   placeholder="Ej.: 5, 14"
                   defaultValue={agesText}
-                  className="mt-1 block w-48 rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+                  className="mt-1 block w-48 rounded-lg border border-stone-300 px-3 py-2 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
                 />
               </label>
-              <button
-                type="submit"
-                className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 px-4 text-sm font-medium hover:bg-stone-100"
-              >
+              <button type="submit" className={buttonClass("secondary", "lg")}>
                 Cambiar personas
               </button>
             </form>
@@ -303,17 +317,88 @@ export default async function BookingAccountPage({
         )}
       </section>
 
+      <section
+        data-testid="payments-panel"
+        className="mx-auto max-w-2xl space-y-3 rounded-2xl border border-stone-200 bg-white shadow-sm p-5 print:hidden"
+      >
+        <h2 className="text-base font-semibold">Pagos y saldo</h2>
+        {row.payments.length === 0 ? (
+          <p className="text-sm text-stone-600">Todavía no hay pagos registrados.</p>
+        ) : (
+          <ul className="space-y-1.5 text-sm">
+            {row.payments.map((p) => {
+              const isReversal = p.reverses_payment_id !== null;
+              const isVoided = !isReversal && reversalNoteById.has(p.id);
+              const label = paymentTypeLabel(p.type);
+              return (
+                <li key={p.id} className="flex items-center justify-between gap-3">
+                  <span className={isVoided ? "text-stone-400 line-through" : ""}>
+                    {formatDateEsAr(p.created_at.slice(0, 10))} · {label}
+                    {!isReversal && ` (${METHOD_LABEL[p.method] ?? p.method})`}
+                    {isVoided && (
+                      <span className="ml-2 text-xs text-stone-500">
+                        Anulado{reversalNoteById.get(p.id) ? `: ${reversalNoteById.get(p.id)}` : ""}
+                      </span>
+                    )}
+                    {isReversal && p.note && (
+                      <span className="block text-xs text-stone-500">Motivo: {p.note}</span>
+                    )}
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <span
+                      className={`font-mono tabular-nums ${isVoided ? "text-stone-400 line-through" : ""}`}
+                    >
+                      {paymentAmountText(p.amount_cents)}
+                    </span>
+                    {!isReversal && !isVoided && canVoid && (
+                      <VoidPaymentControl
+                        hotelId={hotelId}
+                        bookingId={row.id}
+                        paymentId={p.id}
+                        amountCents={p.amount_cents}
+                        method={p.method}
+                        createdAt={p.created_at}
+                      />
+                    )}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <div className="rounded-xl bg-brand-800 p-4 text-white">
+          <p className="text-xs font-semibold tracking-wide uppercase opacity-80">Saldo pendiente</p>
+          <p
+            className="mt-1 font-mono text-3xl font-bold tabular-nums"
+            data-testid="pending-balance"
+          >
+            {pesos(summary.balanceCents)}
+          </p>
+          <p className="mt-1 font-mono text-sm tabular-nums opacity-80">
+            Total {pesos(row.total_cents + summary.chargesCents)} · Pagado{" "}
+            {pesos(summary.paymentsCents)}
+          </p>
+        </div>
+        {canPay && summary.balanceCents > 0 && (
+          <RegisterPaymentForm
+            hotelId={hotelId}
+            bookingId={row.id}
+            balanceCents={summary.balanceCents}
+          />
+        )}
+      </section>
+
       {pass && checkinPath && (
         <section
           data-testid="pass-panel"
-          className="mx-auto max-w-2xl space-y-3 rounded-2xl border border-stone-200 bg-white p-5 print:hidden"
+          className="mx-auto max-w-2xl space-y-3 rounded-2xl border border-stone-200 bg-white shadow-sm p-5 print:hidden"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-semibold">Pase de check-in</h2>
             <span
               data-testid="pass-status"
-              className={`rounded-full px-3 py-1 text-xs font-medium ${
-                pass.ready ? "bg-emerald-100 text-emerald-900" : "bg-amber-100 text-amber-900"
+              className={`rounded-full px-3 py-1 text-xs font-semibold text-white ${
+                pass.ready ? "bg-emerald-700" : "bg-amber-700"
               }`}
             >
               {pass.ready ? "QR habilitado" : "QR no habilitado"}
@@ -330,7 +415,7 @@ export default async function BookingAccountPage({
                   type="submit"
                   disabled={!guest?.email}
                   title={guest?.email ? undefined : "El huésped no tiene email cargado"}
-                  className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium hover:bg-stone-100 disabled:opacity-50"
+                  className={buttonClass("secondary", "sm")}
                 >
                   Enviar enlace por email
                 </button>
@@ -342,7 +427,7 @@ export default async function BookingAccountPage({
                   type="submit"
                   disabled={!guest?.phone}
                   title={guest?.phone ? undefined : "El huésped no tiene teléfono cargado"}
-                  className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium hover:bg-stone-100 disabled:opacity-50"
+                  className={buttonClass("secondary", "sm")}
                 >
                   Enviar por WhatsApp
                 </button>
@@ -351,7 +436,7 @@ export default async function BookingAccountPage({
           )}
 
           {open && canAuthorize && (
-            <form action={setPayAtHotel} className="grid gap-2 rounded-xl border border-stone-200 bg-stone-50 p-3 text-sm sm:grid-cols-[1fr_auto]">
+            <form action={setPayAtHotel} className="grid gap-2 rounded-2xl border border-stone-200 bg-stone-50 p-3 text-sm sm:grid-cols-[1fr_auto]">
               <input type="hidden" name="hotelId" value={hotelId} />
               <input type="hidden" name="bookingId" value={row.id} />
               <input type="hidden" name="enabled" value={row.pay_at_hotel ? "false" : "true"} />
@@ -367,12 +452,12 @@ export default async function BookingAccountPage({
                   minLength={3}
                   maxLength={200}
                   placeholder="Motivo (queda en la auditoría)"
-                  className="rounded-lg border border-stone-300 bg-white px-3 py-2 outline-none focus:border-stone-900"
+                  className="rounded-lg border border-stone-300 bg-white px-3 py-2 transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
                 />
               </label>
               <button
                 type="submit"
-                className="justify-self-start rounded-lg bg-brand-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700"
+                className={`${buttonClass("primary", "sm")} justify-self-start`}
               >
                 {row.pay_at_hotel ? "Quitar «paga en el hotel»" : "Marcar «paga en el hotel»"}
               </button>
@@ -453,7 +538,7 @@ export default async function BookingAccountPage({
               </label>
               <button
                 type="submit"
-                className="justify-self-start rounded-lg bg-brand-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700"
+                className={`${buttonClass("primary", "sm")} justify-self-start`}
               >
                 Cargar a la cuenta finalizada
               </button>
@@ -462,67 +547,70 @@ export default async function BookingAccountPage({
         </section>
       )}
 
-      <section
-        data-testid="payments-panel"
-        className="mx-auto max-w-2xl space-y-3 rounded-2xl border border-stone-200 bg-white p-5 print:hidden"
-      >
-        <h2 className="text-base font-semibold">Pagos y saldo</h2>
-        {row.payments.length === 0 ? (
-          <p className="text-sm text-stone-600">Todavía no hay pagos registrados.</p>
-        ) : (
-          <ul className="space-y-1.5 text-sm">
-            {row.payments.map((p) => {
-              const isReversal = p.reverses_payment_id !== null;
-              const isVoided = !isReversal && reversalNoteById.has(p.id);
-              const label = paymentTypeLabel(p.type);
-              return (
-                <li key={p.id} className="flex items-center justify-between gap-3">
-                  <span className={isVoided ? "text-stone-400 line-through" : ""}>
-                    {formatDateEsAr(p.created_at.slice(0, 10))} · {label}
-                    {!isReversal && ` (${METHOD_LABEL[p.method] ?? p.method})`}
-                    {isVoided && (
-                      <span className="ml-2 text-xs text-stone-500">
-                        Anulado{reversalNoteById.get(p.id) ? `: ${reversalNoteById.get(p.id)}` : ""}
-                      </span>
-                    )}
-                    {isReversal && p.note && (
-                      <span className="block text-xs text-stone-500">Motivo: {p.note}</span>
-                    )}
-                  </span>
-                  <span className="flex items-center gap-2">
-                    <span className={isVoided ? "text-stone-400 line-through" : ""}>
-                      {paymentAmountText(p.amount_cents)}
-                    </span>
-                    {!isReversal && !isVoided && canVoid && (
-                      <VoidPaymentControl
-                        hotelId={hotelId}
-                        bookingId={row.id}
-                        paymentId={p.id}
-                        amountCents={p.amount_cents}
-                        method={p.method}
-                        createdAt={p.created_at}
-                      />
-                    )}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <p className="flex justify-between border-t border-stone-200 pt-2 text-sm font-semibold">
-          <span>Saldo pendiente</span>
-          <span data-testid="pending-balance">{pesos(summary.balanceCents)}</span>
-        </p>
-        {canPay && summary.balanceCents > 0 && (
-          <RegisterPaymentForm
-            hotelId={hotelId}
-            bookingId={row.id}
-            balanceCents={summary.balanceCents}
-          />
-        )}
-      </section>
 
-      <div className="mx-auto max-w-2xl rounded-2xl border border-stone-200 bg-white p-6 print:border-0 print:shadow-none">
+      {canAddCharge && row.status === "checked_in" && (
+        <section className="mx-auto max-w-2xl space-y-3 rounded-2xl border border-stone-200 bg-white shadow-sm p-5 print:hidden">
+          <h2 className="text-base font-semibold">Cargar consumo</h2>
+          <form action={addBookingCharge} className="flex flex-wrap items-end gap-2">
+            <input type="hidden" name="hotelId" value={hotelId} />
+            <input type="hidden" name="bookingId" value={row.id} />
+            <input type="hidden" name="bookingCode" value={row.code} />
+            <input type="hidden" name="tab" value="en-casa" />
+            <label className="min-w-44 flex-1 text-xs text-stone-600">
+              Nuevo consumo: concepto
+              <input
+                name="description"
+                required
+                placeholder="Ej. lavandería"
+                className="mt-1 w-full rounded-lg border border-stone-300 px-2 py-1.5 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
+              />
+            </label>
+            <label className="text-xs text-stone-600">
+              Importe ($)
+              <input
+                name="amountPesos"
+                type="number"
+                min="0.01"
+                step="0.01"
+                required
+                className="mt-1 w-24 rounded-lg border border-stone-300 px-2 py-1.5 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
+              />
+            </label>
+            <ChargeRequestFields />
+            {chargeRequiresAdult && (
+              <label className="flex items-start gap-2 text-xs text-stone-600">
+                <input
+                  type="checkbox"
+                  name="adultConfirmed"
+                  value="1"
+                  required
+                  className="mt-0.5 accent-stone-900"
+                />
+                <span>Un adulto responsable autorizó este consumo</span>
+              </label>
+            )}
+            {(chargeRequiresPin || oneTimeCodesEnabled) && (
+              <label className="text-xs text-stone-600">
+                Código de cargo
+                <input
+                  name="chargePin"
+                  required={chargeRequiresPin}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  maxLength={6}
+                  placeholder={oneTimeCodesEnabled ? "PIN 6 o código 4 dígitos" : "6 dígitos"}
+                  className="mt-1 w-40 rounded-lg border border-stone-300 px-2 py-1.5 text-sm tracking-widest transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
+                />
+              </label>
+            )}
+            <button type="submit" className={buttonClass("secondary", "sm")}>
+              Cargar consumo
+            </button>
+          </form>
+        </section>
+      )}
+
+      <div className="mx-auto max-w-2xl rounded-2xl border border-stone-200 bg-white shadow-sm p-6 print:border-0 print:shadow-none">
         <h1 className="text-center text-lg font-semibold">
           {hotel.hotelName}
         </h1>
@@ -541,12 +629,22 @@ export default async function BookingAccountPage({
         <ul className="space-y-1.5 text-sm">
           <li className="flex justify-between">
             <span>Alojamiento</span>
-            <span>{pesos(row.total_cents)}</span>
+            <span className="font-mono tabular-nums">{pesos(row.total_cents)}</span>
           </li>
           {row.booking_charges.map((c) => (
             <li key={c.id} className="flex justify-between gap-3">
               <span className={c.voided_at ? "text-stone-400 line-through" : ""}>
                 {formatDateEsAr(c.created_at.slice(0, 10))} · {c.description}
+                {chargeRequestLabel(c.requested_by, c.request_channel) && (
+                  <span className="ml-2 text-xs text-stone-500">
+                    ({chargeRequestLabel(c.requested_by, c.request_channel)})
+                  </span>
+                )}
+                {c.one_time_code_id && (
+                  <span className="ml-2 text-xs font-medium text-emerald-700">
+                    Autorizado por {guest?.full_name ?? "el titular"}
+                  </span>
+                )}
                 {c.post_checkout ? " (posterior al check-out)" : ""}
                 {c.voided_at ? " (anulado)" : ""}
                 {c.charge_reason && (
@@ -561,8 +659,30 @@ export default async function BookingAccountPage({
                   </Link>
                 )}
               </span>
-              <span className={c.voided_at ? "text-stone-400 line-through" : ""}>
-                {pesos(c.amount_cents)}
+              <span className="flex items-center gap-2">
+                <span
+                  className={`font-mono tabular-nums ${c.voided_at ? "text-stone-400 line-through" : ""}`}
+                >
+                  {pesos(c.amount_cents)}
+                </span>
+                {canVoidCharge && !c.voided_at && c.source === "manual" && (
+                  <form action={voidBookingCharge} className="flex items-center gap-1 print:hidden">
+                    <input type="hidden" name="hotelId" value={hotelId} />
+                    <input type="hidden" name="chargeId" value={c.id} />
+                    <input type="hidden" name="bookingCode" value={row.code} />
+                    <input type="hidden" name="tab" value="en-casa" />
+                    <input
+                      name="voidReason"
+                      required
+                      placeholder="Motivo"
+                      aria-label="Motivo de anulación"
+                      className="w-28 rounded border border-stone-300 px-1.5 py-1 text-xs transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
+                    />
+                    <button type="submit" className={buttonClass("danger", "sm")}>
+                      Anular
+                    </button>
+                  </form>
+                )}
               </span>
             </li>
           ))}
@@ -578,7 +698,9 @@ export default async function BookingAccountPage({
                   {isVoided ? " · Anulado" : ""}
                   {isReversal && p.note ? ` · Motivo: ${p.note}` : ""}
                 </span>
-                <span className={isVoided ? "text-stone-400 line-through" : ""}>
+                <span
+                  className={`font-mono tabular-nums ${isVoided ? "text-stone-400 line-through" : ""}`}
+                >
                   {paymentAmountText(p.amount_cents)}
                 </span>
               </li>
@@ -587,9 +709,9 @@ export default async function BookingAccountPage({
         </ul>
 
         <div className="my-4 border-t border-dashed border-stone-300" />
-        <p className="flex justify-between text-base font-semibold">
+        <p className="flex justify-between text-base font-bold">
           <span>Saldo</span>
-          <span>{pesos(summary.balanceCents)}</span>
+          <span className="font-mono tabular-nums">{pesos(summary.balanceCents)}</span>
         </p>
         <p className="mt-1 text-xs text-stone-500">
           Este detalle no es una factura. Emití la factura correspondiente con

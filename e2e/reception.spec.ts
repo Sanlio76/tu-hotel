@@ -129,11 +129,13 @@ test.describe("recepción: llegadas", () => {
       ).toBeVisible({ timeout: 20000 });
       await page.getByRole("button", { name: "Cancelar" }).click();
 
-      // «Llegaron todos»: marca a las 3 personas y emite el código de cargo.
+      // «Llegaron todos»: marca a las 3 personas, emite el código de cargo y
+      // el control de llegadas se oculta (queda la etiqueta "todos" en la tarjeta).
       await card.getByRole("button", { name: /Llegaron todos/ }).click();
-      await expect(card.getByText("3 de 3 llegaron")).toBeVisible({
+      await expect(card.getByText("todos", { exact: true })).toBeVisible({
         timeout: 30000,
       });
+      await expect(card.getByText("3 de 3 llegaron")).toHaveCount(0);
       await expect(
         page.getByText("Código para cargos a la habitación"),
       ).toBeVisible();

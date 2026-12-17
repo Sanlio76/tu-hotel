@@ -86,19 +86,19 @@ test.describe("cargos a la habitación, primera etapa (D-189)", () => {
         .eq("id", hotelId);
 
       await login(page, DEMO.owner.email, DEMO.owner.password);
-      await page.goto(`/dashboard/${hotelId}/reception?tab=en-casa&code=${code}`);
-      const card = page.locator("li", { hasText: code }).filter({ has: page.locator('input[name="description"]') }).first();
-      await card.locator("summary", { hasText: "Cuenta" }).click();
-      await card.locator('input[name="description"]').fill("Lavandería QA");
-      await card.locator('input[name="amountPesos"]').fill("1500");
-      await card.getByLabel("Quién lo pidió").selectOption("acompanante");
-      await card.getByLabel("Por qué canal").selectOption("telefono_habitacion");
-      await card.getByRole("button", { name: "Cargar consumo" }).click();
+      // El consumo se carga desde la Cuenta (misma ficha que abre "Ver cuenta completa").
+      await page.goto(`/dashboard/${hotelId}/bookings/cuenta/${bookingId}`);
+      const chargeForm = page.locator("form").filter({ has: page.getByRole("button", { name: "Cargar consumo" }) }).first();
+      await chargeForm.locator('input[name="description"]').fill("Lavandería QA");
+      await chargeForm.locator('input[name="amountPesos"]').fill("1500");
+      await chargeForm.getByLabel("Quién lo pidió").selectOption("acompanante");
+      await chargeForm.getByLabel("Por qué canal").selectOption("telefono_habitacion");
+      await chargeForm.getByRole("button", { name: "Cargar consumo" }).click();
       // El aviso es simulado y lo dice: nunca afirma un envío que no ocurrió.
       await expect(page.getByText(/Cargo registrado\. Aviso al huésped por email simulado/)).toBeVisible({
         timeout: 20000,
       });
-      await page.locator("summary", { hasText: "Cuenta" }).first().click();
+      await page.goto(`/dashboard/${hotelId}/bookings/cuenta/${bookingId}`);
       await expect(page.getByText("(Acompañante · Teléfono de la habitación)").first()).toBeVisible();
 
       // Reemitir el PIN: con motivo, sin mostrarlo en pantalla.
@@ -108,7 +108,6 @@ test.describe("cargos a la habitación, primera etapa (D-189)", () => {
         .eq("id", hotelId);
       await page.goto(`/dashboard/${hotelId}/reception?tab=en-casa&code=${code}`);
       const card2 = page.locator("li", { hasText: code }).filter({ has: page.locator('input[name="reason"]') }).first();
-      await card2.locator("summary", { hasText: "Cuenta" }).click();
       await card2.locator('input[name="reason"]').fill("Perdió la tarjeta (QA)");
       await card2.getByRole("button", { name: "Reemitir código de cargo" }).click();
       await expect(page.getByText(/el huésped lo ve una sola vez en «Mi estadía»/)).toBeVisible({ timeout: 20000 });

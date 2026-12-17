@@ -102,7 +102,7 @@ export default async function OnboardingPage({
               <Link
                 href={`/dashboard/${hotelId}/inicio?paso=${number}`}
                 aria-current={active ? "step" : undefined}
-                className={`block rounded-xl border p-3 text-xs ${
+                className={`block rounded-2xl border p-3 text-xs ${
                   active ? "border-brand-600 bg-brand-50" : "border-stone-200 bg-white hover:border-stone-300"
                 }`}
               >
@@ -117,7 +117,7 @@ export default async function OnboardingPage({
         })}
       </ol>
 
-      <section className="rounded-2xl border border-stone-200 bg-white p-6">
+      <section className="rounded-2xl border border-stone-200 bg-white shadow-sm p-6">
         {current === 1 && (
           <form action={saveBasicsStep} className="grid gap-4">
             <input type="hidden" name="hotelId" value={hotelId} />
