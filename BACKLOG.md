@@ -416,6 +416,8 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 
 | E.225 | **Merge #203+#204 (notificaciones 0147 + portal sin encabezado) y publicación (Worker `23e5b342…`)** | P1 | Publicación | **Publicado el 17/12/2026 10:17–10:18 (-03:00) desde `31a2965`** (exit 0; rollback `4dfc550f-e068-4639-a41b-ea91f71453e3`). Previo: 147/0 migraciones; respaldo fresco `tuhotel-20261217-101551` verificado por SHA-256 en origen y en `E:`. Incluye: borrar notificaciones una por una y en masa las leídas (baja lógica, 8.310) y el portal sin encabezado del sitio con ES/EN y saludo normalizado en la franja (8.311). Smoke: `/login` 200, demo 200, raíz 307, manifiesto 200; portal en vivo RG-000775 con «Hola, Elias» y sin encabezado renderizado. Cierre en `DATOS PARA CLAUDE.txt`. |
 
+| E.226 | **Portal: franja de bienvenida al ras en el celular** | P2 | Portal del huésped / Diseño | **Hecho en rama `portal-hero-fullbleed` (8.313), sin publicar.** En móvil la franja verde cubre todo el ancho y el borde superior (sin margen de fondo, radio solo abajo); en escritorio sigue como tarjeta centrada. Verificado: typecheck/lint, medición en navegador (x=0/y=0/ancho completo), capturas móvil+escritorio, PDF móvil regenerado y E2E `site-header`+`guest-pin` verdes. |
+
 Correcciones del editor:
 
 | # | Hallazgo | Estado |
