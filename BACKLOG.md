@@ -411,6 +411,8 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 
 | E.222 | **Ajustes post-diseño A+N2 (rama `ajustes-post-diseno-qr-portal`, #201) + publicación (Worker `4dfc550f…`)** | P1 | Diseño / Publicación | **Publicado el 17/12/2026 09:42–09:45 (-03:00) desde `2b13476`** (exit 0; rollback `1f345053-36a1-4d10-a336-cb4a0a47169e`). Previo: 146/0 migraciones (catálogo, solo lectura; sin migraciones nuevas); respaldo fresco `tuhotel-20261217-094115` verificado por SHA-256 en origen y en `E:`. Incluye: búsquedas por huésped/habitación y automáticas en Recepción/Reservas, botón «QR» junto a copiar el enlace en Recepción y en la Cuenta, errores en línea sin recargar en Comercio (PIN) y cobros, y Mi Estadía alineada a la lámina con los bloques actuales (franja de bienvenida, pestañas subrayadas, PIN blanco; D-291/A-125, 8.308). Smoke: `/login` 200, demo 200, raíz 307, manifiesto 200; el portal en vivo ya sirve el diseño nuevo. |
 
+| E.223 | **Notificaciones: borrar una y borrar leídas (0147)** | P2 | Notificaciones | **Hecho en rama `notificaciones-borrar` (8.310), migración 0147 aplicada en remoto con respaldo `20261217-095407` verificado; sin mergear ni publicar.** Baja lógica (`deleted_at`): botón «Borrar» por notificación y «Borrar leídas» en el encabezado, ambos con confirmación; lista y contador filtran las dadas de baja. Verificado: typecheck/lint, `test:db` 419/419, flujo real con datos QA y E2E nuevo `notifications` verde. |
+
 Correcciones del editor:
 
 | # | Hallazgo | Estado |

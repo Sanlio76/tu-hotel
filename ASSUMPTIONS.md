@@ -395,3 +395,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** la franja verde de bienvenida del portal muestra «Hola, {primer nombre}» únicamente cuando los datos de check-in web ya están cargados para esa reserva (se lee de `web_checkin_info`, la misma lectura del pase QR, solo para el titular); si todavía no están, muestra «Mi estadía» con hotel, habitación y fechas cortas. El acompañante nunca dispara esa lectura. No se agregó el nombre a las RPC del portal (sin migración).
 - **Impacto si cambia:** mostrar el nombre siempre (incluso antes del check-in) exigiría sumar el titular a `guest_portal_info` con una migración nueva y autorización específica; el costo es una lectura extra por visita del titular (hoy ya se hace para el pase QR).
+
+## A-126 — Notificaciones: borrar es baja lógica sin papelera; «leídas» es en masa por hotel
+
+- **Supuesto:** «borrar» una notificación pone `deleted_at` (0147): no se ve en la lista ni cuenta como no leída, pero la fila permanece en la base y no hay pantalla para restaurarla (solo SQL/dato). «Borrar leídas» aplica la baja a todas las leídas de los hoteles del usuario (también las que no entran en las últimas 50 visibles), por RLS de miembro; las no leídas solo salen una por una, con confirmación en dos pasos. No se agregó permiso nuevo: vale el mismo criterio que marcar leída.
+- **Impacto si cambia:** si se quiere papelera/restaurar desde la UI o borrado físico definitivo, hay que sumar pantalla/acción y decidir retención; si «borrar leídas» debiera limitarse a lo visible, alcanza con ajustar la acción (hoy es en masa a propósito, para limpiar el historial lejos de la vista).
