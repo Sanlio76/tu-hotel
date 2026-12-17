@@ -9137,3 +9137,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Registro:** D-296 y ajuste de A-127; cierre anotado en `D:\Desktop\DATOS PARA CLAUDE.txt`.
 
 **Pendiente:** revisión del responsable; merge y publicación con autorización aparte (producción sigue en el Worker `23e5b342…`).
+
+## 2026-12-17 - Merge del portal al ras y publicación (Worker `2513fa13.`) (8.314)
+
+**Contexto:** pedido del responsable («mergeá y publica») sobre la tanda 8.313 (franja de bienvenida al ras en el celular), para verla en su teléfono.
+
+**Hecho comprobado:**
+- **Merge:** #206 mergeado a `master` (`664f808`, commit de código `e1764d9`), con CI verde.
+- **Previo:** **147 migraciones aplicadas, 0 pendientes** (confirmado por catálogo en solo lectura; esta tanda no trae migraciones). Versión vigente: **`23e5b342-99d0-41b7-886a-56b89c6f98b0`**, anotada como punto de vuelta.
+- **Respaldo fresco:** par `tuhotel-20261217-102930` (`public` 1.449.591 bytes + `auth` 5.686 bytes), SHA-256 coincidente entre manifiesto, origen `D:\Respaldos\tuhotel` y segunda copia `E:\Respaldos\tuhotel\20261217-102930\`.
+- **Publicación:** `npm run deploy:cloudflare` el **17/12/2026, 10:31:02-10:32:13 (-03:00)**, exit 0, desde `664f808`. **Nueva versión del Worker: `2513fa13-87bb-4bcb-a464-c50f71516e9a`** (incluye la franja de bienvenida al ras en el celular: ancho completo y pegada arriba en pantallas chicas; en escritorio, tarjeta centrada como estaba). Smoke HTTP: `/login` **200**, `/h/demo-giraldilla` **200**, `/` 307 a `/login`, manifiesto de Mi Estadía **200** `application/manifest+json`. Chequeo de contenido en vivo con RG-000775: la página sirve «Hola, Elias», las clases al ras de la franja (`-mx-4`/`rounded-b-3xl`), el ES/EN en la franja y ningún encabezado renderizado.
+- **TXT:** cierre de la publicación agregado al final de `D:\Desktop\DATOS PARA CLAUDE.txt`.
+
+**Pendiente:** mergear este registro. Siguen como trabajo futuro: pulido de sub-pantallas de Recepción (traslado/escaneo/móvil), resto de módulos sin pasada fina (Limpieza en adelante) y las decisiones heredadas anotadas en 8.312.
