@@ -9088,3 +9088,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **TXT:** cierre de la publicación agregado al final de `D:\Desktop\DATOS PARA CLAUDE.txt`.
 
 **Pendiente:** mergear este registro. Siguen como trabajo futuro: pulido de sub-pantallas de Recepción (traslado/escaneo/móvil), resto de módulos sin pasada fina (Limpieza en adelante) y las decisiones heredadas anotadas en 8.307.
+
+## 2026-12-17 - Notificaciones: poder borrar una y borrar las leídas (0147) (8.310)
+
+**Contexto:** pedido del responsable («poder borrar las notificaciones»). Alcance elegido por chat: borrar una por una + «Borrar leídas» en masa, con confirmación; baja lógica (sin papelera) y migración aplicada en remoto con respaldo verificado, sin mergear ni publicar todavía.
+
+**Hecho comprobado:**
+- **Migración 0147 aplicada:** respaldo previo par `20261217-095407` (`public` 1.448.237 bytes + `auth` 5.687 bytes) verificado por SHA-256 en origen `D:\Respaldos\tuhotel` y en `E:\Respaldos\tuhotel\20261217-095407\`; aplicada **solo** `0147_notifications_soft_delete.sql` vía `db:migrate` (catálogo 147 aplicadas, 0 pendientes). La migración agrega `notifications.deleted_at` y un índice parcial de visibles; sin cambios de permisos (se escribe con el UPDATE de RLS vigente, miembro del hotel).
+- **Lecturas:** `getNotifications` y `getUnreadNotificationCount` filtran `deleted_at is null`: lo borrado no aparece en la lista ni en el badge «sin leer».
+- **Acciones y pantalla:** `deleteNotification` (una, con `ConfirmSubmit` «Sí, borrar») y `deleteReadNotifications` (todas las leídas del usuario, «Sí, borrar leídas»); las no leídas solo salen una por una. La fila queda en la base (reversible por SQL).
+- **Verificación:** `typecheck=0`, `lint=0`; `test:db` **419/419** (la 0147 aplica limpia en la base efímera); flujo real en navegador con datos QA (sembradas 3, borrada la individual y las leídas, la no leída quedó visible; `deleted_at` puesto solo en las borradas, filas QA eliminadas al terminar); E2E nuevo `e2e/notifications.spec.ts` **verde** (con build previo, como exige el `webServer` de Playwright).
+- **Registro:** D-293 y A-126; cierre anotado en `D:\Desktop\DATOS PARA CLAUDE.txt` y captura en `D:\Desktop\diseno-illustrator\capturas\notificaciones-borrar.png`.
+
+**Pendiente:** revisión del responsable, merge y publicación con autorización aparte (la producción sigue con el Worker `4dfc550f…`, que ignora la columna nueva).
