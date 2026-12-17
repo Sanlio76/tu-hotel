@@ -13,9 +13,17 @@ const pesos = (cents: number) =>
  * (el total mostrado en «Total de la estadía»). Requiere payments.create;
  * la pantalla lo oculta si el usuario no lo tiene.
  */
-export function PaymentNowFields() {
-  const [mode, setMode] = useState<"none" | "deposit" | "full">("none");
-  const [amountPesos, setAmountPesos] = useState("");
+export function PaymentNowFields({
+  initialMode = "none",
+  initialAmountPesos = "",
+  initialMethod = "cash",
+}: {
+  initialMode?: "none" | "deposit" | "full";
+  initialAmountPesos?: string;
+  initialMethod?: string;
+}) {
+  const [mode, setMode] = useState<"none" | "deposit" | "full">(initialMode);
+  const [amountPesos, setAmountPesos] = useState(initialAmountPesos);
   const [totalCents, setTotalCents] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -101,7 +109,7 @@ export function PaymentNowFields() {
             Método de pago
             <select
               name="paymentMethod"
-              defaultValue="cash"
+              defaultValue={initialMethod}
               className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-900"
             >
               {PAYMENT_METHODS.map((m) => (

@@ -9009,3 +9009,15 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **TXT:** sección «CIERRE E6» agregada al final de `D:\Desktop\DATOS PARA CLAUD.txt`.
 
 **Pendiente:** mergear este registro; decisiones heredadas como tareas propias.
+
+## 2026-12-17 — Fix: la seña/total al crear se perdía tras el aviso de duplicado (8.304)
+
+**Contexto:** reporte del responsable — reserva de Leonel López por $160.000 con pago de $100.000 al crearla; la cuenta quedó debiendo el total completo.
+
+**Hecho comprobado:**
+- **Evidencia en base (solo lectura):** la reserva RG-000767 (total 16.000.000¢) existe con `payments=[]` y sin auditoría de pago: la seña nunca se registró.
+- **Causa:** si al crear aparece el aviso «Posible huésped ya registrado» (mismo nombre/teléfono con otro email), la confirmación usa formularios aparte (ficha existente / huésped nuevo) alimentados desde `preserved`, que **no incluía** `paymentMode/paymentAmountPesos/paymentMethod`: la reserva se creaba con pago «ninguno» y mensaje de éxito normal.
+- **Fix:** `createBooking` incluye los 3 campos de pago en los params del redirect de duplicado; la página los lee de `searchParams`, los suma a `preserved` (los hidden de ambos botones del diálogo viajan solos) y `PaymentNowFields` rehidrata modo/importe/método por props iniciales.
+- **Verificación:** typecheck/lint OK; E2E nuevo `booking-payments` «posible duplicado: la seña elegida se preserva…» **passed** (build local; reserva QA cancelada al terminar, pago `deposit` $10 por transferencia verificado en base antes de cancelar).
+
+**Pendiente:** revisión/merge de esta rama y publicación. La reserva RG-000767 sigue sin el pago de $100.000 (se registra desde su cuenta cuando se quiera; no se tocó).

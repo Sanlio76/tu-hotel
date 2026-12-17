@@ -48,6 +48,9 @@ export default async function NewBookingPage({
     roomId?: string;
     roomMode?: string;
     categoryId?: string;
+    paymentMode?: string;
+    paymentAmountPesos?: string;
+    paymentMethod?: string;
   }>;
 }) {
   const {
@@ -69,6 +72,9 @@ export default async function NewBookingPage({
     roomId: roomIdParam,
     roomMode: roomModeParam,
     categoryId: categoryIdParam,
+    paymentMode,
+    paymentAmountPesos,
+    paymentMethod,
   } = await searchParams;
 
   const { hotelId } = await params;
@@ -98,6 +104,9 @@ export default async function NewBookingPage({
     roomIds: selectedRoomIds.join(","),
     roomMode: roomModeParam ?? "manual",
     categoryId: categoryIdParam ?? "",
+    paymentMode: paymentMode ?? "none",
+    paymentAmountPesos: paymentAmountPesos ?? "",
+    paymentMethod: paymentMethod ?? "cash",
   };
 
   // Pop-up de posible duplicado (mismo nombre/teléfono, otro email).
@@ -269,7 +278,13 @@ export default async function NewBookingPage({
             />
           </label>
 
-          {canPay && <PaymentNowFields />}
+          {canPay && (
+            <PaymentNowFields
+              initialMode={paymentMode === "deposit" || paymentMode === "full" ? paymentMode : "none"}
+              initialAmountPesos={paymentAmountPesos ?? ""}
+              initialMethod={paymentMethod ?? "cash"}
+            />
+          )}
         </section>
 
         <section className="space-y-3 rounded-xl border border-stone-200 bg-white p-5">

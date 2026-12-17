@@ -403,6 +403,8 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 
 | E.217 | **Dependencias: 0 vulnerabilidades (override terser) + manuales versionados** | P2 | Transversal | **Hecho en rama `fix-dependencias-docs` (8.304), sin mergear ni publicar.** De 6 vulnerabilidades (1 crítica/4 moderadas/1 baja) a **0**: `audit fix` sin force + `overrides.terser ^5.51.4` (el `--force` bajaba `@opennextjs/cloudflare` a 0.2.1, breaking — descartado). `docs/manuales/` (3 PDF) agregado al repo. Verificado: typecheck/lint, `npm test` 517+419 y `build:cloudflare` OK. Copia del respaldo confirmada en `D:\Respaldos\tuhotel` con segunda copia en `E:` (verificada por SHA-256). |
 
+| E.218 | **Fix: seña/total perdido tras aviso de duplicado al crear reserva** | P1 | Reservas / Pagos | **Hecho en rama `fix-pago-duplicado` (8.304, D-287), sin mergear ni publicar.** Causa: los formularios del diálogo de duplicado no llevaban el pago elegido (evidencia: RG-000767 $160.000 con `payments=[]`). Fix: params de pago en el redirect + `preserved` + rehidratación en `PaymentNowFields`. Verificado: typecheck/lint, E2E nuevo de duplicado con seña passed (local). La seña de RG-000767 ($100.000) no se tocó: se registra desde su cuenta cuando se quiera. |
+
 Correcciones del editor:
 
 | # | Hallazgo | Estado |
