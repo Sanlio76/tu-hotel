@@ -36,6 +36,8 @@ const money = (cents: number) => new RegExp((cents / 100).toLocaleString("es-AR"
 let hotelId = "";
 let rateName: string | null = null;
 let roomId: string | null = null;
+/** Habitación QA creada por el caso de ocupación cuando el demo no tiene una elegible. */
+let createdOccupancyRoom = false;
 let originalRoomTest: {
   rate_id: string | null;
   base_price_cents: number | null;
@@ -54,11 +56,14 @@ async function removeBookings() {
 
 test.afterEach(async () => {
   await removeBookings();
-  if (roomId && originalRoomTest) {
+  if (roomId && createdOccupancyRoom) {
+    await admin.from("rooms").delete().eq("id", roomId);
+  } else if (roomId && originalRoomTest) {
     await admin.from("rooms").update(originalRoomTest).eq("id", roomId);
   } else if (roomId) {
     await admin.from("rooms").update({ rate_id: null }).eq("id", roomId);
   }
+  createdOccupancyRoom = false;
   originalRoomTest = null;
   if (hotelId) await admin.from("room_blocks").delete().eq("hotel_id", hotelId).eq("reason", BLOCK_REASON);
   if (hotelId && rateName) {
@@ -399,7 +404,8 @@ test.describe("tarifas por cantidad de personas (Paquete 23)", () => {
     hotelId = hotel!.id as string;
 
     // Una habitación activa sin precio propio ni tarifa propia, en un tipo con lugar para 4.
-    const { data: room } = await admin
+    // Si el demo no tiene ninguna (todas con tarifa asignada), se crea una QA temporal.
+    let { data: room } = await admin
       .from("rooms")
       .select("id, code, category_id, room_categories!inner(max_occupancy)")
       .eq("hotel_id", hotelId)
@@ -411,7 +417,28 @@ test.describe("tarifas por cantidad de personas (Paquete 23)", () => {
       .order("sort_order")
       .limit(1)
       .single();
-    test.skip(!room, "El demo no tiene un tipo con lugar para 4 personas.");
+    if (!room) {
+      const { data: category } = await admin
+        .from("room_categories")
+        .select("id")
+        .eq("hotel_id", hotelId)
+        .eq("status", "active")
+        .gte("max_occupancy", 4)
+        .order("sort_order")
+        .limit(1)
+        .single();
+      test.skip(!category, "El demo no tiene un tipo con lugar para 4 personas.");
+      const code = `QA${String(Date.now()).slice(-6)}`;
+      const { data: created, error } = await admin
+        .from("rooms")
+        .insert({ hotel_id: hotelId, category_id: category!.id, code, sort_order: 999 })
+        .select("id, code, category_id")
+        .single();
+      expect(error).toBeNull();
+      expect(created).toBeTruthy();
+      createdOccupancyRoom = true;
+      room = { ...created!, room_categories: { max_occupancy: 4 } } as unknown as typeof room;
+    }
     const { checkIn, checkOut } = weekdayStay();
 
     // Sin promos vigentes para esas fechas, el total es el del tramo.

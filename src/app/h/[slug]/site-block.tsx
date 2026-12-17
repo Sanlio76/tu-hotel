@@ -14,6 +14,13 @@ function todayISO(timezone?: string): string {
   return hotelToday(timezone);
 }
 
+/** Suma días a una fecha ISO (YYYY-MM-DD) en UTC, sin deriva por zona horaria. */
+function addDaysISO(iso: string, days: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const dt = new Date(Date.UTC(y ?? 2000, (m ?? 1) - 1, (d ?? 1) + days));
+  return dt.toISOString().slice(0, 10);
+}
+
 type SiteCanvasProps = {
   hotelName: string;
   hotelId: string;
@@ -68,6 +75,10 @@ function Rooms(props: SiteCanvasProps) {
   const { categories, availabilityByCategory, checkin, checkout, error, ok, hotelId, slug, lang, contact, code, timezone } =
     props;
   const t = T[lang];
+  // Defaults de fechas: ingreso hoy (o el elegido) y salida al día siguiente,
+  // para no ofrecer un rango de cero noches al abrir la página.
+  const defaultCheckin = checkin ?? todayISO(timezone);
+  const defaultCheckout = checkout ?? addDaysISO(defaultCheckin, 1);
 
   return (
     <div className="h-full overflow-y-auto rounded-xl border border-stone-200 bg-white p-4">
@@ -108,7 +119,7 @@ function Rooms(props: SiteCanvasProps) {
           <input
             type="date"
             name="checkin"
-            defaultValue={checkin ?? todayISO(timezone)}
+            defaultValue={defaultCheckin}
             className="mt-1 w-full rounded-lg border border-stone-300 px-2 py-1.5 text-xs outline-none focus:border-stone-900"
           />
         </label>
@@ -117,7 +128,7 @@ function Rooms(props: SiteCanvasProps) {
           <input
             type="date"
             name="checkout"
-            defaultValue={checkout ?? todayISO(timezone)}
+            defaultValue={defaultCheckout}
             className="mt-1 w-full rounded-lg border border-stone-300 px-2 py-1.5 text-xs outline-none focus:border-stone-900"
           />
         </label>
@@ -208,8 +219,8 @@ function Rooms(props: SiteCanvasProps) {
           </label>
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <input name="checkIn" type="date" required aria-label={t.ingreso} defaultValue={checkin ?? todayISO(timezone)} className="rounded-lg border border-stone-300 px-2 py-1.5 text-xs outline-none focus:border-stone-900" />
-          <input name="checkOut" type="date" required aria-label={t.salida} defaultValue={checkout ?? todayISO(timezone)} className="rounded-lg border border-stone-300 px-2 py-1.5 text-xs outline-none focus:border-stone-900" />
+          <input name="checkIn" type="date" required aria-label={t.ingreso} defaultValue={defaultCheckin} className="rounded-lg border border-stone-300 px-2 py-1.5 text-xs outline-none focus:border-stone-900" />
+          <input name="checkOut" type="date" required aria-label={t.salida} defaultValue={defaultCheckout} className="rounded-lg border border-stone-300 px-2 py-1.5 text-xs outline-none focus:border-stone-900" />
         </div>
         <button
           type="submit"

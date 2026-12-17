@@ -380,3 +380,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** la anulación es un movimiento nuevo con su propia fecha, así que resta de lo cobrado del día en que se anula, no del día del pago original. Los reportes de días anteriores no cambian; un día puede dar neto negativo.
 - **Impacto si cambia:** habría que fechar la anulación con el día del pago original (o agregar una fecha contable) y eso reescribiría cierres de días ya vistos.
+
+## A-123 — Notificaciones: la lista muestra las últimas 50; el total exacto va en el encabezado
+
+- **Supuesto:** la página de Notificaciones carga las 50 más recientes (para responder rápido) y los contadores por grupo se calculan sobre esa lista; el total «sin leer» del encabezado y el botón de marcar todas usan el conteo exacto de la base. Con más de 50 sin leer, la suma de los grupos visibles puede no coincidir con el total.
+- **Impacto si cambia:** si se quiere paginar/buscar el historial completo, hay que agregar paginación a la consulta y a la pantalla (tarea propia); mientras tanto el total exacto ya no subestima.
