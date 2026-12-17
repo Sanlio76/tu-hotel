@@ -395,3 +395,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** la franja verde de bienvenida del portal muestra «Hola, {primer nombre}» únicamente cuando los datos de check-in web ya están cargados para esa reserva (se lee de `web_checkin_info`, la misma lectura del pase QR, solo para el titular); si todavía no están, muestra «Mi estadía» con hotel, habitación y fechas cortas. El acompañante nunca dispara esa lectura. No se agregó el nombre a las RPC del portal (sin migración).
 - **Impacto si cambia:** mostrar el nombre siempre (incluso antes del check-in) exigiría sumar el titular a `guest_portal_info` con una migración nueva y autorización específica; el costo es una lectura extra por visita del titular (hoy ya se hace para el pase QR).
+
+## A-127 — Portal sin encabezado del sitio: el idioma vive en la franja de bienvenida
+
+- **Supuesto:** en `mi-estadia`/`checkin` no hay encabezado del sitio en ningún caso (aunque el hotel lo tenga encendido en el editor): la primera vista es la franja verde, que lleva el nombre del hotel en chico y el selector ES/EN arriba a la derecha. El pie del layout del sitio (`/h/[slug]`) sigue apareciendo al final de la página, igual que antes. Las páginas del sistema (`reservar`, `agenda`, `privacidad`) conservan el encabezado completo.
+- **Impacto si cambia:** si un hotel quisiera volver al encabezado reducido (nombre como enlace al sitio + idioma), hay que restaurar `reducedHeader` en el gate/layout; perder el enlace al sitio desde el portal es deliberado (el huésped nunca necesita salir de su estadía).

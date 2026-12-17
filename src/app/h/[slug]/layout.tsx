@@ -131,22 +131,13 @@ export default async function HotelLayout({
     </header>
   );
 
-  // M3: portal del huésped (mi-estadia/checkin) con encabezado reducido:
-  // solo el nombre del hotel (enlace al sitio) y el selector de idioma.
-  const guestHeader = (
-    <header className="sticky top-0 z-10 border-b border-stone-200/70 bg-[var(--site-background)]/90 backdrop-blur">
-      <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 px-6 py-3.5">
-        {hotelNameLink}
-        <LanguageSwitcher lang={lang} />
-      </div>
-    </header>
-  );
+  // Portal del huésped (mi-estadia/checkin): SIN encabezado del sitio; la
+  // franja de bienvenida de Mi Estadía lleva el nombre del hotel y el
+  // selector de idioma (ver SiteHeaderGate).
 
   return (
     <div className={`${SITE_FONT_VARIABLES} flex min-h-dvh flex-col`} style={themeStyle}>
-      <SiteHeaderGate enabled={siteHeaderEnabled(hotel.content)} reducedHeader={guestHeader}>
-        {header}
-      </SiteHeaderGate>
+      <SiteHeaderGate enabled={siteHeaderEnabled(hotel.content)}>{header}</SiteHeaderGate>
 
       <main className="flex-1">{children}</main>
 

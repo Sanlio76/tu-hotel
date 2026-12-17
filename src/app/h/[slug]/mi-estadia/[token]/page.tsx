@@ -16,7 +16,10 @@ import {
 } from "@/lib/guest-portal-layout";
 import { isModuleEnabled } from "@/lib/hotel-modules";
 import { parseLang, T } from "@/lib/translations";
+import { titleCaseName } from "@/lib/format";
 import { createAnonClient } from "@/lib/supabase/anon";
+
+import { LanguageSwitcher } from "../../language-switcher";
 
 import type { CompanionItem, OneTimeCodeItem } from "./actions";
 import { CheckinAnchorRedirect } from "./checkin-anchor";
@@ -304,7 +307,8 @@ export default async function GuestPortalPage({
       }).guests ?? [];
     const titularGuest =
       checkinGuests.find((g) => g.position === 1) ?? checkinGuests[0];
-    firstName = titularGuest?.full_name?.trim().split(/\s+/)[0] ?? null;
+    firstName =
+      titleCaseName(titularGuest?.full_name?.trim().split(/\s+/)[0]) || null;
   }
   const charges = role === "titular" ? (info.charges ?? []) : [];
   const mapQuery = encodeURIComponent(hotel.address ?? hotel.name);
@@ -370,7 +374,10 @@ export default async function GuestPortalPage({
   return (
     <div className="mx-auto w-full max-w-2xl space-y-4 px-4 py-6 sm:px-6 sm:py-10">
       <section className="rounded-3xl bg-[var(--site-primary)] px-5 py-6 text-white shadow-sm sm:px-6">
-        <p className="text-sm text-white/80">{hotel.name}</p>
+        <div className="flex items-start justify-between gap-3">
+          <p className="pt-3 text-sm text-white/80">{hotel.name}</p>
+          <LanguageSwitcher lang={lang} tone="light" />
+        </div>
         <h1 className="mt-1 text-3xl font-bold tracking-tight">
           {firstName
             ? lang === "en"
