@@ -37,7 +37,8 @@ import {
 import { previewChannelName, type PreviewMessage } from "@/lib/site-preview";
 import { parseVideoUrl, videoCanonicalUrl, videoRefOf } from "@/lib/video-embed";
 
-import { saveAndPublish, saveDraft, setSitePublished } from "./actions";
+import { saveAndPublish, saveDraft, setSitePublished, approveWebsitePublication, rejectWebsitePublication } from "./actions";
+import { ConfirmButton } from "@/components/ui/confirm-submit";
 import { createSavedTemplate, deleteSavedTemplate } from "./template-actions";
 import { AssistantPanel } from "./assistant-panel";
 import { CanvasEditor, type CanvasController } from "./canvas-editor";
@@ -546,6 +547,9 @@ export function WebsiteEditor({
   aiEnabled = false,
   aiMode = "mock",
   savedTemplates: initialSavedTemplates = [],
+  canDirectPublish = true,
+  canApprove = false,
+  pendingInfo = null,
 }: {
   hotelId: string;
   /** Nombre del hotel para la barra superior. */
@@ -563,6 +567,12 @@ export function WebsiteEditor({
   aiMode?: "mock" | "openai";
   /** Plantillas propias ya guardadas del hotel (M10), más recientes primero. */
   savedTemplates?: SavedWebsiteTemplate[];
+  /** Publica directo (admin del hotel o global); si no, propone para aprobación (M14). */
+  canDirectPublish?: boolean;
+  /** Puede aprobar/rechazar la propuesta pendiente (admin distinto del autor). */
+  canApprove?: boolean;
+  /** Propuesta de publicación pendiente, si hay. */
+  pendingInfo?: { at: string; byName: string | null; isMine: boolean } | null;
 }) {
   const router = useRouter();
   const [draft, setDraft] = useState<WebsiteContent>(initialDraft);
@@ -577,6 +587,7 @@ export function WebsiteEditor({
   /** Referencia elegida a mano para alinear; si no sigue en la selección se usa el último seleccionado. */
   const [referenceId, setReferenceId] = useState<string | null>(null);
   const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [rejectReason, setRejectReason] = useState("");
   const [savedTemplates, setSavedTemplates] = useState<SavedWebsiteTemplate[]>(initialSavedTemplates);
   const [newTemplateName, setNewTemplateName] = useState("");
   const [savingTemplate, setSavingTemplate] = useState(false);
@@ -1574,6 +1585,7 @@ export function WebsiteEditor({
     return (
       <div className="flex h-full flex-col bg-stone-100">
         <h1 className="sr-only">Editor del sitio web</h1>
+        {pendingBanner}
         <header className="flex h-14 shrink-0 items-center gap-2 border-b border-stone-200 bg-white px-3">
           <Link
             href="/dashboard"
@@ -1593,7 +1605,7 @@ export function WebsiteEditor({
             disabled={saving || !hasChanges}
             className="h-8 rounded-lg bg-brand-800 px-3 text-xs font-semibold text-white disabled:opacity-50"
           >
-            {saving ? "Publicando…" : "Publicar"}
+            {saving ? (canDirectPublish ? "Publicando…" : "Proponiendo…") : canDirectPublish ? "Publicar" : "Proponer publicación"}
           </button>
           {brokenPublish !== null && (
             <div
@@ -2141,9 +2153,11 @@ export function WebsiteEditor({
     if (result.ok) {
       setHasChanges(false);
       setMessage(
-        sitePublished
-          ? "Publicado: lo que ves en el editor ya está en la web."
-          : "Guardado y publicado. El sitio está despublicado: activalo para que se vea.",
+        result.proposed
+          ? "Propuesta enviada: un administrador debe aprobarla para que se vea en la web."
+          : sitePublished
+            ? "Publicado: lo que ves en el editor ya está en la web."
+            : "Guardado y publicado. El sitio está despublicado: activalo para que se vea.",
       );
     } else {
       setMessage(result.error ?? "Error.");
@@ -2299,11 +2313,76 @@ export function WebsiteEditor({
   const topButton =
     "h-8 rounded-lg px-2 text-xs font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-30";
 
+  const pendingBanner = pendingInfo ? (
+    <div className="border-b border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900" role="status">
+      {pendingInfo.isMine ? (
+        <span>
+          Tu propuesta de publicación del {formatSavedDate(pendingInfo.at)} quedó enviada: un
+          administrador debe aprobarla para que se vea en la web.
+        </span>
+      ) : (
+        <span>
+          Hay una propuesta de publicación de {pendingInfo.byName ?? "otra persona"} (
+          {formatSavedDate(pendingInfo.at)}) esperando aprobación.
+        </span>
+      )}
+      {canApprove && (
+        <span className="mt-2 flex flex-wrap items-center gap-2">
+          <input
+            value={rejectReason}
+            onChange={(e) => setRejectReason(e.target.value)}
+            placeholder="Motivo si rechazás"
+            maxLength={200}
+            className="min-h-11 min-w-52 flex-1 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-800"
+          />
+          <ConfirmButton
+            label="Aprobar publicación"
+            question="¿Publicar la propuesta en la web? Lo publicado hoy se reemplaza."
+            confirmLabel="Sí, aprobar y publicar"
+            look="button"
+            onConfirm={() => {
+              void (async () => {
+                const result = await approveWebsitePublication(hotelId);
+                setMessage(
+                  result.ok
+                    ? "Propuesta aprobada: ya está publicada en la web."
+                    : (result.error ?? "Error."),
+                );
+                if (result.ok) router.refresh();
+              })();
+            }}
+          />
+          <ConfirmButton
+            label="Rechazar"
+            question="¿Rechazar la propuesta? El borrador queda guardado, pero nada se publica."
+            confirmLabel="Sí, rechazar"
+            look="button"
+            onConfirm={() => {
+              void (async () => {
+                const result = await rejectWebsitePublication(hotelId, rejectReason);
+                setMessage(
+                  result.ok
+                    ? "Propuesta rechazada: nada se publicó."
+                    : (result.error ?? "Error."),
+                );
+                if (result.ok) {
+                  setRejectReason("");
+                  router.refresh();
+                }
+              })();
+            }}
+          />
+        </span>
+      )}
+    </div>
+  ) : null;
+
   if (isPhone) return phoneLayout();
 
   return (
     <div className="flex h-full flex-col bg-white">
       <h1 className="sr-only">Editor del sitio web</h1>
+      {pendingBanner}
       {/* Barra superior (56 px) */}
       <header className="flex h-14 shrink-0 items-center gap-2 border-b border-stone-200 bg-white px-3">
         <Link
@@ -2515,7 +2594,7 @@ export function WebsiteEditor({
             disabled={saving || !hasChanges}
             className="h-8 rounded-lg bg-brand-800 px-4 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
           >
-            {saving ? "Publicando…" : "Publicar"}
+            {saving ? (canDirectPublish ? "Publicando…" : "Proponiendo…") : canDirectPublish ? "Publicar" : "Proponer publicación"}
           </button>
           {brokenPublish !== null && (
             <div

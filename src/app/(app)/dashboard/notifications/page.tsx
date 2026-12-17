@@ -23,6 +23,7 @@ export default async function NotificationsPage() {
   // Agrupadas por tipo, con contador por grupo.
   const TYPE_LABEL: Record<string, string> = {
     web_booking: "Solicitudes web",
+    housekeeping: "Limpieza",
   };
   const groups: Array<{ type: string; label: string; items: typeof notifications; unread: number }> = [];
   for (const n of notifications) {

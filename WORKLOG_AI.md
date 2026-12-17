@@ -8933,3 +8933,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Publicación:** `npm run deploy:cloudflare` desde `master` el **17/12/2026, 00:18:12–00:19:28 (-03:00)**, exit 0. **Nueva versión del Worker: `2c220333-26c4-4c6b-b020-0f26af1ddea5`** (incluye los fixes del informe 2: conteo exacto de notificaciones, salida pública +1 día, `<h1>` del editor). Smoke HTTP: `/login` **200**, `/h/demo-giraldilla` **200**, `/` 307 a `/login`.
 
 **Pendiente:** mergear este registro; E6 (`/settings` con rol recepción muestra error genérico) anotado en el informe sin corregir; decisiones heredadas como tareas propias.
+
+## 2026-12-17 — Cambios de operación hotelera: seña sugerida, arqueo diario, aviso de limpieza y aprobación de publicación (8.299)
+
+**Contexto:** definiciones del responsable en el informe de uso 3 (seña sugerida %, arqueo diario, limpieza automática + aviso, aprobación de admin, notificaciones en tiempo real). Rama `fix-operacion-hotelera`, **sin mergear ni publicar** (migraciones 0143–0145 solo probadas en la base local de tests).
+
+**Hecho comprobado:**
+- **Seña sugerida en check-in:** `suggestedCheckinDepositCents(total, deposit_percent)` precarga el importe en el form de Recepción con la leyenda «Sugerido: $X (Y%). Podés cambiarlo o dejarlo en 0» (sin porcentaje configurado, comportamiento actual). Unitarias del helper verdes.
+- **Arqueo diario (0143):** RPC `cash_close_report(hotel, día)` por método en la zona del hotel — pagos de reserva netos (las anulaciones restan el día que se hacen, A-122) + ventas POS `paid`; sección «Arqueo diario» en Reportes con selector de día, movimientos, importe y total.
+- **Aviso de limpieza (0144):** `check_out_booking` (misma lógica 0113) ahora inserta una notificación interna `housekeeping` («Habitación por limpiar …») por cada habitación marcada sucia; con `checkout_marks_dirty=false` no marca ni avisa. Limpieza queda etiquetada en Notificaciones.
+- **Aprobación de publicación (0145):** `website_content` suma `pending/pending_by/pending_at`. Quien edita y no es `hotel_admin` propone (RPC `propose_website_publication`, con el mismo chequeo de textos alternativos) y su botón pasa a «Proponer publicación»; un admin distinto del autor aprueba (`approve_...`: publicado y borrador igualados) o rechaza con motivo (`reject_...`). Los administradores conservan publicación directa. Banner en el editor con Aprobación/Rechazo (ConfirmButton) o el aviso de espera.
+- **Verificación:** typecheck/lint OK; `npm test` **514 unitarias + 419 DB**; DB nuevas: arqueo 2, aviso de limpieza 2, aprobación 4 (pedidos: sin permiso, sin propuesta, otro hotel, autoraprohibida, rechazo con motivo). E2E aislados verdes sobre build local: editor «guarda, publica, deshace…» (ruta directa de admin intacta) y recepción «Llegaron todos».
+
+**Pendiente:** revisar SQL 0143–0145; al autorizar, aplicarlas en remoto (con respaldo previo), correr los E2E de las áreas tocadas una vez cada uno, mergear y publicar. La aprobación de publicación por un no-admin no tiene E2E (falta segunda cuenta admin en el entorno; la cubren los tests de DB).
