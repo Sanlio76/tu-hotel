@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 
 import { requirePermission } from "@/lib/auth/session";
+import { isAppError } from "@/lib/errors";
 import { maskedMpUser, mpOAuthConfig } from "@/lib/mp-oauth";
 import { can } from "@/lib/permissions";
 import { siteRootDomain } from "@/lib/site-domain";
@@ -161,7 +163,15 @@ export default async function SettingsPage({
   const advancedClass = (tabId: string) =>
     activeTab === tabId ? "group rounded-2xl border border-stone-200 bg-white p-5" : "hidden";
 
-  const hotel = await requirePermission(hotelId, "settings", "view");
+  let hotel: Awaited<ReturnType<typeof requirePermission>>;
+  try {
+    hotel = await requirePermission(hotelId, "settings", "view");
+  } catch (error) {
+    // Sin permiso para ver Configuración: 404 limpio (como un módulo
+    // apagado), no el boundary genérico de error (E6 del informe de uso).
+    if (isAppError(error) && error.code === "FORBIDDEN") notFound();
+    throw error;
+  }
   const canManage = can(hotel.permissions, "settings", "manage");
   const canBackup = can(hotel.permissions, "backup", "download");
 

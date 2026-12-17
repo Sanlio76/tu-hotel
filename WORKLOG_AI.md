@@ -8960,6 +8960,18 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente:** mergear este registro; E6 (`/settings` con rol recepción, error genérico) anotado en el informe sin corregir; decisiones heredadas como tareas propias.
 
+## 2026-12-17 — Fix E6: acceso denegado claro en el panel (8.302)
+
+**Contexto:** corrección del pendiente E6 del informe de uso 2, pedida por el responsable junto con el merge de #193.
+
+**Hecho comprobado:**
+- **Causa:** `requirePermission` lanza `AppError FORBIDDEN` y el boundary `(app)/error.tsx` lo mostraba como «Algo salió mal» genérico (y lo reportaba como error).
+- **Fix en dos capas:** (1) la página de Configuración atrapa el `FORBIDDEN` y responde **404 limpio** («Página no encontrada», como un módulo apagado); (2) el boundary del panel detecta el permiso denegado (`isForbiddenAppError` en `lib/errors.ts`, robusto ante serialización servidor→cliente) y muestra **«Sin permiso»** con «Ir al panel», sin reportar a Sentry. Aplica a cualquier pantalla del panel, no solo Configuración.
+- **Pruebas:** unitarias nuevas `errors.test.ts` 3 passed (AppError, serializado y no-forbidden); E2E `panel` extendido (recepción: sin link en sidebar **y** 404 al entrar directo) **passed** con usuario recepción QA creado vía API de servicio y eliminado al terminar (build local). typecheck/lint OK.
+- **Merge previo en esta tanda:** #193 mergeado (`648305a`).
+
+**Pendiente:** revisión/merge de esta rama y publicación para que el fix llegue a producción; el resto de pendientes heredados sigue igual.
+
 ## 2026-12-17 — Merge de #192, respaldo, publicación y resumen en DATOS PARA CLAUD (8.301)
 
 **Contexto:** pedido del responsable («mergeá y publicá; anotá todos los cambios en el txt»).

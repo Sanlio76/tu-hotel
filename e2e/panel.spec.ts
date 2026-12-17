@@ -103,5 +103,11 @@ test.describe("panel", () => {
 
     // La recepción no tiene settings.view: no aparece en la barra lateral.
     await expect(page.getByRole("link", { name: "Configuración" })).toHaveCount(0);
+
+    // Y al entrar directo por URL: 404 limpio, no el error genérico (E6).
+    const hotelId = page.url().match(/\/dashboard\/([^/]+)\//)?.[1];
+    expect(hotelId).toBeTruthy();
+    await page.goto(`/dashboard/${hotelId}/settings`);
+    await expect(page.getByRole("heading", { name: "Página no encontrada" })).toBeVisible();
   });
 });

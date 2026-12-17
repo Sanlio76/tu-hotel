@@ -397,6 +397,8 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 
 | E.214 | **Merge de #192 + respaldo + publicación (Worker `9d37c805…`) y resumen en DATOS** | P1 | Publicación | **Publicado el 17/12/2026 01:07–01:08 (-03:00) desde `0a6ce22`** (exit 0; rollback `f49b4b03-4e9f-40c0-9024-86aafc92b3a0`). Previo: 145/0 migraciones; respaldo fresco `tuhotel-20261217-010522` verificado por SHA-256 en origen y en `E:`. Smoke HTTP: `/login` 200, `/h/demo-giraldilla` 200, `/` 307 a `/login`. «RESUMEN FINAL DE CAMBIOS» agregado a `D:\Desktop\DATOS PARA CLAUD.txt` (fixes del informe + operación + publicaciones/respaldos). Pendiente anotado sin corregir: E6 `/settings` con rol recepción (error genérico 200). |
 
+| E.215 | **Fix E6: acceso denegado claro (404/`Sin permiso`) en el panel** | P3 | Panel / Permisos | **Hecho en rama `fix-e6-permiso` (8.302, D-285), sin mergear ni publicar.** Configuración sin `settings.view` → 404 limpio; boundary `(app)` muestra «Sin permiso» ante FORBIDDEN sin reportar a Sentry (`isForbiddenAppError`). Verificación: unitarias `errors` 3, typecheck/lint OK, E2E `panel` (recepción QA creada y eliminada) passed con la nueva aserción de 404. |
+
 Correcciones del editor:
 
 | # | Hallazgo | Estado |
