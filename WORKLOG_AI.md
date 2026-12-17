@@ -8921,3 +8921,15 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Verificación:** typecheck/lint OK; `npm test` **513 unitarias + 411 DB**; E2E aislados verdes sobre build local (`rates-occupancy` «Panel y web cobran», `calendar` clic y arrastre).
 
 **Pendiente:** revisión/merge de esta rama y publicación para que los fixes lleguen a producción (hoy sigue `19d5d9ab…` sin ellos); E6 (settings con recepción) queda anotado en el informe.
+
+## 2026-12-17 — Merge de #188+#189 y publicación de los fixes del informe (Worker `2c220333…`) (8.298)
+
+**Contexto:** pedido del responsable («mergeá y publicá; son cambios chicos»).
+
+**Hecho comprobado:**
+- **Merges:** #188 (segunda copia, `b90875b`) y #189 (`e5aea61`, tras resolver el conflicto de anexos del WORKLOG conservando 8.296 antes de 8.297) mergeados a `master` en orden. Sin PRs abiertos tras eso.
+- **Previo a publicar:** `master` actualizado y limpio en `e5aea61`; base remota con **142 migraciones aplicadas y 0 pendientes** (sin migraciones nuevas en esta tanda). Versión vigente hasta ahora: **`19d5d9ab-4feb-4b8e-91e5-17b67997c94b`**, anotada como punto de vuelta.
+- **Respaldo fresco:** par `tuhotel-20261217-001635` (`public` 1.416.716 bytes + `auth` 5.683 bytes), SHA-256 coincidente con manifiestos en origen **y** en la segunda copia en `E:\Respaldos\tuhotel\20261217-001635\` (recién copiado y verificado).
+- **Publicación:** `npm run deploy:cloudflare` desde `master` el **17/12/2026, 00:18:12–00:19:28 (-03:00)**, exit 0. **Nueva versión del Worker: `2c220333-26c4-4c6b-b020-0f26af1ddea5`** (incluye los fixes del informe 2: conteo exacto de notificaciones, salida pública +1 día, `<h1>` del editor). Smoke HTTP: `/login` **200**, `/h/demo-giraldilla` **200**, `/` 307 a `/login`.
+
+**Pendiente:** mergear este registro; E6 (`/settings` con rol recepción muestra error genérico) anotado en el informe sin corregir; decisiones heredadas como tareas propias.
