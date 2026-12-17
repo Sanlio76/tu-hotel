@@ -8898,3 +8898,14 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Publicación:** `npm run deploy:cloudflare` desde `master` el **16/12/2026, 23:26:48–23:28:04 (-03:00)**, exit 0. **Nueva versión del Worker: `19d5d9ab-4feb-4b8e-91e5-17b67997c94b`** (mismo código de app que `29c31a1c…`; solo se mergeó el registro #185 desde la publicación anterior). Smoke HTTP: `/login` **200**, `/h/demo-giraldilla` **200**, `/` 307 a `/login`.
 
 **Pendiente:** mergear este registro; segunda copia del respaldo fuera de la PC; decisiones heredadas (`MFA_ENFORCEMENT_ENABLED`, `APP_ENV=production`, dependencias, `docs/manuales/`) como tareas propias.
+
+## 2026-12-16 — Merge de #187 y segunda copia de respaldos en `E:` (8.296)
+
+**Contexto:** pedido del responsable («mergeá y hacé la segunda copia»).
+
+**Hecho comprobado:**
+- **Merge:** #187 mergeado a `master` (`a532431`). Sin PRs abiertos tras eso.
+- **Segunda copia:** los pares del 16/12 (`110902`, `194228`, `202824` y `232514`, `public` + `auth` con sus `.json`) se copiaron de `D:\Respaldos\tuhotel\` a **`E:\Respaldos\tuhotel\<marca>\`** (disco «HDD 500», distinto del `D:` de los originales). Verificación en destino: tamaños iguales y **SHA-256 coincidente con cada manifiesto** en los 8 `.dump` (p. ej. `232514`: `public` 1.411.169 bytes, `auth` 5.456 bytes).
+- **Matiz honesto:** Windows reporta `E:` como disco local fijo (DriveType 3), así que desde acá no se puede confirmar que sea extraíble; la copia quedó en otro disco/unidad. Si `E:` es interno, la copia físicamente fuera de la PC (retirar el disco o nube privada) sigue a cargo del responsable.
+
+**Pendiente:** mergear este registro; decisiones heredadas (`MFA_ENFORCEMENT_ENABLED`, `APP_ENV=production`, dependencias, `docs/manuales/`) como tareas propias.
