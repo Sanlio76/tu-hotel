@@ -1,4 +1,4 @@
-import { requirePermission } from "@/lib/auth/session";
+import { getSession, requirePermission } from "@/lib/auth/session";
 import { aiAssistantMode, aiAssistantReady } from "@/lib/env";
 import { SITE_FONT_VARIABLES } from "@/lib/site-font-google";
 import { createClient } from "@/lib/supabase/server";
@@ -46,6 +46,41 @@ export default async function WebsitePage({
     },
   );
 
+  // Propuesta de publicación pendiente (M14): sin la migración 0145 las
+  // columnas no existen y pendingInfo queda null (publicación directa).
+  const { data: pendingRowRaw } = await supabase
+    .from("website_content")
+    .select("pending, pending_by, pending_at")
+    .eq("hotel_id", hotelId)
+    .maybeSingle();
+  const pendingRow = pendingRowRaw as {
+    pending: unknown;
+    pending_by: string | null;
+    pending_at: string | null;
+  } | null;
+  const session = await getSession();
+  let pendingByName: string | null = null;
+  if (pendingRow?.pending_by) {
+    const { data: prof } = await supabase
+      .from("profiles")
+      .select("full_name")
+      .eq("id", pendingRow.pending_by)
+      .maybeSingle();
+    pendingByName = (prof as { full_name?: string | null } | null)?.full_name ?? null;
+  }
+  const pendingInfo = pendingRow?.pending_at
+    ? {
+        at: pendingRow.pending_at,
+        byName: pendingByName,
+        isMine: pendingRow.pending_by === session?.user.id,
+      }
+    : null;
+  const isHotelAdmin = hotel.roles.some((r) => r.code === "hotel_admin");
+  const canDirectPublish = isHotelAdmin || session?.user.isPlatformAdmin === true;
+  const canApprove =
+    session?.user.isPlatformAdmin === true ||
+    (isHotelAdmin && pendingRow?.pending_by !== session?.user.id);
+
   const sitePublished = hotelRow?.published ?? false;
   const siteSlug = hotelRow?.slug ?? "";
   const hasChanges = JSON.stringify(draft) !== JSON.stringify(published);
@@ -72,6 +107,9 @@ export default async function WebsitePage({
         aiEnabled={aiAssistantReady()}
         aiMode={aiAssistantMode()}
         savedTemplates={savedTemplates}
+        canDirectPublish={canDirectPublish}
+        canApprove={canApprove}
+        pendingInfo={pendingInfo}
       />
     </div>
   );

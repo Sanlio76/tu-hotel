@@ -5,6 +5,7 @@ import { reportPdfEnabled } from "@/lib/env";
 import { can } from "@/lib/permissions";
 import { validateReportRange } from "@/lib/report-range";
 import { fetchReportData, occupancyPct, pesos } from "@/lib/reports";
+import { paymentMethodLabel } from "@/lib/payment-methods";
 import { createClient } from "@/lib/supabase/server";
 import { Alert } from "@/components/ui/alert";
 import { PageHeader } from "@/components/ui/page-header";
@@ -26,10 +27,10 @@ export default async function ReportsPage({
   searchParams,
 }: {
   params: Promise<{ hotelId: string }>;
-  searchParams: Promise<{ from?: string; to?: string }>;
+  searchParams: Promise<{ from?: string; to?: string; arqueo?: string }>;
 }) {
   const { hotelId } = await params;
-  const { from, to } = await searchParams;
+  const { from, to, arqueo } = await searchParams;
 
   const hotel = await requirePermission(hotelId, "reports", "view");
   const canExport = can(hotel.permissions, "reports", "export");
@@ -46,6 +47,16 @@ export default async function ReportsPage({
     : `${range.message} Mostrando los últimos 7 días.`;
 
   const report = await fetchReportData(hotelId, fromDate, toDate);
+
+  // Arqueo diario (M14): cobros del día por método, en la zona del hotel.
+  const arqueoDate = /^\d{4}-\d{2}-\d{2}$/.test(arqueo ?? "") ? (arqueo as string) : todayStr;
+  const supabaseArqueo = await createClient();
+  const { data: arqueoData } = await supabaseArqueo.rpc("cash_close_report", {
+    p_hotel_id: hotelId,
+    p_date: arqueoDate,
+  });
+  const arqueoRows = (arqueoData ?? []) as Array<{ method: string; cents: number; movements: number }>;
+  const arqueoTotal = arqueoRows.reduce((s, r) => s + Number(r.cents), 0);
 
   // Una sola cifra de ocupación (Paquete 20, Fase C): noches vendidas sobre
   // noches disponibles, contando también las estadías ya finalizadas.
@@ -198,6 +209,62 @@ export default async function ReportsPage({
           value={pesos(Math.round(Number(owner.adr_cents)))}
           hint={`Año anterior: ${pesos(Math.round(Number(owner.previous.adr_cents)))}`}
         />
+      </section>
+
+      <section className="space-y-3 rounded-2xl border border-stone-200 bg-white p-5">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Arqueo diario</h2>
+          <form method="get" className="flex items-end gap-2">
+            <input type="hidden" name="from" value={fromDate} />
+            <input type="hidden" name="to" value={toDate} />
+            <label className="text-xs text-stone-600">
+              Día
+              <input
+                type="date"
+                name="arqueo"
+                defaultValue={arqueoDate}
+                className="mt-1 rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+              />
+            </label>
+            <button
+              type="submit"
+              className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+            >
+              Ver arqueo
+            </button>
+          </form>
+        </div>
+        <p className="text-xs text-stone-500">
+          Cobros del día por método (zona horaria del hotel): pagos de reservas netos de anulaciones
+          del día y ventas POS cobradas en el mostrador. Las anulaciones restan el día en que se hacen.
+        </p>
+        {arqueoRows.length === 0 ? (
+          <p className="text-sm text-stone-600">Sin cobros registrados este día.</p>
+        ) : (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-stone-200 text-left text-xs uppercase tracking-wide text-stone-500">
+                <th className="py-1.5 pr-3 font-medium">Método</th>
+                <th className="py-1.5 pr-3 font-medium">Movimientos</th>
+                <th className="py-1.5 text-right font-medium">Importe</th>
+              </tr>
+            </thead>
+            <tbody>
+              {arqueoRows.map((r) => (
+                <tr key={r.method} className="border-b border-stone-100">
+                  <td className="py-1.5 pr-3">{paymentMethodLabel(r.method)}</td>
+                  <td className="py-1.5 pr-3">{r.movements}</td>
+                  <td className="py-1.5 text-right">{pesos(Number(r.cents))}</td>
+                </tr>
+              ))}
+              <tr className="font-semibold">
+                <td className="py-2 pr-3">Total del día</td>
+                <td className="py-2 pr-3">{arqueoRows.reduce((s, r) => s + Number(r.movements), 0)}</td>
+                <td className="py-2 text-right">{pesos(arqueoTotal)}</td>
+              </tr>
+            </tbody>
+          </table>
+        )}
       </section>
 
       <section className="space-y-4">

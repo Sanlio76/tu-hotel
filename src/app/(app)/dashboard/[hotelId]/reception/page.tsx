@@ -9,6 +9,7 @@ import { hotelToday } from "@/lib/hotel-today";
 import { titleCaseName } from "@/lib/format";
 import { formatStayRange } from "@/lib/date-format";
 import { can } from "@/lib/permissions";
+import { suggestedCheckinDepositCents } from "@/lib/payment-registration";
 import { qrDataURL } from "@/lib/qr";
 import { createClient } from "@/lib/supabase/server";
 import { pesos } from "@/lib/website";
@@ -274,11 +275,15 @@ function CheckInForm({
   hotelId,
   canPay,
   tab,
+  suggestedDepositCents,
+  depositPercent,
 }: {
   booking: BookingRow;
   hotelId: string;
   canPay: boolean;
   tab?: string;
+  suggestedDepositCents?: number | null;
+  depositPercent?: number | null;
 }) {
   return (
     <form action={checkIn} className="mt-3 flex flex-wrap items-end gap-2">
@@ -296,8 +301,16 @@ function CheckInForm({
               min="0"
               step="0.01"
               placeholder="0"
+              defaultValue={
+                suggestedDepositCents ? (suggestedDepositCents / 100).toFixed(2) : undefined
+              }
               className="mt-1 w-28 rounded-lg border border-stone-300 px-2 py-1.5 text-sm outline-none focus:border-stone-900"
             />
+            {suggestedDepositCents != null && depositPercent != null && (
+              <span className="mt-1 block text-[11px] text-stone-500">
+                Sugerido: {pesos(suggestedDepositCents)} ({depositPercent}%). Podés cambiarlo o dejarlo en 0.
+              </span>
+            )}
           </label>
           <select
             aria-label="Método de la seña"
@@ -362,6 +375,13 @@ export default async function ReceptionPage({
   const oneTimeCodesEnabled =
     ((hotelSettingsRow?.settings ?? {}) as { one_time_charge_codes_enabled?: boolean | null })
       .one_time_charge_codes_enabled ?? false;
+  // Seña sugerida al hacer check-in: porcentaje configurable del hotel
+  // (mismo deposit_percent que la seña web). Sin porcentaje, sin sugerencia.
+  const checkinDepositPercent =
+    ((hotelSettingsRow?.settings ?? {}) as { deposit_percent?: number | null }).deposit_percent ??
+    null;
+  const suggestedFor = (totalCents: number) =>
+    suggestedCheckinDepositCents(totalCents, checkinDepositPercent);
 
   const select =
     "id, guest_id, code, check_in, check_out, status, total_cents, invoice_number, adults, children, checkin_token, charge_pin_locked_at, guests(full_name), booking_rooms(id, room_id, check_in, check_out, status, rooms(code)), payments(amount_cents), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at, requested_by, request_channel, one_time_code_id), booking_guests(id, position, full_name, document_type, document_number, arrived_at)";
@@ -988,7 +1008,7 @@ export default async function ReceptionPage({
               {found.map((booking) => (
                 <BookingCard key={booking.id} booking={booking} showQr>
                   {canOperate && booking.status === "confirmed" && (
-                    <CheckInForm booking={booking} hotelId={hotelId} canPay={canPay} tab={activeTab} />
+                    <CheckInForm booking={booking} hotelId={hotelId} canPay={canPay} tab={activeTab} suggestedDepositCents={suggestedFor(booking.total_cents)} depositPercent={checkinDepositPercent} />
                   )}
                 </BookingCard>
               ))}
@@ -1032,7 +1052,7 @@ export default async function ReceptionPage({
             {arrivals.map((booking) => (
               <BookingCard key={booking.id} booking={booking} showQr>
                 {canOperate && (
-                  <CheckInForm booking={booking} hotelId={hotelId} canPay={canPay} tab={activeTab} />
+                  <CheckInForm booking={booking} hotelId={hotelId} canPay={canPay} tab={activeTab} suggestedDepositCents={suggestedFor(booking.total_cents)} depositPercent={checkinDepositPercent} />
                 )}
               </BookingCard>
             ))}

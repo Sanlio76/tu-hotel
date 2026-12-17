@@ -23,3 +23,19 @@ export type PaymentMode = (typeof PAYMENT_MODES)[number];
 export function isPaymentMode(value: string): value is PaymentMode {
   return (PAYMENT_MODES as readonly string[]).includes(value);
 }
+
+/**
+ * Seña sugerida al hacer check-in (definición de operación hotelera): un
+ * porcentaje configurable del total de la reserva. Devuelve null si no hay
+ * porcentaje válido o el total no da un importe positivo. Recepción puede
+ * cambiar el monto precargado o dejarlo en 0.
+ */
+export function suggestedCheckinDepositCents(
+  totalCents: number,
+  percent: number | null | undefined,
+): number | null {
+  if (percent === null || percent === undefined || !Number.isFinite(percent)) return null;
+  if (percent <= 0 || percent > 100 || totalCents <= 0) return null;
+  const suggested = Math.round((totalCents * percent) / 100);
+  return suggested > 0 ? suggested : null;
+}

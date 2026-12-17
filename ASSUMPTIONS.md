@@ -385,3 +385,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** la página de Notificaciones carga las 50 más recientes (para responder rápido) y los contadores por grupo se calculan sobre esa lista; el total «sin leer» del encabezado y el botón de marcar todas usan el conteo exacto de la base. Con más de 50 sin leer, la suma de los grupos visibles puede no coincidir con el total.
 - **Impacto si cambia:** si se quiere paginar/buscar el historial completo, hay que agregar paginación a la consulta y a la pantalla (tarea propia); mientras tanto el total exacto ya no subestima.
+
+## A-124 — Aprobación de publicación: el admin publica directo; cuatro ojos es entre personas distintas
+
+- **Supuesto:** la regla de cuatro ojos aplica entre cuentas: quien propone (personal con `website.edit` sin rol `hotel_admin`) no puede aprobarse a sí mismo; un administrador del hotel (o el global) distinto aprueba o rechaza. Los `hotel_admin` que editan conservan la publicación directa (son la autoridad que aprueba), así un hotel de un solo administrador no queda bloqueado. En hoteles con un único admin y editores, hace falta ese segundo admin para aprobar.
+- **Impacto si cambia:** si se quiere aprobación incluso para lo que edita el propio admin (exigiendo segunda persona siempre), hay que cambiar la acción/rpc para que todo pase por propuesta y prever el caso del hotel de un solo admin (p. ej. admin global como aprobador).

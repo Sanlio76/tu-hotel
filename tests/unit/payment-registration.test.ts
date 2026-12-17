@@ -5,6 +5,7 @@ import {
   isPaymentMode,
   isValidPaymentAmountCents,
   pesosToCents,
+  suggestedCheckinDepositCents,
 } from "@/lib/payment-registration";
 
 describe("registro de pagos (M12): validaciones puras", () => {
@@ -45,5 +46,17 @@ describe("registro de pagos (M12): validaciones puras", () => {
     expect(isPaymentMethod("crypto")).toBe(false);
     expect(paymentMethodLabel("transfer")).toBe("Transferencia");
     expect(paymentMethodLabel("desconocido")).toBe("desconocido");
+  });
+
+  it("sugerencia de seña al check-in: % del total, inválidos dan null", () => {
+    expect(suggestedCheckinDepositCents(100000, 30)).toBe(30000);
+    expect(suggestedCheckinDepositCents(99999, 50)).toBe(50000); // redondeo al entero
+    expect(suggestedCheckinDepositCents(100000, null)).toBeNull();
+    expect(suggestedCheckinDepositCents(100000, undefined)).toBeNull();
+    expect(suggestedCheckinDepositCents(100000, 0)).toBeNull();
+    expect(suggestedCheckinDepositCents(100000, 101)).toBeNull();
+    expect(suggestedCheckinDepositCents(100000, NaN)).toBeNull();
+    expect(suggestedCheckinDepositCents(0, 50)).toBeNull();
+    expect(suggestedCheckinDepositCents(1, 1)).toBeNull(); // 1% de $0,01 redondea a 0
   });
 });
