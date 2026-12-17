@@ -8959,3 +8959,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Publicación:** `npm run deploy:cloudflare` desde `master` (`e1b72b9`) el **17/12/2026, 01:00:48–01:02:20 (-03:00)**, exit 0. **Nueva versión del Worker: `f49b4b03-4e9f-40c0-9024-86aafc92b3a0`** (punto de vuelta: `19d5d9ab-4feb-4b8e-91e5-17b67997c94b`). Smoke HTTP: `/login` **200**, `/h/demo-giraldilla` **200**, `/` 307 a `/login`.
 
 **Pendiente:** mergear este registro; E6 (`/settings` con rol recepción, error genérico) anotado en el informe sin corregir; decisiones heredadas como tareas propias.
+
+## 2026-12-17 — Merge de #192, respaldo, publicación y resumen en DATOS PARA CLAUD (8.301)
+
+**Contexto:** pedido del responsable («mergeá y publicá; anotá todos los cambios en el txt»).
+
+**Hecho comprobado:**
+- **Merge:** #192 mergeado a `master` (`0a6ce22`). Sin PRs abiertos tras eso.
+- **Previo:** `master` actualizado y limpio en `0a6ce22`; **145 migraciones aplicadas, 0 pendientes** (confirmado por catálogo). Versión vigente: **`f49b4b03-4e9f-40c0-9024-86aafc92b3a0`**, anotada como punto de vuelta.
+- **Respaldo fresco:** par `tuhotel-20261217-010522` (`public` 1.432.482 bytes + `auth` 5.683 bytes), SHA-256 coincidente en origen y en la segunda copia `E:\Respaldos\tuhotel\20261217-010522\`.
+- **Publicación:** `npm run deploy:cloudflare` el **17/12/2026, 01:07:13–01:08:17 (-03:00)**, exit 0, desde `0a6ce22`. **Nueva versión del Worker: `9d37c805-d4c6-4be6-9160-9b7106da664a`** (mismo código de app que `f49b4b03…`; solo registro mergeado). Smoke HTTP: `/login` **200**, `/h/demo-giraldilla` **200**, `/` 307 a `/login`.
+- **TXT:** agregado al final de `D:\Desktop\DATOS PARA CLAUD.txt` el «RESUMEN FINAL DE CAMBIOS» (fixes del informe + los 4 cambios de operación + publicaciones/respaldos/pendientes).
+
+**Pendiente:** mergear este registro; E6 anotado en el informe sin corregir; decisiones heredadas como tareas propias.
