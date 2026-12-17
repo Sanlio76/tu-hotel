@@ -53,7 +53,8 @@ export async function getUnreadNotificationCount(): Promise<number> {
   const { count } = await supabase
     .from("notifications")
     .select("id", { count: "exact", head: true })
-    .eq("read", false);
+    .eq("read", false)
+    .is("deleted_at", null);
 
   return count ?? 0;
 }
@@ -63,6 +64,7 @@ export async function getNotifications(): Promise<Notification[]> {
   const { data } = await supabase
     .from("notifications")
     .select("id, type, title, body, read, created_at, hotels(name)")
+    .is("deleted_at", null)
     .order("created_at", { ascending: false })
     .limit(50);
 

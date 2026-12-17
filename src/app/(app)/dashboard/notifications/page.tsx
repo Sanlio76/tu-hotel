@@ -3,11 +3,12 @@ import Link from "next/link";
 import { requireSession } from "@/lib/auth/session";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { PageHeader } from "@/components/ui/page-header";
 import { titleCaseName } from "@/lib/format";
 import { getImportantNotes, getNotifications, getUnreadNotificationCount } from "@/lib/notifications";
 
-import { markAllRead, markRead } from "./actions";
+import { deleteNotification, deleteReadNotifications, markAllRead, markRead } from "./actions";
 
 
 export default async function NotificationsPage() {
@@ -40,6 +41,7 @@ export default async function NotificationsPage() {
     group.items.push(n);
     if (!n.read) group.unread += 1;
   }
+  const readCount = notifications.filter((n) => n.read).length;
 
   return (
     <div className="space-y-8">
@@ -52,15 +54,30 @@ export default async function NotificationsPage() {
         title="Notificaciones"
         description={unreadTotal > 0 ? `${unreadTotal} sin leer` : "Sin novedades"}
         actions={
-          unreadTotal > 0 ? (
-            <form action={markAllRead}>
-              <button
-                type="submit"
-                className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm font-medium transition-colors hover:bg-stone-100"
-              >
-                Marcar todas leídas
-              </button>
-            </form>
+          unreadTotal > 0 || readCount > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {unreadTotal > 0 && (
+                <form action={markAllRead}>
+                  <button
+                    type="submit"
+                    className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm font-medium transition-colors hover:bg-stone-100"
+                  >
+                    Marcar todas leídas
+                  </button>
+                </form>
+              )}
+              {readCount > 0 && (
+                <form action={deleteReadNotifications}>
+                  <ConfirmSubmit
+                    label="Borrar leídas"
+                    question="¿Borrar todas las notificaciones leídas? Dejan de verse en la lista y en el contador (la fila queda en la base, no se borra)."
+                    confirmLabel="Sí, borrar leídas"
+                    look="button"
+                    size="sm"
+                  />
+                </form>
+              )}
+            </div>
           ) : undefined
         }
       />
@@ -125,17 +142,29 @@ export default async function NotificationsPage() {
                 </p>
               </div>
 
-              {!notification.read && (
-                <form action={markRead}>
+              <div className="flex shrink-0 flex-col items-end gap-2">
+                {!notification.read && (
+                  <form action={markRead}>
+                    <input type="hidden" name="id" value={notification.id} />
+                    <button
+                      type="submit"
+                      className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-stone-100"
+                    >
+                      Marcar leída
+                    </button>
+                  </form>
+                )}
+                <form action={deleteNotification}>
                   <input type="hidden" name="id" value={notification.id} />
-                  <button
-                    type="submit"
-                    className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-stone-100"
-                  >
-                    Marcar leída
-                  </button>
+                  <ConfirmSubmit
+                    label="Borrar"
+                    question="¿Borrar esta notificación? Deja de verse en la lista y en el contador (la fila queda en la base, no se borra)."
+                    confirmLabel="Sí, borrar"
+                    look="button"
+                    size="sm"
+                  />
                 </form>
-              )}
+              </div>
             </li>
               ))}
             </ul>
