@@ -9075,3 +9075,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Verificación:** `typecheck=0` y `lint=0` en la rama; E2E focalizados del portal **8/8** (`guest-pin`, `guest-checkin-portal`, `guest-portal-content`, `guest-rules-pdf`, `guest-agenda`, `guest-portal-pages`, `guest-one-time-code`); capturas `mi-estadia-a-n2-*` y PDF web/móvil de Mi Estadía regenerados en `D:\Desktop\diseno-illustrator\`. Sin migraciones nuevas en esta tanda. Las maquetas `diseno-propuestas*.html` quedan sin trackear.
 
 **Pendiente:** merge de esta rama y publicación con respaldo fresco + smoke (autorizado en esta tarea); el registro de la versión publicada va en el paso siguiente.
+
+## 2026-12-17 - Merge de los ajustes post-diseño y publicación (Worker `4dfc550f.`) (8.309)
+
+**Contexto:** pedido del responsable («mergeá, y publicá. Igual que siempre») sobre la tanda 8.308 (búsquedas, QR, errores en línea y portal según lámina).
+
+**Hecho comprobado:**
+- **Merge:** #201 mergeado a `master` (`2b13476`, commit de código `187df87`), con CI verde («check» 1m0s).
+- **Previo:** **146 migraciones aplicadas, 0 pendientes** (confirmado por catálogo en solo lectura; esta tanda no trae migraciones). Versión vigente: **`1f345053-36a1-4d10-a336-cb4a0a47169e`**, anotada como punto de vuelta.
+- **Respaldo fresco:** par `tuhotel-20261217-094115` (`public` 1.448.237 bytes + `auth` 5.689 bytes), SHA-256 coincidente entre manifiesto, origen `D:\Respaldos\tuhotel` y segunda copia `E:\Respaldos\tuhotel\20261217-094115\`.
+- **Publicación:** `npm run deploy:cloudflare` el **17/12/2026, 09:42:51-09:45:08 (-03:00)**, exit 0, desde `2b13476`. **Nueva versión del Worker: `4dfc550f-e068-4639-a41b-ea91f71453e3`** (incluye búsquedas ampliadas y automáticas, botón «QR» en Recepción y en la Cuenta, errores en línea en Comercio y cobros, y Mi Estadía según lámina con los bloques actuales). Smoke HTTP: `/login` **200**, `/h/demo-giraldilla` **200**, `/` 307 a `/login`, manifiesto de Mi Estadía **200** `application/manifest+json`; el HTML en vivo del portal ya sirve la franja de bienvenida (habitación y rango corto de fechas), las pestañas con subrayado dorado y el título «Tu PIN de consumos», sin la tarjeta vieja de número de reserva.
+- **TXT:** cierre de la publicación agregado al final de `D:\Desktop\DATOS PARA CLAUDE.txt`.
+
+**Pendiente:** mergear este registro. Siguen como trabajo futuro: pulido de sub-pantallas de Recepción (traslado/escaneo/móvil), resto de módulos sin pasada fina (Limpieza en adelante) y las decisiones heredadas anotadas en 8.307.
