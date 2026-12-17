@@ -34,8 +34,14 @@ function ok(hotelId: string, message: string): never {
   );
 }
 
-/** Registra una venta POS (precio y total salen de la base, ver RPC). */
-export async function createSale(formData: FormData) {
+export type SaleState = { error: string | null };
+
+/**
+ * Registra una venta POS (precio y total salen de la base, ver RPC).
+ * Los errores vuelven como estado para mostrarlos en línea sin perder el
+ * pedido en pantalla; el éxito redirige al ticket como hasta ahora.
+ */
+export async function createSale(_prev: SaleState, formData: FormData): Promise<SaleState> {
   const hotelId = String(formData.get("hotelId") ?? "");
   await requirePermission(hotelId, "pos", "sell", { screen: "comercio" });
 
@@ -49,17 +55,17 @@ export async function createSale(formData: FormData) {
   // Quién pidió y por qué canal (D-189): obligatorios al cargar a la habitación.
   const request = mode === "charge" ? parseChargeRequest(formData) : null;
   if (mode === "charge" && !request) {
-    fail(hotelId, "Indicá quién pidió el consumo y por qué canal.");
+    return { error: "Indicá quién pidió el consumo y por qué canal." };
   }
 
   let items: unknown;
   try {
     items = JSON.parse(String(formData.get("items") ?? "[]"));
   } catch {
-    fail(hotelId, "El pedido no es válido.");
+    return { error: "El pedido no es válido." };
   }
   if (!pointId || !Array.isArray(items) || items.length === 0) {
-    fail(hotelId, "Agregá al menos un producto al pedido.");
+    return { error: "Agregá al menos un producto al pedido." };
   }
 
   const isQr = mode === "paid" && paymentMethod === "qr";
@@ -68,10 +74,10 @@ export async function createSale(formData: FormData) {
   const admin = isQr ? createAdminClient() : null;
   const qrAccount = isQr ? await resolvePosMpAccount(admin!, pointId, hotelId) : null;
   if (isQr && !qrAccount) {
-    fail(
-      hotelId,
-      "Este punto no tiene cuenta de Mercado Pago para cobrar con QR. Cargala en Productos (cuenta del punto) o en Configuración → Cobros (cuenta del hotel).",
-    );
+    return {
+      error:
+        "Este punto no tiene cuenta de Mercado Pago para cobrar con QR. Cargala en Productos (cuenta del punto) o en Configuración → Cobros (cuenta del hotel).",
+    };
   }
 
   const supabase = await createClient();
@@ -89,10 +95,10 @@ export async function createSale(formData: FormData) {
     p_request_channel: request?.channel ?? null,
     p_request_note: request?.note ?? null,
   });
-  if (error) fail(hotelId, error.message);
+  if (error) return { error: error.message };
 
   const pinFailure = chargePinFailureMessage(saleId);
-  if (pinFailure) fail(hotelId, pinFailure);
+  if (pinFailure) return { error: pinFailure };
 
   if (isQr && qrAccount) {
     // La venta quedó pending_payment: crear la preferencia y adjuntarla.
@@ -141,10 +147,9 @@ export async function createSale(formData: FormData) {
           void_reason: "QR no generado",
         })
         .eq("id", saleIdStr);
-      fail(
-        hotelId,
-        `Mercado Pago no generó el QR: ${error instanceof Error ? error.message : "error desconocido"}`,
-      );
+      return {
+        error: `Mercado Pago no generó el QR: ${error instanceof Error ? error.message : "error desconocido"}`,
+      };
     }
   }
 

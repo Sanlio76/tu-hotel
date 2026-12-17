@@ -7,7 +7,6 @@ import { fetchCityAgenda } from "@/lib/agenda/public";
 import { parseGuestRulesPdf } from "@/lib/guest-rules-pdf";
 import {
   PortalBlockView,
-  formatPortalDate as formatDate,
   type PortalBlockContext,
 } from "@/components/guest-portal/portal-block-view";
 import {
@@ -25,6 +24,7 @@ import { InstallStayPrompt } from "./install-prompt";
 import { CheckinSection } from "./checkin-section";
 import { CompanionShare } from "./companions-share";
 import { OneTimeCodeShare } from "./one-time-code-share";
+import { CopyButton } from "./copy-button";
 import { RenewPinButton, StayPin } from "./stay-pin";
 
 const UUID_RE =
@@ -78,10 +78,31 @@ function pesos(cents: number, lang: string): string {
   });
 }
 
-function nightsBetween(checkin: string, checkout: string): number {
-  const a = new Date(`${checkin}T00:00:00Z`).getTime();
-  const b = new Date(`${checkout}T00:00:00Z`).getTime();
-  return Math.max(0, Math.round((b - a) / 86_400_000));
+/** Rango corto para la franja de bienvenida: «18 al 21 de diciembre». */
+function shortStayRange(checkin: string, checkout: string, lang: string): string {
+  const start = new Date(`${checkin}T00:00:00Z`);
+  const end = new Date(`${checkout}T00:00:00Z`);
+  const locale = lang === "en" ? "en-US" : "es-AR";
+  const monthLong = (d: Date) =>
+    d.toLocaleDateString(locale, { month: "long", timeZone: "UTC" });
+  const monthShort = (d: Date) =>
+    d.toLocaleDateString(locale, { month: "short", timeZone: "UTC" });
+  const sameMonth =
+    start.getUTCMonth() === end.getUTCMonth() &&
+    start.getUTCFullYear() === end.getUTCFullYear();
+  if (checkin === checkout) {
+    return lang === "en"
+      ? `${monthShort(start)} ${start.getUTCDate()}`
+      : `${start.getUTCDate()} de ${monthLong(start)}`;
+  }
+  if (lang === "en") {
+    return sameMonth
+      ? `${monthShort(start)} ${start.getUTCDate()} to ${end.getUTCDate()}`
+      : `${monthShort(start)} ${start.getUTCDate()} to ${monthShort(end)} ${end.getUTCDate()}`;
+  }
+  return sameMonth
+    ? `${start.getUTCDate()} al ${end.getUTCDate()} de ${monthLong(start)}`
+    : `${start.getUTCDate()} de ${monthLong(start)} al ${end.getUTCDate()} de ${monthLong(end)}`;
 }
 
 /** Manifiesto acotado a esta estadía + modo app en iOS (instalación desde el enlace). */
@@ -269,9 +290,23 @@ export default async function GuestPortalPage({
     )?.id ?? null;
 
   const { hotel, booking } = info;
+  // Primer nombre del titular para la bienvenida, solo si sus datos de
+  // check-in ya están cargados (sin migración: reutiliza `web_checkin_info`,
+  // la misma lectura del pase QR). El acompañante nunca pide este dato.
+  let firstName: string | null = null;
+  if (role === "titular") {
+    const { data: checkinData } = await supabase.rpc("web_checkin_info", {
+      p_token: token,
+    });
+    const checkinGuests =
+      ((checkinData ?? {}) as {
+        guests?: Array<{ position: number; full_name: string }>;
+      }).guests ?? [];
+    const titularGuest =
+      checkinGuests.find((g) => g.position === 1) ?? checkinGuests[0];
+    firstName = titularGuest?.full_name?.trim().split(/\s+/)[0] ?? null;
+  }
   const charges = role === "titular" ? (info.charges ?? []) : [];
-  const nights = nightsBetween(booking.check_in, booking.check_out);
-  const people = booking.adults + booking.children;
   const mapQuery = encodeURIComponent(hotel.address ?? hotel.name);
   const whatsappDigits = hotel.whatsapp?.replace(/\D/g, "") ?? "";
   const whatsappText = encodeURIComponent(
@@ -279,22 +314,13 @@ export default async function GuestPortalPage({
       ? `Hello, I have a question about my booking ${booking.code}.`
       : `Hola, tengo una consulta sobre mi reserva ${booking.code}.`,
   );
-  const statusLabel =
-    booking.status === "checked_in"
-      ? lang === "en" ? "Checked in" : "En casa"
-      : booking.status === "checked_out"
-        ? lang === "en" ? "Stay completed" : "Estadía finalizada"
-        : booking.status === "confirmed"
-          ? t.categoria && lang === "en" ? "Confirmed" : "Confirmada"
-          : booking.status;
-
   const todayStr = new Date().toLocaleDateString("en-CA", {
     timeZone: hotel.timezone ?? "America/Argentina/Buenos_Aires",
   });
   const inStay = todayStr >= booking.check_in && todayStr <= booking.check_out;
   const hasPin = booking.has_charge_pin ?? booking.status === "checked_in";
   const cardClass = "rounded-2xl border border-stone-200 bg-white p-5 shadow-sm";
-  const headingClass = "font-semibold text-[var(--site-primary)]";
+  const headingClass = "text-lg font-semibold text-[var(--site-primary)]";
 
   // Vista por bloques compartida con la vista previa de Configuración
   // (Paquete 26, M2): mismo componente; PIN y check-in entran por slot con
@@ -319,7 +345,7 @@ export default async function GuestPortalPage({
     ) : !hasPin ? null : (
       <section data-testid="stay-pin-gone" className={cardClass}>
         <h2 className={headingClass}>
-          {lang === "en" ? "Room charge code" : "Código de cargo"}
+          {lang === "en" ? "Your room charge PIN" : "Tu PIN de consumos"}
         </h2>
         <p className="mt-2 text-sm text-stone-700">
           {lang === "en"
@@ -342,11 +368,27 @@ export default async function GuestPortalPage({
   );
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-4 px-6 py-10">
-      <InstallStayPrompt lang={lang === "en" ? "en" : "es"} />
-      <h1 className="text-3xl font-semibold tracking-tight text-[var(--site-primary)]">
-        {t.miEstadia}
-      </h1>
+    <div className="mx-auto w-full max-w-2xl space-y-4 px-4 py-6 sm:px-6 sm:py-10">
+      <section className="rounded-3xl bg-[var(--site-primary)] px-5 py-6 text-white shadow-sm sm:px-6">
+        <p className="text-sm text-white/80">{hotel.name}</p>
+        <h1 className="mt-1 text-3xl font-bold tracking-tight">
+          {firstName
+            ? lang === "en"
+              ? `Hello, ${firstName}`
+              : `Hola, ${firstName}`
+            : t.miEstadia}
+        </h1>
+        <p className="mt-1 text-sm text-white/85">
+          {[
+            (booking.room_codes ?? []).length
+              ? `${lang === "en" ? "Room" : "Habitación"} ${(booking.room_codes ?? []).join(", ")}`
+              : null,
+            shortStayRange(booking.check_in, booking.check_out, lang),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      </section>
 
       {role === "companion" && (
         <p
@@ -359,41 +401,6 @@ export default async function GuestPortalPage({
         </p>
       )}
 
-      <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p className="text-xs uppercase tracking-wide text-stone-500">
-              {t.numeroReserva}
-            </p>
-            <p className="font-mono text-lg font-semibold">{booking.code}</p>
-          </div>
-          <span className="rounded-full bg-stone-100 px-3 py-1 text-xs font-medium text-stone-700">
-            {statusLabel}
-          </span>
-        </div>
-        <p className="mt-3 text-sm text-stone-700">
-          Hab. {(booking.room_codes ?? []).join(", ") || "—"} · {people}{" "}
-          {people === 1 ? (lang === "en" ? "guest" : "persona") : t.huespedes}
-        </p>
-        <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-          <div>
-            <dt className="text-xs uppercase tracking-wide text-stone-500">
-              {t.ingreso}
-            </dt>
-            <dd className="font-medium">{formatDate(booking.check_in, lang)}</dd>
-          </div>
-          <div>
-            <dt className="text-xs uppercase tracking-wide text-stone-500">
-              {t.salida}
-            </dt>
-            <dd className="font-medium">{formatDate(booking.check_out, lang)}</dd>
-          </div>
-        </dl>
-        <p className="mt-2 text-xs text-stone-500">
-          {nights} {nights === 1 ? t.noche : t.noches}
-        </p>
-      </section>
-
       {portalLayout.pages.length > 1 && (
         <>
           <CheckinAnchorRedirect
@@ -403,7 +410,7 @@ export default async function GuestPortalPage({
           <nav
             data-testid="portal-page-tabs"
             aria-label={lang === "en" ? "Stay pages" : "Páginas de la estadía"}
-            className="flex gap-2 overflow-x-auto pb-1"
+            className="flex gap-6 overflow-x-auto border-b border-stone-300/80 px-1"
           >
             {portalLayout.pages.map((page) => {
               const isActive = page.id === activePage.id;
@@ -414,10 +421,15 @@ export default async function GuestPortalPage({
                   data-testid="portal-page-tab"
                   data-page-id={page.id}
                   aria-current={isActive ? "page" : undefined}
-                  className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border px-4 text-sm font-medium transition-colors ${
+                  style={
                     isActive
-                      ? "border-[var(--site-primary)] bg-[var(--site-primary)] text-white"
-                      : "border-stone-300 bg-white text-stone-700 hover:bg-stone-50"
+                      ? { boxShadow: "inset 0 -3px 0 0 var(--site-accent)" }
+                      : undefined
+                  }
+                  className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap px-1 text-sm transition-colors ${
+                    isActive
+                      ? "font-semibold text-[var(--site-primary)]"
+                      : "text-stone-600 hover:text-stone-900"
                   }`}
                 >
                   {pickLocalized(page.name_es, page.name_en, lang) ??
@@ -428,6 +440,8 @@ export default async function GuestPortalPage({
           </nav>
         </>
       )}
+
+      <InstallStayPrompt lang={lang === "en" ? "en" : "es"} />
 
       {visible.map((block) => (
         <PortalBlockView
@@ -457,7 +471,7 @@ export default async function GuestPortalPage({
 
       {(hotel.address || hotel.arrival_instructions) && (
         <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-          <h2 className="font-semibold text-[var(--site-primary)]">{t.comoLlegar}</h2>
+          <h2 className="text-lg font-semibold text-[var(--site-primary)]">{t.comoLlegar}</h2>
           {hotel.address && <p className="mt-2 text-sm text-stone-700">{hotel.address}</p>}
           {hotel.arrival_instructions && (
             <p className="mt-2 whitespace-pre-wrap text-sm text-stone-700">
@@ -476,20 +490,31 @@ export default async function GuestPortalPage({
       )}
 
       <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-        <h2 className="font-semibold text-[var(--site-primary)]">{t.wifi}</h2>
+        <h2 className="text-lg font-semibold text-[var(--site-primary)]">{t.wifi}</h2>
         {hotel.wifi_ssid ? (
-          <dl className="mt-3 space-y-1 text-sm">
-            <p>
-              <span className="text-stone-500">{t.redWifi}: </span>
-              <span className="font-medium">{hotel.wifi_ssid}</span>
-            </p>
-            {hotel.wifi_password && (
+          <div className="mt-3 flex items-start justify-between gap-3 text-sm">
+            <div className="min-w-0 space-y-3">
               <p>
-                <span className="text-stone-500">{t.claveWifi}: </span>
-                <span className="font-mono font-medium">{hotel.wifi_password}</span>
+                <span className="block text-xs text-stone-500">{t.redWifi}</span>
+                <span className="font-semibold text-stone-900">{hotel.wifi_ssid}</span>
               </p>
+              {hotel.wifi_password && (
+                <p>
+                  <span className="block text-xs text-stone-500">{t.claveWifi}</span>
+                  <span className="font-semibold break-all text-stone-900">
+                    {hotel.wifi_password}
+                  </span>
+                </p>
+              )}
+            </div>
+            {hotel.wifi_password && (
+              <CopyButton
+                text={hotel.wifi_password}
+                label={lang === "en" ? "Copy password" : "Copiar clave"}
+                copiedLabel={lang === "en" ? "Copied!" : "¡Copiada!"}
+              />
             )}
-          </dl>
+          </div>
         ) : (
           <p className="mt-2 text-sm text-stone-500">{t.wifiSoloEstadia}</p>
         )}
@@ -497,7 +522,7 @@ export default async function GuestPortalPage({
 
       {role === "titular" && (
       <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-        <h2 className="font-semibold text-[var(--site-primary)]">{t.consumos}</h2>
+        <h2 className="text-lg font-semibold text-[var(--site-primary)]">{t.consumos}</h2>
         {charges.length === 0 ? (
           <p className="mt-2 text-sm text-stone-500">{t.sinConsumos}</p>
         ) : (

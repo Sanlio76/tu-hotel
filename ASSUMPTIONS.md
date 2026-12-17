@@ -390,3 +390,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** la regla de cuatro ojos aplica entre cuentas: quien propone (personal con `website.edit` sin rol `hotel_admin`) no puede aprobarse a sí mismo; un administrador del hotel (o el global) distinto aprueba o rechaza. Los `hotel_admin` que editan conservan la publicación directa (son la autoridad que aprueba), así un hotel de un solo administrador no queda bloqueado. En hoteles con un único admin y editores, hace falta ese segundo admin para aprobar.
 - **Impacto si cambia:** si se quiere aprobación incluso para lo que edita el propio admin (exigiendo segunda persona siempre), hay que cambiar la acción/rpc para que todo pase por propuesta y prever el caso del hotel de un solo admin (p. ej. admin global como aprobador).
+
+## A-125 — Mi Estadía: la bienvenida lleva el primer nombre solo si el check-in ya se cargó
+
+- **Supuesto:** la franja verde de bienvenida del portal muestra «Hola, {primer nombre}» únicamente cuando los datos de check-in web ya están cargados para esa reserva (se lee de `web_checkin_info`, la misma lectura del pase QR, solo para el titular); si todavía no están, muestra «Mi estadía» con hotel, habitación y fechas cortas. El acompañante nunca dispara esa lectura. No se agregó el nombre a las RPC del portal (sin migración).
+- **Impacto si cambia:** mostrar el nombre siempre (incluso antes del check-in) exigiría sumar el titular a `guest_portal_info` con una migración nueva y autorización específica; el costo es una lectura extra por visita del titular (hoy ya se hace para el pase QR).

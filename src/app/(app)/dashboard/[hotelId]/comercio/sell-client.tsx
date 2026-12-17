@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useActionState, useMemo, useState } from "react";
 
 import { CHARGE_CHANNELS, CHARGE_REQUESTERS } from "@/lib/charge-request";
 import { formatMoney } from "@/lib/format";
@@ -8,7 +8,7 @@ import { formatMoney } from "@/lib/format";
 import { Field, inputClass } from "@/components/ui/field";
 import { SearchSelect } from "@/components/ui/search-select";
 
-import { createSale } from "./actions";
+import { createSale, type SaleState } from "./actions";
 
 type Point = { id: string; name: string };
 type Product = {
@@ -84,6 +84,9 @@ export function SellPanel({
   const [guestQuery, setGuestQuery] = useState("");
   const [guestOpen, setGuestOpen] = useState(false);
   const [productQuery, setProductQuery] = useState("");
+  const [saleState, saleAction, salePending] = useActionState<SaleState, FormData>(createSale, {
+    error: null,
+  });
 
   // Buscador de huésped en casa: filtra por habitación, nombre o código de
   // reserva. La coincidencia exacta por habitación va primero.
@@ -344,7 +347,7 @@ export function SellPanel({
       </div>
 
       <form
-        action={createSale}
+        action={saleAction}
         className="h-fit rounded-2xl border border-stone-200 bg-white shadow-sm p-4 lg:sticky lg:top-20"
       >
         <input type="hidden" name="hotelId" value={hotelId} />
@@ -644,9 +647,18 @@ export function SellPanel({
           </div>
         )}
 
+        {saleState.error && (
+          <p
+            role="alert"
+            className="mt-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800"
+          >
+            {saleState.error}
+          </p>
+        )}
+
         <button
           type="submit"
-          disabled={!canSubmit}
+          disabled={!canSubmit || salePending}
           className="mt-4 min-h-12 w-full rounded-lg bg-brand-800 px-4 text-base font-semibold text-white transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {mode === "paid" ? "Confirmar cobro" : "Confirmar cargo a habitación"}

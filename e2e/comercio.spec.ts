@@ -38,18 +38,28 @@ test.describe("comercio (POS)", () => {
     const origModules = hotel!.enabled_modules;
     const origSettings = hotel!.settings;
 
-    const { data: room } = await admin
+    const today = new Date();
+    const checkIn = plusDays(today, 0);
+    const checkOut = plusDays(today, 2);
+
+    // Habitación libre para esas fechas (la primera puede estar ocupada por
+    // reservas de prueba manuales en el demo).
+    const { data: allRooms } = await admin
       .from("rooms")
       .select("id, code, clean_status")
       .eq("hotel_id", hotelId)
       .eq("status", "active")
-      .order("sort_order")
-      .limit(1)
-      .single();
-
-    const today = new Date();
-    const checkIn = plusDays(today, 0);
-    const checkOut = plusDays(today, 2);
+      .order("sort_order");
+    const { data: busyLines } = await admin
+      .from("booking_rooms")
+      .select("room_id")
+      .eq("hotel_id", hotelId)
+      .in("status", ["pending", "confirmed"])
+      .lt("check_in", checkOut)
+      .gt("check_out", checkIn);
+    const busyRoomIds = new Set((busyLines ?? []).map((l) => l.room_id));
+    const room = (allRooms ?? []).find((r) => !busyRoomIds.has(r.id)) ?? null;
+    expect(room, "habitación libre para la prueba").toBeTruthy();
     const code = `QA-POS-${Date.now()}`;
     let pointId: string | null = null;
     let guestId: string | null = null;
@@ -153,7 +163,7 @@ test.describe("comercio (POS)", () => {
         .select("id")
         .single();
       bookingId = booking!.id;
-      await admin.from("booking_rooms").insert({
+      const roomLine = await admin.from("booking_rooms").insert({
         booking_id: bookingId,
         hotel_id: hotelId,
         room_id: room!.id,
@@ -162,6 +172,7 @@ test.describe("comercio (POS)", () => {
         price_cents: 300000,
         status: "confirmed",
       });
+      expect(roomLine.error).toBeNull();
 
       const { enrolledMfa } = await login(
         page,
@@ -312,11 +323,12 @@ test.describe("comercio (POS)", () => {
         .locator("li", { hasText: code })
         .filter({ has: page.locator('input[name="invoiceNumber"]') })
         .first();
-      await card.getByRole("spinbutton", { name: "Cobrar ($)" }).fill("0");
-      await card.getByRole("button", { name: "Cobrar", exact: true }).click();
-      await expect(page.getByText("Importe inválido.")).toBeVisible({
-        timeout: 20000,
-      });
+      await card.locator('input[name="amountPesos"]').fill("99999");
+      await card.getByRole("button", { name: "Registrar pago" }).click();
+      await card.getByRole("button", { name: "Sí, registrar pago" }).click();
+      // El error vuelve en línea (sin recargar) y el importe tipeado se conserva.
+      await expect(card.getByRole("alert")).toBeVisible({ timeout: 20000 });
+      await expect(card.locator('input[name="amountPesos"]')).toHaveValue("99999");
 
       // Check-out con saldo pendiente ($4.400): pide motivo, y N° de comprobante.
       // El error vuelve a la pestaña por defecto: se reabre la reserva.

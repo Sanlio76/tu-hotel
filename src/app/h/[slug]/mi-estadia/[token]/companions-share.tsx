@@ -122,7 +122,7 @@ export function CompanionShare({
 
   return (
     <section data-testid="companions-share" className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-      <h2 className="font-semibold text-[var(--site-primary)]">{t.title}</h2>
+      <h2 className="text-lg font-semibold text-[var(--site-primary)]">{t.title}</h2>
       <p className="mt-1 text-sm text-stone-600">{t.intro}</p>
 
       <form onSubmit={(e) => void onCreate(e)} className="mt-3 flex flex-wrap gap-2">

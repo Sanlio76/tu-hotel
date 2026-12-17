@@ -65,7 +65,7 @@ export function InstallStayPrompt({ lang }: { lang: "es" | "en" }) {
 
   return (
     <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-      <h2 className="font-semibold text-stone-900">{t.title}</h2>
+      <h2 className="text-lg font-semibold text-[var(--site-primary)]">{t.title}</h2>
       <p className="mt-2 text-sm text-stone-700">{t.body}</p>
       {deferred ? (
         <button
@@ -76,7 +76,7 @@ export function InstallStayPrompt({ lang }: { lang: "es" | "en" }) {
             if (choice.outcome === "accepted") setInstalled(true);
             setDeferred(null);
           }}
-          className="mt-3 rounded-lg bg-stone-900 px-4 py-2 text-sm font-semibold text-white"
+          className="mt-3 rounded-lg bg-[var(--site-primary)] px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
         >
           {t.button}
         </button>

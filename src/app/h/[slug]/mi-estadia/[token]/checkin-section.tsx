@@ -229,8 +229,8 @@ export async function CheckinSection({
           : null;
 
   return (
-    <section id="checkin" className="scroll-mt-20">
-      <h2 className="font-semibold text-[var(--site-primary)]">{t.title}</h2>
+    <section id="checkin" className="scroll-mt-20 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+      <h2 className="text-lg font-semibold text-[var(--site-primary)]">{t.title}</h2>
 
       {!companionPass && pago === "ok" && (
         <p className="mt-3 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800">
@@ -292,7 +292,7 @@ export async function CheckinSection({
         </p>
       ) : (
         <details
-          className="mt-3 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm print:hidden"
+          className="mt-4 print:hidden"
           open={!booking.completed || Boolean(ok || error)}
         >
           <summary className="cursor-pointer text-sm font-semibold">

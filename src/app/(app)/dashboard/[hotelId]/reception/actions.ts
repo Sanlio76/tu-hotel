@@ -436,7 +436,7 @@ export async function registerPayment(formData: FormData) {
   const bookingCode = String(formData.get("bookingCode") ?? "").trim();
 
   const amountCents = Math.round(amountPesos * 100);
-  if (!bookingId || amountCents <= 0) fail(hotelId, "Importe inválido.");
+  if (!bookingId || amountCents <= 0) return { error: "Importe inválido." };
 
   // Mismo registro que la Cuenta (M12): RPC con validación de saldo y tipo calculado.
   const result = await registerPaymentForBooking({
@@ -445,7 +445,7 @@ export async function registerPayment(formData: FormData) {
     amountCents,
     method,
   });
-  if (!result.ok) fail(hotelId, result.message);
+  if (!result.ok) return { error: result.message };
 
   receptionRedirect(hotelId, bookingCode, "Pago registrado", tabParam(formData));
 }

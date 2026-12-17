@@ -45,7 +45,7 @@ export type PortalBlockContext = {
 };
 
 const cardClass = "rounded-2xl border border-stone-200 bg-white p-5 shadow-sm";
-const headingClass = "font-semibold text-[var(--site-primary)]";
+const headingClass = "text-lg font-semibold text-[var(--site-primary)]";
 
 /**
  * Vista de UN bloque del portal «Mi estadía». Es el mismo componente en el
@@ -82,24 +82,22 @@ export function PortalBlockView({
           <h2 className={headingClass}>
             {sectionTitle("Horarios de ingreso y salida", "Check-in and check-out times")}
           </h2>
-          <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
-            {ctx.checkinTime && (
-              <div>
-                <dt className="text-xs uppercase tracking-wide text-stone-500">{t.ingreso}</dt>
-                <dd className="font-medium">
-                  {formatPortalDate(ctx.checkIn, lang)} · {ctx.checkinTime}
-                </dd>
-              </div>
-            )}
-            {ctx.checkoutTime && (
-              <div>
-                <dt className="text-xs uppercase tracking-wide text-stone-500">{t.salida}</dt>
-                <dd className="font-medium">
-                  {formatPortalDate(ctx.checkOut, lang)} · {ctx.checkoutTime}
-                </dd>
-              </div>
-            )}
-          </dl>
+          <p className="mt-2 text-sm text-stone-700">
+            {[
+              ctx.checkinTime
+                ? lang === "en"
+                  ? `Check-in from ${ctx.checkinTime}`
+                  : `Ingreso desde las ${ctx.checkinTime}`
+                : null,
+              ctx.checkoutTime
+                ? lang === "en"
+                  ? `Check-out until ${ctx.checkoutTime}`
+                  : `Salida hasta las ${ctx.checkoutTime}`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
         </section>
       );
     }
@@ -108,10 +106,10 @@ export function PortalBlockView({
       return (
         <section
           data-testid="portal-preview-pin"
-          className="rounded-2xl border border-amber-300 bg-amber-50 p-5 shadow-sm"
+          className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm"
         >
-          <h2 className="font-semibold text-stone-900">
-            {lang === "en" ? "Your room charge code" : "Tu código de cargo"}
+          <h2 className={headingClass}>
+            {lang === "en" ? "Your room charge PIN" : "Tu PIN de consumos"}
           </h2>
           <p className="mt-2 text-sm text-stone-700">
             {lang === "en"
@@ -143,19 +141,21 @@ export function PortalBlockView({
             <p className="mt-2 whitespace-pre-wrap text-sm text-stone-700">{ctx.guestRules}</p>
           )}
           {ctx.rulesPdf && (
-            <a
-              href={ctx.rulesPdf.url}
-              download
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-3 inline-block rounded-lg bg-[var(--site-primary)] px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
-            >
-              {lang === "en" ? "Download hotel rules (PDF)" : "Descargar reglas del hotel (PDF)"}
-              <span className="block text-xs font-normal opacity-80">
+            <>
+              <a
+                href={ctx.rulesPdf.url}
+                download
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 inline-block rounded-lg border border-[var(--site-primary)] bg-white px-4 py-2 text-sm font-semibold text-[var(--site-primary)] transition-opacity hover:opacity-80"
+              >
+                {lang === "en" ? "Download hotel rules (PDF)" : "Descargar reglas del hotel (PDF)"}
+              </a>
+              <p className="mt-1 text-xs text-stone-500">
                 {ctx.rulesPdf.name} · {formatPdfSize(ctx.rulesPdf.size, lang)} ·{" "}
                 {formatPortalDate(ctx.rulesPdf.updated_at.slice(0, 10), lang)}
-              </span>
-            </a>
+              </p>
+            </>
           )}
         </section>
       );
@@ -194,7 +194,7 @@ export function PortalBlockView({
                     className="flex items-center justify-between gap-3 py-3"
                   >
                     <span className="min-w-0">
-                      <span className="block font-medium text-stone-900">{title}</span>
+                      <span className="block font-semibold text-stone-900">{title}</span>
                       <span className="block text-sm text-stone-500">
                         {[dateText, event.venue_name].filter(Boolean).join(" · ")}
                       </span>
@@ -209,9 +209,9 @@ export function PortalBlockView({
           </ul>
           <Link
             href={`/h/${ctx.slug}/agenda`}
-            className="mt-1 inline-block text-sm font-medium text-[var(--site-primary)] underline hover:opacity-80"
+            className="mt-3 inline-block rounded-lg border border-[var(--site-primary)] bg-white px-4 py-2 text-sm font-semibold text-[var(--site-primary)] transition-opacity hover:opacity-80"
           >
-            {t.agendaTitulo}
+            {lang === "en" ? "View the full agenda" : "Ver la agenda completa"}
           </Link>
         </section>
       );
@@ -231,25 +231,27 @@ export function PortalBlockView({
       return (
         <section className={cardClass}>
           <h2 className={headingClass}>{sectionTitle(t.wifi, t.wifi)}</h2>
-          <div className="mt-3 space-y-1 text-sm">
-            <p>
-              <span className="text-stone-500">{t.redWifi}: </span>
-              <span className="font-medium">{block.network}</span>
-            </p>
-            {ctx.inStay ? (
-              <p className="flex flex-wrap items-center gap-2">
-                <span>
-                  <span className="text-stone-500">{t.claveWifi}: </span>
-                  <span className="font-mono font-medium">{block.password}</span>
-                </span>
-                <CopyButton
-                  text={block.password}
-                  label={lang === "en" ? "Copy password" : "Copiar clave"}
-                  copiedLabel={lang === "en" ? "Copied!" : "¡Copiada!"}
-                />
+          <div className="mt-3 flex items-start justify-between gap-3 text-sm">
+            <div className="min-w-0 space-y-3">
+              <p>
+                <span className="block text-xs text-stone-500">{t.redWifi}</span>
+                <span className="font-semibold text-stone-900">{block.network}</span>
               </p>
-            ) : (
-              <p className="text-stone-500">{t.wifiSoloEstadia}</p>
+              {ctx.inStay ? (
+                <p>
+                  <span className="block text-xs text-stone-500">{t.claveWifi}</span>
+                  <span className="font-semibold break-all text-stone-900">{block.password}</span>
+                </p>
+              ) : (
+                <p className="text-stone-500">{t.wifiSoloEstadia}</p>
+              )}
+            </div>
+            {ctx.inStay && block.password && (
+              <CopyButton
+                text={block.password}
+                label={lang === "en" ? "Copy password" : "Copiar clave"}
+                copiedLabel={lang === "en" ? "Copied!" : "¡Copiada!"}
+              />
             )}
           </div>
         </section>
@@ -266,7 +268,7 @@ export function PortalBlockView({
           <a
             href={block.url}
             {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-            className="mt-3 block min-h-11 rounded-xl bg-[var(--site-primary)] px-4 py-3 text-center text-sm font-semibold text-white transition-opacity hover:opacity-90"
+            className="mt-3 inline-block min-h-11 rounded-lg bg-[var(--site-primary)] px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
           >
             {label}
           </a>
@@ -287,7 +289,7 @@ export function PortalBlockView({
                 </span>
                 <a
                   href={`tel:${item.phone.replace(/[^+\d]/g, "")}`}
-                  className="font-medium text-[var(--site-primary)] underline"
+                  className="shrink-0 rounded-full bg-stone-100 px-4 py-1.5 font-semibold text-[var(--site-primary)] transition-opacity hover:opacity-80"
                 >
                   {item.phone}
                 </a>
@@ -323,17 +325,17 @@ export function PortalBlockView({
             download
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-3 inline-block min-h-11 rounded-lg bg-[var(--site-primary)] px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+            className="mt-3 inline-block min-h-11 rounded-lg border border-[var(--site-primary)] bg-white px-4 py-2 text-sm font-semibold text-[var(--site-primary)] transition-opacity hover:opacity-80"
           >
             {label}
-            {(block.name || block.size != null) && (
-              <span className="block text-xs font-normal opacity-80">
-                {[block.name, block.size != null ? formatPdfSize(block.size, lang) : null]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </span>
-            )}
           </a>
+          {(block.name || block.size != null) && (
+            <p className="mt-1 text-xs text-stone-500">
+              {[block.name, block.size != null ? formatPdfSize(block.size, lang) : null]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          )}
         </section>
       );
     }
