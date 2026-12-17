@@ -8899,6 +8899,17 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente:** mergear este registro; segunda copia del respaldo fuera de la PC; decisiones heredadas (`MFA_ENFORCEMENT_ENABLED`, `APP_ENV=production`, dependencias, `docs/manuales/`) como tareas propias.
 
+## 2026-12-16 — Merge de #187 y segunda copia de respaldos en `E:` (8.296)
+
+**Contexto:** pedido del responsable («mergeá y hacé la segunda copia»).
+
+**Hecho comprobado:**
+- **Merge:** #187 mergeado a `master` (`a532431`). Sin PRs abiertos tras eso.
+- **Segunda copia:** los pares del 16/12 (`110902`, `194228`, `202824` y `232514`, `public` + `auth` con sus `.json`) se copiaron de `D:\Respaldos\tuhotel\` a **`E:\Respaldos\tuhotel\<marca>\`** (disco «HDD 500», distinto del `D:` de los originales). Verificación en destino: tamaños iguales y **SHA-256 coincidente con cada manifiesto** en los 8 `.dump` (p. ej. `232514`: `public` 1.411.169 bytes, `auth` 5.456 bytes).
+- **Matiz honesto:** Windows reporta `E:` como disco local fijo (DriveType 3), así que desde acá no se puede confirmar que sea extraíble; la copia quedó en otro disco/unidad. Si `E:` es interno, la copia físicamente fuera de la PC (retirar el disco o nube privada) sigue a cargo del responsable.
+
+**Pendiente:** mergear este registro; decisiones heredadas (`MFA_ENFORCEMENT_ENABLED`, `APP_ENV=production`, dependencias, `docs/manuales/`) como tareas propias.
+
 ## 2026-12-16 — Informe de uso 2: re-prueba completa en web publicada y fixes chicos (8.297)
 
 **Contexto:** re-prueba exhaustiva pedida por el responsable (web publicada, flujos que escriben, cuentas demo). Informe completo agregado en `D:\Desktop\DATOS PARA CLAUD.txt` («INFORME DE USO 2»). Fixes en esta rama, **sin publicar**.
