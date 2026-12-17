@@ -9021,3 +9021,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Verificación:** typecheck/lint OK; E2E nuevo `booking-payments` «posible duplicado: la seña elegida se preserva…» **passed** (build local; reserva QA cancelada al terminar, pago `deposit` $10 por transferencia verificado en base antes de cancelar).
 
 **Pendiente:** revisión/merge de esta rama y publicación. La reserva RG-000767 sigue sin el pago de $100.000 (se registra desde su cuenta cuando se quiera; no se tocó).
+
+## 2026-12-17 — Merge del fix de duplicado y publicación (Worker `82fa00e7…`) (8.305)
+
+**Contexto:** pedido del responsable («mergeá y publicá; anotalo en el txt»).
+
+**Hecho comprobado:**
+- **Merge:** #197 mergeado a `master` (`be34ad2`).
+- **Previo:** `master` actualizado y limpio en `be34ad2`; **145 migraciones aplicadas, 0 pendientes** (confirmado por catálogo). Versión vigente: **`7847354e-82b0-4eae-95cc-accaad6938f4`**, anotada como punto de vuelta.
+- **Respaldo fresco:** par `tuhotel-20261217-020313` (`public` 1.436.645 bytes + `auth` 5.687 bytes), SHA-256 coincidente en origen y en la segunda copia `E:\Respaldos\tuhotel\20261217-020313\`.
+- **Publicación:** `npm run deploy:cloudflare` el **17/12/2026, 02:04:56–02:06:06 (-03:00)**, exit 0, desde `be34ad2`. **Nueva versión del Worker: `82fa00e7-5aa9-478a-a5c6-51341c617b0f`** (incluye el fix: la seña/total elegido al crear se preserva tras el aviso de duplicado). Smoke HTTP: `/login` **200**, `/h/demo-giraldilla` **200**, `/` 307 a `/login`.
+- **TXT:** sección «CIERRE DEL FIX DE DUPLICADO» agregada al final de `D:\Desktop\DATOS PARA CLAUD.txt`.
+
+**Pendiente:** mergear este registro. La reserva RG-000767 sigue debiendo $160.000 (la seña de $100.000 se registra desde su cuenta cuando se quiera; no se tocó).
