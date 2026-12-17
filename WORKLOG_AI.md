@@ -9126,3 +9126,14 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **TXT:** cierre de la publicación agregado al final de `D:\Desktop\DATOS PARA CLAUDE.txt`.
 
 **Pendiente:** mergear este registro. Siguen como trabajo futuro: pulido de sub-pantallas de Recepción (traslado/escaneo/móvil), resto de módulos sin pasada fina (Limpieza en adelante) y las decisiones heredadas anotadas en 8.307.
+
+## 2026-12-17 - Portal: la franja verde va al ras en el celular (8.313)
+
+**Contexto:** pedido del responsable con captura del portal publicado en su celular: «el encabezado en el cel debe cubrir el verde toda la pantalla de arriba del cel; sin margen blanco del fondo».
+
+**Hecho comprobado:**
+- **Cambio acotado a la página del portal:** en pantallas chicas la franja de bienvenida ahora va al ras (ancho completo, pegada al borde superior, sin el margen crema del contenedor) con las esquinas redondeadas solo abajo, como la lámina del teléfono; en escritorio (`sm:` en adelante) sigue siendo la tarjeta centrada redondeada tal como quedó publicada. Lo implementan dos clases: el contenedor pasa a `pb-6` en móvil y la sección a `-mx-4 rounded-b-3xl` con `sm:mx-0 sm:rounded-3xl` arriba del breakpoint.
+- **Verificación:** `typecheck=0`, `lint=0`; medición en navegador con RG-000775 —móvil (390px): franja en x=0, y=0, ancho=390, radio superior 0px e inferior 24px; escritorio (1440px): tarjeta centrada de 624px a 40px del borde superior con radio 24px—; capturas `mi-estadia-hero-al-ras-movil/desktop.png` y PDF móvil de Mi Estadía regenerado. E2E focalizados verdes con build previo: `site-header` (2) y `guest-pin` (1).
+- **Registro:** D-296 y ajuste de A-127; cierre anotado en `D:\Desktop\DATOS PARA CLAUDE.txt`.
+
+**Pendiente:** revisión del responsable; merge y publicación con autorización aparte (producción sigue en el Worker `23e5b342…`).

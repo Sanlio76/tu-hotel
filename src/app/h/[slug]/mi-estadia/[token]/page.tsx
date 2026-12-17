@@ -372,8 +372,8 @@ export default async function GuestPortalPage({
   );
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-4 px-4 py-6 sm:px-6 sm:py-10">
-      <section className="rounded-3xl bg-[var(--site-primary)] px-5 py-6 text-white shadow-sm sm:px-6">
+    <div className="mx-auto w-full max-w-2xl space-y-4 px-4 pb-6 sm:px-6 sm:py-10">
+      <section className="-mx-4 rounded-b-3xl bg-[var(--site-primary)] px-5 pt-6 pb-6 text-white shadow-sm sm:mx-0 sm:rounded-3xl sm:px-6 sm:py-6">
         <div className="flex items-start justify-between gap-3">
           <p className="pt-3 text-sm text-white/80">{hotel.name}</p>
           <LanguageSwitcher lang={lang} tone="light" />
