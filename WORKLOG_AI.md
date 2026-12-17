@@ -9048,4 +9048,17 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **PIN renovable por el huésped (migración 0146, aplicada con autorización):** respaldo previo par `20261217-075749` verificado por SHA-256 en origen y en `E:`; aplicada **solo** `0146_guest_renew_charge_pin.sql` vía `db:migrate` (catálogo 146 aplicadas, 0 pendientes). RPC por token con cooldown 60 s por auditoría; probado en demo (PIN nuevo visible una vez + error de cooldown exacto). E2E: `guest-pin`, `room-charges`, `guest-one-time-code` y `reception` actualizados a los flujos nuevos y **verdes** en corridas focalizadas durante el desarrollo.
 - **Artefactos:** paquetes en `D:\Desktop\diseno-illustrator\` (capturas, iconos SVG, TOKENS, PDF A en `pdf\` y A+N2 en `pdf-a-n2\` por módulo web/móvil). Las maquetas HTML de propuestas (`diseno-propuestas*.html`) quedan **sin trackear**, no se commitean.
 
-**Pendiente:** merge de esta rama (`design-a-refinado`) y publicación con respaldo fresco + smoke (autorizado en esta tarea); el registro de la versión publicada va en el paso siguiente. Decisiones heredadas sin resolver: filtros inclusivos de Recepción (propuesta no adoptada: se mantiene fecha exacta + «Llegan pronto»), cantidad 3→4 después del check-in (bloqueada por RPC, requeriría migración), y buscar por nombre en Recepción (parcialmente resuelto: la búsqueda acepta nombre/habitación, no hay autocompletado).
+**Pendiente:** merge de esta rama (`design-a-refinado`) y publicación con respaldo fresco + smoke (autorizado en esta tarea); el registro de la versión publicada va en el paso siguiente.
+
+## 2026-12-17 — Merge del diseño A+N2 y publicación (Worker `1f345053…`) (8.307)
+
+**Contexto:** pedido del responsable («vamos a hacer las migraciones, el merge y publicar») para poder probar Mi Estadía fuera del localhost.
+
+**Hecho comprobado:**
+- **Merge:** #199 mergeado a `master` (`99ee209`, commit de código `49698bd`). La migración 0146 ya estaba aplicada en la base remota (autorizada y aplicada en 8.306, con respaldo previo `20261217-075749`).
+- **Previo:** `master` actualizado y limpio en `99ee209`; **146 migraciones aplicadas, 0 pendientes** (confirmado por catálogo). Versión vigente: **`82fa00e7-5aa9-478a-a5c6-51341c617b0f`**, anotada como punto de vuelta.
+- **Respaldo fresco:** par `tuhotel-20261217-083747` (`public` 1.445.201 bytes + `auth` 5.689 bytes), SHA-256 coincidente en origen y en la segunda copia `E:\Respaldos\tuhotel\20261217-083747\`.
+- **Publicación:** `npm run deploy:cloudflare` el **17/12/2026, 08:40:08–08:46:10 (-03:00)**, exit 0, desde `99ee209`. **Nueva versión del Worker: `1f345053-36a1-4d10-a336-cb4a0a47169e`** (incluye el rediseño A+N2 por módulo, «Llegan pronto», cobro de Recepción con el formulario de la Cuenta, compartir por WhatsApp/QR, tildes de llegada, y Mi Estadía instalable con PIN renovable). Smoke HTTP: `/login` **200**, `/h/demo-giraldilla` **200**, `/` 307 a `/login`, manifiesto de Mi Estadía **200** `application/manifest+json`.
+- **TXT:** cierre del diseño agregado al final de `D:\Desktop\DATOS PARA CLAUDE.txt`.
+
+**Pendiente:** mergear este registro. Quedan como trabajo futuro ya anotado: pulido de sub-pantallas de Recepción (traslado/escaneo/móvil), resto de módulos sin pasada fina (Limpieza en adelante) y las decisiones heredadas de 8.306. Decisiones heredadas sin resolver: filtros inclusivos de Recepción (propuesta no adoptada: se mantiene fecha exacta + «Llegan pronto»), cantidad 3→4 después del check-in (bloqueada por RPC, requeriría migración), y buscar por nombre en Recepción (parcialmente resuelto: la búsqueda acepta nombre/habitación, no hay autocompletado).
