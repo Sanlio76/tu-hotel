@@ -8984,3 +8984,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **TXT:** agregado al final de `D:\Desktop\DATOS PARA CLAUD.txt` el «RESUMEN FINAL DE CAMBIOS» (fixes del informe + los 4 cambios de operación + publicaciones/respaldos/pendientes).
 
 **Pendiente:** mergear este registro; E6 anotado en el informe sin corregir; decisiones heredadas como tareas propias.
+
+## 2026-12-17 — Merge del fix E6 y publicación (Worker `b5dcb6e3…`) (8.303)
+
+**Contexto:** pedido del responsable («mergeá, publicá y anotalo en el txt»).
+
+**Hecho comprobado:**
+- **Merge:** #194 (fix E6) a `master` (`5e07cbb`).
+- **Previo:** `master` actualizado y limpio en `5e07cbb`; **145 migraciones aplicadas, 0 pendientes**. Versión vigente: **`9d37c805-d4c6-4be6-9160-9b7106da664a`**, anotada como punto de vuelta.
+- **Respaldo fresco:** par `tuhotel-20261217-011632` (`public` 1.432.564 bytes + `auth` 5.684 bytes), SHA-256 coincidente en origen y en la segunda copia `E:\Respaldos\tuhotel\20261217-011632\`.
+- **Publicación:** `npm run deploy:cloudflare` el **17/12/2026, 01:18:09–01:19:31 (-03:00)**, exit 0, desde `5e07cbb`. **Nueva versión del Worker: `b5dcb6e3-ee06-4eac-9804-6fa0d320802e`** (incluye el fix E6: 404 limpio en Configuración sin permiso y «Sin permiso» en el boundary del panel). Smoke HTTP: `/login` **200**, `/h/demo-giraldilla` **200**, `/` 307 a `/login`.
+- **TXT:** sección «CIERRE E6» agregada al final de `D:\Desktop\DATOS PARA CLAUD.txt`.
+
+**Pendiente:** mergear este registro; decisiones heredadas como tareas propias.
