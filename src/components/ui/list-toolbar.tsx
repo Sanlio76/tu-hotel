@@ -70,10 +70,11 @@ export function ListToolbar({
     applyUpdates({ [key]: value });
   }
 
-  // Búsqueda de texto con debounce de 300 ms (resetea la página).
+  // Búsqueda de texto automática desde la segunda letra, con debounce de 300 ms (resetea la página).
   useEffect(() => {
     const q = query.trim();
     if (q === initialQ) return;
+    if (q.length === 1) return;
     const timer = setTimeout(() => {
       const next = new URLSearchParams(current);
       if (q) next.set(searchParam, q);
@@ -130,7 +131,7 @@ export function ListToolbar({
             onChange={(e) => setQuery(e.target.value)}
             placeholder={searchPlaceholder}
             autoComplete="off"
-            className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-base outline-none focus:border-stone-900 sm:text-sm"
+            className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-base transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20 sm:text-sm"
           />
         </div>
         {renderedChildren}

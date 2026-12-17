@@ -37,6 +37,7 @@ import {
 import { AutoRefresh } from "./auto-refresh";
 import { resolveShiftNote } from "../novedades/actions";
 import { ScanSessionLauncher } from "./scan-session";
+import { ReceptionSearchForm } from "./search-form";
 import { CopyCheckinLink } from "./copy-checkin-link";
 import { RegisterPaymentForm } from "../bookings/cuenta/[bookingId]/register-payment-form";
 
@@ -202,13 +203,13 @@ function GuestList({
   ) : null;
 
   const stayQrDetails = stayQr && stayUrl ? (
-    <details className="mt-2">
+    <details className="min-w-0">
       <summary
         className={`cursor-pointer list-none ${buttonClass("secondary", "sm")} [&::-webkit-details-marker]:hidden`}
       >
-        QR Mi Estadía
+        QR
       </summary>
-      <div className="mt-2 flex flex-wrap items-center gap-3 rounded-lg border border-stone-200 bg-white p-3">
+      <div className="mt-2 flex max-w-full flex-wrap items-center gap-3 rounded-lg border border-stone-200 bg-white p-3">
         <details>
           <summary
             className="cursor-pointer list-none [&::-webkit-details-marker]:hidden"
@@ -254,6 +255,7 @@ function GuestList({
                 >
                   Completar datos
                 </Link>
+                {stayQrDetails}
                 <CopyCheckinLink path={checkinPath} />
                 {stayPath && (
                   <>
@@ -298,7 +300,6 @@ function GuestList({
             </Button>
           </form>
         )}
-        {stayQrDetails}
         {namesForm}
       </div>
     );
@@ -317,6 +318,7 @@ function GuestList({
       </p>
       {stayPath && (
         <div className="mt-2 flex flex-wrap gap-2">
+          {stayQrDetails}
           <CopyCheckinLink
             path={stayPath}
             label="Copiar enlace de Mi estadía"
@@ -352,7 +354,6 @@ function GuestList({
           </Button>
         </form>
       )}
-      {stayQrDetails}
       {canOperate && arrived < guests.length && (
         <form action={markAllGuestsArrived} className="mt-2">
           <input type="hidden" name="hotelId" value={hotelId} />
@@ -910,33 +911,15 @@ export default async function ReceptionPage({
           >
             Recepción móvil
           </Link>
-          <form
-            method="get"
-            action={`/dashboard/${hotelId}/reception`}
-            className="flex items-center gap-2"
-          >
-            <label className="sr-only" htmlFor="reception-code">
-              Buscar por código, huésped o habitación
-            </label>
-            <input
-              id="reception-code"
-              name="code"
-              defaultValue={searchCode}
-              placeholder="Código, nombre o habitación…"
-              className="h-11 w-36 rounded-lg border border-stone-300 bg-white px-3 font-mono text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
-            />
-            <Button type="submit" size="sm" className="h-11">
-              Buscar
-            </Button>
-            {searchCode && (
-              <Link
-                href={`/dashboard/${hotelId}/reception`}
-                className="text-sm text-stone-600 underline hover:text-stone-900"
-              >
-                Limpiar
-              </Link>
-            )}
-          </form>
+          <ReceptionSearchForm hotelId={hotelId} defaultValue={searchCode} />
+          {searchCode && (
+            <Link
+              href={`/dashboard/${hotelId}/reception`}
+              className="text-sm text-stone-600 underline hover:text-stone-900"
+            >
+              Limpiar
+            </Link>
+          )}
           </div>
         }
       />
@@ -1098,14 +1081,38 @@ export default async function ReceptionPage({
           {found.length === 0 ? (
             <EmptyState
               title="Sin resultados"
-              description="No encontramos una reserva con ese código."
+              description="No encontramos una reserva con ese código, huésped o habitación."
             />
           ) : (
             <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
               {found.map((booking) => (
-                <BookingCard key={booking.id} booking={booking} showQr>
+                <BookingCard
+                  key={booking.id}
+                  booking={booking}
+                  showQr
+                  headerAction={
+                    canOperate && booking.status === "checked_in" ? (
+                      <div className="flex flex-wrap justify-end gap-2">
+                        {currentLines(booking.booking_rooms, today)
+                          .filter((line) => line.check_in <= today && today < line.check_out)
+                          .map((line) => (
+                            <Link
+                              key={line.id}
+                              href={`/dashboard/${hotelId}/reception/traslado/${line.id}`}
+                              className={buttonClass("secondary", "md")}
+                            >
+                              Trasladar de la {line.rooms?.code ?? "habitación"}
+                            </Link>
+                          ))}
+                      </div>
+                    ) : undefined
+                  }
+                >
                   {canOperate && booking.status === "confirmed" && (
                     <CheckInForm booking={booking} hotelId={hotelId} canPay={canPay} tab={activeTab} suggestedDepositCents={suggestedFor(booking.total_cents)} depositPercent={checkinDepositPercent} />
+                  )}
+                  {canOperate && booking.status === "checked_in" && (
+                    <CheckoutActions booking={booking} />
                   )}
                 </BookingCard>
               ))}

@@ -1,5 +1,8 @@
+import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+
+import { qrDataURL } from "@/lib/qr";
 
 import { requirePermission } from "@/lib/auth/session";
 import { accountSummary } from "@/lib/booking-account";
@@ -149,6 +152,9 @@ export default async function BookingAccountPage({
   const stayPath = row.checkin_token
     ? `/h/${hotel.hotelSlug}/mi-estadia/${row.checkin_token}`
     : null;
+  const hostHeader = (await headers()).get("host") ?? "";
+  const stayQr =
+    stayPath && hostHeader ? await qrDataURL(`https://${hostHeader}${stayPath}`) : null;
   const { data: passData } = await supabase.rpc("booking_pass_status", { p_booking_id: row.id });
   const pass = passData as PassStatus | null;
   const canAuthorize = can(hotel.permissions, "bookings", "authorize");
@@ -216,6 +222,43 @@ export default async function BookingAccountPage({
           ← Volver a la reserva
         </Link>
         <div className="flex flex-wrap gap-2 print:hidden">
+          {stayQr && stayPath && (
+            <details className="min-w-0">
+              <summary
+                className={`cursor-pointer list-none ${buttonClass("secondary", "sm")} [&::-webkit-details-marker]:hidden`}
+              >
+                QR
+              </summary>
+              <div className="mt-2 flex max-w-full flex-wrap items-center gap-3 rounded-lg border border-stone-200 bg-white p-3 shadow-lg">
+                <details>
+                  <summary
+                    className="cursor-pointer list-none [&::-webkit-details-marker]:hidden"
+                    aria-label="Ampliar QR de Mi Estadía"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={stayQr} alt={`QR Mi Estadía ${row.code}`} width={140} height={140} />
+                  </summary>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={stayQr}
+                    alt={`QR Mi Estadía ${row.code} ampliado`}
+                    width={320}
+                    height={320}
+                    className="mt-2 rounded-lg border border-stone-200"
+                  />
+                </details>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-stone-700">Portal del huésped</p>
+                  <p className="mt-1 font-mono text-xs break-all text-stone-500">
+                    {`https://${hostHeader}${stayPath}`}
+                  </p>
+                  <p className="mt-1 text-xs text-stone-500">
+                    Escaneá con tu celular o tocá el QR para agrandarlo.
+                  </p>
+                </div>
+              </div>
+            </details>
+          )}
           {checkinPath && <CopyCheckinLink path={checkinPath} />}
           {stayPath && (
             <>

@@ -32,7 +32,7 @@ export async function registerAccountPayment(formData: FormData) {
   const method = String(formData.get("method") ?? "cash");
 
   if (!bookingId || !isValidPaymentAmountCents(amountCents)) {
-    back(hotelId, bookingId, "error", "Importe inválido.");
+    return { error: "Importe inválido." };
   }
 
   const result = await registerPaymentForBooking({
@@ -41,7 +41,7 @@ export async function registerAccountPayment(formData: FormData) {
     amountCents,
     method,
   });
-  if (!result.ok) back(hotelId, bookingId, "error", result.message);
+  if (!result.ok) return { error: result.message };
 
   back(hotelId, bookingId, "ok", "Pago registrado.");
 }

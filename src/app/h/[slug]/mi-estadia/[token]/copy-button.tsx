@@ -33,7 +33,7 @@ export function CopyButton({
     <button
       type="button"
       onClick={() => void copiar()}
-      className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 px-3 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-50"
+      className="inline-flex min-h-11 shrink-0 items-center rounded-lg bg-[var(--site-primary)] px-4 text-sm font-semibold text-white transition-opacity hover:opacity-90"
     >
       {copied ? copiedLabel : label}
     </button>

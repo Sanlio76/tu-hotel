@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useActionState, useState } from "react";
 
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { buttonClass } from "@/components/ui/button";
@@ -27,7 +27,7 @@ export function RegisterPaymentForm({
   bookingId: string;
   balanceCents: number;
   /** Acción de envío: por defecto la de la Cuenta; Recepción pasa la suya (misma validación, vuelta a Recepción). */
-  action?: (formData: FormData) => void | Promise<void>;
+  action?: (formData: FormData) => Promise<{ error?: string } | void>;
   /** Código/pestaña de vuelta para acciones que redirigen a un listado (Recepción). */
   bookingCode?: string;
   tab?: string;
@@ -35,9 +35,16 @@ export function RegisterPaymentForm({
   const [amountPesos, setAmountPesos] = useState("");
   const [method, setMethod] = useState("cash");
   const amountCents = Math.round((Number(amountPesos) || 0) * 100);
+  const [state, dispatch] = useActionState(
+    async (_prev: { error: string | null }, formData: FormData) => {
+      const result = await action(formData);
+      return { error: result?.error ?? null };
+    },
+    { error: null },
+  );
 
   return (
-    <form action={action} className="flex flex-wrap items-end gap-3">
+    <form action={dispatch} className="flex flex-wrap items-end gap-3">
       <input type="hidden" name="hotelId" value={hotelId} />
       <input type="hidden" name="bookingId" value={bookingId} />
       {bookingCode && <input type="hidden" name="bookingCode" value={bookingCode} />}
@@ -88,6 +95,11 @@ export function RegisterPaymentForm({
         confirmLabel="Sí, registrar pago"
         look="button"
       />
+      {state.error && (
+        <p role="alert" className="w-full text-sm font-medium text-red-700">
+          {state.error}
+        </p>
+      )}
     </form>
   );
 }

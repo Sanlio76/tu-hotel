@@ -6,17 +6,19 @@ import { renewStayPin, revealStayPin, type RenewState, type RevealState } from "
 
 const TEXT = {
   es: {
-    title: "Tu código de cargo",
+    title: "Tu PIN de consumos",
     body: "Es el código para cargar consumos a tu habitación. Se muestra una sola vez: anotalo antes de cerrar.",
     button: "Ver mi código",
-    shown: "Tu código de cargo",
+    shown: "Tu PIN de consumos",
+    note: "Anotalo: se muestra una sola vez.",
     gone: "El código ya se mostró. Si no lo anotaste, pedí uno nuevo en recepción.",
   },
   en: {
-    title: "Your room charge code",
+    title: "Your room charge PIN",
     body: "This is the code to charge purchases to your room. It is shown only once: write it down before closing.",
     button: "Show my code",
-    shown: "Your room charge code",
+    shown: "Your room charge PIN",
+    note: "Write it down: it is shown only once.",
     gone: "The code was already shown. If you didn't write it down, ask reception for a new one.",
   },
 } as const;
@@ -31,15 +33,15 @@ export function StayPin({ token, lang }: { token: string; lang: "es" | "en" }) {
   return (
     <section
       data-testid="stay-pin"
-      className="rounded-2xl border border-amber-300 bg-amber-50 p-5 shadow-sm"
+      className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm"
     >
-      <h2 className="font-semibold text-stone-900">{t.title}</h2>
+      <h2 className="text-lg font-semibold text-[var(--site-primary)]">{t.title}</h2>
       {state.pin ? (
         <div className="mt-3">
-          <p className="text-xs uppercase tracking-wide text-stone-500">{t.shown}</p>
-          <p data-testid="stay-pin-value" className="font-mono text-3xl font-semibold tracking-[0.3em]">
+          <p data-testid="stay-pin-value" className="text-4xl font-bold tracking-[0.3em] text-stone-900">
             {state.pin}
           </p>
+          <p className="mt-2 text-sm text-red-700">{t.note}</p>
         </div>
       ) : state.done ? (
         <p className="mt-2 text-sm text-stone-700">{t.gone}</p>
@@ -50,7 +52,7 @@ export function StayPin({ token, lang }: { token: string; lang: "es" | "en" }) {
           <button
             type="submit"
             disabled={pending}
-            className="mt-3 rounded-lg bg-stone-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+            className="mt-3 rounded-lg bg-[var(--site-primary)] px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
           >
             {t.button}
           </button>
@@ -93,10 +95,10 @@ export function RenewPinButton({ token, lang }: { token: string; lang: "es" | "e
     return (
       <div className="mt-3">
         <p className="text-xs uppercase tracking-wide text-stone-500">{t.shown}</p>
-        <p data-testid="stay-pin-value" className="font-mono text-3xl font-semibold tracking-[0.3em]">
+        <p data-testid="stay-pin-value" className="text-4xl font-bold tracking-[0.3em] text-stone-900">
           {state.pin}
         </p>
-        <p className="mt-1 text-sm text-stone-700">{t.note}</p>
+        <p className="mt-2 text-sm text-red-700">{t.note}</p>
       </div>
     );
   }
@@ -107,7 +109,7 @@ export function RenewPinButton({ token, lang }: { token: string; lang: "es" | "e
         <button
           type="button"
           onClick={() => setConfirming(true)}
-          className="rounded-lg border border-stone-800 px-4 py-2 text-sm font-semibold text-stone-800"
+          className="rounded-lg border border-[var(--site-primary)] px-4 py-2 text-sm font-semibold text-[var(--site-primary)] transition-opacity hover:opacity-80"
         >
           {t.renew}
         </button>
@@ -119,7 +121,7 @@ export function RenewPinButton({ token, lang }: { token: string; lang: "es" | "e
             <button
               type="submit"
               disabled={pending}
-              className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              className="rounded-lg bg-[var(--site-primary)] px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
             >
               {t.confirmYes}
             </button>
