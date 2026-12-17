@@ -8946,3 +8946,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Verificación:** typecheck/lint OK; `npm test` **514 unitarias + 419 DB**; DB nuevas: arqueo 2, aviso de limpieza 2, aprobación 4 (pedidos: sin permiso, sin propuesta, otro hotel, autoraprohibida, rechazo con motivo). E2E aislados verdes sobre build local: editor «guarda, publica, deshace…» (ruta directa de admin intacta) y recepción «Llegaron todos».
 
 **Pendiente:** revisar SQL 0143–0145; al autorizar, aplicarlas en remoto (con respaldo previo), correr los E2E de las áreas tocadas una vez cada uno, mergear y publicar. La aprobación de publicación por un no-admin no tiene E2E (falta segunda cuenta admin en el entorno; la cubren los tests de DB).
+
+## 2026-12-17 — Aplicación de 0143–0145, merges #190/#191 y publicación (Worker `f49b4b03…`) (8.300)
+
+**Contexto:** ejecución autorizada por el responsable («autorizo, continuá»): respaldo → migraciones → E2E puntuales → merges → publicación.
+
+**Hecho comprobado:**
+- **Respaldo previo:** par `tuhotel-20261217-005335` (`public` 1.416.716 bytes + `auth` 5.683 bytes), SHA-256 coincidente en origen y en la segunda copia `E:\Respaldos\tuhotel\20261217-005335\`.
+- **Migraciones:** aplicadas en remoto `0143_cash_close_report.sql`, `0144_checkout_cleaning_notice.sql` y `0145_website_publication_approval.sql` (exit 0). Verificación solo-lectura: **145 aplicadas, 0 pendientes**; funciones nuevas presentes; columnas `pending*` en `website_content`.
+- **E2E puntuales (una vez cada uno, sobre build local contra la base ya migrada):** editor «guarda, publica, deshace…» **passed** (ruta directa de admin intacta), recepción «Llegaron todos» **passed**, reportes «la ocupación cuenta…» **passed**.
+- **Merges:** #190 (`cac01fc`) y #191 (`e1b72b9`; conflicto de anexos WORKLOG/DECISIONS resuelto conservando 8.298→8.299 y D-281→D-282, typecheck OK tras resolver).
+- **Publicación:** `npm run deploy:cloudflare` desde `master` (`e1b72b9`) el **17/12/2026, 01:00:48–01:02:20 (-03:00)**, exit 0. **Nueva versión del Worker: `f49b4b03-4e9f-40c0-9024-86aafc92b3a0`** (punto de vuelta: `19d5d9ab-4feb-4b8e-91e5-17b67997c94b`). Smoke HTTP: `/login` **200**, `/h/demo-giraldilla` **200**, `/` 307 a `/login`.
+
+**Pendiente:** mergear este registro; E6 (`/settings` con rol recepción, error genérico) anotado en el informe sin corregir; decisiones heredadas como tareas propias.
