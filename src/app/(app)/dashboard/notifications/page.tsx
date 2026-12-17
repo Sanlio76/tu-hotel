@@ -5,7 +5,7 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/page-header";
 import { titleCaseName } from "@/lib/format";
-import { getImportantNotes, getNotifications } from "@/lib/notifications";
+import { getImportantNotes, getNotifications, getUnreadNotificationCount } from "@/lib/notifications";
 
 import { markAllRead, markRead } from "./actions";
 
@@ -16,7 +16,9 @@ export default async function NotificationsPage() {
   const importantNotes = await getImportantNotes(
     session.hotels.map((h) => h.hotelId),
   );
-  const unread = notifications.filter((n) => !n.read).length;
+  // La lista carga las últimas 50: el total sin leer del encabezado es el
+  // conteo exacto (el mismo del badge del sidebar), no el de la página.
+  const unreadTotal = await getUnreadNotificationCount();
 
   // Agrupadas por tipo, con contador por grupo.
   const TYPE_LABEL: Record<string, string> = {
@@ -47,9 +49,9 @@ export default async function NotificationsPage() {
           </Link>
         }
         title="Notificaciones"
-        description={unread > 0 ? `${unread} sin leer` : "Sin novedades"}
+        description={unreadTotal > 0 ? `${unreadTotal} sin leer` : "Sin novedades"}
         actions={
-          unread > 0 ? (
+          unreadTotal > 0 ? (
             <form action={markAllRead}>
               <button
                 type="submit"

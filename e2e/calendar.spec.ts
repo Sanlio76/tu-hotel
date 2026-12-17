@@ -270,7 +270,7 @@ test.describe("calendario", () => {
         ).first();
         const box = await cell.boundingBox();
         expect(box).toBeTruthy();
-        await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+        await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2, { steps: 6 });
       }
       await page.mouse.up();
       await expect(page.getByRole("heading", { name: "Nueva reserva" })).toBeVisible({

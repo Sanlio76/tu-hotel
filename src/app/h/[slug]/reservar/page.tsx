@@ -26,6 +26,13 @@ function todayISO(timezone?: string): string {
   return hotelToday(timezone);
 }
 
+/** Suma días a una fecha ISO (YYYY-MM-DD) en UTC, sin deriva por zona horaria. */
+function addDaysISO(iso: string, days: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const dt = new Date(Date.UTC(y ?? 2000, (m ?? 1) - 1, (d ?? 1) + days));
+  return dt.toISOString().slice(0, 10);
+}
+
 function nightsBetween(checkin: string, checkout: string): number {
   const a = new Date(checkin).getTime();
   const b = new Date(checkout).getTime();
@@ -218,7 +225,7 @@ export default async function ReservarPage({
             <input
               type="date"
               name="checkout"
-              defaultValue={checkout ?? todayISO(hotel.timezone)}
+              defaultValue={checkout ?? addDaysISO(checkin ?? todayISO(hotel.timezone), 1)}
               className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
             />
           </label>

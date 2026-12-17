@@ -1573,6 +1573,7 @@ export function WebsiteEditor({
     const editing = activeCanvas.objects.find((o) => o.id === phoneEditId) ?? null;
     return (
       <div className="flex h-full flex-col bg-stone-100">
+        <h1 className="sr-only">Editor del sitio web</h1>
         <header className="flex h-14 shrink-0 items-center gap-2 border-b border-stone-200 bg-white px-3">
           <Link
             href="/dashboard"
@@ -2302,6 +2303,7 @@ export function WebsiteEditor({
 
   return (
     <div className="flex h-full flex-col bg-white">
+      <h1 className="sr-only">Editor del sitio web</h1>
       {/* Barra superior (56 px) */}
       <header className="flex h-14 shrink-0 items-center gap-2 border-b border-stone-200 bg-white px-3">
         <Link

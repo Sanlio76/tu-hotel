@@ -8898,3 +8898,15 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Publicación:** `npm run deploy:cloudflare` desde `master` el **16/12/2026, 23:26:48–23:28:04 (-03:00)**, exit 0. **Nueva versión del Worker: `19d5d9ab-4feb-4b8e-91e5-17b67997c94b`** (mismo código de app que `29c31a1c…`; solo se mergeó el registro #185 desde la publicación anterior). Smoke HTTP: `/login` **200**, `/h/demo-giraldilla` **200**, `/` 307 a `/login`.
 
 **Pendiente:** mergear este registro; segunda copia del respaldo fuera de la PC; decisiones heredadas (`MFA_ENFORCEMENT_ENABLED`, `APP_ENV=production`, dependencias, `docs/manuales/`) como tareas propias.
+
+## 2026-12-16 — Informe de uso 2: re-prueba completa en web publicada y fixes chicos (8.297)
+
+**Contexto:** re-prueba exhaustiva pedida por el responsable (web publicada, flujos que escriben, cuentas demo). Informe completo agregado en `D:\Desktop\DATOS PARA CLAUD.txt` («INFORME DE USO 2»). Fixes en esta rama, **sin publicar**.
+
+**Hecho comprobado:**
+- **Probado en vivo:** login y sitio público sin errores; barrido autenticado 0 errores de consola/4xx-5xx (1ª pasada); ciclo de Recepción completo con reserva QA (check-in con seña/PIN → cobro parcial → check-out con saldo y motivo, verificado en base); rol recepción con usuario QA creado en `/admin` (cambio de contraseña temporal → sidebar acotada, Nueva reserva con seña visible, Recepción OK; usuario eliminado al final); respaldo JSON descargado en vivo e válido; CSV reportes 200 (PDF 501 conocido E.64); agenda destacar toggle; venta POS de prueba cobrada; notificaciones marcadas leídas (208 → 0).
+- **Errores reales encontrados y corregidos en esta rama:** (1) Notificaciones: el encabezado contaba sin leer sobre las primeras 50 (probado: badge 55 vs encabezado 50) → ahora usa `getUnreadNotificationCount()` exacto. (2) Formularios públicos con salida = ingreso por defecto → salida = ingreso + 1 día (home y `/reservar`). (3) Editor web sin `<h1>` → `h1` sr-only en layouts de escritorio y teléfono. (4) `rates-occupancy` omitido → fixture con habitación QA temporal (pasa). (5) Arrastre del Calendario con `steps: 6` por celda.
+- **Observación no corregida:** con rol recepción, `/settings` responde 200 con el boundary genérico «Algo salió mal» en vez de un acceso denegado claro (baja).
+- **Verificación:** typecheck/lint OK; `npm test` **513 unitarias + 411 DB**; E2E aislados verdes sobre build local (`rates-occupancy` «Panel y web cobran», `calendar` clic y arrastre).
+
+**Pendiente:** revisión/merge de esta rama y publicación para que los fixes lleguen a producción (hoy sigue `19d5d9ab…` sin ellos); E6 (settings con recepción) queda anotado en el informe.
