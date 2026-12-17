@@ -8887,3 +8887,14 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Re-publicación:** `npm run deploy:cloudflare` desde `master` el **16/12/2026, 20:30:00–20:31:11 (-03:00)**, exit 0. **Nueva versión del Worker: `29c31a1c-7e1e-4b95-9300-b752c13bbae0`** (el código de app no cambió respecto de `4887f13a…`: solo se mergeó el registro #185 y corrió la suite; punto de vuelta: `4887f13a-e6a9-4e81-8b20-fa50978af714`). Smoke HTTP: `/login` **200**, `/h/demo-giraldilla` **200**, `/` 307 a `/login`.
 
 **Pendiente:** mergear este registro; segunda copia del respaldo fuera de la PC; decisiones heredadas (`MFA_ENFORCEMENT_ENABLED`, `APP_ENV=production`, dependencias, `docs/manuales/`) como tareas propias.
+
+## 2026-12-16 — Respaldo nuevo y publicación desde `master` (Worker `19d5d9ab…`) (8.295)
+
+**Contexto:** pedido del responsable («hacé el respaldo y publicamos»): respaldo fresco y despliegue desde `master` actualizado.
+
+**Hecho comprobado:**
+- **Previo:** `master` actualizado con `origin/master` y limpio (commit `2629bc1`, merge del registro #185); base remota con **142 migraciones aplicadas y 0 pendientes**. Versión vigente hasta ahora: **`29c31a1c-7e1e-4b95-9300-b752c13bbae0`** (100%), anotada como punto de vuelta.
+- **Respaldo nuevo:** par `tuhotel-20261216-232514` (`public` 1.411.169 bytes + `auth` 5.456 bytes), SHA-256 coincidente con manifiestos en ambos. La segunda copia fuera de la PC sigue pendiente (manual).
+- **Publicación:** `npm run deploy:cloudflare` desde `master` el **16/12/2026, 23:26:48–23:28:04 (-03:00)**, exit 0. **Nueva versión del Worker: `19d5d9ab-4feb-4b8e-91e5-17b67997c94b`** (mismo código de app que `29c31a1c…`; solo se mergeó el registro #185 desde la publicación anterior). Smoke HTTP: `/login` **200**, `/h/demo-giraldilla` **200**, `/` 307 a `/login`.
+
+**Pendiente:** mergear este registro; segunda copia del respaldo fuera de la PC; decisiones heredadas (`MFA_ENFORCEMENT_ENABLED`, `APP_ENV=production`, dependencias, `docs/manuales/`) como tareas propias.
