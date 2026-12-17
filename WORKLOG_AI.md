@@ -8960,6 +8960,18 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente:** mergear este registro; E6 (`/settings` con rol recepción, error genérico) anotado en el informe sin corregir; decisiones heredadas como tareas propias.
 
+## 2026-12-17 — Dependencias sin vulnerabilidades y manuales versionados (8.304)
+
+**Contexto:** punto 1 del cierre operativo («vamos con el 1»): dependencias, copia del respaldo y manuales.
+
+**Hecho comprobado:**
+- **Copia del respaldo:** confirmada en `D:\Respaldos\tuhotel` con segunda copia en `E:\Respaldos\tuhotel` (pares verificados por SHA-256 en ambas unidades; el último es `20261217-011632`, del deploy anterior).
+- **Dependencias:** `npm audit` inicial **6 vulnerabilidades** (1 crítica, 4 moderadas, 1 baja). `npm audit fix` (sin force) dejó 4 moderadas de la cadena `terser ← @node-minify/terser ← @opennextjs/aws ← @opennextjs/cloudflare`, cuyo fix por `--force` **bajaba `@opennextjs/cloudflare` a 0.2.1 (breaking)**. En su lugar: `overrides: { "terser": "^5.51.4" }` en `package.json` (versión parcheada GHSA-6jpm-p5cq-9q44, mismo major 5.x). Resultado: **`npm audit`: 0 vulnerabilidades** (diff chico: `package.json` + lockfile).
+- **Manuales versionados:** se agregan `docs/manuales/` (calendario, configuración y equipo, ~0,15 MB c/u) que estaban sin versionar.
+- **Verificación:** typecheck/lint OK; `npm test` **517 unitarias + 419 DB**; `npm run build:cloudflare` OK (la cadena OpenNext/terser compila con el override).
+
+**Pendiente:** mergear esta rama y publicar para que el lockfile nuevo llegue a producción en el próximo deploy (el Worker vigente no cambia por esto hasta desplegar); decisiones heredadas restantes (`MFA_ENFORCEMENT_ENABLED`, `APP_ENV=production`) como tareas propias.
+
 ## 2026-12-17 — Fix E6: acceso denegado claro en el panel (8.302)
 
 **Contexto:** corrección del pendiente E6 del informe de uso 2, pedida por el responsable junto con el merge de #193.
