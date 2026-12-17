@@ -183,7 +183,7 @@ export default function SecurityClient() {
       {loading ? (
         <p className="text-sm text-stone-500">Cargando…</p>
       ) : factor ? (
-        <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+        <section className="rounded-2xl border border-stone-200 bg-white shadow-sm p-6 shadow-sm">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden="true">
@@ -246,7 +246,7 @@ export default function SecurityClient() {
           )}
         </section>
       ) : (
-        <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+        <section className="rounded-2xl border border-stone-200 bg-white shadow-sm p-6 shadow-sm">
           <h2 className="font-medium text-stone-900">2FA desactivada</h2>
           <p className="mt-1 text-sm text-stone-600">
             Activá la verificación en dos pasos con una app de autenticación
@@ -259,7 +259,7 @@ export default function SecurityClient() {
                 1. Escaneá este código con tu app de autenticación:
               </p>
               <div
-                className="inline-block rounded-xl border border-stone-200 bg-white p-3"
+                className="inline-block rounded-2xl border border-stone-200 bg-white shadow-sm p-3"
                 dangerouslySetInnerHTML={{ __html: qrCode }}
               />
               {secret && (

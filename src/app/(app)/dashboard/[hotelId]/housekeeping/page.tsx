@@ -116,7 +116,7 @@ export default async function HousekeepingPage({
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {withOccupancy.map((room) => (
-            <li key={room.id} className="rounded-xl border border-stone-200 bg-white p-4">
+            <li key={room.id} className="rounded-2xl border border-stone-200 bg-white shadow-sm p-4">
               <div className="flex items-start justify-between">
                 <div>
                   <p className="font-medium">

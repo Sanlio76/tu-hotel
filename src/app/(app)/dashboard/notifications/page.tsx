@@ -93,7 +93,7 @@ export default async function NotificationsPage() {
       )}
 
       {notifications.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
+        <p className="rounded-2xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
           Todavía no hay notificaciones. Cuando llegue una solicitud desde la
           web, va a aparecer acá.
         </p>
@@ -108,7 +108,7 @@ export default async function NotificationsPage() {
                   : `${group.items.length}`}
               </Badge>
             </h2>
-            <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
+            <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
               {group.items.map((notification) => (
             <li
               key={notification.id}

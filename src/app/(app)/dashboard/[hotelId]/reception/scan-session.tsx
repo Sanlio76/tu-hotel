@@ -93,7 +93,7 @@ export function ScanSessionLauncher({ hotelId }: { hotelId: string }) {
       </button>
       {error && <p className="max-w-64 text-xs text-red-700">{error}</p>}
       {sessionId && qrDataUrl && (
-        <div className="w-64 rounded-2xl border border-stone-200 bg-white p-4 text-center shadow-sm">
+        <div className="w-64 rounded-2xl border border-stone-200 bg-white shadow-sm p-4 text-center shadow-sm">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={qrDataUrl} alt="QR para escanear con el celular" className="mx-auto h-44 w-44" />
           <p className="mt-2 text-xs leading-relaxed text-stone-600">

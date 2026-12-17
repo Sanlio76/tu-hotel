@@ -19,7 +19,7 @@ export function OwnPasswordForm() {
   }, [state]);
 
   return (
-    <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+    <section className="rounded-2xl border border-stone-200 bg-white shadow-sm p-6 shadow-sm">
       <h2 className="font-medium text-stone-900">Contraseña</h2>
       <p className="mt-1 text-sm text-stone-600">
         Al cambiarla se cierran tus sesiones en otros equipos; en este seguís adentro.

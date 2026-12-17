@@ -105,6 +105,23 @@ export async function revokeOneTimeChargeCode(
   return {};
 }
 
+export type RenewState = { pin: string | null; error: string | null; done: boolean };
+
+/**
+ * Renueva el código de cargo desde el portal (0146): genera uno nuevo (el
+ * anterior deja de funcionar) y lo devuelve para mostrarlo una sola vez.
+ */
+export async function renewStayPin(_prev: RenewState, formData: FormData): Promise<RenewState> {
+  const token = String(formData.get("token") ?? "");
+  if (!UUID_RE.test(token)) return { pin: null, error: "Token inválido.", done: false };
+  const supabase = createAnonClient();
+  const { data, error } = await supabase.rpc("guest_renew_charge_pin", { p_token: token });
+  if (error) return { pin: null, error: error.message, done: false };
+  if (typeof data !== "string" || !/^\d{6}$/.test(data))
+    return { pin: null, error: "No se pudo renovar el código. Pedilo en recepción.", done: false };
+  return { pin: data, error: null, done: true };
+}
+
 /** Muestra una sola vez el código de cargo reemitido (0111); la base lo borra al leerlo. */
 export async function revealStayPin(_prev: RevealState, formData: FormData): Promise<RevealState> {
   const token = String(formData.get("token") ?? "");

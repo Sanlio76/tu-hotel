@@ -16,7 +16,7 @@ export function Card({
 }) {
   return (
     <section
-      className={`rounded-2xl border border-stone-200 bg-white p-6 ${className}`}
+      className={`rounded-2xl border border-stone-200 bg-white shadow-sm p-6 ${className}`}
     >
       {title ? (
         <div className="space-y-1">

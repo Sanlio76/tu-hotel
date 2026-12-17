@@ -20,12 +20,22 @@ type Shared = {
   confirmLabel: string;
   /** «link»: texto rojo (pie de un panel); «button»: botón con borde rojo (filas de una lista). */
   look?: "link" | "button";
+  /**
+   * «md» (defecto): objetivo táctil de 44px. «sm»: fila de lista, mismo tamaño
+   * que el resto de acciones de la fila (lenguaje A, 17/12/2026).
+   */
+  size?: "sm" | "md";
 };
 
 const TRIGGER: Record<NonNullable<Shared["look"]>, string> = {
   link: "inline-flex min-h-11 items-center rounded-lg px-1 text-sm font-medium text-red-700 hover:underline disabled:opacity-50",
   button:
-    "inline-flex min-h-11 items-center rounded-lg border border-red-300 bg-white px-3 text-sm font-medium text-red-700 transition-colors hover:bg-red-50 disabled:opacity-50",
+    "inline-flex items-center justify-center rounded-lg border border-red-300 bg-white font-semibold text-red-700 transition-colors outline-none hover:bg-red-50 focus-visible:ring-2 focus-visible:ring-red-600/30 disabled:opacity-50",
+};
+
+const TRIGGER_SIZE: Record<NonNullable<Shared["size"]>, string> = {
+  sm: "px-4 py-2 text-sm",
+  md: "min-h-11 px-3 text-sm",
 };
 
 function ConfirmFlow({
@@ -33,21 +43,23 @@ function ConfirmFlow({
   question,
   confirmLabel,
   look = "link",
+  size = "md",
   pending = false,
   pendingLabel,
   onConfirm,
 }: Shared & { pending?: boolean; pendingLabel?: string; onConfirm?: () => void }) {
   const [asking, setAsking] = useState(false);
+  const triggerCls = `${TRIGGER[look]} ${look === "button" ? TRIGGER_SIZE[size] : ""}`;
   if (pending) {
     return (
-      <button type="button" disabled className={TRIGGER[look]}>
+      <button type="button" disabled className={triggerCls}>
         {pendingLabel ?? label}
       </button>
     );
   }
   if (!asking) {
     return (
-      <button type="button" onClick={() => setAsking(true)} className={TRIGGER[look]}>
+      <button type="button" onClick={() => setAsking(true)} className={triggerCls}>
         {label}
       </button>
     );

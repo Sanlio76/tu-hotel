@@ -156,7 +156,7 @@ export default async function MaintenancePage({
       {ok && <Alert tone="ok">{ok}</Alert>}
 
       {canCreate && (
-        <details className="rounded-2xl border border-stone-200 bg-white p-6">
+        <details className="rounded-2xl border border-stone-200 bg-white shadow-sm p-6">
           <summary className="cursor-pointer text-base font-semibold text-stone-900">
             Nueva incidencia
           </summary>
@@ -189,7 +189,7 @@ export default async function MaintenancePage({
               <option value="normal">Normal</option>
               <option value="high">Alta</option>
             </select>
-            <fieldset className="grid gap-3 rounded-xl border border-stone-200 p-3 text-sm sm:col-span-4 sm:grid-cols-3">
+            <fieldset className="grid gap-3 rounded-2xl border border-stone-200 p-3 text-sm sm:col-span-4 sm:grid-cols-3">
               <label className="flex items-center gap-2 sm:col-span-3">
                 <input type="checkbox" name="outOfService" />
                 <span>
@@ -268,7 +268,7 @@ export default async function MaintenancePage({
             }
           />
         ) : (
-          <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
+          <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
             {ticketList.map((ticket) => (
               <li key={ticket.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
                 <div>

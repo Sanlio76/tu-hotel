@@ -115,7 +115,7 @@ export async function TypesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
               </>
             );
             return (
-              <li key={category.id} className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+              <li key={category.id} className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
                 {canEdit ? (
                   <Link
                     href={lodgingHref(hotelId, { tab: "tipos", edit: category.id })}

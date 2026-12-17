@@ -90,7 +90,7 @@ export function FilterTable<T>({
       {rows.length === 0 ? (
         empty
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white">
+        <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white shadow-sm">
           <table className="w-full min-w-[560px] text-sm">
             <thead>
               <tr className="border-b border-stone-200 bg-[#F6F3EC] text-left">

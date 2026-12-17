@@ -55,7 +55,7 @@ export function CierreDia({
   return (
     <section
       id="cierre-imprimible"
-      className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm"
+      className="space-y-4 rounded-2xl border border-stone-200 bg-white shadow-sm p-5 shadow-sm"
     >
       <style>{`
         @media print {

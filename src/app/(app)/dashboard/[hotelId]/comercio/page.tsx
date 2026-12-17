@@ -391,7 +391,7 @@ export default async function ComercioPage({
           </h2>
 
           <div className="grid gap-4 lg:grid-cols-3">
-            <details className="rounded-2xl border border-stone-200 bg-white p-6">
+            <details className="rounded-2xl border border-stone-200 bg-white shadow-sm p-6">
               <summary className="cursor-pointer text-base font-semibold text-stone-900">
                 Nuevo producto
               </summary>
@@ -457,7 +457,7 @@ export default async function ComercioPage({
               </form>
             </details>
 
-            <details className="rounded-2xl border border-stone-200 bg-white p-6">
+            <details className="rounded-2xl border border-stone-200 bg-white shadow-sm p-6">
               <summary className="cursor-pointer text-base font-semibold text-stone-900">
                 Nuevo punto de venta
               </summary>
@@ -472,7 +472,7 @@ export default async function ComercioPage({
               </form>
             </details>
 
-            <details className="rounded-2xl border border-stone-200 bg-white p-6">
+            <details className="rounded-2xl border border-stone-200 bg-white shadow-sm p-6">
               <summary className="cursor-pointer text-base font-semibold text-stone-900">
                 Nueva categoría
               </summary>
@@ -523,7 +523,7 @@ export default async function ComercioPage({
           )}
 
           {canSettingsManage && points.length > 0 && (
-            <section className="space-y-3 rounded-2xl border border-stone-200 bg-white p-6">
+            <section className="space-y-3 rounded-2xl border border-stone-200 bg-white shadow-sm p-6">
               <h3 className="text-base font-semibold text-stone-900">
                 Cuentas de Mercado Pago por punto (QR dinámico)
               </h3>
@@ -740,7 +740,7 @@ export default async function ComercioPage({
             />
           )
         ) : (
-          <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white">
+          <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
             {pagedSales.map((s) => (
               <li
                 key={s.id}

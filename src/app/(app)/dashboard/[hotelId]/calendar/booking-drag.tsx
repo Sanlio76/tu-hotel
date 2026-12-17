@@ -498,21 +498,21 @@ export function BookingInteractionProvider({
               </div>
               <div className="flex justify-between">
                 <dt className="text-stone-500">Total</dt>
-                <dd>{formatMoney(panelLine.totalCents)}</dd>
+                <dd className="font-mono tabular-nums">{formatMoney(panelLine.totalCents)}</dd>
               </div>
               {panelLine.origin === "web" && panelLine.depositCents !== null && (
                 <div className="flex justify-between">
                   <dt className="text-stone-500">Seña esperada</dt>
-                  <dd>{formatMoney(panelLine.depositCents)}</dd>
+                  <dd className="font-mono tabular-nums">{formatMoney(panelLine.depositCents)}</dd>
                 </div>
               )}
               <div className="flex justify-between">
                 <dt className="text-stone-500">Pagado</dt>
-                <dd>{formatMoney(panelLine.paymentsCents)}</dd>
+                <dd className="font-mono tabular-nums">{formatMoney(panelLine.paymentsCents)}</dd>
               </div>
               <div className="flex justify-between font-medium">
                 <dt className="text-stone-500">Saldo</dt>
-                <dd>
+                <dd className="font-mono tabular-nums">
                   {formatMoney(
                     panelLine.totalCents + panelLine.chargesCents - panelLine.paymentsCents,
                   )}
@@ -580,7 +580,7 @@ export function BookingInteractionProvider({
           aria-modal="true"
           aria-label="Confirmar movimiento de reserva"
         >
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+          <div className="w-full max-w-md rounded-2xl border border-stone-200 bg-white p-6 shadow-2xl">
             <h2 className="text-lg font-semibold">Confirmar movimiento</h2>
             <dl className="mt-3 space-y-1.5 text-sm">
               <div className="flex justify-between gap-3">
@@ -733,7 +733,7 @@ function PanelMoveForm({
             value={checkIn}
             onChange={(e) => setCheckIn(e.target.value)}
             required
-            className="mt-1 w-full rounded-lg border border-stone-300 px-2 py-1.5 text-sm outline-none focus:border-stone-900"
+            className="mt-1 w-full rounded-lg border border-stone-300 px-2 py-1.5 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
           />
         </label>
         <label className="text-xs text-stone-600">
@@ -743,7 +743,7 @@ function PanelMoveForm({
             value={checkOut}
             onChange={(e) => setCheckOut(e.target.value)}
             required
-            className="mt-1 w-full rounded-lg border border-stone-300 px-2 py-1.5 text-sm outline-none focus:border-stone-900"
+            className="mt-1 w-full rounded-lg border border-stone-300 px-2 py-1.5 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
           />
         </label>
       </div>
@@ -752,7 +752,7 @@ function PanelMoveForm({
         <select
           value={roomId}
           onChange={(e) => setRoomId(e.target.value)}
-          className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm outline-none focus:border-stone-900"
+          className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
         >
           {rooms.map((r) => (
             <option key={r.id} value={r.id}>

@@ -97,3 +97,12 @@ body {
     animation: none;
   }
 }
+
+/* Flecha de desplegables <details>: gira al abrir (resumen con botón primario). */
+.details-chevron {
+  display: inline-block;
+  transition: transform 0.2s ease;
+}
+details[open] .details-chevron {
+  transform: rotate(180deg);
+}

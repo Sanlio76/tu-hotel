@@ -8,7 +8,7 @@ import { can } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { Alert } from "@/components/ui/alert";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClass } from "@/components/ui/button";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
@@ -35,6 +35,18 @@ const STATUS_TONE: Record<string, BadgeTone> = {
   checked_in: "success",
   checked_out: "neutral",
   no_show: "danger",
+};
+
+// Franja de estado a la izquierda de la tarjeta (N2 operativa, paleta A):
+// el estado se reconoce por color sin leer el badge.
+const STATUS_BAR: Record<string, string> = {
+  pending: "bg-amber-600",
+  confirmed: "bg-emerald-700",
+  checked_in: "bg-brand-800",
+  checked_out: "bg-stone-400",
+  cancelled: "bg-red-700",
+  expired: "bg-stone-400",
+  no_show: "bg-orange-700",
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -106,6 +118,13 @@ function pesos(cents: number): string {
   return formatMoney(cents);
 }
 
+/** Iniciales para el avatar de la tarjeta (lenguaje A): «Leonel López» → «LL». */
+function initialsOf(fullName: string | null | undefined): string {
+  const parts = (fullName ?? "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "—";
+  return (parts[0]![0]! + (parts[parts.length - 1]![0] ?? "")).toUpperCase();
+}
+
 export default async function BookingsPage({
   params,
   searchParams,
@@ -144,8 +163,9 @@ export default async function BookingsPage({
   // (respaldo bajo demanda; pg_cron lo automatiza cuando esté habilitado).
   await supabase.rpc("expire_pending_bookings_for_hotel", { p_hotel_id: hotelId });
 
-  // Filtros del servidor: texto (código o huésped) y estado, con paginación.
+  // Filtros del servidor: texto (código, huésped o habitación) y estado, con paginación.
   let guestIdsForQuery: string[] = [];
+  let bookingIdsByRoomForQuery: string[] = [];
   if (q) {
     const safe = sanitizeIlike(q);
     const { data: guestHits } = await supabase
@@ -157,6 +177,26 @@ export default async function BookingsPage({
       )
       .limit(50);
     guestIdsForQuery = ((guestHits ?? []) as Array<{ id: string }>).map((g) => g.id);
+    const { data: roomHits } = await supabase
+      .from("rooms")
+      .select("id")
+      .eq("hotel_id", hotelId)
+      .ilike("code", `%${safe}%`)
+      .limit(50);
+    const roomIds = ((roomHits ?? []) as Array<{ id: string }>).map((r) => r.id);
+    if (roomIds.length > 0) {
+      const { data: lineHits } = await supabase
+        .from("booking_rooms")
+        .select("booking_id")
+        .eq("hotel_id", hotelId)
+        .in("room_id", roomIds)
+        .limit(200);
+      bookingIdsByRoomForQuery = [
+        ...new Set(
+          ((lineHits ?? []) as Array<{ booking_id: string }>).map((l) => l.booking_id),
+        ),
+      ];
+    }
   }
 
   const applyBookingFilters = <T extends object>(
@@ -172,11 +212,12 @@ export default async function BookingsPage({
     if (statuses.length > 0) next = next.in("status", statuses);
     if (q) {
       const safe = sanitizeIlike(q);
-      next = next.or(
-        guestIdsForQuery.length > 0
-          ? `code.ilike.%${safe}%,guest_id.in.(${guestIdsForQuery.join(",")})`
-          : `code.ilike.%${safe}%`,
-      );
+      const parts = [`code.ilike.%${safe}%`];
+      if (guestIdsForQuery.length > 0)
+        parts.push(`guest_id.in.(${guestIdsForQuery.join(",")})`);
+      if (bookingIdsByRoomForQuery.length > 0)
+        parts.push(`id.in.(${bookingIdsByRoomForQuery.join(",")})`);
+      next = next.or(parts.join(","));
     }
     return next as T;
   };
@@ -290,7 +331,7 @@ export default async function BookingsPage({
         total={total}
         page={pagination.page}
         totalPages={totalPagesFor(total, pagination.pageSize)}
-        searchPlaceholder="Buscar por código o huésped…"
+        searchPlaceholder="Buscar por código, huésped o habitación…"
       />
 
       {bookings.length === 0 ? (
@@ -318,37 +359,169 @@ export default async function BookingsPage({
           }
         />
       ) : (
-        <ul className="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white">
+        <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
           {bookings.map((booking) => (
-            <li key={booking.id} id={`booking-${booking.code}`} className="scroll-mt-24 px-5 py-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
+            <li key={booking.id} id={`booking-${booking.code}`} className="relative scroll-mt-24 px-5 py-4">
+              <span
+                aria-hidden="true"
+                className={`absolute top-0 bottom-0 left-0 w-2 ${STATUS_BAR[booking.status] ?? "bg-stone-300"}`}
+              />
+              <div className="grid gap-4 sm:grid-cols-3">
                 <div>
-                  <p className="font-mono text-sm font-medium">{booking.code}</p>
-                  <p className="mt-1 flex flex-wrap items-center gap-2 text-sm font-medium">
-                    {titleCaseName(booking.guests?.full_name) || "—"}
+                <div className="flex items-start gap-3">
+                  <span
+                    aria-hidden="true"
+                    className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-50 text-sm font-bold text-brand-800 ring-1 ring-brand-100"
+                  >
+                    {initialsOf(booking.guests?.full_name)}
+                  </span>
+                  <div>
+                  <p className="flex flex-wrap items-center gap-2 font-mono text-[11px] tracking-wide text-stone-500">
+                    <span className="uppercase">{booking.code}</span>
                     {isRecurrent(booking) && <Badge tone="info">Recurrente</Badge>}
+                  </p>
+                  <p className="mt-0.5 text-base font-bold text-stone-900">
+                    {titleCaseName(booking.guests?.full_name) || "—"}
                   </p>
                   <p className="text-sm text-stone-500">
                     {formatStayRange(booking.check_in, booking.check_out)}
                   </p>
-                  <p className="mt-1 text-xs text-stone-500">
-                    {booking.booking_rooms
-                      .map((line) => line.rooms?.code ?? "?")
-                      .join(", ")}
-                  </p>
-                  <div className="mt-3 max-w-md rounded-lg bg-stone-50 p-3 text-sm">
-                    <p className="flex items-center justify-between font-medium">
+                  </div>
+                </div>
+              <div className="mt-4 flex flex-wrap items-center gap-2" style={{ paddingLeft: 48 }}>
+                {canConfirm && booking.status === "pending" && (
+                  <form action={confirmBooking}>
+                    <input type="hidden" name="hotelId" value={hotelId} />
+                    <input type="hidden" name="bookingId" value={booking.id} />
+                    <button type="submit" className={buttonClass("primary", "md")}>
+                      Confirmar
+                    </button>
+                  </form>
+                )}
+                {canOperate && booking.status === "confirmed" && (
+                  <>
+                    <form action={checkInBooking}>
+                      <input type="hidden" name="hotelId" value={hotelId} />
+                      <input type="hidden" name="bookingId" value={booking.id} />
+                      <input type="hidden" name="bookingCode" value={booking.code} />
+                      <button type="submit" className={buttonClass("primary", "md")}>
+                        Check-in
+                      </button>
+                    </form>
+                    <details className="relative">
+                      <summary className={`cursor-pointer list-none ${buttonClass("secondary", "md")}`}>
+                        No show
+                      </summary>
+                      <form
+                        action={markNoShow}
+                        className="absolute right-0 z-10 mt-1 w-64 space-y-2 rounded-[14px] border border-stone-200 bg-white p-3 shadow-lg"
+                      >
+                        <input type="hidden" name="hotelId" value={hotelId} />
+                        <input type="hidden" name="bookingId" value={booking.id} />
+                        <p className="text-xs text-stone-600">
+                          Libera la habitación. Se puede deshacer mientras no se vuelva a vender.
+                        </p>
+                        <input
+                          name="reason"
+                          required
+                          minLength={3}
+                          maxLength={300}
+                          aria-label="Motivo del no-show"
+                          placeholder="Motivo (ej. no llegó ni avisó)"
+                          className="w-full rounded-lg border border-stone-300 px-2.5 py-1.5 text-xs transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
+                        />
+                        <button
+                          type="submit"
+                          className="rounded-lg bg-red-700 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-red-600"
+                        >
+                          Confirmar no-show
+                        </button>
+                      </form>
+                    </details>
+                  </>
+                )}
+                {/* Cancelar va después de la acción principal en el DOM (sin clases de orden): fila 2 indentada. */}
+                {canCancel && ["pending", "confirmed"].includes(booking.status) && (
+                  <form action={cancelBooking} className="basis-full" style={{ paddingLeft: 22 }}>
+                    <input type="hidden" name="hotelId" value={hotelId} />
+                    <input type="hidden" name="bookingId" value={booking.id} />
+                    <ConfirmSubmit
+                      look="button"
+                      size="sm"
+                      label="Cancelar reserva"
+                      question={`¿Cancelar la reserva ${booking.code}? Libera las habitaciones.`}
+                      confirmLabel="Sí, cancelar reserva"
+                    />
+                  </form>
+                )}
+                {canOperate && booking.status === "no_show" && (
+                  <details className="relative">
+                    <summary className={`cursor-pointer list-none ${buttonClass("secondary", "md")}`}>
+                      Deshacer no-show
+                    </summary>
+                    <form
+                      action={undoNoShow}
+                      className="absolute right-0 z-10 mt-1 w-64 space-y-2 rounded-[14px] border border-stone-200 bg-white p-3 shadow-lg"
+                    >
+                      <input type="hidden" name="hotelId" value={hotelId} />
+                      <input type="hidden" name="bookingId" value={booking.id} />
+                      <input
+                        name="reason"
+                        required
+                        minLength={3}
+                        maxLength={300}
+                        aria-label="Motivo para deshacer el no-show"
+                        placeholder="Motivo (ej. llegó tarde)"
+                        className="w-full rounded-lg border border-stone-300 px-2.5 py-1.5 text-xs transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
+                      />
+                      <button type="submit" className={buttonClass("primary", "md")}>
+                        Volver a confirmada
+                      </button>
+                    </form>
+                  </details>
+                )}
+                {canOperate &&
+                  booking.status === "checked_out" &&
+                  reviewUrl &&
+                  !booking.guests?.do_not_contact &&
+                  (booking.review_requested_at ? (
+                    <Badge tone="success">
+                      Reseña pedida{" "}
+                      {new Date(booking.review_requested_at).toLocaleDateString("es-AR")}
+                    </Badge>
+                  ) : (
+                    <form action={requestReview}>
+                      <input type="hidden" name="hotelId" value={hotelId} />
+                      <input type="hidden" name="bookingId" value={booking.id} />
+                      <button type="submit" className={buttonClass("secondary", "md")}>
+                        Pedir reseña
+                      </button>
+                    </form>
+                  ))}
+                {canOperate && booking.status === "checked_in" && (
+                  <form action={checkOutBooking}>
+                    <input type="hidden" name="hotelId" value={hotelId} />
+                    <input type="hidden" name="bookingId" value={booking.id} />
+                    <button type="submit" className={buttonClass("primary", "md")}>
+                      Check-out
+                    </button>
+                  </form>
+                )}
+              </div>
+                </div>
+                <div className="rounded-xl border border-stone-200 bg-stone-50 p-4 text-sm">
+                    <p className="flex items-center justify-between text-base font-semibold">
                       Cuenta
                       <Link
                         href={`/dashboard/${hotelId}/bookings/cuenta/${booking.id}`}
-                        className="text-xs font-medium text-brand-800 underline"
+                        className="text-xs font-semibold text-brand-800 hover:underline"
                       >
                         Detalle de cuenta
                       </Link>
                     </p>
                     <p className="mt-1 flex justify-between">
                       <span className="text-stone-600">Alojamiento</span>
-                      <span>{pesos(booking.total_cents)}</span>
+                      <span className="font-mono tabular-nums">{pesos(booking.total_cents)}</span>
                     </p>
                     {booking.booking_charges.map((charge) => (
                       <p key={charge.id} className="flex justify-between gap-2">
@@ -371,165 +544,38 @@ export default async function BookingsPage({
                     ))}
                     <p className="flex justify-between">
                       <span className="text-stone-600">Pagos</span>
-                      <span>−{pesos(accountSummary(booking).paymentsCents)}</span>
+                      <span className="font-mono tabular-nums">−{pesos(accountSummary(booking).paymentsCents)}</span>
                     </p>
-                    <p className="flex justify-between border-t border-stone-200 pt-1 font-semibold">
+                    <p className="mt-1.5 flex justify-between border-t border-stone-200 pt-2 font-bold">
                       <span>Saldo</span>
-                      <span>{pesos(accountSummary(booking).balanceCents)}</span>
+                      <span className="font-mono tabular-nums">{pesos(accountSummary(booking).balanceCents)}</span>
                     </p>
                     {booking.invoice_number && (
                       <p className="text-xs text-stone-500">
                         N° de comprobante: {booking.invoice_number}
                       </p>
                     )}
-                  </div>
                 </div>
 
                 <div className="text-right">
-                  <Badge tone={STATUS_TONE[booking.status] ?? "neutral"}>
-                    {STATUS_LABEL[booking.status] ?? booking.status}
-                  </Badge>
-                  <p className="mt-2 text-sm font-medium">
+                  <p className="font-mono text-2xl leading-tight font-bold break-words text-brand-900">
+                    {booking.booking_rooms
+                      .map((line) => line.rooms?.code ?? "?")
+                      .join(", ")}
+                  </p>
+                  <div className="mt-2">
+                    <Badge tone={STATUS_TONE[booking.status] ?? "neutral"} solid>
+                      {STATUS_LABEL[booking.status] ?? booking.status}
+                    </Badge>
+                  </div>
+                  <p className="mt-2 font-mono text-base font-semibold tabular-nums">
                     {pesos(booking.total_cents)}
                   </p>
                   <p className="text-xs text-stone-500">
                     {ORIGIN_LABEL[booking.origin] ?? booking.origin}
                   </p>
                 </div>
-              </div>
 
-              <div className="mt-3 flex flex-wrap gap-2">
-                {canConfirm && booking.status === "pending" && (
-                  <form action={confirmBooking}>
-                    <input type="hidden" name="hotelId" value={hotelId} />
-                    <input type="hidden" name="bookingId" value={booking.id} />
-                    <button
-                      type="submit"
-                      className="rounded-lg border border-emerald-300 px-3 py-1 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-50"
-                    >
-                      Confirmar
-                    </button>
-                  </form>
-                )}
-                {canCancel && ["pending", "confirmed"].includes(booking.status) && (
-                  <form action={cancelBooking}>
-                    <input type="hidden" name="hotelId" value={hotelId} />
-                    <input type="hidden" name="bookingId" value={booking.id} />
-                    <ConfirmSubmit
-                      look="button"
-                      label="Cancelar reserva"
-                      question={`¿Cancelar la reserva ${booking.code}? Libera las habitaciones.`}
-                      confirmLabel="Sí, cancelar reserva"
-                    />
-                  </form>
-                )}
-                {canOperate && booking.status === "confirmed" && (
-                  <>
-                    <form action={checkInBooking}>
-                      <input type="hidden" name="hotelId" value={hotelId} />
-                      <input type="hidden" name="bookingId" value={booking.id} />
-                      <input type="hidden" name="bookingCode" value={booking.code} />
-                      <button
-                        type="submit"
-                        className="rounded-lg border border-stone-300 px-3 py-1 text-xs font-medium transition-colors hover:bg-stone-100"
-                      >
-                        Check-in
-                      </button>
-                    </form>
-                    <details className="relative">
-                      <summary className="cursor-pointer list-none rounded-lg border border-stone-300 px-3 py-1 text-xs font-medium transition-colors hover:bg-stone-100">
-                        No show
-                      </summary>
-                      <form
-                        action={markNoShow}
-                        className="absolute right-0 z-10 mt-1 w-64 space-y-2 rounded-xl border border-stone-200 bg-white p-3 shadow-lg"
-                      >
-                        <input type="hidden" name="hotelId" value={hotelId} />
-                        <input type="hidden" name="bookingId" value={booking.id} />
-                        <p className="text-xs text-stone-600">
-                          Libera la habitación. Se puede deshacer mientras no se vuelva a vender.
-                        </p>
-                        <input
-                          name="reason"
-                          required
-                          minLength={3}
-                          maxLength={300}
-                          aria-label="Motivo del no-show"
-                          placeholder="Motivo (ej. no llegó ni avisó)"
-                          className="w-full rounded-lg border border-stone-300 px-2 py-1.5 text-xs outline-none focus:border-stone-900"
-                        />
-                        <button
-                          type="submit"
-                          className="rounded-lg bg-red-700 px-3 py-1 text-xs font-medium text-white hover:bg-red-600"
-                        >
-                          Confirmar no-show
-                        </button>
-                      </form>
-                    </details>
-                  </>
-                )}
-                {canOperate && booking.status === "no_show" && (
-                  <details className="relative">
-                    <summary className="cursor-pointer list-none rounded-lg border border-stone-300 px-3 py-1 text-xs font-medium transition-colors hover:bg-stone-100">
-                      Deshacer no-show
-                    </summary>
-                    <form
-                      action={undoNoShow}
-                      className="absolute right-0 z-10 mt-1 w-64 space-y-2 rounded-xl border border-stone-200 bg-white p-3 shadow-lg"
-                    >
-                      <input type="hidden" name="hotelId" value={hotelId} />
-                      <input type="hidden" name="bookingId" value={booking.id} />
-                      <input
-                        name="reason"
-                        required
-                        minLength={3}
-                        maxLength={300}
-                        aria-label="Motivo para deshacer el no-show"
-                        placeholder="Motivo (ej. llegó tarde)"
-                        className="w-full rounded-lg border border-stone-300 px-2 py-1.5 text-xs outline-none focus:border-stone-900"
-                      />
-                      <button
-                        type="submit"
-                        className="rounded-lg bg-brand-800 px-3 py-1 text-xs font-medium text-white hover:bg-brand-700"
-                      >
-                        Volver a confirmada
-                      </button>
-                    </form>
-                  </details>
-                )}
-                {canOperate &&
-                  booking.status === "checked_out" &&
-                  reviewUrl &&
-                  !booking.guests?.do_not_contact &&
-                  (booking.review_requested_at ? (
-                    <Badge tone="success">
-                      Reseña pedida{" "}
-                      {new Date(booking.review_requested_at).toLocaleDateString("es-AR")}
-                    </Badge>
-                  ) : (
-                    <form action={requestReview}>
-                      <input type="hidden" name="hotelId" value={hotelId} />
-                      <input type="hidden" name="bookingId" value={booking.id} />
-                      <button
-                        type="submit"
-                        className="rounded-lg border border-stone-300 px-3 py-1 text-xs font-medium transition-colors hover:bg-stone-100"
-                      >
-                        Pedir reseña
-                      </button>
-                    </form>
-                  ))}
-                {canOperate && booking.status === "checked_in" && (
-                  <form action={checkOutBooking}>
-                    <input type="hidden" name="hotelId" value={hotelId} />
-                    <input type="hidden" name="bookingId" value={booking.id} />
-                    <button
-                      type="submit"
-                      className="rounded-lg bg-brand-800 px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-brand-700"
-                    >
-                      Check-out
-                    </button>
-                  </form>
-                )}
               </div>
             </li>
           ))}

@@ -291,7 +291,7 @@ export default async function TeamPage({
             Qué puede hacer cada rol en {hotel.hotelName}. Una persona puede tener varios roles; los roles se
             asignan en la pestaña Personas.
           </p>
-          <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white">
+          <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
             {roles.map((role) => {
               const perms = permissionsByRole.get(role.id) ?? [];
               const count = peopleByRole.get(role.code) ?? 0;

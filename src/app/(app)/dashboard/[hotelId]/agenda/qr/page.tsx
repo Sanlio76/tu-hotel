@@ -66,7 +66,7 @@ export default async function AgendaQrPrintPage({
       </div>
 
       {isA4 ? (
-        <div className="flex min-h-[70dvh] flex-col items-center justify-center gap-6 rounded-2xl border border-stone-300 bg-white p-10 text-center print:min-h-screen print:border-0 print:rounded-none">
+        <div className="flex min-h-[70dvh] flex-col items-center justify-center gap-6 rounded-2xl border border-stone-200 bg-white shadow-sm border-stone-300 p-10 text-center print:min-h-screen print:border-0 print:rounded-none">
           <p className="text-sm font-medium uppercase tracking-widest text-stone-500">
             {hotel.hotelName}
           </p>
@@ -83,7 +83,7 @@ export default async function AgendaQrPrintPage({
         </div>
       ) : (
         <div className="flex justify-center">
-          <div className="flex w-72 flex-col items-center gap-3 rounded-2xl border border-stone-300 bg-white p-6 text-center shadow-sm print:border-stone-400 print:shadow-none">
+          <div className="flex w-72 flex-col items-center gap-3 rounded-2xl border border-stone-200 bg-white shadow-sm border-stone-300 p-6 text-center shadow-sm print:border-stone-400 print:shadow-none">
             <p className="text-xs font-medium uppercase tracking-widest text-stone-500">
               {hotel.hotelName}
             </p>

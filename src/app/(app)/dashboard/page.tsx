@@ -39,7 +39,7 @@ export default async function DashboardPage() {
       />
 
       {session.hotels.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
+        <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
           Un administrador del hotel debe asignarte una membresía activa.
         </div>
       ) : (
@@ -48,7 +48,7 @@ export default async function DashboardPage() {
             <li key={hotel.hotelId}>
               <Link
                 href={`/dashboard/${hotel.hotelId}/calendar`}
-                className="group flex items-center justify-between gap-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm transition-all hover:border-brand-300 hover:shadow-md"
+                className="group flex items-center justify-between gap-4 rounded-2xl border border-stone-200 bg-white shadow-sm p-5 shadow-sm transition-all hover:border-brand-300 hover:shadow-md"
               >
                 <div className="min-w-0">
                   <h2 className="truncate text-lg font-medium text-brand-900 transition-colors group-hover:text-brand-700">

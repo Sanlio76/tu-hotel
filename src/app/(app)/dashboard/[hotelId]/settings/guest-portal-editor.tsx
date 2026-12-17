@@ -543,7 +543,7 @@ export function GuestPortalEditor({
           {showTemplates && canManage && (
             <section
               data-testid="portal-templates-panel"
-              className="mb-4 rounded-xl border border-stone-300 bg-stone-50 p-4"
+              className="mb-4 rounded-2xl border border-stone-300 bg-stone-50 p-4"
             >
               <h3 className="text-sm font-semibold text-stone-900">Plantillas del portal</h3>
               <p className="mt-1 text-xs text-stone-600">
@@ -562,7 +562,7 @@ export function GuestPortalEditor({
                           setTemplatePageIdx(0);
                           setConfirmApply(false);
                         }}
-                        className={`w-full rounded-xl border bg-white p-3 text-left transition-colors ${
+                        className={`w-full rounded-2xl border bg-white p-3 text-left transition-colors ${
                           tpl.id === selectedTemplate?.id
                             ? "border-brand-800 shadow-sm"
                             : "border-stone-200 hover:border-stone-400"
@@ -702,7 +702,7 @@ export function GuestPortalEditor({
                     setDragId(null);
                     setDragOverId(null);
                   }}
-                  className={`rounded-xl border bg-white p-2 transition-colors ${
+                  className={`rounded-2xl border bg-white p-2 transition-colors ${
                     isSelected ? "border-brand-800 shadow-sm" : "border-stone-200"
                   } ${dragOverId === block.id && dragId !== block.id ? "ring-2 ring-brand-800" : ""} ${
                     dragId === block.id ? "opacity-60" : ""
@@ -826,7 +826,7 @@ export function GuestPortalEditor({
                 type="button"
                 onClick={() => setShowAdd((v) => !v)}
                 aria-expanded={showAdd}
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-dashed border-stone-400 bg-white px-4 text-sm font-semibold text-stone-800 hover:bg-stone-50"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-dashed border-stone-400 bg-white px-4 text-sm font-semibold text-stone-800 hover:bg-stone-50"
               >
                 ＋ Agregar bloque
               </button>
@@ -837,7 +837,7 @@ export function GuestPortalEditor({
                       key={option.type}
                       type="button"
                       onClick={() => onAdd(option.type)}
-                      className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-300 bg-white px-4 text-sm font-medium text-stone-800 hover:bg-stone-50"
+                      className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 text-sm font-semibold text-stone-800 hover:bg-stone-50"
                     >
                       <span aria-hidden="true">{option.icon}</span>
                       {option.label}
@@ -852,7 +852,7 @@ export function GuestPortalEditor({
             <section
               id="portal-block-editor"
               data-testid="portal-block-editor"
-              className="mt-5 scroll-mt-24 rounded-xl border border-stone-200 bg-white p-4"
+              className="mt-5 scroll-mt-24 rounded-2xl border border-stone-200 bg-white shadow-sm p-4"
             >
               <h3 className="text-sm font-semibold text-stone-900">
                 Editar bloque: {TYPE_LABEL[selected.type]}
@@ -1128,7 +1128,7 @@ export function GuestPortalEditor({
                       data-testid="portal-foto-thumb"
                       src={selected.url}
                       alt={selected.alt_es ?? ""}
-                      className="mt-3 w-full rounded-xl object-cover"
+                      className="mt-3 w-full rounded-2xl object-cover"
                     />
                   )}
                   <div className="mt-3 grid gap-3 sm:grid-cols-2">

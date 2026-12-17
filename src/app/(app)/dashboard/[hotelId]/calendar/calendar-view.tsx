@@ -10,6 +10,7 @@ import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
 import { SearchSelect } from "@/components/ui/search-select";
+import { buttonClass } from "@/components/ui/button";
 
 import { createBlock, deleteBlock } from "./actions";
 import {
@@ -731,13 +732,15 @@ export async function CalendarView({
             href={`/dashboard/${hotelId}/calendar/completo`}
             target="_blank"
             rel="noopener"
-            className="rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-100"
+            className={buttonClass("secondary", "md")}
           >
             Abrir en pestaña nueva
           </Link>
           {canEdit ? (
             <details className="relative">
-              <summary className="cursor-pointer list-none rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700 [&::-webkit-details-marker]:hidden">
+              <summary
+                className={`cursor-pointer list-none ${buttonClass("primary", "md")} [&::-webkit-details-marker]:hidden`}
+              >
                 Nuevo bloqueo
               </summary>
               <form
@@ -762,21 +765,21 @@ export async function CalendarView({
                   name="reason"
                   placeholder="Motivo (ej. mantenimiento)"
                   required
-                  className="rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+                  className="rounded-lg border border-stone-300 px-3 py-2 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
                 />
                 <input
                   name="checkIn"
                   type="date"
                   required
                   defaultValue={todayIso}
-                  className="rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+                  className="rounded-lg border border-stone-300 px-3 py-2 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
                 />
                 <input
                   name="checkOut"
                   type="date"
                   required
                   defaultValue={toISO(addDays(today, 1))}
-                  className="rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+                  className="rounded-lg border border-stone-300 px-3 py-2 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
                 />
                 <button
                   type="submit"
@@ -927,7 +930,7 @@ export async function CalendarView({
         </div>
 
         {displayRooms.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
+          <p className="rounded-2xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
             {roomq || available === "1"
               ? "Ninguna habitación coincide con el filtro en este rango."
               : "No hay habitaciones activas. Creá una desde "}
@@ -1082,11 +1085,11 @@ export async function CalendarView({
             Bloqueos activos ({blocks.length})
           </h2>
           {blocks.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
+            <p className="rounded-2xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
               No hay bloqueos en este período.
             </p>
           ) : (
-            <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
+            <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
               {blocks.map((block) => (
                 <li
                   key={block.id}
@@ -1174,14 +1177,14 @@ export async function CalendarView({
           </div>
           <button
             type="submit"
-            className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-stone-100"
+            className={buttonClass("secondary", "md")}
           >
             Ver
           </button>
         </form>
 
         {!selectedRoomId ? (
-          <p className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
+          <p className="rounded-2xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
             No hay habitaciones activas. Creá una desde{" "}
             <Link
               href={`/dashboard/${hotelId}/rooms`}
@@ -1193,7 +1196,7 @@ export async function CalendarView({
           </p>
         ) : (
           <>
-            <div className="overflow-hidden rounded-xl border border-stone-200 bg-white">
+            <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
               <div className="grid grid-cols-7 border-b border-stone-200 bg-brand-50">
                 {["lun", "mar", "mié", "jue", "vie", "sáb", "dom"].map((d) => (
                   <div
@@ -1267,11 +1270,11 @@ export async function CalendarView({
                 Reservas y bloqueos del mes ({selectedRoomBookings.length + selectedRoomBlocks.length})
               </h3>
               {selectedRoomBookings.length === 0 && selectedRoomBlocks.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
+                <p className="rounded-2xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
                   Sin reservas ni bloqueos este mes.
                 </p>
               ) : (
-                <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
+                <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
                   {selectedRoomBookings.map((b) => (
                     <li
                       key={`${b.bookingId ?? b.code ?? "occ"}-${b.checkIn}`}

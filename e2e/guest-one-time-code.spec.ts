@@ -130,28 +130,21 @@ test.describe("Mi estadía: código de un solo uso para autorizar un pedido (Paq
       await page.setViewportSize({ width: 1440, height: 900 });
       await login(page, DEMO.owner.email, DEMO.owner.password);
       const cargarConCodigo = async (desc: string, monto: string, pin: string) => {
-        await page.goto(`/dashboard/${hotelId}/reception?tab=en-casa&code=${code}`);
-        const card = page
-          .locator("li", { hasText: code })
-          .filter({ has: page.locator('input[name="description"]') })
-          .first();
-        await card.locator("summary", { hasText: "Cuenta" }).click();
-        await card.locator('input[name="description"]').fill(desc);
-        await card.locator('input[name="amountPesos"]').fill(monto);
-        await card.getByLabel("Quién lo pidió").selectOption("acompanante");
-        await card.getByLabel("Por qué canal").selectOption("mostrador");
-        await card.locator('input[name="chargePin"]').fill(pin);
-        await card.getByRole("button", { name: "Cargar consumo" }).click();
+        // El consumo se carga desde la Cuenta (misma ficha que abre "Ver cuenta completa").
+        await page.goto(`/dashboard/${hotelId}/bookings/cuenta/${bookingId}`);
+        const form = page.locator("form").filter({ has: page.getByRole("button", { name: "Cargar consumo" }) }).first();
+        await form.locator('input[name="description"]').fill(desc);
+        await form.locator('input[name="amountPesos"]').fill(monto);
+        await form.getByLabel("Quién lo pidió").selectOption("acompanante");
+        await form.getByLabel("Por qué canal").selectOption("mostrador");
+        await form.locator('input[name="chargePin"]').fill(pin);
+        await form.getByRole("button", { name: "Cargar consumo" }).click();
       };
 
       await cargarConCodigo("Pedido QA uno", "30", codigo1);
       await expect(page.getByText(/Cargo registrado/)).toBeVisible({ timeout: 30_000 });
-      const cardOk = page
-        .locator("li", { hasText: code })
-        .filter({ has: page.locator('input[name="description"]') })
-        .first();
-      await cardOk.locator("summary", { hasText: "Cuenta" }).click();
-      await expect(cardOk).toContainText("Autorizado por QA Código Titular");
+      await page.goto(`/dashboard/${hotelId}/bookings/cuenta/${bookingId}`);
+      await expect(page.getByText(/Autorizado por QA Código Titular/)).toBeVisible();
 
       // Segundo uso del mismo código: falla.
       await cargarConCodigo("Pedido QA dos", "10", codigo1);

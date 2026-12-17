@@ -23,7 +23,7 @@ export function DataTable<T>({
 }) {
   return (
     <>
-      <div className="hidden overflow-hidden rounded-2xl border border-stone-200 bg-white sm:block">
+      <div className="hidden overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm sm:block">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-stone-200 bg-stone-50 text-left">
@@ -51,7 +51,7 @@ export function DataTable<T>({
         </table>
       </div>
 
-      <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white sm:hidden">
+      <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm sm:hidden">
         {rows.map((row) => (
           <li key={rowKey(row)} className="space-y-1.5 px-4 py-3">
             {columns.map((col) => (

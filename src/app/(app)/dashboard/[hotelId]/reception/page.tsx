@@ -12,34 +12,33 @@ import { can } from "@/lib/permissions";
 import { suggestedCheckinDepositCents } from "@/lib/payment-registration";
 import { qrDataURL } from "@/lib/qr";
 import { createClient } from "@/lib/supabase/server";
+import { sanitizeIlike } from "@/lib/pagination";
 import { pesos } from "@/lib/website";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClass } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
 import { StatCard } from "@/components/ui/stat-card";
 
 import { PrintButton } from "@/components/ui/print-button";
-import { ChargeRequestFields } from "@/components/charge-request-fields";
-import { chargeRequestLabel } from "@/lib/charge-request";
 
 import {
-  addBookingCharge,
   checkIn,
   checkOut,
   issueChargePin,
   markAllGuestsArrived,
   markGuestArrival,
   registerPayment,
-  voidBookingCharge,
+  saveBookingGuests,
   whatsappStayPin,
 } from "./actions";
 import { AutoRefresh } from "./auto-refresh";
 import { resolveShiftNote } from "../novedades/actions";
 import { ScanSessionLauncher } from "./scan-session";
 import { CopyCheckinLink } from "./copy-checkin-link";
+import { RegisterPaymentForm } from "../bookings/cuenta/[bookingId]/register-payment-form";
 
 const METHODS = [
   { value: "cash", label: "Efectivo" },
@@ -72,7 +71,7 @@ type BookingRow = {
   children: number;
   checkin_token: string | null;
   charge_pin_locked_at: string | null;
-  guests: { full_name: string } | null;
+  guests: { full_name: string; phone: string | null } | null;
   booking_rooms: {
     id: string;
     room_id: string;
@@ -103,16 +102,33 @@ const STATUS_LABELS: Record<string, string> = {
   checked_out: "Finalizada",
 };
 
+// Franja de estado (N2 operativa, paleta A): igual criterio que en Reservas.
+const STATUS_BAR: Record<string, string> = {
+  pending: "bg-amber-600",
+  confirmed: "bg-emerald-700",
+  checked_in: "bg-brand-800",
+  checked_out: "bg-stone-400",
+};
+
 function balanceOf(booking: BookingRow): number {
   return accountSummary(booking).balanceCents;
 }
 
 function PaymentBadge({ balance }: { balance: number }) {
-  if (balance === 0) return <Badge tone="success">Pagado</Badge>;
+  if (balance === 0)
+    return (
+      <Badge tone="success" solid>
+        Pagado
+      </Badge>
+    );
   if (balance > 0)
-    return <Badge tone="warning">Pendiente {pesos(balance)}</Badge>;
+    return (
+      <Badge tone="warning" solid>
+        Pendiente {pesos(balance)}
+      </Badge>
+    );
   return (
-    <Badge tone="danger" title="Revisar antes del check-out">
+    <Badge tone="danger" solid title="Revisar antes del check-out">
       Cobrado de más {pesos(-balance)}
     </Badge>
   );
@@ -124,12 +140,16 @@ function GuestList({
   hotelSlug,
   canOperate,
   tab,
+  stayQr,
+  stayUrl,
 }: {
   booking: BookingRow;
   hotelId: string;
   hotelSlug: string;
   canOperate: boolean;
   tab?: string;
+  stayQr?: string | null;
+  stayUrl?: string | null;
 }) {
   const guests = [...(booking.booking_guests ?? [])].sort(
     (a, b) => a.position - b.position,
@@ -141,6 +161,81 @@ function GuestList({
   const stayPath = booking.checkin_token
     ? `/h/${hotelSlug}/mi-estadia/${booking.checkin_token}`
     : null;
+
+  const expectedCount = booking.adults + booking.children;
+  const guestsByPosition = new Map(guests.map((g) => [g.position, g]));
+  // Con una sola persona no hace falta cargar nombres: es el titular de la ficha.
+  const namesForm = canOperate && expectedCount > 1 ? (
+    <form action={saveBookingGuests} className="mt-3 space-y-2">
+      <input type="hidden" name="hotelId" value={hotelId} />
+      <input type="hidden" name="bookingId" value={booking.id} />
+      <input type="hidden" name="bookingCode" value={booking.code} />
+      {tab && <input type="hidden" name="tab" value={tab} />}
+      <p className="text-xs font-semibold text-stone-700">
+        Personas de la reserva ({expectedCount})
+      </p>
+      {Array.from({ length: expectedCount }, (_, i) => i + 1).map((pos) => (
+        <div key={pos} className="flex flex-wrap gap-2">
+          <input
+            name={`guestName${pos}`}
+            defaultValue={
+              guestsByPosition.get(pos)?.full_name ??
+              (pos === 1 ? (booking.guests?.full_name ?? "") : "")
+            }
+            placeholder={pos === 1 ? "Titular" : `Persona ${pos}`}
+            aria-label={`Nombre persona ${pos}`}
+            className="w-44 rounded-lg border border-stone-300 px-2 py-1.5 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
+          />
+          <input
+            name={`guestDoc${pos}`}
+            defaultValue={guestsByPosition.get(pos)?.document_number ?? ""}
+            placeholder="Documento"
+            aria-label={`Documento persona ${pos}`}
+            className="w-36 rounded-lg border border-stone-300 px-2 py-1.5 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
+          />
+        </div>
+      ))}
+      <Button type="submit" size="sm">
+        Guardar personas
+      </Button>
+    </form>
+  ) : null;
+
+  const stayQrDetails = stayQr && stayUrl ? (
+    <details className="mt-2">
+      <summary
+        className={`cursor-pointer list-none ${buttonClass("secondary", "sm")} [&::-webkit-details-marker]:hidden`}
+      >
+        QR Mi Estadía
+      </summary>
+      <div className="mt-2 flex flex-wrap items-center gap-3 rounded-lg border border-stone-200 bg-white p-3">
+        <details>
+          <summary
+            className="cursor-pointer list-none [&::-webkit-details-marker]:hidden"
+            aria-label="Ampliar QR de Mi Estadía"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={stayQr} alt={`QR Mi Estadía ${booking.code}`} width={140} height={140} />
+          </summary>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={stayQr}
+            alt={`QR Mi Estadía ${booking.code} ampliado`}
+            width={320}
+            height={320}
+            className="mt-2 rounded-lg border border-stone-200"
+          />
+        </details>
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-stone-700">Portal del huésped</p>
+          <p className="mt-1 font-mono text-xs break-all text-stone-500">{stayUrl}</p>
+          <p className="mt-1 text-xs text-stone-500">
+            Escaneá con tu celular o tocá el QR para agrandarlo.
+          </p>
+        </div>
+      </div>
+    </details>
+  ) : null;
 
   if (guests.length === 0) {
     return (
@@ -155,7 +250,7 @@ function GuestList({
                   href={checkinPath}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="rounded-lg bg-brand-800 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-brand-700"
+                  className={buttonClass("primary", "sm")}
                 >
                   Completar datos
                 </Link>
@@ -170,7 +265,7 @@ function GuestList({
                       href={stayPath}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium transition-colors hover:bg-stone-100"
+                      className={buttonClass("secondary", "sm")}
                     >
                       Ver como huésped
                     </Link>
@@ -182,11 +277,37 @@ function GuestList({
         >
           Todavía no cargó los nombres de las personas que vienen.
         </Alert>
+        {stayPath && canOperate && (
+          <form action={whatsappStayPin} className="mt-2 flex flex-wrap items-end gap-2">
+            <input type="hidden" name="hotelId" value={hotelId} />
+            <input type="hidden" name="bookingId" value={booking.id} />
+            <input type="hidden" name="kind" value="stay" />
+            <label className="text-xs text-stone-600">
+              WhatsApp del huésped
+              <input
+                name="phone"
+                type="tel"
+                inputMode="tel"
+                placeholder="Celular para enviar el enlace"
+                defaultValue={booking.guests?.phone ?? ""}
+                className="mt-1 block w-52 rounded-lg border border-stone-300 px-2 py-1.5 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
+              />
+            </label>
+            <Button type="submit" variant="secondary" size="sm">
+              Enviar por WhatsApp
+            </Button>
+          </form>
+        )}
+        {stayQrDetails}
+        {namesForm}
       </div>
     );
   }
 
   const arrived = guests.filter((guest) => guest.arrived_at).length;
+
+  // Con todas las personas adentro, el control de llegadas ya no hace falta en la tarjeta.
+  if (arrived === guests.length) return null;
 
   return (
     <div className="mt-3 rounded-lg border border-stone-200 bg-stone-50 p-3">
@@ -204,12 +325,34 @@ function GuestList({
             href={stayPath}
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium transition-colors hover:bg-stone-100"
+            className={buttonClass("secondary", "sm")}
           >
             Ver como huésped
           </Link>
         </div>
       )}
+      {stayPath && canOperate && (
+        <form action={whatsappStayPin} className="mt-2 flex flex-wrap items-end gap-2">
+          <input type="hidden" name="hotelId" value={hotelId} />
+          <input type="hidden" name="bookingId" value={booking.id} />
+          <input type="hidden" name="kind" value="stay" />
+          <label className="text-xs text-stone-600">
+            WhatsApp del huésped
+            <input
+              name="phone"
+              type="tel"
+              inputMode="tel"
+              placeholder="Celular para enviar el enlace"
+              defaultValue={booking.guests?.phone ?? ""}
+              className="mt-1 block w-52 rounded-lg border border-stone-300 px-2 py-1.5 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
+            />
+          </label>
+          <Button type="submit" variant="secondary" size="sm">
+            Enviar por WhatsApp
+          </Button>
+        </form>
+      )}
+      {stayQrDetails}
       {canOperate && arrived < guests.length && (
         <form action={markAllGuestsArrived} className="mt-2">
           <input type="hidden" name="hotelId" value={hotelId} />
@@ -217,28 +360,14 @@ function GuestList({
           <input type="hidden" name="bookingCode" value={booking.code} />
           {tab && <input type="hidden" name="tab" value={tab} />}
           <Button type="submit" size="sm">
-            Llegaron todos ({guests.length - arrived}{" "}
-            {guests.length - arrived === 1 ? "restante" : "restantes"})
+            Llegaron todos
           </Button>
         </form>
       )}
       <ul className="mt-2 space-y-1.5">
         {guests.map((guest) => (
-          <li
-            key={guest.id}
-            className="flex flex-wrap items-center justify-between gap-2 text-sm"
-          >
-            <span className={guest.arrived_at ? "text-emerald-800" : "text-stone-700"}>
-              {titleCaseName(guest.full_name)}
-              {guest.document_number ? (
-                <span className="ml-1 text-xs text-stone-500">
-                  ({guest.document_type?.toUpperCase() ?? "Doc."}{" "}
-                  {guest.document_number})
-                </span>
-              ) : null}
-              {guest.arrived_at ? " ✓" : ""}
-            </span>
-            {canOperate && (
+          <li key={guest.id} className="text-sm">
+            {canOperate ? (
               <form action={markGuestArrival}>
                 <input type="hidden" name="hotelId" value={hotelId} />
                 <input type="hidden" name="guestId" value={guest.id} />
@@ -249,23 +378,61 @@ function GuestList({
                   name="arrived"
                   value={guest.arrived_at ? "0" : "1"}
                 />
-                <Button
+                <button
                   type="submit"
-                  variant={guest.arrived_at ? "secondary" : "ghost"}
-                  size="sm"
-                  className={
-                    guest.arrived_at
-                      ? ""
-                      : "border border-emerald-300 text-emerald-700 hover:bg-emerald-50"
-                  }
+                  aria-label={guest.arrived_at ? "Desmarcar llegada" : "Marcar llegada"}
+                  className="flex w-full items-center gap-2 text-left"
                 >
-                  {guest.arrived_at ? "Desmarcar" : "Llegó"}
-                </Button>
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: 20,
+                      height: 20,
+                      flexShrink: 0,
+                      display: "inline-grid",
+                      placeItems: "center",
+                      border: "2px solid #047857",
+                      borderRadius: 5,
+                      background: guest.arrived_at ? "#047857" : "transparent",
+                      color: "#fff",
+                      fontSize: 14,
+                      lineHeight: 1,
+                    }}
+                  >
+                    {guest.arrived_at ? "✓" : ""}
+                  </span>
+                  <span
+                    className={`min-w-0 flex-1 ${guest.arrived_at ? "text-emerald-800" : "text-stone-700"}`}
+                  >
+                    {titleCaseName(guest.full_name)}
+                    {guest.document_number ? (
+                      <span className="ml-1 text-xs text-stone-500">
+                        ({guest.document_type?.toUpperCase() ?? "Doc."}{" "}
+                        {guest.document_number})
+                      </span>
+                    ) : null}
+                    {guest.arrived_at ? " ✓" : ""}
+                  </span>
+                </button>
               </form>
+            ) : (
+              <span
+                className={`min-w-0 ${guest.arrived_at ? "text-emerald-800" : "text-stone-700"}`}
+              >
+                {titleCaseName(guest.full_name)}
+                {guest.document_number ? (
+                  <span className="ml-1 text-xs text-stone-500">
+                    ({guest.document_type?.toUpperCase() ?? "Doc."}{" "}
+                    {guest.document_number})
+                  </span>
+                ) : null}
+                {guest.arrived_at ? " ✓" : ""}
+              </span>
             )}
           </li>
         ))}
       </ul>
+      {namesForm}
     </div>
   );
 }
@@ -304,7 +471,7 @@ function CheckInForm({
               defaultValue={
                 suggestedDepositCents ? (suggestedDepositCents / 100).toFixed(2) : undefined
               }
-              className="mt-1 w-28 rounded-lg border border-stone-300 px-2 py-1.5 text-sm outline-none focus:border-stone-900"
+              className="mt-1 w-28 rounded-lg border border-stone-300 px-2 py-1.5 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
             />
             {suggestedDepositCents != null && depositPercent != null && (
               <span className="mt-1 block text-[11px] text-stone-500">
@@ -315,7 +482,7 @@ function CheckInForm({
           <select
             aria-label="Método de la seña"
             name="method"
-            className="rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm outline-none focus:border-stone-900"
+            className="rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
           >
             {METHODS.map((m) => (
               <option key={m.value} value={m.value}>
@@ -349,15 +516,13 @@ export default async function ReceptionPage({
   const { hotelId } = await params;
   const { error, ok, code, pin, tab, reissued } = await searchParams;
   const activeTab =
-    tab === "salidas" || tab === "en-casa" ? tab : "llegadas";
+    tab === "salidas" || tab === "en-casa" || tab === "pronto" ? tab : "llegadas";
 
   const hotel = await requirePermission(hotelId, "reception", "view");
   const canOperate = can(hotel.permissions, "reception", "operate");
   const canPay = can(hotel.permissions, "payments", "create");
-  const canAddCharge = can(hotel.permissions, "charges", "add");
-  const canVoidCharge = can(hotel.permissions, "charges", "void");
 
-  const searchCode = (code ?? "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
+  const searchCode = (code ?? "").trim();
 
   const supabase = await createClient();
 
@@ -366,15 +531,9 @@ export default async function ReceptionPage({
     .select("settings")
     .eq("id", hotelId)
     .single();
-  const chargeRequiresAdult =
-    ((hotelSettingsRow?.settings ?? {}) as { pos_charge_requires_adult?: boolean | null })
-      .pos_charge_requires_adult ?? false;
   const chargeRequiresPin =
     ((hotelSettingsRow?.settings ?? {}) as { pos_charge_requires_pin?: boolean | null })
       .pos_charge_requires_pin ?? false;
-  const oneTimeCodesEnabled =
-    ((hotelSettingsRow?.settings ?? {}) as { one_time_charge_codes_enabled?: boolean | null })
-      .one_time_charge_codes_enabled ?? false;
   // Seña sugerida al hacer check-in: porcentaje configurable del hotel
   // (mismo deposit_percent que la seña web). Sin porcentaje, sin sugerencia.
   const checkinDepositPercent =
@@ -384,7 +543,7 @@ export default async function ReceptionPage({
     suggestedCheckinDepositCents(totalCents, checkinDepositPercent);
 
   const select =
-    "id, guest_id, code, check_in, check_out, status, total_cents, invoice_number, adults, children, checkin_token, charge_pin_locked_at, guests(full_name), booking_rooms(id, room_id, check_in, check_out, status, rooms(code)), payments(amount_cents), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at, requested_by, request_channel, one_time_code_id), booking_guests(id, position, full_name, document_type, document_number, arrived_at)";
+    "id, guest_id, code, check_in, check_out, status, total_cents, invoice_number, adults, children, checkin_token, charge_pin_locked_at, guests(full_name, phone), booking_rooms(id, room_id, check_in, check_out, status, rooms(code)), payments(amount_cents), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at, requested_by, request_channel, one_time_code_id), booking_guests(id, position, full_name, document_type, document_number, arrived_at)";
 
   const { data } = await supabase
     .from("bookings")
@@ -440,6 +599,14 @@ export default async function ReceptionPage({
     (b) =>
       b.status === "checked_in" && b.check_in <= today && today < b.check_out,
   );
+  // Llegan pronto = confirmadas para mañana (preparación anticipada).
+  const tomorrow = (() => {
+    const [y, m, d] = today.split("-").map(Number);
+    return new Date(Date.UTC(y!, m! - 1, d! + 1)).toISOString().slice(0, 10);
+  })();
+  const arrivingSoon = bookings.filter(
+    (b) => b.status === "confirmed" && b.check_in === tomorrow,
+  );
 
   // Ocupación de hoy: habitaciones activas con huéspedes en casa.
   const { data: activeRooms } = await supabase
@@ -454,17 +621,47 @@ export default async function ReceptionPage({
   const occupancyPct =
     totalRooms > 0 ? Math.round((occupiedRooms / totalRooms) * 100) : 0;
 
-  // Búsqueda por código (recepción escanea el QR del huésped).
+  // Búsqueda por código, huésped (nombre/email/teléfono) o habitación.
   let found: BookingRow[] = [];
   if (searchCode) {
+    const safe = sanitizeIlike(searchCode);
+    const { data: guestHits } = await supabase
+      .from("guests")
+      .select("id")
+      .eq("hotel_id", hotelId)
+      .or(`full_name.ilike.%${safe}%,email.ilike.%${safe}%,phone.ilike.%${safe}%`)
+      .limit(50);
+    const guestIds = ((guestHits ?? []) as Array<{ id: string }>).map((g) => g.id);
+    const { data: roomHits } = await supabase
+      .from("rooms")
+      .select("id")
+      .eq("hotel_id", hotelId)
+      .ilike("code", `%${safe}%`)
+      .limit(50);
+    const roomIds = ((roomHits ?? []) as Array<{ id: string }>).map((r) => r.id);
+    let bookingIdsByRoom: string[] = [];
+    if (roomIds.length > 0) {
+      const { data: lineHits } = await supabase
+        .from("booking_rooms")
+        .select("booking_id")
+        .eq("hotel_id", hotelId)
+        .in("room_id", roomIds)
+        .limit(200);
+      bookingIdsByRoom = [
+        ...new Set(((lineHits ?? []) as Array<{ booking_id: string }>).map((l) => l.booking_id)),
+      ];
+    }
+    const orParts = [`code.ilike.%${safe}%`];
+    if (guestIds.length > 0) orParts.push(`guest_id.in.(${guestIds.join(",")})`);
+    if (bookingIdsByRoom.length > 0) orParts.push(`id.in.(${bookingIdsByRoom.join(",")})`);
     const { data: matches } = await supabase
       .from("bookings")
       .select(select)
       .eq("hotel_id", hotelId)
-      .ilike("code", `%${searchCode}%`)
+      .or(orParts.join(","))
       .in("status", ["pending", "confirmed", "checked_in"])
       .order("check_in", { ascending: false })
-      .limit(5);
+      .limit(10);
     found = (matches ?? []) as unknown as BookingRow[];
   }
 
@@ -473,63 +670,129 @@ export default async function ReceptionPage({
   const origin = host ? `https://${host}` : "";
 
   const qrByBooking = new Map<string, string>();
+  const stayQrByBooking = new Map<string, string>();
   await Promise.all(
     [...bookings, ...found].map(async (booking) => {
       qrByBooking.set(
         booking.id,
         await qrDataURL(`${origin}${receptionBookingPath(hotelId, booking.code)}`),
       );
+      if (booking.checkin_token) {
+        stayQrByBooking.set(
+          booking.id,
+          await qrDataURL(
+            `${origin}/h/${hotel.hotelSlug}/mi-estadia/${booking.checkin_token}`,
+          ),
+        );
+      }
     }),
   );
 
   function BookingCard({
     booking,
     showQr = false,
+    headerAction,
     children,
   }: {
     booking: BookingRow;
     showQr?: boolean;
+    headerAction?: React.ReactNode;
     children?: React.ReactNode;
   }) {
     const balance = balanceOf(booking);
     const people = booking.adults + booking.children;
+    // A refinado: avatar con iniciales para escanear la lista de un vistazo.
+    const nameParts = (booking.guests?.full_name ?? "").trim().split(/\s+/).filter(Boolean);
+    const initials =
+      nameParts.length > 0
+        ? (nameParts[0]![0]! + (nameParts[nameParts.length - 1]![0] ?? "")).toUpperCase()
+        : "—";
     return (
-      <li className="px-5 py-4">
+      <li className="relative px-5 py-4">
+        <span
+          aria-hidden="true"
+          className={`absolute top-0 bottom-0 left-0 w-2 ${STATUS_BAR[booking.status] ?? "bg-stone-300"}`}
+        />
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p className="font-mono text-xs text-stone-500">{booking.code}</p>
-            <p className="font-mono text-xl font-semibold tracking-tight">
-              {currentLines(booking.booking_rooms, today)
-                .map((line) => line.rooms?.code ?? "?")
-                .join(", ")}
-            </p>
-            <p className="mt-0.5 text-sm font-medium">
-              {titleCaseName(booking.guests?.full_name) || "—"}
-            </p>
-            <p className="text-xs text-stone-500">
-              {people} {people === 1 ? "persona" : "personas"} ·{" "}
-              {formatStayRange(booking.check_in, booking.check_out)}
-              {booking.check_out === today && booking.status === "checked_in"
-                ? " · sale hoy"
-                : ""}
-            </p>
+          <div className="flex items-start gap-3">
+            <span
+              aria-hidden="true"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-50 text-sm font-bold text-brand-800 ring-1 ring-brand-100"
+            >
+              {initials}
+            </span>
+            <div>
+              <p className="font-mono text-[11px] tracking-wide text-stone-500 uppercase">
+                {booking.code}
+              </p>
+              <p className="font-mono text-xl font-semibold tracking-tight tabular-nums">
+                {currentLines(booking.booking_rooms, today)
+                  .map((line) => line.rooms?.code ?? "?")
+                  .join(", ")}
+              </p>
+              <p className="mt-0.5 text-sm font-semibold text-stone-900">
+                {titleCaseName(booking.guests?.full_name) || "—"}
+              </p>
+              <p className="text-xs text-stone-500">
+                {people} {people === 1 ? "persona" : "personas"} ·{" "}
+                {formatStayRange(booking.check_in, booking.check_out)}
+                {booking.check_out === today && booking.status === "checked_in"
+                  ? " · sale hoy"
+                  : ""}
+              </p>
+            </div>
           </div>
           <div className="flex items-start gap-3">
             <div className="text-right">
-              <p className="text-sm font-medium">
+              {headerAction && <div className="flex justify-end">{headerAction}</div>}
+              <p className="font-mono text-sm font-medium tabular-nums">
                 Total {pesos(booking.total_cents)}
                 {balance > 0 && <> · Pendiente {pesos(balance)}</>}
               </p>
               <div className="mt-1 flex flex-wrap justify-end gap-1">
                 <PaymentBadge balance={balance} />
+                {booking.status === "checked_in" && booking.booking_guests.length > 0 &&
+                  (booking.booking_guests.every((g) => g.arrived_at) ? (
+                    <Badge tone="success" solid>
+                      todos
+                    </Badge>
+                  ) : (
+                    <Badge tone="warning" solid>
+                      faltan llegar
+                    </Badge>
+                  ))}
                 {isRecurrent(booking) && <Badge tone="info">Recurrente</Badge>}
                 {booking.charge_pin_locked_at && (
-                  <Badge tone="danger">Código bloqueado</Badge>
+                  <Badge tone="danger" solid>
+                    Código bloqueado
+                  </Badge>
                 )}
               </div>
               <p className="mt-1 text-xs text-stone-500">
                 {STATUS_LABELS[booking.status] ?? booking.status}
               </p>
+              {chargeRequiresPin && canOperate && booking.status === "checked_in" && (
+                <form action={issueChargePin} className="mt-2 flex flex-col items-end gap-1">
+                  <input type="hidden" name="hotelId" value={hotelId} />
+                  <input type="hidden" name="bookingId" value={booking.id} />
+                  <input type="hidden" name="bookingCode" value={booking.code} />
+                  <input type="hidden" name="tab" value={activeTab} />
+                  <label className="text-xs text-stone-600">
+                    Motivo de la reemisión
+                    <input
+                      name="reason"
+                      required
+                      minLength={3}
+                      maxLength={200}
+                      placeholder="Ej. perdió la tarjeta"
+                      className="mt-1 block w-44 rounded-lg border border-stone-300 px-2 py-1.5 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
+                    />
+                  </label>
+                  <Button type="submit" variant="ghost" size="sm">
+                    Reemitir código de cargo
+                  </Button>
+                </form>
+              )}
               {children && <div className="mt-2 flex justify-end">{children}</div>}
             </div>
             {showQr && (
@@ -551,168 +814,14 @@ export default async function ReceptionPage({
           hotelSlug={hotel.hotelSlug}
           canOperate={canOperate}
           tab={activeTab}
+          stayQr={stayQrByBooking.get(booking.id) ?? null}
+          stayUrl={
+            booking.checkin_token
+              ? `${origin}/h/${hotel.hotelSlug}/mi-estadia/${booking.checkin_token}`
+              : null
+          }
         />
 
-        <details className="mt-3 rounded-lg border border-stone-200 bg-stone-50 p-3 text-sm">
-          <summary className="cursor-pointer font-semibold text-stone-900">
-            Cuenta · Saldo {pesos(balance)}
-          </summary>
-          <div className="mt-2 space-y-1">
-          <p className="flex items-center justify-between">
-            <span className="text-stone-600">Alojamiento</span>
-            <span>{pesos(booking.total_cents)}</span>
-          </p>
-          {booking.booking_charges.map((charge) => (
-            <div key={charge.id} className="flex flex-wrap items-center justify-between gap-2">
-              <span className="min-w-0">
-                <span className={charge.voided_at ? "text-stone-400 line-through" : ""}>
-                  {charge.description}
-                </span>
-                {chargeRequestLabel(charge.requested_by, charge.request_channel) && (
-                  <span className="ml-2 text-xs text-stone-500">
-                    ({chargeRequestLabel(charge.requested_by, charge.request_channel)})
-                  </span>
-                )}
-                {charge.one_time_code_id && (
-                  <span className="ml-2 text-xs font-medium text-emerald-700">
-                    Autorizado por {booking.guests?.full_name ?? "el titular"}
-                  </span>
-                )}
-                {charge.pos_sale_id && (
-                  <Link
-                    href={`/dashboard/${hotelId}/comercio/ticket/${charge.pos_sale_id}`}
-                    className="ml-2 text-xs font-medium text-brand-800 underline"
-                  >
-                    Ver ticket
-                  </Link>
-                )}
-                {charge.voided_at && (
-                  <span className="ml-2">
-                    <Badge tone="neutral">Anulado</Badge>
-                  </span>
-                )}
-              </span>
-              <span className={`flex items-center gap-2 ${charge.voided_at ? "text-stone-400 line-through" : ""}`}>
-                {pesos(charge.amount_cents)}
-                {canVoidCharge && !charge.voided_at && charge.source === "manual" && (
-                  <form action={voidBookingCharge} className="flex items-center gap-1">
-                    <input type="hidden" name="hotelId" value={hotelId} />
-                    <input type="hidden" name="chargeId" value={charge.id} />
-                    <input type="hidden" name="bookingCode" value={booking.code} />
-                    <input type="hidden" name="tab" value={activeTab} />
-                    <input
-                      name="voidReason"
-                      required
-                      placeholder="Motivo"
-                      aria-label="Motivo de anulación"
-                      className="w-28 rounded border border-stone-300 px-1.5 py-1 text-xs outline-none focus:border-stone-900"
-                    />
-                    <Button type="submit" variant="danger" size="sm">
-                      Anular
-                    </Button>
-                  </form>
-                )}
-              </span>
-            </div>
-          ))}
-          <p className="flex items-center justify-between">
-            <span className="text-stone-600">Pagos</span>
-            <span>
-              {accountSummary(booking).paymentsCents > 0 ? "−" : ""}
-              {pesos(accountSummary(booking).paymentsCents)}
-            </span>
-          </p>
-          <p className="flex items-center justify-between border-t border-stone-200 pt-1 font-semibold">
-            <span>Saldo</span>
-            <span>{pesos(balance)}</span>
-          </p>
-          {booking.invoice_number && (
-            <p className="text-xs text-stone-500">
-              N° de comprobante: {booking.invoice_number}
-            </p>
-          )}
-          {canAddCharge && booking.status === "checked_in" && (
-            <form action={addBookingCharge} className="flex flex-wrap items-end gap-2 pt-1">
-              <input type="hidden" name="hotelId" value={hotelId} />
-              <input type="hidden" name="bookingId" value={booking.id} />
-              <input type="hidden" name="bookingCode" value={booking.code} />
-              <input type="hidden" name="tab" value={activeTab} />
-              <label className="min-w-44 flex-1 text-xs text-stone-600">
-                Nuevo consumo: concepto
-                <input
-                  name="description"
-                  required
-                  placeholder="Ej. lavandería"
-                  className="mt-1 w-full rounded-lg border border-stone-300 px-2 py-1.5 text-sm outline-none focus:border-stone-900"
-                />
-              </label>
-              <label className="text-xs text-stone-600">
-                Importe ($)
-                <input
-                  name="amountPesos"
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  required
-                  className="mt-1 w-24 rounded-lg border border-stone-300 px-2 py-1.5 text-sm outline-none focus:border-stone-900"
-                />
-              </label>
-              <ChargeRequestFields />
-              {chargeRequiresAdult && (
-                <label className="flex items-start gap-2 text-xs text-stone-600">
-                  <input
-                    type="checkbox"
-                    name="adultConfirmed"
-                    value="1"
-                    required
-                    className="mt-0.5 accent-stone-900"
-                  />
-                  <span>Un adulto responsable autorizó este consumo</span>
-                </label>
-              )}
-              {(chargeRequiresPin || oneTimeCodesEnabled) && (
-                <label className="text-xs text-stone-600">
-                  Código de cargo
-                  <input
-                    name="chargePin"
-                    required={chargeRequiresPin}
-                    inputMode="numeric"
-                    autoComplete="off"
-                    maxLength={6}
-                    placeholder={oneTimeCodesEnabled ? "PIN 6 o código 4 dígitos" : "6 dígitos"}
-                    className="mt-1 w-40 rounded-lg border border-stone-300 px-2 py-1.5 text-sm tracking-widest outline-none focus:border-stone-900"
-                  />
-                </label>
-              )}
-              <Button type="submit" variant="secondary" size="sm">
-                Cargar consumo
-              </Button>
-            </form>
-          )}
-          {chargeRequiresPin && canOperate && booking.status === "checked_in" && (
-            <form action={issueChargePin} className="flex flex-wrap items-end gap-2 pt-1">
-              <input type="hidden" name="hotelId" value={hotelId} />
-              <input type="hidden" name="bookingId" value={booking.id} />
-              <input type="hidden" name="bookingCode" value={booking.code} />
-              <input type="hidden" name="tab" value={activeTab} />
-              <label className="min-w-44 flex-1 text-xs text-stone-600">
-                Motivo de la reemisión
-                <input
-                  name="reason"
-                  required
-                  minLength={3}
-                  maxLength={200}
-                  placeholder="Ej. perdió la tarjeta"
-                  className="mt-1 w-full rounded-lg border border-stone-300 px-2 py-1.5 text-sm outline-none focus:border-stone-900"
-                />
-              </label>
-              <Button type="submit" variant="ghost" size="sm">
-                Reemitir código de cargo
-              </Button>
-            </form>
-          )}
-          </div>
-        </details>
       </li>
     );
   }
@@ -722,37 +831,23 @@ export default async function ReceptionPage({
     return (
       <div className="mt-3 flex flex-wrap items-end gap-2">
         {canPay && balance > 0 && (
-          <form action={registerPayment} className="flex items-end gap-2">
-            <input type="hidden" name="hotelId" value={hotelId} />
-            <input type="hidden" name="bookingId" value={booking.id} />
-            <input type="hidden" name="bookingCode" value={booking.code} />
-            <input type="hidden" name="tab" value={activeTab} />
-            <label className="text-xs text-stone-600">
-              Cobrar ($)
-              <input
-                name="amountPesos"
-                type="number"
-                min="0"
-                step="0.01"
-                className="mt-1 w-28 rounded-lg border border-stone-300 px-2 py-1.5 text-sm outline-none focus:border-stone-900"
-              />
-            </label>
-            <select
-              aria-label="Método de cobro"
-              name="method"
-              className="rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm outline-none focus:border-stone-900"
-            >
-              {METHODS.map((m) => (
-                <option key={m.value} value={m.value}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-            <Button type="submit" variant="secondary" size="sm">
-              Cobrar
-            </Button>
-          </form>
+          <RegisterPaymentForm
+            hotelId={hotelId}
+            bookingId={booking.id}
+            balanceCents={balance}
+            action={registerPayment}
+            bookingCode={booking.code}
+            tab={activeTab}
+          />
         )}
+        <Link
+          href={`/dashboard/${hotelId}/bookings/cuenta/${booking.id}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={buttonClass("secondary", "sm")}
+        >
+          Ver cuenta completa
+        </Link>
         <form action={checkOut} className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="hotelId" value={hotelId} />
           <input type="hidden" name="bookingId" value={booking.id} />
@@ -774,7 +869,7 @@ export default async function ReceptionPage({
                   name="balanceReason"
                   required
                   placeholder="Ej. paga por transferencia mañana"
-                  className="mt-1 w-52 rounded-lg border border-stone-300 px-2 py-1.5 text-sm outline-none focus:border-stone-900"
+                  className="mt-1 w-52 rounded-lg border border-stone-300 px-2 py-1.5 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
                 />
               </label>
             </>
@@ -785,7 +880,7 @@ export default async function ReceptionPage({
               name="invoiceNumber"
               placeholder="B 0003-00001234"
               maxLength={40}
-              className="mt-1 w-44 rounded-lg border border-stone-300 px-2 py-1.5 text-sm outline-none focus:border-stone-900"
+              className="mt-1 w-44 rounded-lg border border-stone-300 px-2 py-1.5 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
             />
           </label>
           <Button type="submit" size="sm">
@@ -811,7 +906,7 @@ export default async function ReceptionPage({
             target="_blank"
             rel="noopener noreferrer"
             title="Pantalla liviana para el celular: escanear el pase y validar llegadas"
-            className="inline-flex h-11 items-center rounded-lg border border-stone-300 bg-white px-3 text-sm font-medium transition-colors hover:bg-stone-100"
+            className={buttonClass("secondary", "lg")}
           >
             Recepción móvil
           </Link>
@@ -821,14 +916,14 @@ export default async function ReceptionPage({
             className="flex items-center gap-2"
           >
             <label className="sr-only" htmlFor="reception-code">
-              Buscar por número de reserva
+              Buscar por código, huésped o habitación
             </label>
             <input
               id="reception-code"
               name="code"
               defaultValue={searchCode}
-              placeholder="RG-000123"
-              className="h-11 w-36 rounded-lg border border-stone-300 bg-white px-3 font-mono text-sm outline-none focus:border-stone-900"
+              placeholder="Código, nombre o habitación…"
+              className="h-11 w-36 rounded-lg border border-stone-300 bg-white px-3 font-mono text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
             />
             <Button type="submit" size="sm" className="h-11">
               Buscar
@@ -924,7 +1019,9 @@ export default async function ReceptionPage({
           </p>
           <p className="mt-3 font-mono text-4xl font-bold tracking-[0.3em]">{pin}</p>
           {(() => {
-            const match = [...bookings, ...found].find((b) => b.code === searchCode);
+            const match = [...bookings, ...found].find(
+              (b) => b.code === searchCode.toUpperCase(),
+            );
             if (!match) return null;
             const rooms = currentLines(match.booking_rooms, today)
               .map((l) => l.rooms?.code ?? "?")
@@ -1004,7 +1101,7 @@ export default async function ReceptionPage({
               description="No encontramos una reserva con ese código."
             />
           ) : (
-            <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
+            <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
               {found.map((booking) => (
                 <BookingCard key={booking.id} booking={booking} showQr>
                   {canOperate && booking.status === "confirmed" && (
@@ -1029,6 +1126,12 @@ export default async function ReceptionPage({
             href: `/dashboard/${hotelId}/reception?tab=llegadas${searchCode ? `&code=${encodeURIComponent(searchCode)}` : ""}`,
           },
           {
+            id: "pronto",
+            label: "Llegan pronto",
+            count: arrivingSoon.length,
+            href: `/dashboard/${hotelId}/reception?tab=pronto${searchCode ? `&code=${encodeURIComponent(searchCode)}` : ""}`,
+          },
+          {
             id: "salidas",
             label: "Salidas hoy",
             count: departures.length,
@@ -1048,8 +1151,26 @@ export default async function ReceptionPage({
         {arrivals.length === 0 ? (
           <EmptyState title="Todavía no hay llegadas" description="No hay llegadas para hoy." />
         ) : (
-          <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
+          <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
             {arrivals.map((booking) => (
+              <BookingCard key={booking.id} booking={booking} showQr>
+                {canOperate && (
+                  <CheckInForm booking={booking} hotelId={hotelId} canPay={canPay} tab={activeTab} suggestedDepositCents={suggestedFor(booking.total_cents)} depositPercent={checkinDepositPercent} />
+                )}
+              </BookingCard>
+            ))}
+          </ul>
+        )}
+      </section>
+      )}
+
+      {activeTab === "pronto" && (
+      <section className="space-y-3">
+        {arrivingSoon.length === 0 ? (
+          <EmptyState title="Sin llegadas para mañana" description="Ninguna reserva confirmada para mañana." />
+        ) : (
+          <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
+            {arrivingSoon.map((booking) => (
               <BookingCard key={booking.id} booking={booking} showQr>
                 {canOperate && (
                   <CheckInForm booking={booking} hotelId={hotelId} canPay={canPay} tab={activeTab} suggestedDepositCents={suggestedFor(booking.total_cents)} depositPercent={checkinDepositPercent} />
@@ -1066,7 +1187,7 @@ export default async function ReceptionPage({
         {departures.length === 0 ? (
           <EmptyState title="Sin salidas hoy" description="Ninguna estadía termina hoy." />
         ) : (
-          <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
+          <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
             {departures.map((booking) => (
               <BookingCard key={booking.id} booking={booking}>
                 {canOperate && <CheckoutActions booking={booking} />}
@@ -1082,24 +1203,29 @@ export default async function ReceptionPage({
         {inHouse.length === 0 ? (
           <EmptyState title="Todavía no hay huéspedes en casa" description="Cuando hagas un check-in, aparece acá." />
         ) : (
-          <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
+          <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
             {inHouse.map((booking) => (
-              <BookingCard key={booking.id} booking={booking}>
-                {canOperate && (
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {currentLines(booking.booking_rooms, today)
-                      .filter((line) => line.check_in <= today && today < line.check_out)
-                      .map((line) => (
-                        <Link
-                          key={line.id}
-                          href={`/dashboard/${hotelId}/reception/traslado/${line.id}`}
-                          className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium transition-colors hover:bg-stone-100"
-                        >
-                          Trasladar de la {line.rooms?.code ?? "habitación"}
-                        </Link>
-                      ))}
-                  </div>
-                )}
+              <BookingCard
+                key={booking.id}
+                booking={booking}
+                headerAction={
+                  canOperate ? (
+                    <div className="flex flex-wrap justify-end gap-2">
+                      {currentLines(booking.booking_rooms, today)
+                        .filter((line) => line.check_in <= today && today < line.check_out)
+                        .map((line) => (
+                          <Link
+                            key={line.id}
+                            href={`/dashboard/${hotelId}/reception/traslado/${line.id}`}
+                            className={buttonClass("secondary", "md")}
+                          >
+                            Trasladar de la {line.rooms?.code ?? "habitación"}
+                          </Link>
+                        ))}
+                    </div>
+                  ) : undefined
+                }
+              >
                 {canOperate && <CheckoutActions booking={booking} />}
               </BookingCard>
             ))}

@@ -141,7 +141,7 @@ export async function PromosTab({ hotel, query }: { hotel: HotelAccess; query: L
         }
       />
 
-      <section aria-labelledby="estadia-minima" className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5">
+      <section aria-labelledby="estadia-minima" className="space-y-4 rounded-2xl border border-stone-200 bg-white shadow-sm p-5">
         <div className="space-y-1">
           <h2 id="estadia-minima" className="text-base font-semibold text-stone-900">
             Estadía mínima

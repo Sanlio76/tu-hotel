@@ -253,7 +253,7 @@ export function SellPanel({
         )}
 
         {groupedCategories.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
+          <p className="rounded-2xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
             {productQuery.trim() !== ""
               ? `Sin productos que coincidan con «${productQuery.trim()}» en este punto${categoryFilter !== "Todas" ? ` y la categoría ${categoryFilter}` : ""}. Probá con otro texto o limpiá la búsqueda.`
               : "No hay productos activos para este punto. Cargalos en Productos."}
@@ -345,7 +345,7 @@ export function SellPanel({
 
       <form
         action={createSale}
-        className="h-fit rounded-2xl border border-stone-200 bg-white p-4 lg:sticky lg:top-20"
+        className="h-fit rounded-2xl border border-stone-200 bg-white shadow-sm p-4 lg:sticky lg:top-20"
       >
         <input type="hidden" name="hotelId" value={hotelId} />
         <input type="hidden" name="pointId" value={pointId} />
@@ -511,7 +511,7 @@ export function SellPanel({
                 className="rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-base outline-none focus:border-stone-900 disabled:bg-stone-100"
               />
               {guestOpen && inHouse.length > 0 && (
-                <ul className="absolute left-0 right-0 top-full z-20 mt-1 max-h-56 overflow-y-auto rounded-xl border border-stone-200 bg-white py-1 shadow-lg">
+                <ul className="absolute left-0 right-0 top-full z-20 mt-1 max-h-56 overflow-y-auto rounded-2xl border border-stone-200 bg-white shadow-sm py-1 shadow-lg">
                   {visibleGuestMatches.length === 0 ? (
                     <li className="px-3 py-2.5 text-sm font-normal text-stone-500">
                       Sin coincidencias para «{guestQuery}»
@@ -647,7 +647,7 @@ export function SellPanel({
         <button
           type="submit"
           disabled={!canSubmit}
-          className="mt-4 min-h-12 w-full rounded-xl bg-brand-800 px-4 text-base font-semibold text-white transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
+          className="mt-4 min-h-12 w-full rounded-lg bg-brand-800 px-4 text-base font-semibold text-white transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {mode === "paid" ? "Confirmar cobro" : "Confirmar cargo a habitación"}
         </button>

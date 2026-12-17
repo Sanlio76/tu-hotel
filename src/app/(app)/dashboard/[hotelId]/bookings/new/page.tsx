@@ -177,7 +177,7 @@ export default async function NewBookingPage({
       >
         <input type="hidden" name="hotelId" value={hotelId} />
 
-        <section className="space-y-4 rounded-xl border border-stone-200 bg-white p-5">
+        <section className="space-y-4 rounded-2xl border border-stone-200 bg-white shadow-sm p-5">
           <h2 className="text-sm font-semibold uppercase text-stone-500">
             Huésped
           </h2>
@@ -287,7 +287,7 @@ export default async function NewBookingPage({
           )}
         </section>
 
-        <section className="space-y-3 rounded-xl border border-stone-200 bg-white p-5">
+        <section className="space-y-3 rounded-2xl border border-stone-200 bg-white shadow-sm p-5">
           <h2 className="text-sm font-semibold uppercase text-stone-500">
             Habitaciones
           </h2>

@@ -11,7 +11,7 @@ export function CalendarHover({ children }: { children: ReactNode }) {
 
   return (
     <div
-      className="max-h-[70vh] overflow-auto rounded-xl border border-stone-200 bg-white [&_.cal-row:hover>td]:!bg-brand-100/50"
+      className="max-h-[70vh] overflow-auto rounded-2xl border border-stone-200 bg-white shadow-sm [&_.cal-row:hover>td]:!bg-brand-100/50"
       onMouseOver={(e) => {
         const cell = (e.target as HTMLElement).closest<HTMLElement>("[data-col]");
         setCol(cell ? Number(cell.dataset.col) : null);

@@ -105,7 +105,7 @@ export function RulesPdfField({
     : null;
 
   return (
-    <div className="rounded-xl border border-stone-200 p-4">
+    <div className="rounded-2xl border border-stone-200 p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm font-medium text-stone-700">{label}</p>

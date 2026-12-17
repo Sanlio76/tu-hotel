@@ -8,6 +8,8 @@ import { hotelToday } from "@/lib/hotel-today";
 import { createClient } from "@/lib/supabase/server";
 import { DuplicateGuestDialog } from "@/components/duplicate-guest-dialog";
 import { Alert } from "@/components/ui/alert";
+import { DetailsChevron } from "@/components/ui/details-chevron";
+import { buttonClass } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -283,7 +285,7 @@ export default async function GuestsPage({
             {canEdit ? (
               <form
                 action={updateGuest}
-                className="grid max-w-2xl gap-3 rounded-2xl border border-stone-200 bg-white p-6"
+                className="grid max-w-2xl gap-3 rounded-2xl border border-stone-200 bg-white shadow-sm p-6"
               >
                 <h2 className="text-base font-semibold text-stone-900">
                   Datos del huésped
@@ -326,15 +328,12 @@ export default async function GuestsPage({
                     </span>
                   </span>
                 </label>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
-                >
+                <button type="submit" className={buttonClass("primary", "md")}>
                   Guardar cambios
                 </button>
               </form>
             ) : (
-              <div className="max-w-2xl space-y-2 rounded-2xl border border-stone-200 bg-white p-6 text-sm">
+              <div className="max-w-2xl space-y-2 rounded-2xl border border-stone-200 bg-white shadow-sm p-6 text-sm">
                 <h2 className="text-base font-semibold text-stone-900">Datos del huésped</h2>
                 <p><span className="text-stone-500">Email:</span> {selected.email ?? "—"}</p>
                 <p><span className="text-stone-500">Teléfono:</span> {selected.phone ?? "—"}</p>
@@ -348,7 +347,7 @@ export default async function GuestsPage({
             {canEdit && others.length > 0 && (
               <form
                 action={mergeGuest}
-                className="grid max-w-2xl gap-3 rounded-2xl border border-stone-200 bg-white p-6"
+                className="grid max-w-2xl gap-3 rounded-2xl border border-stone-200 bg-white shadow-sm p-6"
               >
                 <h2 className="text-base font-semibold text-stone-900">
                   Fusionar con otra ficha duplicada
@@ -552,9 +551,12 @@ export default async function GuestsPage({
       {canCreate && (
         <details
           open={Boolean(editing || nuevo || dup)}
-          className="max-w-2xl rounded-2xl border border-stone-200 bg-white p-6"
+          className="max-w-2xl rounded-2xl border border-stone-200 bg-white shadow-sm p-6"
         >
-          <summary className="cursor-pointer text-base font-semibold text-stone-900">
+          <summary
+            className={`cursor-pointer list-none ${buttonClass("primary", "md")} [&::-webkit-details-marker]:hidden`}
+          >
+            <DetailsChevron />
             {editing ? "Editar huésped" : "Nuevo huésped"}
           </summary>
           <form action={editing ? updateGuest : createGuest} className="mt-4 grid gap-3">
@@ -595,7 +597,7 @@ export default async function GuestsPage({
                 </span>
               </span>
             </label>
-            <button type="submit" className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700">
+            <button type="submit" className={buttonClass("primary", "md")}>
               {editing ? "Guardar cambios" : "Crear huésped"}
             </button>
             {editing && (
@@ -629,7 +631,7 @@ export default async function GuestsPage({
                 key: "name",
                 label: "Huésped",
                 render: (g) => (
-                  <span className="font-medium">{titleCaseName(g.full_name)}</span>
+                  <span className="font-semibold">{titleCaseName(g.full_name)}</span>
                 ),
               },
               {
@@ -644,7 +646,11 @@ export default async function GuestsPage({
                     {
                       key: "visits",
                       label: "Visitas",
-                      render: (g: GuestRow) => visitsByGuest.get(g.id) ?? 0,
+                      render: (g: GuestRow) => (
+                        <span className="font-mono tabular-nums">
+                          {visitsByGuest.get(g.id) ?? 0}
+                        </span>
+                      ),
                     },
                   ]
                 : []),
@@ -655,14 +661,14 @@ export default async function GuestsPage({
                   <span className="flex flex-wrap gap-2">
                     <Link
                       href={`${base}?guest=${g.id}&tab=datos`}
-                      className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-stone-100"
+                      className={buttonClass("secondary", "sm")}
                     >
                       Expediente
                     </Link>
                     {canEdit && (
                       <Link
                         href={`${base}?edit=${g.id}`}
-                        className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-stone-100"
+                        className={buttonClass("secondary", "sm")}
                       >
                         Editar
                       </Link>
@@ -685,7 +691,7 @@ export default async function GuestsPage({
           actionsForCandidate={(candidate) => (
             <Link
               href={`${base}?guest=${candidate.id}&tab=datos`}
-              className="inline-block w-full rounded-lg bg-brand-800 px-4 py-2 text-center text-sm font-medium text-white transition-colors hover:bg-brand-700"
+              className={`${buttonClass("primary", "md")} w-full`}
             >
               Ver ficha existente
             </Link>
@@ -699,7 +705,7 @@ export default async function GuestsPage({
               ))}
               <button
                 type="submit"
-                className="w-full rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium transition-colors hover:bg-stone-100"
+                className={`${buttonClass("secondary", "md")} w-full`}
               >
                 Crear huésped nuevo de todos modos
               </button>

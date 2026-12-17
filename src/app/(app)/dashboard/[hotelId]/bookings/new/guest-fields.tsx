@@ -97,7 +97,7 @@ export function GuestFields({
 
       {suggestion &&
         (/.+@.+\..+/.test(email.trim()) || document.trim().length >= 4) && (
-        <div className="rounded-xl border border-brand-200 bg-brand-50 p-3 text-sm">
+        <div className="rounded-2xl border border-brand-200 bg-brand-50 p-3 text-sm">
           <p className="font-medium text-brand-900">
             Ya existe un huésped con esos datos
           </p>

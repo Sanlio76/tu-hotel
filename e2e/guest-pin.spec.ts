@@ -128,11 +128,19 @@ test.describe("Mi estadía: PIN del check-in (Paquete 24, Paso 2)", () => {
       await expect(page.getByTestId("stay-pin-gone")).toBeVisible();
       await expect(page.getByTestId("stay-pin-gone")).toContainText(/pedí uno nuevo en recepción/);
 
+      // El huésped renueva su código solo (0146): se muestra una vez y difiere del anterior.
+      await page.getByRole("button", { name: "Renovar mi código" }).click();
+      await page.getByRole("button", { name: "Sí, generar uno nuevo" }).click();
+      await expect(page.getByTestId("stay-pin-value")).toHaveText(/^\d{6}$/, { timeout: 20000 });
+      await expect(page.getByTestId("stay-pin-value")).not.toHaveText(pinRecepcion!);
+      await page.goto(stay);
+      await expect(page.getByTestId("stay-pin-value")).toHaveCount(0);
+      await expect(page.getByTestId("stay-pin-gone")).toBeVisible();
+
       // Recepción reemite con motivo (ya existe, auditado) y el huésped lo ve otra vez.
       await page.goto(`/dashboard/${hotelId}/reception?tab=en-casa&code=${code}`);
       const casa = page.locator("li", { hasText: code }).filter({ has: page.locator('input[name="reason"]') }).first();
       await expect(casa).toBeVisible({ timeout: 30_000 });
-      await casa.locator("summary", { hasText: "Cuenta" }).click();
       await casa.locator('input[name="reason"]').fill("Perdió la tarjeta (QA)");
       await casa.getByRole("button", { name: "Reemitir código de cargo" }).click();
       await expect(page.getByText(/el huésped lo ve una sola vez en «Mi estadía»/)).toBeVisible({

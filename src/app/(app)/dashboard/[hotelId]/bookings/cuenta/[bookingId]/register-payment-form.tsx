@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
+import { buttonClass } from "@/components/ui/button";
 import { formatMoney } from "@/lib/format";
 import { PAYMENT_METHODS, paymentMethodLabel } from "@/lib/payment-methods";
 
@@ -18,19 +19,29 @@ export function RegisterPaymentForm({
   hotelId,
   bookingId,
   balanceCents,
+  action = registerAccountPayment,
+  bookingCode,
+  tab,
 }: {
   hotelId: string;
   bookingId: string;
   balanceCents: number;
+  /** Acción de envío: por defecto la de la Cuenta; Recepción pasa la suya (misma validación, vuelta a Recepción). */
+  action?: (formData: FormData) => void | Promise<void>;
+  /** Código/pestaña de vuelta para acciones que redirigen a un listado (Recepción). */
+  bookingCode?: string;
+  tab?: string;
 }) {
   const [amountPesos, setAmountPesos] = useState("");
   const [method, setMethod] = useState("cash");
   const amountCents = Math.round((Number(amountPesos) || 0) * 100);
 
   return (
-    <form action={registerAccountPayment} className="flex flex-wrap items-end gap-3">
+    <form action={action} className="flex flex-wrap items-end gap-3">
       <input type="hidden" name="hotelId" value={hotelId} />
       <input type="hidden" name="bookingId" value={bookingId} />
+      {bookingCode && <input type="hidden" name="bookingCode" value={bookingCode} />}
+      {tab && <input type="hidden" name="tab" value={tab} />}
       <label className="text-xs text-stone-600">
         Importe ($)
         <input
@@ -42,7 +53,7 @@ export function RegisterPaymentForm({
           value={amountPesos}
           onChange={(e) => setAmountPesos(e.target.value)}
           placeholder="0,00"
-          className="mt-1 block w-36 rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+          className="mt-1 block w-36 rounded-lg border border-stone-300 px-3 py-2 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
         />
       </label>
       <label className="text-xs text-stone-600">
@@ -51,7 +62,7 @@ export function RegisterPaymentForm({
           name="method"
           value={method}
           onChange={(e) => setMethod(e.target.value)}
-          className="mt-1 block w-40 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-900"
+          className="mt-1 block w-40 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
         >
           {PAYMENT_METHODS.map((m) => (
             <option key={m.value} value={m.value}>
@@ -63,7 +74,7 @@ export function RegisterPaymentForm({
       <button
         type="button"
         onClick={() => setAmountPesos((balanceCents / 100).toFixed(2))}
-        className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 px-3 text-sm font-medium hover:bg-stone-100"
+        className={buttonClass("soft", "lg")}
       >
         Total pendiente ({formatMoney(balanceCents)})
       </button>
