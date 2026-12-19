@@ -9248,3 +9248,28 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Registro:** D-304, A-133, E.233; nota en `D:\Desktop\DATOS PARA CLAUDE.txt`.
 
 **Pendiente (Etapa 2, con autorización aparte):** generar el par de claves fuera de la PC y cargar solo la pública en `config.json`; crear `G:\Mi unidad\tuhotel-respaldo-cifrado`; registrar la tarea (diaria 03:00 + al iniciar sesión, `StartWhenAvailable`, solo con sesión iniciada, snippet exacto en `docs/RESPALDOS.md`); corrida manual de prueba y restauración de prueba descifrando con la privada.
+
+## 2026-12-19 - Respaldo diario cifrado: Etapa 2 ejecutada (clave cargada, tarea registrada, corrida real OK) (8.326)
+
+**Contexto:** Etapa 2 autorizada por el responsable (mergear #215 ya hecho en su mensaje anterior; después, clave pública real, carpeta en Drive, tarea programada y primera corrida manual real, sin descifrar por parte del asistente y sin publicar). Numeración 8.326/D-305/E.233 actualizada para no colisionar con las ramas abiertas.
+
+**Hecho comprobado:**
+- **Clave:** el primer par quedó descartado por seguridad después de que su clave privada se pegara en un chat (no se reprodujo ni se escribió en ningún archivo; no se usó para cifrar nada). El responsable generó un par nuevo y aportó solo la línea pública (`age1pq1…`, 1959 caracteres, híbrida ML-KEM de age 1.4), escrita en `ageRecipient` de `D:\Respaldos\automatico\config.json` y validada cifrando un archivo ficticio de prueba (exit 0, temporal borrado). La privada nueva fue generada en esta PC a pedido del responsable y queda en su custodia para moverla a su gestor/offline y borrarla de la PC; el asistente no leyó su contenido (solo extrajo la línea pública por el comando aportado) y no la necesita para cifrar.
+- **Robustez de la tarea:** la tarea apunta a una **copia** de `scripts/backup-diario.ps1` en `D:\Respaldos\automatico\backup-diario.ps1` (misma versión que el repo, con el parámetro `-RepoDir` agregado en esta rama para que el `npm run db:backup` corra en la carpeta del proyecto aunque el script viva fuera). Así, cualquier cambio de rama en el proyecto no mueve ni rompe la tarea; la copia se refresca copiando de nuevo el script del repo.
+- **Tarea registrada:** `TuHotel-RespaldoDiario` — acción `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\Respaldos\automatico\backup-diario.ps1" -ConfigPath "D:\Respaldos\automatico\config.json" -RepoDir "D:\PROYECTOS\LaGiraldilla\plataforma-muse"` (solo rutas, sin secretos); disparadores diario 03:00 y al iniciar sesión; `StartWhenAvailable=True`, `MultipleInstances=IgnoreNew`, límite 30 min, principal interactivo sin contraseña guardada; estado Ready, próxima corrida 20/12/2026 03:00. Carpeta `G:\Mi unidad\tuhotel-respaldo-cifrado\` creada (DriveFS presente; la unidad `G:` es Google Drive).
+- **Corrida manual real vía la propia tarea:** respaldo `20261219-033724`, SHA-256 verificado contra manifiestos, cifrado y copiado a Drive (`.age` de 1.474.767 y 7.655 bytes + manifiestos; hashes locales coinciden con los manifiestos copiados), rotación local aplicada, log sin secretos y `LastTaskResult=0` (~100 s). Segunda ejecución inmediata: **omitida por dedupe <20 h** (exit 0). Detalle encontrado y corregido en esta etapa: los mensajes de log de dedupe/alerta salían con placeholders `{0:N1}` sin formatear (el `-f` quedaba atado a la llamada a `Write-Log`); quedó corregido en el script del repo y en la copia de la tarea, reverificado con otra corrida omitida ya formateada.
+- **Sin descifrado por el asistente** (la privada no está en la PC para él): la restauración de prueba desde el `.age` la hace el responsable con su clave.
+- **Registro:** D-305 y E.233 actualizado; nota en `D:\Desktop\DATOS PARA CLAUDE.txt`.
+
+**Pendiente:** custodia de la privada por el responsable (moverla a su gestor/offline y borrar el archivo de la PC), su prueba de descifrado, y merge de este PR con autorización aparte.
+
+## 2026-12-19 - Prueba de descifrado autorizada del respaldo cifrado (clave solo como -i de age) (8.327)
+
+**Contexto:** prueba de descifrado autorizada expresamente por el responsable en este mensaje: usar la clave privada solo como argumento `-i` de age, sin abrirla, imprimirla ni copiarla a ningún registro; sin escribir en la base remota (única lectura remota: el `pg_dump --schema-only` de `auth` del procedimiento documentado), sin migraciones y sin publicar. La clave se generó en la PC a pedido del responsable y queda en su custodia para moverla a su gestor/offline y borrarla de la PC por él.
+
+**Hecho comprobado:**
+- Se copiaron a `D:\prueba-descifrado` los `.age` y manifiestos de `20261219-033724` desde Drive, se descifró cada `.age` con `age -d -i <clave>` (exit 0 en ambos) y el **SHA-256 de cada descifrado coincidió con su manifiesto** (tamaños 1.472.756 y 5.996 bytes).
+- Restauración en PostgreSQL efímero local descartable (mismo mecanismo documentado: roles/stubs de Supabase, extensiones, estructura exacta de `auth` por pg_dump de solo lectura, orden auth→public): único error el esperado `schema "public" already exists`. Conteos: `auth.users`=16, `auth.identities`=16, `hotels`=5, `rooms`=13, `bookings`=322, `rates`=166, `memberships`=10; `schema_migrations`=148 (última `0148…`).
+- **Limpieza:** base efímera detenida y carpeta temporal completa eliminada (incluidos los dumps descifrados); el archivo de clave privada **no** se borró (lo elimina el responsable al guardar la clave en su gestor), y su contenido nunca se leyó, imprimió ni registró.
+
+**Pendiente:** custodia de la privada por el responsable; merge de este PR con autorización aparte.
