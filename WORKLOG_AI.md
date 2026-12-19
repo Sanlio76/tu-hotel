@@ -9201,6 +9201,31 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente:** revisión del responsable; merge/publicación con autorización aparte.
 
+## 2026-12-19 - Etapa 1 de publicación: merges verificados + suite completa, sin desplegar (8.322)
+
+**Contexto:** Etapa 1 (preparación y verificación) con protección: sin aplicar migraciones, sin escribir en la base remota por fuera de lo que la suite E2E hace por diseño, sin desplegar y sin leer `.env`. Al primer intento, `master` todavía no incluía #209/#210/#211 (seguían OPEN) y la base ya tenía la 0148 aplicada (148 en DB vs 147 archivos en repo): se frenó y se pidió autorización expresa, que llegó con el orden de merge obligatorio.
+
+**Hecho comprobado:**
+- **Merges en orden, CI verde sobre el head de cada PR antes de mergear:** #209 (`04ca5df`, sobre `9cbe0d6`), #210 (`54eabd5`, tras merge local de convivencia `cffbc4a` que resolvió solo los 4 registros conservando todas las entradas; el código auto-mergeó limpio) y #211 (`eb9b0a3`, tras merge local `dd0803a` con unión de ambas features donde chocaron: registros, `reception/page.tsx` —imports y badges de las dos features— y `e2e/reception.spec.ts` —segmentos de seña y de fechas—; sin tocar migraciones). `master` resultante: `eb9b0a3`. IDs de registro sin duplicar y sin renumerar (8.317-8.318/D-299/A-129/E.229 de #209; 8.320/D-301/A-131/E.231 de #210; 8.321/D-302/A-132/E.232 de #211).
+- **Catálogo (solo lectura, antes y después):** 148 archivos en el repo (incluida `0148_guest_pin_renewal_limits.sql`), 148 aplicadas, 0 pendientes, 0 extras en DB.
+- **Sobre ese `master`:** `typecheck=0`, `lint=0`, **`npm test`: 540 unitarias (75 archivos) + 431 DB (70 archivos), todo verde** (90,4 s la parte DB).
+- **Respaldo previo a la verificación E2E:** par `tuhotel-20261219-004215` (`public` 1.460.237 bytes + `auth` 5.993 bytes), SHA-256 coincidente entre manifiesto, origen `D:\Respaldos\tuhotel` y segunda copia `E:\Respaldos\tuhotel\20261219-004215\`. Worker vigente al momento de la etapa: **`2513fa13-87bb-4bcb-a464-c50f71516e9a`** (punto de vuelta si se publica).
+- **Suite E2E completa, una sola vez** (`npm run test:e2e`, build previo OK, 38,4 min): **116 passed, 3 failed, 3 skipped**. Fallos: `editor` (conocido), `team` (conocido, en el alta de usuario) y `guest-portal-media` (nuevo en la lista: reproducible, ver abajo).
+- **Reintento aislado, una sola vez, solo los 3 specs fallidos** (4,7 min): **18 passed, 1 failed**. `editor` y `team` verdes aislados → **flakes conocidos confirmados**. `guest-portal-media` volvió a fallar en el mismo assert (línea 167: espera el texto `Reglas QA.pdf` **dentro** del link y recibe solo `Reglas QA (PDF)`) → **no es flake**: es un assert desactualizado desde el rediseño 8.308, que movió el nombre/tamaño del PDF fuera del `<a>` (debajo, como metadata); preexistente a estos merges (ninguno de #209/#210/#211 toca el bloque PDF del portal) y expuesto recién al volver a correr la suite completa. No se modificó el spec en esta etapa.
+- **BACKLOG:** E.229 actualizado (rerun de `guest-pin` verde y merge en #209).
+
+**Pendiente:** autorización escrita aparte para `npm run deploy:cloudflare` (Etapa 2). Antes o junto con ella hay que decidir el assert de `guest-portal-media` (actualizar el spec a la metadata fuera del link es un cambio de test de minutos; publicar con ese rojo conocido también es posible, pero queda documentado acá y en el resumen de etapa).
+## 2026-12-19 - Publicación de #209+#210+#211 desde master (Worker `97cb7dd0.`) (8.323)
+
+**Contexto:** autorización expresa del responsable para desplegar con `npm run deploy:cloudflare` desde `master` (`eb9b0a3`), tras la Etapa 1 de verificación (8.322, en su PR #212 aún abierto; por eso esta sección es 8.323). Los tres merges entraron en orden (#209 `04ca5df`, #210 `54eabd5` con convivencia `cffbc4a`, #211 `eb9b0a3` con convivencia `dd0803a`), cada uno con CI verde previo; al mergear se resolvieron solo registros (y la unión de ambas features de Recepción en #211), sin tocar migraciones.
+
+**Hecho comprobado:**
+- **Previo:** `master` al día con `origin/master` y árbol limpio salvo maquetas sin trackear; catálogo en solo lectura: 148 archivos en repo = 148 aplicadas / 0 pendientes / 0 extras (la 0148 ya estaba aplicada desde su autorización del 18/12).
+- **Respaldo fresco:** par `tuhotel-20261219-014223` (`public` 1.472.184 bytes + `auth` 5.988 bytes), SHA-256 coincidente entre manifiesto, origen `D:\Respaldos\tuhotel` y segunda copia `E:\Respaldos\tuhotel\20261219-014223\`.
+- **Publicación:** `npm run deploy:cloudflare` el **19/12/2026, 01:44:05-01:48:19 (-03:00)**, exit 0, desde `eb9b0a3`. **Nueva versión del Worker: `97cb7dd0-f8e9-46a9-8835-75bbcda38024`** (incluye el tope/interruptor de renovación del PIN de M15, la seña del check-in por RPC 0141 y las listas de Recepción sin filtro de fecha exacta). Punto de vuelta: `2513fa13-87bb-4bcb-a464-c50f71516e9a`.
+- **Smoke en producción:** `/login` 200, `/h/demo-giraldilla` 200, `/` 307 a `/login`, manifiesto de Mi Estadía 200 `application/manifest+json`. Con sesión del demo y una reserva en casa real: Recepción carga sin errores, Mi Estadía responde y muestra la sección del PIN («Tu PIN de consumos»), y la Cuenta carga con el saldo visible y sin errores (capturas `prod-smoke-*.png` en el paquete de diseño).
+
+**Pendiente:** mergear este registro (con la rama de Etapa 1 #212, que trae 8.322; sin colisión de numeración). El assert desactualizado de `guest-portal-media` se corrige en su rama aparte (solo test).
 ## 2026-12-19 - Fix del assert de guest-portal-media (rama aparte, sin desplegar) (8.324)
 
 **Contexto:** paso 6 de la publicación autorizada: corregir en rama aparte el assert desactualizado de `e2e/guest-portal-media.spec.ts` (la metadata del PDF va debajo del enlace desde 8.308) y correr ese spec una vez.
