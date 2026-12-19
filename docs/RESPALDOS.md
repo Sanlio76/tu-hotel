@@ -205,6 +205,77 @@ Un respaldo que nunca se restauró no es un respaldo:
 - Si la prueba falla, ese respaldo no sirve: generar uno nuevo y repetir antes de
   confiar en la rutina semanal.
 
+### Respaldo automático diario cifrado (Etapa 1 implementada; tarea programada en Etapa 2)
+
+Orquestador: `scripts/backup-diario.ps1` (PowerShell 5.1, sin secretos adentro).
+Flujo de cada corrida: **validar → respaldar → verificar SHA-256 → cifrar →
+copiar a Drive → rotar → marcar OK**.
+
+- **Configuración fuera del repo** (`D:\Respaldos\automatico\config.json`;
+  crearla recién en la Etapa 2 con la clave real): `ageRecipient` (clave
+  pública age, `age1...`; la **privada no vive en esta PC** ni en el repo),
+  `ageExe` (`D:\Respaldos\automatico\tools\age\age.exe`, age portable
+  v1.4.0 instalado en la Etapa 1 con SHA-256 verificado contra el digest de
+  la release oficial), `drivePath`
+  (`G:\Mi unidad\tuhotel-respaldo-cifrado`), `retentionDaily=7`,
+  `retentionWeekly=4`, `localRetentionDaily=7`, `dedupeHours=20`,
+  `staleHours=36`.
+- **Validación primero, sin escribir nada:** si falta la clave pública, el
+  `age.exe` o la carpeta de Drive, sale con error claro antes de respaldar.
+- **Respaldo:** invoca el `db:backup` de siempre (lee `.env.local` internamente;
+  la URL nunca está en el script ni en la tarea), toma el par más reciente de
+  `D:\Respaldos\tuhotel` y verifica tamaño + SHA-256 de ambos volcados contra
+  sus manifiestos. Si no coincide, aborta sin cifrar.
+- **Cifrado y copia:** cada `.dump` se cifra con age a la clave pública
+  (staging local en `automatico\cifrados\<marca>\`, que se borra tras copiar),
+  los manifiestos viajan tal cual (no tienen secretos), y en Drive solo entran
+  `.age`: copia a `diarios\.uploading-<marca>` y renombra a `diarios\<marca>`
+  —una semana va también a `semanales\<marca>` (domingo o primera de la semana)—.
+  Las copias locales en `D:` (y las manuales en `E:`) siguen **sin cifrar**,
+  como hoy; a Drive solo viaja cifrado.
+- **Rotación:** Drive conserva los últimos **7 diarios + 4 semanales**; en
+  local quedan los últimos **7 pares** crudos en `D:\Respaldos\tuhotel`.
+- **Dedupe:** si el marcador `automatico\ultimo-ok.txt` tiene menos de 20 h,
+  registra «omitido» y sale sin respaldar (doble ejecución del día inofensiva).
+- **Alerta:** si el último OK supera las **36 h**, escribe
+  `ALERTA-respaldo-vencido.txt` en el escritorio y deja `WARN` en
+  `automatico\backup-diario.log` (log sin secretos; el marcador solo se
+  actualiza tras verificar la copia en Drive).
+- **Restaurar desde el cifrado:** descifrar con la clave privada (fuera de la
+  PC) un `.dump.age` a un temporal, verificar su SHA-256 contra el manifiesto
+  copiado y seguir el procedimiento de restauración de arriba (auth → public).
+
+**Activación (Etapa 2, aún no ejecutada):**
+
+1. Generar el par de claves age **fuera de esta PC** (o con la privada
+   llevada al gestor de contraseñas/offline apenas generada) y pegar solo la
+   pública (`age1...`, X25519 de 62 caracteres o la híbrida ML-KEM de
+   age ≥1.4, ~1959) en `ageRecipient` de `config.json`. Crear además la
+   carpeta `G:\Mi unidad\tuhotel-respaldo-cifrado`.
+2. Registrar la tarea (usuario actual, solo con sesión iniciada; sin
+   contraseña guardada; `StartWhenAvailable` cubre lo perdido por apagado):
+
+   ```powershell
+   $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument '-NoProfile -ExecutionPolicy Bypass -File "D:\PROYECTOS\LaGiraldilla\plataforma-muse\scripts\backup-diario.ps1"'
+   $daily = New-ScheduledTaskTrigger -Daily -At 03:00
+   $logon = New-ScheduledTaskTrigger -AtLogOn -User "$env:COMPUTERNAME\$env:USERNAME"
+   $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 30)
+   Register-ScheduledTask -TaskName "TuHotel-RespaldoDiario" -Action $action -Trigger $daily, $logon -Settings $settings -Description "Respaldo diario cifrado (age) a Google Drive" -Force
+   ```
+3. Corrida manual de prueba (`Start-ScheduledTask`) y verificación del log,
+   la copia cifrada en Drive y una restauración de prueba descifrando con la
+   clave privada.
+
+Probado en la Etapa 1 (19/12/2026) **solo con archivos ficticios, clave age
+descartable y carpetas temporales**: validación sin clave (falla sin escribir),
+flujo completo (cifrado + copia + rotación a 7), dedupe <20 h, alerta >36 h y
+descifrado byte a byte — todo limpio al terminar. No se cifró ni subió ningún
+respaldo real y la tarea **no** fue creada. Errores de procedimiento ya
+conocidos y corregidos en el script: el filtro de archivos del par debe ser
+`tuhotel-<marca>.dump` (no anclar a dígitos) y la validación de la clave
+acepta cualquier longitud bech32 `age1...` (age 1.4 genera claves híbridas
+post-cuánticas largas por defecto).
+
 ### Verificar un archivo antes de confiar en él
 
 ```powershell
