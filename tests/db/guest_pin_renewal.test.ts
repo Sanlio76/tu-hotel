@@ -118,23 +118,59 @@ describe("renovación del PIN por el huésped (0148, M15)", () => {
     expect((await pinState(bookingA)).n).toBe(2);
   });
 
-  it("authenticated/anon no pueden UPDATE directo las columnas nuevas (pero sí leerlas)", async () => {
-    const codeUser = await expectSqlError(() =>
-      asUser(ADMIN_A, (c) =>
-        c.query(`update public.bookings set guest_pin_renewals_count = 9 where id = $1`, [bookingA]),
-      ),
+  it("el trigger rechaza el UPDATE directo de las columnas nuevas, pero no el de otras", async () => {
+    // En Supabase `authenticated` tiene UPDATE de tabla sobre bookings por
+    // privilegios por defecto (no declarados en migraciones): se recrea acá
+    // junto con una policy UPDATE temporaria para poder probar el trigger.
+    await client.query(`grant update on public.bookings to authenticated`);
+    await client.query(`drop policy if exists bookings_update_test_tmp on public.bookings`);
+    await client.query(
+      `create policy bookings_update_test_tmp on public.bookings for update to authenticated
+         using (public.is_hotel_member(hotel_id)) with check (public.is_hotel_member(hotel_id))`,
     );
-    expect(codeUser).toBe("42501");
-    const codeAnon = await expectSqlError(() =>
-      asAnon((c) =>
-        c.query(`update public.bookings set guest_pin_last_renewed_at = now() where id = $1`, [bookingA]),
-      ),
-    );
-    expect(codeAnon).toBe("42501");
-    const { rows } = await asUser(ADMIN_A, (c) =>
-      c.query(`select guest_pin_renewals_count as n from public.bookings where id = $1`, [bookingA]),
-    );
-    expect(rows[0].n).toBe(2);
+    try {
+      const msgDe = async (fn: () => Promise<unknown>): Promise<string> => {
+        try {
+          await fn();
+        } catch (e) {
+          return (e as Error).message;
+        }
+        throw new Error("Se esperaba un error y no ocurrió.");
+      };
+      expect(
+        await msgDe(() =>
+          asUser(ADMIN_A, (c) =>
+            c.query(`update public.bookings set guest_pin_renewals_count = 9 where id = $1`, [bookingA]),
+          ),
+        ),
+      ).toContain("solo se cambian renovando desde Mi Estadía");
+      expect(
+        await msgDe(() =>
+          asUser(ADMIN_A, (c) =>
+            c.query(`update public.bookings set guest_pin_last_renewed_at = now() where id = $1`, [bookingA]),
+          ),
+        ),
+      ).toContain("solo se cambian renovando desde Mi Estadía");
+      const codeAnon = await expectSqlError(() =>
+        asAnon((c) =>
+          c.query(`update public.bookings set guest_pin_renewals_count = 9 where id = $1`, [bookingA]),
+        ),
+      );
+      expect(codeAnon).toBe("42501");
+
+      // Otras columnas de bookings sí se pueden actualizar directo.
+      const upd = await asUser(ADMIN_A, (c) =>
+        c.query(`update public.bookings set total_cents = total_cents + 1 where id = $1`, [bookingA]),
+      );
+      expect(upd.rowCount).toBe(1);
+
+      const { rows } = await asUser(ADMIN_A, (c) =>
+        c.query(`select guest_pin_renewals_count as n from public.bookings where id = $1`, [bookingA]),
+      );
+      expect(rows[0].n).toBe(2);
+    } finally {
+      await client.query(`drop policy if exists bookings_update_test_tmp on public.bookings`);
+    }
   });
 
   it("tope de 5: la quinta pasa y la sexta devuelve el límite amable", async () => {

@@ -19,12 +19,11 @@
 --      interruptor para que Mi Estadía pinte botón/hora/límite.
 --
 -- Privilegios (condición de M15): authenticated/anon no pueden UPDATE directo
--- de las columnas nuevas. En Supabase `authenticated` tiene UPDATE de tabla
--- sobre bookings (privilegios por defecto, no declarados en migraciones), así
--- que un `revoke update (columna)` solo no alcanzaría: se reemite el grant
--- como UPDATE por columnas excluyendo ambas (mismo criterio que el SELECT
--- por columnas de 0072). Las RPC security definer (dueño postgres) no se
--- afectan. SELECT de las columnas nuevas solo para authenticated (panel).
+-- de las columnas nuevas. Se resuelve con un trigger BEFORE UPDATE (abajo,
+-- después del backfill): rechaza el cambio de esas columnas cuando
+-- current_user es authenticated o anon; las RPC security definer corren como
+-- dueño (postgres) y pasan. No se tocan los grants de la tabla. SELECT de las
+-- columnas nuevas solo para authenticated (panel).
 --
 -- Auditoría: la renovación suma `renewal_number` al detalle existente;
 -- nunca se guarda el PIN ni datos personales.
@@ -52,25 +51,35 @@ update public.bookings b
   ) sub
  where sub.booking_id = b.id;
 
--- Lectura para el panel (Recepción/Cuenta) solo authenticated; UPDATE directo
--- de las columnas nuevas denegado para authenticated y anon (ver encabezado).
+-- Guardia (después del backfill): authenticated/anon no pueden cambiar las
+-- columnas de renovación por UPDATE directo; las security definer sí.
+create or replace function public.guard_guest_pin_renewal_columns()
+returns trigger
+language plpgsql
+as $$
+begin
+  if current_user in ('authenticated', 'anon')
+     and (new.guest_pin_renewals_count is distinct from old.guest_pin_renewals_count
+       or new.guest_pin_last_renewed_at is distinct from old.guest_pin_last_renewed_at) then
+    raise exception 'Las renovaciones del PIN solo se cambian renovando desde Mi Estadía o reemitiendo en recepción'
+      using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists bookings_guard_guest_pin_renewal_columns on public.bookings;
+
+create trigger bookings_guard_guest_pin_renewal_columns
+  before update on public.bookings
+  for each row execute function public.guard_guest_pin_renewal_columns();
+
+revoke all on function public.guard_guest_pin_renewal_columns() from public;
+grant execute on function public.guard_guest_pin_renewal_columns() to authenticated, anon;
+
+-- Lectura para el panel (Recepción/Cuenta) solo authenticated.
 grant select (guest_pin_renewals_count, guest_pin_last_renewed_at)
   on public.bookings to authenticated;
-
-revoke update on public.bookings from authenticated, anon;
-
-do $$
-declare
-  v_cols text;
-begin
-  select string_agg(quote_ident(column_name), ', ')
-    into v_cols
-    from information_schema.columns
-   where table_schema = 'public'
-     and table_name = 'bookings'
-     and column_name not in ('guest_pin_renewals_count', 'guest_pin_last_renewed_at');
-  execute 'grant update (' || v_cols || ') on public.bookings to authenticated';
-end $$;
 
 -- ===========================================================================
 -- Interruptor por hotel: ¿el huésped puede renovar su PIN desde Mi Estadía?
