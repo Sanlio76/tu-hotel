@@ -25,7 +25,6 @@ import { StatCard } from "@/components/ui/stat-card";
 import { PrintButton } from "@/components/ui/print-button";
 
 import {
-  checkIn,
   checkOut,
   issueChargePin,
   markAllGuestsArrived,
@@ -38,6 +37,7 @@ import { AutoRefresh } from "./auto-refresh";
 import { resolveShiftNote } from "../novedades/actions";
 import { ScanSessionLauncher } from "./scan-session";
 import { ReceptionSearchForm } from "./search-form";
+import { CheckInForm } from "./checkin-form";
 import { CopyCheckinLink } from "./copy-checkin-link";
 import { RegisterPaymentForm } from "../bookings/cuenta/[bookingId]/register-payment-form";
 
@@ -435,68 +435,6 @@ function GuestList({
       </ul>
       {namesForm}
     </div>
-  );
-}
-
-function CheckInForm({
-  booking,
-  hotelId,
-  canPay,
-  tab,
-  suggestedDepositCents,
-  depositPercent,
-}: {
-  booking: BookingRow;
-  hotelId: string;
-  canPay: boolean;
-  tab?: string;
-  suggestedDepositCents?: number | null;
-  depositPercent?: number | null;
-}) {
-  return (
-    <form action={checkIn} className="mt-3 flex flex-wrap items-end gap-2">
-      <input type="hidden" name="hotelId" value={hotelId} />
-      <input type="hidden" name="bookingId" value={booking.id} />
-      <input type="hidden" name="bookingCode" value={booking.code} />
-      {tab && <input type="hidden" name="tab" value={tab} />}
-      {canPay && (
-        <>
-          <label className="text-xs text-stone-600">
-            Seña ($)
-            <input
-              name="amountPesos"
-              type="number"
-              min="0"
-              step="0.01"
-              placeholder="0"
-              defaultValue={
-                suggestedDepositCents ? (suggestedDepositCents / 100).toFixed(2) : undefined
-              }
-              className="mt-1 w-28 rounded-lg border border-stone-300 px-2 py-1.5 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
-            />
-            {suggestedDepositCents != null && depositPercent != null && (
-              <span className="mt-1 block text-[11px] text-stone-500">
-                Sugerido: {pesos(suggestedDepositCents)} ({depositPercent}%). Podés cambiarlo o dejarlo en 0.
-              </span>
-            )}
-          </label>
-          <select
-            aria-label="Método de la seña"
-            name="method"
-            className="rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
-          >
-            {METHODS.map((m) => (
-              <option key={m.value} value={m.value}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-        </>
-      )}
-      <Button type="submit" size="sm">
-        Check-in
-      </Button>
-    </form>
   );
 }
 
@@ -1109,7 +1047,7 @@ export default async function ReceptionPage({
                   }
                 >
                   {canOperate && booking.status === "confirmed" && (
-                    <CheckInForm booking={booking} hotelId={hotelId} canPay={canPay} tab={activeTab} suggestedDepositCents={suggestedFor(booking.total_cents)} depositPercent={checkinDepositPercent} />
+                    <CheckInForm bookingId={booking.id} bookingCode={booking.code} hotelId={hotelId} canPay={canPay} tab={activeTab} suggestedDepositCents={suggestedFor(booking.total_cents)} depositPercent={checkinDepositPercent} methods={METHODS} />
                   )}
                   {canOperate && booking.status === "checked_in" && (
                     <CheckoutActions booking={booking} />
@@ -1162,7 +1100,7 @@ export default async function ReceptionPage({
             {arrivals.map((booking) => (
               <BookingCard key={booking.id} booking={booking} showQr>
                 {canOperate && (
-                  <CheckInForm booking={booking} hotelId={hotelId} canPay={canPay} tab={activeTab} suggestedDepositCents={suggestedFor(booking.total_cents)} depositPercent={checkinDepositPercent} />
+                  <CheckInForm bookingId={booking.id} bookingCode={booking.code} hotelId={hotelId} canPay={canPay} tab={activeTab} suggestedDepositCents={suggestedFor(booking.total_cents)} depositPercent={checkinDepositPercent} methods={METHODS} />
                 )}
               </BookingCard>
             ))}
@@ -1180,7 +1118,7 @@ export default async function ReceptionPage({
             {arrivingSoon.map((booking) => (
               <BookingCard key={booking.id} booking={booking} showQr>
                 {canOperate && (
-                  <CheckInForm booking={booking} hotelId={hotelId} canPay={canPay} tab={activeTab} suggestedDepositCents={suggestedFor(booking.total_cents)} depositPercent={checkinDepositPercent} />
+                  <CheckInForm bookingId={booking.id} bookingCode={booking.code} hotelId={hotelId} canPay={canPay} tab={activeTab} suggestedDepositCents={suggestedFor(booking.total_cents)} depositPercent={checkinDepositPercent} methods={METHODS} />
                 )}
               </BookingCard>
             ))}

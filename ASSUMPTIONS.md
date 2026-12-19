@@ -404,3 +404,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** en `mi-estadia`/`checkin` no hay encabezado del sitio en ningún caso (aunque el hotel lo tenga encendido en el editor): la primera vista es la franja verde, que lleva el nombre del hotel en chico y el selector ES/EN arriba a la derecha. El pie del layout del sitio (`/h/[slug]`) sigue apareciendo al final de la página, igual que antes. Las páginas del sistema (`reservar`, `agenda`, `privacidad`) conservan el encabezado completo. En el celular la franja va al ras de los bordes superior y laterales (sin margen de fondo, esquinas redondeadas solo abajo); en escritorio queda como tarjeta centrada redondeada.
 - **Impacto si cambia:** si un hotel quisiera volver al encabezado reducido (nombre como enlace al sitio + idioma), hay que restaurar `reducedHeader` en el gate/layout; perder el enlace al sitio desde el portal es deliberado (el huésped nunca necesita salir de su estadía).
+
+## A-131 — Check-in con seña en Recepción exige también `payments.create` (además de `reception.operate`)
+
+- **Supuesto:** cobrar la seña al hacer check-in desde Recepción requiere permiso `payments.create` además de `reception.operate`: lo valida la librería `registerPaymentForBooking` y la RPC 0141 antes de llamar a `check_in_booking`. Sin ese permiso, el check-in con importe se rechaza en línea y no se hace; sin importe, el check-in sigue andando solo con `reception.operate`. La pantalla móvil de recepción no pide seña (sin cambios).
+- **Impacto si cambia:** si en algún hotel el rol de recepción operara check-in sin `payments.create`, habría que decidir si la seña la carga otro rol (y el check-in espera) o bajar la exigencia de la RPC; hoy el error en línea lo muestra sin hacer el check-in.
