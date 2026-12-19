@@ -291,6 +291,39 @@ test.describe("recepción: llegadas", () => {
       await expect(
         page.locator("li", { hasText: overdueCode }).first().getByText(/Salida vencida · hace 1 día/),
       ).toBeVisible({ timeout: 30000 });
+
+      // Check-in con seña por RPC: importe mayor al saldo -> error en línea
+      // conservando lo tipeado, sin check-in; importe válido -> check-in y
+      // la seña queda registrada como deposit.
+      const code5 = `QA-REC5-${stamp}`;
+      const booking5 = await makeBooking(code5, "QA Seña Gómez");
+      await page.goto(`/dashboard/${hotelId}/reception?code=${code5}`);
+      const card5 = page.locator("li", { hasText: code5 }).first();
+      await expect(card5).toBeVisible({ timeout: 30000 });
+      const depositInput = card5.getByLabel(/Seña/);
+      await depositInput.fill("99999");
+      await card5.getByRole("button", { name: "Check-in", exact: true }).click();
+      await expect(card5.getByRole("alert")).toContainText(/supera el saldo/, { timeout: 20000 });
+      await expect(depositInput).toHaveValue("99999");
+      const stillConfirmed = await admin
+        .from("bookings")
+        .select("status")
+        .eq("id", booking5)
+        .single();
+      expect(stillConfirmed.data!.status).toBe("confirmed");
+
+      await depositInput.fill("400");
+      await card5.getByRole("button", { name: "Check-in", exact: true }).click();
+      await expect(page.getByText("Código para cargos a la habitación")).toBeVisible({
+        timeout: 30000,
+      });
+      const pays = await admin
+        .from("payments")
+        .select("type, amount_cents")
+        .eq("booking_id", booking5);
+      expect(pays.data).toEqual([{ type: "deposit", amount_cents: 40000 }]);
+      const checkedIn = await admin.from("bookings").select("status").eq("id", booking5).single();
+      expect(checkedIn.data!.status).toBe("checked_in");
     } finally {
       await admin
         .from("shift_notes")

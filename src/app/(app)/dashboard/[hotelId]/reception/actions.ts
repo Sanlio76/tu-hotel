@@ -195,45 +195,86 @@ export async function markAllGuestsArrived(formData: FormData) {
   redirect(`${receptionBase(hotelId, formData)}?${query.toString()}`);
 }
 
-export async function checkIn(formData: FormData) {
-  const hotelId = String(formData.get("hotelId") ?? "");
-  await requirePermission(hotelId, "reception", "operate");
+export type CheckInState = { error: string | null };
 
+/**
+ * Núcleo del check-in con seña (M12/M15): si hay importe, primero registra el
+ * pago por la RPC `register_booking_payment` (con la reserva todavía
+ * confirmada, para que el tipo salga `deposit` —o `full` si cubre el saldo—)
+ * y recién después hace el check-in. Si el pago es rechazado, no hay
+ * check-in; si el pago entró y el check-in falla, el error lo dice para que
+ * se reintente sin volver a cargar la seña.
+ */
+async function attemptCheckIn(
+  formData: FormData,
+): Promise<{ issuedPin?: string } | { error: string }> {
+  const hotelId = String(formData.get("hotelId") ?? "");
   const bookingId = String(formData.get("bookingId") ?? "");
-  const amountPesos = Number(formData.get("amountPesos") ?? "0");
+  if (!bookingId) return { error: "Reserva inválida." };
+
+  const rawAmount = Number(formData.get("amountPesos") ?? "0");
+  const amountCents = Number.isFinite(rawAmount) ? Math.round(rawAmount * 100) : 0;
   const method = String(formData.get("method") ?? "cash");
 
-  if (!bookingId) fail(hotelId, "Reserva inválida.");
-
-  const bookingCode = String(formData.get("bookingCode") ?? "").trim();
+  let depositRegistered = false;
+  if (amountCents > 0) {
+    const pay = await registerPaymentForBooking({ hotelId, bookingId, amountCents, method });
+    if (!pay.ok) return { error: pay.message };
+    depositRegistered = true;
+  }
 
   const supabase = await createClient();
   const { data: issuedPin, error: ciError } = await supabase.rpc("check_in_booking", {
     p_booking_id: bookingId,
   });
-  if (ciError) fail(hotelId, ciError.message);
-
-  const amountCents = Math.round(amountPesos * 100);
-  if (amountCents > 0) {
-    const { error: payError } = await supabase.from("payments").insert({
-      hotel_id: hotelId,
-      booking_id: bookingId,
-      amount_cents: amountCents,
-      method,
-      type: "deposit",
-    });
-    if (payError) fail(hotelId, payError.message);
+  if (ciError) {
+    return {
+      error: depositRegistered
+        ? `La seña quedó registrada. Reintentá el check-in sin volver a cargarla. (${ciError.message})`
+        : ciError.message,
+    };
   }
+  return { issuedPin: typeof issuedPin === "string" && issuedPin ? issuedPin : undefined };
+}
 
+function checkInSuccessRedirect(hotelId: string, formData: FormData, issuedPin?: string): never {
   revalidatePath(`/dashboard/${hotelId}/reception`);
   const query = new URLSearchParams({ ok: "Check-in registrado" });
   if (String(formData.get("returnTo") ?? "") !== "movil") {
     query.set("tab", tabParam(formData) ?? "en-casa");
   }
+  const bookingCode = String(formData.get("bookingCode") ?? "").trim();
   if (bookingCode) query.set("code", bookingCode);
   // El PIN de cargo se emite con el check-in y vuelve una sola vez para la tarjeta.
-  if (typeof issuedPin === "string" && issuedPin) query.set("pin", issuedPin);
+  if (issuedPin) query.set("pin", issuedPin);
   redirect(`${receptionBase(hotelId, formData)}?${query.toString()}`);
+}
+
+/** Check-in clásico (formularios sin estado, p. ej. Recepción móvil): errores por redirect. */
+export async function checkIn(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "reception", "operate");
+
+  const result = await attemptCheckIn(formData);
+  if ("error" in result) fail(hotelId, result.error);
+  checkInSuccessRedirect(hotelId, formData, result.issuedPin);
+}
+
+/**
+ * Check-in del escritorio con error en línea (`useActionState`, patrón M16):
+ * si el pago o el check-in fallan, el error vuelve como estado y lo tipeado
+ * (seña/método) se conserva en pantalla.
+ */
+export async function checkInAction(
+  _prev: CheckInState,
+  formData: FormData,
+): Promise<CheckInState> {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "reception", "operate");
+
+  const result = await attemptCheckIn(formData);
+  if ("error" in result) return { error: result.error };
+  checkInSuccessRedirect(hotelId, formData, result.issuedPin);
 }
 
 /** Reemite el código de cargo de una estadía (tarjeta perdida): el PIN anterior deja de servir. */

@@ -8,6 +8,7 @@ import { currentLines } from "@/lib/booking-lines";
 import { hotelToday } from "@/lib/hotel-today";
 import { titleCaseName } from "@/lib/format";
 import { classifyReceptionBooking, receptionListBadge } from "@/lib/reception-lists";
+import { formatGuestPinRenewalBadge } from "@/lib/guest-pin-renewal";
 import { formatStayRange } from "@/lib/date-format";
 import { can } from "@/lib/permissions";
 import { suggestedCheckinDepositCents } from "@/lib/payment-registration";
@@ -26,7 +27,6 @@ import { StatCard } from "@/components/ui/stat-card";
 import { PrintButton } from "@/components/ui/print-button";
 
 import {
-  checkIn,
   checkOut,
   issueChargePin,
   markAllGuestsArrived,
@@ -39,6 +39,7 @@ import { AutoRefresh } from "./auto-refresh";
 import { resolveShiftNote } from "../novedades/actions";
 import { ScanSessionLauncher } from "./scan-session";
 import { ReceptionSearchForm } from "./search-form";
+import { CheckInForm } from "./checkin-form";
 import { CopyCheckinLink } from "./copy-checkin-link";
 import { RegisterPaymentForm } from "../bookings/cuenta/[bookingId]/register-payment-form";
 
@@ -73,6 +74,8 @@ type BookingRow = {
   children: number;
   checkin_token: string | null;
   charge_pin_locked_at: string | null;
+  guest_pin_renewals_count: number;
+  guest_pin_last_renewed_at: string | null;
   guests: { full_name: string; phone: string | null } | null;
   booking_rooms: {
     id: string;
@@ -439,68 +442,6 @@ function GuestList({
   );
 }
 
-function CheckInForm({
-  booking,
-  hotelId,
-  canPay,
-  tab,
-  suggestedDepositCents,
-  depositPercent,
-}: {
-  booking: BookingRow;
-  hotelId: string;
-  canPay: boolean;
-  tab?: string;
-  suggestedDepositCents?: number | null;
-  depositPercent?: number | null;
-}) {
-  return (
-    <form action={checkIn} className="mt-3 flex flex-wrap items-end gap-2">
-      <input type="hidden" name="hotelId" value={hotelId} />
-      <input type="hidden" name="bookingId" value={booking.id} />
-      <input type="hidden" name="bookingCode" value={booking.code} />
-      {tab && <input type="hidden" name="tab" value={tab} />}
-      {canPay && (
-        <>
-          <label className="text-xs text-stone-600">
-            Seña ($)
-            <input
-              name="amountPesos"
-              type="number"
-              min="0"
-              step="0.01"
-              placeholder="0"
-              defaultValue={
-                suggestedDepositCents ? (suggestedDepositCents / 100).toFixed(2) : undefined
-              }
-              className="mt-1 w-28 rounded-lg border border-stone-300 px-2 py-1.5 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
-            />
-            {suggestedDepositCents != null && depositPercent != null && (
-              <span className="mt-1 block text-[11px] text-stone-500">
-                Sugerido: {pesos(suggestedDepositCents)} ({depositPercent}%). Podés cambiarlo o dejarlo en 0.
-              </span>
-            )}
-          </label>
-          <select
-            aria-label="Método de la seña"
-            name="method"
-            className="rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
-          >
-            {METHODS.map((m) => (
-              <option key={m.value} value={m.value}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-        </>
-      )}
-      <Button type="submit" size="sm">
-        Check-in
-      </Button>
-    </form>
-  );
-}
-
 export default async function ReceptionPage({
   params,
   searchParams,
@@ -545,7 +486,7 @@ export default async function ReceptionPage({
     suggestedCheckinDepositCents(totalCents, checkinDepositPercent);
 
   const select =
-    "id, guest_id, code, check_in, check_out, status, total_cents, invoice_number, adults, children, checkin_token, charge_pin_locked_at, guests(full_name, phone), booking_rooms(id, room_id, check_in, check_out, status, rooms(code)), payments(amount_cents), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at, requested_by, request_channel, one_time_code_id), booking_guests(id, position, full_name, document_type, document_number, arrived_at)";
+    "id, guest_id, code, check_in, check_out, status, total_cents, invoice_number, adults, children, checkin_token, charge_pin_locked_at, guest_pin_renewals_count, guest_pin_last_renewed_at, guests(full_name, phone), booking_rooms(id, room_id, check_in, check_out, status, rooms(code)), payments(amount_cents), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at, requested_by, request_channel, one_time_code_id), booking_guests(id, position, full_name, document_type, document_number, arrived_at)";
 
   const { data } = await supabase
     .from("bookings")
@@ -702,6 +643,14 @@ export default async function ReceptionPage({
       nameParts.length > 0
         ? (nameParts[0]![0]! + (nameParts[nameParts.length - 1]![0] ?? "")).toUpperCase()
         : "—";
+    const renewalBadge =
+      booking.status === "checked_in"
+        ? formatGuestPinRenewalBadge(
+            booking.guest_pin_renewals_count,
+            booking.guest_pin_last_renewed_at,
+            hotel.timezone ?? "America/Argentina/Buenos_Aires",
+          )
+        : null;
     return (
       <li className="relative px-5 py-4">
         <span
@@ -774,6 +723,13 @@ export default async function ReceptionPage({
                   >
                     Ver en Reservas
                   </Link>
+                )}
+                {renewalBadge && (
+                  <span data-testid="guest-pin-renewal-badge">
+                    <Badge tone="info" solid>
+                      {renewalBadge}
+                    </Badge>
+                  </span>
                 )}
               </div>
               <p className="mt-1 text-xs text-stone-500">
@@ -1116,7 +1072,7 @@ export default async function ReceptionPage({
                   }
                 >
                   {canOperate && booking.status === "confirmed" && (
-                    <CheckInForm booking={booking} hotelId={hotelId} canPay={canPay} tab={activeTab} suggestedDepositCents={suggestedFor(booking.total_cents)} depositPercent={checkinDepositPercent} />
+                    <CheckInForm bookingId={booking.id} bookingCode={booking.code} hotelId={hotelId} canPay={canPay} tab={activeTab} suggestedDepositCents={suggestedFor(booking.total_cents)} depositPercent={checkinDepositPercent} methods={METHODS} />
                   )}
                   {canOperate && booking.status === "checked_in" && (
                     <CheckoutActions booking={booking} />
@@ -1169,7 +1125,7 @@ export default async function ReceptionPage({
             {arrivals.map((booking) => (
               <BookingCard key={booking.id} booking={booking} showQr>
                 {canOperate && (
-                  <CheckInForm booking={booking} hotelId={hotelId} canPay={canPay} tab={activeTab} suggestedDepositCents={suggestedFor(booking.total_cents)} depositPercent={checkinDepositPercent} />
+                  <CheckInForm bookingId={booking.id} bookingCode={booking.code} hotelId={hotelId} canPay={canPay} tab={activeTab} suggestedDepositCents={suggestedFor(booking.total_cents)} depositPercent={checkinDepositPercent} methods={METHODS} />
                 )}
               </BookingCard>
             ))}
@@ -1187,7 +1143,7 @@ export default async function ReceptionPage({
             {arrivingSoon.map((booking) => (
               <BookingCard key={booking.id} booking={booking} showQr>
                 {canOperate && (
-                  <CheckInForm booking={booking} hotelId={hotelId} canPay={canPay} tab={activeTab} suggestedDepositCents={suggestedFor(booking.total_cents)} depositPercent={checkinDepositPercent} />
+                  <CheckInForm bookingId={booking.id} bookingCode={booking.code} hotelId={hotelId} canPay={canPay} tab={activeTab} suggestedDepositCents={suggestedFor(booking.total_cents)} depositPercent={checkinDepositPercent} methods={METHODS} />
                 )}
               </BookingCard>
             ))}
