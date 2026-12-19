@@ -19,6 +19,7 @@ param(
   [string]$DriveRootOverride = "",
   [string]$AgeExeOverride = "",
   [string]$AlertPathOverride = "",
+  [string]$RepoDir = "",
   [switch]$SkipBackup,
   [switch]$Force
 )
@@ -69,7 +70,9 @@ $staleHours = CfgInt "staleHours" 36
 $autoDir = Split-Path $ConfigPath -Parent
 $logFile = Join-Path $autoDir "backup-diario.log"
 $markerFile = Join-Path $autoDir "ultimo-ok.txt"
-$repoRoot = Split-Path $PSScriptRoot -Parent
+# La tarea programada corre una COPIA de este script en D:\Respaldos\automatico\
+# (fuera del repo): por eso el repo se pasa por -RepoDir y no se deriva de $PSScriptRoot.
+$repoRoot = if ($RepoDir) { $RepoDir } else { Split-Path $PSScriptRoot -Parent }
 
 function Write-Log([string]$Message) {
   $line = "[{0}] {1}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $Message
@@ -94,14 +97,15 @@ if (Test-Path $markerFile) {
 }
 if ($lastOk) {
   $ageHours = ((Get-Date) - $lastOk).TotalHours
+  $ageTxt = "{0:N1}" -f $ageHours
   if ($ageHours -gt $staleHours) {
     $alertPath = if ($AlertPathOverride) { $AlertPathOverride } else { Join-Path ([Environment]::GetFolderPath('Desktop')) "ALERTA-respaldo-vencido.txt" }
     $alertText = "El ultimo respaldo exitoso fue hace {0:N1} horas ({1}). Revisar D:\Respaldos\automatico\backup-diario.log y el Programador de tareas." -f $ageHours, $lastOk.ToString("yyyy-MM-dd HH:mm:ss")
     Set-Content -Path $alertPath -Value $alertText -Encoding UTF8
-    Write-Log "WARN respaldo vencido: ultimo OK hace {0:N1} h; alerta escrita en $alertPath" -f $ageHours
+    Write-Log "WARN respaldo vencido: ultimo OK hace $ageTxt h; alerta escrita en $alertPath"
   }
   if (-not $Force -and $ageHours -lt $dedupeHours) {
-    Write-Log "omitido: ya hay un respaldo OK de hace {0:N1} h (dedupe de {1} h; usar -Force para forzar)" -f $ageHours, $dedupeHours
+    Write-Log "omitido: ya hay un respaldo OK de hace $ageTxt h (dedupe de $dedupeHours h; usar -Force para forzar)"
     exit 0
   }
 }
