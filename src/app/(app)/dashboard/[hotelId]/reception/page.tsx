@@ -7,6 +7,7 @@ import { receptionBookingPath } from "@/lib/checkin";
 import { currentLines } from "@/lib/booking-lines";
 import { hotelToday } from "@/lib/hotel-today";
 import { titleCaseName } from "@/lib/format";
+import { formatGuestPinRenewalBadge } from "@/lib/guest-pin-renewal";
 import { formatStayRange } from "@/lib/date-format";
 import { can } from "@/lib/permissions";
 import { suggestedCheckinDepositCents } from "@/lib/payment-registration";
@@ -72,6 +73,8 @@ type BookingRow = {
   children: number;
   checkin_token: string | null;
   charge_pin_locked_at: string | null;
+  guest_pin_renewals_count: number;
+  guest_pin_last_renewed_at: string | null;
   guests: { full_name: string; phone: string | null } | null;
   booking_rooms: {
     id: string;
@@ -482,7 +485,7 @@ export default async function ReceptionPage({
     suggestedCheckinDepositCents(totalCents, checkinDepositPercent);
 
   const select =
-    "id, guest_id, code, check_in, check_out, status, total_cents, invoice_number, adults, children, checkin_token, charge_pin_locked_at, guests(full_name, phone), booking_rooms(id, room_id, check_in, check_out, status, rooms(code)), payments(amount_cents), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at, requested_by, request_channel, one_time_code_id), booking_guests(id, position, full_name, document_type, document_number, arrived_at)";
+    "id, guest_id, code, check_in, check_out, status, total_cents, invoice_number, adults, children, checkin_token, charge_pin_locked_at, guest_pin_renewals_count, guest_pin_last_renewed_at, guests(full_name, phone), booking_rooms(id, room_id, check_in, check_out, status, rooms(code)), payments(amount_cents), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at, requested_by, request_channel, one_time_code_id), booking_guests(id, position, full_name, document_type, document_number, arrived_at)";
 
   const { data } = await supabase
     .from("bookings")
@@ -646,6 +649,14 @@ export default async function ReceptionPage({
       nameParts.length > 0
         ? (nameParts[0]![0]! + (nameParts[nameParts.length - 1]![0] ?? "")).toUpperCase()
         : "—";
+    const renewalBadge =
+      booking.status === "checked_in"
+        ? formatGuestPinRenewalBadge(
+            booking.guest_pin_renewals_count,
+            booking.guest_pin_last_renewed_at,
+            hotel.timezone ?? "America/Argentina/Buenos_Aires",
+          )
+        : null;
     return (
       <li className="relative px-5 py-4">
         <span
@@ -705,6 +716,13 @@ export default async function ReceptionPage({
                   <Badge tone="danger" solid>
                     Código bloqueado
                   </Badge>
+                )}
+                {renewalBadge && (
+                  <span data-testid="guest-pin-renewal-badge">
+                    <Badge tone="info" solid>
+                      {renewalBadge}
+                    </Badge>
+                  </span>
                 )}
               </div>
               <p className="mt-1 text-xs text-stone-500">

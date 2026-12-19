@@ -136,6 +136,8 @@ test.describe("Mi estadía: PIN del check-in (Paquete 24, Paso 2)", () => {
       await page.goto(stay);
       await expect(page.getByTestId("stay-pin-value")).toHaveCount(0);
       await expect(page.getByTestId("stay-pin-gone")).toBeVisible();
+      // M15 (0148): junto al botón se muestra la hora de la última renovación.
+      await expect(page.getByTestId("guest-pin-last-renewal")).toContainText(/Última renovación/);
 
       // Recepción reemite con motivo (ya existe, auditado) y el huésped lo ve otra vez.
       await page.goto(`/dashboard/${hotelId}/reception?tab=en-casa&code=${code}`);
@@ -153,6 +155,27 @@ test.describe("Mi estadía: PIN del check-in (Paquete 24, Paso 2)", () => {
       await page.goto(stay);
       await expect(page.getByTestId("stay-pin-value")).toHaveCount(0);
       await expect(page.getByTestId("stay-pin-gone")).toBeVisible();
+
+      // M15 (0148): al llegar al tope no hay botón y se muestra el límite; la
+      // reemisión de recepción ya reinició el contador (botón de vuelta).
+      await admin
+        .from("bookings")
+        .update({ guest_pin_renewals_count: 5, guest_pin_last_renewed_at: new Date().toISOString() })
+        .eq("id", bookingId);
+      await page.goto(stay);
+      await expect(page.getByText(/Llegaste al límite de renovaciones/)).toBeVisible();
+      await expect(page.getByRole("button", { name: "Renovar mi código" })).toHaveCount(0);
+      await expect(page.getByTestId("guest-pin-last-renewal")).toBeVisible();
+
+      // M15: con el interruptor apagado tampoco hay botón (solo recepción).
+      await admin.from("bookings").update({ guest_pin_renewals_count: 0 }).eq("id", bookingId);
+      await admin
+        .from("hotels")
+        .update({ settings: { ...origSettings, guest_pin_renewal_enabled: false } })
+        .eq("id", hotelId);
+      await page.goto(stay);
+      await expect(page.getByTestId("stay-pin-gone")).toContainText(/pedí uno nuevo en recepción/);
+      await expect(page.getByRole("button", { name: "Renovar mi código" })).toHaveCount(0);
     } finally {
       if (bookingId) {
         await admin.from("booking_guests").delete().eq("booking_id", bookingId);
