@@ -413,3 +413,7 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** cobrar la seña al hacer check-in desde Recepción requiere permiso `payments.create` además de `reception.operate`: lo valida la librería `registerPaymentForBooking` y la RPC 0141 antes de llamar a `check_in_booking`. Sin ese permiso, el check-in con importe se rechaza en línea y no se hace; sin importe, el check-in sigue andando solo con `reception.operate`. La pantalla móvil de recepción no pide seña (sin cambios).
 - **Impacto si cambia:** si en algún hotel el rol de recepción operara check-in sin `payments.create`, habría que decidir si la seña la carga otro rol (y el check-in espera) o bajar la exigencia de la RPC; hoy el error en línea lo muestra sin hacer el check-in.
+## A-132 — Recepción: las atrasadas quedan visibles sin vencimiento automático
+
+- **Supuesto:** una llegada atrasada permanece en Llegadas (y una salida vencida en Salidas) hasta que recepción la procese (check-in/check-out) o se le dé el destino que corresponda en Reservas (p. ej. no-show desde «Ver en Reservas»); no hay vencimiento ni purga automática por días. Los anticipados aparecen en En casa desde que se les hace check-in anticipado, pero no suman a la ocupación de hoy (se filtran por líneas vigentes).
+- **Impacto si cambia:** si en algún hotel las atrasadas estorbaran, se podría acotar la ventana visible (p. ej. últimos 3 días) en el helper; hoy la regla es «nunca perderlas de vista».

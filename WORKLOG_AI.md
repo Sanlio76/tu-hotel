@@ -9189,3 +9189,14 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Registro:** D-301, A-131 (la seña exige `payments.create` además de `reception.operate`), E.231; nota en `D:\Desktop\DATOS PARA CLAUDE.txt`.
 
 **Pendiente:** revisión del responsable; merge/publicación con autorización aparte. El PR #210 queda listo para mergear (CI del head verde, sin mergear).
+## 2026-12-18 - Recepción: ninguna reserva se pierde por filtro de fecha exacta (8.321)
+
+**Contexto:** tarea con protección de solo lectura remota (sin escribir en DB remota —el E2E usa sus fixtures QA del demo y los limpia—, sin migraciones, sin publicar, sin leer `.env`), rama nueva `reception-filtros-fecha` desde `master`. Numeración 8.321/D-302/A-132/E.232 para no colisionar con las ramas abiertas (restauración 8.315/D-298, M15 8.317/D-299, seña en check-in 8.320/D-301).
+
+**Hecho comprobado:**
+- **Helper puro nuevo** `src/lib/reception-lists.ts`: `classifyReceptionBooking(booking, today)` con el «hoy» ya resuelto por `hotelToday(hotel.timezone)` —confirmadas con ingreso ≤ hoy → `arrivals`; ingreso = mañana → `arrivingSoon` (sin cambios); en casa con salida ≤ hoy → `departures`; en casa con salida > hoy → `inHouse` (incluye anticipados con ingreso > hoy; las vencidas no se duplican)—; `receptionListBadge` con singular («hace 1 día») y plural, `daysBetweenDates` y `nextDateString`.
+- **Pantalla:** las cuatro listas de Recepción se arman con el helper (antes: igualdad exacta de fecha); los contadores y StatCards salen del largo de esas listas, así que incluyen atrasadas/anticipados/vencidas. En la tarjeta: badge ámbar sólido (`warning` sólido) «Ingreso atrasado · hace N días» + enlace «Ver en Reservas» (`/bookings#booking-<código>`) para las atrasadas (mismo formulario de check-in que las de hoy; el no-show sigue en Reservas), «Salida vencida · hace N días» en Salidas y «Ingreso anticipado» en En casa. La ocupación de hoy no cambia: sigue filtrando por `currentLines(..., today)`, así que un anticipado no suma hasta su día. Búsqueda y «Llegan pronto» intactos; cada reserva cae en una sola pestaña por construcción del helper.
+- **Verificación:** `typecheck=0`, `lint=0`; unitarios nuevos `tests/unit/reception-lists.test.ts` (11: hoy/ayer/mañana en las tres listas, medianoche con zona ≠ UTC vía el «hoy» pasado, singular/plural, bisiesto y cruce de año); **`npm test` 528 unitarias + 419 DB verdes**; E2E `e2e/reception.spec.ts` (build previo, **una sola corrida**) **verde**: incluye fixtures QA nuevos —atrasada de ayer con badge/enlace/formulario, anticipada en En casa hoy, vencida de ayer en Salidas— limpiados por el `finally` existente del spec.
+- **Registro:** D-302, A-132 (las atrasadas quedan visibles sin vencimiento automático), E.232; nota en `D:\Desktop\DATOS PARA CLAUDE.txt`.
+
+**Pendiente:** revisión del responsable; merge/publicación con autorización aparte.
