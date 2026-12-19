@@ -420,6 +420,8 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 
 | E.227 | **Merge #206 (portal al ras) + publicación (Worker `2513fa13…`)** | P1 | Publicación | **Publicado el 17/12/2026 10:31–10:32 (-03:00) desde `664f808`** (exit 0; rollback `23e5b342-99d0-41b7-886a-56b89c6f98b0`). Previo: 147/0 migraciones; respaldo fresco `tuhotel-20261217-102930` verificado por SHA-256 en origen y en `E:`. Incluye la franja de bienvenida al ras en el celular (ancho completo y pegada arriba en pantallas chicas; tarjeta centrada en escritorio, 8.313). Smoke: `/login` 200, demo 200, raíz 307, manifiesto 200; portal en vivo RG-000775 con clases al ras y sin encabezado. Cierre en `DATOS PARA CLAUDE.txt`. |
 
+| E.228 | **Prueba de restauración del respaldo (local descartable, 18/12/2026)** | P1 | Respaldos | **Hecha en rama `restauracion-respaldo-local` (8.315), solo local, sin tocar el remoto (solo lectura).** Respaldo `20261217-102930` con SHA-256 verificado, restaurado auth→public en `embedded-postgres` efímero: 147 migraciones, funciones propias 244=244, políticas 84=84, índices 141=141, balances RG-000767/774/775 idénticos, membresía hotel_admin cruzada. Difieren solo 6 tablas por actividad posterior al respaldo (1 usuario, 1 reserva y 4 auditorías). Base local eliminada. `docs/RESPALDOS.md` actualizado con el paso a paso exacto y lo que el respaldo no cubre (Vault, Storage, configuración de Auth, secretos del Worker, `.env.local`). |
+
 Correcciones del editor:
 
 | # | Hallazgo | Estado |
