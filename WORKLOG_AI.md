@@ -9174,4 +9174,6 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **E2E `guest-pin` (una sola corrida, build previo OK): FALLÓ** en `guest-pin.spec.ts:168` —el assert del límite (`guest-pin-last-renewal` visible) tras pasar el texto del límite y la ausencia del botón—. Causa: en la rama sin botón (tope/interruptor) el párrafo «Última renovación: HH:mm» se renderizaba **sin `data-testid`** (confirmado en el snapshot del fallo: el texto estaba). Fix aplicado en esta rama: `data-testid="guest-pin-last-renewal"` también en esa rama de `page.tsx`. **El E2E no se repitió**, por instrucción expresa de no repetirlo sin avisar; queda para rerun con autorización.
 - **Estado:** PR #209 actualizado con el fix y este registro, **sin mergear y sin publicar**; producción sigue sin la 0148 en código (la columna/funciones ya existen en la base y no afectan al Worker vigente, que no las referencia).
 
-**Pendiente:** rerun del E2E `guest-pin` una vez con autorización (esperado verde: el snapshot del fallo ya mostraba el texto correcto), y recién ahí merge/publicación con autorización aparte.
+**Rerun del E2E (autorizado en este mensaje, una sola repetición): PASÓ.** Con el fix del `data-testid` subido (`a3b61d6`) y build previo, `e2e/guest-pin.spec.ts` verde **1/1** (35,1 s el test). El PR #209 queda listo para mergear, sin mergear ni publicar (producción sigue en el Worker `23e5b342…`; la 0148 ya está aplicada en la base, así que el merge + deploy posterior no requiere otra migración).
+
+**Pendiente:** merge y publicación con autorización aparte.
