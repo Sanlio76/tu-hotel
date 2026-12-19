@@ -17,6 +17,11 @@ import {
 import { isModuleEnabled } from "@/lib/hotel-modules";
 import { parseLang, T } from "@/lib/translations";
 import { titleCaseName } from "@/lib/format";
+import {
+  GUEST_PIN_RENEWAL_LIMIT,
+  GUEST_PIN_RENEWAL_LIMIT_TEXT,
+  formatGuestPinLastRenewal,
+} from "@/lib/guest-pin-renewal";
 import { createAnonClient } from "@/lib/supabase/anon";
 
 import { LanguageSwitcher } from "../../language-switcher";
@@ -48,6 +53,7 @@ type PortalInfo = {
     one_time_charge_codes_enabled?: boolean;
     one_time_charge_code_ttl_minutes?: number;
     one_time_charge_code_max_cents?: number | null;
+    guest_pin_renewal_enabled?: boolean | null;
     wifi_ssid: string | null;
     wifi_password: string | null;
   };
@@ -61,6 +67,8 @@ type PortalInfo = {
     total_cents: number;
     deposit_cents: number | null;
     has_charge_pin?: boolean;
+    guest_pin_renewals_count?: number;
+    guest_pin_last_renewed_at?: string | null;
     paid_cents: number;
     balance_cents: number;
     room_codes: string[];
@@ -343,6 +351,15 @@ export default async function GuestPortalPage({
     inStay,
     agendaEvents,
   };
+  const renewalCount = booking.guest_pin_renewals_count ?? 0;
+  const renewalEnabled = info.hotel.guest_pin_renewal_enabled ?? true;
+  const renewalLimitReached = renewalCount >= GUEST_PIN_RENEWAL_LIMIT;
+  const hotelTz = hotel.timezone ?? "America/Argentina/Buenos_Aires";
+  const lastRenewalLabel = formatGuestPinLastRenewal(
+    booking.guest_pin_last_renewed_at,
+    hotelTz,
+    lang === "en" ? "en" : "es",
+  );
   const pinSlot =
     role === "companion" ? null : pinPending === true ? (
       <StayPin token={token} lang={lang === "en" ? "en" : "es"} />
@@ -352,11 +369,27 @@ export default async function GuestPortalPage({
           {lang === "en" ? "Your room charge PIN" : "Tu PIN de consumos"}
         </h2>
         <p className="mt-2 text-sm text-stone-700">
-          {lang === "en"
-            ? "Your code was already shown once. If you lost it, ask reception for a new one: they will reissue it and you will see it here once again."
-            : "Tu código ya se mostró una vez. Si lo perdiste, pedí uno nuevo en recepción o genera uno nuevo acá (el anterior deja de funcionar):"}
+          {!renewalEnabled
+            ? lang === "en"
+              ? "Your code was already shown once. If you lost it, ask reception for a new one."
+              : "Tu código ya se mostró una vez. Si lo perdiste, pedí uno nuevo en recepción."
+            : renewalLimitReached
+              ? GUEST_PIN_RENEWAL_LIMIT_TEXT[lang === "en" ? "en" : "es"]
+              : lang === "en"
+                ? "Your code was already shown once. If you lost it, ask reception for a new one: they will reissue it and you will see it here once again, or generate a new one here (the previous one stops working):"
+                : "Tu código ya se mostró una vez. Si lo perdiste, pedí uno nuevo en recepción o genera uno nuevo acá (el anterior deja de funcionar):"}
         </p>
-        <RenewPinButton token={token} lang={lang === "en" ? "en" : "es"} />
+        {renewalEnabled && !renewalLimitReached && (
+          <RenewPinButton
+            token={token}
+            lang={lang === "en" ? "en" : "es"}
+            lastRenewedAt={booking.guest_pin_last_renewed_at ?? null}
+            timezone={hotelTz}
+          />
+        )}
+        {(!renewalEnabled || renewalLimitReached) && lastRenewalLabel && (
+          <p className="mt-2 text-xs text-stone-500">{lastRenewalLabel}</p>
+        )}
       </section>
     );
   const checkinSlot = (

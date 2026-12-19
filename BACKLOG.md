@@ -420,6 +420,8 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 
 | E.227 | **Merge #206 (portal al ras) + publicación (Worker `2513fa13…`)** | P1 | Publicación | **Publicado el 17/12/2026 10:31–10:32 (-03:00) desde `664f808`** (exit 0; rollback `23e5b342-99d0-41b7-886a-56b89c6f98b0`). Previo: 147/0 migraciones; respaldo fresco `tuhotel-20261217-102930` verificado por SHA-256 en origen y en `E:`. Incluye la franja de bienvenida al ras en el celular (ancho completo y pegada arriba en pantallas chicas; tarjeta centrada en escritorio, 8.313). Smoke: `/login` 200, demo 200, raíz 307, manifiesto 200; portal en vivo RG-000775 con clases al ras y sin encabezado. Cierre en `DATOS PARA CLAUDE.txt`. |
 
+| E.229 | **M15: tope e interruptor en la renovación del PIN por el huésped (0148 sin aplicar)** | P1 | PIN de cargo / Mi Estadía | **Hecho en rama `m15-renovar-pin` (8.317), sin aplicar en remoto, sin correr el E2E y sin publicar.** Columnas `guest_pin_renewals_count`/`guest_pin_last_renewed_at` en `bookings` con backfill desde auditoría; tope 5 + cooldown 60 s + interruptor por hotel default-on (RPC `set_hotel_guest_pin_renewal_config` con `settings.manage`, merge sin pisar claves); revoke/re-grant UPDATE por columnas (direct update denegado a `authenticated`/`anon`, test 42501); badge en Recepción y Cuenta solo `checked_in`; Mi Estadía con textos de límite/interruptor y hora de última renovación. Verificado: typecheck/lint, `npm test` 523 unitarias + 427 DB (8 nuevos de M15 + helper de textos/badge). `e2e/guest-pin.spec.ts` actualizado para correr **cuando** se autorice aplicar la 0148 en remoto. |
+
 Correcciones del editor:
 
 | # | Hallazgo | Estado |

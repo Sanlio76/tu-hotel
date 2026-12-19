@@ -31,6 +31,7 @@ import {
   saveChargeVoidThreshold,
   saveReceptionRules,
   saveHotelPosConfig,
+  saveHotelGuestPinRenewalConfig,
   saveOneTimeChargeCodeConfig,
   saveHotelRules,
   savePaymentAccount,
@@ -61,6 +62,7 @@ type HotelSettings = {
   pos_charge_requires_adult?: boolean | null;
   pos_add_mode?: string | null;
   pos_charge_requires_pin?: boolean | null;
+  guest_pin_renewal_enabled?: boolean | null;
   one_time_charge_codes_enabled?: boolean | null;
   one_time_charge_code_ttl_minutes?: number | null;
   one_time_charge_code_max_cents?: number | null;
@@ -235,6 +237,7 @@ export default async function SettingsPage({
   const ticketWidthMm = settings.ticket_width_mm === 58 ? 58 : 80;
   const posChargeRequiresAdult = settings.pos_charge_requires_adult ?? false;
   const posChargeRequiresPin = settings.pos_charge_requires_pin ?? false;
+  const guestPinRenewalEnabled = settings.guest_pin_renewal_enabled ?? true;
   const oneTimeCodesEnabled = settings.one_time_charge_codes_enabled ?? false;
   const oneTimeCodeTtl = settings.one_time_charge_code_ttl_minutes ?? 120;
   const oneTimeCodeMaxPesos =
@@ -847,6 +850,37 @@ export default async function SettingsPage({
               className={buttonClass("primary", "md")}
             >
               Guardar consumos a la habitación
+            </button>
+          )}
+        </form>
+        <form action={saveHotelGuestPinRenewalConfig} className="mt-6 space-y-4 border-t border-stone-100 pt-4">
+          <h3 className="text-sm font-semibold text-[#1C2624]">Renovación del código de cargo por el huésped</h3>
+          <input type="hidden" name="hotelId" value={hotelId} />
+          <label className="flex items-start gap-2 text-sm text-stone-700">
+            <input
+              type="checkbox"
+              name="guestPinRenewalEnabled"
+              defaultChecked={guestPinRenewalEnabled}
+              disabled={!canManage}
+              className="mt-0.5 accent-stone-900"
+            />
+            <span>
+              Permitir que el huésped renueve su código desde «Mi estadía»
+              <span className="mt-0.5 block text-xs text-stone-500">
+                El titular puede generar un código nuevo (el anterior deja de funcionar),
+                con 60 segundos de espera entre renovaciones y un tope de 5 por estadía.
+                Recepción lo ve marcado en la tarjeta y en la Cuenta, y al reemitir el
+                código el contador vuelve a cero. Apagado, solo recepción puede dar uno nuevo.
+                Encendido por defecto.
+              </span>
+            </span>
+          </label>
+          {canManage && (
+            <button
+              type="submit"
+              className={buttonClass("primary", "md")}
+            >
+              Guardar renovación del código
             </button>
           )}
         </form>

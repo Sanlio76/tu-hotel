@@ -262,6 +262,23 @@ export async function saveHotelPosConfig(formData: FormData) {
   ok(hotelId, "cobros", "Configuración de Comercio guardada");
 }
 
+/** Interruptor M15: ¿el huésped puede renovar su PIN desde Mi Estadía? (default true en la RPC). */
+export async function saveHotelGuestPinRenewalConfig(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "settings", "manage");
+
+  const enabled = formData.get("guestPinRenewalEnabled") === "on";
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_hotel_guest_pin_renewal_config", {
+    p_hotel_id: hotelId,
+    p_enabled: enabled,
+  });
+
+  if (error) fail(hotelId, "cobros", error.message);
+  ok(hotelId, "cobros", "Renovación del código guardada");
+}
+
 /** Guarda wifi, indicaciones de llegada y enlace de reseña del portal del huésped. */
 export async function saveHotelGuestPortalConfig(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");
