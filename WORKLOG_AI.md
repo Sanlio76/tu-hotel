@@ -9262,3 +9262,14 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Registro:** D-305 y E.233 actualizado; nota en `D:\Desktop\DATOS PARA CLAUDE.txt`.
 
 **Pendiente:** custodia de la privada por el responsable (moverla a su gestor/offline y borrar el archivo de la PC), su prueba de descifrado, y merge de este PR con autorización aparte.
+
+## 2026-12-19 - Prueba de descifrado autorizada del respaldo cifrado (clave solo como -i de age) (8.327)
+
+**Contexto:** prueba de descifrado autorizada expresamente por el responsable en este mensaje: usar la clave privada solo como argumento `-i` de age, sin abrirla, imprimirla ni copiarla a ningún registro; sin escribir en la base remota (única lectura remota: el `pg_dump --schema-only` de `auth` del procedimiento documentado), sin migraciones y sin publicar. La clave se generó en la PC a pedido del responsable y queda en su custodia para moverla a su gestor/offline y borrarla de la PC por él.
+
+**Hecho comprobado:**
+- Se copiaron a `D:\prueba-descifrado` los `.age` y manifiestos de `20261219-033724` desde Drive, se descifró cada `.age` con `age -d -i <clave>` (exit 0 en ambos) y el **SHA-256 de cada descifrado coincidió con su manifiesto** (tamaños 1.472.756 y 5.996 bytes).
+- Restauración en PostgreSQL efímero local descartable (mismo mecanismo documentado: roles/stubs de Supabase, extensiones, estructura exacta de `auth` por pg_dump de solo lectura, orden auth→public): único error el esperado `schema "public" already exists`. Conteos: `auth.users`=16, `auth.identities`=16, `hotels`=5, `rooms`=13, `bookings`=322, `rates`=166, `memberships`=10; `schema_migrations`=148 (última `0148…`).
+- **Limpieza:** base efímera detenida y carpeta temporal completa eliminada (incluidos los dumps descifrados); el archivo de clave privada **no** se borró (lo elimina el responsable al guardar la clave en su gestor), y su contenido nunca se leyó, imprimió ni registró.
+
+**Pendiente:** custodia de la privada por el responsable; merge de este PR con autorización aparte.
