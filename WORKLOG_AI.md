@@ -9207,6 +9207,6 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Hecho comprobado:**
 - **Fix:** los asserts pasan de esperar nombre/tamaño dentro del `<a>` a buscarlos en la página (`Reglas QA.pdf` y `<n> B` como texto visible, debajo del enlace). Sin tocar código de producto.
-- **Corrida única: falló por un typo introducido en el propio arreglo** (`PDF_FIXTICIO` en vez de `PDF_FICTICIO`, `ReferenceError` en la línea del tamaño). El snapshot del fallo confirma que la metadata está en pantalla tal como se espera tras el fix de fondo («Reglas QA.pdf · 51 B» en un párrafo debajo del link, y el nombre de archivo correcto en el assert anterior, que sí pasó). El identificador quedó corregido en la rama; **el spec no se repitió** (instrucción de una sola corrida): rerun pendiente de autorización.
+- **Corrida única: falló por un typo introducido en el propio arreglo** (`PDF_FIXTICIO` en vez de `PDF_FICTICIO`, `ReferenceError` en la línea del tamaño). El snapshot del fallo confirma que la metadata está en pantalla tal como se espera tras el fix de fondo («Reglas QA.pdf · 51 B» en un párrafo debajo del link, y el nombre de archivo correcto en el assert anterior, que sí pasó). El identificador quedó corregido en la rama. **Rerun autorizado (una repetición): `guest-portal-media` PASÓ 1/1** (34,5 s el test) con el identificador corregido.
 
-**Pendiente:** rerun de `guest-portal-media` con autorización; recién ahí merge de esta rama y de los PR de registro #212/#213.
+**Pendiente:** merge de esta rama (PR #214, listo para mergear sin mergear) y de los PR de registro #212/#213, con autorización aparte.
