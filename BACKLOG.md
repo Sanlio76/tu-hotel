@@ -420,6 +420,8 @@ Reemplaza los bloques pre-armados por un lienzo libre estilo Illustrator. Detall
 
 | E.227 | **Merge #206 (portal al ras) + publicación (Worker `2513fa13…`)** | P1 | Publicación | **Publicado el 17/12/2026 10:31–10:32 (-03:00) desde `664f808`** (exit 0; rollback `23e5b342-99d0-41b7-886a-56b89c6f98b0`). Previo: 147/0 migraciones; respaldo fresco `tuhotel-20261217-102930` verificado por SHA-256 en origen y en `E:`. Incluye la franja de bienvenida al ras en el celular (ancho completo y pegada arriba en pantallas chicas; tarjeta centrada en escritorio, 8.313). Smoke: `/login` 200, demo 200, raíz 307, manifiesto 200; portal en vivo RG-000775 con clases al ras y sin encabezado. Cierre en `DATOS PARA CLAUDE.txt`. |
 
+| E.232 | **Recepción: ninguna reserva se pierde por filtro de fecha exacta** | P1 | Recepción | **Hecho en rama `reception-filtros-fecha` (8.321), sin publicar.** Helper puro `src/lib/reception-lists.ts`: Llegadas ≤ hoy (ámbar «Ingreso atrasado · hace N días» + «Ver en Reservas»), Salidas ≤ hoy («Salida vencida · hace N días»), En casa suma anticipados («Ingreso anticipado») sin duplicar vencidas; contadores incluidos; Llegan pronto y búsqueda intactos. Verificado: unitarios del helper (bordes de hoy/ayer/mañana y medianoche fuera de UTC), typecheck/lint, `npm test` 528+419, E2E `reception` (una corrida) con fixtures QA atrasada/anticipado/vencida limpiados al terminar. Sin migración. |
+
 Correcciones del editor:
 
 | # | Hallazgo | Estado |

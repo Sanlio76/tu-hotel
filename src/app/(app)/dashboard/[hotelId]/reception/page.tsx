@@ -7,6 +7,7 @@ import { receptionBookingPath } from "@/lib/checkin";
 import { currentLines } from "@/lib/booking-lines";
 import { hotelToday } from "@/lib/hotel-today";
 import { titleCaseName } from "@/lib/format";
+import { classifyReceptionBooking, receptionListBadge } from "@/lib/reception-lists";
 import { formatStayRange } from "@/lib/date-format";
 import { can } from "@/lib/permissions";
 import { suggestedCheckinDepositCents } from "@/lib/payment-registration";
@@ -589,24 +590,15 @@ export default async function ReceptionPage({
 
   const today = hotelToday(hotel.timezone);
 
-  const arrivals = bookings.filter(
-    (b) => b.status === "confirmed" && b.check_in === today,
-  );
-  const departures = bookings.filter(
-    (b) => b.status === "checked_in" && b.check_out === today,
-  );
-  // En casa = check-in hecho y la estadía incluye hoy (coherente con Ocupación).
-  const inHouse = bookings.filter(
-    (b) =>
-      b.status === "checked_in" && b.check_in <= today && today < b.check_out,
-  );
-  // Llegan pronto = confirmadas para mañana (preparación anticipada).
-  const tomorrow = (() => {
-    const [y, m, d] = today.split("-").map(Number);
-    return new Date(Date.UTC(y!, m! - 1, d! + 1)).toISOString().slice(0, 10);
-  })();
+  // Clasificación por pestaña (helper puro): Llegadas incluye ingresos
+  // atrasados, Salidas incluye vencidas y En casa a los anticipados; cada
+  // reserva cae en una sola lista. La ocupación de hoy sigue filtrando por
+  // líneas vigentes a hoy (`currentLines`), así que los anticipados no suman.
+  const arrivals = bookings.filter((b) => classifyReceptionBooking(b, today) === "arrivals");
+  const departures = bookings.filter((b) => classifyReceptionBooking(b, today) === "departures");
+  const inHouse = bookings.filter((b) => classifyReceptionBooking(b, today) === "inHouse");
   const arrivingSoon = bookings.filter(
-    (b) => b.status === "confirmed" && b.check_in === tomorrow,
+    (b) => classifyReceptionBooking(b, today) === "arrivingSoon",
   );
 
   // Ocupación de hoy: habitaciones activas con huéspedes en casa.
@@ -703,6 +695,8 @@ export default async function ReceptionPage({
     const balance = balanceOf(booking);
     const people = booking.adults + booking.children;
     // A refinado: avatar con iniciales para escanear la lista de un vistazo.
+    const listBadge = receptionListBadge(booking, today);
+    const isLateArrival = booking.status === "confirmed" && booking.check_in < today;
     const nameParts = (booking.guests?.full_name ?? "").trim().split(/\s+/).filter(Boolean);
     const initials =
       nameParts.length > 0
@@ -750,7 +744,7 @@ export default async function ReceptionPage({
                 Total {pesos(booking.total_cents)}
                 {balance > 0 && <> · Pendiente {pesos(balance)}</>}
               </p>
-              <div className="mt-1 flex flex-wrap justify-end gap-1">
+              <div className="mt-1 flex flex-wrap items-center justify-end gap-1">
                 <PaymentBadge balance={balance} />
                 {booking.status === "checked_in" && booking.booking_guests.length > 0 &&
                   (booking.booking_guests.every((g) => g.arrived_at) ? (
@@ -767,6 +761,19 @@ export default async function ReceptionPage({
                   <Badge tone="danger" solid>
                     Código bloqueado
                   </Badge>
+                )}
+                {listBadge && (
+                  <Badge tone="warning" solid>
+                    {listBadge}
+                  </Badge>
+                )}
+                {isLateArrival && (
+                  <Link
+                    href={`/dashboard/${hotelId}/bookings#booking-${booking.code}`}
+                    className="text-xs font-medium text-brand-800 underline"
+                  >
+                    Ver en Reservas
+                  </Link>
                 )}
               </div>
               <p className="mt-1 text-xs text-stone-500">
