@@ -404,3 +404,8 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** en `mi-estadia`/`checkin` no hay encabezado del sitio en ningún caso (aunque el hotel lo tenga encendido en el editor): la primera vista es la franja verde, que lleva el nombre del hotel en chico y el selector ES/EN arriba a la derecha. El pie del layout del sitio (`/h/[slug]`) sigue apareciendo al final de la página, igual que antes. Las páginas del sistema (`reservar`, `agenda`, `privacidad`) conservan el encabezado completo. En el celular la franja va al ras de los bordes superior y laterales (sin margen de fondo, esquinas redondeadas solo abajo); en escritorio queda como tarjeta centrada redondeada.
 - **Impacto si cambia:** si un hotel quisiera volver al encabezado reducido (nombre como enlace al sitio + idioma), hay que restaurar `reducedHeader` en el gate/layout; perder el enlace al sitio desde el portal es deliberado (el huésped nunca necesita salir de su estadía).
+
+## A-129 — M15: la reemisión de recepción reinicia también el cooldown de renovación
+
+- **Supuesto:** al reemitir recepción (`reissue_charge_pin` en 0148), el contador vuelve a 0 **y** `guest_pin_last_renewed_at` a null, así que el cooldown de 60 s también se limpia: el huésped que revela el PIN reemitido puede renovarlo enseguida. El cooldown entre renovaciones del huésped se mide contra esa columna (fila bloqueada), no contra la auditoría.
+- **Impacto si cambia:** si se quisiera cooldown también tras reemitir, habría que conservar la última fecha de renovación del huésped en un campo separado del contador (o volver a mirar la auditoría); el contador/hora visibles en el badge son los de la tanda actual desde la última reemisión.
