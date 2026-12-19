@@ -164,8 +164,9 @@ test.describe("Editor del portal: bloques Foto y PDF (Paquete 26, M3)", () => {
       expect(await fotoImg.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
       const pdfLink = page.getByRole("link", { name: /Reglas QA \(PDF\)/ });
       await expect(pdfLink).toBeVisible();
-      await expect(pdfLink).toContainText("Reglas QA.pdf");
-      await expect(pdfLink).toContainText(`${PDF_FICTICIO.length} B`);
+      // La metadata (nombre y tamaño) va debajo del enlace, no adentro (8.308).
+      await expect(page.getByText("Reglas QA.pdf")).toBeVisible();
+      await expect(page.getByText(new RegExp(`${PDF_FICTICIO.length} B`))).toBeVisible();
       expect(await pdfLink.getAttribute("href")).toContain(`/${hotelId}/portal/`);
       await page.screenshot({ path: `${CAPTURAS}/qa_portal-media-mi-estadia-390.png` });
       await page.setViewportSize({ width: 1440, height: 900 });

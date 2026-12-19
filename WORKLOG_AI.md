@@ -9226,3 +9226,12 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Smoke en producción:** `/login` 200, `/h/demo-giraldilla` 200, `/` 307 a `/login`, manifiesto de Mi Estadía 200 `application/manifest+json`. Con sesión del demo y una reserva en casa real: Recepción carga sin errores, Mi Estadía responde y muestra la sección del PIN («Tu PIN de consumos»), y la Cuenta carga con el saldo visible y sin errores (capturas `prod-smoke-*.png` en el paquete de diseño).
 
 **Pendiente:** mergear este registro (con la rama de Etapa 1 #212, que trae 8.322; sin colisión de numeración). El assert desactualizado de `guest-portal-media` se corrige en su rama aparte (solo test).
+## 2026-12-19 - Fix del assert de guest-portal-media (rama aparte, sin desplegar) (8.324)
+
+**Contexto:** paso 6 de la publicación autorizada: corregir en rama aparte el assert desactualizado de `e2e/guest-portal-media.spec.ts` (la metadata del PDF va debajo del enlace desde 8.308) y correr ese spec una vez.
+
+**Hecho comprobado:**
+- **Fix:** los asserts pasan de esperar nombre/tamaño dentro del `<a>` a buscarlos en la página (`Reglas QA.pdf` y `<n> B` como texto visible, debajo del enlace). Sin tocar código de producto.
+- **Corrida única: falló por un typo introducido en el propio arreglo** (`PDF_FIXTICIO` en vez de `PDF_FICTICIO`, `ReferenceError` en la línea del tamaño). El snapshot del fallo confirma que la metadata está en pantalla tal como se espera tras el fix de fondo («Reglas QA.pdf · 51 B» en un párrafo debajo del link, y el nombre de archivo correcto en el assert anterior, que sí pasó). El identificador quedó corregido en la rama. **Rerun autorizado (una repetición): `guest-portal-media` PASÓ 1/1** (34,5 s el test) con el identificador corregido.
+
+**Pendiente:** merge de esta rama (PR #214, listo para mergear sin mergear) y de los PR de registro #212/#213, con autorización aparte.
