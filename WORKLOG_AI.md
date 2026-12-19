@@ -9200,3 +9200,15 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Registro:** D-302, A-132 (las atrasadas quedan visibles sin vencimiento automático), E.232; nota en `D:\Desktop\DATOS PARA CLAUDE.txt`.
 
 **Pendiente:** revisión del responsable; merge/publicación con autorización aparte.
+
+## 2026-12-19 - Publicación de #209+#210+#211 desde master (Worker `97cb7dd0.`) (8.323)
+
+**Contexto:** autorización expresa del responsable para desplegar con `npm run deploy:cloudflare` desde `master` (`eb9b0a3`), tras la Etapa 1 de verificación (8.322, en su PR #212 aún abierto; por eso esta sección es 8.323). Los tres merges entraron en orden (#209 `04ca5df`, #210 `54eabd5` con convivencia `cffbc4a`, #211 `eb9b0a3` con convivencia `dd0803a`), cada uno con CI verde previo; al mergear se resolvieron solo registros (y la unión de ambas features de Recepción en #211), sin tocar migraciones.
+
+**Hecho comprobado:**
+- **Previo:** `master` al día con `origin/master` y árbol limpio salvo maquetas sin trackear; catálogo en solo lectura: 148 archivos en repo = 148 aplicadas / 0 pendientes / 0 extras (la 0148 ya estaba aplicada desde su autorización del 18/12).
+- **Respaldo fresco:** par `tuhotel-20261219-014223` (`public` 1.472.184 bytes + `auth` 5.988 bytes), SHA-256 coincidente entre manifiesto, origen `D:\Respaldos\tuhotel` y segunda copia `E:\Respaldos\tuhotel\20261219-014223\`.
+- **Publicación:** `npm run deploy:cloudflare` el **19/12/2026, 01:44:05-01:48:19 (-03:00)**, exit 0, desde `eb9b0a3`. **Nueva versión del Worker: `97cb7dd0-f8e9-46a9-8835-75bbcda38024`** (incluye el tope/interruptor de renovación del PIN de M15, la seña del check-in por RPC 0141 y las listas de Recepción sin filtro de fecha exacta). Punto de vuelta: `2513fa13-87bb-4bcb-a464-c50f71516e9a`.
+- **Smoke en producción:** `/login` 200, `/h/demo-giraldilla` 200, `/` 307 a `/login`, manifiesto de Mi Estadía 200 `application/manifest+json`. Con sesión del demo y una reserva en casa real: Recepción carga sin errores, Mi Estadía responde y muestra la sección del PIN («Tu PIN de consumos»), y la Cuenta carga con el saldo visible y sin errores (capturas `prod-smoke-*.png` en el paquete de diseño).
+
+**Pendiente:** mergear este registro (con la rama de Etapa 1 #212, que trae 8.322; sin colisión de numeración). El assert desactualizado de `guest-portal-media` se corrige en su rama aparte (solo test).
