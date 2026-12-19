@@ -409,3 +409,7 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** al reemitir recepción (`reissue_charge_pin` en 0148), el contador vuelve a 0 **y** `guest_pin_last_renewed_at` a null, así que el cooldown de 60 s también se limpia: el huésped que revela el PIN reemitido puede renovarlo enseguida. El cooldown entre renovaciones del huésped se mide contra esa columna (fila bloqueada), no contra la auditoría.
 - **Impacto si cambia:** si se quisiera cooldown también tras reemitir, habría que conservar la última fecha de renovación del huésped en un campo separado del contador (o volver a mirar la auditoría); el contador/hora visibles en el badge son los de la tanda actual desde la última reemisión.
+## A-131 — Check-in con seña en Recepción exige también `payments.create` (además de `reception.operate`)
+
+- **Supuesto:** cobrar la seña al hacer check-in desde Recepción requiere permiso `payments.create` además de `reception.operate`: lo valida la librería `registerPaymentForBooking` y la RPC 0141 antes de llamar a `check_in_booking`. Sin ese permiso, el check-in con importe se rechaza en línea y no se hace; sin importe, el check-in sigue andando solo con `reception.operate`. La pantalla móvil de recepción no pide seña (sin cambios).
+- **Impacto si cambia:** si en algún hotel el rol de recepción operara check-in sin `payments.create`, habría que decidir si la seña la carga otro rol (y el check-in espera) o bajar la exigencia de la RPC; hoy el error en línea lo muestra sin hacer el check-in.
