@@ -388,7 +388,9 @@ export default async function GuestPortalPage({
           />
         )}
         {(!renewalEnabled || renewalLimitReached) && lastRenewalLabel && (
-          <p className="mt-2 text-xs text-stone-500">{lastRenewalLabel}</p>
+          <p className="mt-2 text-xs text-stone-500" data-testid="guest-pin-last-renewal">
+            {lastRenewalLabel}
+          </p>
         )}
       </section>
     );

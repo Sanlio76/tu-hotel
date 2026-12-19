@@ -9163,3 +9163,15 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Registro:** D-299, A-129 (la reemisión también limpia el cooldown), E.229; nota en `D:\Desktop\DATOS PARA CLAUDE.txt`.
 
 **Pendiente:** tu revisión del SQL de la 0148 (va pegado en el resumen de entrega). Recién con tu autorización aparte: aplicar la 0148 en remoto (respaldo previo, igual que siempre), correr el E2E `guest-pin` una vez, y mergear/publicar.
+
+## 2026-12-18 - M15: 0148 aplicada en remoto (con autorización) + E2E guest-pin falló una vez por un testid (8.318)
+
+**Contexto:** autorización expresa del responsable en este mensaje para aplicar solo la migración 0148 con el procedimiento habitual (`npm run db:migrate`), sin leer `.env`, dejando el PR sin mergear y sin publicar. Numeración 8.318 para no colisionar con la rama de restauración/diagnóstico (8.315/8.316).
+
+**Hecho comprobado:**
+- **Previo:** en la rama `m15-renovar-pin` la única migración nueva contra `master` es la 0148, y el catálogo remoto (solo lectura) confirmó 147 aplicadas con pendiente único `0148_guest_pin_renewal_limits.sql`. Respaldo fresco par `tuhotel-20261218-231848` (`public` 1.450.207 bytes + `auth` 5.995 bytes), SHA-256 coincidente entre manifiesto, origen `D:\Respaldos\tuhotel` y segunda copia `E:\Respaldos\tuhotel\20261218-231848\`.
+- **Aplicación:** `npm run db:migrate` aplicó solo la 0148 (exit 0). Verificación remota de solo lectura: **148 aplicadas, 0 pendientes**; existen `guest_pin_renewals_count` (integer not null), `guest_pin_last_renewed_at` (timestamptz), el trigger `bookings_guard_guest_pin_renewal_columns` y la función `set_hotel_guest_pin_renewal_config`. Backfill coherente: 4 reservas vigentes con renovaciones, suma de contadores 5, 9 eventos en `audit_log` (incluye renovaciones de reservas QA ya borradas por la limpieza de pruebas; la auditoría es inmutable) y **0 discrepancias** contra `least(eventos,5)`/última fecha por reserva vigente.
+- **E2E `guest-pin` (una sola corrida, build previo OK): FALLÓ** en `guest-pin.spec.ts:168` —el assert del límite (`guest-pin-last-renewal` visible) tras pasar el texto del límite y la ausencia del botón—. Causa: en la rama sin botón (tope/interruptor) el párrafo «Última renovación: HH:mm» se renderizaba **sin `data-testid`** (confirmado en el snapshot del fallo: el texto estaba). Fix aplicado en esta rama: `data-testid="guest-pin-last-renewal"` también en esa rama de `page.tsx`. **El E2E no se repitió**, por instrucción expresa de no repetirlo sin avisar; queda para rerun con autorización.
+- **Estado:** PR #209 actualizado con el fix y este registro, **sin mergear y sin publicar**; producción sigue sin la 0148 en código (la columna/funciones ya existen en la base y no afectan al Worker vigente, que no las referencia).
+
+**Pendiente:** rerun del E2E `guest-pin` una vez con autorización (esperado verde: el snapshot del fallo ya mostraba el texto correcto), y recién ahí merge/publicación con autorización aparte.
