@@ -426,3 +426,7 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** una llegada atrasada permanece en Llegadas (y una salida vencida en Salidas) hasta que recepción la procese (check-in/check-out) o se le dé el destino que corresponda en Reservas (p. ej. no-show desde «Ver en Reservas»); no hay vencimiento ni purga automática por días. Los anticipados aparecen en En casa desde que se les hace check-in anticipado, pero no suman a la ocupación de hoy (se filtran por líneas vigentes).
 - **Impacto si cambia:** si en algún hotel las atrasadas estorbaran, se podría acotar la ventana visible (p. ej. últimos 3 días) en el helper; hoy la regla es «nunca perderlas de vista».
+## A-135 — Guardar personas en Recepción solo en reservas confirmadas o en casa
+
+- **Supuesto:** completar nombres/documentos desde Recepción solo tiene sentido en `confirmed`/`checked_in`; en `pending` (web sin confirmar), `cancelled`, `expired`, `no_show` o `checked_out` la RPC 0149 rechaza con mensaje claro (la acción anterior los aceptaba). El check-in web por token (`submit_web_checkin`) conserva sus propios estados.
+- **Impacto si cambia:** si el negocio pidiera precargar personas en una pendiente web, habría que admitir `pending` en la RPC (riesgo: trabajar sobre una reserva que puede vencer sin pago).

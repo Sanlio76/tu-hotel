@@ -9302,3 +9302,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Limpieza:** base efímera detenida y carpeta temporal completa eliminada (incluidos los dumps descifrados); el archivo de clave privada **no** se borró (lo elimina el responsable al guardar la clave en su gestor), y su contenido nunca se leyó, imprimió ni registró.
 
 **Pendiente:** custodia de la privada por el responsable; merge de este PR con autorización aparte.
+
+## 2026-12-19 - `saveBookingGuests` por RPC `save_booking_guests` (0149 escrita, sin aplicar en remoto) (8.329)
+
+**Contexto:** tarea del responsable en rama nueva con PR sin mergear: reemplazar el cliente admin/service-role de `saveBookingGuests` por una RPC. Sin escribir en remoto, sin aplicar migraciones y sin publicar; el E2E de recepción corre **solo después de que el responsable apruebe el SQL**. Numeración saltea la reservada en el PR #217 abierto (8.328/D-306/A-134/E.234).
+
+**Hecho comprobado:**
+- Nueva migración **0149** (`save_booking_guests(p_hotel_id, p_booking_id, p_guests jsonb)`, security definer, `search_path` fijo): exige sesión, membresía activa (`is_hotel_member`) y permiso `reception.operate`; la reserva se busca por `id + hotel_id` con `FOR UPDATE`; solo admite `confirmed`/`checked_in` (rechaza pending/cancelled/expired/no_show/checked_out con mensaje claro); valida el payload completo **antes** de escribir (array, cantidad 1..esperado, posiciones 1..esperado sin duplicar, nombre ≤120, documento 3..40 si viene, alineado al check-in web 0053) y aplica insert/update por posición en una sola transacción, conservando el comportamiento actual (titular en posición 1 sin nombre válido y «Persona N» en el resto al insertar; `document_type='dni'` al insertar; conservar nombre/documento previos si lo enviado no alcanza). Audita actor/hotel/reserva/código/posiciones tocadas **sin nombres ni documentos**. `revoke all … from public, anon; grant execute … to authenticated`.
+- Acción: `saveBookingGuests` ya no usa el cliente admin; lee solo adultos/menores (acotado al hotel) para armar el payload, llama la RPC con el cliente del usuario y mapea sus errores en español. El otro uso de admin en el archivo (`checkOut`) no se tocó.
+- Tests DB nuevos `tests/db/save_booking_guests.test.ts` (8): happy path con fallback «Persona N» y titular, conservar previos/tipo de documento, usuario de A + reserva de B sin cambios (P0002 y 42501), sin permiso 42501, sin sesión 42501, estados rechazados + `checked_in` admitido, atomicidad (documento largo en la posición 2 no deja la 1 escrita; duplicadas y exceso tampoco), auditoría presente y sin datos personales. Verificación: `typecheck` 0, `lint` 0, `npm test` exit 0 (**540 unitarias + 439 DB**; la 0149 aplica limpia en el PostgreSQL local de tests). **E2E `reception` NO corrido**: queda para después de la aprobación del SQL por el responsable.
+
+**Pendiente:** aprobación del SQL (completo en el cuerpo del PR, con diffs frente a `set_booking_guest_arrival` 0053 y `register_booking_payment` 0141); recién ahí, E2E `reception` una vez; aplicación de la 0149 en remoto, merge y publicación con autorización aparte. Nota: la propuesta de migración de intentos del PR #217 pasa a ser la 0150 (la 0149 la ocupa esta).
+
+**Decisión registrada:** D-307. **Supuesto:** A-135. **Backlog:** E.235.
