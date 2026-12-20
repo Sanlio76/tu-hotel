@@ -324,6 +324,64 @@ test.describe("recepción: llegadas", () => {
       expect(pays.data).toEqual([{ type: "deposit", amount_cents: 40000 }]);
       const checkedIn = await admin.from("bookings").select("status").eq("id", booking5).single();
       expect(checkedIn.data!.status).toBe("checked_in");
+
+      // Guardar personas por la RPC (0149): en una confirmada el formulario
+      // existe, guarda, y la auditoría no lleva datos personales.
+      const code6 = `QA-REC6-${stamp}`;
+      const booking6 = await makeBooking(code6, "QA Personas Gómez");
+      await page.goto(`/dashboard/${hotelId}/reception?code=${code6}`);
+      const card6 = page.locator("li", { hasText: code6 }).first();
+      await expect(card6).toBeVisible({ timeout: 30000 });
+      await card6.getByLabel("Nombre persona 2").fill("Acompañante Editado");
+      await card6.getByRole("button", { name: "Guardar personas" }).click();
+      await expect(page.getByText(/Personas actualizadas/)).toBeVisible({ timeout: 30000 });
+      const { data: edited } = await admin
+        .from("booking_guests")
+        .select("full_name")
+        .eq("booking_id", booking6)
+        .eq("position", 2)
+        .single();
+      expect(edited!.full_name).toBe("Acompañante Editado");
+      const { data: audits } = await admin
+        .from("audit_log")
+        .select("detail")
+        .eq("entity_id", booking6)
+        .eq("action", "booking_guests_updated")
+        .order("created_at", { ascending: false })
+        .limit(1);
+      expect(audits).toHaveLength(1);
+      expect(JSON.stringify(audits![0].detail)).not.toContain("Acompañante Editado");
+
+      // Una `pending` encontrada por búsqueda no muestra el formulario
+      // (la RPC 0149 solo admite confirmed/checked_in).
+      const pendingCode = `QA-PNDG-${stamp}`;
+      const { data: pendingGuest } = await admin
+        .from("guests")
+        .insert({ hotel_id: hotelId, full_name: "QA Pendiente Gómez" })
+        .select("id")
+        .single();
+      guestIds.push(pendingGuest!.id);
+      const { data: pendingBooking } = await admin
+        .from("bookings")
+        .insert({
+          hotel_id: hotelId,
+          code: pendingCode,
+          guest_id: pendingGuest!.id,
+          check_in: plusDays(today, 1),
+          check_out: plusDays(today, 3),
+          status: "pending",
+          total_cents: 100000,
+          adults: 2,
+          children: 0,
+        })
+        .select("id")
+        .single();
+      bookingIds.push(pendingBooking!.id);
+      await page.goto(`/dashboard/${hotelId}/reception?code=${pendingCode}`);
+      const pendingCard = page.locator("li", { hasText: pendingCode }).first();
+      await expect(pendingCard).toBeVisible({ timeout: 30000 });
+      await expect(pendingCard.getByText(/Personas de la reserva/)).toHaveCount(0);
+      await expect(pendingCard.getByRole("button", { name: "Guardar personas" })).toHaveCount(0);
     } finally {
       await admin
         .from("shift_notes")
