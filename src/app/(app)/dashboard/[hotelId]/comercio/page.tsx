@@ -4,6 +4,7 @@ import { requirePermission } from "@/lib/auth/session";
 import { can, canSellAtPoint } from "@/lib/permissions";
 import { currentLines } from "@/lib/booking-lines";
 import { hotelToday } from "@/lib/hotel-today";
+import { hotelDayBounds } from "@/lib/hotel-day-bounds";
 import { createClient } from "@/lib/supabase/server";
 import { pesos } from "@/lib/reports";
 import { Alert } from "@/components/ui/alert";
@@ -214,16 +215,17 @@ export default async function ComercioPage({
   ];
 
   const today = hotelToday(hotel.timezone);
+  // Acotado al inicio del día local del hotel: el cierre no depende de una
+  // muestra por cantidad (antes: últimos 200, o 1000 buscando).
+  const dayStart = hotelDayBounds(hotel.timezone, today, today).from;
   const { data: salesData } = await supabase
     .from("pos_sales")
     .select(
       "id, number, status, payment_method, total_cents, created_at, point_id, booking_code, room_code, guest_last_name",
     )
     .eq("hotel_id", hotelId)
-    .order("created_at", { ascending: false })
-    // Con búsqueda se revisan más ventas del día para encontrar tickets de
-    // hace varias horas; sin búsqueda alcanza la muestra habitual.
-    .limit(salesQuery ? 1000 : 200);
+    .gte("created_at", dayStart.toISOString())
+    .order("created_at", { ascending: false });
   const todaysSales = ((salesData ?? []) as Sale[]).filter(
     (s) => hotelToday(hotel.timezone, new Date(s.created_at)) === today,
   );
