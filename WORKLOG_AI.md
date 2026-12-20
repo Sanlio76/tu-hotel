@@ -9381,3 +9381,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - Verificación: DB del archivo 9/9; `typecheck` 0; `lint` 0; `npm test` exit 0 (**555 unitarias + 453 DB**). Sin E2E (como antes). Nada aplicado ni publicado.
 
 **Pendiente:** re-revisión del SQL actualizado en el PR #222; aplicar 0151 con respaldo, merge y publicación solo con autorizaciones aparte.
+
+## 2026-12-20 ~06:00 (-03:00) - 0151 aplicada y #222 mergeado (sin desplegar) (8.337)
+
+**Contexto:** aprobación expresa del SQL de la 0151 (PR #222, commit `488a893`) y autorización en orden: respaldo → aplicar solo 0151 → verificar permisos → smoke + E2E de áreas públicas → merge con CI verde → registros. Sin desplegar.
+
+**Hecho comprobado:**
+- **Respaldo:** `20261220-060023` (public+auth), SHA-256 verificado contra manifiesto en origen y en `E:\Respaldos\tuhotel\20261220-060023\`.
+- **Migración:** aplicada **solo la 0151** con `db:migrate`. Verificado: **151 aplicadas / 151 en repo, 0 pendientes**. El ajuste de default privileges de `supabase_admin` **no prosperó** (tomó el camino del `notice` de la 0151 y la migración siguió sin abortar; en solo lectura su ACL de funciones sigue con `anon`); el de `postgres` sí (sin `anon`).
+- **Permisos resultantes (solo lectura):** las funciones propias con EXECUTE para `anon`/`PUBLIC` son exactamente las **24 de la allowlist** pública.
+- **Prueba pública inmediata:** smoke en producción OK (`/login` 200, `/h/demo-giraldilla` 200, `/` 307 → `/login`, manifiesto de Mi Estadía 200, `/h/demo-giraldilla/agenda` 200) y **una** corrida E2E de las áreas tocadas con build fresca: **21 passed** (`public`, `guest-portal-*` ×5, `guest-checkin-portal`, `checkin-pass`, `guest-pin`, `guest-companions`, `guest-one-time-code`, `reception`, `raiz-login`). Sin fallos de permisos; no hizo falta reversión.
+- **Merge:** #222 mergeado con CI verde sobre `488a893`, sin conflictos. **Commit final de master: `7231986`**.
+
+**Pendiente:** publicar el código con el próximo lote autorizado (la migración ya rige en la base; el cambio de código TS/SQL viaja en master pero el Worker vigente es el de 8.332 hasta el próximo deploy). El ajuste de defaults de `supabase_admin` queda pendiente por permiso (solo afecta funciones futuras creadas por ese rol; el guard test vigila las propias).
