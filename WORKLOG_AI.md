@@ -9327,6 +9327,20 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente:** aprobación del SQL (completo en el cuerpo del PR, con diffs frente a `set_booking_guest_arrival` 0053 y `register_booking_payment` 0141); recién ahí, E2E `reception` una vez; aplicación de la 0149 en remoto, merge y publicación con autorización aparte. Nota: la propuesta de migración de intentos del PR #217 pasa a ser la 0150 (la 0149 la ocupa esta).
 
+## 2026-12-19 - 0149 aplicada, merges #217+#218 y suite completa (sin publicar) (8.331)
+
+**Contexto:** autorización expresa en un solo mensaje, en orden: opción (b) UI → respaldo → aplicar solo 0149 → E2E recepción → merges si CI verde → suite completa sobre master → registros. Sin publicar en ningún momento.
+
+**Hecho comprobado:**
+- **Opción (b):** el formulario de personas (`GuestList`) solo se muestra en `confirmed`/`checked_in` (commit `e4b352d` en la rama del #218) y el spec de recepción sumó cobertura del guardado por la RPC (incl. auditoría sin datos personales) y de la ausencia del formulario en una `pending` buscada.
+- **Respaldo:** `20261219-221748` (par public+auth) con SHA-256 verificado contra manifiesto en origen y en la copia `E:\Respaldos\tuhotel\20261219-221748\`.
+- **Migración:** aplicada **solo la 0149** con `db:migrate` («Migraciones aplicadas (1)»). Verificado: **149 aplicadas / 149 en repo, 0 pendientes**; `save_booking_guests(uuid, uuid, jsonb)` security-definer con EXECUTE solo para `authenticated` (+owner/`service_role` por defecto; sin `anon` ni `PUBLIC`).
+- **E2E recepción:** la primera corrida fue inválida (se levantó `next start` sobre la build vieja en `.next`, sin buildear: ejercitó el código anterior). Repetida **una vez, con build fresca y autorización expresa: 1/1 verde** (2,1 min), incluido el guardado de personas por la RPC y el gate de `pending`.
+- **Merges:** primero #217 (`0f6aeb6`, CI verde sobre su head), después #218 (`e06fe28`): antes del merge se integró master en su rama (`bd84654`) resolviendo solo los cuatro registros conservando todas las entradas (8.328–8.330 / D-306–D-307 / A-134–A-135 / E.234–E.235, sin duplicados), CI verde sobre el head integrado. Commit final de master: **`e06fe28`**.
+- **Sobre master:** `typecheck` 0, `lint` 0, `npm test` exit 0 (**548 unitarias + 442 DB**) y **una** corrida completa de `npm run test:e2e`: **116 passed / 3 failed / 3 skipped (41,2 min)**. Fallos: `editor` (flake conocido, timeout en «Cargando») y dos timeouts en áreas que estos merges no tocaron —`lodging` (mensaje de tarifa no apareció en 10 s) y `mp-connect` (timeout de navegación al callback OAuth—: presuntos flakes por timeout/lentitud acumulada de la suite, **no confirmados** porque no se repitieron por instrucción; sin evidencia de regresión vinculada (el diff mergeado no toca rates/lodging ni OAuth). `team` pasó esta vez.
+
+**Pendiente:** publicación solo con autorización aparte (Worker vigente sin cambios: `97cb7dd0…`, punto de vuelta); rerun eventual de `lodging`/`mp-connect` solo si se autoriza; migración de intentos de pago (ex 0149 → 0150) sigue propuesta sin implementar.
+
 **Decisión registrada:** D-307. **Supuesto:** A-135. **Backlog:** E.235.
 
 ## 2026-12-19 - Ajuste de la 0149 tras la revisión del SQL (todavía sin aprobar) (8.330)
