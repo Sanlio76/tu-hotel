@@ -26,9 +26,10 @@ export async function renderSitePage(
     error?: string;
     ok?: string;
     code?: string;
+    t?: string;
   }>,
 ) {
-  const { checkin, checkout, error, ok, code } = await searchParams;
+  const { checkin, checkout, error, ok, code, t } = await searchParams;
 
   const cookieStore = await cookies();
   const lang: Lang = parseLang(cookieStore.get("lang")?.value);
@@ -75,6 +76,7 @@ export async function renderSitePage(
       contact={hotel.contact}
       timezone={hotel.timezone}
       code={code}
+      bookingToken={t}
     />
   );
 }

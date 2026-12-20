@@ -17,6 +17,19 @@ import { contactEmailFromCanvas } from "@/lib/website-contact";
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Mensaje único para reserva inexistente, de otro hotel o token inválido. */
+const WEB_PAYMENT_NOT_FOUND = "No encontramos esa reserva para este hotel.";
+
+/** Comparación en tiempo constante (mismo patrón que `safeEqualHex` en payments.ts). */
+function secureTokenEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
 export async function submitWebBooking(formData: FormData) {
   const slug = String(formData.get("slug") ?? "");
   const hotelId = String(formData.get("hotelId") ?? "");
@@ -187,10 +200,17 @@ export async function submitWebCheckin(formData: FormData) {
   redirect(back("ok=1"));
 }
 
-/** Inicia el pago online de una reserva pendiente (Mercado Pago del hotel). */
+/**
+ * Inicia el pago online de una reserva pendiente (Mercado Pago del hotel).
+ * Seguridad: el hotel se resuelve desde el slug en el servidor y la reserva se
+ * busca por hotel + código; además se exige el `checkin_token` de la reserva
+ * (comparación en tiempo constante). El código solo no alcanza: es secuencial.
+ * No hallada, de otro hotel o token inválido devuelven el mismo mensaje.
+ */
 export async function initiateWebPayment(formData: FormData) {
   const slug = String(formData.get("slug") ?? "");
   const code = String(formData.get("code") ?? "").trim();
+  const token = String(formData.get("token") ?? "").trim();
 
   if (!isValidSlug(slug) || !code) {
     redirect(`/?error=${encodeURIComponent("Solicitud inválida.")}`);
@@ -204,15 +224,33 @@ export async function initiateWebPayment(formData: FormData) {
   }
 
   const admin = createAdminClient();
+  const notFound = (): never =>
+    redirect(`/h/${slug}/reservar?error=${encodeURIComponent(WEB_PAYMENT_NOT_FOUND)}`);
 
-  const { data: booking } = await admin
+  // El hotel sale del slug (público, activo y publicado), nunca del cliente.
+  const { data: hotel, error: hotelError } = await admin
+    .from("hotels")
+    .select("id")
+    .eq("slug", slug)
+    .eq("status", "active")
+    .eq("published", true)
+    .maybeSingle();
+  if (hotelError || !hotel) return notFound();
+
+  const { data: booking, error: bookingError } = await admin
     .from("bookings")
     .select("id, hotel_id, total_cents, deposit_cents, status, checkin_token")
+    .eq("hotel_id", hotel.id)
     .eq("code", code)
     .maybeSingle();
 
-  if (!booking) {
-    redirect(`/h/${slug}/reservar?error=${encodeURIComponent("No encontramos esa reserva.")}`);
+  if (bookingError || !booking) return notFound();
+  if (
+    !booking.checkin_token ||
+    !UUID_RE.test(token) ||
+    !secureTokenEqual(token, booking.checkin_token)
+  ) {
+    return notFound();
   }
   if (booking.status !== "pending") {
     redirect(`/h/${slug}/reservar?error=${encodeURIComponent("Esa reserva ya no está pendiente de pago.")}`);

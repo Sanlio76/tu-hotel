@@ -165,6 +165,7 @@ export default async function ReservarPage({
           <form action={initiateWebPayment} className="mt-3">
             <input type="hidden" name="slug" value={slug} />
             <input type="hidden" name="code" value={code} />
+            {token && <input type="hidden" name="token" value={token} />}
             <button
               type="submit"
               className="rounded-lg bg-[var(--site-accent)] px-4 py-2 text-sm font-semibold text-[var(--site-text)] transition-transform hover:-translate-y-0.5"
