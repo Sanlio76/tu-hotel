@@ -29,6 +29,20 @@ restauración salvo el archivo que baja este script. El respaldo es de **solo le
 > El `.dump` de `public` también contiene datos personales de huéspedes: mismo trato.
 > Ninguno de los dos va al repositorio (el script además rechaza guardarlos adentro).
 
+## Lo que el respaldo NO cubre y dónde se guarda
+
+El par de `.dump` alcanza para reconstruir `public` y las cuentas, **no** para
+levantar el servicio entero. Queda fuera (y hay que guardarlo/reponerlo aparte,
+siempre cifrado y fuera del repositorio; nunca valores en docs, chat ni commits):
+
+| Qué | Dónde vive hoy | Cómo se repone tras restaurar |
+|---|---|---|
+| **Secretos de Vault** (credenciales de Mercado Pago de puntos/hoteles y de la plataforma) | Solo en la base de Supabase (esquema `vault`, cifrados con la clave del proyecto). El volcado es solo `public` + datos de `auth.users`/`auth.identities`: no viaja. | Export manual cifrado por un administrador (lectura de `vault.secrets` con `decrypt_secret` en sesión admin, archivo cifrado junto a los `.dump`) o re-carga desde cada cuenta de Mercado Pago. Sin este paso, el cobro QR pos/agenda no funciona en el destino. |
+| **Archivos de Storage** (fotos, PDF del portal y de reglas, logos) | Buckets de Supabase Storage (backend S3 del proyecto). La base guarda solo referencias/URLs. | Descarga manual por bucket junto a los `.dump` (ver «Archivos del Storage» abajo); al restaurar, recrear buckets con mismo nombre/visibilidad y subir conservando las claves. |
+| **Configuración de Supabase Auth** (proveedores, redirects, plantillas de email, site URL, MFA) | Ajustes del proyecto en el panel de Supabase. Solo viajan `auth.users`/`auth.identities` (datos): sesiones, refresh tokens y factores MFA no viajan. | Reconfigurar a mano en el panel del destino y probar un ingreso real; quien usaba MFA debe re-inscribirlo. |
+| **Secretos del Worker** (`wrangler secret put`) | Cuenta de Cloudflare (secrets del Worker `plataforma-tuhotel`); los nombres se listan con `wrangler secret list`, los valores nunca van al repo. | Reponer cada secreto con `wrangler secret put <NOMBRE>` desde el gestor de secretos del responsable, y verificar con `npm run check:cloudflare` tras el build. |
+| **`.env.local`** (URLs y claves locales, `BACKUP_*`, `E2E_*`, accesos MP de prueba) | Solo en esta PC (fuera del repo). El dump no lo incluye. | Recrearlo desde el gestor de secretos del responsable al cambiar de PC (los nombres de variables están en `.env.example` y en `docs/04_ENTORNOS_Y_STAGING.md`). |
+
 ## Requisitos (una sola vez)
 
 Herramientas cliente de PostgreSQL (`pg_dump`):
@@ -129,31 +143,76 @@ para ejecutar a mano hasta que exista un script:
    probar un ingreso real, y recordar que **el segundo factor (MFA) no viaja**: quien
    lo usaba debe re-inscribirlo. Volver a subir los buckets del Storage.
 
-### En una base local descartable (prueba o recuperación rápida)
+### En una base local descartable (prueba mensual — paso a paso exacto, ejecutado el 18/12/2026)
 
-```powershell
-# 0) Extensiones que la estructura de auth/public puede necesitar:
-#    citext (email), pgcrypto, btree_gist, pg_trgm.
-# 1) Crear la estructura mínima de auth (solo las dos tablas) desde el origen:
-#    primero el esquema (el volcado --table no lo crea solo); los errores de
-#    triggers/funciones propias de Supabase son esperables; en Supabase destino
-#    este paso no hace falta porque el esquema ya existe
-psql "postgres://postgres@127.0.0.1:5433/respaldo" -c "create schema if not exists auth"
-pg_dump --schema-only --table=auth.users --table=auth.identities `
-  -f auth-schema.sql "postgresql://<origen>"
-psql "postgres://postgres@127.0.0.1:5433/respaldo" -f auth-schema.sql
-#    + roles mínimos y una función auth.uid() de mentira (las políticas de RLS la
-#    referencian; igual que en tests/db/global-setup.ts), si el paso 1 no los creó.
-# 2) Primero los datos de auth (los ids se conservan tal cual):
-pg_restore --data-only --no-owner --disable-triggers `
-  -d "postgres://postgres@127.0.0.1:5433/respaldo" tuhotel-auth-20261215-223045.dump
-# 3) Después el esquema public completo:
-pg_restore --no-owner --disable-triggers `
-  -d "postgres://postgres@127.0.0.1:5433/respaldo" tuhotel-20261215-223045.dump
-# 4) Verificar conteos y FK (deben coincidir / existir):
-psql "postgres://..." -c "select (select count(*) from auth.users),(select count(*) from auth.identities),(select count(*) from hotels),(select count(*) from rooms),(select count(*) from bookings),(select count(*) from rates);"
-psql "postgres://..." -c "select count(*) from pg_constraint where contype='f' and confrelid='auth.users'::regclass;"
-```
+Mismo mecanismo que `tests/db/global-setup.ts` (`embedded-postgres` de
+`node_modules`, sin Docker ni instalación del sistema): cluster temporal en
+`%TEMP%` (`mkdtemp lg-restore-*`), puerto libre en loopback,
+`initdb --encoding=UTF8 --locale=C`, base `restore_test`. **Nada escribe en la
+base remota**: la única lectura remota es el volcado de estructura del paso 4 y
+el conteo de comparación del paso 7.
+
+0. **Elegir el par más reciente** de `BACKUP_DIR` y **verificar SHA-256** de
+   ambos `.dump` contra su `.json` (`Get-FileHash <archivo> -Algorithm SHA256`
+   debe igualar `sha256` del manifiesto, y el tamaño `tamanoBytes`).
+1. **Levantar el cluster efímero** y crear la base `restore_test`.
+2. **Roles y stubs de Supabase** (como `AUTH_BOOTSTRAP` de los tests, más
+   `authenticator`/`supabase_admin`): roles `anon`, `authenticated`,
+   `service_role`, `authenticator`, `supabase_admin`; funciones stub
+   `auth.uid()`/`auth.role()`/`auth.email()`/`auth.jwt()` leyendo los claims
+   `request.jwt.claim.*` (las políticas y `has_permission` las referencian).
+3. **Extensiones** que la estructura usa: `pgcrypto`, `citext`, `btree_gist`,
+   `pg_trgm`, `uuid-ossp` (`create extension if not exists`, ignorar las que el
+   binario embebido no traiga y anotarlo). Quedan en `public` en local —en
+   Supabase viven en su propio esquema—, así que el conteo de funciones del
+   paso 7 excluye las propiedad de extensiones (`pg_depend.deptype='e'`).
+4. **Estructura exacta de auth** (el dump de auth es solo-datos y no la trae):
+   `pg_dump --format=custom --schema-only --table=auth.users --table=auth.identities`
+   desde el origen (solo lectura; la conexión viaja por variables libpq, nunca
+   en el comando ni impresa) a un archivo temporal **fuera del repo**, y
+   restaurarla primero:
+   `pg_restore --schema-only --no-owner --no-privileges -d <local> auth-schema.dump`
+5. **Datos de auth** (ids y hashes conservados):
+   `pg_restore --data-only --no-owner --no-privileges --disable-triggers -d <local> tuhotel-auth-*.dump`
+6. **Esquema `public` completo**:
+   `pg_restore --no-owner --no-privileges --disable-triggers -d <local> tuhotel-*.dump`
+   - En esta PC `pg_restore` (19) **exige `-d` explícito**: con solo
+     `PGDATABASE` aborta («una de las opciones -d/--dbname y -f/--file debe
+     especificarse»). Error de procedimiento ya visto y corregido así.
+   - Único error esperado: `schema "public" already exists` (el dump lo crea
+     y el cluster local ya lo trae; `pg_restore` sale 1 solo por eso). Si
+     aparece cualquier otro `ERROR`, parar y diagnosticar antes de seguir.
+7. **Verificar** (local descartable contra remoto en solo lectura):
+   conteo por tabla de `public` (todas) y de `auth.users`/`auth.identities`;
+   `schema_migrations` (cantidad y última); `booking_balance` de 3 reservas
+   fijando el claim `request.jwt.claim.sub` de un `hotel_admin` del hotel demo
+   (`set_config(..., false)`), igual que `asUser` en `tests/db/helpers.ts`;
+   conteos de `pg_policies`, `pg_indexes` y de funciones **propias**
+   (excluyendo `deptype='e'`); y una fila de `auth.users` cruzada con
+   `memberships`+`roles`+`hotels` (sin imprimir emails).
+   Lo ocurrido **después** del respaldo explica las diferencias: contar en el
+   remoto lo creado tras la marca del dump (`created_at >` la fecha del
+   manifiesto) y cruzar con las tablas que difieren.
+8. **Borrar todo**: detener el cluster (`pg.stop()`) y eliminar el directorio
+   temporal completo (datos + volcado de estructura de auth), verificando que
+   no quede ningún `lg-restore-*`. Nunca dejar la base de prueba viva ni el
+   volcado de `auth` dando vueltas.
+
+> **Resultado de la prueba del 18/12/2026** (respaldo `20261217-102930`,
+> corrida buena de **35,5 s**; dos intentos previos fallaron por errores del
+> procedimiento —falta de `-d` explícito y un typo en la consulta de conteo—
+> corregidos en el script, nunca tocando el remoto): SHA-256 de ambos volcados
+> coincidente con su manifiesto; estructura y datos de auth restaurados sin
+> errores (15 usuarios/identidades al momento del respaldo); `public`
+> restaurado con el único error esperado de arriba; **147 migraciones**
+> (`0147…` la última en ambos lados); funciones propias **244 = 244**,
+> políticas **84 = 84**, índices **141 = 141**; `booking_balance` idéntico en
+> RG-000767 (16.000.000), RG-000774 (3.050.000) y RG-000775 (0); usuario de
+> auth cruzado con su membresía (`hotel_admin` del demo). Diferencias contra
+> el remoto actual, todas posteriores al respaldo y coherentes entre sí: 1
+> usuario más (16 vs 15) y 1 reserva más con su huésped, línea, escaneo y
+> aviso (4 auditorías más), porque el remoto siguió operando después del
+> volcado. Base local eliminada al terminar, sin restos.
 
 > **Excepción conocida en la restauración de `public` (diagnóstico del 16/12/2026, sin
 > corregir —decisión pendiente del responsable):** la creación de la FK
