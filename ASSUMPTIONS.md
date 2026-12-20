@@ -438,3 +438,7 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** todo corte diario de cobros (arqueo, cobros de Informes, totales de Comercio y etiquetas de la Cuenta) usa `hotels.timezone` (default `America/Argentina/Buenos_Aires`), igual que `hotelToday` en TS: un pago a las 23:30 locales pertenece a ese día aunque en UTC ya sea el siguiente. La migración 0150 (escrita, sin aplicar) lleva `revenue_report` a esa regla; las fechas de estadía (`check_in`/`check_out`) no se ven afectadas porque son fechas sin hora.
 - **Impacto si cambia:** si un hotel operara con otra zona, el arreglo sigue al hotel configurado (probado con Kiritimati UTC+14); si se quisiera corte UTC para todos, habría que revertir 0143/0150 y `hotelDayBounds`.
+## A-138 — Cerrar EXECUTE a anon no rompe triggers ni políticas (verificado en local)
+
+- **Supuesto:** revocar EXECUTE de `anon`/`PUBLIC` en las funciones internas (0151, escrita sin aplicar) no afecta triggers (se ejecutan sin chequeo de EXECUTE del usuario que dispara) ni a las políticas RLS de anon (relevadas: solo usan `agenda_city_has_published_hotel`, pública). La suite DB completa (450) pasa con la migración aplicada en la base efímera local, incluidos los flujos vendidos como anon.
+- **Impacto si cambia:** si en el remoto alguna política o default futuro referenciara una función cerrada vía anon, esa lectura fallaría con permiso denegado; el guard test de allowlist (anon_execute_allowlist) detecta el conjunto EXECUTE-anon en cada corrida DB.
