@@ -426,6 +426,10 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** una llegada atrasada permanece en Llegadas (y una salida vencida en Salidas) hasta que recepción la procese (check-in/check-out) o se le dé el destino que corresponda en Reservas (p. ej. no-show desde «Ver en Reservas»); no hay vencimiento ni purga automática por días. Los anticipados aparecen en En casa desde que se les hace check-in anticipado, pero no suman a la ocupación de hoy (se filtran por líneas vigentes).
 - **Impacto si cambia:** si en algún hotel las atrasadas estorbaran, se podría acotar la ventana visible (p. ej. últimos 3 días) en el helper; hoy la regla es «nunca perderlas de vista».
+## A-134 - El pago web ya no inicia con el solo código de reserva
+
+- **Supuesto:** todo flujo legítimo de «Pagar online» llega con código **y** `checkin_token` (la alta web redirige a `/reservar?code=…&t=…` y ambos formularios —`/reservar` y el widget del sitio— lo pasan en campo oculto). Un enlace viejo con solo el código recibe el mensaje genérico y no inicia el pago; el huésped puede volver a empezar la solicitud o pedir el enlace nuevo al hotel.
+- **Impacto si cambia:** si algún canal (email/WhatsApp) entregara solo el código para pagar, habría que sumarle el token en ese envío; hoy ningún flujo legítimo depende del código solo.
 ## A-135 — Guardar personas en Recepción solo en reservas confirmadas o en casa
 
 - **Supuesto:** completar nombres/documentos desde Recepción solo tiene sentido en `confirmed`/`checked_in`; en `pending` (web sin confirmar), `cancelled`, `expired`, `no_show` o `checked_out` la RPC 0149 rechaza con mensaje claro (la acción anterior los aceptaba). El check-in web por token (`submit_web_checkin`) conserva sus propios estados.

@@ -9303,6 +9303,19 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente:** custodia de la privada por el responsable; merge de este PR con autorización aparte.
 
+## 2026-12-19 - Seguridad del pago web: `initiateWebPayment` atado al hotel del slug + `checkin_token` (en rama, sin publicar) (8.328)
+
+**Contexto:** diagnóstico de solo lectura del responsable (la búsqueda era solo por `code`, global de facto por secuencia pero único por hotel en el esquema, sin exigir token ni límite) y autorización expresa para implementar el arreglo en rama nueva con PR, sin mergear ni publicar, sin leer `.env`, sin migraciones y sin escribir en remoto.
+
+**Hecho comprobado:**
+- `src/app/h/[slug]/actions.ts`: la acción resuelve el hotel desde el slug en el servidor (activo y publicado, vía cliente admin) y busca la reserva por `hotel_id + code`; trata el `error` de `maybeSingle` (hotel y reserva). No hallada, de otro hotel o con token inválido devuelven el **mismo** mensaje genérico («No encontramos esa reserva para este hotel.») y no se alcanza Mercado Pago. El `checkin_token` es obligatorio (formato UUID + comparación en tiempo constante `secureTokenEqual`, patrón de `safeEqualHex`) y se verifica **antes** de los mensajes de estado/monto/cuenta.
+- Formularios: el token viaja en campo oculto reusando lo que ya existía (`submitWebBooking` ya redirige a `/reservar?code=…&t=…` y la misma página ya enlaza el check-in con ese token; en el sitio se sumó el paso del `t` existente a `bookingToken`). Sin lugares nuevos de exposición. Enlaces viejos solo con código ya no inician el pago (A-134).
+- Tests nuevos `tests/unit/web-payment-initiate.test.ts` (8): mismo código en A y B con cuentas MP distintas (cada slug usa token/seña/sandbox de su hotel), código y token de B desde la página de A → genérico y cero llamadas a MP, sin token → genérico y cero llamadas, token inválido/no-UUID, código inexistente, error de `maybeSingle`, kill-switch, y regresión del flujo legítimo en ambos hoteles. Verificación: `typecheck` 0, `lint` 0, `npm test` exit 0 (**548 unitarias + 431 DB**), E2E `public.spec.ts` una sola corrida **8/8** (alta web → redirect a `/reservar` → formulario de pago renderizado).
+- **Punto 3 (límite de intentos) NO implementado a propósito:** el patrón existente cuenta reservas creadas (`bookings.ip_address`, 0034/0049), no intentos fallidos de pago; hacerlo bien exige migración nueva (tabla/RPC de intentos). Queda propuesta con SQL aparte (futura 0149) en el PR, sin archivo de migración en esta rama.
+
+**Decisión registrada:** D-306 — este arreglo (hotel + código + token) y la migración de intentos son **requisito previo a activar cobros reales con Mercado Pago** (E.98).
+
+**Pendiente:** revisión del responsable; merge y publicación con autorización aparte; migración de intentos por IP/código con autorización aparte antes de cobros reales.
 ## 2026-12-19 - `saveBookingGuests` por RPC `save_booking_guests` (0149 escrita, sin aplicar en remoto) (8.329)
 
 **Contexto:** tarea del responsable en rama nueva con PR sin mergear: reemplazar el cliente admin/service-role de `saveBookingGuests` por una RPC. Sin escribir en remoto, sin aplicar migraciones y sin publicar; el E2E de recepción corre **solo después de que el responsable apruebe el SQL**. Numeración saltea la reservada en el PR #217 abierto (8.328/D-306/A-134/E.234).
