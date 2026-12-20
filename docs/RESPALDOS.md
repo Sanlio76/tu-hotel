@@ -312,10 +312,15 @@ copiar a Drive → rotar → marcar OK**.
    age ≥1.4, ~1959) en `ageRecipient` de `config.json`. Crear además la
    carpeta `G:\Mi unidad\tuhotel-respaldo-cifrado`.
 2. Registrar la tarea (usuario actual, solo con sesión iniciada; sin
-   contraseña guardada; `StartWhenAvailable` cubre lo perdido por apagado):
+   contraseña guardada; `StartWhenAvailable` cubre lo perdido por apagado).
+   La tarea apunta a una **copia del script fuera del repo**
+   (`D:\Respaldos\automatico\backup-diario.ps1`), así un cambio de rama en la
+   carpeta del proyecto no la mueve ni la rompe; el repo se pasa por
+   `-RepoDir` (de ahí sale el `npm run db:backup`):
 
    ```powershell
-   $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument '-NoProfile -ExecutionPolicy Bypass -File "D:\PROYECTOS\LaGiraldilla\plataforma-muse\scripts\backup-diario.ps1"'
+   Copy-Item "D:\PROYECTOS\LaGiraldilla\plataforma-muse\scripts\backup-diario.ps1" "D:\Respaldos\automatico\backup-diario.ps1" -Force
+   $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument '-NoProfile -ExecutionPolicy Bypass -File "D:\Respaldos\automatico\backup-diario.ps1" -ConfigPath "D:\Respaldos\automatico\config.json" -RepoDir "D:\PROYECTOS\LaGiraldilla\plataforma-muse"'
    $daily = New-ScheduledTaskTrigger -Daily -At 03:00
    $logon = New-ScheduledTaskTrigger -AtLogOn -User "$env:COMPUTERNAME\$env:USERNAME"
    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 30)
