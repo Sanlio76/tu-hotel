@@ -9356,3 +9356,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Punto 6:** test de paridad agregado (`save_booking_guests.test.ts`): fila previa + nombre corto sin documento (no escribe), fila previa + nombre válido sin documento (solo nombre), fila nueva + nombre corto («Persona N»), fila nueva + nombre válido, y documento corto contra el CHECK de tabla como hacía la acción original. Verificación: DB del archivo 11/11, `typecheck` 0, `lint` 0, `npm test` exit 0 (**540 unitarias + 442 DB**).
 
 **Pendiente:** decisión sobre el camino `pending` por búsqueda y aprobación del SQL actualizado; recién entonces E2E `reception` una vez. Nada aplicado ni publicado.
+
+## 2026-12-19 23:39–23:42 (-03:00) - Publicación conjunta #217+#218 (Worker `1c653c90…`) (8.332)
+
+**Contexto:** autorización expresa tras la repetición aislada y única de `lodging` + `mp-connect` con build fresca: **ambos pasaron (5 passed, 1 skipped)**, así que los fallos de la suite completa fueron flakes por timeout (confirmado en aislamiento). Sin leer `.env`, sin SQL ad-hoc de escritura y sin aplicar más migraciones.
+
+**Hecho comprobado:**
+- Pre-chequeos desde `master` `e06fe28` (árbol limpio salvo maquetas sin trackear): **149 aplicadas / 149 en repo, 0 pendientes** verificado por conteo contra `schema_migrations`.
+- **Respaldo fresco previo al deploy:** `20261219-233735` (public+auth), SHA-256 verificado contra manifiesto en origen y en `E:\Respaldos\tuhotel\20261219-233735\`.
+- **Deploy:** `npm run deploy:cloudflare` desde `master` `e06fe28`, exit 0 (19/12/2026 23:39–23:42 -03:00). **Worker nuevo: `1c653c90-9bdf-48c6-a488-f6c59c90ce08`**. Punto de vuelta: `97cb7dd0-f8e9-46a9-8835-75bbcda38024`.
+- **Smoke en producción:** `/login` 200; `/h/demo-giraldilla` 200; `/` 307 → `/login`; manifiesto de Mi Estadía 200 `application/manifest+json`; Recepción responde 307 sin sesión (sirviendo la app). El guardado de personas por la RPC y la ausencia del formulario en `pending` se verificaron minutos antes con el E2E de recepción (1/1, build fresca, misma base y mismo código).
+- Incluye: pago web con hotel+token (#217), RPC `save_booking_guests` con la 0149 ya aplicada, formulario de personas oculto en `pending`.
+
+**Pendiente:** merge de este registro (PR #219) con autorización aparte; la migración de intentos de pago (0150) sigue propuesta sin implementar.
