@@ -33,10 +33,34 @@ function tabParam(formData: FormData): string | null {
   return (RECEPTION_TABS as readonly string[]).includes(tab) ? tab : null;
 }
 
+/** Mensajes de la RPC ya redactados en español: se muestran tal cual. */
+function saveGuestsErrorMessage(message: string): string {
+  const known = [
+    /^Iniciá sesión/,
+    /^No tenés acceso/,
+    /^Permiso insuficiente/,
+    /^El módulo de Recepción/,
+    /^Reserva inválida/,
+    /^Reserva no encontrada/,
+    /^La reserva está/,
+    /^La reserva es para/,
+    /^Datos de personas/,
+    /^Posición/,
+    /^El nombre de la persona/,
+    /^El documento de la persona/,
+  ];
+  return known.some((pattern) => pattern.test(message))
+    ? message
+    : "No se pudieron guardar las personas. Intentá de nuevo.";
+}
+
 /**
  * Guarda nombres/documentos de las personas de una reserva desde Recepción.
  * La cantidad (adultos/menores y precio) se cambia en la Cuenta (Personas);
  * acá solo se completan las personas ya previstas, sin tocar llegadas.
+ * La escritura va por la RPC `save_booking_guests` (0149) con el cliente del
+ * usuario: valida sesión, membresía, permiso, hotel y estado en la base, es
+ * atómica y audita sin datos personales (antes: cliente admin en la acción).
  */
 export async function saveBookingGuests(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");
@@ -49,74 +73,30 @@ export async function saveBookingGuests(formData: FormData) {
   const supabase = await createClient();
   const { data: booking, error: bookingError } = await supabase
     .from("bookings")
-    .select("adults, children, guests(full_name)")
+    .select("adults, children")
     .eq("id", bookingId)
     .eq("hotel_id", hotelId)
     .maybeSingle();
-  if (bookingError) fail(hotelId, bookingError.message);
+  if (bookingError) fail(hotelId, "No se pudieron guardar las personas. Intentá de nuevo.");
   if (!booking) fail(hotelId, "Reserva no encontrada.");
 
   const expected = (booking.adults ?? 1) + (booking.children ?? 0);
-  const titularGuest = booking.guests as unknown as
-    | { full_name?: string }
-    | Array<{ full_name?: string }>
-    | null;
-  const titular =
-    (Array.isArray(titularGuest) ? titularGuest[0]?.full_name : titularGuest?.full_name) ?? "";
+  const guests = Array.from({ length: expected }, (_, i) => {
+    const pos = i + 1;
+    return {
+      position: pos,
+      full_name: String(formData.get(`guestName${pos}`) ?? "").trim(),
+      document_number:
+        String(formData.get(`guestDoc${pos}`) ?? "").trim() || null,
+    };
+  });
 
-  const { data: existingRows, error: rowsError } = await supabase
-    .from("booking_guests")
-    .select("id, position, full_name, document_number")
-    .eq("hotel_id", hotelId)
-    .eq("booking_id", bookingId)
-    .order("position", { ascending: true });
-  if (rowsError) fail(hotelId, rowsError.message);
-  const byPosition = new Map(
-    (existingRows ?? []).map((r) => [r.position as number, r]),
-  );
-
-  // Escritura con admin tras el chequeo de permiso de arriba: la RLS de
-  // booking_guests no permite INSERT directo desde la sesión (solo vía RPC).
-  const admin = createAdminClient();
-  for (let pos = 1; pos <= expected; pos += 1) {
-    const name = String(formData.get(`guestName${pos}`) ?? "").trim();
-    const doc = String(formData.get(`guestDoc${pos}`) ?? "").trim();
-    const row = byPosition.get(pos);
-    if (row) {
-      if (name.length >= 2 || doc) {
-        const { error } = await admin
-          .from("booking_guests")
-          .update({
-            full_name: name.length >= 2 ? name : row.full_name,
-            document_number: doc || row.document_number,
-          })
-          .eq("id", row.id)
-          .eq("hotel_id", hotelId)
-          .eq("booking_id", bookingId);
-        if (error) fail(hotelId, error.message);
-      }
-    } else {
-      // Sin fila previa se crea la posición siempre: nombre real si se cargó,
-      // titular de la ficha en la 1, o "Persona N" en el resto. Así el control
-      // de llegadas existe desde el primer guardado; los nombres reales se
-      // completan después (Recepción o el portal del huésped).
-      const fullName =
-        name.length >= 2
-          ? name
-          : pos === 1 && titular.trim().length >= 2
-            ? titular.trim()
-            : `Persona ${pos}`;
-      const { error } = await admin.from("booking_guests").insert({
-        hotel_id: hotelId,
-        booking_id: bookingId,
-        position: pos,
-        full_name: fullName,
-        document_type: "dni",
-        document_number: doc || null,
-      });
-      if (error) fail(hotelId, error.message);
-    }
-  }
+  const { error } = await supabase.rpc("save_booking_guests", {
+    p_hotel_id: hotelId,
+    p_booking_id: bookingId,
+    p_guests: guests,
+  });
+  if (error) fail(hotelId, saveGuestsErrorMessage(error.message));
 
   receptionRedirect(hotelId, bookingCode, "Personas actualizadas.", tabParam(formData));
 }

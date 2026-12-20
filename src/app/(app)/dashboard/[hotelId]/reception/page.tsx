@@ -170,7 +170,12 @@ function GuestList({
   const expectedCount = booking.adults + booking.children;
   const guestsByPosition = new Map(guests.map((g) => [g.position, g]));
   // Con una sola persona no hace falta cargar nombres: es el titular de la ficha.
-  const namesForm = canOperate && expectedCount > 1 ? (
+  // Solo en reservas confirmadas o en casa: la RPC `save_booking_guests`
+  // (0149) rechaza el resto (p. ej. una `pending` encontrada por búsqueda).
+  const namesForm =
+    canOperate &&
+    expectedCount > 1 &&
+    (booking.status === "confirmed" || booking.status === "checked_in") ? (
     <form action={saveBookingGuests} className="mt-3 space-y-2">
       <input type="hidden" name="hotelId" value={hotelId} />
       <input type="hidden" name="bookingId" value={booking.id} />
