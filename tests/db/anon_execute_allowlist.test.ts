@@ -89,6 +89,26 @@ beforeAll(async () => {
      values ($1, $2, 'QA-ANON-1', $3, '2027-03-01', '2027-03-03', 1, 0, 'checked_in', 100000, $4)`,
     [BOOKING, hotelId, GUEST, TOKEN],
   );
+  const { rows: cat } = await client.query<{ id: string }>(
+    `insert into public.room_categories (hotel_id, name, code) values ($1, 'Guard Doble', 'guard-doble') returning id`,
+    [hotelId],
+  );
+  await client.query(
+    `insert into public.rooms (hotel_id, category_id, code) values ($1, $2, '101')`,
+    [hotelId, cat[0].id],
+  );
+  await client.query(
+    `insert into public.website_content (hotel_id) values ($1) on conflict (hotel_id) do nothing`,
+    [hotelId],
+  );
+  await client.query(
+    `insert into public.hotel_domains (hotel_id, domain, kind, verified)
+     values ($1, 'guard-anon.example.com', 'custom', true) on conflict (domain) do nothing`,
+    [hotelId],
+  );
+  // En el remoto anon tiene SELECT por los default privileges de Supabase;
+  // la base efímera local no los trae (la 0151 no toca tablas).
+  await client.query("grant select on public.hotel_domains to anon");
 });
 
 afterAll(async () => {
@@ -197,5 +217,77 @@ describe("anon: funciones cerradas devuelven permiso denegado", () => {
     await expectFunctionPermissionDenied(() =>
       asAnon((c) => c.query("select public.expire_pending_bookings_for_hotel($1)", [hotelId])),
     );
+  });
+});
+
+describe("anon: lecturas públicas tras 0151 (mismo resultado que sin el cierre)", () => {
+  it("SELECT anon sobre hotels/categorías/habitaciones/contenido/dominios devuelve las filas publicadas", async () => {
+    const checks: Array<{ tabla: string; sql: string }> = [
+      { tabla: "hotels", sql: `select count(*)::int as n from public.hotels where id = '${hotelId}'` },
+      { tabla: "room_categories", sql: `select count(*)::int as n from public.room_categories where hotel_id = '${hotelId}'` },
+      { tabla: "rooms", sql: `select count(*)::int as n from public.rooms where hotel_id = '${hotelId}'` },
+      { tabla: "website_content", sql: `select count(*)::int as n from public.website_content where hotel_id = '${hotelId}'` },
+      { tabla: "hotel_domains", sql: `select count(*)::int as n from public.hotel_domains where hotel_id = '${hotelId}'` },
+    ];
+    for (const { tabla, sql } of checks) {
+      const viaSuper = await client.query<{ n: number }>(sql);
+      const viaAnon = await asAnon(async (c) => {
+        const { rows } = await c.query<{ n: number }>(sql);
+        return rows[0].n;
+      });
+      expect(viaAnon, tabla).toBe(viaSuper.rows[0].n);
+      expect(viaAnon, tabla).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it("SELECT anon sobre agenda publicada no da error y solo devuelve publicados", async () => {
+    const events = await asAnon(async (c) => {
+      const { rows } = await c.query<{ status: string }>(
+        "select status from public.agenda_events limit 20",
+      );
+      return rows;
+    });
+    expect(events.every((r) => r.status === "published")).toBe(true);
+    for (const tabla of ["agenda_event_occurrences", "agenda_event_images", "agenda_featured"]) {
+      await asAnon((c) => c.query(`select count(*)::int as n from public.${tabla}`));
+    }
+  });
+});
+
+describe("grants conservados en las funciones cerradas (0151)", () => {
+  const CLOSED = [
+    "adr_report", "agenda_organizer_id", "agenda_user_member_city", "agenda_validate_event_links",
+    "arrivals_departures", "assert_report_range", "audit_membership_change", "audit_role_change",
+    "block_audit_mutation", "block_payment_mutation", "booking_balance", "current_agenda_pricing",
+    "expire_pending_bookings_for_hotel", "get_session_context", "guard_agenda_editor_exclusion",
+    "guard_guest_pin_renewal_columns", "guard_payment_reversal", "guard_pos_sale_point",
+    "has_permission", "is_agenda_editor", "is_hotel_member", "is_platform_admin",
+    "normalize_agenda_city", "normalize_last_name", "notify_web_booking", "occupancy_report",
+    "pos_sales_qr_pending", "publish_website_content", "revenue_report", "rls_auto_enable",
+    "room_occupancy", "set_category_stay_rules", "set_hotel_billing", "set_hotel_stay_rules",
+    "set_membership_status", "set_room_clean_status", "set_site_published", "set_updated_at",
+    "sync_membership_primary_role", "user_can_sell_at_point", "website_to_blocks",
+  ];
+
+  it("authenticated y service_role conservan EXECUTE; anon y PUBLIC no (en las que existen acá)", async () => {
+    const { rows } = await client.query<{ proname: string; grantees: string }>(`
+      select p.proname,
+             string_agg(distinct case when a.grantee = 0 then 'PUBLIC' else a.grantee::regrole::text end, ',') as grantees
+      from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+      left join aclexplode(p.proacl) a on a.privilege_type = 'EXECUTE'
+      where n.nspname = 'public' and p.proname = any($1::text[])
+      group by p.proname
+      order by p.proname`, [CLOSED]);
+    // rls_auto_enable solo existe en el remoto; acá puede no estar.
+    const presentes = rows.map((r) => r.proname);
+    expect(presentes.length).toBeGreaterThanOrEqual(40);
+    for (const r of rows) {
+      const g = new Set((r.grantees ?? "").split(",").filter(Boolean));
+      expect(g.has("authenticated"), r.proname).toBe(true);
+      expect(g.has("service_role"), r.proname).toBe(true);
+      expect(g.has("anon"), r.proname).toBe(false);
+      expect(g.has("PUBLIC"), r.proname).toBe(false);
+    }
   });
 });

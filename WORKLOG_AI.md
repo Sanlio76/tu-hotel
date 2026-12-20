@@ -9366,3 +9366,18 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Storage (solo lectura, aparte):** buckets públicos `website` y `agenda`. En `website` la app guarda imágenes del sitio, PDFs de reglas (`reglas/`) y media del portal (`portal/`); en `agenda`, imágenes y videos (mp4/webm) de eventos. Todo sube por `/api/upload` con permiso previo (`website.edit`/`settings.manage`/editor de agenda) y validación de tipo/tamaño, con service-role. **No hay comprobantes, facturas ni datos personales** en esos buckets (sin uploads genéricos de archivos).
 
 **Pendiente:** revisión del SQL (completo en el PR, con diff de permisos y SQL de reversión); aplicación de la 0151 con respaldo, merge y publicación con autorizaciones aparte. Etapas siguientes (tablas/Storage) no preparadas.
+
+## 2026-12-20 - Ajuste de la 0151 tras revisión: políticas anon, callers, defaults PUBLIC y service_role (8.336)
+
+**Contexto:** revisión del responsable sobre la 0151 (sin aprobar todavía): confirmar políticas anon/public, callers sin sesión de las funciones cerradas, grants de `service_role`, defaults también sin `PUBLIC`, bloque `supabase_admin` con excepción y reversión completa. Todo en solo lectura/local; nada aplicado.
+
+**Hecho comprobado:**
+- **Punto 1 (políticas):** existen exactamente **9 políticas** para `anon` (ninguna para `PUBLIC`): las 4 de agenda pública, `hotels`, `room_categories`, `rooms`, `website_content` y `hotel_domains`. La única función propia que usan es `agenda_city_has_published_hotel` (allowlist). Tests DB nuevos: como rol anon, SELECT sobre las 9 tablas devuelve lo mismo que como superuser para las filas publicadas (con grant SELECT de fixture para `hotel_domains`, que en el remoto viene por defaults) y agenda solo devuelve publicados.
+- **Punto 2 (callers):** ningún camino sin sesión llama funciones cerradas. `get_session_context` solo vía cliente autenticado de servidor (`session.ts`, `landing.ts`); `room_occupancy` solo panel autenticado (housekeeping/calendario); `current_agenda_pricing` no tiene llamadores en `src/`; `is_platform_admin`/`is_agenda_editor`/`agenda_organizer_id`/`agenda_user_member_city` no tienen `.rpc()` en `src/` (solo SQL interno). Todos los `.rpc()` con cliente anon son de la allowlist (portal token, cotizaciones públicas, check-in web, `hotel_blocks` iCal).
+- **Punto 3:** la migración ahora también otorga explícito a `service_role` en las cerradas; test nuevo verifica authenticated+service_role sí / anon+PUBLIC no en las 40+1 presentes.
+- **Punto 4:** default privileges de `postgres` también revoca EXECUTE a `PUBLIC` (además de `anon`): las funciones futuras nacen sin EXECUTE para ambos y deberán concederse explícitamente (`authenticated` siempre; `anon` solo si es pública y se declara en el guard test, que no cambia).
+- **Punto 5:** el bloque de `supabase_admin` captura `insufficient_privilege` → `raise notice` y sigue. Esperado en el remoto: las migraciones corren como `postgres` (superusuario), así que lo normal es que el ALTER prospere; si algún día no pudiera, la migración no aborta y solo quedan los defaults de ese rol sin ajustar (el guard test cubre funciones propias, creadas por `postgres`).
+- **Punto 6:** reversión del PR actualizada (grants anon/PUBLIC + restaurar defaults de `anon` y `PUBLIC` en `postgres`).
+- Verificación: DB del archivo 9/9; `typecheck` 0; `lint` 0; `npm test` exit 0 (**555 unitarias + 453 DB**). Sin E2E (como antes). Nada aplicado ni publicado.
+
+**Pendiente:** re-revisión del SQL actualizado en el PR #222; aplicar 0151 con respaldo, merge y publicación solo con autorizaciones aparte.
