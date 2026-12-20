@@ -331,4 +331,114 @@ describe("save_booking_guests (0149)", () => {
     ).toBe("23514");
     expect(await guestRows(bookingId)).toEqual([]);
   });
+
+  it("paridad con la acción original: nombre corto, sin documento, fila previa y fila nueva", async () => {
+    // Espeja el loop viejo (posiciones 1..esperado) de `saveBookingGuests`
+    // ante el mismo formulario:
+    // - fila previa + nombre corto (1 char) + sin documento => no escribe
+    // - fila previa + nombre válido + sin documento => solo cambia el nombre
+    // - fila nueva + nombre corto + sin documento => inserta "Persona N"
+    // - fila nueva + nombre válido + sin documento => inserta ese nombre
+    const bookingId = await makeBooking(hotelA, "QA-SG-PAR", { adults: 4 });
+    await seedGuestRow(hotelA, bookingId, 1, "Previo Uno", "passport", "20999888");
+    await seedGuestRow(hotelA, bookingId, 2, "Previa Dos", "dni", "20111222");
+
+    await save(ADMIN_A, hotelA, bookingId, [
+      { position: 1, full_name: "X", document_number: null },
+      { position: 2, full_name: "Nombre Valido", document_number: "" },
+      { position: 3, full_name: "Y", document_number: null },
+      { position: 4, full_name: "Cuatro Demo", document_number: null },
+    ]);
+
+    expect(await guestRows(bookingId)).toEqual([
+      { position: 1, full_name: "Previo Uno", document_type: "passport", document_number: "20999888" },
+      { position: 2, full_name: "Nombre Valido", document_type: "dni", document_number: "20111222" },
+      { position: 3, full_name: "Persona 3", document_type: "dni", document_number: null },
+      { position: 4, full_name: "Cuatro Demo", document_type: "dni", document_number: null },
+    ]);
+
+    const { rows: audits } = await client.query<{ detail: Record<string, unknown> }>(
+      `select detail from public.audit_log
+       where hotel_id = $1 and entity_id = $2 and action = 'booking_guests_updated'
+       order by created_at desc limit 1`,
+      [hotelA, bookingId],
+    );
+    expect(audits).toHaveLength(1);
+    expect(audits[0].detail).toMatchObject({ positions: [2, 3, 4], count: 3 });
+  });
+
+  it("paridad documento corto: sin rechazo nuevo en la RPC; manda el check de la tabla (3..40) como antes", async () => {
+    // Fila nueva con documento de 2 caracteres: la acción original lo
+    // intentaba guardar y reventaba contra el CHECK de la tabla.
+    const nueva = await makeBooking(hotelA, "QA-SG-PAR-DOC1", { adults: 1 });
+    expect(
+      await expectSqlError(() =>
+        save(ADMIN_A, hotelA, nueva, [
+          { position: 1, full_name: "Con Doc Corto", document_number: "12" },
+        ]),
+      ),
+    ).toBe("23514");
+    expect(await guestRows(nueva)).toEqual([]);
+
+    // Fila previa: el UPDATE con documento corto tampoco se aplica (como antes).
+    const previa = await makeBooking(hotelA, "QA-SG-PAR-DOC2", { adults: 1 });
+    await seedGuestRow(hotelA, previa, 1, "Previo Doc", "dni", "20111222");
+    expect(
+      await expectSqlError(() =>
+        save(ADMIN_A, hotelA, previa, [
+          { position: 1, full_name: "Otro Nombre", document_number: "12" },
+        ]),
+      ),
+    ).toBe("23514");
+    expect(await guestRows(previa)).toEqual([
+      { position: 1, full_name: "Previo Doc", document_type: "dni", document_number: "20111222" },
+    ]);
+  });
+
+  it("sin escritura no hay auditoría; módulo de Recepción deshabilitado → 42501 sin escribir", async () => {
+    const bookingId = await makeBooking(hotelA, "QA-SG-NOW", { adults: 1 });
+    await seedGuestRow(hotelA, bookingId, 1, "Sin Cambio", "dni", "20111222");
+
+    await save(ADMIN_A, hotelA, bookingId, [
+      { position: 1, full_name: "", document_number: null },
+    ]);
+    const { rows: audits } = await client.query<{ n: number }>(
+      `select count(*)::int as n from public.audit_log
+       where entity_id = $1 and action = 'booking_guests_updated'`,
+      [bookingId],
+    );
+    expect(audits[0].n).toBe(0);
+
+    // Hotel configurado sin el módulo reception en enabled_modules.
+    const hotelOff = await createHotel(client, "saveguests-off-qa", "Hotel Sin Recepcion");
+    await addMember(client, hotelOff, ADMIN_A, "hotel_admin");
+    await client.query(
+      `update public.hotels
+       set settings = coalesce(settings, '{}'::jsonb) || '{"modules_configured": true}'::jsonb,
+           enabled_modules = '{}'
+       where id = $1`,
+      [hotelOff],
+    );
+    const offBooking = await makeBooking(hotelOff, "QA-SG-OFF", { adults: 1 });
+    expect(
+      await expectSqlError(() =>
+        save(ADMIN_A, hotelOff, offBooking, [
+          { position: 1, full_name: "No Debe Guardar", document_number: null },
+        ]),
+      ),
+    ).toBe("42501");
+    expect(await guestRows(offBooking)).toEqual([]);
+
+    // Con el módulo habilitado, la misma llamada funciona.
+    await client.query(
+      `update public.hotels set enabled_modules = '{reception}' where id = $1`,
+      [hotelOff],
+    );
+    await save(ADMIN_A, hotelOff, offBooking, [
+      { position: 1, full_name: "Ahora Si", document_number: null },
+    ]);
+    expect(await guestRows(offBooking)).toEqual([
+      { position: 1, full_name: "Ahora Si", document_type: "dni", document_number: null },
+    ]);
+  });
 });

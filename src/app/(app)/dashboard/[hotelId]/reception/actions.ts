@@ -39,6 +39,7 @@ function saveGuestsErrorMessage(message: string): string {
     /^Iniciá sesión/,
     /^No tenés acceso/,
     /^Permiso insuficiente/,
+    /^El módulo de Recepción/,
     /^Reserva inválida/,
     /^Reserva no encontrada/,
     /^La reserva está/,

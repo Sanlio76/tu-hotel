@@ -9315,3 +9315,17 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Pendiente:** aprobación del SQL (completo en el cuerpo del PR, con diffs frente a `set_booking_guest_arrival` 0053 y `register_booking_payment` 0141); recién ahí, E2E `reception` una vez; aplicación de la 0149 en remoto, merge y publicación con autorización aparte. Nota: la propuesta de migración de intentos del PR #217 pasa a ser la 0150 (la 0149 la ocupa esta).
 
 **Decisión registrada:** D-307. **Supuesto:** A-135. **Backlog:** E.235.
+
+## 2026-12-19 - Ajuste de la 0149 tras la revisión del SQL (todavía sin aprobar) (8.330)
+
+**Contexto:** el responsable revisó el SQL de la 0149 y no lo aprobó todavía; pidió ajustes 1–6 en la misma rama, sin aplicar nada. Nada de esto se aplicó en remoto ni se publicó; el E2E sigue sin correr.
+
+**Hecho comprobado:**
+- **Punto 1:** `is_hotel_member(uuid)` (0002:25) y `has_permission(uuid, text, text)` vigente (0066:143, unión de roles) existen con esa firma y verifican membresía activa + hotel activo (+ `manage` implica todo el módulo); `register_booking_payment` (0141:57) usa el mismo `has_permission`. **Ninguna verifica el módulo habilitado**: en la app lo cubre `requirePermission` vía `isModuleEnabled` (`src/lib/hotel-modules.ts:50`). Agregado a la RPC el chequeo equivalente: si `settings.modules_configured` es true, exige `'reception'` en `enabled_modules` (42501, mensaje claro mapeado en la acción).
+- **Punto 2:** quitado el rechazo por documento corto (<3) que la primera versión de la RPC introducía. Se copia la regla original de la acción: todo documento no vacío se intentaba guardar; el único tope explícito nuevo es el largo máximo (40). El `CHECK` de tabla 3..40 (0053) sigue siendo la barrera final, igual que antes. Cambio de comportamiento respecto de la primera versión del PR, anotado en D-307.
+- **Punto 3:** `position` se valida con `^-?[0-9]{1,3}$` (máx. 3 dígitos) antes del cast a integer.
+- **Punto 4:** la auditoría solo se registra si se escribió alguna posición (`cardinality(v_touched) > 0`).
+- **Punto 5 (hallazgo):** el único llamador es el formulario de `GuestList` (`reception/page.tsx:174`) dentro de `BookingCard` (775). Las listas por pestaña salen de la query `confirmed/checked_in` (495), pero **la búsqueda** (`found`, 596) incluye **`pending`** y renderiza la misma tarjeta con el formulario cuando hay más de una persona: ese camino sí usa un estado fuera de confirmed/checked_in. Decisión pendiente del responsable (admitir `pending` en la RPC o gatear el formulario por estado en la búsqueda); no se tocó.
+- **Punto 6:** test de paridad agregado (`save_booking_guests.test.ts`): fila previa + nombre corto sin documento (no escribe), fila previa + nombre válido sin documento (solo nombre), fila nueva + nombre corto («Persona N»), fila nueva + nombre válido, y documento corto contra el CHECK de tabla como hacía la acción original. Verificación: DB del archivo 11/11, `typecheck` 0, `lint` 0, `npm test` exit 0 (**540 unitarias + 442 DB**).
+
+**Pendiente:** decisión sobre el camino `pending` por búsqueda y aprobación del SQL actualizado; recién entonces E2E `reception` una vez. Nada aplicado ni publicado.

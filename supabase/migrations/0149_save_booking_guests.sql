@@ -9,7 +9,9 @@
 --
 -- Solución: una sola RPC `save_booking_guests(hotel, reserva, personas jsonb)`
 -- security definer que valida sesión, membresía activa, permiso
--- `reception.operate`, pertenencia de la reserva al hotel y su estado; valida
+-- `reception.operate`, módulo de Recepción habilitado (has_permission no lo
+-- verifica; en la app lo cubre requirePermission/isModuleEnabled),
+-- pertenencia de la reserva al hotel y su estado; valida
 -- el payload completo (cantidad, posiciones, largos alineados al check-in web:
 -- nombre <= 120, documento <= 40) ANTES de escribir y aplica todo en UNA
 -- transacción (la función corre en una sola transacción: ante cualquier error
@@ -18,7 +20,9 @@
 -- nombre/documento previos si lo enviado no alcanza (nombre < 2 o sin
 -- documento), y al insertar sin nombre válido la posición 1 toma el titular de
 -- la ficha y el resto "Persona N" (así el control de llegadas existe siempre).
--- Audita actor/hotel/reserva/posiciones tocadas, SIN nombres ni documentos.
+-- Audita actor/hotel/reserva/posiciones tocadas (solo si escribió algo),
+-- SIN nombres ni documentos. Documento corto: sin rechazo nuevo (regla
+-- original de la acción); solo se explicita el tope de largo en 40.
 --
 -- Solo admite reservas `confirmed` o `checked_in` (las mismas que
 -- `set_booking_guest_arrival`, 0053). Rechaza `pending`, `cancelled`,
@@ -62,6 +66,20 @@ begin
 
   if not public.has_permission(p_hotel_id, 'reception', 'operate') then
     raise exception 'Permiso insuficiente' using errcode = 'insufficient_privilege';
+  end if;
+
+  -- Módulo habilitado: `has_permission` no lo verifica (en la app lo hace
+  -- `requirePermission` con `isModuleEnabled`): si el hotel está configurado
+  -- (`modules_configured`), el módulo `reception` debe figurar en
+  -- `enabled_modules`; sin configurar, todos están habilitados.
+  if coalesce((select (h.settings->>'modules_configured')::boolean
+               from public.hotels h where h.id = p_hotel_id), false)
+     and not exists (
+       select 1 from public.hotels h
+       where h.id = p_hotel_id and 'reception' = any (h.enabled_modules)
+     ) then
+    raise exception 'El módulo de Recepción no está habilitado para este hotel'
+      using errcode = 'insufficient_privilege';
   end if;
 
   if p_booking_id is null then
@@ -114,7 +132,7 @@ begin
   for v_item in select * from jsonb_array_elements(p_guests) loop
     v_pos_text := trim(coalesce(v_item->>'position', ''));
 
-    if v_pos_text !~ '^-?[0-9]+$' then
+    if v_pos_text !~ '^-?[0-9]{1,3}$' then
       raise exception 'Posición de persona inválida' using errcode = 'check_violation';
     end if;
     v_pos := v_pos_text::integer;
@@ -136,12 +154,12 @@ begin
     end if;
 
     v_doc := nullif(trim(coalesce(v_item->>'document_number', '')), '');
+    -- Sin rechazo nuevo por documento corto: se copia la regla original de la
+    -- acción (todo documento no vacío se intentaba guardar). El único tope
+    -- explícito es el largo máximo (40, como el check-in web); el mínimo de
+    -- la tabla (3..40, 0053) sigue siendo la barrera final, igual que antes.
     if v_doc is not null and char_length(v_doc) > 40 then
       raise exception 'El documento de la persona % es demasiado largo', v_pos
-        using errcode = 'check_violation';
-    end if;
-    if v_doc is not null and char_length(v_doc) < 3 then
-      raise exception 'El documento de la persona % debe tener al menos 3 caracteres', v_pos
         using errcode = 'check_violation';
     end if;
 
@@ -192,15 +210,17 @@ begin
   end loop;
 
   -- Auditoría sin datos personales: actor (auth.uid()), hotel, reserva,
-  -- código y posiciones efectivamente escritas.
-  perform public.log_audit(
-    p_hotel_id, 'booking_guests_updated', 'booking', p_booking_id::text,
-    jsonb_build_object(
-      'code', v_booking.code,
-      'positions', to_jsonb(v_touched),
-      'count', coalesce(cardinality(v_touched), 0)
-    )
-  );
+  -- código y posiciones efectivamente escritas. Sin escritura, sin auditoría.
+  if coalesce(cardinality(v_touched), 0) > 0 then
+    perform public.log_audit(
+      p_hotel_id, 'booking_guests_updated', 'booking', p_booking_id::text,
+      jsonb_build_object(
+        'code', v_booking.code,
+        'positions', to_jsonb(v_touched),
+        'count', cardinality(v_touched)
+      )
+    );
+  end if;
 end;
 $$;
 

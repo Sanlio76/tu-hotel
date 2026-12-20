@@ -429,4 +429,4 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 ## A-135 — Guardar personas en Recepción solo en reservas confirmadas o en casa
 
 - **Supuesto:** completar nombres/documentos desde Recepción solo tiene sentido en `confirmed`/`checked_in`; en `pending` (web sin confirmar), `cancelled`, `expired`, `no_show` o `checked_out` la RPC 0149 rechaza con mensaje claro (la acción anterior los aceptaba). El check-in web por token (`submit_web_checkin`) conserva sus propios estados.
-- **Impacto si cambia:** si el negocio pidiera precargar personas en una pendiente web, habría que admitir `pending` en la RPC (riesgo: trabajar sobre una reserva que puede vencer sin pago).
+- **Impacto si cambia:** si el negocio pidiera precargar personas en una pendiente web, habría que admitir `pending` en la RPC (riesgo: trabajar sobre una reserva que puede vencer sin pago). Ojo (8.330): la búsqueda de Recepción (`reception/page.tsx:596`) hoy sí muestra el formulario de personas para `pending` encontradas con más de una persona; con la RPC tal cual, ese envío sería rechazado. Decisión pendiente del responsable.
