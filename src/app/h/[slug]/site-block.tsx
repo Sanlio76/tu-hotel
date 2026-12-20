@@ -50,6 +50,8 @@ type SiteCanvasProps = {
   };
   /** Código de la reserva recién creada (para ofrecer "pagar online"). */
   code?: string;
+  /** Token de la reserva recién creada (lo exige el inicio del pago online). */
+  bookingToken?: string;
   /** Zona horaria del hotel para calcular "hoy" en los defaults de fechas. */
   timezone?: string;
 };
@@ -72,7 +74,7 @@ export function SiteCanvas(props: SiteCanvasProps) {
 }
 
 function Rooms(props: SiteCanvasProps) {
-  const { categories, availabilityByCategory, checkin, checkout, error, ok, hotelId, slug, lang, contact, code, timezone } =
+  const { categories, availabilityByCategory, checkin, checkout, error, ok, hotelId, slug, lang, contact, code, bookingToken, timezone } =
     props;
   const t = T[lang];
   // Defaults de fechas: ingreso hoy (o el elegido) y salida al día siguiente,
@@ -103,6 +105,7 @@ function Rooms(props: SiteCanvasProps) {
           <form action={initiateWebPayment} className="mt-2">
             <input type="hidden" name="slug" value={slug} />
             <input type="hidden" name="code" value={code} />
+            {bookingToken && <input type="hidden" name="token" value={bookingToken} />}
             <button
               type="submit"
               className="rounded-lg bg-[var(--site-accent)] px-3 py-1.5 text-xs font-semibold text-[var(--site-text)] transition-transform hover:-translate-y-0.5"

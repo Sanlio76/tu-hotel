@@ -11,6 +11,7 @@ export default async function HotelPagePage({
     error?: string;
     ok?: string;
     code?: string;
+    t?: string;
   }>;
 }) {
   const { slug, page } = await params;
