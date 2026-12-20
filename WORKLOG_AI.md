@@ -9353,3 +9353,15 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Tests:** unitarios nuevos de `hotelDayBounds` (AR y Kiritimati UTC+14; instantes 02:30Z=23:30 AR y 03:10Z=00:10 AR) y extensión de `hotelToday` a 23:30/00:10; DB nuevo `hotel_day_bounds.test.ts` con pagos y ventas POS sembrados a las 23:30 y 00:10 locales en dos hoteles (AR y Kiritimati) asertando el día en `revenue_report` y `cash_close_report` (si el corte fuera UTC o AR fijo, Kiritimati falla). Verificación: `typecheck` 0, `lint` 0, `npm test` exit 0 (**555 unitarias + 444 DB**). E2E: ninguno, por instrucción.
 
 **Pendiente:** revisión del SQL (completo en el cuerpo del PR, con el diff contra 0038); aplicación de la 0150, merge y publicación con autorizaciones aparte.
+
+## 2026-12-20 00:09 (-03:00) - 0150 aplicada y #220 mergeado (sin publicar) (8.334)
+
+**Contexto:** aprobación expresa del SQL de la 0150 (PR #220) y autorización en orden: respaldo → aplicar solo 0150 → verificar permisos en solo lectura → merge con CI verde → registros. Sin desplegar.
+
+**Hecho comprobado:**
+- **Respaldo:** `20261220-000947` (public+auth), SHA-256 verificado contra manifiesto en origen y en `E:\Respaldos\tuhotel\20261220-000947\`.
+- **Migración:** aplicada **solo la 0150** con `db:migrate`. Verificado: **150 aplicadas / 150 en repo, 0 pendientes**.
+- **Permisos actuales de `revenue_report`** (solo lectura, sin cambios): EXECUTE para `anon`, `authenticated`, `postgres` y `service_role`. El de `anon` viene heredado (0038 revocaba solo `public`; la 0150 conserva ese patrón) — la función igual exige `reports.view` adentro, así que un anónimo sin permiso recibe 42501; queda anotado para una migración futura de revoke a `anon` si se autoriza expresamente.
+- **Merge:** #220 mergeado con CI verde sobre su head (`5f6e6f4`), sin conflictos. **Commit final de master: `00691da`**.
+
+**Pendiente:** publicar junto con el próximo lote (esta migración ya está aplicada; el código 0150 viaja en master pero el Worker vigente sigue siendo el de 8.332 hasta el próximo deploy autorizado). Migración de revoke a `anon` solo con autorización aparte.
