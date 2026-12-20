@@ -9342,3 +9342,14 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Punto 6:** test de paridad agregado (`save_booking_guests.test.ts`): fila previa + nombre corto sin documento (no escribe), fila previa + nombre válido sin documento (solo nombre), fila nueva + nombre corto («Persona N»), fila nueva + nombre válido, y documento corto contra el CHECK de tabla como hacía la acción original. Verificación: DB del archivo 11/11, `typecheck` 0, `lint` 0, `npm test` exit 0 (**540 unitarias + 442 DB**).
 
 **Pendiente:** decisión sobre el camino `pending` por búsqueda y aprobación del SQL actualizado; recién entonces E2E `reception` una vez. Nada aplicado ni publicado.
+
+## 2026-12-20 - Corte de día por zona del hotel en cobros (0150 escrita, sin aplicar) (8.333)
+
+**Contexto:** diagnóstico de solo lectura del responsable + autorización para implementar en rama nueva con PR, sin aplicar nada en remoto ni publicar. Numeración saltea la reservada en el PR #219 abierto (8.332/D-308).
+
+**Hecho comprobado:**
+- **SQL (0150):** `revenue_report` resuelve `hotels.timezone` como `cash_close_report` (0143) y acota los pagos con `(p_from::timestamp at time zone v_tz)` y `((p_to + 1)::timestamp at time zone v_tz)`; el resto de la función (ingresos por `check_in`, permisos, rango, grants) queda idéntico a 0038. Hotel sin fila/zona → UTC con resultado cero como antes. **No aplicada.**
+- **TS:** nuevo helper `hotelDayBounds` (medianoche local→instante UTC, con corrección de offset en dos pasadas y fallback UTC). Informes de Comercio acota el fetch con esas cotas en vez de `T00:00:00Z` (el bucket diario ya usaba `hotelToday`). Cierre de Comercio acota la consulta al inicio del día local (`gte dayStart`) en vez del límite de 200/1000. Cuenta muestra cada movimiento con `hotelToday(hotel.timezone, created_at)` en vez del slice UTC.
+- **Tests:** unitarios nuevos de `hotelDayBounds` (AR y Kiritimati UTC+14; instantes 02:30Z=23:30 AR y 03:10Z=00:10 AR) y extensión de `hotelToday` a 23:30/00:10; DB nuevo `hotel_day_bounds.test.ts` con pagos y ventas POS sembrados a las 23:30 y 00:10 locales en dos hoteles (AR y Kiritimati) asertando el día en `revenue_report` y `cash_close_report` (si el corte fuera UTC o AR fijo, Kiritimati falla). Verificación: `typecheck` 0, `lint` 0, `npm test` exit 0 (**555 unitarias + 444 DB**). E2E: ninguno, por instrucción.
+
+**Pendiente:** revisión del SQL (completo en el cuerpo del PR, con el diff contra 0038); aplicación de la 0150, merge y publicación con autorizaciones aparte.
