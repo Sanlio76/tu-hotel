@@ -227,6 +227,103 @@ test.describe("recepción: llegadas", () => {
       await page.goto(`/dashboard/${hotelId}/novedades`);
       await expect(page.getByText(noteBody)).toBeVisible({ timeout: 30000 });
       await expect(page.getByText(/Resuelta/).first()).toBeVisible();
+
+      // Filtros por fecha: atrasadas/vencidas/anticipadas no se pierden.
+      async function makeRawBooking(
+        code: string,
+        status: string,
+        checkIn: string,
+        checkOut: string,
+      ) {
+        const { data: guest } = await admin
+          .from("guests")
+          .insert({ hotel_id: hotelId, full_name: `QA Fecha ${code}` })
+          .select("id")
+          .single();
+        guestIds.push(guest!.id);
+        const { data: booking } = await admin
+          .from("bookings")
+          .insert({
+            hotel_id: hotelId,
+            code,
+            guest_id: guest!.id,
+            check_in: checkIn,
+            check_out: checkOut,
+            status,
+            total_cents: 100000,
+            adults: 1,
+            children: 0,
+          })
+          .select("id")
+          .single();
+        bookingIds.push(booking!.id);
+        await admin.from("booking_guests").insert({
+          hotel_id: hotelId,
+          booking_id: booking!.id,
+          position: 1,
+          full_name: `QA Fecha ${code}`,
+        });
+      }
+
+      const lateCode = `QA-LATE-${stamp}`;
+      await makeRawBooking(lateCode, "confirmed", plusDays(today, -1), plusDays(today, 2));
+      await page.goto(`/dashboard/${hotelId}/reception?code=${lateCode}`);
+      const lateCard = page.locator("li", { hasText: lateCode }).first();
+      await expect(lateCard.getByText(/Ingreso atrasado · hace 1 día/)).toBeVisible({
+        timeout: 30000,
+      });
+      await expect(lateCard.getByRole("link", { name: "Ver en Reservas" })).toHaveAttribute(
+        "href",
+        `/dashboard/${hotelId}/bookings#booking-${lateCode}`,
+      );
+      await expect(lateCard.getByLabel(/Seña/)).toBeVisible();
+
+      const earlyCode = `QA-EARLY-${stamp}`;
+      await makeRawBooking(earlyCode, "checked_in", plusDays(today, 1), plusDays(today, 3));
+      await page.goto(`/dashboard/${hotelId}/reception?tab=en-casa&code=${earlyCode}`);
+      await expect(
+        page.locator("li", { hasText: earlyCode }).first().getByText("Ingreso anticipado"),
+      ).toBeVisible({ timeout: 30000 });
+
+      const overdueCode = `QA-OVERDUE-${stamp}`;
+      await makeRawBooking(overdueCode, "checked_in", plusDays(today, -3), plusDays(today, -1));
+      await page.goto(`/dashboard/${hotelId}/reception?tab=salidas&code=${overdueCode}`);
+      await expect(
+        page.locator("li", { hasText: overdueCode }).first().getByText(/Salida vencida · hace 1 día/),
+      ).toBeVisible({ timeout: 30000 });
+
+      // Check-in con seña por RPC: importe mayor al saldo -> error en línea
+      // conservando lo tipeado, sin check-in; importe válido -> check-in y
+      // la seña queda registrada como deposit.
+      const code5 = `QA-REC5-${stamp}`;
+      const booking5 = await makeBooking(code5, "QA Seña Gómez");
+      await page.goto(`/dashboard/${hotelId}/reception?code=${code5}`);
+      const card5 = page.locator("li", { hasText: code5 }).first();
+      await expect(card5).toBeVisible({ timeout: 30000 });
+      const depositInput = card5.getByLabel(/Seña/);
+      await depositInput.fill("99999");
+      await card5.getByRole("button", { name: "Check-in", exact: true }).click();
+      await expect(card5.getByRole("alert")).toContainText(/supera el saldo/, { timeout: 20000 });
+      await expect(depositInput).toHaveValue("99999");
+      const stillConfirmed = await admin
+        .from("bookings")
+        .select("status")
+        .eq("id", booking5)
+        .single();
+      expect(stillConfirmed.data!.status).toBe("confirmed");
+
+      await depositInput.fill("400");
+      await card5.getByRole("button", { name: "Check-in", exact: true }).click();
+      await expect(page.getByText("Código para cargos a la habitación")).toBeVisible({
+        timeout: 30000,
+      });
+      const pays = await admin
+        .from("payments")
+        .select("type, amount_cents")
+        .eq("booking_id", booking5);
+      expect(pays.data).toEqual([{ type: "deposit", amount_cents: 40000 }]);
+      const checkedIn = await admin.from("bookings").select("status").eq("id", booking5).single();
+      expect(checkedIn.data!.status).toBe("checked_in");
     } finally {
       await admin
         .from("shift_notes")

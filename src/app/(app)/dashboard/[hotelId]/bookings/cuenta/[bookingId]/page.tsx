@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { qrDataURL } from "@/lib/qr";
+import { formatGuestPinRenewalBadge } from "@/lib/guest-pin-renewal";
 
 import { requirePermission } from "@/lib/auth/session";
 import { accountSummary } from "@/lib/booking-account";
@@ -88,7 +89,7 @@ export default async function BookingAccountPage({
   const { data: booking } = await supabase
     .from("bookings")
     .select(
-      "id, code, check_in, check_out, status, total_cents, invoice_number, adults, children, children_ages, checkin_token, pay_at_hotel, pay_at_hotel_reason, guests(full_name, email, phone), booking_rooms(room_id, rooms(code)), payments(id, amount_cents, created_at, method, type, note, reverses_payment_id), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at, created_at, post_checkout, maintenance_ticket_id, charge_reason, requested_by, request_channel, one_time_code_id)",
+      "id, code, check_in, check_out, status, total_cents, invoice_number, adults, children, children_ages, checkin_token, pay_at_hotel, pay_at_hotel_reason, guest_pin_renewals_count, guest_pin_last_renewed_at, guests(full_name, email, phone), booking_rooms(room_id, rooms(code)), payments(id, amount_cents, created_at, method, type, note, reverses_payment_id), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at, created_at, post_checkout, maintenance_ticket_id, charge_reason, requested_by, request_channel, one_time_code_id)",
     )
     .eq("id", bookingId)
     .eq("hotel_id", hotelId)
@@ -108,6 +109,8 @@ export default async function BookingAccountPage({
     children: number;
     children_ages: number[] | null;
     checkin_token: string | null;
+    guest_pin_renewals_count: number;
+    guest_pin_last_renewed_at: string | null;
     pay_at_hotel: boolean;
     pay_at_hotel_reason: string | null;
     payments: Array<{
@@ -208,6 +211,14 @@ export default async function BookingAccountPage({
   const chargeRequiresPin =
     ((settingsRow?.settings ?? {}) as { pos_charge_requires_pin?: boolean | null })
       .pos_charge_requires_pin ?? false;
+  const guestPinRenewalBadge =
+    row.status === "checked_in"
+      ? formatGuestPinRenewalBadge(
+          row.guest_pin_renewals_count,
+          row.guest_pin_last_renewed_at,
+          hotel.timezone ?? "America/Argentina/Buenos_Aires",
+        )
+      : null;
   const oneTimeCodesEnabled =
     ((settingsRow?.settings ?? {}) as { one_time_charge_codes_enabled?: boolean | null })
       .one_time_charge_codes_enabled ?? false;
@@ -421,6 +432,16 @@ export default async function BookingAccountPage({
             Total {pesos(row.total_cents + summary.chargesCents)} · Pagado{" "}
             {pesos(summary.paymentsCents)}
           </p>
+          {guestPinRenewalBadge && (
+            <p className="mt-2">
+              <span
+                data-testid="guest-pin-renewal-badge"
+                className="inline-flex items-center rounded-full bg-white/15 px-2.5 py-1 text-[11px] leading-none font-semibold text-white ring-1 ring-white/25"
+              >
+                {guestPinRenewalBadge}
+              </span>
+            </p>
+          )}
         </div>
         {canPay && summary.balanceCents > 0 && (
           <RegisterPaymentForm

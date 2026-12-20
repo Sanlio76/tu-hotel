@@ -2,6 +2,8 @@
 
 import { useActionState, useState } from "react";
 
+import { formatGuestPinLastRenewal } from "@/lib/guest-pin-renewal";
+
 import { renewStayPin, revealStayPin, type RenewState, type RevealState } from "./actions";
 
 const TEXT = {
@@ -82,7 +84,22 @@ const RENEW_TEXT = {
 } as const;
 
 /** Renovación del código de cargo por el propio huésped (0146), con confirmación en línea. */
-export function RenewPinButton({ token, lang }: { token: string; lang: "es" | "en" }) {
+export function RenewPinButton({
+  token,
+  lang,
+  lastRenewedAt,
+  timezone,
+}: {
+  token: string;
+  lang: "es" | "en";
+  lastRenewedAt?: string | null;
+  timezone?: string;
+}) {
+  const lastRenewalLabel = formatGuestPinLastRenewal(
+    lastRenewedAt,
+    timezone ?? "America/Argentina/Buenos_Aires",
+    lang,
+  );
   const t = RENEW_TEXT[lang];
   const [state, action, pending] = useActionState<RenewState, FormData>(renewStayPin, {
     pin: null,
@@ -134,6 +151,11 @@ export function RenewPinButton({ token, lang }: { token: string; lang: "es" | "e
             </button>
           </div>
         </form>
+      )}
+      {lastRenewalLabel && (
+        <p className="mt-2 text-xs text-stone-500" data-testid="guest-pin-last-renewal">
+          {lastRenewalLabel}
+        </p>
       )}
       {state.error && (
         <p role="alert" className="mt-2 text-sm text-red-700">
