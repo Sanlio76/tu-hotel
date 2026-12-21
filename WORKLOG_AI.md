@@ -9369,3 +9369,53 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - Incluye: pago web con hotel+token (#217), RPC `save_booking_guests` con la 0149 ya aplicada, formulario de personas oculto en `pending`.
 
 **Pendiente:** merge de este registro (PR #219) con autorización aparte; la migración de intentos de pago (0150) sigue propuesta sin implementar.
+## 2026-12-20 - Corte de día por zona del hotel en cobros (0150 escrita, sin aplicar) (8.333)
+
+**Contexto:** diagnóstico de solo lectura del responsable + autorización para implementar en rama nueva con PR, sin aplicar nada en remoto ni publicar. Numeración saltea la reservada en el PR #219 abierto (8.332/D-308).
+
+**Hecho comprobado:**
+- **SQL (0150):** `revenue_report` resuelve `hotels.timezone` como `cash_close_report` (0143) y acota los pagos con `(p_from::timestamp at time zone v_tz)` y `((p_to + 1)::timestamp at time zone v_tz)`; el resto de la función (ingresos por `check_in`, permisos, rango, grants) queda idéntico a 0038. Hotel sin fila/zona → UTC con resultado cero como antes. **No aplicada.**
+- **TS:** nuevo helper `hotelDayBounds` (medianoche local→instante UTC, con corrección de offset en dos pasadas y fallback UTC). Informes de Comercio acota el fetch con esas cotas en vez de `T00:00:00Z` (el bucket diario ya usaba `hotelToday`). Cierre de Comercio acota la consulta al inicio del día local (`gte dayStart`) en vez del límite de 200/1000. Cuenta muestra cada movimiento con `hotelToday(hotel.timezone, created_at)` en vez del slice UTC.
+- **Tests:** unitarios nuevos de `hotelDayBounds` (AR y Kiritimati UTC+14; instantes 02:30Z=23:30 AR y 03:10Z=00:10 AR) y extensión de `hotelToday` a 23:30/00:10; DB nuevo `hotel_day_bounds.test.ts` con pagos y ventas POS sembrados a las 23:30 y 00:10 locales en dos hoteles (AR y Kiritimati) asertando el día en `revenue_report` y `cash_close_report` (si el corte fuera UTC o AR fijo, Kiritimati falla). Verificación: `typecheck` 0, `lint` 0, `npm test` exit 0 (**555 unitarias + 444 DB**). E2E: ninguno, por instrucción.
+
+**Pendiente:** revisión del SQL (completo en el cuerpo del PR, con el diff contra 0038); aplicación de la 0150, merge y publicación con autorizaciones aparte.
+
+## 2026-12-20 - Etapa 1 del cierre de anon: revocar EXECUTE heredado (0151 escrita, sin aplicar) (8.335)
+
+**Contexto:** inventario de solo lectura del responsable (65 funciones propias con EXECUTE anon/PUBLIC en el remoto, clasificadas a/b/c) + autorización para preparar la Etapa 1 (solo funciones) en rama nueva con PR, sin aplicar. Numeración saltea las reservadas en los PR de registro abiertos (#219: 8.332/D-308/A-136/E.236; #221: 8.334).
+
+**Relevamiento de uso indirecto (paso previo, solo lectura):** políticas RLS — la única función propia referenciada por políticas aplicables a anon es `agenda_city_has_published_hotel` (ya en la allowlist pública); `is_hotel_member`/`has_permission`/`is_platform_admin`/`agenda_organizer_id`/`agenda_user_member_city`/`is_agenda_editor` solo aparecen en políticas `authenticated`. Sin vistas propias en `public`. Ningún default/columna generada ni CHECK usa funciones propias (solo builtins). Default ACLs en `public`: `postgres` y `supabase_admin` conceden EXECUTE a `anon` a toda función nueva — esa es la herencia que se cierra.
+
+**Hecho comprobado:**
+- **Migración 0151** (escrita, sin aplicar): revoca EXECUTE de `anon` y `PUBLIC` (tras asegurar `grant … to authenticated`) en 40 funciones (b)/(c) —reportes, variables de escritura con chequeo interno, helpers de sesión, puros y de trigger— más `rls_auto_enable` en bloque condicional (solo existe en el remoto). Conserva la allowlist pública de 24 funciones. `alter default privileges … revoke execute on functions from anon` para `postgres` y, si existe, `supabase_admin`. No toca tablas ni Storage.
+- **Tests:** nuevo `tests/db/anon_execute_allowlist.test.ts` (6): guard permanente (el conjunto con EXECUTE anon/PUBLIC entre funciones propias no-extension debe ser exactamente la allowlist) y rol anon real —portal por token, check-in web, acompañante, `public_category_quote/prices` siguen funcionando; `revenue_report`, `booking_balance`, `set_room_clean_status`, `publish_website_content`, `get_session_context` y `expire_pending_bookings_for_hotel` devuelven permiso denegado. Verificación: `typecheck` 0, `lint` 0, `npm test` exit 0 (**555 unitarias + 450 DB**). Sin E2E, por instrucción.
+- **Storage (solo lectura, aparte):** buckets públicos `website` y `agenda`. En `website` la app guarda imágenes del sitio, PDFs de reglas (`reglas/`) y media del portal (`portal/`); en `agenda`, imágenes y videos (mp4/webm) de eventos. Todo sube por `/api/upload` con permiso previo (`website.edit`/`settings.manage`/editor de agenda) y validación de tipo/tamaño, con service-role. **No hay comprobantes, facturas ni datos personales** en esos buckets (sin uploads genéricos de archivos).
+
+**Pendiente:** revisión del SQL (completo en el PR, con diff de permisos y SQL de reversión); aplicación de la 0151 con respaldo, merge y publicación con autorizaciones aparte. Etapas siguientes (tablas/Storage) no preparadas.
+
+## 2026-12-20 - Ajuste de la 0151 tras revisión: políticas anon, callers, defaults PUBLIC y service_role (8.336)
+
+**Contexto:** revisión del responsable sobre la 0151 (sin aprobar todavía): confirmar políticas anon/public, callers sin sesión de las funciones cerradas, grants de `service_role`, defaults también sin `PUBLIC`, bloque `supabase_admin` con excepción y reversión completa. Todo en solo lectura/local; nada aplicado.
+
+**Hecho comprobado:**
+- **Punto 1 (políticas):** existen exactamente **9 políticas** para `anon` (ninguna para `PUBLIC`): las 4 de agenda pública, `hotels`, `room_categories`, `rooms`, `website_content` y `hotel_domains`. La única función propia que usan es `agenda_city_has_published_hotel` (allowlist). Tests DB nuevos: como rol anon, SELECT sobre las 9 tablas devuelve lo mismo que como superuser para las filas publicadas (con grant SELECT de fixture para `hotel_domains`, que en el remoto viene por defaults) y agenda solo devuelve publicados.
+- **Punto 2 (callers):** ningún camino sin sesión llama funciones cerradas. `get_session_context` solo vía cliente autenticado de servidor (`session.ts`, `landing.ts`); `room_occupancy` solo panel autenticado (housekeeping/calendario); `current_agenda_pricing` no tiene llamadores en `src/`; `is_platform_admin`/`is_agenda_editor`/`agenda_organizer_id`/`agenda_user_member_city` no tienen `.rpc()` en `src/` (solo SQL interno). Todos los `.rpc()` con cliente anon son de la allowlist (portal token, cotizaciones públicas, check-in web, `hotel_blocks` iCal).
+- **Punto 3:** la migración ahora también otorga explícito a `service_role` en las cerradas; test nuevo verifica authenticated+service_role sí / anon+PUBLIC no en las 40+1 presentes.
+- **Punto 4:** default privileges de `postgres` también revoca EXECUTE a `PUBLIC` (además de `anon`): las funciones futuras nacen sin EXECUTE para ambos y deberán concederse explícitamente (`authenticated` siempre; `anon` solo si es pública y se declara en el guard test, que no cambia).
+- **Punto 5:** el bloque de `supabase_admin` captura `insufficient_privilege` → `raise notice` y sigue. Esperado en el remoto: las migraciones corren como `postgres` (superusuario), así que lo normal es que el ALTER prospere; si algún día no pudiera, la migración no aborta y solo quedan los defaults de ese rol sin ajustar (el guard test cubre funciones propias, creadas por `postgres`).
+- **Punto 6:** reversión del PR actualizada (grants anon/PUBLIC + restaurar defaults de `anon` y `PUBLIC` en `postgres`).
+- Verificación: DB del archivo 9/9; `typecheck` 0; `lint` 0; `npm test` exit 0 (**555 unitarias + 453 DB**). Sin E2E (como antes). Nada aplicado ni publicado.
+
+**Pendiente:** re-revisión del SQL actualizado en el PR #222; aplicar 0151 con respaldo, merge y publicación solo con autorizaciones aparte.
+
+## 2026-12-20 - Check-in/check-out unificados con comprobante atómico (0152 escrita, sin aplicar) (8.338)
+
+**Contexto:** diagnóstico de los dos caminos (Recepción vs Reservas) + autorización para implementar en rama nueva con PR, sin aplicar ni publicar, sin E2E hasta aprobar el SQL. Numeración saltea las reservadas en PRs de registro abiertos (#219: 8.332/D-308; #221: 8.334; #223: 8.337/D-311).
+
+**Hecho comprobado:**
+- **Migración 0152:** `check_out_booking` pasa a `(uuid, p_balance_reason text default null, p_invoice_number text default null)` reemplazando la firma `(uuid, text)` de 0144 (sin sobrecarga ambigua: las llamadas actuales con 2 args siguen funcionando por defaults). El comprobante (tope 40) se guarda sobre la fila bloqueada en la misma transacción y entra en el detalle de la auditoría `check_out`; permisos, saldo/motivo (≥2 con saldo), estados, limpieza y avisos idénticos a 0144. Grants: revoke `anon, public`, grant `authenticated`. **No aplicada.**
+- **Núcleo compartido** `src/lib/booking-transitions.ts`: `attemptCheckIn` (movido desde Recepción, único núcleo de check-in con seña) y `performCheckOut` (nuevo). Recepción escritorio/móvil, Reservas y Calendario pasan por el mismo núcleo; Calendario sin cambios visibles (importe 0). El comprobante ya no se guarda con update admin en la acción: va en la RPC (0152). **Orden**: lo recomendado es aplicar la 0152 antes de desplegar este código (la migración es compatible hacia atrás); si se desplegara antes, `performCheckOut` detecta la firma ausente (PGRST202/`p_invoice_number`) y cae a la llamada anterior + update acotado por hotel con error chequeado.
+- **UI:** componente compartido `CheckoutForm` (motivo si hay saldo + comprobante opcional) en Recepción y Reservas; en Reservas el check-in suma seña/método opcionales reutilizando `CheckInForm` con la sugerencia del hotel (`deposit_percent`).
+- **Tests:** unitarios del núcleo (firma nueva, fallback pre-migración incluido error al guardar comprobante, passthrough de errores) y DB de la RPC extendida (saldo sin motivo rechazado sin cambios, con motivo+comprobante guardados y auditados, comprobante >40 atómico, firma vieja compatible, sin permiso/otro hotel/anon denegados). Verificación: `typecheck` 0, `lint` 0, `npm test` exit 0 (**560 unitarias + 458 DB**). E2E: ninguno (SQL sin aprobar).
+
+**Pendiente:** revisión del SQL (completo en el PR, con diff contra 0144 y reversión); recién ahí E2E focalizado; aplicar 0152 con respaldo (antes del deploy del código), merge y publicación con autorizaciones aparte.

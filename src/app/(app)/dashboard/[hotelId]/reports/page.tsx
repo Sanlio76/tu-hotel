@@ -1,5 +1,6 @@
 import { requirePermission } from "@/lib/auth/session";
 import { hotelToday } from "@/lib/hotel-today";
+import { hotelDayBounds } from "@/lib/hotel-day-bounds";
 import { isModuleEnabled } from "@/lib/hotel-modules";
 import { reportPdfEnabled } from "@/lib/env";
 import { can } from "@/lib/permissions";
@@ -77,16 +78,17 @@ export default async function ReportsPage({
   let commerce: PosAgg | null = null;
   if (canViewPos) {
     const supabase = await createClient();
-    const toExclusive = new Date(`${toDate}T00:00:00Z`);
-    toExclusive.setUTCDate(toExclusive.getUTCDate() + 1);
+    // Ventana por días del hotel (no UTC): el bucket diario de abajo también
+    // usa hotelToday, así el fetch y la clasificación coinciden en los bordes.
+    const dayBounds = hotelDayBounds(hotel.timezone, fromDate, toDate);
     const { data: sales } = await supabase
       .from("pos_sales")
       .select(
         "status, payment_method, total_cents, point_id, created_at, pos_sale_items(quantity, unit_price_cents, name)",
       )
       .eq("hotel_id", hotelId)
-      .gte("created_at", `${fromDate}T00:00:00Z`)
-      .lt("created_at", toExclusive.toISOString())
+      .gte("created_at", dayBounds.from.toISOString())
+      .lt("created_at", dayBounds.toExclusive.toISOString())
       .order("created_at", { ascending: true });
     const { data: points } = await supabase
       .from("pos_points")

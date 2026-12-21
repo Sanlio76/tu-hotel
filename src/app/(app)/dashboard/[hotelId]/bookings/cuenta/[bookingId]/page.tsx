@@ -8,6 +8,7 @@ import { formatGuestPinRenewalBadge } from "@/lib/guest-pin-renewal";
 import { requirePermission } from "@/lib/auth/session";
 import { accountSummary } from "@/lib/booking-account";
 import { formatDateEsAr, formatStayRange } from "@/lib/date-format";
+import { hotelToday } from "@/lib/hotel-today";
 import { can } from "@/lib/permissions";
 import { paymentTypeLabel } from "@/lib/payment-types";
 import { createClient } from "@/lib/supabase/server";
@@ -387,7 +388,7 @@ export default async function BookingAccountPage({
               return (
                 <li key={p.id} className="flex items-center justify-between gap-3">
                   <span className={isVoided ? "text-stone-400 line-through" : ""}>
-                    {formatDateEsAr(p.created_at.slice(0, 10))} · {label}
+                    {formatDateEsAr(hotelToday(hotel.timezone, new Date(p.created_at)))} · {label}
                     {!isReversal && ` (${METHOD_LABEL[p.method] ?? p.method})`}
                     {isVoided && (
                       <span className="ml-2 text-xs text-stone-500">
@@ -411,7 +412,7 @@ export default async function BookingAccountPage({
                         paymentId={p.id}
                         amountCents={p.amount_cents}
                         method={p.method}
-                        createdAt={p.created_at}
+                        createdAt={hotelToday(hotel.timezone, new Date(p.created_at))}
                       />
                     )}
                   </span>
@@ -562,7 +563,7 @@ export default async function BookingAccountPage({
                   </option>
                   {tickets.map((t) => (
                     <option key={t.id} value={t.id}>
-                      Hab. {t.rooms?.code ?? "?"} · {formatDateEsAr(t.created_at.slice(0, 10))} ·{" "}
+                      Hab. {t.rooms?.code ?? "?"} · {formatDateEsAr(hotelToday(hotel.timezone, new Date(t.created_at)))} ·{" "}
                       {t.description.slice(0, 60)}
                     </option>
                   ))}
@@ -698,7 +699,7 @@ export default async function BookingAccountPage({
           {row.booking_charges.map((c) => (
             <li key={c.id} className="flex justify-between gap-3">
               <span className={c.voided_at ? "text-stone-400 line-through" : ""}>
-                {formatDateEsAr(c.created_at.slice(0, 10))} · {c.description}
+                {formatDateEsAr(hotelToday(hotel.timezone, new Date(c.created_at)))} · {c.description}
                 {chargeRequestLabel(c.requested_by, c.request_channel) && (
                   <span className="ml-2 text-xs text-stone-500">
                     ({chargeRequestLabel(c.requested_by, c.request_channel)})
@@ -757,7 +758,7 @@ export default async function BookingAccountPage({
             return (
               <li key={p.id} className="flex justify-between gap-3 text-stone-600">
                 <span className={isVoided ? "text-stone-400 line-through" : ""}>
-                  {formatDateEsAr(p.created_at.slice(0, 10))} · {label}
+                  {formatDateEsAr(hotelToday(hotel.timezone, new Date(p.created_at)))} · {label}
                   {!isReversal && ` (${METHOD_LABEL[p.method] ?? p.method})`}
                   {isVoided ? " · Anulado" : ""}
                   {isReversal && p.note ? ` · Motivo: ${p.note}` : ""}
