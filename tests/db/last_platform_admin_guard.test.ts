@@ -101,6 +101,45 @@ describe("guard_last_platform_admin (0153)", () => {
     expect(await flagOf(G2)).toBe(true);
   });
 
+  it("una sola sentencia que degrada a TODOS los globales a la vez es rechazada entera", async () => {
+    await client.query("begin");
+    try {
+      await client.query(
+        "update public.profiles set is_platform_admin = false where is_platform_admin and id not in ($1, $2)",
+        [G1, G2],
+      );
+      const err = await expectSqlError(() =>
+        client.query(
+          "update public.profiles set is_platform_admin = false where id in ($1, $2)",
+          [G1, G2],
+        ),
+      );
+      expect(err).toBe("23514");
+    } finally {
+      await client.query("rollback").catch(() => undefined);
+    }
+    expect(await flagOf(G1)).toBe(true);
+    expect(await flagOf(G2)).toBe(true);
+  });
+
+  it("una sola sentencia que borra a AMBOS globales es rechazada entera", async () => {
+    await client.query("begin");
+    try {
+      await client.query(
+        "update public.profiles set is_platform_admin = false where is_platform_admin and id not in ($1, $2)",
+        [G1, G2],
+      );
+      const err = await expectSqlError(() =>
+        client.query("delete from public.profiles where id in ($1, $2)", [G1, G2]),
+      );
+      expect(err).toBe("23514");
+    } finally {
+      await client.query("rollback").catch(() => undefined);
+    }
+    expect(await flagOf(G1)).toBe(true);
+    expect(await flagOf(G2)).toBe(true);
+  });
+
   it("admin_user_2fa_status: solo globales reciben filas; planifica sin factores", async () => {
     const asG1 = await asUser(G1, async (c) => {
       const { rows } = await c.query<{ user_id: string; has_verified_totp: boolean }>(
