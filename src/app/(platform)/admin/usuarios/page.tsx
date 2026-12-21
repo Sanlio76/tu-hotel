@@ -12,10 +12,12 @@ import { parsePagination, totalPagesFor } from "@/lib/pagination";
 
 import {
   createStaffUser,
+  removeUserTotpFactor,
   resetStaffPassword,
   setStaffRoles,
   setStaffStatus,
 } from "../actions";
+import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { DeleteUserButton } from "../delete-user-button";
 
 type StaffMembership = {
@@ -326,6 +328,38 @@ export default async function AdminUsersPage({
                     </button>
                   </form>
                 </details>
+
+                {user.user_id !== myUserId && (
+                  <details className="rounded-lg border border-stone-200 p-3">
+                    <summary className="cursor-pointer text-xs font-medium text-stone-700">
+                      Quitar 2FA (recuperación)
+                    </summary>
+                    <form action={removeUserTotpFactor} className="mt-3 space-y-3">
+                      <input type="hidden" name="userId" value={user.user_id} />
+                      <label className="block text-xs font-medium text-stone-600">
+                        Motivo (queda en la auditoría)
+                        <input
+                          name="reason"
+                          required
+                          minLength={3}
+                          maxLength={200}
+                          placeholder="Ej. perdió el celular y el respaldo (QA)"
+                          className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
+                        />
+                      </label>
+                      <p className="text-xs text-stone-500">
+                        Quita estos factores TOTP y cierra sus sesiones si había alguno
+                        verificado. Al entrar deberá volver a enrolar si le corresponde.
+                      </p>
+                      <ConfirmSubmit
+                        look="button"
+                        label="Quitar 2FA"
+                        question={`¿Quitar el 2FA de ${user.full_name || user.email}? Va a tener que volver a enrolar al entrar si le corresponde.`}
+                        confirmLabel="Sí, quitar 2FA"
+                      />
+                    </form>
+                  </details>
+                )}
               </li>
             ))}
           </ul>

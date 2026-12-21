@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 import { signOut } from "@/app/(app)/actions";
 import { BrandLogo } from "@/components/brand-logo";
-import { requirePlatformAdminPage } from "@/lib/auth/session";
+import { mfaRequirement } from "@/lib/auth/mfa-policy";
+import { getMfaState, requirePlatformAdminPage } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { PlatformNav } from "./platform-nav";
@@ -18,6 +20,17 @@ export default async function PlatformLayout({
   children: React.ReactNode;
 }) {
   const session = await requirePlatformAdminPage();
+
+  // Misma guarda MFA que el layout de hoteles (M14): con la exigencia
+  // activada, el admin global sin factor enrolá y con factor desafía a aal2;
+  // apagada, `mfaRequirement` devuelve "ok" y el comportamiento no cambia.
+  const requirement = mfaRequirement(session, await getMfaState());
+  if (requirement === "challenge") {
+    redirect("/mfa");
+  }
+  if (requirement === "enroll") {
+    redirect("/account/security?requerido=1");
+  }
 
   const admin = createAdminClient();
   const { data: hotelsData } = await admin

@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-import { requirePlatformAdminSession } from "@/lib/auth/session";
+import { mfaEnforcementEnabled } from "@/lib/auth/mfa-policy";
+import { getMfaState, requirePlatformAdminSession } from "@/lib/auth/session";
 import { generateTempPassword, MUST_CHANGE_PASSWORD_KEY } from "@/lib/auth/temp-password";
 import { isAppError } from "@/lib/errors";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -1021,6 +1022,83 @@ export async function updateAgendaKioskAdmin(formData: FormData) {
   revalidatePath("/admin/agenda");
   redirect(
     `/admin/agenda/${eventId}?ok=${encodeURIComponent("Diseño de pantalla guardado")}`,
+  );
+}
+
+const removeFactorSchema = z.object({
+  userId: z.uuid("Usuario inválido."),
+  reason: z
+    .string()
+    .trim()
+    .min(3, "Indicá el motivo de la baja del 2FA (mínimo 3 caracteres).")
+    .max(200, "El motivo no puede superar 200 caracteres."),
+});
+
+/**
+ * Baja de los factores TOTP de OTRO usuario (recuperación ante bloqueo MFA,
+ * M14): solo admin global, nunca sobre uno mismo, con motivo obligatorio y
+ * auditoría sin datos personales. Con la exigencia activa exige aal2 del
+ * actor. Borrar un factor verificado cierra todas las sesiones de ese
+ * usuario (lo documenta el SDK de Auth); deberá volver a enrolar al entrar
+ * si la exigencia le corresponde.
+ */
+export async function removeUserTotpFactor(formData: FormData) {
+  const session = await requirePlatformAdminSession();
+  const state = await getMfaState();
+
+  const parsed = removeFactorSchema.safeParse({
+    userId: formData.get("userId"),
+    reason: formData.get("reason"),
+  });
+  if (!parsed.success) {
+    fail(parsed.error.issues[0]?.message ?? "Datos inválidos.");
+  }
+  const { userId, reason } = parsed.data;
+
+  if (userId === session.user.id) {
+    fail("No podés quitarte el 2FA a vos mismo desde acá: usá la pantalla de Seguridad de tu cuenta.");
+  }
+  if (mfaEnforcementEnabled() && state.currentLevel !== "aal2") {
+    fail("Necesitás verificar tu 2FA (aal2) para quitar factores ajenos.");
+  }
+
+  const admin = createAdminClient();
+  const { data: list, error: listError } = await admin.auth.admin.mfa.listFactors({ userId });
+  if (listError) fail(`No se pudieron leer los factores: ${listError.message}`);
+  const totp = (list?.factors ?? []).filter((f) => f.factor_type === "totp");
+  if (totp.length === 0) fail("Ese usuario no tiene factores TOTP para quitar.");
+
+  let verifiedRemoved = 0;
+  for (const factor of totp) {
+    const { error } = await admin.auth.admin.mfa.deleteFactor({ id: factor.id, userId });
+    if (error) fail(`No se pudo quitar un factor: ${error.message}`);
+    if (factor.status === "verified") verifiedRemoved += 1;
+  }
+
+  const { data: membership } = await admin
+    .from("memberships")
+    .select("hotel_id")
+    .eq("user_id", userId)
+    .limit(1)
+    .maybeSingle();
+
+  await admin.from("audit_log").insert({
+    hotel_id: membership?.hotel_id ?? null,
+    actor_user_id: session.user.id,
+    action: "staff.mfa_factor_removed",
+    entity: "user",
+    entity_id: userId,
+    detail: {
+      reason,
+      factors_removed: totp.length,
+      verified_removed: verifiedRemoved,
+      sessions_revoked: verifiedRemoved > 0 ? "via_delete_factor" : "none_verified",
+    },
+  });
+
+  revalidatePath("/admin/usuarios");
+  ok(
+    `Se quitó el 2FA (${totp.length} factor(es)): deberá volver a enrolar al entrar si le corresponde`,
   );
 }
 

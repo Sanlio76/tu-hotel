@@ -450,3 +450,7 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** el hotel sigue pudiendo cerrar sin N° de comprobante (no hay setting que lo exija; la factura se emite en el sistema propio del hotel): si se carga, la 0152 lo guarda en la misma transacción que el check-out o no hay check-out. La seña al hacer check-in es opcional en todas las pantallas que ahora comparten núcleo; la marcación de llegadas («Llegaron todos») sigue haciendo el check-in sin pasar por la seña.
 - **Impacto si cambia:** si algún hotel exigiera comprobante siempre o seña siempre, haría falta un setting por hotel + validación en la RPC (saldo/comprobante) y en el camino de llegadas; hoy ninguna de las dos exigencias existe en la base.
+## A-140 — Quitar factores ajenos cierra sesiones solo si había verificados
+
+- **Supuesto:** al quitar un factor **verificado** ajeno, GoTrue cierra todas las sesiones de ese usuario (documentado en el SDK instalado); si solo había no verificados, no se revocan sesiones porque el usuario nunca llegó a aal2 con ellas. No hay API de sesiones por usuario en esta versión de auth-js (el `signOut` admin toma un JWT puntual).
+- **Impacto si cambia:** si una versión futura de auth-js expusiera revocación por usuario, convendría invocarla igual tras el borrado de no verificados; hasta entonces, el caso «factor perdido» es siempre un verificado (el no verificado no bloquea aal2 de otros factores ni exige desafío).
