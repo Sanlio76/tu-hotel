@@ -62,6 +62,14 @@ create table if not exists auth.users (
   email text unique
 );
 
+-- Stub mínimo para funciones que leen factores MFA (admin_user_2fa_status).
+create table if not exists auth.mfa_factors (
+  id          uuid primary key,
+  user_id     uuid not null,
+  factor_type text not null,
+  status      text not null
+);
+
 create or replace function auth.uid()
 returns uuid
 language sql

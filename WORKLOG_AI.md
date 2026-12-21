@@ -9428,7 +9428,7 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Punto 4:** default privileges de `postgres` también revoca EXECUTE a `PUBLIC` (además de `anon`): las funciones futuras nacen sin EXECUTE para ambos y deberán concederse explícitamente (`authenticated` siempre; `anon` solo si es pública y se declara en el guard test, que no cambia).
 - **Punto 5:** el bloque de `supabase_admin` captura `insufficient_privilege` → `raise notice` y sigue. Esperado en el remoto: las migraciones corren como `postgres` (superusuario), así que lo normal es que el ALTER prospere; si algún día no pudiera, la migración no aborta y solo quedan los defaults de ese rol sin ajustar (el guard test cubre funciones propias, creadas por `postgres`).
 - **Punto 6:** reversión del PR actualizada (grants anon/PUBLIC + restaurar defaults de `anon` y `PUBLIC` en `postgres`).
-- Verificación: DB del archivo 9/9; `typecheck` 0; `lint` 0; `npm test` exit 0 (**555 unitarias + 453 DB**). Sin E2E (como antes). Nada aplicado ni publicado.
+- Verificación: DB del archivo 9/9; `typecheck` 0; `lint` 0; `npm test` exit 0 (**591 unitarias + 461 DB**; el test del trigger corre dentro de una transacción con rollback para no interferir con otros archivos que comparten la base efímera). Sin E2E (como antes). Nada aplicado ni publicado.
 
 **Pendiente:** re-revisión del SQL actualizado en el PR #222; aplicar 0151 con respaldo, merge y publicación solo con autorizaciones aparte.
 
