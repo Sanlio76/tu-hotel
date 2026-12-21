@@ -22,11 +22,13 @@ async function consume(opts: {
   ipKey: string | null;
   codeLimit?: number;
   ipLimit?: number;
+  windowSeconds?: number;
   kind?: string;
+  now?: string;
 }): Promise<boolean> {
   return asServiceCommitting(async (c) => {
     const { rows } = await c.query<{ consume_public_attempt: boolean }>(
-      `select public.consume_public_attempt($1, $2, $3, $4, $5, 900, $6::timestamptz)
+      `select public.consume_public_attempt($1, $2, $3, $4, $5, $6, $7::timestamptz)
          as consume_public_attempt`,
       [
         opts.kind ?? "web_payment",
@@ -34,7 +36,8 @@ async function consume(opts: {
         opts.ipKey,
         opts.codeLimit ?? 5,
         opts.ipLimit ?? 20,
-        NOW,
+        opts.windowSeconds ?? 900,
+        opts.now ?? NOW,
       ],
     );
     return rows[0].consume_public_attempt;
@@ -75,16 +78,40 @@ describe("consume_public_attempt (0154)", () => {
     expect(
       await consume({ codeKey: `${hotelId}:IP-C`, ipKey, codeLimit: 100, ipLimit: 2 }),
     ).toBe(false);
+    // La IP bloqueada no tocó el código: ni incrementó ni creó su fila.
+    const { rows } = await client.query<{ n: string }>(
+      `select count(*)::text as n from public.public_attempt_counters
+        where counter_kind = 'booking_code' and counter_key = $1`,
+      [`${hotelId}:IP-C`],
+    );
+    expect(rows[0].n).toBe("0");
   });
 
-  it("con topes corridos en paralelo, exactamente uno pasa (atomicidad)", async () => {
+  it("con topes corridos en paralelo, exactamente `límite` pasan (atomicidad)", async () => {
     const codeKey = `${hotelId}:RACE`;
     const results = await Promise.all(
-      Array.from({ length: 5 }, () =>
-        consume({ codeKey, ipKey: `${hotelId}:ip-race`, codeLimit: 1, ipLimit: 100 }),
+      Array.from({ length: 10 }, () =>
+        consume({ codeKey, ipKey: `${hotelId}:ip-race`, codeLimit: 3, ipLimit: 100 }),
       ),
     );
-    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(results.filter(Boolean)).toHaveLength(3);
+  });
+
+  it("la ventana siguiente resetea el contador", async () => {
+    const codeKey = `${hotelId}:WINRESET`;
+    const ipKey = `${hotelId}:ip-winreset`;
+    const args = { codeKey, ipKey, codeLimit: 1, ipLimit: 100 };
+    expect(await consume({ ...args, now: NOW })).toBe(true);
+    expect(await consume({ ...args, now: NOW })).toBe(false);
+    // 15 minutos después (ventana 900 s): de nuevo dentro del tope.
+    expect(await consume({ ...args, now: "2026-12-21T12:15:00Z" })).toBe(true);
+    // Y la limpieza oportunista borró la ventana anterior de ambas claves.
+    const { rows } = await client.query<{ n: string }>(
+      `select count(*)::text as n from public.public_attempt_counters
+        where counter_key in ($1, $2) and window_start < $3::timestamptz`,
+      [codeKey, ipKey, "2026-12-21T12:15:00Z"],
+    );
+    expect(rows[0].n).toBe("0");
   });
 
   it("sin clave de IP solo corta por código", async () => {
@@ -93,11 +120,22 @@ describe("consume_public_attempt (0154)", () => {
     expect(await consume({ codeKey, ipKey: null, codeLimit: 1, ipLimit: 100 })).toBe(false);
   });
 
-  it("un tipo de control no soportado se rechaza", async () => {
-    const err = await expectSqlError(() =>
-      consume({ codeKey: `${hotelId}:BAD`, ipKey: null, kind: "otra_cosa" }),
-    );
-    expect(err).toBe("23514");
+  it("un tipo de control no soportado y los rangos inválidos se rechazan", async () => {
+    expect(
+      await expectSqlError(() =>
+        consume({ codeKey: `${hotelId}:BAD`, ipKey: null, kind: "otra_cosa" }),
+      ),
+    ).toBe("23514");
+    expect(
+      await expectSqlError(() =>
+        consume({ codeKey: `${hotelId}:BADRANGE`, ipKey: null, codeLimit: 0 }),
+      ),
+    ).toBe("23514");
+    expect(
+      await expectSqlError(() =>
+        consume({ codeKey: `${hotelId}:BADRANGE2`, ipKey: null, windowSeconds: 30 }),
+      ),
+    ).toBe("23514");
   });
 
   it("solo service_role puede ejecutar: anon no, y los grants lo confirman", async () => {
@@ -128,6 +166,31 @@ describe("consume_public_attempt (0154)", () => {
     expect(rows[0].auth_consume).toBe(false);
     expect(rows[0].svc_prune).toBe(true);
     expect(rows[0].anon_prune).toBe(false);
+
+    // Tabla: nadie tiene permiso directo (ni service_role): las únicas
+    // puertas son las RPC security definer de arriba.
+    const { rows: tRows } = await client.query<{
+      svc: boolean;
+      anon: boolean;
+      auth: boolean;
+    }>(
+      `select
+         (has_table_privilege('service_role', 'public.public_attempt_counters', 'SELECT')
+          or has_table_privilege('service_role', 'public.public_attempt_counters', 'INSERT')
+          or has_table_privilege('service_role', 'public.public_attempt_counters', 'UPDATE')
+          or has_table_privilege('service_role', 'public.public_attempt_counters', 'DELETE')) as svc,
+         (has_table_privilege('anon', 'public.public_attempt_counters', 'SELECT')
+          or has_table_privilege('anon', 'public.public_attempt_counters', 'INSERT')
+          or has_table_privilege('anon', 'public.public_attempt_counters', 'UPDATE')
+          or has_table_privilege('anon', 'public.public_attempt_counters', 'DELETE')) as anon,
+         (has_table_privilege('authenticated', 'public.public_attempt_counters', 'SELECT')
+          or has_table_privilege('authenticated', 'public.public_attempt_counters', 'INSERT')
+          or has_table_privilege('authenticated', 'public.public_attempt_counters', 'UPDATE')
+          or has_table_privilege('authenticated', 'public.public_attempt_counters', 'DELETE')) as auth`,
+    );
+    expect(tRows[0].svc).toBe(false);
+    expect(tRows[0].anon).toBe(false);
+    expect(tRows[0].auth).toBe(false);
 
     const err = await expectSqlError(() =>
       asAnon(async (c) => {

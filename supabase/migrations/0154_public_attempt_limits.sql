@@ -29,10 +29,17 @@
 --         el hotel para que una IP compartida (NAT de hotel/café) no
 --         se bloquee entre hoteles distintos.
 --  3) Ventana fija alineada (p. ej. 900 s) y topes pasados por el
---     servidor (configurables sin migración; la RPC válida rangos).
---     Al superarse un tope, la RPC devuelve false y la app responde
---     con el MISMO mensaje genérico que ante código/token inválido:
---     no se revela si el código existe ni que hay un límite.
+--     servidor (configurables sin migración; la RPC valida rangos).
+--     Orden de consumo fijo IP → código (también orden de locks): la
+--     IP se consume primero y, si queda por encima de su tope, la RPC
+--     devuelve false SIN incrementar el contador del código ni crear
+--     su fila. Solo si la IP está dentro del tope se consume el del
+--     código. Así una IP bloqueada no puede inflar ni ensuciar el
+--     contador de reservas arbitrarias. Sin clave de IP (null), solo
+--     se consume el del código. Al superarse un tope, la RPC devuelve
+--     false y la app responde con el MISMO mensaje genérico que ante
+--     código/token inválido: no se revela si el código existe ni
+--     que hay un límite.
 --  4) Limpieza: el propio consume borra las ventanas anteriores de
 --     las mismas claves (oportunista, sobre la PK), y
 --     `prune_public_attempt_counters` borra lo vencido globalmente
@@ -46,8 +53,14 @@
 --     inválidas (check_kind no soportado, topes fuera de rango).
 --
 -- Privilegios (restricción del proyecto): tabla con RLS y revoke total
--- para public/anon/authenticated (ni siquiera service_role tiene grant
--- directo sobre la tabla: solo entra por las RPC security definer).
+-- para public/anon/authenticated Y también para service_role: nadie
+-- tiene grant directo sobre la tabla (los defaults de Supabase pueden
+-- concedérselo a service_role al crearla; el revoke explícito de
+-- abajo lo retira igual). Ningún camino legítimo lo necesita: el
+-- consumo y la limpieza entran solo por las RPC security definer
+-- (corren como el dueño, postgres), que son la única puerta. Si un
+-- futuro camino necesitara acceso directo, deberá concederse en una
+-- migración expresa y auditada, no por default.
 -- Las RPC se revocan de public/anon/authenticated y se otorgan SOLO a
 -- service_role: un cliente público no puede sondear ni resetear
 -- contadores llamando la RPC directamente.
@@ -70,7 +83,7 @@ create index if not exists public_attempt_counters_window_idx
 
 alter table public.public_attempt_counters enable row level security;
 
-revoke all on table public.public_attempt_counters from public, anon, authenticated;
+revoke all on table public.public_attempt_counters from public, anon, authenticated, service_role;
 
 -- ===========================================================================
 -- Consumo atómico de un intento
@@ -118,18 +131,14 @@ begin
     floor(extract(epoch from v_now) / p_window_seconds) * p_window_seconds
   );
 
-  -- Incremento atómico (upsert sobre la PK). Orden fijo código → IP en
-  -- todas las llamadas: dos consumes concurrentes nunca se bloquean en
-  -- orden inverso.
-  insert into public.public_attempt_counters
-    (check_kind, counter_kind, counter_key, window_start, attempts, updated_at)
-  values
-    (p_check_kind, 'booking_code', p_booking_key, v_window_start, 1, v_now)
-  on conflict (check_kind, counter_kind, counter_key, window_start)
-  do update set attempts = public_attempt_counters.attempts + 1,
-                updated_at = excluded.updated_at
-  returning attempts into v_code_attempts;
-
+  -- Orden de consumo y de locks FIJO: IP primero, código después. Toda
+  -- llamada sigue el mismo orden, así dos consumes concurrentes nunca
+  -- se bloquean en orden inverso.
+  --
+  -- 1) IP: incremento atómico (upsert sobre la PK). Si queda por encima
+  --    del tope, se devuelve false SIN tocar el contador del código:
+  --    ni se incrementa ni se crea su fila (una IP bloqueada no puede
+  --    inflar contadores de reservas arbitrarias).
   if p_ip_key is not null then
     insert into public.public_attempt_counters
       (check_kind, counter_kind, counter_key, window_start, attempts, updated_at)
@@ -139,7 +148,27 @@ begin
     do update set attempts = public_attempt_counters.attempts + 1,
                   updated_at = excluded.updated_at
     returning attempts into v_ip_attempts;
+
+    if v_ip_attempts > p_ip_limit then
+      -- Solo limpieza oportunista de la propia IP; el código no se toca.
+      delete from public.public_attempt_counters
+      where check_kind = p_check_kind
+        and counter_kind = 'ip'
+        and counter_key = p_ip_key
+        and window_start < v_window_start;
+      return false;
+    end if;
   end if;
+
+  -- 2) Código: solo con la IP dentro del tope (o sin clave de IP).
+  insert into public.public_attempt_counters
+    (check_kind, counter_kind, counter_key, window_start, attempts, updated_at)
+  values
+    (p_check_kind, 'booking_code', p_booking_key, v_window_start, 1, v_now)
+  on conflict (check_kind, counter_kind, counter_key, window_start)
+  do update set attempts = public_attempt_counters.attempts + 1,
+                updated_at = excluded.updated_at
+  returning attempts into v_code_attempts;
 
   -- Limpieza oportunista: ventanas anteriores de estas mismas claves.
   delete from public.public_attempt_counters
@@ -150,13 +179,12 @@ begin
       or (counter_kind = 'ip' and counter_key = p_ip_key)
     );
 
-  return v_code_attempts <= p_code_limit
-     and (v_ip_attempts is null or v_ip_attempts <= p_ip_limit);
+  return v_code_attempts <= p_code_limit;
 end;
 $$;
 
 comment on function public.consume_public_attempt(text, text, text, integer, integer, integer, timestamptz) is
-  'Consume atómicamente un intento de acción pública (0154, propuesta): incrementa los contadores por código e IP en la ventana fija actual y devuelve true si ambos quedan dentro del tope. Solo service_role. p_ip_key null = solo tope por código.';
+  'Consume atómicamente un intento de acción pública (0154, propuesta): primero la IP (si excede, false sin tocar el código) y después el código, en la ventana fija actual; devuelve true si el código queda dentro del tope. Solo service_role. p_ip_key null = solo tope por código.';
 
 revoke all on function public.consume_public_attempt(text, text, text, integer, integer, integer, timestamptz)
   from public, anon, authenticated;

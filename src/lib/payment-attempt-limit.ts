@@ -5,8 +5,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { trustedIpRequired } from "@/lib/client-ip-address";
 
 /**
- * Límite de intentos del pago web público (propuesta 0154; todavía NO
- * conectado en `initiateWebPayment` ni aplicado en la base).
+ * Límite de intentos del pago web público (propuesta 0154: conectado
+ * en `initiateWebPayment` en esta rama; la migración todavía NO está
+ * aplicada en la base compartida — debe aplicarse antes de desplegar
+ * este cableado, o el contador responderá error y se cortará).
  *
  * El contador vive en la base (`consume_public_attempt`, solo
  * service_role) y se consume ANTES de validar código/token: cada

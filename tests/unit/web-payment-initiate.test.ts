@@ -19,6 +19,7 @@ type Row = Record<string, unknown>;
 const h = vi.hoisted(() => {
   const state = {
     bookingError: false,
+    consumeAllowed: true,
     hotels: [
       { id: "11111111-1111-4111-8111-111111111111", slug: "hotel-a", status: "active", published: true },
       { id: "22222222-2222-4222-8222-222222222222", slug: "hotel-b", status: "active", published: true },
@@ -90,6 +91,9 @@ const h = vi.hoisted(() => {
   const admin = {
     from: (table: string) => builder(table),
     rpc: async (fn: string, args: { p_hotel_id?: string }) => {
+      if (fn === "consume_public_attempt") {
+        return { data: state.consumeAllowed, error: null };
+      }
       if (fn === "payment_account_secrets") {
         const token = args.p_hotel_id ? state.secrets[args.p_hotel_id] : undefined;
         return { data: token ? [{ access_token: token }] : [], error: null };
@@ -141,7 +145,9 @@ function genericRedirect(slug = "hotel-a"): string {
 beforeEach(() => {
   vi.clearAllMocks();
   h.state.bookingError = false;
+  h.state.consumeAllowed = true;
   process.env.PAYMENTS_ENABLED = "true";
+  process.env.IP_HASH_SECRET = "secreto-ficticio-de-test";
   h.redirect.mockImplementation((url: string) => {
     throw new Error(`REDIRECT:${url}`);
   });
@@ -220,6 +226,14 @@ describe("initiateWebPayment: hotel + código + token", () => {
 
   it("error de maybeSingle en la búsqueda: genérico y cero llamadas", async () => {
     h.state.bookingError = true;
+    await expect(initiateWebPayment(formData())).rejects.toThrow(
+      genericRedirect("hotel-a"),
+    );
+    expect(h.createPaymentPreference).not.toHaveBeenCalled();
+  });
+
+  it("contador de intentos bloqueado: mismo genérico y cero llamadas a MP", async () => {
+    h.state.consumeAllowed = false;
     await expect(initiateWebPayment(formData())).rejects.toThrow(
       genericRedirect("hotel-a"),
     );
