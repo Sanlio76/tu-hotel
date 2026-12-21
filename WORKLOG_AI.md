@@ -9525,3 +9525,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Smoke:** `/login` 200, demo 200, `/` 307, manifiesto 200, Recepción/Reservas 307 sin sesión, `/account/security` 307 sin sesión y `/admin/usuarios` 404 sin sesión (esperado). Sin QA de cuentas en este paso.
 
 **Pendiente:** verificación manual de la exigencia MFA por el responsable (docs/29) y activación del flag solo con ≥2 globales con factor sano y autorización aparte; merge de este registro con autorización aparte.
+
+## 2026-12-21 - Corrección del historial de Workers y regla de un solo agente (8.346)
+
+**Contexto:** revisión del responsable detectó que entre el Worker `06c230ef…` (03:02 local) y el `03b37c61…` (06:33 local) hubo **tres** despliegues, no dos, y que el de las 05:10 no lo había registrado esta sesión.
+
+**Hecho comprobado (wrangler deployments list, en solo lectura):**
+- `06c230ef-6344-4315-9201-23b59d59bf3a` — 21/12 06:02:10Z (03:02 local): publicación del plan M14.
+- `67e6a2c8-7234-4b42-974f-11f68fdaabd0` — 21/12 08:10:38Z (05:10 local): **publicación hecha por otra sesión de agente trabajando en paralelo** (según el responsable; en el repo no hay workflow de deploy que lo explique y esta sesión no lo ejecutó).
+- `03b37c61-fe15-486b-9a58-0bac88cf8ba8` — 21/12 09:33:21Z (06:33 local): publicación 0153 desde master `85196ce`.
+- `67e6a2c8` y `03b37c61` corresponden al **mismo código de aplicación**: entre ambos despliegues master solo cambió en tests (#231, ajuste solo-tests); el commit de aplicación desplegado en ambos es el de la publicación 0153. Por eso el **punto de vuelta con código distinto es `06c230ef…`** (anterior a la 0153 en código; la migración 0153 ya estaba aplicada en la base desde antes de ambos despliegues).
+- **Teardown E2E verificado en vivo:** corrida única del spec `admin` con build fresca (2/2). Antes: 2 globales, cuenta E2E **no** global. Durante: el setup la promueve. Después: el global-teardown registrado en `playwright.config.ts` **no corrió** en esa corrida (la línea `globalTeardown` nunca había llegado a master: el archivo sí estaba desde #228, la referencia no) y la cuenta quedó global (total 3); se la degradó por el mismo camino del teardown (`demoteE2ePlatformAdmin`) y la verificación final da **2 globales, cuenta E2E no global**. Este PR suma la línea faltante en `playwright.config.ts` y el script `check:globals` a `package.json` (el archivo `scripts/check-globals.mts` ya estaba en master desde #228; el script npm no).
+
+**Regla nueva (también en AGENTS.md):** un solo agente por vez para migraciones y publicaciones; si aparece un deploy ajeno entre pasos, frenar y avisar antes de seguir.
