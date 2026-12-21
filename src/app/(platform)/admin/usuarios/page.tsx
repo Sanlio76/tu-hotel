@@ -13,6 +13,7 @@ import { parsePagination, totalPagesFor } from "@/lib/pagination";
 import {
   createStaffUser,
   removeUserTotpFactor,
+  setPlatformAdmin,
   resetStaffPassword,
   setStaffRoles,
   setStaffStatus,
@@ -70,6 +71,14 @@ export default async function AdminUsersPage({
         .order("name", { ascending: true }),
       supabase.from("membership_roles").select("membership_id, role_id"),
     ]);
+
+  // Estado 2FA por usuario (solo sí/no; la RPC solo responde a globales).
+  const { data: twoFaRows } = await supabase.rpc("admin_user_2fa_status");
+  const hasVerifiedTotp = new Map(
+    ((twoFaRows ?? []) as Array<{ user_id: string; has_verified_totp: boolean }>).map(
+      (r) => [r.user_id, r.has_verified_totp],
+    ),
+  );
 
   const hotels = (hotelsResult.data ?? []) as HotelRow[];
   const allStaff = (staffResult.data ?? []) as StaffUser[];
@@ -204,6 +213,12 @@ export default async function AdminUsersPage({
                       {user.is_platform_admin && (
                         <Badge tone="neutral">Admin global</Badge>
                       )}
+                      {user.is_platform_admin &&
+                        (hasVerifiedTotp.get(user.user_id) ? (
+                          <Badge tone="success">2FA verificado</Badge>
+                        ) : (
+                          <Badge tone="warning">2FA sin verificar</Badge>
+                        ))}
                     </p>
                     <p className="text-sm text-stone-600">{user.email}</p>
                   </div>
@@ -356,6 +371,51 @@ export default async function AdminUsersPage({
                         label="Quitar 2FA"
                         question={`¿Quitar el 2FA de ${user.full_name || user.email}? Va a tener que volver a enrolar al entrar si le corresponde.`}
                         confirmLabel="Sí, quitar 2FA"
+                      />
+                    </form>
+                  </details>
+                )}
+
+                {user.user_id !== myUserId && (
+                  <details className="rounded-lg border border-stone-200 p-3">
+                    <summary className="cursor-pointer text-xs font-medium text-stone-700">
+                      {user.is_platform_admin
+                        ? "Quitar rol de administrador global"
+                        : "Hacer administrador global"}
+                    </summary>
+                    <form action={setPlatformAdmin} className="mt-3 space-y-3">
+                      <input type="hidden" name="userId" value={user.user_id} />
+                      <input
+                        type="hidden"
+                        name="makeAdmin"
+                        value={user.is_platform_admin ? "false" : "true"}
+                      />
+                      <label className="block text-xs font-medium text-stone-600">
+                        Motivo (queda en la auditoría)
+                        <input
+                          name="reason"
+                          required
+                          minLength={3}
+                          maxLength={200}
+                          placeholder="Ej. segundo administrador de emergencia (QA)"
+                          className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
+                        />
+                      </label>
+                      <ConfirmSubmit
+                        look="button"
+                        label={
+                          user.is_platform_admin
+                            ? "Quitar rol de administrador global"
+                            : "Hacer administrador global"
+                        }
+                        question={
+                          user.is_platform_admin
+                            ? `¿Quitar el rol de administrador global a ${user.full_name || user.email}? No se puede quitar al último global.`
+                            : `¿Hacer administrador global a ${user.full_name || user.email}? Va a tener acceso total a la plataforma.`
+                        }
+                        confirmLabel={
+                          user.is_platform_admin ? "Sí, quitar el rol" : "Sí, hacerlo global"
+                        }
                       />
                     </form>
                   </details>

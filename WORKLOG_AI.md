@@ -9428,7 +9428,7 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Punto 4:** default privileges de `postgres` también revoca EXECUTE a `PUBLIC` (además de `anon`): las funciones futuras nacen sin EXECUTE para ambos y deberán concederse explícitamente (`authenticated` siempre; `anon` solo si es pública y se declara en el guard test, que no cambia).
 - **Punto 5:** el bloque de `supabase_admin` captura `insufficient_privilege` → `raise notice` y sigue. Esperado en el remoto: las migraciones corren como `postgres` (superusuario), así que lo normal es que el ALTER prospere; si algún día no pudiera, la migración no aborta y solo quedan los defaults de ese rol sin ajustar (el guard test cubre funciones propias, creadas por `postgres`).
 - **Punto 6:** reversión del PR actualizada (grants anon/PUBLIC + restaurar defaults de `anon` y `PUBLIC` en `postgres`).
-- Verificación: DB del archivo 9/9; `typecheck` 0; `lint` 0; `npm test` exit 0 (**555 unitarias + 453 DB**). Sin E2E (como antes). Nada aplicado ni publicado.
+- Verificación: DB del archivo 9/9; `typecheck` 0; `lint` 0; `npm test` exit 0 (**591 unitarias + 461 DB**; el test del trigger corre dentro de una transacción con rollback para no interferir con otros archivos que comparten la base efímera). Sin E2E (como antes). Nada aplicado ni publicado.
 
 **Pendiente:** re-revisión del SQL actualizado en el PR #222; aplicar 0151 con respaldo, merge y publicación solo con autorizaciones aparte.
 
@@ -9471,7 +9471,7 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente:** merge de este registro con autorización aparte.
 
-## 2026-12-21 - Ajuste de la acción «Quitar 2FA» tras revisión (auditoría previa/parcial, sin mensajes del proveedor) (8.341)
+## 2026-12-21 - Ajuste de la acción «Quitar 2FA» tras revisión (auditoría previa/parcial, sin mensajes del proveedor) (8.343)
 
 **Contexto:** revisión del responsable sobre el PR #227: auditoría antes y después con corte si la previa falla, parcial a mitad del bucle registrado y visible, `hotel_id` null siempre, mensajes propios (detalle solo al log), confirmación estructural de rutas exentas sin bucle, y nota en docs/29 sobre la regla de «no quedar sin factor» validada solo en el navegador.
 
@@ -9482,3 +9482,5 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Tests:** nuevos casos de la acción (orden pre-auditoría < primer borrado vía `invocationCallOrder`, parcial, fallo de auditoría previa/final, actor `hotel_admin`, actor con `staff.manage` —ambos frenados por la guarda, afectado global permitido con claves de auditoría exactas y sin `@`/nombres) y de rutas exentas. Verificación: `typecheck` 0, `lint` 0, `npm test` exit 0 (**579 unitarias + 458 DB**). Sin E2E ni cuentas de prueba, como antes.
 
 **Pendiente:** re-revisión del PR; nada aplicado ni publicado.
+
+**Ajuste en la misma rama (revisión del responsable):** el guard toma `pg_advisory_xact_lock` con clave propia antes de contar (dos degradaciones concurrentes no pueden dejar cero globales; test DB con dos transacciones en paralelo) y suma un trigger `BEFORE DELETE` con la misma guarda (cubre la cascada desde `auth.users`); la acción verifica con `.select()` que su update tocó exactamente 1 fila (0 = fallo auditado). Verificado en solo lectura que `postgres` tiene SELECT sobre `auth.mfa_factors` en el remoto (la RPC no necesita alternativa). Suite de la rama: **592 unitarias + 463 DB**.
