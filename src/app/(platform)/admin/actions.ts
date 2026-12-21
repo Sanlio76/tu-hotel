@@ -1149,6 +1149,148 @@ export async function removeUserTotpFactor(formData: FormData) {
   );
 }
 
+const setPlatformAdminSchema = z.object({
+  userId: z.uuid("Usuario inválido."),
+  makeAdmin: z.enum(["true", "false"], { message: "Datos inválidos." }),
+  reason: z
+    .string()
+    .trim()
+    .min(3, "Indicá el motivo (mínimo 3 caracteres).")
+    .max(200, "El motivo no puede superar 200 caracteres."),
+});
+
+/**
+ * Promover/degradar administrador global (M14, camino (a)): solo admin
+ * global, nunca degradarse a uno mismo, nunca dejar la plataforma sin
+ * globales (chequeo en servidor + trigger 0153 como barrera), con motivo
+ * obligatorio, auditoría previa/final sin datos personales y aal2 del actor
+ * cuando la exigencia está activa. El update va solo por el cliente admin.
+ */
+export async function setPlatformAdmin(formData: FormData) {
+  const session = await requirePlatformAdminSession();
+  const state = await getMfaState();
+
+  const parsed = setPlatformAdminSchema.safeParse({
+    userId: formData.get("userId"),
+    makeAdmin: formData.get("makeAdmin"),
+    reason: formData.get("reason"),
+  });
+  if (!parsed.success) {
+    fail(parsed.error.issues[0]?.message ?? "Datos inválidos.");
+  }
+  const { userId, reason } = parsed.data;
+  const makeAdmin = parsed.data.makeAdmin === "true";
+
+  if (!makeAdmin && userId === session.user.id) {
+    fail("No podés quitarte el rol de administrador global a vos mismo desde acá.");
+  }
+  if (mfaEnforcementEnabled() && state.currentLevel !== "aal2") {
+    fail("Necesitás verificar tu 2FA (aal2) para cambiar administradores globales.");
+  }
+
+  const admin = createAdminClient();
+  const { data: profile, error: profileError } = await admin
+    .from("profiles")
+    .select("is_platform_admin")
+    .eq("id", userId)
+    .maybeSingle();
+  if (profileError) {
+    console.error("[platform-admin] no se pudo leer el perfil", {
+      userId,
+      error: profileError.message,
+    });
+    fail("No se pudo leer el usuario.");
+  }
+  if (!profile) fail("Usuario no encontrado.");
+  if (makeAdmin && profile.is_platform_admin) fail("Ese usuario ya es administrador global.");
+  if (!makeAdmin && !profile.is_platform_admin) fail("Ese usuario no es administrador global.");
+
+  if (!makeAdmin) {
+    const { count, error: countError } = await admin
+      .from("profiles")
+      .select("id", { count: "exact", head: true })
+      .eq("is_platform_admin", true);
+    if (countError) {
+      console.error("[platform-admin] no se pudo contar globales", {
+        error: countError.message,
+      });
+      fail("No se pudo verificar la cantidad de administradores globales.");
+    }
+    if ((count ?? 0) <= 1) {
+      fail("No se puede quitar al último administrador global.");
+    }
+  }
+
+  const requestedAction = makeAdmin
+    ? "platform.admin_grant_requested"
+    : "platform.admin_revoke_requested";
+  const { error: requestAuditError } = await admin.from("audit_log").insert({
+    hotel_id: null,
+    actor_user_id: session.user.id,
+    action: requestedAction,
+    entity: "user",
+    entity_id: userId,
+    detail: { reason },
+  });
+  if (requestAuditError) {
+    console.error("[platform-admin] auditoría previa falló; no se cambia nada", {
+      userId,
+      makeAdmin,
+      error: requestAuditError.message,
+    });
+    fail("No se pudo registrar la solicitud; no se cambió el rol.");
+  }
+
+  const { data: updatedRows, error: updateError } = await admin
+    .from("profiles")
+    .update({ is_platform_admin: makeAdmin })
+    .eq("id", userId)
+    .select("id");
+  // Exactamente una fila: 0 = el perfil desapareció entre la lectura y el
+  // update (carrera); se trata como fallo y queda en la auditoría final.
+  const succeeded = !updateError && (updatedRows?.length ?? 0) === 1;
+  if (updateError) {
+    console.error("[platform-admin] update de rol falló", {
+      userId,
+      makeAdmin,
+      error: updateError.message,
+    });
+  }
+
+  const { error: finalAuditError } = await admin.from("audit_log").insert({
+    hotel_id: null,
+    actor_user_id: session.user.id,
+    action: makeAdmin ? "platform.admin_granted" : "platform.admin_revoked",
+    entity: "user",
+    entity_id: userId,
+    detail: { reason, result: succeeded ? "success" : "update_failed", partial: !succeeded },
+  });
+
+  revalidatePath("/admin/usuarios");
+  if (!succeeded) {
+    fail(
+      finalAuditError
+        ? "No se pudo cambiar el rol y la auditoría final falló (detalle en el log del servidor)."
+        : "No se pudo cambiar el rol de administrador global.",
+    );
+  }
+  if (finalAuditError) {
+    console.error("[platform-admin] auditoría final falló tras cambiar el rol", {
+      userId,
+      makeAdmin,
+      error: finalAuditError.message,
+    });
+    ok(
+      `Rol ${makeAdmin ? "otorgado" : "quitado"} para el usuario ${userId}, pero la auditoría final falló: el detalle quedó en el log del servidor.`,
+    );
+  }
+  ok(
+    makeAdmin
+      ? "Administrador global otorgado: deberá enrolar su 2FA al entrar si le corresponde"
+      : "Rol de administrador global quitado",
+  );
+}
+
 export async function publishAgendaEventAdmin(formData: FormData) {
   await requirePlatformAdminSession();
   const eventId = String(formData.get("eventId") ?? "");

@@ -9428,7 +9428,7 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Punto 4:** default privileges de `postgres` también revoca EXECUTE a `PUBLIC` (además de `anon`): las funciones futuras nacen sin EXECUTE para ambos y deberán concederse explícitamente (`authenticated` siempre; `anon` solo si es pública y se declara en el guard test, que no cambia).
 - **Punto 5:** el bloque de `supabase_admin` captura `insufficient_privilege` → `raise notice` y sigue. Esperado en el remoto: las migraciones corren como `postgres` (superusuario), así que lo normal es que el ALTER prospere; si algún día no pudiera, la migración no aborta y solo quedan los defaults de ese rol sin ajustar (el guard test cubre funciones propias, creadas por `postgres`).
 - **Punto 6:** reversión del PR actualizada (grants anon/PUBLIC + restaurar defaults de `anon` y `PUBLIC` en `postgres`).
-- Verificación: DB del archivo 9/9; `typecheck` 0; `lint` 0; `npm test` exit 0 (**555 unitarias + 453 DB**). Sin E2E (como antes). Nada aplicado ni publicado.
+- Verificación: DB del archivo 9/9; `typecheck` 0; `lint` 0; `npm test` exit 0 (**591 unitarias + 461 DB**; el test del trigger corre dentro de una transacción con rollback para no interferir con otros archivos que comparten la base efímera). Sin E2E (como antes). Nada aplicado ni publicado.
 
 **Pendiente:** re-revisión del SQL actualizado en el PR #222; aplicar 0151 con respaldo, merge y publicación solo con autorizaciones aparte.
 
@@ -9471,7 +9471,7 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente:** merge de este registro con autorización aparte.
 
-## 2026-12-21 - Ajuste de la acción «Quitar 2FA» tras revisión (auditoría previa/parcial, sin mensajes del proveedor) (8.341)
+## 2026-12-21 - Ajuste de la acción «Quitar 2FA» tras revisión (auditoría previa/parcial, sin mensajes del proveedor) (8.343)
 
 **Contexto:** revisión del responsable sobre el PR #227: auditoría antes y después con corte si la previa falla, parcial a mitad del bucle registrado y visible, `hotel_id` null siempre, mensajes propios (detalle solo al log), confirmación estructural de rutas exentas sin bucle, y nota en docs/29 sobre la regla de «no quedar sin factor» validada solo en el navegador.
 
@@ -9483,6 +9483,7 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente:** re-revisión del PR; nada aplicado ni publicado.
 
+**Ajuste en la misma rama (revisión del responsable):** el guard toma `pg_advisory_xact_lock` con clave propia antes de contar (dos degradaciones concurrentes no pueden dejar cero globales; test DB con dos transacciones en paralelo) y suma un trigger `BEFORE DELETE` con la misma guarda (cubre la cascada desde `auth.users`); la acción verifica con `.select()` que su update tocó exactamente 1 fila (0 = fallo auditado). Verificado en solo lectura que `postgres` tiene SELECT sobre `auth.mfa_factors` en el remoto (la RPC no necesita alternativa). Suite de la rama: **592 unitarias + 463 DB**.
 ## 2026-12-21 02:59–03:02 (-03:00) - Publicación del plan M14 (Worker `06c230ef…`); prueba automatizada de exigencia abandonada (8.342)
 
 **Contexto:** tras dos intentos de una prueba local automatizada de la exigencia MFA (setup/clase de espera inestable del propio andamiaje, sin fallos atribuibles a la app), el responsable decidió **abandonarla** y reemplazarla por su verificación manual. Los archivos temporales de aquella prueba se borraron; la cuenta QA de recepción remanente la borró el responsable a mano (verificado en solo lectura: ya no existe ningún `qa-mfa-*`). Sin tocar `MFA_ENFORCEMENT_ENABLED`, `APP_ENV` ni `wrangler.jsonc` en ningún momento: **la exigencia sigue apagada en producción**.
@@ -9494,3 +9495,17 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Smoke:** `/login` 200, `/h/demo-giraldilla` 200, `/` 307, manifiesto de Mi Estadía 200, Recepción/Reservas 307 sin sesión, `/account/security` 307 sin sesión y `/admin/usuarios` 404 sin sesión (comportamiento esperado). Sin QA en vivo de MFA ni cuentas creadas en este paso.
 
 **Pendiente:** verificación manual de la exigencia por el responsable (docs/29); activación de `MFA_ENFORCEMENT_ENABLED` solo con ≥2 globales con factor sano y autorización aparte; merge de este registro con autorización aparte.
+
+## 2026-12-21 05:08–05:10 (-03:00) - Publicación de promover/degradar global + trigger anti-último (Worker `67e6a2c8…`) (8.344)
+
+**Contexto:** aprobación del SQL 0153 (PR #229) con condición previa verificada solo en local (UPDATE/DELETE masivos rechazados enteros; la guarda sirve tal cual, sin necesidad de constraint diferida), y autorización en orden: respaldo → aplicar solo 0153 → E2E focalizados → merge → suite sobre master → publicar. La prueba automatizada de exigencia MFA quedó abandonada (verificación manual del responsable, docs/29); la exigencia sigue apagada.
+
+**Hecho comprobado:**
+- **Respaldo pre-migración:** `20261221-040144` verificado en `D:` y `E:`. **0153 aplicada sola** (153/0 verificado; ambos triggers presentes; EXECUTE solo `authenticated` + owner/`service_role`, sin `anon`/`PUBLIC`; globales siguen siendo 2).
+- **E2E focalizados** con build fresca: `admin` + `raiz-login` + `team` **5/5 verdes**.
+- **Merge #229** con CI verde → master `60816e7`. Ajuste de tests posterior (#230, solo tests: concurrencia con `lock_timeout` e invariantes ante la base compartida) mergeado → master **`85196ce`**.
+- **Sobre master:** typecheck/lint 0; `npm test` **592 + 465**; suite E2E completa una vez: **118 passed / 1 failed / 3 skipped** (`rooms-rate` por timeout, verde al repetir aislado 2/2: flake confirmado; sin fallos en áreas bloqueantes).
+- **Deploy:** `npm run deploy:cloudflare` desde master `85196ce` (21/12 05:08–05:10 -03:00), exit 0, con respaldo fresco previo `20261221-050622` verificado en `D:` y `E:` y chequeo 153/0. **Worker nuevo: `67e6a2c8-7234-4b42-974f-11f68fdaabd0`**. Punto de vuelta: `7973163e-ad21-4eb5-b861-8f873c46b130`.
+- **Smoke:** `/login` 200, demo 200, `/` 307, manifiesto 200, Recepción/Reservas 307 sin sesión, `/account/security` 307 sin sesión y `/admin/usuarios` 404 sin sesión (esperado). Sin QA de cuentas en este paso.
+
+**Pendiente:** verificación manual de la exigencia MFA por el responsable (docs/29) y activación del flag solo con ≥2 globales con factor sano y autorización aparte; merge de este registro con autorización aparte.
