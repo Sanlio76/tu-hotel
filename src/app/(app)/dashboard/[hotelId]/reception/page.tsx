@@ -42,6 +42,7 @@ import { ReceptionSearchForm } from "./search-form";
 import { CheckInForm } from "./checkin-form";
 import { CopyCheckinLink } from "./copy-checkin-link";
 import { RegisterPaymentForm } from "../bookings/cuenta/[bookingId]/register-payment-form";
+import { CheckoutForm } from "@/components/checkout-form";
 
 const METHODS = [
   { value: "cash", label: "Efectivo" },
@@ -817,45 +818,14 @@ export default async function ReceptionPage({
         >
           Ver cuenta completa
         </Link>
-        <form action={checkOut} className="flex flex-wrap items-end gap-2">
-          <input type="hidden" name="hotelId" value={hotelId} />
-          <input type="hidden" name="bookingId" value={booking.id} />
-          <input type="hidden" name="bookingCode" value={booking.code} />
-          <input type="hidden" name="tab" value={activeTab} />
-          <p className="w-full text-xs text-stone-500">
-            Este detalle no es una factura. Emití la factura correspondiente
-            con el sistema de facturación del hotel.
-          </p>
-          {balance > 0 && (
-            <>
-              <p className="w-full text-xs font-medium text-amber-800">
-                Queda un saldo pendiente de {pesos(balance)}. Para continuar
-                igual, escribí el motivo.
-              </p>
-              <label className="text-xs text-stone-600">
-                Motivo para continuar con saldo
-                <input
-                  name="balanceReason"
-                  required
-                  placeholder="Ej. paga por transferencia mañana"
-                  className="mt-1 w-52 rounded-lg border border-stone-300 px-2 py-1.5 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
-                />
-              </label>
-            </>
-          )}
-          <label className="text-xs text-stone-600">
-            N° de comprobante (opcional)
-            <input
-              name="invoiceNumber"
-              placeholder="B 0003-00001234"
-              maxLength={40}
-              className="mt-1 w-44 rounded-lg border border-stone-300 px-2 py-1.5 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
-            />
-          </label>
-          <Button type="submit" size="sm">
-            Check-out
-          </Button>
-        </form>
+        <CheckoutForm
+          action={checkOut}
+          hotelId={hotelId}
+          bookingId={booking.id}
+          bookingCode={booking.code}
+          balanceCents={balance}
+          tab={activeTab}
+        />
       </div>
     );
   }

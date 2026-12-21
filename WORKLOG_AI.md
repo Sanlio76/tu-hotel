@@ -9381,3 +9381,15 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - Verificación: DB del archivo 9/9; `typecheck` 0; `lint` 0; `npm test` exit 0 (**555 unitarias + 453 DB**). Sin E2E (como antes). Nada aplicado ni publicado.
 
 **Pendiente:** re-revisión del SQL actualizado en el PR #222; aplicar 0151 con respaldo, merge y publicación solo con autorizaciones aparte.
+
+## 2026-12-20 - Check-in/check-out unificados con comprobante atómico (0152 escrita, sin aplicar) (8.338)
+
+**Contexto:** diagnóstico de los dos caminos (Recepción vs Reservas) + autorización para implementar en rama nueva con PR, sin aplicar ni publicar, sin E2E hasta aprobar el SQL. Numeración saltea las reservadas en PRs de registro abiertos (#219: 8.332/D-308; #221: 8.334; #223: 8.337/D-311).
+
+**Hecho comprobado:**
+- **Migración 0152:** `check_out_booking` pasa a `(uuid, p_balance_reason text default null, p_invoice_number text default null)` reemplazando la firma `(uuid, text)` de 0144 (sin sobrecarga ambigua: las llamadas actuales con 2 args siguen funcionando por defaults). El comprobante (tope 40) se guarda sobre la fila bloqueada en la misma transacción y entra en el detalle de la auditoría `check_out`; permisos, saldo/motivo (≥2 con saldo), estados, limpieza y avisos idénticos a 0144. Grants: revoke `anon, public`, grant `authenticated`. **No aplicada.**
+- **Núcleo compartido** `src/lib/booking-transitions.ts`: `attemptCheckIn` (movido desde Recepción, único núcleo de check-in con seña) y `performCheckOut` (nuevo). Recepción escritorio/móvil, Reservas y Calendario pasan por el mismo núcleo; Calendario sin cambios visibles (importe 0). El comprobante ya no se guarda con update admin en la acción: va en la RPC (0152). **Orden**: lo recomendado es aplicar la 0152 antes de desplegar este código (la migración es compatible hacia atrás); si se desplegara antes, `performCheckOut` detecta la firma ausente (PGRST202/`p_invoice_number`) y cae a la llamada anterior + update acotado por hotel con error chequeado.
+- **UI:** componente compartido `CheckoutForm` (motivo si hay saldo + comprobante opcional) en Recepción y Reservas; en Reservas el check-in suma seña/método opcionales reutilizando `CheckInForm` con la sugerencia del hotel (`deposit_percent`).
+- **Tests:** unitarios del núcleo (firma nueva, fallback pre-migración incluido error al guardar comprobante, passthrough de errores) y DB de la RPC extendida (saldo sin motivo rechazado sin cambios, con motivo+comprobante guardados y auditados, comprobante >40 atómico, firma vieja compatible, sin permiso/otro hotel/anon denegados). Verificación: `typecheck` 0, `lint` 0, `npm test` exit 0 (**560 unitarias + 458 DB**). E2E: ninguno (SQL sin aprobar).
+
+**Pendiente:** revisión del SQL (completo en el PR, con diff contra 0144 y reversión); recién ahí E2E focalizado; aplicar 0152 con respaldo (antes del deploy del código), merge y publicación con autorizaciones aparte.
