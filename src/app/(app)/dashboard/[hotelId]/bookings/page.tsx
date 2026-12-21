@@ -434,7 +434,7 @@ export default async function BookingsPage({
                       </summary>
                       <form
                         action={markNoShow}
-                        className="absolute right-0 z-10 mt-1 w-64 space-y-2 rounded-[14px] border border-stone-200 bg-white p-3 shadow-lg"
+                        className="mt-2 w-64 max-w-full space-y-2 rounded-[14px] border border-stone-200 bg-white p-3 shadow-lg"
                       >
                         <input type="hidden" name="hotelId" value={hotelId} />
                         <input type="hidden" name="bookingId" value={booking.id} />
@@ -481,7 +481,7 @@ export default async function BookingsPage({
                     </summary>
                     <form
                       action={undoNoShow}
-                      className="absolute right-0 z-10 mt-1 w-64 space-y-2 rounded-[14px] border border-stone-200 bg-white p-3 shadow-lg"
+                      className="mt-2 w-64 max-w-full space-y-2 rounded-[14px] border border-stone-200 bg-white p-3 shadow-lg"
                     >
                       <input type="hidden" name="hotelId" value={hotelId} />
                       <input type="hidden" name="bookingId" value={booking.id} />
