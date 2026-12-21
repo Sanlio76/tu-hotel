@@ -9505,7 +9505,7 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **E2E focalizados** con build fresca: `admin` + `raiz-login` + `team` **5/5 verdes**.
 - **Merge #229** con CI verde → master `60816e7`. Ajuste de tests posterior (#230, solo tests: concurrencia con `lock_timeout` e invariantes ante la base compartida) mergeado → master **`85196ce`**.
 - **Sobre master:** typecheck/lint 0; `npm test` **592 + 465**; suite E2E completa una vez: **118 passed / 1 failed / 3 skipped** (`rooms-rate` por timeout, verde al repetir aislado 2/2: flake confirmado; sin fallos en áreas bloqueantes).
-- **Deploy:** `npm run deploy:cloudflare` desde master `85196ce` (21/12 05:08–05:10 -03:00), exit 0, con respaldo fresco previo `20261221-050622` verificado en `D:` y `E:` y chequeo 153/0. **Worker nuevo: `67e6a2c8-7234-4b42-974f-11f68fdaabd0`**. Punto de vuelta: `7973163e-ad21-4eb5-b861-8f873c46b130`.
+- **Deploy:** `npm run deploy:cloudflare` desde master `85196ce` (21/12 05:08–05:10 -03:00), exit 0, con respaldo fresco previo `20261221-050622` verificado en `D:` y `E:` y chequeo 153/0. **Worker nuevo: `67e6a2c8-7234-4b42-974f-11f68fdaabd0`**. Punto de vuelta: `06c230ef-6344-4315-9201-23b59d59bf3a`.
 - **Smoke:** `/login` 200, demo 200, `/` 307, manifiesto 200, Recepción/Reservas 307 sin sesión, `/account/security` 307 sin sesión y `/admin/usuarios` 404 sin sesión (esperado). Sin QA de cuentas en este paso.
 
 **Pendiente:** verificación manual de la exigencia MFA por el responsable (docs/29) y activación del flag solo con ≥2 globales con factor sano y autorización aparte; merge de este registro con autorización aparte.
