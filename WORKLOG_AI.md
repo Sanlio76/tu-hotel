@@ -9380,6 +9380,17 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente:** revisión del SQL (completo en el cuerpo del PR, con el diff contra 0038); aplicación de la 0150, merge y publicación con autorizaciones aparte.
 
+## 2026-12-20 00:09 (-03:00) - 0150 aplicada y #220 mergeado (sin publicar) (8.334)
+
+**Contexto:** aprobación expresa del SQL de la 0150 (PR #220) y autorización en orden: respaldo → aplicar solo 0150 → verificar permisos en solo lectura → merge con CI verde → registros. Sin desplegar.
+
+**Hecho comprobado:**
+- **Respaldo:** `20261220-000947` (public+auth), SHA-256 verificado contra manifiesto en origen y en `E:\Respaldos\tuhotel\20261220-000947\`.
+- **Migración:** aplicada **solo la 0150** con `db:migrate`. Verificado: **150 aplicadas / 150 en repo, 0 pendientes**.
+- **Permisos actuales de `revenue_report`** (solo lectura, sin cambios): EXECUTE para `anon`, `authenticated`, `postgres` y `service_role`. El de `anon` viene heredado (0038 revocaba solo `public`; la 0150 conserva ese patrón) — la función igual exige `reports.view` adentro, así que un anónimo sin permiso recibe 42501; queda anotado para una migración futura de revoke a `anon` si se autoriza expresamente.
+- **Merge:** #220 mergeado con CI verde sobre su head (`5f6e6f4`), sin conflictos. **Commit final de master: `00691da`**.
+
+**Pendiente:** publicar junto con el próximo lote (esta migración ya está aplicada; el código 0150 viaja en master pero el Worker vigente sigue siendo el de 8.332 hasta el próximo deploy autorizado). Migración de revoke a `anon` solo con autorización aparte.
 ## 2026-12-20 - Etapa 1 del cierre de anon: revocar EXECUTE heredado (0151 escrita, sin aplicar) (8.335)
 
 **Contexto:** inventario de solo lectura del responsable (65 funciones propias con EXECUTE anon/PUBLIC en el remoto, clasificadas a/b/c) + autorización para preparar la Etapa 1 (solo funciones) en rama nueva con PR, sin aplicar. Numeración saltea las reservadas en los PR de registro abiertos (#219: 8.332/D-308/A-136/E.236; #221: 8.334).

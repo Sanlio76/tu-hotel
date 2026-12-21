@@ -440,7 +440,7 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Impacto si cambia:** si recepción necesitara precargar nombres antes de confirmar el pago, habría que admitir `pending` en la RPC y revertir el gate de UI; hoy el límite es deliberado (no cargar datos personales sobre reservas que pueden vencer sin pago).
 ## A-137 — «El día» de un cobro es el día del hotel en su zona configurada
 
-- **Supuesto:** todo corte diario de cobros (arqueo, cobros de Informes, totales de Comercio y etiquetas de la Cuenta) usa `hotels.timezone` (default `America/Argentina/Buenos_Aires`), igual que `hotelToday` en TS: un pago a las 23:30 locales pertenece a ese día aunque en UTC ya sea el siguiente. La migración 0150 (escrita, sin aplicar) lleva `revenue_report` a esa regla; las fechas de estadía (`check_in`/`check_out`) no se ven afectadas porque son fechas sin hora.
+- **Supuesto:** todo corte diario de cobros (arqueo, cobros de Informes, totales de Comercio y etiquetas de la Cuenta) usa `hotels.timezone` (default `America/Argentina/Buenos_Aires`), igual que `hotelToday` en TS: un pago a las 23:30 locales pertenece a ese día aunque en UTC ya sea el siguiente. La migración 0150 (aplicada el 20/12/2026, ver 8.334) lleva `revenue_report` a esa regla; las fechas de estadía (`check_in`/`check_out`) no se ven afectadas porque son fechas sin hora.
 - **Impacto si cambia:** si un hotel operara con otra zona, el arreglo sigue al hotel configurado (probado con Kiritimati UTC+14); si se quisiera corte UTC para todos, habría que revertir 0143/0150 y `hotelDayBounds`.
 ## A-138 — Cerrar EXECUTE a anon no rompe triggers ni políticas (verificado en local)
 
