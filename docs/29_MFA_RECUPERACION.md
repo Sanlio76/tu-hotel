@@ -34,6 +34,13 @@
    quita desde `/account/security` con sesión aal2 (y nunca dejando cero
    factores verificados si la exigencia aplica).
 
+> La regla «no quedar sin factor» para el usuario propio se valida **solo en
+> el navegador** (la pantalla de Seguridad): quien tenga una sesión aal2
+> propia podría llamar a la API de Auth directamente (`mfa.unenroll`) y
+> saltear esa regla de UI. La consecuencia no es un bloqueo permanente: sin
+> ningún factor verificado, el layout vuelve a derivar al enrolamiento en el
+> próximo ingreso si la exigencia le corresponde.
+
 ## Vía 2 — Panel de Supabase (último recurso)
 
 Si no hay otro administrador global disponible o la app no responde:

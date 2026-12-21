@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -143,6 +146,25 @@ describe("mfaRequirement si se reactiva en producción", () => {
         true,
       ),
     ).toBe("challenge");
+  });
+});
+
+describe("rutas exentas de la guarda MFA (sin bucle de redirecciones)", () => {
+  const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
+
+  it("el layout raíz no aplica mfaRequirement", () => {
+    expect(read("src/app/layout.tsx")).not.toContain("mfaRequirement");
+  });
+
+  it("/account/security solo redirige a /mfa en challenge, nunca a sí misma", () => {
+    const page = read("src/app/account/security/page.tsx");
+    expect(page).toContain('redirect("/mfa")');
+    expect(page).not.toContain('redirect("/account/security');
+  });
+
+  it("/mfa y /account/security no cuelgan de los layouts con guarda", () => {
+    expect(read("src/app/mfa/page.tsx")).toContain("listFactors");
+    expect(read("src/app/account/security/page.tsx")).toContain("requirement === \"enroll\"");
   });
 });
 
