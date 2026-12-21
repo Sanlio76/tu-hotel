@@ -9496,6 +9496,22 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente:** verificación manual de la exigencia por el responsable (docs/29); activación de `MFA_ENFORCEMENT_ENABLED` solo con ≥2 globales con factor sano y autorización aparte; merge de este registro con autorización aparte.
 
+## 2026-12-21 06:31–06:33 (-03:00) - Publicación de promover/degradar global (Worker `03b37c61…`) (8.345)
+
+**Contexto:** aprobación del SQL 0153 (PR #229) con condición previa verificada solo en local (UPDATE/DELETE masivos rechazados enteros; la guarda con advisory lock se aplicó tal cual) y autorización en orden: respaldo → aplicar solo 0153 → E2E focalizados → merge → suite sobre master → publicar. Sin tocar `MFA_ENFORCEMENT_ENABLED`/`APP_ENV`/`wrangler.jsonc`.
+
+**Hecho comprobado:**
+- **Condición previa (local):** una sola sentencia que degrada a TODOS los globales a la vez y una que borra a AMBOS son rechazadas enteras (23514, con rollback posterior); no hizo falta la constraint diferida.
+- **Respaldo pre-migración:** `20261221-040144` verificado en `D:` y `E:`. **0153 aplicada sola**; verificado 153/0, ambos triggers presentes, EXECUTE solo `authenticated` (+owner/`service_role`) en las dos funciones nuevas, globales siguen siendo 2.
+- **E2E focalizados** con build fresca: `admin` + `raiz-login` + `team` **5/5 verdes**.
+- **Merge #229** (`60816e7`, CI verde) + ajuste solo-tests #230 (`85196ce`: concurrencia con `lock_timeout` y global ancla en el setup de tests, para que los cleanups de otros archivos no disparen la guarda al correr en paralelo).
+- **Sobre master (`85196ce`):** typecheck/lint 0; `npm test` **592 + 465**; suite E2E completa **118 passed / 1 failed / 3 skipped** —`rooms-rate` por timeout, **verde al repetir aislado (2/2)**: flake confirmado; sin fallos en áreas bloqueantes.
+- **Deploy:** `npm run deploy:cloudflare` desde master `85196ce` (21/12 06:31–06:33 -03:00), exit 0, con respaldo fresco previo `20261221-062943` verificado en `D:` y `E:` y chequeo 153/0. **Worker nuevo: `03b37c61-fe15-486b-9a58-0bac88cf8ba8`**. Punto de vuelta: `06c230ef-6344-4315-9201-23b59d59bf3a`.
+- **Smoke:** `/login` 200, demo 200, `/` 307, manifiesto 200, Recepción/Reservas 307 sin sesión, `/account/security` 307 sin sesión y `/admin/usuarios` 404 sin sesión (esperado). Sin QA de cuentas en este paso.
+- **Nota de higiene del repo:** `e2e/global-teardown.ts`, `scripts/check-globals.mts` y `tests/unit/global-teardown.test.ts` (del trabajo M14 ya mergeado) habían quedado untracked; se suman en este PR de registro para que master los contenga versionados.
+
+**Pendiente:** merge de este registro con autorización aparte; verificación manual de la exigencia MFA por el responsable (docs/29) y activación del flag solo con ≥2 globales con factor sano (hoy solo 1 de los 2 globales tiene TOTP verificado).
+
 ## 2026-12-21 05:08–05:10 (-03:00) - Publicación de promover/degradar global + trigger anti-último (Worker `67e6a2c8…`) (8.344)
 
 **Contexto:** aprobación del SQL 0153 (PR #229) con condición previa verificada solo en local (UPDATE/DELETE masivos rechazados enteros; la guarda sirve tal cual, sin necesidad de constraint diferida), y autorización en orden: respaldo → aplicar solo 0153 → E2E focalizados → merge → suite sobre master → publicar. La prueba automatizada de exigencia MFA quedó abandonada (verificación manual del responsable, docs/29); la exigencia sigue apagada.
