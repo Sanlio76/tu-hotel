@@ -187,14 +187,13 @@ describe("guard_last_platform_admin (0153)", () => {
     const a = await superuserClient();
     const b = await superuserClient();
     try {
-      // Cada tx aísla al resto de globales (commiteados por otros archivos) en su vista.
-      for (const c of [a, b]) {
-        await c.query("begin");
-        await c.query(
-          "update public.profiles set is_platform_admin = false where is_platform_admin and id not in ($1, $2)",
-          [G1, G2],
-        );
-      }
+      // Solo A aísla al resto de globales en su vista; B no demota a nadie
+      // antes de competir (su propio UPDATE tomaría el advisory lock).
+      await a.query("begin");
+      await a.query(
+        "update public.profiles set is_platform_admin = false where is_platform_admin and id not in ($1, $2)",
+        [G1, G2],
+      );
       // A degrada G1 y retiene el advisory lock hasta commit/rollback.
       await a.query(
         "update public.profiles set is_platform_admin = false where id = $1",
@@ -203,6 +202,7 @@ describe("guard_last_platform_admin (0153)", () => {
 
       // B intenta degradar G2 con lock_timeout corto: debe expirar esperando
       // el lock de A (55P03), lo que prueba la serialización sin colgar el test.
+      await b.query("begin");
       await b.query("set local lock_timeout = '2s'");
       const bError = await b
         .query("update public.profiles set is_platform_admin = false where id = $1", [G2])
