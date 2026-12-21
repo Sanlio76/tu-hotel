@@ -48,10 +48,10 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (!client) return;
-  await client.query("delete from public.profiles where id = any($1::uuid[])", [
-    [G1, G2, PLAIN],
-  ]);
-  await client.query("delete from auth.users where id = any($1::uuid[])", [[G1, G2, PLAIN]]);
+  // El último global no se puede borrar (guarda 0153): queda su fila en la
+  // base efímera, que se descarta entera al terminar la suite.
+  await client.query("delete from public.profiles where id = any($1::uuid[])", [[G2, PLAIN]]);
+  await client.query("delete from auth.users where id = any($1::uuid[])", [[G2, PLAIN]]);
   await client.end();
 });
 
@@ -142,5 +142,91 @@ describe("guard_last_platform_admin (0153)", () => {
       asAnonOnce("update public.profiles set is_platform_admin = false where id = $1", [G1]),
     ).rejects.toMatchObject({ code: "42501" });
     expect(hotelId).toBeTruthy();
+  });
+
+  it("concurrencia: dos degradaciones simultáneas no dejan cero globales (advisory lock)", async () => {
+    const a = await superuserClient();
+    const b = await superuserClient();
+    try {
+      // Cada tx aísla al resto de globales (commiteados por otros archivos) en su vista.
+      for (const c of [a, b]) {
+        await c.query("begin");
+        await c.query(
+          "update public.profiles set is_platform_admin = false where is_platform_admin and id not in ($1, $2)",
+          [G1, G2],
+        );
+      }
+      await a.query(
+        "update public.profiles set is_platform_admin = false where id = $1",
+        [G1],
+      );
+
+      let bSettled = false;
+      const bPromise = b
+        .query("update public.profiles set is_platform_admin = false where id = $1", [G2])
+        .then(
+          () => {
+            bSettled = true;
+            return null;
+          },
+          (e: unknown) => {
+            bSettled = true;
+            return e;
+          },
+        );
+      await new Promise((r) => setTimeout(r, 1500));
+      expect(bSettled).toBe(false); // bloqueada en el advisory lock de la tx A
+
+      await a.query("commit");
+      const bError = (await bPromise) as { code?: string } | null;
+      expect(bError?.code).toBe("23514");
+      await b.query("rollback");
+    } finally {
+      await a.end().catch(() => undefined);
+      await b.end().catch(() => undefined);
+      // Restaurar: G1 quedó degradado (commit); promoverlo de nuevo.
+      await client.query("update public.profiles set is_platform_admin = true where id = $1", [
+        G1,
+      ]);
+      await client.query("update public.profiles set is_platform_admin = true where id = $1", [
+        G2,
+      ]);
+    }
+    expect(await flagOf(G1)).toBe(true);
+    expect(await flagOf(G2)).toBe(true);
+  });
+
+  it("DELETE: borrar el último global falla; borrar uno de dos y un no-global funcionan (con rollback)", async () => {
+    await client.query("begin");
+    try {
+      await client.query(
+        "update public.profiles set is_platform_admin = false where is_platform_admin and id not in ($1, $2)",
+        [G1, G2],
+      );
+
+      // Borrar uno de dos: funciona.
+      await client.query("delete from public.profiles where id = $1", [G2]);
+      const gone = await client.query<{ n: number }>(
+        "select count(*)::int as n from public.profiles where id = $1",
+        [G2],
+      );
+      expect(gone.rows[0].n).toBe(0);
+
+      // Último global: rechaza y la fila sigue.
+      await client.query("savepoint sp_del");
+      const err = await expectSqlError(() =>
+        client.query("delete from public.profiles where id = $1", [G1]),
+      );
+      expect(err).toBe("23514");
+      await client.query("rollback to savepoint sp_del");
+      expect(await flagOf(G1)).toBe(true);
+
+      // No global: borra sin problema.
+      await client.query("delete from public.profiles where id = $1", [PLAIN]);
+    } finally {
+      await client.query("rollback");
+    }
+    expect(await flagOf(G1)).toBe(true);
+    expect(await flagOf(G2)).toBe(true);
   });
 });

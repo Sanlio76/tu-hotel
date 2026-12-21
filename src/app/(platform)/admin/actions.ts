@@ -1241,11 +1241,14 @@ export async function setPlatformAdmin(formData: FormData) {
     fail("No se pudo registrar la solicitud; no se cambió el rol.");
   }
 
-  const { error: updateError } = await admin
+  const { data: updatedRows, error: updateError } = await admin
     .from("profiles")
     .update({ is_platform_admin: makeAdmin })
-    .eq("id", userId);
-  const succeeded = !updateError;
+    .eq("id", userId)
+    .select("id");
+  // Exactamente una fila: 0 = el perfil desapareció entre la lectura y el
+  // update (carrera); se trata como fallo y queda en la auditoría final.
+  const succeeded = !updateError && (updatedRows?.length ?? 0) === 1;
   if (updateError) {
     console.error("[platform-admin] update de rol falló", {
       userId,

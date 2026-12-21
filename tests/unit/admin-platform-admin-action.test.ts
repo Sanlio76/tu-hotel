@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
   isGlobal: false,
   globalCount: 2,
   updateError: null as { message: string } | null,
+  updateRows: [{ id: "target" }] as Array<{ id: string }>,
   updateCalls: [] as Array<Record<string, unknown>>,
   auditInserts: [] as Array<Record<string, unknown>>,
   auditErrors: [] as Array<{ message: string } | null>,
@@ -41,10 +42,12 @@ function profilesChain() {
       error: null,
     }),
     update: (values: Record<string, unknown>) => ({
-      eq: async (_col: string, val: string) => {
-        h.updateCalls.push({ ...values, id: val });
-        return { error: h.updateError };
-      },
+      eq: (_col: string, val: string) => ({
+        select: async () => {
+          h.updateCalls.push({ ...values, id: val });
+          return { data: h.updateError ? null : [...h.updateRows], error: h.updateError };
+        },
+      }),
     }),
   };
   return chain;
@@ -79,6 +82,7 @@ beforeEach(() => {
   h.auditErrors.length = 0;
   h.updateCalls.length = 0;
   h.updateError = null;
+  h.updateRows = [{ id: TARGET_ID }];
   h.isGlobal = false;
   h.globalCount = 2;
   h.session.mockResolvedValue({
@@ -249,6 +253,20 @@ describe("setPlatformAdmin", () => {
 
     expect(decoded(error)).toContain("No se pudo cambiar el rol");
     expect(decoded(error)).not.toContain("detalle secreto");
+    expect(h.auditInserts[1]).toMatchObject({
+      action: "platform.admin_granted",
+      detail: { result: "update_failed", partial: true },
+    });
+  });
+
+  it("update con 0 filas afectadas: se trata como fallo y queda en la auditoría final", async () => {
+    h.updateRows = [];
+
+    const error = await setPlatformAdmin(
+      formData({ userId: TARGET_ID, makeAdmin: "true", reason: "motivo válido" }),
+    ).catch((e: unknown) => e);
+
+    expect(decoded(error)).toContain("No se pudo cambiar el rol");
     expect(h.auditInserts[1]).toMatchObject({
       action: "platform.admin_granted",
       detail: { result: "update_failed", partial: true },
