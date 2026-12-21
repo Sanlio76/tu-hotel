@@ -135,6 +135,18 @@ export default async function setup() {
     const skipFiles = cronRows.length === 0 ? ["0044_pg_cron.sql"] : [];
     const applied = await applyMigrations(client, undefined, { skipFiles });
     console.log(`[db] migraciones aplicadas: ${applied.join(", ")}`);
+    // Global ancla permanente: la guarda del último administrador (0153)
+    // nunca deja la base de tests sin globales cuando un archivo borra el suyo.
+    await client.query(
+      `insert into auth.users (id, email)
+       values ('8fff0000-0000-4800-8800-000000000001', 'suite-anchor@lagiraldilla.local')
+       on conflict (id) do nothing`,
+    );
+    await client.query(
+      `insert into public.profiles (id, full_name, is_platform_admin)
+       values ('8fff0000-0000-4800-8800-000000000001', 'Suite Anchor', true)
+       on conflict (id) do nothing`,
+    );
   } finally {
     await client.end();
   }
