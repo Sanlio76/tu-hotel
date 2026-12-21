@@ -9,7 +9,7 @@ import { chargePinFailureMessage } from "@/lib/charge-pin";
 import { parseChargeRequest } from "@/lib/charge-request";
 import { requirePermission } from "@/lib/auth/session";
 import { registerPaymentForBooking } from "@/lib/register-payment";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { attemptCheckIn, performCheckOut } from "@/lib/booking-transitions";
 import { createClient } from "@/lib/supabase/server";
 
 function fail(hotelId: string, message: string): never {
@@ -177,45 +177,8 @@ export async function markAllGuestsArrived(formData: FormData) {
 
 export type CheckInState = { error: string | null };
 
-/**
- * Núcleo del check-in con seña (M12/M15): si hay importe, primero registra el
- * pago por la RPC `register_booking_payment` (con la reserva todavía
- * confirmada, para que el tipo salga `deposit` —o `full` si cubre el saldo—)
- * y recién después hace el check-in. Si el pago es rechazado, no hay
- * check-in; si el pago entró y el check-in falla, el error lo dice para que
- * se reintente sin volver a cargar la seña.
- */
-async function attemptCheckIn(
-  formData: FormData,
-): Promise<{ issuedPin?: string } | { error: string }> {
-  const hotelId = String(formData.get("hotelId") ?? "");
-  const bookingId = String(formData.get("bookingId") ?? "");
-  if (!bookingId) return { error: "Reserva inválida." };
-
-  const rawAmount = Number(formData.get("amountPesos") ?? "0");
-  const amountCents = Number.isFinite(rawAmount) ? Math.round(rawAmount * 100) : 0;
-  const method = String(formData.get("method") ?? "cash");
-
-  let depositRegistered = false;
-  if (amountCents > 0) {
-    const pay = await registerPaymentForBooking({ hotelId, bookingId, amountCents, method });
-    if (!pay.ok) return { error: pay.message };
-    depositRegistered = true;
-  }
-
-  const supabase = await createClient();
-  const { data: issuedPin, error: ciError } = await supabase.rpc("check_in_booking", {
-    p_booking_id: bookingId,
-  });
-  if (ciError) {
-    return {
-      error: depositRegistered
-        ? `La seña quedó registrada. Reintentá el check-in sin volver a cargarla. (${ciError.message})`
-        : ciError.message,
-    };
-  }
-  return { issuedPin: typeof issuedPin === "string" && issuedPin ? issuedPin : undefined };
-}
+// El núcleo del check-in con seña vive en `@/lib/booking-transitions`
+// (`attemptCheckIn`), compartido con Reservas y Calendario.
 
 function checkInSuccessRedirect(hotelId: string, formData: FormData, issuedPin?: string): never {
   revalidatePath(`/dashboard/${hotelId}/reception`);
@@ -336,38 +299,17 @@ export async function checkOut(formData: FormData) {
 
   const bookingId = String(formData.get("bookingId") ?? "");
   const bookingCode = String(formData.get("bookingCode") ?? "").trim();
-  const balanceReason = String(formData.get("balanceReason") ?? "").trim();
-  const invoiceNumber = String(formData.get("invoiceNumber") ?? "").trim().slice(0, 40);
   if (!bookingId) fail(hotelId, "Reserva inválida.");
 
-  const supabase = await createClient();
-
-  // El saldo y su motivo los controla la base (0072): con saldo > 0 sin motivo, rechaza.
-  const { error } = await supabase.rpc("check_out_booking", {
-    p_booking_id: bookingId,
-    p_balance_reason: balanceReason || null,
+  // Núcleo compartido (`@/lib/booking-transitions`): saldo/motivo en la RPC y
+  // comprobante atómico adentro de la misma transacción (0152).
+  const result = await performCheckOut({
+    hotelId,
+    bookingId,
+    balanceReason: String(formData.get("balanceReason") ?? ""),
+    invoiceNumber: String(formData.get("invoiceNumber") ?? ""),
   });
-  if (error) fail(hotelId, error.message);
-
-  if (invoiceNumber) {
-    const admin = createAdminClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    await admin
-      .from("bookings")
-      .update({ invoice_number: invoiceNumber })
-      .eq("id", bookingId);
-    await admin.from("audit_log").insert({
-      hotel_id: hotelId,
-      actor_user_id: user?.id ?? null,
-      action: "booking.invoice_number",
-      entity: "booking",
-      entity_id: bookingId,
-      detail: { invoice_number: invoiceNumber },
-    });
-  }
+  if (!result.ok) fail(hotelId, result.error);
 
   receptionRedirect(
     hotelId,

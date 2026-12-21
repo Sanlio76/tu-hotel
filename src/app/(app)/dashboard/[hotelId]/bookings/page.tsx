@@ -15,10 +15,21 @@ import { PageHeader } from "@/components/ui/page-header";
 import { ListToolbar } from "@/components/ui/list-toolbar";
 import { Tabs } from "@/components/ui/tabs";
 import { parsePagination, sanitizeIlike, totalPagesFor } from "@/lib/pagination";
+import { suggestedCheckinDepositCents } from "@/lib/payment-registration";
+import { CheckoutForm } from "@/components/checkout-form";
+import { CheckInForm } from "../reception/checkin-form";
+
+const METHODS = [
+  { value: "cash", label: "Efectivo" },
+  { value: "debit", label: "Débito" },
+  { value: "credit", label: "Crédito" },
+  { value: "transfer", label: "Transferencia" },
+  { value: "qr", label: "QR" },
+  { value: "other", label: "Otro" },
+];
 
 import {
   cancelBooking,
-  checkInBooking,
   checkOutBooking,
   confirmBooking,
   markNoShow,
@@ -156,6 +167,7 @@ export default async function BookingsPage({
   const canConfirm = can(hotel.permissions, "bookings", "edit");
   const canCancel = can(hotel.permissions, "bookings", "cancel");
   const canOperate = can(hotel.permissions, "reception", "operate");
+  const canPay = can(hotel.permissions, "payments", "create");
 
   const supabase = await createClient();
 
@@ -284,6 +296,10 @@ export default async function BookingsPage({
   const reviewUrl =
     ((hotelSettingsRow?.settings ?? {}) as { review_url?: string | null }).review_url ??
     null;
+  // Misma sugerencia de seña que en Recepción (deposit_percent del hotel).
+  const checkinDepositPercent =
+    ((hotelSettingsRow?.settings ?? {}) as { deposit_percent?: number | null }).deposit_percent ??
+    null;
 
   return (
     <div className="space-y-8">
@@ -400,21 +416,25 @@ export default async function BookingsPage({
                 )}
                 {canOperate && booking.status === "confirmed" && (
                   <>
-                    <form action={checkInBooking}>
-                      <input type="hidden" name="hotelId" value={hotelId} />
-                      <input type="hidden" name="bookingId" value={booking.id} />
-                      <input type="hidden" name="bookingCode" value={booking.code} />
-                      <button type="submit" className={buttonClass("primary", "md")}>
-                        Check-in
-                      </button>
-                    </form>
+                    <CheckInForm
+                      hotelId={hotelId}
+                      bookingId={booking.id}
+                      bookingCode={booking.code}
+                      canPay={canPay}
+                      suggestedDepositCents={suggestedCheckinDepositCents(
+                        booking.total_cents,
+                        checkinDepositPercent,
+                      )}
+                      depositPercent={checkinDepositPercent}
+                      methods={METHODS}
+                    />
                     <details className="relative">
                       <summary className={`cursor-pointer list-none ${buttonClass("secondary", "md")}`}>
                         No show
                       </summary>
                       <form
                         action={markNoShow}
-                        className="absolute right-0 z-10 mt-1 w-64 space-y-2 rounded-[14px] border border-stone-200 bg-white p-3 shadow-lg"
+                        className="mt-2 w-64 max-w-full space-y-2 rounded-[14px] border border-stone-200 bg-white p-3 shadow-lg"
                       >
                         <input type="hidden" name="hotelId" value={hotelId} />
                         <input type="hidden" name="bookingId" value={booking.id} />
@@ -461,7 +481,7 @@ export default async function BookingsPage({
                     </summary>
                     <form
                       action={undoNoShow}
-                      className="absolute right-0 z-10 mt-1 w-64 space-y-2 rounded-[14px] border border-stone-200 bg-white p-3 shadow-lg"
+                      className="mt-2 w-64 max-w-full space-y-2 rounded-[14px] border border-stone-200 bg-white p-3 shadow-lg"
                     >
                       <input type="hidden" name="hotelId" value={hotelId} />
                       <input type="hidden" name="bookingId" value={booking.id} />
@@ -499,13 +519,13 @@ export default async function BookingsPage({
                     </form>
                   ))}
                 {canOperate && booking.status === "checked_in" && (
-                  <form action={checkOutBooking}>
-                    <input type="hidden" name="hotelId" value={hotelId} />
-                    <input type="hidden" name="bookingId" value={booking.id} />
-                    <button type="submit" className={buttonClass("primary", "md")}>
-                      Check-out
-                    </button>
-                  </form>
+                  <CheckoutForm
+                    action={checkOutBooking}
+                    hotelId={hotelId}
+                    bookingId={booking.id}
+                    bookingCode={booking.code}
+                    balanceCents={accountSummary(booking).balanceCents}
+                  />
                 )}
               </div>
                 </div>
