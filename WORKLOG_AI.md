@@ -9482,3 +9482,15 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Tests:** nuevos casos de la acción (orden pre-auditoría < primer borrado vía `invocationCallOrder`, parcial, fallo de auditoría previa/final, actor `hotel_admin`, actor con `staff.manage` —ambos frenados por la guarda, afectado global permitido con claves de auditoría exactas y sin `@`/nombres) y de rutas exentas. Verificación: `typecheck` 0, `lint` 0, `npm test` exit 0 (**579 unitarias + 458 DB**). Sin E2E ni cuentas de prueba, como antes.
 
 **Pendiente:** re-revisión del PR; nada aplicado ni publicado.
+
+## 2026-12-21 02:59–03:02 (-03:00) - Publicación del plan M14 (Worker `06c230ef…`); prueba automatizada de exigencia abandonada (8.342)
+
+**Contexto:** tras dos intentos de una prueba local automatizada de la exigencia MFA (setup/clase de espera inestable del propio andamiaje, sin fallos atribuibles a la app), el responsable decidió **abandonarla** y reemplazarla por su verificación manual. Los archivos temporales de aquella prueba se borraron; la cuenta QA de recepción remanente la borró el responsable a mano (verificado en solo lectura: ya no existe ningún `qa-mfa-*`). Sin tocar `MFA_ENFORCEMENT_ENABLED`, `APP_ENV` ni `wrangler.jsonc` en ningún momento: **la exigencia sigue apagada en producción**.
+
+**Hecho comprobado:**
+- **Merge:** #227 mergeado a master con CI verde sobre `997e4f8` → **`00de541`** (sin conflictos: la rama ya estaba integrada).
+- **Sobre master:** `typecheck` 0, `lint` 0, `npm test` exit 0 (**579 unitarias + 458 DB**) y suite E2E completa una vez: **116 passed / 3 failed / 3 skipped (39,8 min)** —`calendar` ×1 y `team` ×2 por timeout; repetidos **aislados una vez: 4/4 verdes** (flakes confirmados, `team`/`calendar` no bloquearon). Sin fallos en login/mfa/auth/permissions/reception/bookings/payments.
+- **Deploy:** `npm run deploy:cloudflare` desde master `00de541` (21/12 02:59–03:02 -03:00), exit 0, con respaldo fresco previo `20261221-025742` verificado en `D:` y `E:` y chequeo 152/152 sin pendientes. **Worker nuevo: `06c230ef-6344-4315-9201-23b59d59bf3a`**. Punto de vuelta: `7973163e-ad21-4eb5-b861-8f873c46b130`.
+- **Smoke:** `/login` 200, `/h/demo-giraldilla` 200, `/` 307, manifiesto de Mi Estadía 200, Recepción/Reservas 307 sin sesión, `/account/security` 307 sin sesión y `/admin/usuarios` 404 sin sesión (comportamiento esperado). Sin QA en vivo de MFA ni cuentas creadas en este paso.
+
+**Pendiente:** verificación manual de la exigencia por el responsable (docs/29); activación de `MFA_ENFORCEMENT_ENABLED` solo con ≥2 globales con factor sano y autorización aparte; merge de este registro con autorización aparte.
