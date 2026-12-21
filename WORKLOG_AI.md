@@ -9483,4 +9483,45 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente:** re-revisión del PR; nada aplicado ni publicado.
 
-**Ajuste en la misma rama (revisión del responsable):** el guard toma `pg_advisory_xact_lock` con clave propia antes de contar (dos degradaciones concurrentes no pueden dejar cero globales; test DB con dos transacciones en paralelo) y suma un trigger `BEFORE DELETE` con la misma guarda (cubre la cascada desde `auth.users`); la acción verifica con `.select()` que su update tocó exactamente 1 fila (0 = fallo auditado). Verificado en solo lectura que `postgres` tiene SELECT sobre `auth.mfa_factors` en el remoto (la RPC no necesita alternativa). Suite de la rama: **592 unitarias + 463 DB**.
+**Ajuste en la misma rama (revisión del responsable):** el guard toma `pg_advisory_xact_lock` con clave propia antes de contar (dos degradaciones concurrentes no pueden dejar cero globales; test DB con dos transacciones en paralelo) y suma un trigger `BEFORE DELETE` con la misma guarda (cubre la cascada desde `auth.users`); la acción verifica con `.select()` que su update tocó exactamente 1 fila (0 = fallo auditado). Verificado en solo lectura que `postgres` tiene SELECT sobre `auth.mfa_factors` en el remoto (la RPC no necesita alternativa). Suite de la rama: **595 unitarias + 465 DB** (el global-setup de tests deja un administrador global ancla permanente para que los cleanups de otros archivos no disparen la guarda).
+## 2026-12-21 02:59–03:02 (-03:00) - Publicación del plan M14 (Worker `06c230ef…`); prueba automatizada de exigencia abandonada (8.342)
+
+**Contexto:** tras dos intentos de una prueba local automatizada de la exigencia MFA (setup/clase de espera inestable del propio andamiaje, sin fallos atribuibles a la app), el responsable decidió **abandonarla** y reemplazarla por su verificación manual. Los archivos temporales de aquella prueba se borraron; la cuenta QA de recepción remanente la borró el responsable a mano (verificado en solo lectura: ya no existe ningún `qa-mfa-*`). Sin tocar `MFA_ENFORCEMENT_ENABLED`, `APP_ENV` ni `wrangler.jsonc` en ningún momento: **la exigencia sigue apagada en producción**.
+
+**Hecho comprobado:**
+- **Merge:** #227 mergeado a master con CI verde sobre `997e4f8` → **`00de541`** (sin conflictos: la rama ya estaba integrada).
+- **Sobre master:** `typecheck` 0, `lint` 0, `npm test` exit 0 (**579 unitarias + 458 DB**) y suite E2E completa una vez: **116 passed / 3 failed / 3 skipped (39,8 min)** —`calendar` ×1 y `team` ×2 por timeout; repetidos **aislados una vez: 4/4 verdes** (flakes confirmados, `team`/`calendar` no bloquearon). Sin fallos en login/mfa/auth/permissions/reception/bookings/payments.
+- **Deploy:** `npm run deploy:cloudflare` desde master `00de541` (21/12 02:59–03:02 -03:00), exit 0, con respaldo fresco previo `20261221-025742` verificado en `D:` y `E:` y chequeo 152/152 sin pendientes. **Worker nuevo: `06c230ef-6344-4315-9201-23b59d59bf3a`**. Punto de vuelta: `7973163e-ad21-4eb5-b861-8f873c46b130`.
+- **Smoke:** `/login` 200, `/h/demo-giraldilla` 200, `/` 307, manifiesto de Mi Estadía 200, Recepción/Reservas 307 sin sesión, `/account/security` 307 sin sesión y `/admin/usuarios` 404 sin sesión (comportamiento esperado). Sin QA en vivo de MFA ni cuentas creadas en este paso.
+
+**Pendiente:** verificación manual de la exigencia por el responsable (docs/29); activación de `MFA_ENFORCEMENT_ENABLED` solo con ≥2 globales con factor sano y autorización aparte; merge de este registro con autorización aparte.
+
+## 2026-12-21 06:31–06:33 (-03:00) - Publicación de promover/degradar global (Worker `03b37c61…`) (8.345)
+
+**Contexto:** aprobación del SQL 0153 (PR #229) con condición previa verificada solo en local (UPDATE/DELETE masivos rechazados enteros; la guarda con advisory lock se aplicó tal cual) y autorización en orden: respaldo → aplicar solo 0153 → E2E focalizados → merge → suite sobre master → publicar. Sin tocar `MFA_ENFORCEMENT_ENABLED`/`APP_ENV`/`wrangler.jsonc`.
+
+**Hecho comprobado:**
+- **Condición previa (local):** una sola sentencia que degrada a TODOS los globales a la vez y una que borra a AMBOS son rechazadas enteras (23514, con rollback posterior); no hizo falta la constraint diferida.
+- **Respaldo pre-migración:** `20261221-040144` verificado en `D:` y `E:`. **0153 aplicada sola**; verificado 153/0, ambos triggers presentes, EXECUTE solo `authenticated` (+owner/`service_role`) en las dos funciones nuevas, globales siguen siendo 2.
+- **E2E focalizados** con build fresca: `admin` + `raiz-login` + `team` **5/5 verdes**.
+- **Merge #229** (`60816e7`, CI verde) + ajuste solo-tests #230 (`85196ce`: concurrencia con `lock_timeout` y global ancla en el setup de tests, para que los cleanups de otros archivos no disparen la guarda al correr en paralelo).
+- **Sobre master (`85196ce`):** typecheck/lint 0; `npm test` **592 + 465**; suite E2E completa **118 passed / 1 failed / 3 skipped** —`rooms-rate` por timeout, **verde al repetir aislado (2/2)**: flake confirmado; sin fallos en áreas bloqueantes.
+- **Deploy:** `npm run deploy:cloudflare` desde master `85196ce` (21/12 06:31–06:33 -03:00), exit 0, con respaldo fresco previo `20261221-062943` verificado en `D:` y `E:` y chequeo 153/0. **Worker nuevo: `03b37c61-fe15-486b-9a58-0bac88cf8ba8`**. Punto de vuelta: `06c230ef-6344-4315-9201-23b59d59bf3a`.
+- **Smoke:** `/login` 200, demo 200, `/` 307, manifiesto 200, Recepción/Reservas 307 sin sesión, `/account/security` 307 sin sesión y `/admin/usuarios` 404 sin sesión (esperado). Sin QA de cuentas en este paso.
+- **Nota de higiene del repo:** `e2e/global-teardown.ts`, `scripts/check-globals.mts` y `tests/unit/global-teardown.test.ts` (del trabajo M14 ya mergeado) habían quedado untracked; se suman en este PR de registro para que master los contenga versionados.
+
+**Pendiente:** merge de este registro con autorización aparte; verificación manual de la exigencia MFA por el responsable (docs/29) y activación del flag solo con ≥2 globales con factor sano (hoy solo 1 de los 2 globales tiene TOTP verificado).
+
+## 2026-12-21 05:08–05:10 (-03:00) - Publicación de promover/degradar global + trigger anti-último (Worker `67e6a2c8…`) (8.344)
+
+**Contexto:** aprobación del SQL 0153 (PR #229) con condición previa verificada solo en local (UPDATE/DELETE masivos rechazados enteros; la guarda sirve tal cual, sin necesidad de constraint diferida), y autorización en orden: respaldo → aplicar solo 0153 → E2E focalizados → merge → suite sobre master → publicar. La prueba automatizada de exigencia MFA quedó abandonada (verificación manual del responsable, docs/29); la exigencia sigue apagada.
+
+**Hecho comprobado:**
+- **Respaldo pre-migración:** `20261221-040144` verificado en `D:` y `E:`. **0153 aplicada sola** (153/0 verificado; ambos triggers presentes; EXECUTE solo `authenticated` + owner/`service_role`, sin `anon`/`PUBLIC`; globales siguen siendo 2).
+- **E2E focalizados** con build fresca: `admin` + `raiz-login` + `team` **5/5 verdes**.
+- **Merge #229** con CI verde → master `60816e7`. Ajuste de tests posterior (#230, solo tests: concurrencia con `lock_timeout` e invariantes ante la base compartida) mergeado → master **`85196ce`**.
+- **Sobre master:** typecheck/lint 0; `npm test` **592 + 465**; suite E2E completa una vez: **118 passed / 1 failed / 3 skipped** (`rooms-rate` por timeout, verde al repetir aislado 2/2: flake confirmado; sin fallos en áreas bloqueantes).
+- **Deploy:** `npm run deploy:cloudflare` desde master `85196ce` (21/12 05:08–05:10 -03:00), exit 0, con respaldo fresco previo `20261221-050622` verificado en `D:` y `E:` y chequeo 153/0. **Worker nuevo: `67e6a2c8-7234-4b42-974f-11f68fdaabd0`**. Punto de vuelta: `06c230ef-6344-4315-9201-23b59d59bf3a`.
+- **Smoke:** `/login` 200, demo 200, `/` 307, manifiesto 200, Recepción/Reservas 307 sin sesión, `/account/security` 307 sin sesión y `/admin/usuarios` 404 sin sesión (esperado). Sin QA de cuentas en este paso.
+
+**Pendiente:** verificación manual de la exigencia MFA por el responsable (docs/29) y activación del flag solo con ≥2 globales con factor sano y autorización aparte; merge de este registro con autorización aparte.
