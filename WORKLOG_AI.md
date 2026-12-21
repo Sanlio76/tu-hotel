@@ -9554,3 +9554,17 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Resultados de puertas/E2E (sobre este commit, `d56b67b`):** typecheck 0, lint 0, `npm test` **595 unitarias + 465 DB** verdes. `npm run check:globals` antes de la suite: **2 globales, cuenta E2E no global**. Suite E2E completa **una vez** (build fresca vía `test:e2e`): **117 passed / 2 failed / 3 skipped (38,3 min)** —`editor` (timeout de prueba de 30 s) y `team` (timeout de 10 s esperando ver el usuario recién creado)—; ambos **verdes al repetirlos aislados (18/18)**, o sea flakes de timeout bajo carga de la corrida completa, sin fallas nuevas. Tras la suite: **2 globales, cuenta E2E no global** (el global-teardown la degradó solo; tras los aislados, igual). Nota: la suite local corre con `next build` y no lee `wrangler.jsonc`, así que no ejerce la rama de exigencia encendida (que solo aplica en el Worker desplegado); esa verificación queda manual tras la publicación (docs/29 y panel de sistema), como en el plan M14. El código de aplicación es idéntico a master `ba4deaa`: este PR solo cambia configuración y registros.
 
 **Pendiente:** revisión del responsable; merge y publicación solo con autorización aparte (un solo agente, verificando Worker vigente y conteo de migraciones/grants justo antes de desplegar).
+
+## 2026-12-21 08:31 (-03:00) - Publicación que enciende la exigencia 2FA (Worker `1ca7ef2f…`) (8.348)
+
+**Contexto:** autorización del responsable para mergear el PR #233 y publicar con `npm run deploy:cloudflare` desde master actualizado (activa `MFA_ENFORCEMENT_ENABLED="true"`). Punto de vuelta indicado: `03b37c61-fe15-486b-9a58-0bac88cf8ba8`. Sin migraciones; `APP_ENV` y el resto de las variables intactos.
+
+**Hecho comprobado:**
+- **Puerta previa (solo lectura, cumplida):** hay **2 administradores globales** y **los 2 tienen un factor TOTP verificado** (lectura agregada por la API admin de Auth: factores `totp` en estado `verified`; sin correos ni credenciales) y la cuenta E2E de plataforma **no** es global. Es decir, la condición de docs/29 (≥2 globales con factor sano) quedó satisfecha antes de mergear.
+- **Respaldo:** `npm run db:backup` exit 0, marca `20261221-082539` (dump `public` + `auth`), verificado por SHA-256 contra manifiesto en `D:` con segunda copia en `E:\Respaldos\tuhotel\20261221-082539`.
+- **Merge y puertas sobre master:** PR #233 mergeado (`cbcac7b`, CI verde); typecheck 0 y `npm test` **595 + 465** sobre ese master. `wrangler.jsonc` en master: `APP_ENV=staging` intacto y `MFA_ENFORCEMENT_ENABLED="true"` como único cambio de configuración. Worker vigente verificado justo antes del deploy: `03b37c61…` (sin despliegues ajenos en el medio).
+- **Deploy:** `npm run deploy:cloudflare` desde master `cbcac7b` (21/12 08:31 -03:00), exit 0. **Worker nuevo: `1ca7ef2f-bd93-4419-aa93-9f8a430ebd87`**. Punto de vuelta: `03b37c61-fe15-486b-9a58-0bac88cf8ba8`.
+- **Smoke sin sesión:** `/login` 200, `/h/demo-giraldilla` 200 y `/api/health` 200. No se hizo rollback (no hizo falta) ni se inició sesión con ninguna cuenta.
+- **Efecto vigente:** la exigencia 2FA queda **encendida** en producción para administradores de plataforma y `hotel_admin` (enrolar TOTP o desafío aal2); las rutas públicas no la aplican, según la revisión de 8.347.
+
+**Pendiente:** verificación manual con una cuenta real por parte del responsable (camino de enrolamiento/desafío tras el login, docs/29) y merge de este registro con autorización aparte.
