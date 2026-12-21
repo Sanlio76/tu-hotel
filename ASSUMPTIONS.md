@@ -434,6 +434,10 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** completar nombres/documentos desde Recepción solo tiene sentido en `confirmed`/`checked_in`; en `pending` (web sin confirmar), `cancelled`, `expired`, `no_show` o `checked_out` la RPC 0149 rechaza con mensaje claro (la acción anterior los aceptaba). El check-in web por token (`submit_web_checkin`) conserva sus propios estados.
 - **Impacto si cambia:** si el negocio pidiera precargar personas en una pendiente web, habría que admitir `pending` en la RPC (riesgo: trabajar sobre una reserva que puede vencer sin pago). Ojo (8.330): la búsqueda de Recepción (`reception/page.tsx:596`) hoy sí muestra el formulario de personas para `pending` encontradas con más de una persona; con la RPC tal cual, ese envío sería rechazado. Decisión pendiente del responsable.
+## A-136 — En `pending` no se precargan personas desde Recepción (decisión cerrada)
+
+- **Supuesto:** resuelto por la opción (b) del responsable (8.331): una reserva `pending` encontrada por búsqueda no muestra el formulario de personas y la RPC 0149 la rechaza igual si se invoca directo. Quien necesite datos de una pendiente usa el check-in web por token (`submit_web_checkin`, que sí admite `pending`).
+- **Impacto si cambia:** si recepción necesitara precargar nombres antes de confirmar el pago, habría que admitir `pending` en la RPC y revertir el gate de UI; hoy el límite es deliberado (no cargar datos personales sobre reservas que pueden vencer sin pago).
 ## A-137 — «El día» de un cobro es el día del hotel en su zona configurada
 
 - **Supuesto:** todo corte diario de cobros (arqueo, cobros de Informes, totales de Comercio y etiquetas de la Cuenta) usa `hotels.timezone` (default `America/Argentina/Buenos_Aires`), igual que `hotelToday` en TS: un pago a las 23:30 locales pertenece a ese día aunque en UTC ya sea el siguiente. La migración 0150 (escrita, sin aplicar) lleva `revenue_report` a esa regla; las fechas de estadía (`check_in`/`check_out`) no se ven afectadas porque son fechas sin hora.
