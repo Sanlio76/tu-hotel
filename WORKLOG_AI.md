@@ -9471,7 +9471,7 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente:** merge de este registro con autorización aparte.
 
-## 2026-12-21 - Ajuste de la acción «Quitar 2FA» tras revisión (auditoría previa/parcial, sin mensajes del proveedor) (8.341)
+## 2026-12-21 - Ajuste de la acción «Quitar 2FA» tras revisión (auditoría previa/parcial, sin mensajes del proveedor) (8.343)
 
 **Contexto:** revisión del responsable sobre el PR #227: auditoría antes y después con corte si la previa falla, parcial a mitad del bucle registrado y visible, `hotel_id` null siempre, mensajes propios (detalle solo al log), confirmación estructural de rutas exentas sin bucle, y nota en docs/29 sobre la regla de «no quedar sin factor» validada solo en el navegador.
 
