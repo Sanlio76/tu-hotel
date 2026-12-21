@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-import { requirePlatformAdminSession } from "@/lib/auth/session";
+import { mfaEnforcementEnabled } from "@/lib/auth/mfa-policy";
+import { getMfaState, requirePlatformAdminSession } from "@/lib/auth/session";
 import { generateTempPassword, MUST_CHANGE_PASSWORD_KEY } from "@/lib/auth/temp-password";
 import { isAppError } from "@/lib/errors";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -1021,6 +1022,130 @@ export async function updateAgendaKioskAdmin(formData: FormData) {
   revalidatePath("/admin/agenda");
   redirect(
     `/admin/agenda/${eventId}?ok=${encodeURIComponent("Diseño de pantalla guardado")}`,
+  );
+}
+
+const removeFactorSchema = z.object({
+  userId: z.uuid("Usuario inválido."),
+  reason: z
+    .string()
+    .trim()
+    .min(3, "Indicá el motivo de la baja del 2FA (mínimo 3 caracteres).")
+    .max(200, "El motivo no puede superar 200 caracteres."),
+});
+
+/**
+ * Baja de los factores TOTP de OTRO usuario (recuperación ante bloqueo MFA,
+ * M14): solo admin global, nunca sobre uno mismo, con motivo obligatorio y
+ * auditoría antes (solicitud) y después (resultado, parcial si algo falló)
+ * sin datos personales, con hotel_id null (acción de plataforma). Con la
+ * exigencia activa exige aal2 del actor. Borrar un factor verificado cierra
+ * todas las sesiones de ese usuario (lo documenta el SDK de Auth); deberá
+ * volver a enrolar al entrar si la exigencia le corresponde.
+ */
+export async function removeUserTotpFactor(formData: FormData) {
+  const session = await requirePlatformAdminSession();
+  const state = await getMfaState();
+
+  const parsed = removeFactorSchema.safeParse({
+    userId: formData.get("userId"),
+    reason: formData.get("reason"),
+  });
+  if (!parsed.success) {
+    fail(parsed.error.issues[0]?.message ?? "Datos inválidos.");
+  }
+  const { userId, reason } = parsed.data;
+
+  if (userId === session.user.id) {
+    fail("No podés quitarte el 2FA a vos mismo desde acá: usá la pantalla de Seguridad de tu cuenta.");
+  }
+  if (mfaEnforcementEnabled() && state.currentLevel !== "aal2") {
+    fail("Necesitás verificar tu 2FA (aal2) para quitar factores ajenos.");
+  }
+
+  const admin = createAdminClient();
+  const { data: list, error: listError } = await admin.auth.admin.mfa.listFactors({ userId });
+  if (listError) {
+    console.error("[mfa] listFactors falló", { userId, error: listError.message });
+    fail("No se pudieron leer los factores del usuario.");
+  }
+  const totp = (list?.factors ?? []).filter((f) => f.factor_type === "totp");
+  if (totp.length === 0) fail("Ese usuario no tiene factores TOTP para quitar.");
+
+  // Auditoría previa: si falla, no se borra nada (acción de plataforma: hotel null).
+  const { error: requestAuditError } = await admin.from("audit_log").insert({
+    hotel_id: null,
+    actor_user_id: session.user.id,
+    action: "staff.mfa_factor_removal_requested",
+    entity: "user",
+    entity_id: userId,
+    detail: { reason, factors_count: totp.length },
+  });
+  if (requestAuditError) {
+    console.error("[mfa] auditoría previa falló; no se borra nada", {
+      userId,
+      error: requestAuditError.message,
+    });
+    fail("No se pudo registrar la solicitud; no se quitó ningún factor.");
+  }
+
+  let verifiedRemoved = 0;
+  let removed = 0;
+  for (const factor of totp) {
+    const { error } = await admin.auth.admin.mfa.deleteFactor({ id: factor.id, userId });
+    if (error) {
+      console.error("[mfa] deleteFactor falló en un factor", {
+        userId,
+        factorId: factor.id,
+        error: error.message,
+      });
+      continue;
+    }
+    removed += 1;
+    if (factor.status === "verified") verifiedRemoved += 1;
+  }
+  const failed = totp.length - removed;
+  const partial = failed > 0;
+
+  const { error: finalAuditError } = await admin.from("audit_log").insert({
+    hotel_id: null,
+    actor_user_id: session.user.id,
+    action: "staff.mfa_factor_removed",
+    entity: "user",
+    entity_id: userId,
+    detail: {
+      reason,
+      factors_removed: removed,
+      verified_removed: verifiedRemoved,
+      factors_failed: failed,
+      partial,
+      sessions_revoked: verifiedRemoved > 0 ? "via_delete_factor" : "none_verified",
+    },
+  });
+
+  revalidatePath("/admin/usuarios");
+  if (finalAuditError) {
+    console.error("[mfa] auditoría final falló tras borrar factores", {
+      userId,
+      factorsRemoved: removed,
+      error: finalAuditError.message,
+    });
+  }
+  if (partial) {
+    const auditNote = finalAuditError
+      ? " (además falló la auditoría final; quedó en el log del servidor)"
+      : "";
+    fail(
+      `Se quitaron ${removed} de ${totp.length} factor(es); quedan ${failed} por quitar.${auditNote}`,
+    );
+  }
+  if (finalAuditError) {
+    ok(
+      `Se quitó el 2FA (${removed} factor(es)) del usuario ${userId}, pero la auditoría final falló: el detalle quedó en el log del servidor. Deberá volver a enrolar al entrar si le corresponde.`,
+    );
+  }
+  ok(
+    `Se quitó el 2FA (${removed} factor(es)): deberá volver a enrolar al entrar si le corresponde`,
   );
 }
 

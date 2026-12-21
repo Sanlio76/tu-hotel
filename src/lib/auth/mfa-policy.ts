@@ -49,3 +49,28 @@ export function mfaRequirement(
   if (isAdminSession(session)) return "enroll";
   return "ok";
 }
+
+/** Máximo de factores TOTP por usuario en la pantalla de seguridad (M14). */
+export const MAX_TOTP_FACTORS = 2;
+
+/** ¿Puede enrolar otro factor TOTP según los que ya tiene (verificados o no)? */
+export function totpEnrollmentAllowed(totalTotpFactors: number): boolean {
+  return totalTotpFactors < MAX_TOTP_FACTORS;
+}
+
+export type OwnFactorRemovalBlock = "needs-aal2" | "last-factor-required";
+
+/**
+ * Bloqueo para quitar un factor propio ya verificado, o `null` si se puede:
+ * exige sesión aal2 siempre, y si el requerimiento alcanza a este usuario
+ * (exigencia activa y rol admin) no puede quedar sin ningún factor verificado.
+ */
+export function ownFactorRemovalBlock(input: {
+  mfaRequired: boolean;
+  currentLevel: string | null;
+  verifiedRemaining: number;
+}): OwnFactorRemovalBlock | null {
+  if (input.currentLevel !== "aal2") return "needs-aal2";
+  if (input.mfaRequired && input.verifiedRemaining <= 0) return "last-factor-required";
+  return null;
+}

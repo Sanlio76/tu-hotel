@@ -9369,6 +9369,19 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - Incluye: pago web con hotel+token (#217), RPC `save_booking_guests` con la 0149 ya aplicada, formulario de personas oculto en `pending`.
 
 **Pendiente:** merge de este registro (PR #219) con autorización aparte; la migración de intentos de pago (0150) sigue propuesta sin implementar.
+
+## 2026-12-21 - Plan M14 de endurecimiento MFA en código (sin E2E, sin tocar cuentas reales) (8.340)
+
+**Contexto:** autorización para implementar en rama nueva con PR el plan del diagnóstico 8.316, sin leer `.env`, sin tocar `MFA_ENFORCEMENT_ENABLED`/`APP_ENV`/`wrangler.jsonc`, sin crear cuentas ni modificar usuarios reales/de prueba en producción, y sin E2E en este paso. Numeración saltea las reservadas en PRs de registro abiertos (#219: 8.332; #221: 8.334; #223: 8.337).
+
+**Hecho comprobado:**
+- **Layout `(platform)`:** misma guarda MFA que el layout de hotel (challenge → `/mfa`, enroll → `/account/security?requerido=1`); con la exigencia apagada `mfaRequirement` devuelve `ok` y el comportamiento no cambia. Cierra el hueco de páginas admin en aal1 relevado en 8.316.
+- **`/account/security`:** hasta **2 factores TOTP** con nombre visible (defaults «Celular principal»/«Respaldo»); lista verificados y pendientes. Quitar un factor verificado propio exige sesión **aal2** (si no, se deriva al desafío) y, si la exigencia alcanza al usuario (activada + rol admin, calculada en servidor y pasada como prop), **no puede quedar sin ningún factor verificado**. Cancelar un enrolamiento no verificado sigue sin pedir aal2 (es el flujo de alta).
+- **`/admin/usuarios`:** acción «Quitar 2FA» para **otro** usuario —solo admin global, nunca sobre uno mismo, aal2 del actor cuando la exigencia está activa, motivo obligatorio (3-200), confirmación en dos pasos, ejecución solo en servidor con cliente admin: borra **todos** los TOTP vía `auth.admin.mfa.deleteFactor`, cierra las sesiones si había verificados (comportamiento documentado de GoTrue en la versión instalada; no hay API de sesiones por usuario en este SDK) y audita `staff.mfa_factor_removed` (actor, usuario, hotel de su membresía si hay, motivo, conteos; sin email/nombre). `MFA_ENFORCEMENT_ENABLED`/`APP_ENV`/`wrangler.jsonc` intactos.
+- **Docs:** nuevo `docs/29_MFA_RECUPERACION.md` (sin códigos de recuperación en Supabase: vía 1 segundo global por `/admin/usuarios`, vía 2 panel de Supabase como último recurso, vía 3 apagar el flag solo en emergencia mayor; prevención ≥2 globales con 2 factores).
+- **Tests:** matriz de policy extendida (`auth-mfa`: rol no admin con factor → challenge; `totpEnrollmentAllowed`; `ownFactorRemovalBlock` aal1/aal2 × exigencia × último factor), unitarios de la acción admin (éxito con auditoría limpia, auto-quita bloqueada, motivo corto, sin aal2 con exigencia, sin factores, no-admin). Verificación: `typecheck` 0, `lint` 0, `npm test` exit 0 (**571 unitarias + 458 DB**). **Sin E2E** y sin crear cuentas de prueba en producción, por instrucción.
+
+**Pendiente:** revisión en el PR; E2E y prueba con cuentas de prueba solo con autorización aparte (la activación del flag en el Worker sigue siendo decisión separada, con ≥2 globales con factor sano como condición).
 ## 2026-12-20 - Corte de día por zona del hotel en cobros (0150 escrita, sin aplicar) (8.333)
 
 **Contexto:** diagnóstico de solo lectura del responsable + autorización para implementar en rama nueva con PR, sin aplicar nada en remoto ni publicar. Numeración saltea la reservada en el PR #219 abierto (8.332/D-308).
@@ -9457,3 +9470,15 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **QA en vivo (solo `demo-giraldilla`, reservas QA aisladas):** check-out desde Reservas con saldo+motivo+comprobante (guardado en la reserva y auditable), check-in con seña $300 desde Reservas (`deposit` registrado), anulación de esa seña por la Cuenta (movimiento compensatorio), check-out normal desde Recepción, y confirmar/deshacer no-show desde Reservas: **todo verde** y verificado contra la base. Las corridas previas del script temporal de QA fallaron por selectores/asertos del propio script (ya corregidos; los flujos de la app pasaron en cada intento). Limpieza: señas QA anuladas por la UI y QA de no-show cancelada por la UI; los settings del demo no se tocaron. Por la inmutabilidad de pagos (trigger + FK compuesta), las 8 filas de bookings/guests QA ya cerradas **no se pueden borrar** ni con service_role: quedan en el hotel demo como el resto de la data QA histórica.
 
 **Pendiente:** merge de este registro con autorización aparte.
+
+## 2026-12-21 - Ajuste de la acción «Quitar 2FA» tras revisión (auditoría previa/parcial, sin mensajes del proveedor) (8.341)
+
+**Contexto:** revisión del responsable sobre el PR #227: auditoría antes y después con corte si la previa falla, parcial a mitad del bucle registrado y visible, `hotel_id` null siempre, mensajes propios (detalle solo al log), confirmación estructural de rutas exentas sin bucle, y nota en docs/29 sobre la regla de «no quedar sin factor» validada solo en el navegador.
+
+**Hecho comprobado:**
+- La acción inserta `staff.mfa_factor_removal_requested` (actor, usuario, motivo, cantidad) **antes** del primer borrado y aborta sin borrar si ese insert falla; tras el bucle inserta `staff.mfa_factor_removed` con `factors_removed`, `verified_removed`, `factors_failed` y `partial`. Si el segundo insert falla, se loguea en servidor y se avisa al admin (mensaje ok con el userId) de que el borrado ocurrió sin auditoría final. Si un `deleteFactor` falla a mitad, se sigue con el resto, la auditoría final marca `partial: true` y el mensaje muestra cuántos se quitaron y cuántos quedan. Errores de `listFactors`/`deleteFactor`/auditorías ya no se concatenan a la pantalla: mensajes propios, detalle solo a `console.error`.
+- Hotel de la auditoría: `null` siempre (acción de plataforma); se eliminó la búsqueda de membresía.
+- **Rutas exentas (sin bucle):** `/account/security` y `/mfa` cuelgan del layout raíz (sin guarda MFA); la página de seguridad solo redirige a `/mfa` en `challenge` y renderiza en `enroll`, así que admin sin factor → layout deriva a seguridad → la página enrola (terminal); `/mfa` sin factor rebota a `/dashboard` y de ahí a seguridad. Test estructural nuevo que fija estas tres propiedades.
+- **Tests:** nuevos casos de la acción (orden pre-auditoría < primer borrado vía `invocationCallOrder`, parcial, fallo de auditoría previa/final, actor `hotel_admin`, actor con `staff.manage` —ambos frenados por la guarda, afectado global permitido con claves de auditoría exactas y sin `@`/nombres) y de rutas exentas. Verificación: `typecheck` 0, `lint` 0, `npm test` exit 0 (**579 unitarias + 458 DB**). Sin E2E ni cuentas de prueba, como antes.
+
+**Pendiente:** re-revisión del PR; nada aplicado ni publicado.

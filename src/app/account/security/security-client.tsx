@@ -1,8 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import {
+  MAX_TOTP_FACTORS,
+  ownFactorRemovalBlock,
+  totpEnrollmentAllowed,
+} from "@/lib/auth/mfa-policy";
 import { createClient } from "@/lib/supabase/client";
 
 type TotpFactor = {
@@ -12,26 +18,30 @@ type TotpFactor = {
   friendly_name?: string;
 };
 
-export default function SecurityClient() {
+const DEFAULT_NAMES = ["Celular principal", "Respaldo"];
+
+export default function SecurityClient({ mfaRequired }: { mfaRequired: boolean }) {
   const router = useRouter();
   const supabase = createClient();
 
-  const [factor, setFactor] = useState<TotpFactor | null>(null);
+  const [factors, setFactors] = useState<TotpFactor[]>([]);
   const [loading, setLoading] = useState(true);
   const [enrolling, setEnrolling] = useState(false);
   const [qrCode, setQrCode] = useState<string | null>(null);
   const [secret, setSecret] = useState<string | null>(null);
   const [newFactorId, setNewFactorId] = useState<string | null>(null);
   const [code, setCode] = useState("");
-  const [disableCode, setDisableCode] = useState("");
-  const [disabling, setDisabling] = useState(false);
+  const [friendlyName, setFriendlyName] = useState("");
+  const [removingId, setRemovingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const verified = factors.filter((f) => f.status === "verified");
+  const unverified = factors.filter((f) => f.status !== "verified");
+
   const loadFactors = useCallback(async () => {
     const { data } = await supabase.auth.mfa.listFactors();
-    const totp = (data?.totp ?? []).find((f: TotpFactor) => f.status === "verified") ?? null;
-    setFactor(totp);
+    setFactors((data?.totp ?? []) as TotpFactor[]);
     setLoading(false);
   }, [supabase]);
 
@@ -40,8 +50,7 @@ export default function SecurityClient() {
     (async () => {
       const { data } = await supabase.auth.mfa.listFactors();
       if (!active) return;
-      const totp = (data?.totp ?? []).find((f: TotpFactor) => f.status === "verified") ?? null;
-      setFactor(totp);
+      setFactors((data?.totp ?? []) as TotpFactor[]);
       setLoading(false);
     })();
     return () => {
@@ -49,13 +58,21 @@ export default function SecurityClient() {
     };
   }, [supabase]);
 
+  function defaultName(): string {
+    return DEFAULT_NAMES[Math.min(factors.length, DEFAULT_NAMES.length - 1)] ?? "Respaldo";
+  }
+
   async function startEnroll() {
     setError(null);
+    if (!totpEnrollmentAllowed(factors.length)) {
+      setError(`Ya tenés el máximo de ${MAX_TOTP_FACTORS} factores TOTP.`);
+      return;
+    }
     setBusy(true);
     const { data, error } = await supabase.auth.mfa.enroll({
       factorType: "totp",
       issuer: "tuhotel",
-      friendlyName: "App de autenticación",
+      friendlyName: friendlyName.trim() || defaultName(),
     });
     setBusy(false);
     if (error) {
@@ -98,6 +115,7 @@ export default function SecurityClient() {
     setSecret(null);
     setNewFactorId(null);
     setCode("");
+    setFriendlyName("");
     await loadFactors();
     router.refresh();
   }
@@ -112,58 +130,136 @@ export default function SecurityClient() {
     setNewFactorId(null);
     setCode("");
     setError(null);
+    await loadFactors();
   }
 
-  function startDisable() {
-    setError(null);
-    setDisableCode("");
-    setDisabling(true);
-  }
-
-  function cancelDisable() {
-    setError(null);
-    setDisableCode("");
-    setDisabling(false);
-  }
-
-  async function confirmDisable(e: React.FormEvent) {
-    e.preventDefault();
-    if (!factor || disableCode.length !== 6) return;
-
+  async function startRemove(factor: TotpFactor) {
     setError(null);
     setBusy(true);
-
-    // Reautenticación: un código TOTP vigente antes de quitar el factor.
-    const challenge = await supabase.auth.mfa.challenge({ factorId: factor.id });
-    if (challenge.error) {
-      setError(challenge.error.message);
-      setBusy(false);
-      return;
-    }
-
-    const verify = await supabase.auth.mfa.verify({
-      factorId: factor.id,
-      challengeId: challenge.data.id,
-      code: disableCode.trim(),
+    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    setBusy(false);
+    const block = ownFactorRemovalBlock({
+      mfaRequired,
+      currentLevel: aal?.currentLevel ?? null,
+      verifiedRemaining: verified.length - 1,
     });
-    if (verify.error) {
-      setError(verify.error.message);
-      setBusy(false);
+    if (block === "needs-aal2") {
+      setError(
+        "Para quitar un factor verificado primero completá el desafío de 6 dígitos.",
+      );
       return;
     }
+    if (block === "last-factor-required") {
+      setError(
+        "Tu rol de administración exige la verificación en dos pasos: no podés quedarte sin ningún factor verificado.",
+      );
+      return;
+    }
+    setRemovingId(factor.id);
+  }
 
+  async function confirmRemove(factor: TotpFactor) {
+    setError(null);
+    setBusy(true);
     const { error } = await supabase.auth.mfa.unenroll({ factorId: factor.id });
     setBusy(false);
     if (error) {
       setError(error.message);
       return;
     }
-
-    setDisabling(false);
-    setDisableCode("");
+    setRemovingId(null);
     await loadFactors();
     router.refresh();
   }
+
+  async function cancelUnverified(factor: TotpFactor) {
+    setError(null);
+    setBusy(true);
+    const { error } = await supabase.auth.mfa.unenroll({ factorId: factor.id });
+    setBusy(false);
+    if (error) {
+      setError(error.message);
+      return;
+    }
+    await loadFactors();
+  }
+
+  const enrollForm = (
+    <div className="mt-5 space-y-3">
+      <label className="block text-sm text-stone-700">
+        Nombre del factor
+        <input
+          type="text"
+          value={friendlyName}
+          onChange={(e) => setFriendlyName(e.target.value)}
+          placeholder={defaultName()}
+          maxLength={40}
+          className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-brand-600"
+        />
+      </label>
+      {enrolling && qrCode ? (
+        <div className="space-y-4">
+          <p className="text-sm text-stone-700">
+            1. Escaneá este código con tu app de autenticación:
+          </p>
+          <div
+            className="inline-block rounded-2xl border border-stone-200 bg-white shadow-sm p-3"
+            dangerouslySetInnerHTML={{ __html: qrCode }}
+          />
+          {secret && (
+            <p className="text-sm text-stone-600">
+              2. Si no podés escanear, ingresá esta clave manualmente:{" "}
+              <code className="rounded bg-stone-100 px-1.5 py-0.5 font-mono text-xs break-all">
+                {secret}
+              </code>
+            </p>
+          )}
+          <form onSubmit={verifyEnroll} className="space-y-3">
+            <p className="text-sm text-stone-700">
+              3. Escribí el código de 6 dígitos de la app:
+            </p>
+            <input
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              placeholder="000000"
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-center font-mono text-xl tracking-[0.5em] outline-none focus:border-brand-600"
+              autoFocus
+            />
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                disabled={busy || code.length !== 6}
+                className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700 disabled:bg-stone-400"
+              >
+                Verificar y activar
+              </button>
+              <button
+                type="button"
+                onClick={cancelEnroll}
+                disabled={busy}
+                className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium transition-colors hover:bg-stone-100"
+              >
+                Cancelar
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={startEnroll}
+          disabled={busy}
+          className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700 disabled:opacity-50"
+        >
+          Activar 2FA
+        </button>
+      )}
+    </div>
+  );
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-8">
@@ -176,146 +272,122 @@ export default function SecurityClient() {
 
       {error && (
         <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800">
-          {error}
+          {error}{" "}
+          {error.includes("desafío") && (
+            <Link href="/mfa" className="font-medium underline">
+              Completar el desafío
+            </Link>
+          )}
         </p>
       )}
 
       {loading ? (
         <p className="text-sm text-stone-500">Cargando…</p>
-      ) : factor ? (
-        <section className="rounded-2xl border border-stone-200 bg-white shadow-sm p-6 shadow-sm">
-          <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden="true">
-                <path d="M5 13l4 4L19 7" />
-              </svg>
-            </span>
-            <div>
-              <h2 className="font-medium text-stone-900">2FA activada</h2>
-              <p className="text-sm text-stone-600">
-                Tu cuenta pide un código al iniciar sesión.
-              </p>
+      ) : (
+        <>
+          <section className="rounded-2xl border border-stone-200 bg-white shadow-sm p-6 shadow-sm">
+            <div className="flex items-center gap-3">
+              <span
+                className={`flex h-10 w-10 items-center justify-center rounded-full ${
+                  verified.length > 0
+                    ? "bg-emerald-100 text-emerald-700"
+                    : "bg-stone-100 text-stone-500"
+                }`}
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden="true">
+                  <path d="M5 13l4 4L19 7" />
+                </svg>
+              </span>
+              <div>
+                <h2 className="font-medium text-stone-900">
+                  {verified.length > 0 ? "2FA activada" : "2FA desactivada"}
+                </h2>
+                <p className="text-sm text-stone-600">
+                  {verified.length > 0
+                    ? `Tu cuenta pide un código al iniciar sesión (${verified.length} de ${MAX_TOTP_FACTORS} factores).`
+                    : "Activá la verificación en dos pasos con una app de autenticación (Google Authenticator, Authy, 1Password, etc.)."}
+                </p>
+              </div>
             </div>
-          </div>
-          {disabling ? (
-            <form onSubmit={confirmDisable} className="mt-5 space-y-3">
-              <p className="text-sm text-stone-700">
-                Para desactivar la verificación, ingresá un código vigente de tu
-                app de autenticación.
-              </p>
-              <input
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={6}
-                placeholder="000000"
-                value={disableCode}
-                onChange={(e) =>
-                  setDisableCode(e.target.value.replace(/\D/g, ""))
-                }
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-center font-mono text-xl tracking-[0.5em] outline-none focus:border-brand-600"
-                autoFocus
-              />
-              <div className="flex gap-2">
-                <button
-                  type="submit"
-                  disabled={busy || disableCode.length !== 6}
-                  className="rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-red-800 disabled:bg-stone-400"
-                >
-                  Desactivar 2FA
-                </button>
+
+            {verified.map((factor) => (
+              <div
+                key={factor.id}
+                className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-stone-200 p-3"
+              >
+                <div>
+                  <p className="text-sm font-medium text-stone-900">
+                    {factor.friendly_name || "App de autenticación"}
+                  </p>
+                  <p className="text-xs text-stone-500">Verificado</p>
+                </div>
+                {removingId === factor.id ? (
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm text-stone-700">
+                      ¿Quitar este factor? Tu sesión sigue verificada (aal2).
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => confirmRemove(factor)}
+                      disabled={busy}
+                      className="rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-red-800 disabled:bg-stone-400"
+                    >
+                      Sí, quitar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRemovingId(null)}
+                      disabled={busy}
+                      className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium transition-colors hover:bg-stone-100"
+                    >
+                      Cancelar
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => startRemove(factor)}
+                    disabled={busy}
+                    className="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 transition-colors hover:bg-red-50 disabled:opacity-50"
+                  >
+                    Quitar factor
+                  </button>
+                )}
+              </div>
+            ))}
+
+            {unverified.map((factor) => (
+              <div
+                key={factor.id}
+                className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-stone-200 p-3"
+              >
+                <div>
+                  <p className="text-sm font-medium text-stone-900">
+                    {factor.friendly_name || "App de autenticación"}
+                  </p>
+                  <p className="text-xs text-stone-500">Pendiente de verificación</p>
+                </div>
                 <button
                   type="button"
-                  onClick={cancelDisable}
+                  onClick={() => cancelUnverified(factor)}
                   disabled={busy}
                   className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium transition-colors hover:bg-stone-100 disabled:opacity-50"
                 >
-                  Cancelar
+                  Cancelar registro
                 </button>
               </div>
-            </form>
-          ) : (
-            <button
-              type="button"
-              onClick={startDisable}
-              disabled={busy}
-              className="mt-5 rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 transition-colors hover:bg-red-50 disabled:opacity-50"
-            >
-              Desactivar 2FA
-            </button>
-          )}
-        </section>
-      ) : (
-        <section className="rounded-2xl border border-stone-200 bg-white shadow-sm p-6 shadow-sm">
-          <h2 className="font-medium text-stone-900">2FA desactivada</h2>
-          <p className="mt-1 text-sm text-stone-600">
-            Activá la verificación en dos pasos con una app de autenticación
-            (Google Authenticator, Authy, 1Password, etc.).
-          </p>
+            ))}
 
-          {enrolling && qrCode && (
-            <div className="mt-5 space-y-4">
-              <p className="text-sm text-stone-700">
-                1. Escaneá este código con tu app de autenticación:
+            {totpEnrollmentAllowed(factors.length) ? (
+              enrollForm
+            ) : (
+              <p className="mt-4 text-sm text-stone-600">
+                Ya tenés el máximo de {MAX_TOTP_FACTORS} factores TOTP. Quitar uno para agregar
+                otro.
               </p>
-              <div
-                className="inline-block rounded-2xl border border-stone-200 bg-white shadow-sm p-3"
-                dangerouslySetInnerHTML={{ __html: qrCode }}
-              />
-              {secret && (
-                <p className="text-sm text-stone-600">
-                  2. Si no podés escanear, ingresá esta clave manualmente:{" "}
-                  <code className="rounded bg-stone-100 px-1.5 py-0.5 font-mono text-xs break-all">
-                    {secret}
-                  </code>
-                </p>
-              )}
-              <form onSubmit={verifyEnroll} className="space-y-3">
-                <p className="text-sm text-stone-700">
-                  3. Escribí el código de 6 dígitos de la app:
-                </p>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  placeholder="000000"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-center font-mono text-xl tracking-[0.5em] outline-none focus:border-brand-600"
-                  autoFocus
-                />
-                <div className="flex gap-2">
-                  <button
-                    type="submit"
-                    disabled={busy || code.length !== 6}
-                    className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700 disabled:bg-stone-400"
-                  >
-                    Verificar y activar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={cancelEnroll}
-                    className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium transition-colors hover:bg-stone-100"
-                  >
-                    Cancelar
-                  </button>
-                </div>
-              </form>
-            </div>
-          )}
-
-          {!enrolling && (
-            <button
-              type="button"
-              onClick={startEnroll}
-              disabled={busy}
-              className="mt-5 rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700 disabled:opacity-50"
-            >
-              Activar 2FA
-            </button>
-          )}
-        </section>
+            )}
+          </section>
+        </>
       )}
     </div>
   );

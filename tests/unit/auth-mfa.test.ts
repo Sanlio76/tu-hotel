@@ -1,8 +1,13 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   isAdminSession,
   mfaRequirement,
+  ownFactorRemovalBlock,
+  totpEnrollmentAllowed,
   type MfaSession,
   type MfaState,
 } from "@/lib/auth/mfa-policy";
@@ -131,5 +136,69 @@ describe("mfaRequirement si se reactiva en producción", () => {
         true,
       ),
     ).toBe("enroll");
+  });
+
+  it("desafía también a un rol no administrador que tiene factor (aal1 → challenge)", () => {
+    expect(
+      mfaRequirement(
+        session({ hotels: [{ roleCode: "reception" }] }),
+        state("aal1", "aal2"),
+        true,
+      ),
+    ).toBe("challenge");
+  });
+});
+
+describe("rutas exentas de la guarda MFA (sin bucle de redirecciones)", () => {
+  const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
+
+  it("el layout raíz no aplica mfaRequirement", () => {
+    expect(read("src/app/layout.tsx")).not.toContain("mfaRequirement");
+  });
+
+  it("/account/security solo redirige a /mfa en challenge, nunca a sí misma", () => {
+    const page = read("src/app/account/security/page.tsx");
+    expect(page).toContain('redirect("/mfa")');
+    expect(page).not.toContain('redirect("/account/security');
+  });
+
+  it("/mfa y /account/security no cuelgan de los layouts con guarda", () => {
+    expect(read("src/app/mfa/page.tsx")).toContain("listFactors");
+    expect(read("src/app/account/security/page.tsx")).toContain("requirement === \"enroll\"");
+  });
+});
+
+describe("totpEnrollmentAllowed (máximo 2 factores)", () => {
+  it("permite enrolar sin factores y con uno; no con dos o más", () => {
+    expect(totpEnrollmentAllowed(0)).toBe(true);
+    expect(totpEnrollmentAllowed(1)).toBe(true);
+    expect(totpEnrollmentAllowed(2)).toBe(false);
+    expect(totpEnrollmentAllowed(3)).toBe(false);
+  });
+});
+
+describe("ownFactorRemovalBlock (quitar factor propio)", () => {
+  it("sin aal2 siempre bloquea, aunque la exigencia esté apagada", () => {
+    expect(
+      ownFactorRemovalBlock({ mfaRequired: false, currentLevel: "aal1", verifiedRemaining: 1 }),
+    ).toBe("needs-aal2");
+    expect(
+      ownFactorRemovalBlock({ mfaRequired: true, currentLevel: null, verifiedRemaining: 1 }),
+    ).toBe("needs-aal2");
+  });
+
+  it("con exigencia activa y sin verificados restantes: bloquea (último factor)", () => {
+    expect(
+      ownFactorRemovalBlock({ mfaRequired: true, currentLevel: "aal2", verifiedRemaining: 0 }),
+    ).toBe("last-factor-required");
+  });
+
+  it("con aal2 y otro verificado restante (o sin exigencia): permite", () => {
+    expect(
+      ownFactorRemovalBlock({ mfaRequired: true, currentLevel: "aal2", verifiedRemaining: 1 }),
+    ).toBeNull();
+    expect(
+      ownFactorRemovalBlock({ mfaRequired: false, currentLevel: "aal2", verifiedRemaining: 0 }),
+    ).toBeNull();
   });
 });

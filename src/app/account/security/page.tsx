@@ -1,7 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { mfaRequirement } from "@/lib/auth/mfa-policy";
+import {
+  isAdminSession,
+  mfaEnforcementEnabled,
+  mfaRequirement,
+} from "@/lib/auth/mfa-policy";
 import { getMfaState, getSession } from "@/lib/auth/session";
 
 import { OwnPasswordForm } from "./password-form";
@@ -52,7 +56,9 @@ export default async function SecurityPage({
 
       <OwnPasswordForm />
 
-      <SecurityClient />
+      <SecurityClient
+        mfaRequired={mfaEnforcementEnabled() && isAdminSession(session)}
+      />
     </main>
   );
 }
