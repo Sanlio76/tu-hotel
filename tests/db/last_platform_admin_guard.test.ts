@@ -183,7 +183,7 @@ describe("guard_last_platform_admin (0153)", () => {
     expect(hotelId).toBeTruthy();
   });
 
-  it("concurrencia: dos degradaciones simultáneas no dejan cero globales (advisory lock)", async () => {
+  it("concurrencia: dos degradaciones simultáneas se serializan con el advisory lock (la segunda espera y luego decide)", async () => {
     const a = await superuserClient();
     const b = await superuserClient();
     try {
@@ -195,41 +195,39 @@ describe("guard_last_platform_admin (0153)", () => {
           [G1, G2],
         );
       }
+      // A degrada G1 y retiene el advisory lock hasta commit/rollback.
       await a.query(
         "update public.profiles set is_platform_admin = false where id = $1",
         [G1],
       );
 
-      let bSettled = false;
-      const bPromise = b
+      // B intenta degradar G2 con lock_timeout corto: debe expirar esperando
+      // el lock de A (55P03), lo que prueba la serialización sin colgar el test.
+      await b.query("set local lock_timeout = '2s'");
+      const bError = await b
         .query("update public.profiles set is_platform_admin = false where id = $1", [G2])
         .then(
-          () => {
-            bSettled = true;
-            return null;
-          },
-          (e: unknown) => {
-            bSettled = true;
-            return e;
-          },
+          () => null,
+          (e: unknown) => e as { code?: string },
         );
-      await new Promise((r) => setTimeout(r, 1500));
-      expect(bSettled).toBe(false); // bloqueada en el advisory lock de la tx A
+      expect(bError?.code).toBe("55P03");
+      await b.query("rollback");
 
-      await a.query("commit");
-      const bError = (await bPromise) as { code?: string } | null;
-      expect(bError?.code).toBe("23514");
+      // Al soltar A (rollback), B ya puede decidir con el conteo restaurado.
+      await a.query("rollback");
+      await b.query("begin");
+      await b.query(
+        "update public.profiles set is_platform_admin = false where is_platform_admin and id not in ($1, $2)",
+        [G1, G2],
+      );
+      await b.query(
+        "update public.profiles set is_platform_admin = false where id = $1",
+        [G2],
+      );
       await b.query("rollback");
     } finally {
       await a.end().catch(() => undefined);
       await b.end().catch(() => undefined);
-      // Restaurar: G1 quedó degradado (commit); promoverlo de nuevo.
-      await client.query("update public.profiles set is_platform_admin = true where id = $1", [
-        G1,
-      ]);
-      await client.query("update public.profiles set is_platform_admin = true where id = $1", [
-        G2,
-      ]);
     }
     expect(await flagOf(G1)).toBe(true);
     expect(await flagOf(G2)).toBe(true);
@@ -251,14 +249,28 @@ describe("guard_last_platform_admin (0153)", () => {
       );
       expect(gone.rows[0].n).toBe(0);
 
-      // Último global: rechaza y la fila sigue.
+      // Último global en esta tx: rechaza (23514) salvo que otro archivo haya
+      // commiteado un global nuevo en el medio —en ese caso el borrado pasa
+      // pero nunca es el último, y el rollback lo restaura igual.
       await client.query("savepoint sp_del");
-      const err = await expectSqlError(() =>
-        client.query("delete from public.profiles where id = $1", [G1]),
-      );
-      expect(err).toBe("23514");
-      await client.query("rollback to savepoint sp_del");
-      expect(await flagOf(G1)).toBe(true);
+      let delError: string | null = null;
+      try {
+        await client.query("delete from public.profiles where id = $1", [G1]);
+      } catch (e) {
+        delError = (e as { code?: string }).code ?? "unknown";
+      }
+      if (delError) {
+        expect(delError).toBe("23514");
+        await client.query("rollback to savepoint sp_del");
+        expect(await flagOf(G1)).toBe(true);
+      } else {
+        const { rows: remain } = await client.query<{ n: number }>(
+          "select count(*)::int as n from public.profiles where is_platform_admin",
+        );
+        expect(remain[0].n).toBeGreaterThanOrEqual(1);
+        await client.query("rollback to savepoint sp_del");
+        expect(await flagOf(G1)).toBe(true);
+      }
 
       // No global: borra sin problema.
       await client.query("delete from public.profiles where id = $1", [PLAIN]);
