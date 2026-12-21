@@ -9615,3 +9615,17 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Supuesto:** los valores 5/20/900 s y el fail-closed siguen siendo propuesta del responsable; el cableado ya está en la rama pero producción no cambia hasta merge + aplicación de la migración + deploy, en ese orden.
 
 **Pregunta abierta:** ¿se acepta implementar el enganche de prune al cron en este mismo PR o queda para el paso de implementación? ¿Quién carga `IP_HASH_SECRET` (Worker y `.env.local` de desarrollo, con valores distintos) y en qué momento respecto de aplicar la migración? ¿Los topes 5/20/900 s quedan así o se ajustan por NAT compartida?
+
+## 2026-12-21 09:00 (-03:00) - Migración 0154 aplicada y merge #235, sin publicar (8.351)
+
+**Contexto:** autorización del responsable para aplicar solo la `0154_public_attempt_limits.sql` en la base remota y mergear el PR #235, **sin publicar** todavía (el cableado del pago web ya está en master, pero el Worker publicado anterior no lo trae, y el deploy queda pendiente de cargar `IP_HASH_SECRET` en el Worker).
+
+**Hecho comprobado:**
+- **Puerta previa:** `npm run check:globals` → **2 globales, cuenta E2E no global** (antes de respaldar/aplicar, antes de la suite E2E y después, siempre igual).
+- **Respaldo previo:** `npm run db:backup` exit 0, marca **`20261221-085847`**, SHA-256 verificado contra manifiesto en `D:` y segunda copia verificada en `E:\Respaldos\tuhotel\20261221-085847` (ambos dumps).
+- **Aplicación:** conteo justo antes en solo lectura: 153 aplicadas, único pendiente `0154_public_attempt_limits.sql`. `npm run db:migrate` aplicó **exactamente 1** archivo (`0154_public_attempt_limits.sql`, 21/12 ~09:00 -03:00, exit 0; sin SQL ad hoc de escritura). No se ejecutó `consume_public_attempt` contra producción.
+- **Verificación posterior (solo lectura, catálogos):** tabla `public_attempt_counters` existe con **RLS activo**; permiso directo sobre la tabla: `anon=false`, `authenticated=false`, **`service_role=false`**; funciones `consume_public_attempt` y `prune_public_attempt_counters` existen con EXECUTE **solo `service_role=true`** (anon/authenticated/public=false); remota en **154 aplicadas, 0 pendientes**.
+- **Merge y puertas:** PR #235 mergeado **`78a9f0c`** (CI verde); sobre master actualizado: typecheck 0, lint 0, `npm test` **604 unitarias + 474 DB**.
+- **Suite E2E completa una vez sobre master** (build fresca vía `test:e2e`; servidor local sin IP de borde: el contador consumió solo por código, sin necesitar el secreto): **118 passed / 1 failed / 3 skipped (39,4 min)**. Único fallo: `calendar.spec.ts:178` por timeout esperando el heading «Nueva reserva» — el flake conocido de las suites completas (mismo fallo en corridas anteriores sobre master sin este cambio)—; **repetido aislado verde (2/2)**. Sin fallas nuevas en las áreas tocadas (pagos/web). `check:globals` antes y después: 2 globales, E2E no global (también tras el aislado).
+
+**Pendiente:** cargar `IP_HASH_SECRET` como secreto del Worker (valor fuera del repo) y recién ahí autorizar la publicación del código ya mergeado; enganche de prune al cron diario (E.241, propuesto en 8.350). Merge de este registro con autorización aparte.
