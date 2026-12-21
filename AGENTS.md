@@ -82,3 +82,12 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## Agentes en paralelo: migraciones y publicaciones (2026-12-21)
+
+- **Un solo agente por vez para migraciones y publicaciones.** Si durante una
+  secuencia aparece un deploy que no hiciste (otra sesión desplegó en el
+  medio), frená, registralo y avisá antes de seguir: el punto de vuelta y el
+  estado de la base pueden haber cambiado. Las verificaciones de conteo de
+  migraciones y de Worker vigente se hacen justo antes de aplicar/desplegar,
+  nunca se dan por supuestas entre mensajes.
