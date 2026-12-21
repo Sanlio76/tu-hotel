@@ -13,6 +13,7 @@ import {
 } from "@/lib/payment-registration";
 import { can } from "@/lib/permissions";
 import { registerPaymentForBooking } from "@/lib/register-payment";
+import { attemptCheckIn, performCheckOut } from "@/lib/booking-transitions";
 import { isValidStayRange, pickCheapestFreeRoom, unavailableRooms } from "@/lib/room-availability";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -327,25 +328,35 @@ export async function checkInBooking(formData: FormData) {
   const bookingCode = String(formData.get("bookingCode") ?? "").trim();
   if (!bookingId) failList(hotelId, "Reserva inválida.");
 
-  const supabase = await createClient();
-  const { data: pin, error } = await supabase.rpc("check_in_booking", {
-    p_booking_id: bookingId,
-  });
-  if (error) failList(hotelId, error.message);
+  // Mismo núcleo que Recepción (`attemptCheckIn`): con importe en el form
+  // registra primero la seña por RPC; sin importe, directo al check-in.
+  const result = await attemptCheckIn(formData);
+  if ("error" in result) failList(hotelId, result.error);
 
   // El check-in emite el PIN de cargo: se sigue en Recepción con la tarjeta visible.
   revalidatePath(`/dashboard/${hotelId}/bookings`);
   const query = new URLSearchParams({ ok: "Check-in registrado", tab: "en-casa" });
   if (bookingCode) query.set("code", bookingCode);
-  if (typeof pin === "string" && pin) query.set("pin", pin);
+  if (result.issuedPin) query.set("pin", result.issuedPin);
   redirect(`/dashboard/${hotelId}/reception?${query.toString()}`);
 }
 
 export async function checkOutBooking(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");
-  await transition(
-    hotelId, "check_out_booking", "reception", "operate", formData, "Check-out registrado",
-  );
+  await requirePermission(hotelId, "reception", "operate");
+
+  const bookingId = String(formData.get("bookingId") ?? "");
+  if (!bookingId) failList(hotelId, "Reserva inválida.");
+
+  // Mismo núcleo que Recepción: saldo/motivo y comprobante en la RPC (0152).
+  const result = await performCheckOut({
+    hotelId,
+    bookingId,
+    balanceReason: String(formData.get("balanceReason") ?? ""),
+    invoiceNumber: String(formData.get("invoiceNumber") ?? ""),
+  });
+  if (!result.ok) failList(hotelId, result.error);
+  ok(hotelId, "Check-out registrado");
 }
 
 /** Pide la reseña por WhatsApp al huésped (una sola vez) y abre WhatsApp con el mensaje armado. */
