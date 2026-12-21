@@ -9,6 +9,7 @@ import { expectedGuests, parseGuestFields } from "@/lib/checkin";
 import { parseAges } from "@/lib/occupancy";
 import { sendEmail } from "@/lib/email";
 import { createPaymentPreference } from "@/lib/payments";
+import { consumeWebPaymentAttempt } from "@/lib/payment-attempt-limit";
 import { isValidSlug } from "@/lib/slug";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createAnonClient } from "@/lib/supabase/anon";
@@ -236,6 +237,18 @@ export async function initiateWebPayment(formData: FormData) {
     .eq("published", true)
     .maybeSingle();
   if (hotelError || !hotel) return notFound();
+
+  // Límite de intentos (0154): se consume antes de buscar la reserva,
+  // con el código tipeado y la IP del borde. Si no permite (tope
+  // alcanzado o contador caído: fail-closed en el helper), responde el
+  // mismo mensaje genérico que un código/token inválido.
+  const { ip } = await getClientIp();
+  const attemptAllowed = await consumeWebPaymentAttempt(admin, {
+    hotelId: hotel.id,
+    code,
+    ip,
+  });
+  if (!attemptAllowed) return notFound();
 
   const { data: booking, error: bookingError } = await admin
     .from("bookings")
