@@ -29,6 +29,7 @@
   },
   "vars": {
     "APP_ENV": "staging",
+    "MFA_ENFORCEMENT_ENABLED": "true",
     "REPORT_PDF_ENABLED": "false",
     "TRUSTED_IP_HEADER": "cf-connecting-ip",
     "SITE_ROOT_DOMAIN": "tuhotel.app",
