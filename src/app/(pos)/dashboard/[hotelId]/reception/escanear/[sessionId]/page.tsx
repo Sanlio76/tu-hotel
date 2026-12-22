@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 
+import { bricolage, inter } from "@/app/(app)/dashboard/[hotelId]/reception/fonts";
+import "@/app/(app)/dashboard/[hotelId]/reception/reception-tokens.css";
 import { requirePermission } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { Alert } from "@/components/ui/alert";
@@ -17,7 +19,7 @@ export default async function ScanPage({
 }) {
   const { hotelId, sessionId } = await params;
 
-  const hotel = await requirePermission(hotelId, "reception", "operate");
+  await requirePermission(hotelId, "reception", "operate");
 
   const supabase = await createClient();
   const { data: session } = await supabase
@@ -35,19 +37,36 @@ export default async function ScanPage({
     new Date(session.expires_at as string).getTime() < Date.now();
 
   return (
-    <div className="mx-auto w-full max-w-md space-y-4 px-4 py-6">
+    <div
+      className={`${inter.variable} ${bricolage.variable} reception-scope mx-auto w-full max-w-md space-y-4 px-4 py-6`}
+    >
       <header>
-        <h1 className="text-lg font-semibold text-stone-900">Escanear pase del huésped</h1>
-        <p className="text-sm text-stone-500">
-          {hotel.hotelName} · El código se envía solo a la computadora de recepción.
+        <h1 className="rec-display text-2xl font-extrabold text-[var(--rec-ink,#1C2624)]">
+          Escanear pase del huésped
+        </h1>
+        <p className="mt-1 text-sm text-[var(--rec-muted,#5C6663)]">
+          El código se envía solo a la computadora de recepción.
         </p>
       </header>
 
       {session.scanned_code ? (
-        <Alert tone="ok">
-          Este pase ya fue enviado a la computadora (reserva{" "}
-          {session.scanned_code as string}). Podés cerrar esta pestaña.
-        </Alert>
+        <div className="py-10 text-center">
+          <div
+            aria-hidden="true"
+            className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-[var(--rec-accent,#134E48)] text-white"
+          >
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="m4 12.5 5 5L20 6.5" />
+            </svg>
+          </div>
+          <h2 className="rec-display mt-4 text-2xl font-extrabold text-[var(--rec-ink,#1C2624)]">
+            Enviado a la computadora
+          </h2>
+          <p className="mx-auto mt-1 max-w-xs text-sm text-[var(--rec-muted,#5C6663)]">
+            La reserva {session.scanned_code as string} ya está abierta en Recepción. Podés cerrar
+            esta pestaña.
+          </p>
+        </div>
       ) : expired ? (
         <Alert tone="warning">
           Esta sesión venció (dura 5 minutos). Pedí un QR nuevo en la computadora

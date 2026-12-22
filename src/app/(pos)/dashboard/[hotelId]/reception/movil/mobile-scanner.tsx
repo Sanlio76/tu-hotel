@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import jsQR from "jsqr";
 
 import { resolveScannedBookingCode } from "@/app/(app)/dashboard/[hotelId]/reception/scan-actions";
+import { ScanFrameOverlay } from "../scan-frame";
 
 /**
  * Escáner directo en el celular (recepción móvil): usa la cámara, lee el pase
@@ -96,12 +97,15 @@ export function MobileScanner({ hotelId }: { hotelId: string }) {
 
   return (
     <div className="space-y-3">
-      <video
-        ref={videoRef}
-        playsInline
-        muted
-        className={`aspect-[16/10] w-full rounded-2xl object-cover ${scanning ? "bg-stone-900" : "hidden"}`}
-      />
+      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[var(--rec-radius-card,18px)] bg-[#1C2624]">
+        <video
+          ref={videoRef}
+          playsInline
+          muted
+          className={`absolute inset-0 h-full w-full object-cover ${scanning ? "" : "invisible"}`}
+        />
+        <ScanFrameOverlay />
+      </div>
       {error && (
         <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
           {error}
@@ -111,7 +115,7 @@ export function MobileScanner({ hotelId }: { hotelId: string }) {
         <button
           type="button"
           onClick={stopCamera}
-          className="min-h-12 w-full rounded-xl border border-stone-300 bg-white px-4 text-base font-semibold text-stone-800"
+          className="flex min-h-[var(--rec-control-h,44px)] w-full items-center justify-center rounded-[var(--rec-radius-btn-lg,16px)] border border-[var(--rec-line,#E4E4DF)] bg-white px-4 text-base font-semibold text-[var(--rec-accent,#134E48)] outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"
         >
           {busy ? "Buscando la reserva…" : "Cancelar escaneo"}
         </button>
@@ -119,7 +123,7 @@ export function MobileScanner({ hotelId }: { hotelId: string }) {
         <button
           type="button"
           onClick={() => void startCamera()}
-          className="min-h-14 w-full rounded-xl bg-brand-800 px-4 text-lg font-semibold text-white"
+          className="flex min-h-[var(--rec-primary-h,56px)] w-full items-center justify-center rounded-[var(--rec-radius-btn-lg,16px)] bg-[var(--rec-accent,#134E48)] px-4 text-base font-bold text-white shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 focus-visible:ring-offset-2"
         >
           Escanear pase del huésped
         </button>
@@ -128,14 +132,14 @@ export function MobileScanner({ hotelId }: { hotelId: string }) {
         <input
           value={manualCode}
           onChange={(e) => setManualCode(e.target.value)}
-          placeholder="Código de reserva (ej. RG-000123)"
+          placeholder="O escribí el código (R-1042)"
           autoComplete="off"
           aria-label="Código de reserva"
-          className="min-h-12 flex-1 rounded-xl border border-stone-300 bg-white px-4 text-base uppercase outline-none focus:border-stone-900"
+          className="min-h-[var(--rec-control-h,44px)] min-w-0 flex-1 rounded-[var(--rec-radius-btn,12px)] border border-[var(--rec-line,#E4E4DF)] bg-white px-3 text-base text-[var(--rec-ink,#1C2624)] uppercase outline-none focus:border-[var(--rec-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20"
         />
         <button
           type="submit"
-          className="min-h-12 rounded-xl border border-stone-300 bg-white px-4 text-base font-semibold text-stone-800"
+          className="min-h-[var(--rec-control-h,44px)] shrink-0 rounded-[var(--rec-radius-btn,12px)] border border-[var(--rec-accent,#134E48)] bg-white px-4 font-semibold text-[var(--rec-accent,#134E48)] outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"
         >
           Buscar
         </button>
