@@ -5,6 +5,9 @@ import Link from "next/link";
  * (Tab + Enter) y con estado actual anunciado (aria-current).
  * `count` muestra un contador junto al nombre; `tone="accent"` las muestra
  * como botones píldora (activa rellena verde marca, diseño A+N2 17/12/2026).
+ * `tone="display"` (Recepción etapa 1): número grande sobre la etiqueta y
+ * subrayado de acento; `shortLabel` se usa en pantallas chicas y el nombre
+ * accesible conserva siempre la etiqueta completa con su contador.
  * Sin esas opciones se ven como siempre (Configuración no cambia).
  */
 export function Tabs({
@@ -13,9 +16,9 @@ export function Tabs({
   tone = "brand",
   label = "Secciones",
 }: {
-  tabs: Array<{ id: string; label: string; href: string; count?: number }>;
+  tabs: Array<{ id: string; label: string; shortLabel?: string; href: string; count?: number }>;
   activeId: string;
-  tone?: "brand" | "accent";
+  tone?: "brand" | "accent" | "display";
   label?: string;
 }) {
   return (
@@ -24,11 +27,56 @@ export function Tabs({
       className={
         tone === "accent"
           ? "flex gap-2 overflow-x-auto pb-1 sm:flex-wrap"
-          : "flex flex-wrap gap-1 border-b border-stone-200"
+          : tone === "display"
+            ? "flex border-b border-[var(--rec-line,#E4E4DF)]"
+            : "flex flex-wrap gap-1 border-b border-stone-200"
       }
     >
       {tabs.map((tab) => {
         const active = tab.id === activeId;
+        if (tone === "display") {
+          return (
+            <Link
+              key={tab.id}
+              href={tab.href}
+              aria-current={active ? "page" : undefined}
+              aria-label={tab.count !== undefined ? `${tab.label} ${tab.count}` : tab.label}
+              className={`relative flex min-h-[var(--rec-control-h,44px)] min-w-0 flex-1 flex-col items-start justify-end px-1 pt-1 pb-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-600/40 focus-visible:ring-inset sm:px-2 ${
+                active
+                  ? "text-[var(--rec-accent,#134E48)]"
+                  : "text-[var(--rec-muted,#5C6663)] hover:text-[var(--rec-ink,#1C2624)]"
+              }`}
+            >
+              {tab.count !== undefined ? (
+                <span
+                  aria-hidden="true"
+                  className="rec-display order-1 text-4xl leading-none font-extrabold tabular-nums"
+                >
+                  {tab.count}
+                </span>
+              ) : null}
+              <span
+                aria-hidden="true"
+                className="order-2 mt-1 text-[13px] leading-tight font-semibold whitespace-nowrap sm:text-sm"
+              >
+                {tab.shortLabel ? (
+                  <>
+                    <span className="sm:hidden">{tab.shortLabel}</span>
+                    <span className="hidden sm:inline">{tab.label}</span>
+                  </>
+                ) : (
+                  tab.label
+                )}
+              </span>
+              <span
+                aria-hidden="true"
+                className={`absolute inset-x-0 bottom-0 h-[3px] ${
+                  active ? "bg-[var(--rec-accent,#134E48)]" : "bg-transparent"
+                }`}
+              />
+            </Link>
+          );
+        }
         return (
           <Link
             key={tab.id}

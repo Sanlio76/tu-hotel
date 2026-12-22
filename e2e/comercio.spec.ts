@@ -311,7 +311,7 @@ test.describe("comercio (POS)", () => {
 
       // Recepción: la cuenta muestra el consumo y el saldo ($3.000 + $1.400).
       await page.goto(`/dashboard/${hotelId}/reception?tab=en-casa&code=${code}`);
-      await expect(page.getByText(/Pendiente/).first()).toBeVisible({
+      await expect(page.getByText(/Debe \$ ?4\.400/).first()).toBeVisible({
         timeout: 20000,
       });
 
@@ -340,7 +340,7 @@ test.describe("comercio (POS)", () => {
       await expect(cardCheckOut.getByText(/Queda un saldo pendiente de \$\s?4\.400/)).toBeVisible();
       await cardCheckOut.locator('input[name="balanceReason"]').fill("Prueba E2E sin cobro");
       await cardCheckOut.locator('input[name="invoiceNumber"]').fill("B 0003-00001234");
-      await cardCheckOut.getByRole("button", { name: "Check-out" }).click();
+      await cardCheckOut.getByRole("button", { name: "Check-out", exact: true }).click();
       await expect(page.getByText("Check-out registrado")).toBeVisible({
         timeout: 20000,
       });

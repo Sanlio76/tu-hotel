@@ -87,8 +87,11 @@ export function ScanSessionLauncher({ hotelId }: { hotelId: string }) {
       <button
         type="button"
         onClick={() => void start()}
-        className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium transition-colors hover:bg-stone-100"
+        className="inline-flex min-h-[var(--rec-control-h,44px)] items-center justify-center gap-2 rounded-[var(--rec-radius-btn,12px)] bg-[var(--rec-accent,#134E48)] px-4 text-sm font-semibold text-white shadow-sm transition-colors outline-none hover:bg-brand-700 focus-visible:ring-2 focus-visible:ring-brand-600/40 focus-visible:ring-offset-1"
       >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16" />
+        </svg>
         Escanear con celular
       </button>
       {error && <p className="max-w-64 text-xs text-red-700">{error}</p>}

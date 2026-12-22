@@ -103,19 +103,19 @@ test.describe("recepción: llegadas", () => {
       // Pestañas: se muestra una lista por vez y la búsqueda queda visible.
       await page
         .getByRole("navigation", { name: "Listas de recepción" })
-        .getByRole("link", { name: /Salidas hoy/ })
+        .getByRole("link", { name: /Salen hoy/ })
         .click();
       await expect(page).toHaveURL(/tab=salidas/, { timeout: 20000 });
       await page
         .getByRole("navigation", { name: "Listas de recepción" })
-        .getByRole("link", { name: /Llegadas hoy/ })
+        .getByRole("link", { name: /Llegan hoy/ })
         .click();
       await expect(page).toHaveURL(/tab=llegadas/, { timeout: 20000 });
       // Paquete 20, Fase C: pestañas con contador y «Ocupación hoy» (no la del período).
       await expect(
         page
           .getByRole("navigation", { name: "Listas de recepción" })
-          .getByRole("link", { name: /^Llegadas hoy \d+$/ }),
+          .getByRole("link", { name: /^Llegan hoy \d+$/ }),
       ).toHaveAttribute("aria-current", "page");
       await expect(page.getByText("Ocupación hoy", { exact: true })).toBeVisible();
       await expect(card.getByText("0 de 3 llegaron")).toBeVisible({
@@ -131,6 +131,8 @@ test.describe("recepción: llegadas", () => {
 
       // «Llegaron todos»: marca a las 3 personas, emite el código de cargo y
       // el control de llegadas se oculta (queda la etiqueta "todos" en la tarjeta).
+      // La búsqueda por código devuelve una sola reserva: su tarjeta ya
+      // aparece abierta (etapa 1, ajuste 22/12) y el control está a la vista.
       await card.getByRole("button", { name: /Llegaron todos/ }).click();
       await expect(card.getByText("todos", { exact: true })).toBeVisible({
         timeout: 30000,
@@ -141,8 +143,10 @@ test.describe("recepción: llegadas", () => {
       ).toBeVisible();
 
       // Refresco automático: una reserva creada ahora aparece sin recargar.
+      // (Etapa 1: con la fila cerrada el código vive en el detalle; se la
+      // encuentra por el nombre del huésped, visible en el encabezado.)
       await makeBooking(code2, "QA Segunda Gómez");
-      await expect(page.getByText(code2).first()).toBeVisible({
+      await expect(page.getByText("QA Segunda Gómez").first()).toBeVisible({
         timeout: 60000,
       });
 
