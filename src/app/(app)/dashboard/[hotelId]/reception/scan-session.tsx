@@ -19,6 +19,7 @@ export function ScanSessionLauncher({ hotelId }: { hotelId: string }) {
   const [sessionUrl, setSessionUrl] = useState("");
   const [remainingSec, setRemainingSec] = useState(300);
   const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
 
   async function start() {
     setError("");
@@ -38,7 +39,32 @@ export function ScanSessionLauncher({ hotelId }: { hotelId: string }) {
     setSessionId(null);
     setQrDataUrl(null);
     setError("");
+    setCopied(false);
   }
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(sessionUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setError("No se pudo copiar el enlace.");
+    }
+  }
+
+  // Escape cierra el diálogo de la sesión.
+  useEffect(() => {
+    if (!sessionId) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setSessionId(null);
+        setQrDataUrl(null);
+        setCopied(false);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sessionId]);
 
   // Consulta de la sesión cada 2 segundos hasta que llegue el código.
   useEffect(() => {
@@ -94,26 +120,57 @@ export function ScanSessionLauncher({ hotelId }: { hotelId: string }) {
         </svg>
         Escanear con celular
       </button>
-      {error && <p className="max-w-64 text-xs text-red-700">{error}</p>}
+      {error && !sessionId && <p className="max-w-64 text-xs text-red-700">{error}</p>}
       {sessionId && qrDataUrl && (
-        <div className="w-64 rounded-2xl border border-stone-200 bg-white shadow-sm p-4 text-center shadow-sm">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={qrDataUrl} alt="QR para escanear con el celular" className="mx-auto h-44 w-44" />
-          <p className="mt-2 text-xs leading-relaxed text-stone-600">
-            Abrí este QR con el celular (sesión iniciada como recepción) y
-            escaneá el pase del huésped. La reserva aparece acá sola.
-          </p>
-          <p className="mt-1 text-xs font-medium text-stone-500">
-            Vence en {minutes}:{seconds}
-          </p>
-          <p className="mt-2 break-all text-[10px] text-stone-400">{sessionUrl}</p>
+        <div className="fixed inset-0 z-50 grid place-items-center p-4">
           <button
             type="button"
+            aria-label="Cerrar"
             onClick={cancel}
-            className="mt-2 text-xs font-medium text-stone-500 underline hover:text-stone-900"
+            className="absolute inset-0 h-full w-full cursor-default bg-[rgba(20,32,30,0.55)]"
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Escanear con celular"
+            className="relative w-full max-w-[440px] rounded-[24px] bg-white p-6 text-center shadow-xl"
           >
-            Cancelar
-          </button>
+            <h2 className="rec-display text-2xl font-extrabold text-[var(--rec-ink,#1C2624)]">
+              Escaneá con el celular
+            </h2>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={qrDataUrl}
+              alt="QR para escanear con el celular"
+              width={220}
+              height={220}
+              className="mx-auto mt-4 h-[220px] w-[220px]"
+            />
+            <p className="mt-4 text-sm leading-relaxed text-[var(--rec-muted,#5C6663)]">
+              Abrí este QR con el celular (con la sesión de recepción iniciada) y escaneá el pase
+              del huésped. La reserva se abre acá sola.
+            </p>
+            <p className="mt-2 text-[15px] font-bold text-[var(--rec-accent,#134E48)]">
+              Vence en {minutes}:{seconds}
+            </p>
+            {error && <p className="mt-2 text-xs text-red-700">{error}</p>}
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => void copyLink()}
+                className="flex min-h-[var(--rec-control-h,44px)] items-center justify-center rounded-[var(--rec-radius-btn,12px)] border border-[var(--rec-accent,#134E48)] bg-white px-4 font-semibold text-[var(--rec-accent,#134E48)] outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"
+              >
+                {copied ? "¡Copiado!" : "Copiar enlace"}
+              </button>
+              <button
+                type="button"
+                onClick={cancel}
+                className="flex min-h-[var(--rec-control-h,44px)] items-center justify-center rounded-[var(--rec-radius-btn,12px)] border border-[var(--rec-accent,#134E48)] bg-white px-4 font-semibold text-[var(--rec-accent,#134E48)] outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

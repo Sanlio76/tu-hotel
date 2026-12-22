@@ -47,19 +47,24 @@ test.describe("escaneo con celular: respaldo manual (H22)", () => {
 
     try {
       await login(page, DEMO.owner.email, DEMO.owner.password);
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
       await page.goto(`/dashboard/${hotelId}/reception`);
       await page.getByRole("button", { name: "Escanear con celular" }).click();
       await expect(page.getByAltText("QR para escanear con el celular")).toBeVisible({ timeout: 20_000 });
-      const sessionUrl = (await page.getByText(/\/reception\/escanear\//).textContent())?.trim() ?? "";
+      await expect(page.getByText("Escaneá con el celular", { exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "Copiar enlace" }).click();
+      await expect(page.getByRole("button", { name: "¡Copiado!" })).toBeVisible();
+      const sessionUrl = (await page.evaluate(() => navigator.clipboard.readText())).trim();
       expect(sessionUrl).toMatch(/\/reception\/escanear\/[0-9a-f-]{36}$/);
 
       // «Celular»: otra pestaña con la misma sesión iniciada; escribe el código en minúsculas.
       const phone = await context.newPage();
       await phone.setViewportSize({ width: 390, height: 844 });
       await phone.goto(new URL(sessionUrl).pathname);
-      await phone.getByLabel("¿No anda la cámara? Escribí el código de la reserva").fill(code.toLowerCase());
-      await phone.getByRole("button", { name: "Enviar código a la computadora" }).click();
-      await expect(phone.getByText(`Código ${code} enviado a la computadora.`)).toBeVisible({ timeout: 20_000 });
+      await phone.getByLabel("Código de la reserva").fill(code.toLowerCase());
+      await phone.getByRole("button", { name: "Enviar a la computadora" }).click();
+      await expect(phone.getByText("Enviado a la computadora", { exact: true })).toBeVisible({ timeout: 20_000 });
+      await expect(phone.getByText(`La reserva ${code} ya está abierta en Recepción.`)).toBeVisible();
       await phone.close();
 
       // La PC abre la reserva sola.

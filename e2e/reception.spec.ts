@@ -123,12 +123,17 @@ test.describe("recepción: llegadas", () => {
         timeout: 20000,
       });
 
-      // «Escanear con celular»: la PC muestra el QR de la sesión (el celular solo abre la cámara).
+      // «Escanear con celular»: la PC muestra el QR de la sesión en un diálogo
+      // (el celular solo abre la cámara); «Copiar enlace» comparte la sesión.
       await page.getByRole("button", { name: "Escanear con celular" }).click();
       await expect(
         page.getByAltText("QR para escanear con el celular"),
       ).toBeVisible({ timeout: 20000 });
-      await page.getByRole("button", { name: "Cancelar" }).click();
+      await expect(page.getByText("Escaneá con el celular", { exact: true })).toBeVisible();
+      const scanDialog = page.getByRole("dialog", { name: "Escanear con celular" });
+      await expect(scanDialog.getByRole("button", { name: "Copiar enlace" })).toBeVisible();
+      await scanDialog.getByRole("button", { name: "Cancelar" }).click();
+      await expect(page.getByAltText("QR para escanear con el celular")).toHaveCount(0);
 
       // «Llegaron todos»: marca a las 3 personas, emite el código de cargo y
       // el control de llegadas se oculta (queda la etiqueta "todos" en la tarjeta).
@@ -167,16 +172,15 @@ test.describe("recepción: llegadas", () => {
       await makeBooking(code4, "QA Móvil Gómez");
       await page.goto(`/dashboard/${hotelId}/reception/movil?code=${code4}`);
       await expect(
-        page.getByRole("heading", { name: "Recepción móvil" }),
+        page.getByRole("heading", { name: "Llegada" }),
       ).toBeVisible({ timeout: 30000 });
-      await expect(
-        page.getByRole("button", { name: /Escanear pase del huésped/ }),
-      ).toBeVisible();
-      await expect(page.getByText("0 de 3 llegaron")).toBeVisible();
-      await page.getByRole("button", { name: /Llegaron todos/ }).click();
-      await expect(page.getByText("3 de 3 llegaron")).toBeVisible({
-        timeout: 30000,
-      });
+      await expect(page.getByText(/0 de 3 llegaron/i)).toBeVisible();
+      await expect(page.getByRole("link", { name: "Escanear otro pase" })).toBeVisible();
+      await page.getByRole("button", { name: "Llegaron todos (3)" }).click();
+      // Al llegar todos, la reserva pasa a «En casa» y la tarjeta de llegadas
+      // se retira (queda el pase leído con su estado y la tarjeta del PIN).
+      await expect(page.getByText("Llegaron todos.")).toBeVisible({ timeout: 30000 });
+      await expect(page.getByText("Pase leído · EN CASA")).toBeVisible();
       await expect(
         page.getByText("Código para cargos a la habitación"),
       ).toBeVisible();
@@ -531,6 +535,23 @@ test.describe("recepción: llegadas", () => {
       await expect(page.getByText(/el huésped lo ve una sola vez en «Mi estadía»/)).toBeVisible({
         timeout: 30000,
       });
+
+      // Etapa 5: búsqueda manual en el celular (sin cámara) desde «Escanear
+      // pase»; la lista de llegadas de hoy lleva el nuevo encabezado.
+      const code10 = `QA-REC10-${stamp}`;
+      await makeBooking(code10, "QA Manual Gómez");
+      await page.goto(`/dashboard/${hotelId}/reception/movil`);
+      await expect(page.getByRole("heading", { name: "Escanear pase" })).toBeVisible({
+        timeout: 30000,
+      });
+      await expect(page.getByRole("heading", { name: /Llegan hoy \(\d+\)/i })).toBeVisible();
+      await page.getByLabel("Código de reserva", { exact: true }).fill(code10);
+      await page.getByRole("button", { name: "Buscar", exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`code=${code10}`));
+      await expect(page.getByRole("heading", { name: "Llegada" })).toBeVisible({
+        timeout: 30000,
+      });
+      await expect(page.getByRole("button", { name: "Llegaron todos (3)" })).toBeVisible();
 
       // Una `pending` encontrada por búsqueda no muestra el formulario
       // (la RPC 0149 solo admite confirmed/checked_in).

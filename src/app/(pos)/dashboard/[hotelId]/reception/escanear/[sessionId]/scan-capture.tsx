@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import jsQR from "jsqr";
 
 import { submitScan } from "@/app/(app)/dashboard/[hotelId]/reception/scan-actions";
+import { ScanFrameOverlay } from "../../scan-frame";
 
 type ScanState =
   | { kind: "idle" }
@@ -91,21 +92,40 @@ export function ScanCapture({ sessionId }: { sessionId: string }) {
     }
   }
 
+  if (state.kind === "done") {
+    return (
+      <div className="py-10 text-center">
+        <div
+          aria-hidden="true"
+          className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-[var(--rec-accent,#134E48)] text-white"
+        >
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <path d="m4 12.5 5 5L20 6.5" />
+          </svg>
+        </div>
+        <h2 className="rec-display mt-4 text-2xl font-extrabold text-[var(--rec-ink,#1C2624)]">
+          Enviado a la computadora
+        </h2>
+        <p className="mx-auto mt-1 max-w-xs text-sm text-[var(--rec-muted,#5C6663)]">
+          La reserva {state.code} ya está abierta en Recepción. Podés cerrar esta pestaña.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
-      <video
-        ref={videoRef}
-        playsInline
-        muted
-        className="aspect-[4/3] w-full rounded-2xl bg-stone-900 object-cover"
-      />
+      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[var(--rec-radius-card,18px)] bg-[#1C2624]">
+        <video
+          ref={videoRef}
+          playsInline
+          muted
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+        <ScanFrameOverlay />
+      </div>
 
-      {state.kind === "done" ? (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
-          <p className="font-semibold">Código {state.code} enviado a la computadora.</p>
-          <p className="mt-1">La reserva ya debe estar abierta en Recepción. Podés cerrar esta pestaña.</p>
-        </div>
-      ) : state.kind === "error" ? (
+      {state.kind === "error" ? (
         <div className="space-y-3">
           <p className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
             {state.message}
@@ -113,7 +133,7 @@ export function ScanCapture({ sessionId }: { sessionId: string }) {
           <button
             type="button"
             onClick={() => void start()}
-            className="min-h-12 w-full rounded-xl bg-brand-800 px-4 text-base font-semibold text-white"
+            className="flex min-h-[var(--rec-primary-h,56px)] w-full items-center justify-center rounded-[var(--rec-radius-btn-lg,16px)] bg-[var(--rec-accent,#134E48)] px-4 text-base font-bold text-white shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"
           >
             Reintentar con la cámara
           </button>
@@ -123,7 +143,7 @@ export function ScanCapture({ sessionId }: { sessionId: string }) {
           type="button"
           onClick={() => void start()}
           disabled={state.kind !== "idle"}
-          className="min-h-12 w-full rounded-xl bg-brand-800 px-4 text-base font-semibold text-white disabled:opacity-60"
+          className="flex min-h-[var(--rec-primary-h,56px)] w-full items-center justify-center rounded-[var(--rec-radius-btn-lg,16px)] bg-[var(--rec-accent,#134E48)] px-4 text-base font-bold text-white shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 disabled:opacity-60"
         >
           {state.kind === "scanning"
             ? "Apuntá la cámara al pase del huésped…"
@@ -132,37 +152,38 @@ export function ScanCapture({ sessionId }: { sessionId: string }) {
               : "Usar cámara para escanear"}
         </button>
       )}
-      {state.kind !== "done" && (
-        <form
-          onSubmit={(e) => void submitManual(e)}
-          className="space-y-2 rounded-2xl border border-stone-200 bg-white p-4"
-          aria-label="Ingresar el código a mano"
+      <form
+        onSubmit={(e) => void submitManual(e)}
+        className="space-y-3 rounded-[var(--rec-radius-card,18px)] border border-[var(--rec-line,#E4E4DF)] bg-[var(--rec-surface,#FFFFFF)] p-4 shadow-sm"
+        aria-label="Ingresar el código a mano"
+      >
+        <h2 className="text-xs font-semibold tracking-wider text-[var(--rec-muted,#5C6663)] uppercase">
+          ¿No anda la cámara?
+        </h2>
+        <label htmlFor="manual-booking-code" className="sr-only">
+          Código de la reserva
+        </label>
+        <input
+          id="manual-booking-code"
+          value={manualCode}
+          onChange={(e) => setManualCode(e.target.value)}
+          placeholder="Código de la reserva"
+          aria-label="Código de la reserva"
+          autoComplete="off"
+          autoCapitalize="characters"
+          inputMode="text"
+          className="min-h-[var(--rec-control-h,44px)] w-full rounded-[var(--rec-radius-btn,12px)] border border-[var(--rec-line,#E4E4DF)] bg-white px-3 text-base text-[var(--rec-ink,#1C2624)] uppercase outline-none focus:border-[var(--rec-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20"
+        />
+        <button
+          type="submit"
+          disabled={!manualCode.trim() || state.kind === "submitting"}
+          className="flex min-h-[var(--rec-control-h,44px)] w-full items-center justify-center rounded-[var(--rec-radius-btn,12px)] border border-[var(--rec-accent,#134E48)] bg-white px-4 font-semibold text-[var(--rec-accent,#134E48)] outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 disabled:opacity-50"
         >
-          <label htmlFor="manual-booking-code" className="block text-sm font-medium text-stone-800">
-            ¿No anda la cámara? Escribí el código de la reserva
-          </label>
-          <input
-            id="manual-booking-code"
-            value={manualCode}
-            onChange={(e) => setManualCode(e.target.value)}
-            placeholder="Ej.: RG-000334"
-            autoComplete="off"
-            autoCapitalize="characters"
-            inputMode="text"
-            className="min-h-12 w-full rounded-xl border border-stone-300 px-3 text-base uppercase outline-none focus:border-stone-900"
-          />
-          <button
-            type="submit"
-            disabled={!manualCode.trim() || state.kind === "submitting"}
-            className="min-h-12 w-full rounded-xl border border-stone-300 bg-white px-4 text-base font-semibold text-stone-800 disabled:opacity-50"
-          >
-            Enviar código a la computadora
-          </button>
-        </form>
-      )}
-      <p className="text-center text-xs text-stone-500">
-        Solo se usa la cámara para leer el QR. No se abre el panel completo en
-        el celular.
+          Enviar a la computadora
+        </button>
+      </form>
+      <p className="text-center text-xs text-[var(--rec-muted,#5C6663)]">
+        Solo se usa la cámara para leer el QR.
       </p>
     </div>
   );
