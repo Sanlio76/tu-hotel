@@ -10,7 +10,7 @@ import {
   getUnreadNotificationCount,
 } from "@/lib/notifications";
 
-import { Sidebar } from "./sidebar";
+import { AppMenuProvider, Sidebar } from "./sidebar";
 
 export default async function AppLayout({
   children,
@@ -57,30 +57,31 @@ export default async function AppLayout({
   const unread =
     (await getUnreadNotificationCount()) +
     (await getImportantNotesCount(session.hotels.map((h) => h.hotelId)));
-  const sidebarExpanded =
-    (await cookies()).get("sidebar-expanded")?.value === "1";
+  const sidebarExpanded = (await cookies()).get("sidebar-expanded")?.value === "1";
 
   return (
-    <div
-      className="app-shell min-h-dvh"
-      data-sidebar={sidebarExpanded ? "expanded" : "collapsed"}
-    >
-      <Sidebar
-        hotels={session.hotels.map((h) => ({
-          hotelId: h.hotelId,
-          hotelName: h.hotelName,
-          permissions: h.permissions,
-          enabledModules: h.enabledModules,
-          modulesConfigured: h.modulesConfigured,
-        }))}
-        isPlatformAdmin={session.user.isPlatformAdmin}
-        unread={unread}
-        userName={session.user.fullName || session.user.email}
-      />
+    <AppMenuProvider unread={unread}>
+      <div
+        className="app-shell min-h-dvh"
+        data-sidebar={sidebarExpanded ? "expanded" : "collapsed"}
+      >
+        <Sidebar
+          hotels={session.hotels.map((h) => ({
+            hotelId: h.hotelId,
+            hotelName: h.hotelName,
+            permissions: h.permissions,
+            enabledModules: h.enabledModules,
+            modulesConfigured: h.modulesConfigured,
+          }))}
+          isPlatformAdmin={session.user.isPlatformAdmin}
+          unread={unread}
+          userName={session.user.fullName || session.user.email}
+        />
 
-      <main className="min-h-dvh pt-14 transition-[padding] duration-150 lg:pl-16">
-        <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">{children}</div>
-      </main>
-    </div>
+        <main className="min-h-dvh transition-[padding] duration-150 lg:pl-16">
+          <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">{children}</div>
+        </main>
+      </div>
+    </AppMenuProvider>
   );
 }

@@ -9752,6 +9752,41 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente:** merge/publicación del PR #241 con autorización aparte (re-corrida E2E de recepción ya verde en 8.359 sobre el código previo a estos ajustes de dibujo).
 
+## 2026-12-22 - Menú nuevo: sin barra verde, lateral abierto y menú a pantalla completa en celular (8.361)
+
+**Contexto:** diseño aprobado en `docs/diseno/menu/` (LEEME + láminas). Primero se mergeó la etapa 1 de Recepción (#241, sin publicar); este trabajo va en rama nueva desde ese master, **sin mergear ni publicar todavía**.
+
+**Hecho comprobado:**
+- **Computadora:** sin barra verde superior. Lateral blanco siempre abierto (260 px): logo `tuhotel`, hotel (selector si hay más de uno) y usuario arriba; módulos por grupo con el activo resaltado en suave; pie fijo con Buscar (dispara el buscador global, Ctrl+K intacto), Avisos (con contador), Seguridad y Salir; «Administración global» solo para quien ya la veía. Los grupos siguen siendo plegables en escritorio. El contenido corre fijo a 260 px (sin estado contraído ni hover que expanda).
+- **Celular:** sin barra verde ni fila de módulos. En los módulos no rediseñados, franja blanca fina y pegajosa con botón de menú (punto si hay avisos sin leer) y nombre del hotel (selector si hay más de uno). En «El día» la franja no está: el botón de menú va junto al título (componente `MobileMenuButton` vía contexto del layout). El menú abre a pantalla completa: cerrar (×), hotel + usuario, buscador general como campo, módulos en dos columnas por grupo con el actual en verde, y abajo Avisos (con cantidad), Seguridad y Salir.
+- **«El día» en computadora (ajustes del mismo diseño):** encabezados de tabla en Llegadas/Pronto (Hab. · Huésped · Estadía · Pago y llegada), pago en dos renglones (monto y situación) y buscador de Recepción en un solo campo con lupa (envía con Enter; la búsqueda automática al tipear se conserva).
+- **Sin funciones perdidas, mismos permisos:** selector de hotel, buscador general (Ctrl+K y overlay sin cambios), avisos con contador, seguridad, administración global solo para quien la ve, usuario y Salir se conservan en ambas vistas; las pantallas propias de venta (POS), editor de sitio/agenda y sitio público no usan esta barra (verificado por código: el `Sidebar` solo lo monta `(app)/layout`), así que no se tocaron. El menú lateral contraíble de la etapa anterior fue reemplazado por el diseño aprobado de siempre abierto.
+- **Verificación:** typecheck 0, lint 0, `npm test` **604+474**. Specs que dependen de la barra/menú corridos **una vez** (build fresca): **26 passed, 1 skipped, 0 failed** — `sidebar` (adaptado al menú siempre abierto, sin sacar comprobaciones de posición/recarga), `panel`, `rooms-create`, `reception`, `editor`, `object-rotation`, `object-video`, `site-header`. Capturas nuevas en `D:\Desktop\diseno-illustrator\capturas\menu-{celular-cerrado,celular-abierto,computadora}.png` (fuera del repo), revisadas contra las láminas; desborde a 390 px en menú abierto: 0.
+
+**Pendiente:** merge/publicación con autorización aparte. La etapa 1 de Recepción (#241) ya está en master pero sigue **sin publicar** (su publicación quedó autorizada solo hasta el merge en ese paso).
+
+## 2026-12-22 - Menú: lateral colapsable restaurado y cierre automático en celular (8.362)
+
+**Contexto:** ajuste sobre el PR #242 en la misma rama: (1) el lateral de escritorio vuelve a abrirse/cerrarse como en master (angosto con íconos, se abre al pasar el mouse o al recibir foco, botón para dejarlo fijo, recuerda la elección por cookie/localStorage y no salta al recargar) manteniendo el estilo nuevo y sin barra verde; (2) el menú móvil a pantalla completa se cierra solo al cambiar de página.
+
+**Hecho comprobado:**
+- **Colapsable restaurado:** `sidebar-expanded` vuelve a leerse en el servidor (cookie → `data-sidebar`, sin salto al recargar) y el toggle escribe cookie + localStorage y el atributo (el `main` corre por la regla CSS existente, ahora a 260 px). Cerrado: íconos de módulos y, abajo en columna, Buscar/Avisos/Seguridad/Salir solo con ícono (pie siempre visible: el nav scrollea solo); abierto: ícono y nombre. «Administración global» se puede usar en los dos estados (ícono solo cerrado, con etiqueta abierto/hover). Los grupos siguen siendo plegables en escritorio.
+- **Cierre automático en celular, en un solo lugar:** el proveedor del menú (`AppMenuProvider`) solo considera abierto el menú en la ruta donde se abrió; al cambiar de página (links, Avisos o resultados del buscador por Enter) la navegación lo cierra. Al elegir la página actual, el clic en cualquier enlace del menú lo cierra por una delegación única en la raíz del overlay. Nueva prueba en `sidebar.spec.ts` (390 px): navegar a Avisos cierra, y elegir «Recepción» estando en Recepción también cierra.
+- **Verificación:** typecheck 0, lint 0, `npm test` **604+474**. Specs de la barra/menú corridos **una vez**: **26 passed, 1 skipped, 1 failed**. Verdes: `panel`, `rooms-create`, `reception`, `editor`, `object-rotation`, `object-video`, `site-header` y el test de escritorio de `sidebar`. Fallo solo en el test móvil nuevo: sacaba el `hotelId` de la URL tras el login (cae en el selector de hotel, sin id) e iba a un hotel inexistente (403 del servidor, boundary «Algo salió mal») — causa del **test**, no del menú. Corrección aplicada sin re-correr por instrucción: el test ahora resuelve el hotel demo por slug con cliente admin, como los demás specs.
+- **Capturas nuevas:** `menu-computadora-cerrado.png` y `menu-computadora-abierto.png` en `D:\Desktop\diseno-illustrator\capturas\` (fuera del repo), revisadas contra el comportamiento pedido.
+
+**Pendiente:** re-corrida autorizada del test móvil nuevo de `sidebar.spec.ts` para cerrar la verificación; merge/publicación del PR #242 con autorización aparte.
+
+## 2026-12-22 - Re-corrida del test móvil de `sidebar.spec.ts`: verde (8.363)
+
+**Hecho comprobado:** con autorización expresa del responsable se corrió **una vez** la prueba móvil que había fallado en 8.362 («se cierra al navegar a Avisos y al elegir la página actual», `sidebar.spec.ts` con el `hotelId` resuelto por slug demo): **1 passed** (build fresca vía `test:e2e`, 21,3 s). Queda cerrada la verificación E2E del menú en esta rama: en la corrida anterior pasaron `panel`, `rooms-create`, `reception`, `editor`, `object-rotation`, `object-video`, `site-header` y el test de escritorio de `sidebar`.
+
+**Pendiente:** merge/publicación del PR #242 con autorización aparte.
+
+## 2026-12-22 - Menú cerrado en computadora: solo el cuadrado del ícono activo (8.364)
+
+**Hecho comprobado:** con el lateral contraído, el fondo suave del módulo activo ocupaba todo el ancho del enlace y se veía cortado/corrido a la izquierda. Ahora, contraído, el enlace no tiene fondo ancho ni padding lateral: se ve únicamente el cuadrado del ícono activo (y el suave en el resto), centrado en el riel; al expandirse (fijo o por hover) el fondo vuelve a ocupar la fila como en el diseño abierto. Verificado con typecheck 0, lint 0 y captura nueva `menu-computadora-cerrado.png` en `D:\Desktop\diseno-illustrator\capturas\` (fuera del repo), sin E2E en este ajuste. Con CI verde, el PR #242 se mergea a master sin publicar, por autorización del responsable en este mismo mensaje.
+
 ## 2026-12-22 - Recepción etapa 1: fila móvil según lámina (bloque único, sin flecha) y re-corrida de specs (8.358)
 
 **Contexto:** corrección sobre el PR #241 pedida por el responsable: en celular la tarjeta no coincidía con `1-dia-celular.png`. Sin tocar lógica de reservas/pagos ni otros módulos.

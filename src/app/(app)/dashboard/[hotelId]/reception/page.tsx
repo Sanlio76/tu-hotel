@@ -45,6 +45,7 @@ import { AutoRefresh } from "./auto-refresh";
 import { resolveShiftNote } from "../novedades/actions";
 import { ScanSessionLauncher } from "./scan-session";
 import { MobileReceptionSearchButton, ReceptionSearchForm } from "./search-form";
+import { MobileMenuButton } from "../../../sidebar";
 import { CheckInForm } from "./checkin-form";
 import { CopyCheckinLink } from "./copy-checkin-link";
 import { RegisterPaymentForm } from "../bookings/cuenta/[bookingId]/register-payment-form";
@@ -699,10 +700,10 @@ export default async function ReceptionPage({
     const stayInfo = <span className="block text-sm text-[var(--rec-ink,#1C2624)]">{stayText}</span>;
 
     const paymentInfo = (
-      <span className="flex flex-wrap items-baseline gap-x-1 text-[13px] leading-snug">
+      <span className="flex flex-wrap items-baseline gap-x-1 text-[13px] leading-snug lg:flex-col lg:flex-nowrap lg:items-start lg:gap-x-0 lg:gap-y-0.5">
         <span
           title={balance < 0 ? "Revisar antes del check-out" : undefined}
-          className={`whitespace-nowrap font-bold ${
+          className={`shrink-0 whitespace-nowrap font-bold ${
             balance > 0
               ? "text-[var(--rec-debt,#9A3B12)]"
               : balance < 0
@@ -718,10 +719,15 @@ export default async function ReceptionPage({
         </span>
         {statePart ? (
           <>
-            <span aria-hidden="true" className="whitespace-nowrap text-[var(--rec-muted,#5C6663)]">
+            <span
+              aria-hidden="true"
+              className="whitespace-nowrap text-[var(--rec-muted,#5C6663)] lg:hidden"
+            >
               ·
             </span>
-            <span className="whitespace-nowrap text-[var(--rec-muted,#5C6663)]">{statePart}</span>
+            <span className="shrink-0 whitespace-nowrap text-[var(--rec-muted,#5C6663)]">
+              {statePart}
+            </span>
           </>
         ) : null}
         {booking.charge_pin_locked_at ? (
@@ -907,7 +913,8 @@ export default async function ReceptionPage({
       {/* Refresco automático: llegadas y check-ins nuevos sin recargar a mano. */}
       <AutoRefresh />
       <header className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
+        <MobileMenuButton />
+        <div className="min-w-0 flex-1">
           <h1 className="rec-display text-[26px] leading-none font-extrabold text-[var(--rec-ink,#1C2624)] sm:text-3xl">
             Recepción
           </h1>
@@ -1168,6 +1175,16 @@ export default async function ReceptionPage({
           <EmptyState title="Todavía no hay llegadas" description="No hay llegadas para hoy." />
         ) : (
           <ul className="divide-y divide-[var(--rec-line,#E4E4DF)] overflow-hidden rounded-[var(--rec-radius-card,18px)] border border-[var(--rec-line,#E4E4DF)] bg-[var(--rec-surface,#FFFFFF)] shadow-sm">
+            <li
+              aria-hidden="true"
+              className="hidden items-center gap-x-3 px-5 py-3 text-[11px] font-semibold tracking-wider text-[var(--rec-muted,#5C6663)] uppercase lg:flex"
+            >
+              <span className="w-[58px] shrink-0">Hab.</span>
+              <span className="min-w-0 flex-1">Huésped</span>
+              <span className="w-44 shrink-0">Estadía</span>
+              <span className="basis-60 shrink-0">Pago y llegada</span>
+              <span className="w-[104px] shrink-0" />
+            </li>
             {arrivals.map((booking) => (
               <BookingCard key={booking.id} booking={booking} showQr>
                 {canOperate && (
@@ -1186,6 +1203,16 @@ export default async function ReceptionPage({
           <EmptyState title="Sin llegadas para mañana" description="Ninguna reserva confirmada para mañana." />
         ) : (
           <ul className="divide-y divide-[var(--rec-line,#E4E4DF)] overflow-hidden rounded-[var(--rec-radius-card,18px)] border border-[var(--rec-line,#E4E4DF)] bg-[var(--rec-surface,#FFFFFF)] shadow-sm">
+            <li
+              aria-hidden="true"
+              className="hidden items-center gap-x-3 px-5 py-3 text-[11px] font-semibold tracking-wider text-[var(--rec-muted,#5C6663)] uppercase lg:flex"
+            >
+              <span className="w-[58px] shrink-0">Hab.</span>
+              <span className="min-w-0 flex-1">Huésped</span>
+              <span className="w-44 shrink-0">Estadía</span>
+              <span className="basis-60 shrink-0">Pago y llegada</span>
+              <span className="w-[104px] shrink-0" />
+            </li>
             {arrivingSoon.map((booking) => (
               <BookingCard key={booking.id} booking={booking} showQr>
                 {canOperate && (
