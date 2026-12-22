@@ -280,7 +280,8 @@ test.describe("recepción: llegadas", () => {
         "href",
         `/dashboard/${hotelId}/bookings#booking-${lateCode}`,
       );
-      await expect(lateCard.getByLabel(/Seña/)).toBeVisible();
+      await lateCard.getByRole("link", { name: "Check-in", exact: true }).click();
+      await expect(page.getByLabel("Seña ($)", { exact: true })).toBeVisible();
 
       const earlyCode = `QA-EARLY-${stamp}`;
       await makeRawBooking(earlyCode, "checked_in", plusDays(today, 1), plusDays(today, 3));
@@ -304,10 +305,11 @@ test.describe("recepción: llegadas", () => {
       await page.goto(`/dashboard/${hotelId}/reception?code=${code5}`);
       const card5 = page.locator("li", { hasText: code5 }).first();
       await expect(card5).toBeVisible({ timeout: 30000 });
-      const depositInput = card5.getByLabel(/Seña/);
+      await card5.getByRole("link", { name: "Check-in", exact: true }).click();
+      const depositInput = page.getByLabel("Seña ($)", { exact: true });
       await depositInput.fill("99999");
-      await card5.getByRole("button", { name: "Check-in", exact: true }).click();
-      await expect(card5.getByRole("alert")).toContainText(/supera el saldo/, { timeout: 20000 });
+      await page.getByRole("button", { name: "Hacer check-in" }).click();
+      await expect(page.getByText(/supera el saldo/)).toBeVisible({ timeout: 20000 });
       await expect(depositInput).toHaveValue("99999");
       const stillConfirmed = await admin
         .from("bookings")
@@ -317,7 +319,7 @@ test.describe("recepción: llegadas", () => {
       expect(stillConfirmed.data!.status).toBe("confirmed");
 
       await depositInput.fill("400");
-      await card5.getByRole("button", { name: "Check-in", exact: true }).click();
+      await page.getByRole("button", { name: "Hacer check-in" }).click();
       await expect(page.getByText("Código para cargos a la habitación")).toBeVisible({
         timeout: 30000,
       });
@@ -355,6 +357,38 @@ test.describe("recepción: llegadas", () => {
         .limit(1);
       expect(audits).toHaveLength(1);
       expect(JSON.stringify(audits![0].detail)).not.toContain("Acompañante Editado");
+
+      // Etapa 2: escribir un nombre sin guardar, marcar una llegada y
+      // verificar que lo tipeado no se pierde; después, guardar persiste.
+      const code7 = `QA-REC7-${stamp}`;
+      const booking7 = await makeBooking(code7, "QA Llegada Gómez");
+      await page.goto(`/dashboard/${hotelId}/reception?code=${code7}`);
+      const card7 = page.locator("li", { hasText: code7 }).first();
+      await expect(card7).toBeVisible({ timeout: 30000 });
+      await card7.getByRole("link", { name: "Check-in", exact: true }).click();
+      await expect(page.getByRole("heading", { name: /Check-in/ })).toBeVisible({
+        timeout: 30000,
+      });
+      const name2 = page.getByLabel("Nombre persona 2");
+      await name2.fill("Acompañante Sin Guardar");
+      await page
+        .getByRole("button", { name: /Marcar llegada de QA Llegada Gómez/ })
+        .click();
+      await expect(name2).toHaveValue("Acompañante Sin Guardar");
+      await expect(
+        page.getByRole("button", { name: /Desmarcar llegada de QA Llegada Gómez/ }),
+      ).toBeVisible();
+      await page.getByRole("button", { name: "Guardar personas" }).click();
+      await expect(page.getByText(/Personas actualizadas/)).toBeVisible({
+        timeout: 30000,
+      });
+      const { data: edited7 } = await admin
+        .from("booking_guests")
+        .select("full_name")
+        .eq("booking_id", booking7)
+        .eq("position", 2)
+        .single();
+      expect(edited7!.full_name).toBe("Acompañante Sin Guardar");
 
       // Una `pending` encontrada por búsqueda no muestra el formulario
       // (la RPC 0149 solo admite confirmed/checked_in).

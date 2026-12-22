@@ -21,6 +21,9 @@ export function CheckInForm({
   suggestedDepositCents,
   depositPercent,
   methods,
+  formId,
+  hideSubmit = false,
+  returnTo,
 }: {
   hotelId: string;
   bookingId: string;
@@ -30,6 +33,10 @@ export function CheckInForm({
   suggestedDepositCents?: number | null;
   depositPercent?: number | null;
   methods: Array<{ value: string; label: string }>;
+  /** id para enviar desde un botón externo (pantalla propia de check-in). */
+  formId?: string;
+  hideSubmit?: boolean;
+  returnTo?: string;
 }) {
   const [state, dispatch, pending] = useActionState<CheckInState, FormData>(checkInAction, {
     error: null,
@@ -42,11 +49,16 @@ export function CheckInForm({
   const [method, setMethod] = useState(methods[0]?.value ?? "cash");
 
   return (
-    <form action={dispatch} className="mt-3 flex flex-wrap items-end gap-2">
+    <form
+      id={formId}
+      action={dispatch}
+      className={`${hideSubmit ? "" : "mt-3 "}flex flex-wrap items-end gap-2`}
+    >
       <input type="hidden" name="hotelId" value={hotelId} />
       <input type="hidden" name="bookingId" value={bookingId} />
       <input type="hidden" name="bookingCode" value={bookingCode} />
       {tab && <input type="hidden" name="tab" value={tab} />}
+      {returnTo && <input type="hidden" name="returnTo" value={returnTo} />}
       {canPay && (
         <>
           <label className="text-xs text-stone-600">
@@ -83,9 +95,11 @@ export function CheckInForm({
           </select>
         </>
       )}
-      <button type="submit" disabled={pending} className={buttonClass("primary", "sm")}>
-        Check-in
-      </button>
+      {!hideSubmit && (
+        <button type="submit" disabled={pending} className={buttonClass("primary", "sm")}>
+          Check-in
+        </button>
+      )}
       {state.error && (
         <p
           role="alert"

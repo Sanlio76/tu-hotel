@@ -460,7 +460,10 @@ export function Sidebar({
   const hotelId = match?.[1] ?? null;
   const moduleKey = match?.[2] ?? null;
   const hotel = hotels.find((h) => h.hotelId === hotelId) ?? null;
-  const isReceptionRoot = hotelId !== null && pathname === `/dashboard/${hotelId}/reception`;
+  const isReceptionRoot =
+    hotelId !== null &&
+    (pathname === `/dashboard/${hotelId}/reception` ||
+      pathname.startsWith(`/dashboard/${hotelId}/reception/`));
 
   function changeHotel(id: string) {
     setMenuOpen(false);

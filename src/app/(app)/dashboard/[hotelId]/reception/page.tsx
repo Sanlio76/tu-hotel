@@ -1,6 +1,5 @@
 import { headers } from "next/headers";
 import Link from "next/link";
-import { Bricolage_Grotesque, Inter } from "next/font/google";
 
 import { requirePermission } from "@/lib/auth/session";
 import { accountSummary } from "@/lib/booking-account";
@@ -16,7 +15,6 @@ import {
 } from "@/lib/reception-lists";
 import { formatGuestPinRenewalBadge } from "@/lib/guest-pin-renewal";
 import { can } from "@/lib/permissions";
-import { suggestedCheckinDepositCents } from "@/lib/payment-registration";
 import { qrDataURL } from "@/lib/qr";
 import { createClient } from "@/lib/supabase/server";
 import { sanitizeIlike } from "@/lib/pagination";
@@ -30,15 +28,11 @@ import { ActionBar } from "@/components/ui/action-bar";
 import { ReceptionBookingCard, type BookingCardAction } from "./booking-card";
 import "./reception-tokens.css";
 
-import { PrintButton } from "@/components/ui/print-button";
 
 import {
   checkOut,
   issueChargePin,
-  markAllGuestsArrived,
-  markGuestArrival,
   registerPayment,
-  saveBookingGuests,
   whatsappStayPin,
 } from "./actions";
 import { AutoRefresh } from "./auto-refresh";
@@ -46,80 +40,13 @@ import { resolveShiftNote } from "../novedades/actions";
 import { ScanSessionLauncher } from "./scan-session";
 import { MobileReceptionSearchButton, ReceptionSearchForm } from "./search-form";
 import { MobileMenuButton } from "../../../sidebar";
-import { CheckInForm } from "./checkin-form";
-import { CopyCheckinLink } from "./copy-checkin-link";
 import { RegisterPaymentForm } from "../bookings/cuenta/[bookingId]/register-payment-form";
 import { CheckoutForm } from "@/components/checkout-form";
+import { bricolage, inter } from "./fonts";
+import { GuestList } from "./guest-list";
+import { PinCard } from "./pin-card";
+import type { BookingRow } from "./guest-list";
 
-// Tipografías de la etapa 1 de Recepción (láminas aprobadas): se cargan
-// solo para esta pantalla y se exponen como variables para los tokens.
-const bricolage = Bricolage_Grotesque({
-  subsets: ["latin"],
-  weight: ["800"],
-  variable: "--font-bricolage",
-});
-const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-inter",
-});
-
-const METHODS = [
-  { value: "cash", label: "Efectivo" },
-  { value: "debit", label: "Débito" },
-  { value: "credit", label: "Crédito" },
-  { value: "transfer", label: "Transferencia" },
-  { value: "qr", label: "QR" },
-  { value: "other", label: "Otro" },
-];
-
-type GuestRow = {
-  id: string;
-  position: number;
-  full_name: string;
-  document_type: string | null;
-  document_number: string | null;
-  arrived_at: string | null;
-};
-
-type BookingRow = {
-  id: string;
-  guest_id: string | null;
-  code: string;
-  check_in: string;
-  check_out: string;
-  status: string;
-  total_cents: number;
-  invoice_number: string | null;
-  adults: number;
-  children: number;
-  checkin_token: string | null;
-  charge_pin_locked_at: string | null;
-  guest_pin_renewals_count: number;
-  guest_pin_last_renewed_at: string | null;
-  guests: { full_name: string; phone: string | null } | null;
-  booking_rooms: {
-    id: string;
-    room_id: string;
-    check_in: string;
-    check_out: string;
-    status: string;
-    rooms: { code: string } | null;
-  }[];
-  payments: { amount_cents: number }[];
-  booking_charges: {
-    id: string;
-    description: string;
-    amount_cents: number;
-    source: string;
-    pos_sale_id: string | null;
-    voided_at: string | null;
-    requested_by: string | null;
-    request_channel: string | null;
-    one_time_code_id: string | null;
-  }[];
-  booking_guests: GuestRow[];
-};
 
 const STATUS_LABELS: Record<string, string> = {
   pending: "Pendiente",
@@ -130,314 +57,6 @@ const STATUS_LABELS: Record<string, string> = {
 
 function balanceOf(booking: BookingRow): number {
   return accountSummary(booking).balanceCents;
-}
-
-function GuestList({
-  booking,
-  hotelId,
-  hotelSlug,
-  canOperate,
-  tab,
-  stayQr,
-  stayUrl,
-}: {
-  booking: BookingRow;
-  hotelId: string;
-  hotelSlug: string;
-  canOperate: boolean;
-  tab?: string;
-  stayQr?: string | null;
-  stayUrl?: string | null;
-}) {
-  const guests = [...(booking.booking_guests ?? [])].sort(
-    (a, b) => a.position - b.position,
-  );
-
-  const checkinPath = booking.checkin_token
-    ? `/h/${hotelSlug}/checkin/${booking.checkin_token}`
-    : null;
-  const stayPath = booking.checkin_token
-    ? `/h/${hotelSlug}/mi-estadia/${booking.checkin_token}`
-    : null;
-
-  const expectedCount = booking.adults + booking.children;
-  const guestsByPosition = new Map(guests.map((g) => [g.position, g]));
-  // Con una sola persona no hace falta cargar nombres: es el titular de la ficha.
-  // Solo en reservas confirmadas o en casa: la RPC `save_booking_guests`
-  // (0149) rechaza el resto (p. ej. una `pending` encontrada por búsqueda).
-  const namesForm =
-    canOperate &&
-    expectedCount > 1 &&
-    (booking.status === "confirmed" || booking.status === "checked_in") ? (
-    <form action={saveBookingGuests} className="mt-3 space-y-2">
-      <input type="hidden" name="hotelId" value={hotelId} />
-      <input type="hidden" name="bookingId" value={booking.id} />
-      <input type="hidden" name="bookingCode" value={booking.code} />
-      {tab && <input type="hidden" name="tab" value={tab} />}
-      <p className="text-xs font-semibold text-stone-700">
-        Personas de la reserva ({expectedCount})
-      </p>
-      {Array.from({ length: expectedCount }, (_, i) => i + 1).map((pos) => (
-        <div key={pos} className="flex flex-wrap gap-2">
-          <input
-            name={`guestName${pos}`}
-            defaultValue={
-              guestsByPosition.get(pos)?.full_name ??
-              (pos === 1 ? (booking.guests?.full_name ?? "") : "")
-            }
-            placeholder={pos === 1 ? "Titular" : `Persona ${pos}`}
-            aria-label={`Nombre persona ${pos}`}
-            className="w-44 min-h-[var(--rec-control-h,44px)] rounded-lg border border-stone-300 px-2 py-1.5 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
-          />
-          <input
-            name={`guestDoc${pos}`}
-            defaultValue={guestsByPosition.get(pos)?.document_number ?? ""}
-            placeholder="Documento"
-            aria-label={`Documento persona ${pos}`}
-            className="w-36 min-h-[var(--rec-control-h,44px)] rounded-lg border border-stone-300 px-2 py-1.5 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
-          />
-        </div>
-      ))}
-      <Button type="submit" size="touch">
-        Guardar personas
-      </Button>
-    </form>
-  ) : null;
-
-  const stayQrDetails = stayQr && stayUrl ? (
-    <details className="min-w-0">
-      <summary
-        className={`cursor-pointer list-none ${buttonClass("accentOutline", "touch")} [&::-webkit-details-marker]:hidden`}
-      >
-        QR
-      </summary>
-      <div className="mt-2 flex max-w-full flex-wrap items-center gap-3 rounded-lg border border-stone-200 bg-white p-3">
-        <details>
-          <summary
-            className="cursor-pointer list-none [&::-webkit-details-marker]:hidden"
-            aria-label="Ampliar QR de Mi Estadía"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={stayQr} alt={`QR Mi Estadía ${booking.code}`} width={140} height={140} />
-          </summary>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={stayQr}
-            alt={`QR Mi Estadía ${booking.code} ampliado`}
-            width={320}
-            height={320}
-            className="mt-2 rounded-lg border border-stone-200"
-          />
-        </details>
-        <div className="min-w-0">
-          <p className="text-xs font-semibold text-stone-700">Portal del huésped</p>
-          <p className="mt-1 font-mono text-xs break-all text-stone-500">{stayUrl}</p>
-          <p className="mt-1 text-xs text-stone-500">
-            Escaneá con tu celular o tocá el QR para agrandarlo.
-          </p>
-        </div>
-      </div>
-    </details>
-  ) : null;
-
-  if (guests.length === 0) {
-    return (
-      <div className="mt-3">
-        <Alert
-          tone="warning"
-          title="El huésped todavía no completó los datos"
-          action={
-            checkinPath ? (
-              <>
-                <Link
-                  href={checkinPath}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={buttonClass("primary", "touch")}
-                >
-                  Completar datos
-                </Link>
-                {stayQrDetails}
-                <CopyCheckinLink path={checkinPath} />
-                {stayPath && (
-                  <>
-                    <CopyCheckinLink
-                      path={stayPath}
-                      label="Copiar enlace de Mi estadía"
-                    />
-                    <Link
-                      href={stayPath}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={buttonClass("accentOutline", "touch")}
-                    >
-                      Ver como huésped
-                    </Link>
-                  </>
-                )}
-              </>
-            ) : undefined
-          }
-        >
-          Todavía no cargó los nombres de las personas que vienen.
-        </Alert>
-        {stayPath && canOperate && (
-          <form action={whatsappStayPin} className="mt-2 flex flex-wrap items-end gap-2">
-            <input type="hidden" name="hotelId" value={hotelId} />
-            <input type="hidden" name="bookingId" value={booking.id} />
-            <input type="hidden" name="kind" value="stay" />
-            <label className="text-xs text-stone-600">
-              WhatsApp del huésped
-              <input
-                name="phone"
-                type="tel"
-                inputMode="tel"
-                placeholder="Celular para enviar el enlace"
-                defaultValue={booking.guests?.phone ?? ""}
-                className="mt-1 block w-52 min-h-[var(--rec-control-h,44px)] rounded-lg border border-stone-300 px-2 py-1.5 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
-              />
-            </label>
-            <Button type="submit" variant="accentOutline" size="touch">
-              Enviar por WhatsApp
-            </Button>
-          </form>
-        )}
-        {namesForm}
-      </div>
-    );
-  }
-
-  const arrived = guests.filter((guest) => guest.arrived_at).length;
-
-  // Con todas las personas adentro, el control de llegadas ya no hace falta en la tarjeta.
-  if (arrived === guests.length) return null;
-
-  return (
-    <div className="mt-3 rounded-lg border border-stone-200 bg-stone-50 p-3">
-      <p className="text-xs font-medium text-stone-700">
-        Llegadas: {arrived} de {guests.length}
-        {arrived < guests.length ? ` · faltan ${guests.length - arrived}` : " · completo"}
-      </p>
-      {stayPath && (
-        <div className="mt-2 flex flex-wrap gap-2">
-          {stayQrDetails}
-          <CopyCheckinLink
-            path={stayPath}
-            label="Copiar enlace de Mi estadía"
-          />
-          <Link
-            href={stayPath}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={buttonClass("accentOutline", "touch")}
-          >
-            Ver como huésped
-          </Link>
-        </div>
-      )}
-      {stayPath && canOperate && (
-        <form action={whatsappStayPin} className="mt-2 flex flex-wrap items-end gap-2">
-          <input type="hidden" name="hotelId" value={hotelId} />
-          <input type="hidden" name="bookingId" value={booking.id} />
-          <input type="hidden" name="kind" value="stay" />
-          <label className="text-xs text-stone-600">
-            WhatsApp del huésped
-            <input
-              name="phone"
-              type="tel"
-              inputMode="tel"
-              placeholder="Celular para enviar el enlace"
-              defaultValue={booking.guests?.phone ?? ""}
-              className="mt-1 block w-52 min-h-[var(--rec-control-h,44px)] rounded-lg border border-stone-300 px-2 py-1.5 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
-            />
-          </label>
-          <Button type="submit" variant="accentOutline" size="touch">
-            Enviar por WhatsApp
-          </Button>
-        </form>
-      )}
-      {canOperate && arrived < guests.length && (
-        <form action={markAllGuestsArrived} className="mt-2">
-          <input type="hidden" name="hotelId" value={hotelId} />
-          <input type="hidden" name="bookingId" value={booking.id} />
-          <input type="hidden" name="bookingCode" value={booking.code} />
-          {tab && <input type="hidden" name="tab" value={tab} />}
-          <Button type="submit" size="touch">
-            Llegaron todos
-          </Button>
-        </form>
-      )}
-      <ul className="mt-2 space-y-1.5">
-        {guests.map((guest) => (
-          <li key={guest.id} className="text-sm">
-            {canOperate ? (
-              <form action={markGuestArrival}>
-                <input type="hidden" name="hotelId" value={hotelId} />
-                <input type="hidden" name="guestId" value={guest.id} />
-                <input type="hidden" name="bookingCode" value={booking.code} />
-                {tab && <input type="hidden" name="tab" value={tab} />}
-                <input
-                  type="hidden"
-                  name="arrived"
-                  value={guest.arrived_at ? "0" : "1"}
-                />
-                <button
-                  type="submit"
-                  aria-label={guest.arrived_at ? "Desmarcar llegada" : "Marcar llegada"}
-                  className="flex w-full items-center gap-2 text-left"
-                >
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      width: 20,
-                      height: 20,
-                      flexShrink: 0,
-                      display: "inline-grid",
-                      placeItems: "center",
-                      border: "2px solid #047857",
-                      borderRadius: 5,
-                      background: guest.arrived_at ? "#047857" : "transparent",
-                      color: "#fff",
-                      fontSize: 14,
-                      lineHeight: 1,
-                    }}
-                  >
-                    {guest.arrived_at ? "✓" : ""}
-                  </span>
-                  <span
-                    className={`min-w-0 flex-1 ${guest.arrived_at ? "text-emerald-800" : "text-stone-700"}`}
-                  >
-                    {titleCaseName(guest.full_name)}
-                    {guest.document_number ? (
-                      <span className="ml-1 text-xs text-stone-500">
-                        ({guest.document_type?.toUpperCase() ?? "Doc."}{" "}
-                        {guest.document_number})
-                      </span>
-                    ) : null}
-                    {guest.arrived_at ? " ✓" : ""}
-                  </span>
-                </button>
-              </form>
-            ) : (
-              <span
-                className={`min-w-0 ${guest.arrived_at ? "text-emerald-800" : "text-stone-700"}`}
-              >
-                {titleCaseName(guest.full_name)}
-                {guest.document_number ? (
-                  <span className="ml-1 text-xs text-stone-500">
-                    ({guest.document_type?.toUpperCase() ?? "Doc."}{" "}
-                    {guest.document_number})
-                  </span>
-                ) : null}
-                {guest.arrived_at ? " ✓" : ""}
-              </span>
-            )}
-          </li>
-        ))}
-      </ul>
-      {namesForm}
-    </div>
-  );
 }
 
 export default async function ReceptionPage({
@@ -475,14 +94,6 @@ export default async function ReceptionPage({
   const chargeRequiresPin =
     ((hotelSettingsRow?.settings ?? {}) as { pos_charge_requires_pin?: boolean | null })
       .pos_charge_requires_pin ?? false;
-  // Seña sugerida al hacer check-in: porcentaje configurable del hotel
-  // (mismo deposit_percent que la seña web). Sin porcentaje, sin sugerencia.
-  const checkinDepositPercent =
-    ((hotelSettingsRow?.settings ?? {}) as { deposit_percent?: number | null }).deposit_percent ??
-    null;
-  const suggestedFor = (totalCents: number) =>
-    suggestedCheckinDepositCents(totalCents, checkinDepositPercent);
-
   const select =
     "id, guest_id, code, check_in, check_out, status, total_cents, invoice_number, adults, children, checkin_token, charge_pin_locked_at, guest_pin_renewals_count, guest_pin_last_renewed_at, guests(full_name, phone), booking_rooms(id, room_id, check_in, check_out, status, rooms(code)), payments(amount_cents), booking_charges(id, description, amount_cents, source, pos_sale_id, voided_at, requested_by, request_channel, one_time_code_id), booking_guests(id, position, full_name, document_type, document_number, arrived_at)";
 
@@ -801,7 +412,11 @@ export default async function ReceptionPage({
       });
       actions.push({ kind: "toggle-detail", label: "Check-out" });
     } else if (canOperate && booking.status === "confirmed") {
-      actions.push({ kind: "toggle-detail", label: "Check-in" });
+      actions.push({
+        kind: "link",
+        label: "Check-in",
+        href: `/dashboard/${hotelId}/reception/checkin/${booking.id}`,
+      });
     }
 
     return (
@@ -1030,59 +645,24 @@ export default async function ReceptionPage({
       )}
 
       {pin && canOperate && (
-        <section
-          id="charge-pin-card"
-          className="mx-auto w-full max-w-sm rounded-2xl border border-brand-200 bg-brand-50 p-5 text-center shadow-sm"
-        >
-          <style>{`
-            @media print {
-              body * { visibility: hidden; }
-              #charge-pin-card, #charge-pin-card * { visibility: visible; }
-              #charge-pin-card {
-                position: absolute; left: 0; top: 0; width: 85mm;
-                border: none; box-shadow: none; background: white;
-              }
-              @page { size: 85mm auto; margin: 3mm; }
-            }
-          `}</style>
-          <p className="text-sm font-bold">{hotel.hotelName}</p>
-          <p className="mt-1 text-xs font-medium uppercase tracking-wide text-stone-500">
-            Código para cargos a la habitación
-          </p>
-          <p className="mt-3 font-mono text-4xl font-bold tracking-[0.3em]">{pin}</p>
-          {(() => {
+        <PinCard
+          pin={pin}
+          hotelName={hotel.hotelName}
+          closeHref={`/dashboard/${hotelId}/reception?tab=${activeTab}${searchCode ? `&code=${encodeURIComponent(searchCode)}` : ""}`}
+          roomsLine={(() => {
             const match = [...bookings, ...found].find(
               (b) => b.code === searchCode.toUpperCase(),
             );
-            if (!match) return null;
+            if (!match) return undefined;
             const rooms = currentLines(match.booking_rooms, today)
               .map((l) => l.rooms?.code ?? "?")
               .join(", ");
             const surname = match.guests?.full_name
               ? (match.guests.full_name.trim().split(/\s+/).pop() ?? "")
               : "";
-            return (
-              <p className="mt-2 text-sm text-stone-600">
-                Habitación {rooms}
-                {surname ? ` · ${surname}` : ""} · {match.code}
-              </p>
-            );
+            return `Habitación ${rooms}${surname ? ` · ${surname}` : ""} · ${match.code}`;
           })()}
-          <p className="mt-3 text-xs leading-relaxed text-stone-600">
-            Guardá este código: te lo van a pedir para cargar consumos a tu
-            habitación (cafetería o room service, también por teléfono). Sin
-            el código no se puede cargar a la cuenta.
-          </p>
-          <div className="mt-4 flex items-center justify-center gap-3 print:hidden">
-            <PrintButton label="Imprimir tarjeta" />
-            <Link
-              href={`/dashboard/${hotelId}/reception?tab=${activeTab}${searchCode ? `&code=${encodeURIComponent(searchCode)}` : ""}`}
-              className="text-xs text-stone-500 underline hover:text-stone-900"
-            >
-              Cerrar tarjeta
-            </Link>
-          </div>
-        </section>
+        />
       )}
 
       {searchCode && (
@@ -1121,9 +701,6 @@ export default async function ReceptionPage({
                     ) : undefined
                   }
                 >
-                  {canOperate && booking.status === "confirmed" && (
-                    <CheckInForm bookingId={booking.id} bookingCode={booking.code} hotelId={hotelId} canPay={canPay} tab={activeTab} suggestedDepositCents={suggestedFor(booking.total_cents)} depositPercent={checkinDepositPercent} methods={METHODS} />
-                  )}
                   {canOperate && booking.status === "checked_in" && (
                     <CheckoutActions booking={booking} />
                   )}
@@ -1186,11 +763,7 @@ export default async function ReceptionPage({
               <span className="w-[104px] shrink-0" />
             </li>
             {arrivals.map((booking) => (
-              <BookingCard key={booking.id} booking={booking} showQr>
-                {canOperate && (
-                  <CheckInForm bookingId={booking.id} bookingCode={booking.code} hotelId={hotelId} canPay={canPay} tab={activeTab} suggestedDepositCents={suggestedFor(booking.total_cents)} depositPercent={checkinDepositPercent} methods={METHODS} />
-                )}
-              </BookingCard>
+              <BookingCard key={booking.id} booking={booking} showQr />
             ))}
           </ul>
         )}
@@ -1214,11 +787,7 @@ export default async function ReceptionPage({
               <span className="w-[104px] shrink-0" />
             </li>
             {arrivingSoon.map((booking) => (
-              <BookingCard key={booking.id} booking={booking} showQr>
-                {canOperate && (
-                  <CheckInForm bookingId={booking.id} bookingCode={booking.code} hotelId={hotelId} canPay={canPay} tab={activeTab} suggestedDepositCents={suggestedFor(booking.total_cents)} depositPercent={checkinDepositPercent} methods={METHODS} />
-                )}
-              </BookingCard>
+              <BookingCard key={booking.id} booking={booking} showQr />
             ))}
           </ul>
         )}
