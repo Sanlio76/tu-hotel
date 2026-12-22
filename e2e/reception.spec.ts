@@ -390,6 +390,60 @@ test.describe("recepción: llegadas", () => {
         .single();
       expect(edited7!.full_name).toBe("Acompañante Sin Guardar");
 
+      // Etapa 3: pantalla propia de check-out. La cuenta muestra
+      // «Alojamiento · noches», «Consumos» y «Pagado» (total de pagos, no
+      // solo la seña); un pago mayor al saldo vuelve en línea sin salir de
+      // la pantalla; registrar el saldo deja la cuenta en «Pagado» y el
+      // cierre vuelve a la lista con el comprobante guardado.
+      const code8 = `QA-REC8-${stamp}`;
+      const booking8 = await makeBooking(code8, "QA Cierre Gómez");
+      await admin
+        .from("bookings")
+        .update({ status: "checked_in" })
+        .eq("id", booking8);
+      await admin.from("payments").insert({
+        hotel_id: hotelId,
+        booking_id: booking8,
+        amount_cents: 40000,
+        method: "cash",
+        type: "deposit",
+      });
+      await page.goto(`/dashboard/${hotelId}/reception?code=${code8}`);
+      const card8 = page.locator("li", { hasText: code8 }).first();
+      await expect(card8).toBeVisible({ timeout: 30000 });
+      await card8.getByRole("link", { name: "Check-out", exact: true }).click();
+      await expect(page.getByRole("heading", { name: /Check-out/ })).toBeVisible({
+        timeout: 30000,
+      });
+      await expect(page.getByText("Alojamiento · 2 noches")).toBeVisible();
+      await expect(page.getByText("Pagado", { exact: true })).toBeVisible();
+      await expect(page.getByText(/Queda un saldo de \$ 600/)).toBeVisible();
+      const amount8 = page.getByLabel("Importe ($)", { exact: true });
+      await amount8.fill("99999");
+      await page.getByRole("button", { name: "Registrar pago", exact: true }).click();
+      await expect(page.getByText(/en efectivo\?/)).toBeVisible();
+      await page.getByRole("button", { name: "Sí, registrar pago" }).click();
+      await expect(page.getByText(/supera el saldo/)).toBeVisible({ timeout: 20000 });
+      await expect(amount8).toHaveValue("99999");
+      await expect(page).toHaveURL(new RegExp(`/reception/checkout/${booking8}`));
+      await amount8.fill("600");
+      await page.getByRole("button", { name: "Registrar pago", exact: true }).click();
+      await page.getByRole("button", { name: "Sí, registrar pago" }).click();
+      await expect(page.getByText(/Pago registrado/)).toBeVisible({ timeout: 20000 });
+      await expect(page.getByText("Pagado", { exact: true }).last()).toBeVisible();
+      await page.locator('input[name="invoiceNumber"]').fill("B 0003-00001999");
+      await page.getByRole("button", { name: "Hacer check-out" }).first().click();
+      await expect(page.getByText("Check-out registrado")).toBeVisible({
+        timeout: 30000,
+      });
+      const { data: closed8 } = await admin
+        .from("bookings")
+        .select("status, invoice_number")
+        .eq("id", booking8)
+        .single();
+      expect(closed8!.status).toBe("checked_out");
+      expect(closed8!.invoice_number).toBe("B 0003-00001999");
+
       // Una `pending` encontrada por búsqueda no muestra el formulario
       // (la RPC 0149 solo admite confirmed/checked_in).
       const pendingCode = `QA-PNDG-${stamp}`;

@@ -318,29 +318,27 @@ test.describe("comercio (POS)", () => {
       // Cobrar: la prueba NO registra pagos. Los pagos son inmutables (trigger
       // payments_no_delete) y cada corrida dejaba una reserva con su pago en el
       // demo (E.146). Se prueba el formulario con un importe inválido.
-      // La tarjeta de En casa es la que trae el formulario de check-out.
-      const card = page
-        .locator("li", { hasText: code })
-        .filter({ has: page.locator('input[name="invoiceNumber"]') })
-        .first();
-      await card.locator('input[name="amountPesos"]').fill("99999");
-      await card.getByRole("button", { name: "Registrar pago" }).click();
-      await card.getByRole("button", { name: "Sí, registrar pago" }).click();
+      // Etapa 3: el pago y el cierre viven en la pantalla propia de check-out.
+      const card = page.locator("li", { hasText: code }).first();
+      await card.getByRole("link", { name: "Check-out", exact: true }).click();
+      await expect(page.getByRole("heading", { name: /Check-out/ })).toBeVisible({
+        timeout: 30000,
+      });
+      const amountInput = page.locator('input[name="amountPesos"]');
+      await amountInput.fill("99999");
+      await page.getByRole("button", { name: "Registrar pago", exact: true }).click();
+      await expect(page.getByText(/en efectivo\?/)).toBeVisible();
+      await page.getByRole("button", { name: "Sí, registrar pago" }).click();
       // El error vuelve en línea (sin recargar) y el importe tipeado se conserva.
-      await expect(card.getByRole("alert")).toBeVisible({ timeout: 20000 });
-      await expect(card.locator('input[name="amountPesos"]')).toHaveValue("99999");
+      await expect(page.getByText(/supera el saldo/)).toBeVisible({ timeout: 20000 });
+      await expect(amountInput).toHaveValue("99999");
 
       // Check-out con saldo pendiente ($4.400): pide motivo, y N° de comprobante.
-      // El error vuelve a la pestaña por defecto: se reabre la reserva.
-      await page.goto(`/dashboard/${hotelId}/reception?tab=en-casa&code=${code}`);
-      const cardCheckOut = page
-        .locator("li", { hasText: code })
-        .filter({ has: page.locator('input[name="invoiceNumber"]') })
-        .first();
-      await expect(cardCheckOut.getByText(/Queda un saldo pendiente de \$\s?4\.400/)).toBeVisible();
-      await cardCheckOut.locator('input[name="balanceReason"]').fill("Prueba E2E sin cobro");
-      await cardCheckOut.locator('input[name="invoiceNumber"]').fill("B 0003-00001234");
-      await cardCheckOut.getByRole("button", { name: "Check-out", exact: true }).click();
+      await page.goto(`/dashboard/${hotelId}/reception/checkout/${bookingId}`);
+      await expect(page.getByText(/Queda un saldo de \$\s?4\.400/)).toBeVisible();
+      await page.locator('input[name="balanceReason"]').fill("Prueba E2E sin cobro");
+      await page.locator('input[name="invoiceNumber"]').fill("B 0003-00001234");
+      await page.getByRole("button", { name: "Hacer check-out" }).first().click();
       await expect(page.getByText("Check-out registrado")).toBeVisible({
         timeout: 20000,
       });
