@@ -131,10 +131,8 @@ test.describe("recepción: llegadas", () => {
 
       // «Llegaron todos»: marca a las 3 personas, emite el código de cargo y
       // el control de llegadas se oculta (queda la etiqueta "todos" en la tarjeta).
-      // Etapa 1: el detalle de la tarjeta arranca colapsado y se abre primero.
-      await card
-        .getByRole("button", { name: `Ver detalle de la reserva ${code1}` })
-        .click();
+      // La búsqueda por código devuelve una sola reserva: su tarjeta ya
+      // aparece abierta (etapa 1, ajuste 22/12) y el control está a la vista.
       await card.getByRole("button", { name: /Llegaron todos/ }).click();
       await expect(card.getByText("todos", { exact: true })).toBeVisible({
         timeout: 30000,
@@ -280,9 +278,6 @@ test.describe("recepción: llegadas", () => {
         "href",
         `/dashboard/${hotelId}/bookings#booking-${lateCode}`,
       );
-      await lateCard
-        .getByRole("button", { name: `Ver detalle de la reserva ${lateCode}` })
-        .click();
       await expect(lateCard.getByLabel(/Seña/)).toBeVisible();
 
       const earlyCode = `QA-EARLY-${stamp}`;
@@ -307,9 +302,6 @@ test.describe("recepción: llegadas", () => {
       await page.goto(`/dashboard/${hotelId}/reception?code=${code5}`);
       const card5 = page.locator("li", { hasText: code5 }).first();
       await expect(card5).toBeVisible({ timeout: 30000 });
-      await card5
-        .getByRole("button", { name: `Ver detalle de la reserva ${code5}` })
-        .click();
       const depositInput = card5.getByLabel(/Seña/);
       await depositInput.fill("99999");
       await card5.getByRole("button", { name: "Check-in", exact: true }).click();
@@ -342,9 +334,6 @@ test.describe("recepción: llegadas", () => {
       await page.goto(`/dashboard/${hotelId}/reception?code=${code6}`);
       const card6 = page.locator("li", { hasText: code6 }).first();
       await expect(card6).toBeVisible({ timeout: 30000 });
-      await card6
-        .getByRole("button", { name: `Ver detalle de la reserva ${code6}` })
-        .click();
       await card6.getByLabel("Nombre persona 2").fill("Acompañante Editado");
       await card6.getByRole("button", { name: "Guardar personas" }).click();
       await expect(page.getByText(/Personas actualizadas/)).toBeVisible({ timeout: 30000 });

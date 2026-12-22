@@ -141,8 +141,10 @@ test.describe("Mi estadía: PIN del check-in (Paquete 24, Paso 2)", () => {
 
       // Recepción reemite con motivo (ya existe, auditado) y el huésped lo ve otra vez.
       await page.goto(`/dashboard/${hotelId}/reception?tab=en-casa&code=${code}`);
-      const casa = page.locator("li", { hasText: code }).filter({ has: page.locator('input[name="reason"]') }).first();
+      const casa = page.locator("li", { hasText: code }).first();
       await expect(casa).toBeVisible({ timeout: 30_000 });
+      // Etapa 1: la reemisión vive en la zona «Código», colapsada hasta abrirla.
+      await casa.getByRole("button", { name: "Abrir código de cargo" }).click();
       await casa.locator('input[name="reason"]').fill("Perdió la tarjeta (QA)");
       await casa.getByRole("button", { name: "Reemitir código de cargo" }).click();
       await expect(page.getByText(/el huésped lo ve una sola vez en «Mi estadía»/)).toBeVisible({

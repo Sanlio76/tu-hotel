@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 
 import { Button, buttonClass } from "@/components/ui/button";
@@ -14,6 +14,11 @@ import { RoomNumber } from "@/components/ui/room-number";
  * se despliega con el botón principal, el de «Código» (zona de PIN) o
  * el desplegable del encabezado.
  */
+/** Sin eventos externos que notificar: el toggle local manda. */
+function subscribeNoop() {
+  return () => {};
+}
+
 export type BookingCardAction =
   | { kind: "link"; label: string; href: string; external?: boolean; title?: string }
   | { kind: "toggle-detail"; label: string }
@@ -30,6 +35,8 @@ export function ReceptionBookingCard({
   detail,
   pinZone,
   detailLabel,
+  defaultOpen = false,
+  storageKey,
 }: {
   roomLabel: string;
   guestInfo: ReactNode;
@@ -41,13 +48,68 @@ export function ReceptionBookingCard({
   detail: ReactNode;
   pinZone?: ReactNode;
   detailLabel: string;
+  /** Abrir de entrada (p. ej. búsqueda/escaneo con una sola reserva). */
+  defaultOpen?: boolean;
+  /** Clave para recordar abierto/cerrado tras cada acción (redirects). */
+  storageKey: string;
 }) {
-  const [open, setOpen] = useState(false);
-  const [pinOpen, setPinOpen] = useState(false);
+  // El detalle abierto sobrevive a los redirects de las acciones de la
+  // tarjeta (marcar llegada, guardar personas, reemitir, registrar pago):
+  // se recuerda por reserva en sessionStorage. La lectura inicial va por
+  // useSyncExternalStore (snapshot servidor/cliente sin efectos); el
+  // toggle del usuario manda con su estado local.
+  const storedOpen = useSyncExternalStore(
+    subscribeNoop,
+    () => {
+      try {
+        return window.sessionStorage.getItem(`${storageKey}:open`);
+      } catch {
+        return null;
+      }
+    },
+    () => null,
+  );
+  const storedPin = useSyncExternalStore(
+    subscribeNoop,
+    () => {
+      try {
+        return window.sessionStorage.getItem(`${storageKey}:pin`);
+      } catch {
+        return null;
+      }
+    },
+    () => null,
+  );
+  const [openOverride, setOpenOverride] = useState<boolean | null>(null);
+  const [pinOverride, setPinOverride] = useState<boolean | null>(null);
+  const open = openOverride ?? (storedOpen !== null ? storedOpen === "1" : defaultOpen);
+  const pinOpen = pinOverride ?? storedPin === "1";
+
+  // Abierta por búsqueda/escaneo único: se recuerda igual, para que siga
+  // abierta tras los redirects de sus propias acciones.
+  useEffect(() => {
+    if (defaultOpen && storedOpen === null) {
+      try {
+        window.sessionStorage.setItem(`${storageKey}:open`, "1");
+      } catch {}
+    }
+  }, [defaultOpen, storedOpen, storageKey]);
+
+  function setOpenBoth(next: boolean) {
+    setOpenOverride(next);
+    try {
+      window.sessionStorage.setItem(`${storageKey}:open`, next ? "1" : "0");
+    } catch {}
+  }
 
   function togglePin() {
-    setPinOpen((v) => !v);
-    setOpen(true);
+    const next = !pinOpen;
+    setPinOverride(next);
+    try {
+      window.sessionStorage.setItem(`${storageKey}:pin`, next ? "1" : "0");
+      window.sessionStorage.setItem(`${storageKey}:open`, "1");
+    } catch {}
+    setOpenOverride(true);
   }
 
   const actionClass = actionsLayout === "grid-mobile" ? "w-full sm:w-auto" : "";
@@ -113,7 +175,7 @@ export function ReceptionBookingCard({
                   variant="accentOutline"
                   size="touch"
                   className={actionClass}
-                  onClick={() => setOpen((v) => !v)}
+                  onClick={() => setOpenBoth(!open)}
                   ariaExpanded={open}
                   ariaLabel={open ? `Cerrar ${action.label.toLowerCase()}` : `Abrir ${action.label.toLowerCase()}`}
                 >
@@ -125,7 +187,7 @@ export function ReceptionBookingCard({
         ) : null}
         <button
           type="button"
-          onClick={() => setOpen((v) => !v)}
+          onClick={() => setOpenBoth(!open)}
           aria-expanded={open}
           aria-label={
             open

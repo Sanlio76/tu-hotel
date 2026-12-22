@@ -107,7 +107,8 @@ test.describe("cargos a la habitación, primera etapa (D-189)", () => {
         .update({ settings: { ...origSettings, pos_charge_requires_pin: true, pos_charge_requires_adult: false } })
         .eq("id", hotelId);
       await page.goto(`/dashboard/${hotelId}/reception?tab=en-casa&code=${code}`);
-      const card2 = page.locator("li", { hasText: code }).filter({ has: page.locator('input[name="reason"]') }).first();
+      const card2 = page.locator("li", { hasText: code }).first();
+      await card2.getByRole("button", { name: "Abrir código de cargo" }).click();
       await card2.locator('input[name="reason"]').fill("Perdió la tarjeta (QA)");
       await card2.getByRole("button", { name: "Reemitir código de cargo" }).click();
       await expect(page.getByText(/el huésped lo ve una sola vez en «Mi estadía»/)).toBeVisible({ timeout: 20000 });

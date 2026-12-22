@@ -208,7 +208,7 @@ test.describe("recepción: no-show, check-out y daños (D-190)", () => {
       .locator("li", { hasText: codeOut })
       .filter({ has: page.locator('input[name="invoiceNumber"]') })
       .first();
-    await card.getByRole("button", { name: "Check-out" }).click();
+    await card.getByRole("button", { name: "Check-out", exact: true }).click();
     await expect(page.getByText("Check-out registrado")).toBeVisible({
       timeout: 20000,
     });

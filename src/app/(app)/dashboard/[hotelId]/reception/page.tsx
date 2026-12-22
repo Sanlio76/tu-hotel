@@ -323,7 +323,7 @@ function GuestList({
   return (
     <div className="mt-3 rounded-lg border border-stone-200 bg-stone-50 p-3">
       <p className="text-xs font-medium text-stone-700">
-        {arrived} de {guests.length} llegaron
+        Llegadas: {arrived} de {guests.length}
         {arrived < guests.length ? ` · faltan ${guests.length - arrived}` : " · completo"}
       </p>
       {stayPath && (
@@ -631,11 +631,13 @@ export default async function ReceptionPage({
   function BookingCard({
     booking,
     showQr = false,
+    defaultOpen = false,
     headerAction,
     children,
   }: {
     booking: BookingRow;
     showQr?: boolean;
+    defaultOpen?: boolean;
     headerAction?: React.ReactNode;
     children?: React.ReactNode;
   }) {
@@ -795,6 +797,8 @@ export default async function ReceptionPage({
         actionsLayout={booking.status === "checked_in" ? "grid-mobile" : "row"}
         headerActions={headerAction}
         detailLabel={booking.code}
+        defaultOpen={defaultOpen}
+        storageKey={`${hotelId}:${booking.id}`}
         pinZone={pinZone}
         detail={
           <>
@@ -1078,6 +1082,7 @@ export default async function ReceptionPage({
                   key={booking.id}
                   booking={booking}
                   showQr
+                  defaultOpen={found.length === 1}
                   headerAction={
                     canOperate && booking.status === "checked_in" ? (
                       <div className="flex flex-wrap justify-end gap-2">

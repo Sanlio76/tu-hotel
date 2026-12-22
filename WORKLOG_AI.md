@@ -9709,3 +9709,18 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Verificación:** typecheck 0, lint 0, `npm test` **604 unitarias + 474 DB**. E2E de Recepción **una vez**: 1 failed por un duplicado de texto entre el resumen del encabezado y la lista colapsada (violación de modo estricto, determinista); corregido montando el detalle solo abierto, **sin repetir la corrida por instrucción** — queda pendiente una re-corrida autorizada. Capturas con datos del demo en `D:\Desktop\diseno-illustrator\capturas\recepcion-etapa1-{celular,computadora,encasa-*}.png` (fuera del repo), revisadas contra las láminas.
 
 **Pendiente:** re-corrida de la E2E de Recepción autorizada; merge/publicación con autorización aparte. Etapa 2: pantallas propias de check-in/check-out/cambio de habitación/escaneo y el cambio de comportamiento de solicitudes pendientes (D-323/D-324, E.242); diseño UX/UI completo del flujo (E.243).
+
+## 2026-12-22 - Recepción etapa 1: tarjeta abierta en búsqueda única y detalle persistente tras acciones (8.357)
+
+**Contexto:** ajuste sobre el PR #241 en la misma rama: (1) si la búsqueda (o el escaneo, que vuelve por `?code=`) devuelve una sola reserva, su tarjeta aparece abierta; (2) el detalle queda abierto después de cada acción de la tarjeta; (3) revisión de todos los specs que usan Recepción.
+
+**Hecho comprobado:**
+- **Apertura por resultado único:** en la sección de búsqueda, si `found.length === 1` esa tarjeta nace abierta (`defaultOpen`); el escaneo de PC redirige con `?code=` a esa misma búsqueda, así que queda cubierto por el mismo camino. La pantalla móvil de escaneo no cambió.
+- **Persistencia tras acciones:** abierto/cerrado (detalle y zona de PIN) se recuerda por reserva en `sessionStorage` y se restaura al montar tras los redirects de marcar llegada, guardar personas, reemitir código y registrar pago —incluidos los casos de error que vuelven por redirect—; un toggle manual escribe el nuevo estado. Sin storage, vale `defaultOpen`/memoria.
+- **Specs de Recepción revisados (todos):** `reception`, `guest-pin`, `room-charges`, `noshow-damages`, `comercio`, `scan-manual` (únicos que mencionan Recepción). Ajustes de pasos sin sacar comprobaciones: apertura de la zona «Código» antes de reemitir en guest-pin/room-charges, `exact:true` en el botón de envío de check-out (noshow-damages/comercio, para no confundirlo con el desplegable), y en `reception` ya no se abre a mano lo que la búsqueda única abre sola.
+- **Corrida autorizada (una vez por spec, build fresca): 4 passed, 2 failed.** Verdes: `guest-pin`, `room-charges`, `noshow-damages`, `scan-manual`. Fallas con causa identificada, **sin re-correr por instrucción**:
+  - `reception`: violación de modo estricto — «0 de 3 llegaron» existía dos veces visibles a la vez (resumen del encabezado nuevo y título de la lista de personas, ahora montada porque la búsqueda única abre la tarjeta). Corrección aplicada sin re-correr: el título interno de la lista pasó a «Llegadas: 0 de 3 · faltan 3», dejando el resumen del encabezado como única aparición de la frase buscada.
+  - `comercio`: esperaba el texto viejo «Pendiente» del saldo; el diseño nuevo muestra «Debe $…» en el encabezado. Corrección aplicada sin re-correr: la aserción ahora busca `/Debe \$ ?4\.400/` (misma comprobación de saldo, texto nuevo).
+- Typecheck 0, lint 0 y `npm test` **604+474** sobre el código previo a esas dos correcciones de texto/aserción (sin cambios de lógica); las correcciones se verificaron con typecheck/lint.
+
+**Pendiente:** re-corrida autorizada de `reception` y `comercio` para cerrar la verificación E2E; merge/publicación del PR #241 con autorización aparte.
