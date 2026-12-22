@@ -9725,6 +9725,20 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente:** re-corrida autorizada de `reception` y `comercio` para cerrar la verificación E2E; merge/publicación del PR #241 con autorización aparte.
 
+## 2026-12-22 - Recepción etapa 1: fecha en español, fondo completo y código solo en computadora (8.359)
+
+**Contexto:** tres ajustes pedidos sobre el PR #241 (misma rama, sin mergear ni publicar), antes de re-correr `reception.spec.ts` una vez.
+
+**Hecho comprobado:**
+- **Fecha en español correcto:** el encabezado arma la fecha a mano (días de semana y meses en arrays es-ES propios) en vez de `Intl`, que en este entorno devolvía «Martes, 22 De Diciembre». Ahora se lee «Martes 22 de diciembre» en computadora y «mar 22 dic» en celular.
+- **Fondo completo:** `.reception-scope` suma una capa fija (`::before`, `inset:0`, detrás del contenido pero sobre el fondo del shell) con `--rec-bg`: el área de contenido queda uniforme en celular y computadora, sin franjas laterales ni recuadro beige del contenedor general. Solo aplica en Recepción; el layout compartido no cambió.
+- **Código solo en computadora:** debajo del nombre vuelve el código de reserva (y «Recurrente» si aplica) solo en `lg` (como `1-dia-computadora.png`); en celular la fila cerrada sigue sin código ni insignias. El código duplicado del detalle se retiró (queda una vez en la línea superior del detalle).
+- **Capturas nuevas** (mismo juego, fuera del repo): `recepcion-etapa1-celular.png` y `recepcion-etapa1-computadora.png` en `D:\Desktop\diseno-illustrator\capturas\`, revisadas contra las láminas.
+- **E2E:** `reception.spec.ts` corrida **una vez** tras los ajustes: **1 passed** (cierra las dos correcciones de 8.358: frase de llegadas sin duplicar y búsqueda por nombre en el refresco automático). Typecheck y lint en 0 sobre este estado.
+- **Punto 3 sin riesgo para otros specs:** el código visible en computadora no altera los localizadores existentes (todos acotan por tarjeta `li` con el código o usan `.first()`); no hizo falta re-correr ningún otro spec en este paso (los demás ya pasaron en 8.358).
+
+**Pendiente:** merge/publicación del PR #241 con autorización aparte.
+
 ## 2026-12-22 - Recepción etapa 1: fila móvil según lámina (bloque único, sin flecha) y re-corrida de specs (8.358)
 
 **Contexto:** corrección sobre el PR #241 pedida por el responsable: en celular la tarjeta no coincidía con `1-dia-celular.png`. Sin tocar lógica de reservas/pagos ni otros módulos.

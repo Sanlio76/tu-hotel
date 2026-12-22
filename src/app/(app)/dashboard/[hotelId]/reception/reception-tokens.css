@@ -29,6 +29,20 @@
   background: var(--rec-bg);
   color: var(--rec-ink);
   font-family: var(--rec-font-text);
+
+  /* El fondo cubre toda el área de contenido (sin franjas laterales ni
+     recuadro del contenedor general), sin tocar el layout compartido:
+     una capa fija detrás de esta pantalla, bajo el menú y las pestañas. */
+  position: relative;
+  z-index: 0;
+}
+
+.reception-scope::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--rec-bg);
 }
 
 /* Títulos y números grandes de Recepción (Bricolage Grotesque 800). */

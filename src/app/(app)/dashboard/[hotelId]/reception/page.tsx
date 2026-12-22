@@ -681,6 +681,15 @@ export default async function ReceptionPage({
         <span className="block line-clamp-2 text-base leading-snug font-bold break-words text-[var(--rec-ink,#1C2624)]">
           {titleCaseName(booking.guests?.full_name) || "—"}
         </span>
+        <span className="mt-0.5 hidden text-[13px] text-[var(--rec-muted,#5C6663)] lg:block">
+          <span className="font-mono">{booking.code}</span>
+          {isRecurrent(booking) ? (
+            <>
+              {" · "}
+              <Badge tone="info">Recurrente</Badge>
+            </>
+          ) : null}
+        </span>
         <span className="mt-0.5 block text-[13px] text-[var(--rec-muted,#5C6663)] lg:hidden">
           {stayText}
         </span>
@@ -721,9 +730,6 @@ export default async function ReceptionPage({
     // Código, insignias y enlaces secundarios: solo en el detalle abierto.
     const detailBadges = (
       <div className="mb-3 flex flex-wrap items-center gap-1.5">
-        <span className="font-mono text-xs tracking-wide text-[var(--rec-muted,#5C6663)] uppercase">
-          {booking.code}
-        </span>
         {listBadge ? <Badge tone="warning">{listBadge}</Badge> : null}
         {booking.status === "checked_in" && guestsCount > 0 && allArrived ? (
           <Badge tone="success">todos</Badge>
@@ -875,19 +881,19 @@ export default async function ReceptionPage({
     );
   }
 
-  const todayForTitle = new Date(`${today}T12:00:00Z`);
-  const shortToday = new Intl.DateTimeFormat("es-AR", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  }).format(todayForTitle);
-  const longToday = new Intl.DateTimeFormat("es-AR", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    timeZone: "UTC",
-  }).format(todayForTitle);
+  // Fecha en español correcto («Martes 22 de diciembre»): Intl en este
+  // entorno devuelve «Martes, 22 De Diciembre», así que se arma a mano.
+  const [todayY, todayM, todayD] = today.split("-").map(Number);
+  const weekdayIdx = new Date(Date.UTC(todayY!, todayM! - 1, todayD!)).getUTCDay();
+  const WEEKDAY_LONG = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+  const WEEKDAY_SHORT = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+  const MONTH_LONG = [
+    "enero", "febrero", "marzo", "abril", "mayo", "junio",
+    "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+  ];
+  const MONTH_SHORT = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  const shortToday = `${WEEKDAY_SHORT[weekdayIdx]} ${todayD} ${MONTH_SHORT[todayM! - 1]}`;
+  const longToday = `${WEEKDAY_LONG[weekdayIdx]} ${todayD} de ${MONTH_LONG[todayM! - 1]}`;
 
   return (
     <div
@@ -905,7 +911,7 @@ export default async function ReceptionPage({
             title={`${occupiedRooms} de ${totalRooms} habitaciones con huéspedes en casa`}
           >
             <span className="sm:hidden">{shortToday} · </span>
-            <span className="hidden capitalize sm:inline">{longToday} · </span>
+            <span className="hidden sm:inline">{longToday} · </span>
             <span>Ocupación hoy</span>{" "}
             <strong className="font-semibold text-[var(--rec-ink,#1C2624)]">{occupancyPct}%</strong>
             <span className="hidden lg:inline">
