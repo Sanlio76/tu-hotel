@@ -8,6 +8,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 
@@ -327,7 +328,16 @@ export function AppMenuProvider({
   unread: number;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const pathname = usePathname();
+  const [rawOpen, setRawOpen] = useState(false);
+  const [openPath, setOpenPath] = useState(pathname);
+  const setOpen = (next: boolean) => {
+    if (next) setOpenPath(pathname);
+    setRawOpen(next);
+  };
+  // Al cambiar de página el menú se cierra solo (también si la navegación
+  // vino del buscador global): abierto solo vale en la ruta que lo abrió.
+  const open = rawOpen && openPath === pathname;
   return (
     <AppMenuContext.Provider value={{ open, setOpen, unread }}>
       {children}
@@ -405,6 +415,47 @@ export function Sidebar({
     });
   }
 
+  // Preferencia de menú expandido (cookie del servidor + localStorage):
+  // el servidor ya renderiza corrido si estaba expandida (sin salto).
+  const storedExpanded = useSyncExternalStore(
+    (onStoreChange) => {
+      window.addEventListener("storage", onStoreChange);
+      return () => window.removeEventListener("storage", onStoreChange);
+    },
+    () => {
+      try {
+        const cookie = document.cookie.match(
+          /(?:^|;\s*)sidebar-expanded=(1|0)(?:;|$)/,
+        );
+        if (cookie) return cookie[1] === "1";
+        return window.localStorage.getItem("sidebar-expanded") === "1";
+      } catch {
+        return false;
+      }
+    },
+    () => false,
+  );
+  const [expandedOverride, setExpandedOverride] = useState<boolean | null>(null);
+  const expanded = expandedOverride ?? storedExpanded;
+
+  function toggleExpanded() {
+    const next = !expanded;
+    setExpandedOverride(next);
+    document
+      .querySelector("[data-sidebar]")
+      ?.setAttribute("data-sidebar", next ? "expanded" : "collapsed");
+    try {
+      document.cookie = `sidebar-expanded=${next ? "1" : "0"}; path=/; max-age=31536000; SameSite=Lax`;
+    } catch {
+      // Sin cookies disponibles: alcanza el atributo en esta sesión.
+    }
+    try {
+      window.localStorage.setItem("sidebar-expanded", next ? "1" : "0");
+    } catch {
+      // Sin persistencia disponible: el estado vive solo en esta sesión.
+    }
+  }
+
   const match = pathname.match(/^\/dashboard\/([^/]+)(?:\/([^/]+))?/);
   const hotelId = match?.[1] ?? null;
   const moduleKey = match?.[2] ?? null;
@@ -464,29 +515,40 @@ export function Sidebar({
 
   return (
     <>
-      {/* Escritorio: lateral siempre abierto, con pie fijo de acciones */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[260px] flex-col border-r border-[#E4E4DF] bg-white lg:flex">
-        <div className="px-5 pt-5 pb-2">
+      {/* Escritorio: lateral colapsable como antes (íconos, hover/foco
+          expande, botón para fijarlo abierto) con la estética nueva */}
+      <aside className="group fixed inset-y-0 left-0 z-30 hidden h-dvh w-16 flex-col overflow-x-hidden border-r border-[#E4E4DF] bg-white transition-all duration-150 [scrollbar-color:#d6d3d1_transparent] [scrollbar-width:thin] hover:w-[260px] hover:shadow-lg focus-within:w-[260px] lg:flex">
+        <div className="px-3 pt-3 pb-2 group-hover:px-5">
           <Link href="/dashboard" aria-label="tuhotel — Panel" className="inline-flex">
-            <BrandLogo variant="light" size="md" />
+            <BrandLogo variant="light" size={expanded ? "md" : "sm"} showText={expanded} />
           </Link>
           <div className="mt-3 min-w-0">
-            {hotelSelector(
-              "w-full max-w-[220px] truncate rounded-lg border border-[#E4E4DF] bg-[#F7F7F5] px-2 py-1.5 text-sm font-medium text-[#1C2624] outline-none focus:border-[#134E48]",
-            )}
-            <p className="mt-1 truncate text-[13px] text-[var(--rec-muted,#5C6663)]">{userName}</p>
+            <div className={expanded ? "min-w-0" : "hidden group-hover:block"}>
+              {hotelSelector(
+                "w-full max-w-[220px] truncate rounded-lg border border-[#E4E4DF] bg-[#F7F7F5] px-2 py-1.5 text-sm font-medium text-[#1C2624] outline-none focus:border-[#134E48]",
+              )}
+            </div>
+            <p
+              className={`mt-1 truncate text-[13px] text-[var(--rec-muted,#5C6663)] ${expanded ? "" : "hidden group-hover:block"}`}
+            >
+              {userName}
+            </p>
             {isPlatformAdmin ? (
               <Link
                 href="/admin"
+                aria-label="Administración global"
+                title="Administración global"
                 className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-[#134E48] underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand-600/40"
               >
-                <SvgIcon className="h-4 w-4">{shieldIcon}</SvgIcon>
-                Administración global
+                <SvgIcon className="h-4 w-4 shrink-0">{shieldIcon}</SvgIcon>
+                <span className={expanded ? "" : "hidden group-hover:inline"}>
+                  Administración global
+                </span>
               </Link>
             ) : null}
           </div>
         </div>
-        <nav aria-label="Módulos" className="flex-1 overflow-y-auto px-3 pb-3">
+        <nav aria-label="Módulos" className="min-h-0 flex-1 overflow-y-auto px-3 pb-2">
           {hotel ? (
             visibleGroups.map((group) => {
               const groupCollapsed = collapsedGroups.has(group.label);
@@ -497,7 +559,7 @@ export function Sidebar({
                     onClick={() => toggleGroup(group.label)}
                     aria-expanded={!groupCollapsed}
                     title={groupCollapsed ? `Desplegar ${group.label}` : `Plegar ${group.label}`}
-                    className="flex w-full items-center gap-1 px-3 pt-4 pb-2 text-left text-[11px] font-semibold tracking-wider text-stone-400 uppercase outline-none transition-colors hover:text-stone-600 focus-visible:ring-2 focus-visible:ring-brand-600/40"
+                    className={`w-full items-center gap-1 px-3 pt-4 pb-2 text-left text-[11px] font-semibold tracking-wider text-stone-400 uppercase outline-none transition-colors hover:text-stone-600 focus-visible:ring-2 focus-visible:ring-brand-600/40 ${expanded ? "flex" : "hidden group-hover:flex"}`}
                   >
                     <svg
                       viewBox="0 0 24 24"
@@ -513,7 +575,7 @@ export function Sidebar({
                     </svg>
                     {group.label}
                   </button>
-                  {!groupCollapsed ? (
+                  {!(groupCollapsed && expanded) ? (
                     <ul className="space-y-0.5">
                       {group.items.map((item) => {
                         const active = itemActive(item, moduleKey);
@@ -523,13 +585,28 @@ export function Sidebar({
                               href={`/dashboard/${hotelId}/${item.key}`}
                               title={item.label}
                               aria-current={active ? "page" : undefined}
-                              className={`block rounded-lg px-3 py-2 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-600/40 ${
+                              className={`flex items-center gap-3 rounded-lg px-2.5 py-0 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-600/40 ${
                                 active
                                   ? "bg-[#E7EFED] font-semibold text-[#134E48]"
                                   : "text-stone-700 hover:bg-stone-50 hover:text-stone-900"
                               }`}
                             >
-                              {item.label}
+                              <span
+                                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                                  active
+                                    ? "bg-[#134E48] text-white"
+                                    : "bg-[#E7EFED] text-[#134E48]"
+                                }`}
+                              >
+                                <SvgIcon className="h-5 w-5">{item.icon}</SvgIcon>
+                              </span>
+                              <span
+                                className={
+                                  expanded ? "whitespace-nowrap" : "hidden whitespace-nowrap group-hover:inline"
+                                }
+                              >
+                                {item.label}
+                              </span>
                             </Link>
                           </li>
                         );
@@ -543,14 +620,46 @@ export function Sidebar({
             <p className="px-1 text-sm text-stone-500">—</p>
           )}
         </nav>
-        <div className="grid shrink-0 grid-cols-4 border-t border-[#E4E4DF] px-2 py-2">
+        <div className="shrink-0 border-t border-stone-200 px-2 py-1.5">
+          <button
+            type="button"
+            onClick={toggleExpanded}
+            aria-expanded={expanded}
+            aria-label={expanded ? "Contraer menú lateral" : "Expandir menú lateral"}
+            title={expanded ? "Contraer menú" : "Expandir menú"}
+            className="flex w-full items-center justify-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-stone-600 outline-none transition-colors hover:bg-stone-100 hover:text-stone-900 focus-visible:ring-2 focus-visible:ring-brand-600/40"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className={`h-4 w-4 shrink-0 transition-transform ${expanded ? "rotate-180" : ""}`}
+              aria-hidden="true"
+            >
+              <path d="m9 6 6 6-6 6" />
+            </svg>
+            <span className={expanded ? "" : "hidden group-hover:inline"}>
+              {expanded ? "Contraer" : "Expandir"}
+            </span>
+          </button>
+        </div>
+        <div
+          className={`shrink-0 border-t border-[#E4E4DF] px-2 py-1.5 ${
+            expanded
+              ? "grid grid-cols-4"
+              : "flex flex-col group-hover:grid group-hover:grid-cols-4"
+          }`}
+        >
           <GlobalSearch
             hotelId={hotelId}
             triggerClassName="flex min-h-11 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-[11px] font-medium text-stone-600 outline-none transition-colors hover:text-stone-900 focus-visible:ring-2 focus-visible:ring-brand-600/40"
             triggerContent={
               <>
                 <SvgIcon className="h-5 w-5">{searchIcon}</SvgIcon>
-                <span>Buscar</span>
+                <span className={expanded ? "" : "hidden group-hover:inline"}>Buscar</span>
               </>
             }
           />
@@ -566,7 +675,7 @@ export function Sidebar({
                 {unread}
               </span>
             ) : null}
-            <span>Avisos</span>
+            <span className={expanded ? "" : "hidden group-hover:inline"}>Avisos</span>
           </Link>
           <Link
             href="/account/security"
@@ -575,12 +684,12 @@ export function Sidebar({
             className={footerLinkClass}
           >
             <SvgIcon className="h-5 w-5">{lockIcon}</SvgIcon>
-            <span>Seguridad</span>
+            <span className={expanded ? "" : "hidden group-hover:inline"}>Seguridad</span>
           </Link>
           <form action={signOut}>
             <button type="submit" className={`w-full ${footerLinkClass}`}>
               <SvgIcon className="h-5 w-5">{logoutIcon}</SvgIcon>
-              <span>Salir</span>
+              <span className={expanded ? "" : "hidden group-hover:inline"}>Salir</span>
             </button>
           </form>
         </div>
@@ -605,6 +714,11 @@ export function Sidebar({
           role="dialog"
           aria-modal="true"
           aria-label="Menú"
+          onClick={(e) => {
+            // Un solo lugar: cualquier enlace del menú lo cierra al navegar
+            // (incluido elegir la página actual y los resultados del buscador).
+            if ((e.target as HTMLElement).closest("a")) setMenuOpen(false);
+          }}
           className="fixed inset-0 z-50 flex flex-col bg-[#F7F7F5] lg:hidden"
         >
           <div className="flex items-center gap-3 px-4 pt-4">

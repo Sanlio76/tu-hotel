@@ -58,10 +58,10 @@ body {
  */
 @media (min-width: 1024px) {
   .app-shell[data-sidebar="expanded"] > main {
-    padding-left: 16rem;
+    padding-left: 260px;
   }
   .app-shell[data-sidebar="expanded"] aside[data-app-sidebar] {
-    width: 16rem;
+    width: 260px;
     box-shadow: none;
   }
   .app-shell[data-sidebar="collapsed"] aside[data-app-sidebar]:hover {

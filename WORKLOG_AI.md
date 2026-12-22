@@ -9765,6 +9765,18 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente:** merge/publicación con autorización aparte. La etapa 1 de Recepción (#241) ya está en master pero sigue **sin publicar** (su publicación quedó autorizada solo hasta el merge en ese paso).
 
+## 2026-12-22 - Menú: lateral colapsable restaurado y cierre automático en celular (8.362)
+
+**Contexto:** ajuste sobre el PR #242 en la misma rama: (1) el lateral de escritorio vuelve a abrirse/cerrarse como en master (angosto con íconos, se abre al pasar el mouse o al recibir foco, botón para dejarlo fijo, recuerda la elección por cookie/localStorage y no salta al recargar) manteniendo el estilo nuevo y sin barra verde; (2) el menú móvil a pantalla completa se cierra solo al cambiar de página.
+
+**Hecho comprobado:**
+- **Colapsable restaurado:** `sidebar-expanded` vuelve a leerse en el servidor (cookie → `data-sidebar`, sin salto al recargar) y el toggle escribe cookie + localStorage y el atributo (el `main` corre por la regla CSS existente, ahora a 260 px). Cerrado: íconos de módulos y, abajo en columna, Buscar/Avisos/Seguridad/Salir solo con ícono (pie siempre visible: el nav scrollea solo); abierto: ícono y nombre. «Administración global» se puede usar en los dos estados (ícono solo cerrado, con etiqueta abierto/hover). Los grupos siguen siendo plegables en escritorio.
+- **Cierre automático en celular, en un solo lugar:** el proveedor del menú (`AppMenuProvider`) solo considera abierto el menú en la ruta donde se abrió; al cambiar de página (links, Avisos o resultados del buscador por Enter) la navegación lo cierra. Al elegir la página actual, el clic en cualquier enlace del menú lo cierra por una delegación única en la raíz del overlay. Nueva prueba en `sidebar.spec.ts` (390 px): navegar a Avisos cierra, y elegir «Recepción» estando en Recepción también cierra.
+- **Verificación:** typecheck 0, lint 0, `npm test` **604+474**. Specs de la barra/menú corridos **una vez**: **26 passed, 1 skipped, 1 failed**. Verdes: `panel`, `rooms-create`, `reception`, `editor`, `object-rotation`, `object-video`, `site-header` y el test de escritorio de `sidebar`. Fallo solo en el test móvil nuevo: sacaba el `hotelId` de la URL tras el login (cae en el selector de hotel, sin id) e iba a un hotel inexistente (403 del servidor, boundary «Algo salió mal») — causa del **test**, no del menú. Corrección aplicada sin re-correr por instrucción: el test ahora resuelve el hotel demo por slug con cliente admin, como los demás specs.
+- **Capturas nuevas:** `menu-computadora-cerrado.png` y `menu-computadora-abierto.png` en `D:\Desktop\diseno-illustrator\capturas\` (fuera del repo), revisadas contra el comportamiento pedido.
+
+**Pendiente:** re-corrida autorizada del test móvil nuevo de `sidebar.spec.ts` para cerrar la verificación; merge/publicación del PR #242 con autorización aparte.
+
 ## 2026-12-22 - Recepción etapa 1: fila móvil según lámina (bloque único, sin flecha) y re-corrida de specs (8.358)
 
 **Contexto:** corrección sobre el PR #241 pedida por el responsable: en celular la tarjeta no coincidía con `1-dia-celular.png`. Sin tocar lógica de reservas/pagos ni otros módulos.

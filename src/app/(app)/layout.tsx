@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
@@ -56,9 +57,14 @@ export default async function AppLayout({
   const unread =
     (await getUnreadNotificationCount()) +
     (await getImportantNotesCount(session.hotels.map((h) => h.hotelId)));
+  const sidebarExpanded = (await cookies()).get("sidebar-expanded")?.value === "1";
+
   return (
     <AppMenuProvider unread={unread}>
-      <div className="app-shell min-h-dvh">
+      <div
+        className="app-shell min-h-dvh"
+        data-sidebar={sidebarExpanded ? "expanded" : "collapsed"}
+      >
         <Sidebar
           hotels={session.hotels.map((h) => ({
             hotelId: h.hotelId,
@@ -72,7 +78,7 @@ export default async function AppLayout({
           userName={session.user.fullName || session.user.email}
         />
 
-        <main className="min-h-dvh lg:pl-[260px]">
+        <main className="min-h-dvh transition-[padding] duration-150 lg:pl-16">
           <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">{children}</div>
         </main>
       </div>
