@@ -92,15 +92,14 @@ test("traslado por tramos desde una incidencia en una habitación ocupada (D-188
     await expect(row.getByTestId("occupied-room")).toBeVisible({ timeout: 30_000 });
     await row.getByRole("link", { name: "Trasladar huéspedes" }).click();
 
-    await expect(page.getByRole("heading", { name: "Trasladar huéspedes" })).toBeVisible({ timeout: 30_000 });
+    // Etapa 4: la pantalla «Cambiar de habitación» elige el destino por tiles
+    // buscables y el botón principal lleva el número elegido.
+    await expect(page.getByRole("heading", { name: /Cambiar de habitación/ })).toBeVisible({ timeout: 30_000 });
     await expect(page.locator('textarea[name="reason"]')).toHaveValue(`Mantenimiento: ${description}`);
-    // M2: el destino se elige con el buscador (por tipo si la habitación tiene, si no por código).
     const targetCategory = (categories ?? []).find((c) => c.id === target.category_id);
-    const picker = page.getByRole("combobox", { name: "Habitación destino" });
-    await picker.click();
-    await picker.fill(targetCategory?.name ?? target.code);
+    await page.getByLabel("Buscar habitación").fill(targetCategory?.name ?? target.code);
     await page.getByRole("button", { name: new RegExp(`Habitación ${target.code}`) }).click();
-    await page.getByRole("button", { name: "Trasladar", exact: true }).click();
+    await page.getByRole("button", { name: `Pasar a la ${target.code}` }).first().click();
 
     await expect(page.getByText(`trasladada de la ${origin.code} a la ${target.code}`)).toBeVisible({
       timeout: 30_000,
