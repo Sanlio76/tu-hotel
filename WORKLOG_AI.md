@@ -9681,3 +9681,17 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Verificación:** typecheck 0, lint 0, `npm test` **604 unitarias + 474 DB**; E2E solo del flujo de reserva web (`public.spec.ts`, build fresca) **8/8 una vez**; `npm run check:globals` antes y después: **2 globales, cuenta E2E no global**.
 
 **Pendiente:** el cambio de comportamiento de D-323 (que `pending` deje de bloquear) sigue sin implementar y requiere migración + chequeos, con autorización aparte; merge de este PR con autorización aparte. El paso de textos/contacto no habilita por sí solo la coordinación sin pago como confirmación: el hotel confirma a mano desde el panel como hoy.
+
+## 2026-12-22 03:14 (-03:00) - Publicación de textos de solicitud y «Consultar al hotel» (Worker `31bc3aa7…`) (8.355)
+
+**Contexto:** autorización del responsable para mergear el PR #239 y publicar con `npm run deploy:cloudflare` desde master actualizado (solo textos y botón en `/reservar`, PR #239; sin migración y sin cambios de lógica de reservas/pagos).
+
+**Hecho comprobado:**
+- **Worker vigente antes de publicar (punto de vuelta):** `wrangler deployments list` mostró al 100 % el **`3b264cf8-bc0d-485b-9445-1de8f7bee197`** (el esperado), re-verificado justo antes del deploy sin cambios ajenos.
+- **Merge y puertas:** PR #239 mergeado (`46710e9`, CI verde); sobre master actualizado, typecheck 0, lint 0 y `npm test` **604 unitarias + 474 DB**. **No se corrió la suite E2E completa** en esta publicación (la focalizada `public` 8/8 con build fresca ya se había corrido sobre este código en la rama, 8.354).
+- **Variables del Worker sin cambios:** `wrangler.jsonc` no se tocó en el #239 (último cambio `d56b67b`): `MFA_ENFORCEMENT_ENABLED="true"` sigue activo y `APP_ENV` y demás variables intactos.
+- **Deploy:** `npm run deploy:cloudflare` desde master `46710e9` (22/12 03:14 -03:00), exit 0. **Worker nuevo: `31bc3aa7-09c9-4f33-9e81-e5b70cb5140c`**. Punto de vuelta: `3b264cf8-bc0d-485b-9445-1de8f7bee197`.
+- **Smoke sin sesión:** `/login` 200, `/h/demo-giraldilla/reservar` 200 y `/api/health` 200. Sin rollback.
+- **Efecto vigente:** en la pantalla posterior al envío, una solicitud `pending` se rotula «Número de solicitud / Pendiente de confirmación» y ofrece «Consultar al hotel» con enlaces simples al contacto cargado, junto a «Pagar online».
+
+**Pendiente:** merge de este registro con autorización aparte; el apartado de 30 minutos al pagar online (D-324) y el cambio de bloqueo de `pending` (D-323) siguen sin implementar.
