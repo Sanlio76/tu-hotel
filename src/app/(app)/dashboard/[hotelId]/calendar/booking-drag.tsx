@@ -448,47 +448,50 @@ export function BookingInteractionProvider({
 
       {panelLine && (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-black/40"
+          className="fixed inset-0 z-50 flex items-end justify-end bg-black/40 sm:items-stretch"
           onClick={() => setPanelLineId(null)}
           role="dialog"
           aria-modal="true"
           aria-label={`Reserva ${panelLine.code}`}
         >
           <aside
-            className="h-full w-full max-w-md overflow-y-auto bg-white p-5 shadow-2xl"
+            className="max-h-[92dvh] w-full overflow-y-auto rounded-t-[24px] bg-[var(--cal-surface,#FFFFFF)] p-5 shadow-2xl sm:h-full sm:max-h-none sm:max-w-md sm:rounded-t-none"
             onClick={(e) => e.stopPropagation()}
           >
+            <span aria-hidden="true" className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-stone-300 sm:hidden" />
             <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="font-mono text-xs text-stone-500">{panelLine.code}</p>
-                <h2 className="text-xl font-semibold">
+              <div className="min-w-0">
+                <h2 className="cal-display text-2xl font-extrabold text-[var(--cal-ink,#1C2624)]">
                   {titleCaseName(panelLine.guestName) || "Huésped"}
                 </h2>
-                <p className="text-sm text-stone-600">
-                  {roomById.get(panelLine.roomId)?.code ?? "—"} ·{" "}
-                  {roomById.get(panelLine.roomId)?.categoryName ?? ""}
+                <p className="mt-0.5 text-sm text-[var(--cal-muted,#5C6663)]">
+                  Hab. {roomById.get(panelLine.roomId)?.code ?? "—"} · {panelLine.code}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setPanelLineId(null)}
                 aria-label="Cerrar detalle"
-                className="rounded-full border border-stone-300 px-3 py-1 text-sm transition-colors hover:bg-stone-100"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-[var(--cal-radius-btn,12px)] border border-[var(--cal-line,#E4E4DF)] text-[var(--cal-ink,#1C2624)] outline-none transition-colors hover:bg-stone-100 focus-visible:ring-2 focus-visible:ring-brand-600/40"
               >
-                Cerrar
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
               </button>
             </div>
 
-            <dl className="mt-4 space-y-1.5 text-sm">
-              <div className="flex justify-between">
-                <dt className="text-stone-500">Fechas</dt>
-                <dd>
-                  {fmtDay(panelLine.checkIn)} → {fmtDay(panelLine.checkOut)}
+            <dl className="mt-4 text-sm">
+              <div className="flex items-baseline justify-between gap-3 border-b border-[var(--cal-line,#E4E4DF)] py-2">
+                <dt className="text-[var(--cal-muted,#5C6663)]">Fechas</dt>
+                <dd className="text-right font-semibold text-[var(--cal-ink,#1C2624)]">
+                  {fmtDay(panelLine.checkIn)} → {fmtDay(panelLine.checkOut)} ·{" "}
+                  {diffDays(panelLine.checkIn, panelLine.checkOut)}{" "}
+                  {diffDays(panelLine.checkIn, panelLine.checkOut) === 1 ? "noche" : "noches"}
                 </dd>
               </div>
-              <div className="flex justify-between">
-                <dt className="text-stone-500">Estado</dt>
-                <dd>
+              <div className="flex items-baseline justify-between gap-3 border-b border-[var(--cal-line,#E4E4DF)] py-2">
+                <dt className="text-[var(--cal-muted,#5C6663)]">Estado</dt>
+                <dd className="font-bold text-[var(--cal-accent,#134E48)]">
                   {panelLine.status === "checked_in"
                     ? "En casa"
                     : panelLine.status === "pending"
@@ -496,23 +499,29 @@ export function BookingInteractionProvider({
                       : "Confirmada"}
                 </dd>
               </div>
-              <div className="flex justify-between">
-                <dt className="text-stone-500">Total</dt>
-                <dd className="font-mono tabular-nums">{formatMoney(panelLine.totalCents)}</dd>
+              <div className="flex items-baseline justify-between gap-3 border-b border-[var(--cal-line,#E4E4DF)] py-2">
+                <dt className="text-[var(--cal-muted,#5C6663)]">Total</dt>
+                <dd className="font-semibold tabular-nums text-[var(--cal-ink,#1C2624)]">{formatMoney(panelLine.totalCents)}</dd>
               </div>
               {panelLine.origin === "web" && panelLine.depositCents !== null && (
-                <div className="flex justify-between">
-                  <dt className="text-stone-500">Seña esperada</dt>
-                  <dd className="font-mono tabular-nums">{formatMoney(panelLine.depositCents)}</dd>
+                <div className="flex items-baseline justify-between gap-3 border-b border-[var(--cal-line,#E4E4DF)] py-2">
+                  <dt className="text-[var(--cal-muted,#5C6663)]">Seña esperada</dt>
+                  <dd className="font-semibold tabular-nums text-[var(--cal-ink,#1C2624)]">{formatMoney(panelLine.depositCents)}</dd>
                 </div>
               )}
-              <div className="flex justify-between">
-                <dt className="text-stone-500">Pagado</dt>
-                <dd className="font-mono tabular-nums">{formatMoney(panelLine.paymentsCents)}</dd>
+              <div className="flex items-baseline justify-between gap-3 border-b border-[var(--cal-line,#E4E4DF)] py-2">
+                <dt className="text-[var(--cal-muted,#5C6663)]">Pagado</dt>
+                <dd className="font-semibold tabular-nums text-[var(--cal-ink,#1C2624)]">{formatMoney(panelLine.paymentsCents)}</dd>
               </div>
-              <div className="flex justify-between font-medium">
-                <dt className="text-stone-500">Saldo</dt>
-                <dd className="font-mono tabular-nums">
+              <div className="flex items-baseline justify-between gap-3 border-b border-[var(--cal-line,#E4E4DF)] py-2">
+                <dt className="text-[var(--cal-muted,#5C6663)]">Saldo</dt>
+                <dd
+                  className={`font-bold tabular-nums ${
+                    panelLine.totalCents + panelLine.chargesCents - panelLine.paymentsCents > 0
+                      ? "text-[var(--cal-debt,#9A3B12)]"
+                      : "text-[var(--cal-ink,#1C2624)]"
+                  }`}
+                >
                   {formatMoney(
                     panelLine.totalCents + panelLine.chargesCents - panelLine.paymentsCents,
                   )}
@@ -521,15 +530,15 @@ export function BookingInteractionProvider({
             </dl>
 
             <div className="mt-5 flex flex-wrap gap-2">
-              <Button href={`/dashboard/${hotelId}/bookings/cuenta/${panelLine.bookingId}`} size="sm">
+              <Button href={`/dashboard/${hotelId}/bookings/cuenta/${panelLine.bookingId}`} variant="accentOutline" size="touch" className="flex-1">
                 Abrir reserva
               </Button>
               {canOperate && panelLine.status === "confirmed" && (
-                <form action={checkInBooking}>
+                <form action={checkInBooking} className="flex-1">
                   <input type="hidden" name="hotelId" value={hotelId} />
                   <input type="hidden" name="bookingId" value={panelLine.bookingId} />
                   <input type="hidden" name="bookingCode" value={panelLine.code} />
-                  <Button type="submit" size="sm" variant="secondary">
+                  <Button type="submit" size="touch" className="w-full">
                     Check-in
                   </Button>
                 </form>
@@ -575,49 +584,50 @@ export function BookingInteractionProvider({
 
       {draft && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
           role="alertdialog"
           aria-modal="true"
           aria-label="Confirmar movimiento de reserva"
         >
-          <div className="w-full max-w-md rounded-2xl border border-stone-200 bg-white p-6 shadow-2xl">
-            <h2 className="text-lg font-semibold">Confirmar movimiento</h2>
-            <dl className="mt-3 space-y-1.5 text-sm">
-              <div className="flex justify-between gap-3">
-                <dt className="text-stone-500">Fechas</dt>
-                <dd className="text-right">
-                  {fmtDay(draft.line.checkIn)} – {fmtDay(draft.line.checkOut)} →{" "}
-                  <strong>
-                    {fmtDay(draft.checkIn)} – {fmtDay(draft.checkOut)}
-                  </strong>
+          <div className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[24px] border border-[var(--cal-line,#E4E4DF)] bg-[var(--cal-surface,#FFFFFF)] p-5 shadow-2xl sm:rounded-[24px] sm:p-6">
+            <span aria-hidden="true" className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-stone-300 sm:hidden" />
+            <h2 className="cal-display text-2xl font-extrabold text-[var(--cal-ink,#1C2624)]">Confirmar movimiento</h2>
+            <p className="mt-0.5 text-sm text-[var(--cal-muted,#5C6663)]">
+              {titleCaseName(draft.line.guestName) || "Huésped"} · {draft.line.code}
+            </p>
+            <dl className="mt-4 text-sm">
+              <div className="flex items-baseline justify-between gap-3 border-b border-[var(--cal-line,#E4E4DF)] py-2">
+                <dt className="text-[var(--cal-muted,#5C6663)]">Fechas nuevas</dt>
+                <dd className="text-right font-semibold text-[var(--cal-ink,#1C2624)]">
+                  {fmtDay(draft.checkIn)} → {fmtDay(draft.checkOut)}{" "}
+                  <span className="font-normal text-[var(--cal-muted,#5C6663)]">
+                    (antes {fmtDay(draft.line.checkIn)} → {fmtDay(draft.line.checkOut)})
+                  </span>
                 </dd>
               </div>
-              <div className="flex justify-between gap-3">
-                <dt className="text-stone-500">Habitación</dt>
-                <dd className="text-right">
-                  {roomById.get(draft.line.roomId)?.code ?? "—"} →{" "}
-                  <strong>{roomById.get(draft.roomId)?.code ?? "—"}</strong>
+              <div className="flex items-baseline justify-between gap-3 border-b border-[var(--cal-line,#E4E4DF)] py-2">
+                <dt className="text-[var(--cal-muted,#5C6663)]">Habitación nueva</dt>
+                <dd className="text-right font-semibold text-[var(--cal-ink,#1C2624)]">
+                  {roomById.get(draft.roomId)?.code ?? "—"}{" "}
+                  <span className="font-normal text-[var(--cal-muted,#5C6663)]">
+                    (antes {roomById.get(draft.line.roomId)?.code ?? "—"})
+                  </span>
                 </dd>
               </div>
-              <div className="flex justify-between gap-3">
-                <dt className="text-stone-500">Noches</dt>
-                <dd className="text-right">
+              <div className="flex items-baseline justify-between gap-3 border-b border-[var(--cal-line,#E4E4DF)] py-2">
+                <dt className="text-[var(--cal-muted,#5C6663)]">Noches</dt>
+                <dd className="text-right font-semibold tabular-nums text-[var(--cal-ink,#1C2624)]">
                   {diffDays(draft.line.checkIn, draft.line.checkOut)} →{" "}
                   {diffDays(draft.checkIn, draft.checkOut)}
                 </dd>
               </div>
-              <div className="flex justify-between gap-3">
-                <dt className="text-stone-500">Total</dt>
-                <dd className="text-right">
+              <div className="flex items-baseline justify-between gap-3 border-b border-[var(--cal-line,#E4E4DF)] py-2">
+                <dt className="text-[var(--cal-muted,#5C6663)]">Total</dt>
+                <dd className="text-right font-semibold tabular-nums text-[var(--cal-ink,#1C2624)]">
                   {formatMoney(draft.line.totalCents)} →{" "}
-                  <strong>{formatMoney(draftNewTotal)}</strong>
-                  {priceChanged && (
-                    <span className="block text-xs font-medium text-amber-800">
-                      Diferencia:{" "}
-                      {draftNewTotal - draft.line.totalCents >= 0 ? "+" : "−"}
-                      {formatMoney(Math.abs(draftNewTotal - draft.line.totalCents))}
-                    </span>
-                  )}
+                  <strong className={priceChanged ? "text-[var(--cal-debt,#9A3B12)]" : undefined}>
+                    {formatMoney(draftNewTotal)}
+                  </strong>
                 </dd>
               </div>
             </dl>
@@ -638,12 +648,13 @@ export function BookingInteractionProvider({
               </label>
             )}
 
-            <div className="mt-5 flex justify-end gap-2">
-              <Button variant="secondary" size="sm" onClick={() => setDraft(null)} disabled={busy}>
+            <div className="mt-5 grid grid-cols-[auto_1fr] gap-2 sm:flex sm:justify-end">
+              <Button variant="accentOutline" size="touch" onClick={() => setDraft(null)} disabled={busy}>
                 Cancelar
               </Button>
               <Button
-                size="sm"
+                size="touch"
+                className="flex-1 sm:flex-none"
                 onClick={() => void confirmDraft()}
                 disabled={busy || (needsPriceConfirm && !acceptPrice)}
                 loading={busy}
@@ -724,35 +735,35 @@ function PanelMoveForm({
         setBusy(false);
       }}
     >
-      <h3 className="text-sm font-semibold">Cambiar fechas / habitación</h3>
+      <h3 className="text-sm font-bold text-[var(--cal-accent,#134E48)]">Cambiar fechas / habitación</h3>
       <div className="grid grid-cols-2 gap-2">
-        <label className="text-xs text-stone-600">
+        <label className="text-sm font-medium text-stone-700">
           Ingreso
           <input
             type="date"
             value={checkIn}
             onChange={(e) => setCheckIn(e.target.value)}
             required
-            className="mt-1 w-full rounded-lg border border-stone-300 px-2 py-1.5 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
+            className="mt-1 block min-h-[var(--cal-control-h,44px)] w-full rounded-[var(--cal-radius-btn,12px)] border border-[var(--cal-line,#E4E4DF)] bg-white px-3 text-sm text-[var(--cal-ink,#1C2624)] outline-none focus:border-[var(--cal-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20"
           />
         </label>
-        <label className="text-xs text-stone-600">
+        <label className="text-sm font-medium text-stone-700">
           Salida
           <input
             type="date"
             value={checkOut}
             onChange={(e) => setCheckOut(e.target.value)}
             required
-            className="mt-1 w-full rounded-lg border border-stone-300 px-2 py-1.5 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
+            className="mt-1 block min-h-[var(--cal-control-h,44px)] w-full rounded-[var(--cal-radius-btn,12px)] border border-[var(--cal-line,#E4E4DF)] bg-white px-3 text-sm text-[var(--cal-ink,#1C2624)] outline-none focus:border-[var(--cal-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20"
           />
         </label>
       </div>
-      <label className="text-xs text-stone-600">
+      <label className="text-sm font-medium text-stone-700">
         Habitación
         <select
           value={roomId}
           onChange={(e) => setRoomId(e.target.value)}
-          className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
+          className="mt-1 block min-h-[var(--cal-control-h,44px)] w-full rounded-[var(--cal-radius-btn,12px)] border border-[var(--cal-line,#E4E4DF)] bg-white px-3 text-sm text-[var(--cal-ink,#1C2624)] outline-none focus:border-[var(--cal-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20"
         >
           {rooms.map((r) => (
             <option key={r.id} value={r.id}>
@@ -785,7 +796,7 @@ function PanelMoveForm({
           </span>
         </label>
       )}
-      <Button type="submit" size="sm" disabled={busy || nights < 1 || (needsConfirm && !accept)} loading={busy}>
+      <Button type="submit" size="touch" className="w-full" disabled={busy || nights < 1 || (needsConfirm && !accept)} loading={busy}>
         Mover reserva
       </Button>
     </form>

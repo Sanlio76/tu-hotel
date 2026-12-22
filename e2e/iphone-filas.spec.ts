@@ -68,7 +68,13 @@ test.describe("filas clicables en iPhone (WebKit)", () => {
       .getByRole("row")
       .filter({ has: page.getByRole("link", { name: `Habitación ${target.code}`, exact: true }) });
     await expect(row).toBeVisible();
-    await row.locator("td").nth(2).tap();
+    // E.246: se toca el enlace de la celda (en bloque, llena la celda) y no el
+    // <td>: bajo la carga de la suite completa el tap al td podía caer antes
+    // de que la página se asentara (hidratación/layout) y no navegar. La
+    // verificación es la misma: abre la habitación de ESA fila, no la primera.
+    const cellLink = row.locator("td").nth(2).locator("a");
+    await expect(cellLink).toBeVisible();
+    await cellLink.tap();
 
     await expect(page).toHaveURL(new RegExp(`edit=${target.id}`));
     await expect(

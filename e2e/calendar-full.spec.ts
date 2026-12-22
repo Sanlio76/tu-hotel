@@ -14,7 +14,7 @@ function shift(iso: string, n: number): string {
 }
 
 test.describe("calendario en pestaña nueva (D-200, H27)", () => {
-  test("pantalla completa con saltos, ir a fecha y refresco que respeta lo que se está usando", async ({
+  test("pantalla completa con navegación por flechas y fecha, y refresco que respeta lo que se está usando", async ({
     page,
   }) => {
     test.setTimeout(90_000);
@@ -41,9 +41,9 @@ test.describe("calendario en pestaña nueva (D-200, H27)", () => {
     await page.clock.install();
     await page.goto(`/dashboard/${hotel!.id}/calendar/completo`);
 
-    // Sin menú del panel; grilla y saltos a la vista.
+    // Sin menú del panel; grilla y navegación por flechas/botón de fecha a la vista.
     await expect(page.getByRole("link", { name: "Volver al panel" })).toBeVisible();
-    await expect(page.getByRole("navigation", { name: "Saltos rápidos" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Navegación de días" })).toBeVisible();
     await expect(page.locator("aside")).toHaveCount(0);
     await expect(page.getByRole("columnheader", { name: "Habitación" })).toBeVisible();
     await expect(page.locator("thead th[data-col]")).toHaveCount(30);
@@ -51,19 +51,19 @@ test.describe("calendario en pestaña nueva (D-200, H27)", () => {
     const goto = page.getByLabel("Ir a fecha");
     const today = await goto.inputValue();
 
-    await page.getByRole("link", { name: "7 días después" }).click();
-    await expect(page).toHaveURL(new RegExp(`start=${shift(today, 7)}`));
-    await expect(goto).toHaveValue(shift(today, 7));
+    // Las flechas avanzan/retroceden el rango visible (30 días por defecto en pantalla completa).
+    await page.getByRole("link", { name: "Siguiente" }).click();
+    await expect(page).toHaveURL(new RegExp(`start=${shift(today, 30)}`));
+    await expect(goto).toHaveValue(shift(today, 30));
 
-    await page.getByRole("link", { name: "1 día antes" }).click();
-    await expect(goto).toHaveValue(shift(today, 6));
-
-    await page.getByRole("link", { name: "14 días antes" }).click();
-    await expect(goto).toHaveValue(shift(today, -8));
+    await page.getByRole("link", { name: "Anterior" }).click();
+    await expect(goto).toHaveValue(today);
 
     await page.getByRole("link", { name: "Hoy" }).click();
     await expect(goto).toHaveValue(today);
 
+    // El botón de fecha despliega el campo para saltar a un día concreto.
+    await page.locator("summary").first().click();
     await goto.fill(shift(today, 40));
     await page.getByRole("button", { name: "Ir", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`start=${shift(today, 40)}`));
@@ -75,11 +75,14 @@ test.describe("calendario en pestaña nueva (D-200, H27)", () => {
     // Con un campo en uso no se refresca...
     const status = page.getByText(/Se actualiza sola cada minuto/);
     await expect(status).not.toContainText("última");
+    await page.locator("summary").first().click();
     await goto.focus();
     await page.clock.fastForward(65_000);
     await expect(status).not.toContainText("última");
 
-    // ...y al soltarlo, sí (sin recargar la página).
+    // ...y al soltarlo y cerrar el desplegable de fecha, sí (sin recargar la
+    // página): un <details> abierto también cuenta como «en uso».
+    await page.locator("summary").first().click();
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.evaluate(() => {
       (window as unknown as { __sinRecarga: boolean }).__sinRecarga = true;
