@@ -9886,3 +9886,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, build 0, `npm test` **604+474**; E2E `sidebar` **2 passed (33s)** con la prueba de escritorio extendida para **medir el ancho del aside** (`boundingBox`) en todos los estados: contraída ≈64, hover temporal 260 y vuelta a 64 al salir, **expandida fijada en 260 sin hover ni foco** (regresión del bug), tras recargar, contraída con foco (ancha **con** los nombres visibles) y vuelta a 64 al salir foco y mouse; la prueba móvil existente sigue verde sin cambios.
 
 **Pendiente:** PR de esta corrección y merge a master con CI verde (**sin publicar**). El lote completo (etapas 2–5 de Recepción + esta corrección) sigue esperando autorización de publicación.
+
+## 2026-12-22 14:00 (-03:00) - Publicación del lote Recepción etapas 2–5 + sidebar (Worker `318565b0…`) (8.371)
+
+**Contexto:** publicación autorizada por el responsable (22/12/2026), con excepción registrada a su decisión (D-334): publicar **sin volver a correr la suite completa**, aceptando el fallo de `iphone-filas.spec.ts:73` como prueba inestable. Master confirmado en `90695d8` justo antes (cadena de merges #245–#249 solo nuestras, sin otra sesión ni deploys ajenos), sin migraciones nuevas desde lo publicado (última `0154`; diff desde `a3ba077` vacío) y Worker vigente `33781769-842e-4bf6-8379-b60c7d6cbf67` re-verificado antes del deploy.
+
+**Hecho comprobado:**
+- **Puertas:** typecheck 0, lint 0, `npm test` **604+474** sobre `90695d8`. Historial de suites de este lote: corrida sobre `764c104` **119 passed / 3 skipped / 1 failed** (`transfer-in-house`, spec desactualizada por la Etapa 4; corregida en #249 sin tocar producto y verificada focal 1 passed); corrida sobre `90695d8` **119 passed / 3 skipped / 1 failed** (`iphone-filas` WebKit: el tap no navegó en 10s; la misma spec había pasado en la corrida anterior y pasó sola 1/1 al re-correrla focal —flake, con el árbol de producto idéntico entre corridas—). Con esa evidencia, el responsable aceptó el fallo como inestable y autorizó publicar sin una tercera suite completa (D-334).
+- **Respaldo previo:** marca `20261222-135242` con `npm run db:backup`; SHA-256 verificado contra manifiestos en `D:\Respaldos\tuhotel` y segunda copia verificada en `E:\Respaldos\tuhotel` (ambos dumps).
+- **Deploy:** el primer `npm run deploy:cloudflare` fue **rechazado por Cloudflare sin publicar** (error 10021, «Script startup exceeded CPU time limit» en la validación de arranque; el Worker siguió en `33781769…`); el segundo intento, minutos después, salió bien (exit 0). **Worker nuevo: `318565b0-5594-4330-9cee-b5c18b5faa08`**. Punto de vuelta: `33781769-842e-4bf6-8379-b60c7d6cbf67`. Sin cambios de variables/secrets.
+- **Smoke sin sesión:** `tuhotel.app/` 307, `/h/demo-giraldilla` 200, `/login` 200 y `/api/health` 200. Sin rollback.
+- **Efecto vigente:** quedan publicados el rediseño de Recepción completo (etapas 2–5: check-in, check-out, traslado/código y escaneo) y la corrección de la barra lateral de computadora, desde master `90695d8`.
+
+**Pendiente:** merge de este registro. Queda anotada la estabilización de `iphone-filas.spec.ts` (E.246); el resto del flujo de reserva web (E.243) y los pendientes previos no cambian.
