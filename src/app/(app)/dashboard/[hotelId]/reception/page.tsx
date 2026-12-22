@@ -29,19 +29,12 @@ import { ReceptionBookingCard, type BookingCardAction } from "./booking-card";
 import "./reception-tokens.css";
 
 
-import {
-  checkOut,
-  issueChargePin,
-  registerPayment,
-  whatsappStayPin,
-} from "./actions";
+import { issueChargePin, whatsappStayPin } from "./actions";
 import { AutoRefresh } from "./auto-refresh";
 import { resolveShiftNote } from "../novedades/actions";
 import { ScanSessionLauncher } from "./scan-session";
 import { MobileReceptionSearchButton, ReceptionSearchForm } from "./search-form";
 import { MobileMenuButton } from "../../../sidebar";
-import { RegisterPaymentForm } from "../bookings/cuenta/[bookingId]/register-payment-form";
-import { CheckoutForm } from "@/components/checkout-form";
 import { bricolage, inter } from "./fonts";
 import { GuestList } from "./guest-list";
 import { PinCard } from "./pin-card";
@@ -80,7 +73,6 @@ export default async function ReceptionPage({
 
   const hotel = await requirePermission(hotelId, "reception", "view");
   const canOperate = can(hotel.permissions, "reception", "operate");
-  const canPay = can(hotel.permissions, "payments", "create");
 
   const searchCode = (code ?? "").trim();
 
@@ -410,7 +402,11 @@ export default async function ReceptionPage({
         external: true,
         title: "Ver cuenta completa",
       });
-      actions.push({ kind: "toggle-detail", label: "Check-out" });
+      actions.push({
+        kind: "link",
+        label: "Check-out",
+        href: `/dashboard/${hotelId}/reception/checkout/${booking.id}`,
+      });
     } else if (canOperate && booking.status === "confirmed") {
       actions.push({
         kind: "link",
@@ -470,40 +466,6 @@ export default async function ReceptionPage({
           </>
         }
       />
-    );
-  }
-
-  function CheckoutActions({ booking }: { booking: BookingRow }) {
-    const balance = balanceOf(booking);
-    return (
-      <div className="mt-3 flex flex-wrap items-end gap-2">
-        {canPay && balance > 0 && (
-          <RegisterPaymentForm
-            hotelId={hotelId}
-            bookingId={booking.id}
-            balanceCents={balance}
-            action={registerPayment}
-            bookingCode={booking.code}
-            tab={activeTab}
-          />
-        )}
-        <Link
-          href={`/dashboard/${hotelId}/bookings/cuenta/${booking.id}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={buttonClass("accentOutline", "touch")}
-        >
-          Ver cuenta completa
-        </Link>
-        <CheckoutForm
-          action={checkOut}
-          hotelId={hotelId}
-          bookingId={booking.id}
-          bookingCode={booking.code}
-          balanceCents={balance}
-          tab={activeTab}
-        />
-      </div>
     );
   }
 
@@ -700,11 +662,8 @@ export default async function ReceptionPage({
                       </div>
                     ) : undefined
                   }
-                >
-                  {canOperate && booking.status === "checked_in" && (
-                    <CheckoutActions booking={booking} />
-                  )}
-                </BookingCard>
+                />
+
               ))}
             </ul>
           )}
@@ -802,7 +761,6 @@ export default async function ReceptionPage({
           <ul className="divide-y divide-[var(--rec-line,#E4E4DF)] overflow-hidden rounded-[var(--rec-radius-card,18px)] border border-[var(--rec-line,#E4E4DF)] bg-[var(--rec-surface,#FFFFFF)] shadow-sm">
             {departures.map((booking) => (
               <BookingCard key={booking.id} booking={booking}>
-                {canOperate && <CheckoutActions booking={booking} />}
               </BookingCard>
             ))}
           </ul>
@@ -838,7 +796,6 @@ export default async function ReceptionPage({
                   ) : undefined
                 }
               >
-                {canOperate && <CheckoutActions booking={booking} />}
               </BookingCard>
             ))}
           </ul>

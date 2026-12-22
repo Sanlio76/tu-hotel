@@ -204,11 +204,9 @@ test.describe("recepción: no-show, check-out y daños (D-190)", () => {
     await page.goto(
       `/dashboard/${hotelId}/reception?tab=salidas&code=${codeOut}`,
     );
-    const card = page
-      .locator("li", { hasText: codeOut })
-      .filter({ has: page.locator('input[name="invoiceNumber"]') })
-      .first();
-    await card.getByRole("button", { name: "Check-out", exact: true }).click();
+    const card = page.locator("li", { hasText: codeOut }).first();
+    await card.getByRole("link", { name: "Check-out", exact: true }).click();
+    await page.getByRole("button", { name: "Hacer check-out" }).first().click();
     await expect(page.getByText("Check-out registrado")).toBeVisible({
       timeout: 20000,
     });
