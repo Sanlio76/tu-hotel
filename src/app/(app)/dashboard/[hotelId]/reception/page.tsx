@@ -8,6 +8,7 @@ import { receptionBookingPath } from "@/lib/checkin";
 import { currentLines } from "@/lib/booking-lines";
 import { hotelToday } from "@/lib/hotel-today";
 import { titleCaseName } from "@/lib/format";
+import { formatStayRange } from "@/lib/date-format";
 import {
   classifyReceptionBooking,
   daysBetweenDates,
@@ -128,16 +129,6 @@ const STATUS_LABELS: Record<string, string> = {
 
 function balanceOf(booking: BookingRow): number {
   return accountSummary(booking).balanceCents;
-}
-
-/** Fecha corta «13 feb» desde un YYYY-MM-DD (sin corrimiento por zona). */
-function shortDate(isoDate: string): string {
-  const [y, m, d] = isoDate.split("-").map(Number);
-  return new Intl.DateTimeFormat("es-AR", {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(y!, m! - 1, d!)));
 }
 
 function GuestList({
@@ -662,70 +653,47 @@ export default async function ReceptionPage({
     const guestsCount = booking.booking_guests.length;
     const allArrived = guestsCount > 0 && arrivedCount === guestsCount;
     const stayText = `${people} ${people === 1 ? "persona" : "personas"} · ${nights} ${nights === 1 ? "noche" : "noches"}`;
-    const arrivalDetail =
+    // Una sola línea de estado con la fila cerrada (lámina celular):
+    // pago + situación («Atrasada 12 días», «0 de 3 llegaron», «Faltan llegar»…).
+    const lateDays =
+      booking.status === "confirmed" ? daysBetweenDates(booking.check_in, today) : 0;
+    const overdueDays =
+      booking.status === "checked_in" ? daysBetweenDates(booking.check_out, today) : 0;
+    const statePart =
       booking.status === "confirmed"
-        ? guestsCount > 0
-          ? arrivedCount < guestsCount
-            ? `${arrivedCount} de ${guestsCount} llegaron`
-            : ""
+        ? guestsCount > 0 && arrivedCount < guestsCount
+          ? `${arrivedCount} de ${guestsCount} llegaron`
           : isLateArrival
-            ? "Llegada atrasada"
+            ? `Atrasada ${lateDays} ${lateDays === 1 ? "día" : "días"}`
             : ""
         : booking.status === "checked_in"
-          ? booking.check_out === today
-            ? "Sale hoy"
-            : `Sale el ${shortDate(booking.check_out)}`
+          ? booking.check_out < today
+            ? `Vencida hace ${overdueDays} ${overdueDays === 1 ? "día" : "días"}`
+            : booking.check_out === today
+              ? "Sale hoy"
+              : guestsCount > 0 && arrivedCount < guestsCount
+                ? "Faltan llegar"
+                : ""
           : "";
 
     const guestInfo = (
-      <>
-        <p className="truncate text-base font-bold text-[var(--rec-ink,#1C2624)]">
+      <span className="block min-w-0">
+        <span className="block line-clamp-2 text-base leading-snug font-bold break-words text-[var(--rec-ink,#1C2624)]">
           {titleCaseName(booking.guests?.full_name) || "—"}
-        </p>
-        <p className="mt-0.5 text-[13px] text-[var(--rec-muted,#5C6663)]">
-          <span className="font-mono">{booking.code}</span>
-          {isRecurrent(booking) ? (
-            <>
-              {" · "}
-              <Badge tone="info">Recurrente</Badge>
-            </>
-          ) : null}
-        </p>
-        <p className="mt-0.5 text-[13px] text-[var(--rec-muted,#5C6663)] lg:hidden">{stayText}</p>
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-          {listBadge ? <Badge tone="warning">{listBadge}</Badge> : null}
-          {booking.status === "checked_in" && guestsCount > 0 ? (
-            allArrived ? (
-              <Badge tone="success">todos</Badge>
-            ) : (
-              <Badge tone="warning">faltan llegar</Badge>
-            )
-          ) : null}
-          {booking.charge_pin_locked_at ? <Badge tone="danger">Código bloqueado</Badge> : null}
-          {renewalBadge ? (
-            <span data-testid="guest-pin-renewal-badge">
-              <Badge tone="info">{renewalBadge}</Badge>
-            </span>
-          ) : null}
-          {isLateArrival ? (
-            <Link
-              href={`/dashboard/${hotelId}/bookings#booking-${booking.code}`}
-              className="text-xs font-medium text-[var(--rec-accent,#134E48)] underline"
-            >
-              Ver en Reservas
-            </Link>
-          ) : null}
-        </div>
-      </>
+        </span>
+        <span className="mt-0.5 block text-[13px] text-[var(--rec-muted,#5C6663)] lg:hidden">
+          {stayText}
+        </span>
+      </span>
     );
 
-    const stayInfo = <p className="text-sm text-[var(--rec-ink,#1C2624)]">{stayText}</p>;
+    const stayInfo = <span className="block text-sm text-[var(--rec-ink,#1C2624)]">{stayText}</span>;
 
     const paymentInfo = (
-      <>
-        <p
+      <span className="block text-[13px] leading-snug">
+        <span
           title={balance < 0 ? "Revisar antes del check-out" : undefined}
-          className={`text-sm font-bold ${
+          className={`font-bold ${
             balance > 0
               ? "text-[var(--rec-debt,#9A3B12)]"
               : balance < 0
@@ -738,11 +706,43 @@ export default async function ReceptionPage({
             : balance < 0
               ? `Cobrado de más ${pesos(-balance)}`
               : "Pagado"}
-        </p>
-        {arrivalDetail ? (
-          <p className="mt-0.5 text-[13px] text-[var(--rec-muted,#5C6663)]">{arrivalDetail}</p>
+        </span>
+        {statePart ? (
+          <span className="text-[var(--rec-muted,#5C6663)]"> · {statePart}</span>
         ) : null}
-      </>
+        {booking.charge_pin_locked_at ? (
+          <span className="ml-1.5 inline-flex align-middle">
+            <Badge tone="danger">Código bloqueado</Badge>
+          </span>
+        ) : null}
+      </span>
+    );
+
+    // Código, insignias y enlaces secundarios: solo en el detalle abierto.
+    const detailBadges = (
+      <div className="mb-3 flex flex-wrap items-center gap-1.5">
+        <span className="font-mono text-xs tracking-wide text-[var(--rec-muted,#5C6663)] uppercase">
+          {booking.code}
+        </span>
+        {listBadge ? <Badge tone="warning">{listBadge}</Badge> : null}
+        {booking.status === "checked_in" && guestsCount > 0 && allArrived ? (
+          <Badge tone="success">todos</Badge>
+        ) : null}
+        {isRecurrent(booking) ? <Badge tone="info">Recurrente</Badge> : null}
+        {renewalBadge ? (
+          <span data-testid="guest-pin-renewal-badge">
+            <Badge tone="info">{renewalBadge}</Badge>
+          </span>
+        ) : null}
+        {isLateArrival ? (
+          <Link
+            href={`/dashboard/${hotelId}/bookings#booking-${booking.code}`}
+            className="text-xs font-medium text-[var(--rec-accent,#134E48)] underline"
+          >
+            Ver en Reservas
+          </Link>
+        ) : null}
+      </div>
     );
 
     const pinZone =
@@ -802,10 +802,12 @@ export default async function ReceptionPage({
         pinZone={pinZone}
         detail={
           <>
-            <p className="mb-3 text-xs text-[var(--rec-muted,#5C6663)]">
-              {booking.code} · {STATUS_LABELS[booking.status] ?? booking.status} · Total{" "}
+            <p className="mb-2 text-xs text-[var(--rec-muted,#5C6663)]">
+              {booking.code} · {STATUS_LABELS[booking.status] ?? booking.status} ·{" "}
+              {formatStayRange(booking.check_in, booking.check_out)} · Total{" "}
               {pesos(booking.total_cents)}
             </p>
+            {detailBadges}
             {showQr ? (
               <div className="mb-3 flex items-center gap-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -889,7 +891,7 @@ export default async function ReceptionPage({
 
   return (
     <div
-      className={`${inter.variable} ${bricolage.variable} reception-scope -mx-4 space-y-4 px-4 pt-2 pb-28 sm:-mx-6 sm:px-6 sm:pb-10`}
+      className={`${inter.variable} ${bricolage.variable} reception-scope -mx-4 -mt-8 space-y-4 px-4 pt-3 pb-28 sm:-mx-6 sm:px-6 sm:pb-10`}
     >
       {/* Refresco automático: llegadas y check-ins nuevos sin recargar a mano. */}
       <AutoRefresh />
@@ -1076,7 +1078,7 @@ export default async function ReceptionPage({
               description="No encontramos una reserva con ese código, huésped o habitación."
             />
           ) : (
-            <ul className="flex flex-col gap-3 sm:gap-0 sm:divide-y sm:divide-[var(--rec-line,#E4E4DF)] sm:overflow-hidden sm:rounded-[var(--rec-radius-card,18px)] sm:border sm:border-[var(--rec-line,#E4E4DF)] sm:bg-[var(--rec-surface,#FFFFFF)] sm:shadow-sm">
+            <ul className="divide-y divide-[var(--rec-line,#E4E4DF)] overflow-hidden rounded-[var(--rec-radius-card,18px)] border border-[var(--rec-line,#E4E4DF)] bg-[var(--rec-surface,#FFFFFF)] shadow-sm">
               {found.map((booking) => (
                 <BookingCard
                   key={booking.id}
@@ -1154,7 +1156,7 @@ export default async function ReceptionPage({
         {arrivals.length === 0 ? (
           <EmptyState title="Todavía no hay llegadas" description="No hay llegadas para hoy." />
         ) : (
-          <ul className="flex flex-col gap-3 sm:gap-0 sm:divide-y sm:divide-[var(--rec-line,#E4E4DF)] sm:overflow-hidden sm:rounded-[var(--rec-radius-card,18px)] sm:border sm:border-[var(--rec-line,#E4E4DF)] sm:bg-[var(--rec-surface,#FFFFFF)] sm:shadow-sm">
+          <ul className="divide-y divide-[var(--rec-line,#E4E4DF)] overflow-hidden rounded-[var(--rec-radius-card,18px)] border border-[var(--rec-line,#E4E4DF)] bg-[var(--rec-surface,#FFFFFF)] shadow-sm">
             {arrivals.map((booking) => (
               <BookingCard key={booking.id} booking={booking} showQr>
                 {canOperate && (
@@ -1172,7 +1174,7 @@ export default async function ReceptionPage({
         {arrivingSoon.length === 0 ? (
           <EmptyState title="Sin llegadas para mañana" description="Ninguna reserva confirmada para mañana." />
         ) : (
-          <ul className="flex flex-col gap-3 sm:gap-0 sm:divide-y sm:divide-[var(--rec-line,#E4E4DF)] sm:overflow-hidden sm:rounded-[var(--rec-radius-card,18px)] sm:border sm:border-[var(--rec-line,#E4E4DF)] sm:bg-[var(--rec-surface,#FFFFFF)] sm:shadow-sm">
+          <ul className="divide-y divide-[var(--rec-line,#E4E4DF)] overflow-hidden rounded-[var(--rec-radius-card,18px)] border border-[var(--rec-line,#E4E4DF)] bg-[var(--rec-surface,#FFFFFF)] shadow-sm">
             {arrivingSoon.map((booking) => (
               <BookingCard key={booking.id} booking={booking} showQr>
                 {canOperate && (
@@ -1190,7 +1192,7 @@ export default async function ReceptionPage({
         {departures.length === 0 ? (
           <EmptyState title="Sin salidas hoy" description="Ninguna estadía termina hoy." />
         ) : (
-          <ul className="flex flex-col gap-3 sm:gap-0 sm:divide-y sm:divide-[var(--rec-line,#E4E4DF)] sm:overflow-hidden sm:rounded-[var(--rec-radius-card,18px)] sm:border sm:border-[var(--rec-line,#E4E4DF)] sm:bg-[var(--rec-surface,#FFFFFF)] sm:shadow-sm">
+          <ul className="divide-y divide-[var(--rec-line,#E4E4DF)] overflow-hidden rounded-[var(--rec-radius-card,18px)] border border-[var(--rec-line,#E4E4DF)] bg-[var(--rec-surface,#FFFFFF)] shadow-sm">
             {departures.map((booking) => (
               <BookingCard key={booking.id} booking={booking}>
                 {canOperate && <CheckoutActions booking={booking} />}
@@ -1206,7 +1208,7 @@ export default async function ReceptionPage({
         {inHouse.length === 0 ? (
           <EmptyState title="Todavía no hay huéspedes en casa" description="Cuando hagas un check-in, aparece acá." />
         ) : (
-          <ul className="flex flex-col gap-3 sm:gap-0 sm:divide-y sm:divide-[var(--rec-line,#E4E4DF)] sm:overflow-hidden sm:rounded-[var(--rec-radius-card,18px)] sm:border sm:border-[var(--rec-line,#E4E4DF)] sm:bg-[var(--rec-surface,#FFFFFF)] sm:shadow-sm">
+          <ul className="divide-y divide-[var(--rec-line,#E4E4DF)] overflow-hidden rounded-[var(--rec-radius-card,18px)] border border-[var(--rec-line,#E4E4DF)] bg-[var(--rec-surface,#FFFFFF)] shadow-sm">
             {inHouse.map((booking) => (
               <BookingCard
                 key={booking.id}

@@ -9724,3 +9724,18 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - Typecheck 0, lint 0 y `npm test` **604+474** sobre el código previo a esas dos correcciones de texto/aserción (sin cambios de lógica); las correcciones se verificaron con typecheck/lint.
 
 **Pendiente:** re-corrida autorizada de `reception` y `comercio` para cerrar la verificación E2E; merge/publicación del PR #241 con autorización aparte.
+
+## 2026-12-22 - Recepción etapa 1: fila móvil según lámina (bloque único, sin flecha) y re-corrida de specs (8.358)
+
+**Contexto:** corrección sobre el PR #241 pedida por el responsable: en celular la tarjeta no coincidía con `1-dia-celular.png`. Sin tocar lógica de reservas/pagos ni otros módulos.
+
+**Hecho comprobado:**
+- **Bloque único:** en celular la lista es ahora un solo contenedor con filas separadas por una línea (antes cada reserva era una tarjeta suelta con sombra). El detalle se abre tocando la fila: el encabezado es un `<button>` real (nombre accesible «Ver/Ocultar detalle de la reserva {código}», `aria-expanded`, foco visible) y la flecha desplegable se eliminó; el botón principal conserva su función de desplegar su propio formulario.
+- **Fila cerrada mínima:** baldosa de habitación, nombre completo hasta 2 líneas sin corte por ellipsis (`line-clamp-2`), «N personas · N noche(s)» y **una** línea de estado que combina pago y situación («Debe $ 1.000 · Atrasada 12 días», «Pagado · 0 de 3 llegaron», «Faltan llegar», «Sale hoy/Vencida hace…»). Siguen visibles con la fila cerrada, sin repetirse: deuda (en la línea), atraso (en la línea), «Faltan llegar» (en la línea, en casa) y «Código bloqueado» (insignia en la misma línea).
+- **Al detalle abierto:** código de reserva, «Recurrente», «Ver en Reservas», insignias de lista (atrasada/vencida/anticipado), renovación del PIN, «todos», estado y fechas (`formatStayRange`) y total.
+- **Franja vacía:** sacada compensando solo en el contenedor de Recepción el `py-8` superior del layout general (`-mt-8 pt-3`); el menú y la navegación no se tocaron. En computadora la pantalla sigue coincidiendo con `1-dia-computadora.png` (columnas, buscador, botones y estado en una línea; única diferencia deliberada: código/«Recurrente» ahora viven en el detalle, por el punto 3 del pedido).
+- **Capturas nuevas** (datos del demo, fuera del repo): `recepcion-etapa1-celular.png` (390), `recepcion-etapa1-chico360.png` (360) y computadora, más «En casa» de cada tamaño. Desborde horizontal medido a 360 y 390 px: **0 px**. A 360 el nombre se parte en dos líneas sin ellipsis cuando no entra en una.
+- **Specs (una corrida por spec, build fresca): 5 passed, 1 failed.** Verdes: `guest-pin`, `room-charges`, `noshow-damages`, `comercio` (su ajuste «Debe $4.400» de 8.357 funcionó) y `scan-manual`. Falla `reception` con causa identificada, **sin re-correr por instrucción**: en el paso de refresco automático se esperaba el código de la reserva nueva como texto visible, pero con la fila cerrada el código ya no se muestra (vive en el detalle, punto 3). Corrección aplicada sin re-correr: esa aserción ahora busca el nombre del huésped («QA Segunda Gómez», visible en el encabezado), misma comprobación de refresco sin recargar. Los tramos posteriores de esa spec (atrasadas/anticipadas, seña, guardar personas) no llegaron a ejecutarse en esta corrida; por lectura estática quedan cubiertos por el detalle abierto de la búsqueda única y el encabezado.
+- Typecheck 0 y lint 0 sobre el estado final; `npm test` 604+474 había corrido verde sobre el código previo a estos ajustes de dibujo (sin cambios de lógica).
+
+**Pendiente:** re-corrida autorizada de `reception` para cerrar la verificación; merge/publicación del PR #241 con autorización aparte.

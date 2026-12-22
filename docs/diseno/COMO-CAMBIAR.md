@@ -11,7 +11,7 @@ componentes compartidos. Los tokens nuevos solo aplican dentro de
 | Colores, tipografías, radios y alturas | `src/app/(app)/dashboard/[hotelId]/reception/reception-tokens.css` (variables `--rec-*` bajo `.reception-scope`) |
 | Fuentes (Bricolage Grotesque 800 + Inter) | Constantes `bricolage`/`inter` en `reception/page.tsx` (variables `--font-bricolage`/`--font-inter`) |
 | Botones (variantes y tamaños táctiles) | `src/components/ui/button.tsx` (`accentOutline`, tamaño `touch`; `buttonClass()` para enlaces) |
-| Tarjeta de reserva (dibujo, detalle colapsado, zona de PIN) | `src/app/(app)/dashboard/[hotelId]/reception/booking-card.tsx` (detalle abierto tras cada acción vía `sessionStorage` por reserva; búsqueda/escaneo con una sola reserva la abre de entrada con `defaultOpen`) |
+| Tarjeta de reserva (dibujo, detalle colapsado, zona de PIN) | `src/app/(app)/dashboard/[hotelId]/reception/booking-card.tsx` (se abre tocando la fila —botón del encabezado, sin flecha—; abierto tras cada acción vía `sessionStorage` por reserva; búsqueda/escaneo con una sola reserva la abre de entrada con `defaultOpen`) |
 | Acciones de una tarjeta | Lista `BookingCardAction[]` en `page.tsx` (función interna del armado de tarjetas): link, desplegar detalle o desplegar PIN. Agregar una acción no toca el dibujo |
 | Pestañas con contador grande | `tone="display"` en `src/components/ui/tabs.tsx`; etiquetas/cortas y conteos en el arreglo de pestañas de `page.tsx` |
 | Insignias y avisos | `src/components/ui/badge.tsx` y `alert.tsx`; la franja de novedades vive en `page.tsx` |

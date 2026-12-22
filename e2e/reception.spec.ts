@@ -143,8 +143,10 @@ test.describe("recepción: llegadas", () => {
       ).toBeVisible();
 
       // Refresco automático: una reserva creada ahora aparece sin recargar.
+      // (Etapa 1: con la fila cerrada el código vive en el detalle; se la
+      // encuentra por el nombre del huésped, visible en el encabezado.)
       await makeBooking(code2, "QA Segunda Gómez");
-      await expect(page.getByText(code2).first()).toBeVisible({
+      await expect(page.getByText("QA Segunda Gómez").first()).toBeVisible({
         timeout: 60000,
       });
 
