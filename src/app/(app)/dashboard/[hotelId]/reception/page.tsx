@@ -699,10 +699,10 @@ export default async function ReceptionPage({
     const stayInfo = <span className="block text-sm text-[var(--rec-ink,#1C2624)]">{stayText}</span>;
 
     const paymentInfo = (
-      <span className="block text-[13px] leading-snug">
+      <span className="flex flex-wrap items-baseline gap-x-1 text-[13px] leading-snug">
         <span
           title={balance < 0 ? "Revisar antes del check-out" : undefined}
-          className={`font-bold ${
+          className={`whitespace-nowrap font-bold ${
             balance > 0
               ? "text-[var(--rec-debt,#9A3B12)]"
               : balance < 0
@@ -717,10 +717,15 @@ export default async function ReceptionPage({
               : "Pagado"}
         </span>
         {statePart ? (
-          <span className="text-[var(--rec-muted,#5C6663)]"> · {statePart}</span>
+          <>
+            <span aria-hidden="true" className="whitespace-nowrap text-[var(--rec-muted,#5C6663)]">
+              ·
+            </span>
+            <span className="whitespace-nowrap text-[var(--rec-muted,#5C6663)]">{statePart}</span>
+          </>
         ) : null}
         {booking.charge_pin_locked_at ? (
-          <span className="ml-1.5 inline-flex align-middle">
+          <span className="inline-flex align-middle">
             <Badge tone="danger">Código bloqueado</Badge>
           </span>
         ) : null}

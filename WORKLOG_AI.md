@@ -9739,6 +9739,19 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente:** merge/publicación del PR #241 con autorización aparte.
 
+## 2026-12-22 - Recepción «El día» celular: contadores 36 px, fila compacta y estado en una línea (8.360)
+
+**Contexto:** ajustes pedidos contra `1-dia-celular.png` sobre el PR #241 (sin cambios de funciones, sin E2E en este paso por instrucción).
+
+**Hecho comprobado:**
+- **Contadores:** en el tono `display` de `Tabs` el número pasó a 36 px en todos los tamaños (`text-4xl`) y la etiqueta a 13 px en celular (14 px desde `sm`). El nombre accesible de cada pestaña sigue siendo la etiqueta completa con su contador.
+- **Fila compacta:** el botón-encabezado de la tarjeta es ahora una grilla: en celular la línea de estado va en la columna del huésped, directamente bajo «N personas · N noche(s)» y sin hueco extra (`gap-y-0`); en computadora sigue en su columna. Habitación y botón principal quedan centrados en vertical (`self-center`, contenedor `items-center`).
+- **Estado en una línea:** la línea de estado se compone de tramos que no se parten por dentro (pago, «·», situación) con `flex-wrap`: si no entra, el corte ocurre solo entre tramos (en el «·»), nunca dentro de «Atrasada 12 días». A 390 px el estado típico («Debe $ 1.000 · Atrasada 12 días») entra en una línea.
+- **Aviso de novedad importante:** confirmado — la franja se renderiza cuando hay novedades `important` sin resolver (`importantNotes.length > 0`, con resolver por novedad y «Ver todas»). Hoy el demo tiene **0** (conteo de solo lectura), por eso no aparece en las capturas; la E2E de Recepción que crea una novedad importante y la resuelve desde la franja pasó en la corrida de 8.359.
+- Typecheck 0, lint 0, `npm test` **604+474**. Sin E2E en este paso, por instrucción.
+
+**Pendiente:** merge/publicación del PR #241 con autorización aparte (re-corrida E2E de recepción ya verde en 8.359 sobre el código previo a estos ajustes de dibujo).
+
 ## 2026-12-22 - Recepción etapa 1: fila móvil según lámina (bloque único, sin flecha) y re-corrida de specs (8.358)
 
 **Contexto:** corrección sobre el PR #241 pedida por el responsable: en celular la tarjeta no coincidía con `1-dia-celular.png`. Sin tocar lógica de reservas/pagos ni otros módulos.

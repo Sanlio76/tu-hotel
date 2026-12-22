@@ -50,14 +50,14 @@ export function Tabs({
               {tab.count !== undefined ? (
                 <span
                   aria-hidden="true"
-                  className="rec-display order-1 text-[26px] leading-none font-extrabold tabular-nums sm:text-4xl"
+                  className="rec-display order-1 text-4xl leading-none font-extrabold tabular-nums"
                 >
                   {tab.count}
                 </span>
               ) : null}
               <span
                 aria-hidden="true"
-                className="order-2 mt-1 text-[12px] leading-tight font-semibold whitespace-nowrap sm:text-sm"
+                className="order-2 mt-1 text-[13px] leading-tight font-semibold whitespace-nowrap sm:text-sm"
               >
                 {tab.shortLabel ? (
                   <>

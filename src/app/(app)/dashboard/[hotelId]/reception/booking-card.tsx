@@ -126,23 +126,21 @@ export function ReceptionBookingCard({
               ? `Ocultar detalle de la reserva ${detailLabel}`
               : `Ver detalle de la reserva ${detailLabel}`
           }
-          className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 rounded-[var(--rec-radius-btn,12px)] text-left outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 focus-visible:ring-offset-2"
+          className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-0 rounded-[var(--rec-radius-btn,12px)] text-left outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 focus-visible:ring-offset-2 lg:grid-cols-[auto_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.2fr)]"
         >
-          <RoomNumber label={roomLabel} />
-          <span className="min-w-0 flex-1">{guestInfo}</span>
+          <RoomNumber label={roomLabel} className="row-span-2 self-center lg:row-span-1" />
+          <span className="min-w-0">{guestInfo}</span>
           {stayInfo ? (
-            <span className="hidden w-44 shrink-0 self-center lg:block">{stayInfo}</span>
+            <span className="hidden self-center lg:block">{stayInfo}</span>
           ) : null}
-          <span className="order-4 basis-full pl-[70px] lg:order-none lg:basis-60 lg:pl-0">
-            {paymentInfo}
-          </span>
+          <span className="col-start-2 lg:col-start-auto">{paymentInfo}</span>
         </button>
         {actions.length > 0 || headerActions ? (
           <div
             className={
               actionsLayout === "grid-mobile"
                 ? "order-6 grid basis-full grid-cols-2 gap-2 sm:order-none sm:basis-auto sm:flex sm:flex-wrap"
-                : "order-3 flex flex-wrap gap-2 lg:order-none"
+                : "order-3 flex flex-wrap gap-2 self-center lg:order-none"
             }
           >
             {headerActions}
