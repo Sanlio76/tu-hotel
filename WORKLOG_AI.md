@@ -9752,6 +9752,19 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente:** merge/publicación del PR #241 con autorización aparte (re-corrida E2E de recepción ya verde en 8.359 sobre el código previo a estos ajustes de dibujo).
 
+## 2026-12-22 - Menú nuevo: sin barra verde, lateral abierto y menú a pantalla completa en celular (8.361)
+
+**Contexto:** diseño aprobado en `docs/diseno/menu/` (LEEME + láminas). Primero se mergeó la etapa 1 de Recepción (#241, sin publicar); este trabajo va en rama nueva desde ese master, **sin mergear ni publicar todavía**.
+
+**Hecho comprobado:**
+- **Computadora:** sin barra verde superior. Lateral blanco siempre abierto (260 px): logo `tuhotel`, hotel (selector si hay más de uno) y usuario arriba; módulos por grupo con el activo resaltado en suave; pie fijo con Buscar (dispara el buscador global, Ctrl+K intacto), Avisos (con contador), Seguridad y Salir; «Administración global» solo para quien ya la veía. Los grupos siguen siendo plegables en escritorio. El contenido corre fijo a 260 px (sin estado contraído ni hover que expanda).
+- **Celular:** sin barra verde ni fila de módulos. En los módulos no rediseñados, franja blanca fina y pegajosa con botón de menú (punto si hay avisos sin leer) y nombre del hotel (selector si hay más de uno). En «El día» la franja no está: el botón de menú va junto al título (componente `MobileMenuButton` vía contexto del layout). El menú abre a pantalla completa: cerrar (×), hotel + usuario, buscador general como campo, módulos en dos columnas por grupo con el actual en verde, y abajo Avisos (con cantidad), Seguridad y Salir.
+- **«El día» en computadora (ajustes del mismo diseño):** encabezados de tabla en Llegadas/Pronto (Hab. · Huésped · Estadía · Pago y llegada), pago en dos renglones (monto y situación) y buscador de Recepción en un solo campo con lupa (envía con Enter; la búsqueda automática al tipear se conserva).
+- **Sin funciones perdidas, mismos permisos:** selector de hotel, buscador general (Ctrl+K y overlay sin cambios), avisos con contador, seguridad, administración global solo para quien la ve, usuario y Salir se conservan en ambas vistas; las pantallas propias de venta (POS), editor de sitio/agenda y sitio público no usan esta barra (verificado por código: el `Sidebar` solo lo monta `(app)/layout`), así que no se tocaron. El menú lateral contraíble de la etapa anterior fue reemplazado por el diseño aprobado de siempre abierto.
+- **Verificación:** typecheck 0, lint 0, `npm test` **604+474**. Specs que dependen de la barra/menú corridos **una vez** (build fresca): **26 passed, 1 skipped, 0 failed** — `sidebar` (adaptado al menú siempre abierto, sin sacar comprobaciones de posición/recarga), `panel`, `rooms-create`, `reception`, `editor`, `object-rotation`, `object-video`, `site-header`. Capturas nuevas en `D:\Desktop\diseno-illustrator\capturas\menu-{celular-cerrado,celular-abierto,computadora}.png` (fuera del repo), revisadas contra las láminas; desborde a 390 px en menú abierto: 0.
+
+**Pendiente:** merge/publicación con autorización aparte. La etapa 1 de Recepción (#241) ya está en master pero sigue **sin publicar** (su publicación quedó autorizada solo hasta el merge en ese paso).
+
 ## 2026-12-22 - Recepción etapa 1: fila móvil según lámina (bloque único, sin flecha) y re-corrida de specs (8.358)
 
 **Contexto:** corrección sobre el PR #241 pedida por el responsable: en celular la tarjeta no coincidía con `1-dia-celular.png`. Sin tocar lógica de reservas/pagos ni otros módulos.

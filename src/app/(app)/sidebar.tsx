@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
 import { BrandLogo } from "@/components/brand-logo";
 import { can, type PermissionGrant } from "@/lib/permissions";
@@ -282,6 +289,79 @@ const lockIcon = (
   </>
 );
 
+const searchIcon = (
+  <>
+    <circle cx="11" cy="11" r="7" />
+    <path d="m21 21-4.3-4.3" />
+  </>
+);
+
+const logoutIcon = (
+  <>
+    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+    <path d="m16 17 5-5-5-5M21 12H9" />
+  </>
+);
+
+const menuIcon = (
+  <>
+    <path d="M4 7h16M4 12h16M4 17h10" />
+  </>
+);
+
+const closeIcon = <path d="M6 6l12 12M18 6L6 18" />;
+
+// --- Menú móvil compartido (botón en la franja o junto al título) ---
+type AppMenuContextValue = {
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  unread: number;
+};
+
+const AppMenuContext = createContext<AppMenuContextValue | null>(null);
+
+export function AppMenuProvider({
+  unread,
+  children,
+}: {
+  unread: number;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <AppMenuContext.Provider value={{ open, setOpen, unread }}>
+      {children}
+    </AppMenuContext.Provider>
+  );
+}
+
+function useAppMenu(): AppMenuContextValue {
+  const ctx = useContext(AppMenuContext);
+  if (!ctx) throw new Error("AppMenuContext fuera de AppMenuProvider");
+  return ctx;
+}
+
+/** Botón de menú para pantallas rediseñadas (junto al título, solo < lg). */
+export function MobileMenuButton() {
+  const { setOpen, unread } = useAppMenu();
+  return (
+    <button
+      type="button"
+      aria-label="Abrir menú"
+      onClick={() => setOpen(true)}
+      className="relative grid h-11 w-11 shrink-0 place-items-center rounded-[var(--rec-radius-btn,12px)] border border-[var(--rec-line,#E4E4DF)] bg-[var(--rec-surface,#FFFFFF)] text-[var(--rec-ink,#1C2624)] outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 lg:hidden"
+    >
+      <SvgIcon className="h-5 w-5">{menuIcon}</SvgIcon>
+      {unread > 0 ? (
+        <span
+          aria-hidden="true"
+          className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-[var(--rec-debt,#9A3B12)] ring-2 ring-white"
+        />
+      ) : null}
+    </button>
+  );
+}
+
 export function Sidebar({
   hotels,
   isPlatformAdmin,
@@ -293,33 +373,12 @@ export function Sidebar({
   unread: number;
   userName: string;
 }) {
+  const { open: menuOpen, setOpen: setMenuOpen } = useAppMenu();
   const pathname = usePathname();
   const router = useRouter();
+  const closeMenuRef = useRef<HTMLButtonElement>(null);
 
-  // Preferencia de menú expandido en localStorage (sin costo de hidratación:
-  // el servidor asume contraído y el cliente lee el store externo).
-  const storedExpanded = useSyncExternalStore(
-    (onStoreChange) => {
-      window.addEventListener("storage", onStoreChange);
-      return () => window.removeEventListener("storage", onStoreChange);
-    },
-    () => {
-      try {
-        const cookie = document.cookie.match(
-          /(?:^|;\s*)sidebar-expanded=(1|0)(?:;|$)/,
-        );
-        if (cookie) return cookie[1] === "1";
-        return window.localStorage.getItem("sidebar-expanded") === "1";
-      } catch {
-        return false;
-      }
-    },
-    () => false,
-  );
-  const [expandedOverride, setExpandedOverride] = useState<boolean | null>(null);
-  const expanded = expandedOverride ?? storedExpanded;
-
-  // Grupos plegables (persistidos): ayudan cuando el menú tiene muchos ítems.
+  // Grupos plegables en escritorio (persistidos): el menú arranca abierto.
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => {
     try {
       const raw = window.localStorage.getItem("sidebar-collapsed-groups");
@@ -346,80 +405,225 @@ export function Sidebar({
     });
   }
 
-  function toggleExpanded() {
-    const next = !expanded;
-    setExpandedOverride(next);
-    // El layout resuelve el padding por CSS desde este atributo del contenedor.
-    document
-      .querySelector("[data-sidebar]")
-      ?.setAttribute("data-sidebar", next ? "expanded" : "collapsed");
-    try {
-      document.cookie = `sidebar-expanded=${next ? "1" : "0"}; path=/; max-age=31536000; SameSite=Lax`;
-    } catch {
-      // Sin cookies disponibles: alcanza el atributo en esta sesión.
-    }
-    try {
-      window.localStorage.setItem("sidebar-expanded", next ? "1" : "0");
-    } catch {
-      // Sin persistencia disponible: el estado vive solo en esta sesión.
-    }
-  }
-
   const match = pathname.match(/^\/dashboard\/([^/]+)(?:\/([^/]+))?/);
   const hotelId = match?.[1] ?? null;
   const moduleKey = match?.[2] ?? null;
   const hotel = hotels.find((h) => h.hotelId === hotelId) ?? null;
+  const isReceptionRoot = hotelId !== null && pathname === `/dashboard/${hotelId}/reception`;
 
   function changeHotel(id: string) {
+    setMenuOpen(false);
     router.push(`/dashboard/${id}/calendar`);
   }
 
-  const renderItem = (item: Item, active: boolean) => (
-    <Link
-      key={item.key}
-      href={`/dashboard/${hotelId}/${item.key}`}
-      title={item.label}
-      className={`flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${
-        active
-          ? "bg-brand-50 text-brand-900"
-          : "text-stone-600 hover:bg-stone-100 hover:text-stone-900"
-      }`}
-    >
-      <span
-        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-          active ? "bg-brand-700 text-white" : "bg-brand-50 text-brand-700"
-        }`}
+  // Menú a pantalla completa (celular): Escape y scroll del fondo bloqueado.
+  useEffect(() => {
+    if (!menuOpen) return;
+    closeMenuRef.current?.focus();
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setMenuOpen(false);
+    }
+    window.addEventListener("keydown", onKey);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [menuOpen, setMenuOpen]);
+
+  const visibleGroups = hotel
+    ? GROUPS.map((group) => ({
+        label: group.label,
+        items: group.items.filter((item) => itemVisible(hotel, item)),
+      })).filter((group) => group.items.length > 0)
+    : [];
+
+  const hotelSelector = (className: string) =>
+    hotels.length > 1 ? (
+      <select
+        value={hotelId ?? ""}
+        onChange={(e) => changeHotel(e.target.value)}
+        aria-label="Hotel"
+        className={className}
       >
-        <SvgIcon className="h-5 w-5">{item.icon}</SvgIcon>
-      </span>
-      <span
-        className={
-          expanded
-            ? "whitespace-nowrap"
-            : "hidden whitespace-nowrap group-hover:inline"
-        }
-      >
-        {item.label}
-      </span>
-    </Link>
-  );
+        {hotels.map((h) => (
+          <option key={h.hotelId} value={h.hotelId}>
+            {h.hotelName}
+          </option>
+        ))}
+      </select>
+    ) : (
+      <p className="truncate text-sm font-semibold text-[var(--rec-ink,#1C2624)]">
+        {hotels[0]?.hotelName ?? "tuhotel"}
+      </p>
+    );
+
+  const footerLinkClass =
+    "flex min-h-11 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-[11px] font-medium text-stone-600 outline-none transition-colors hover:text-stone-900 focus-visible:ring-2 focus-visible:ring-brand-600/40";
 
   return (
     <>
-      {/* Barra superior */}
-      <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between gap-4 bg-brand-900 px-4 text-white sm:px-6">
-        <div className="flex min-w-0 items-center gap-3">
-          <Link href="/dashboard" className="shrink-0">
-            <BrandLogo variant="dark" size="sm" />
+      {/* Escritorio: lateral siempre abierto, con pie fijo de acciones */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[260px] flex-col border-r border-[#E4E4DF] bg-white lg:flex">
+        <div className="px-5 pt-5 pb-2">
+          <Link href="/dashboard" aria-label="tuhotel — Panel" className="inline-flex">
+            <BrandLogo variant="light" size="md" />
           </Link>
-          <span className="hidden h-5 w-px bg-white/20 sm:block" />
-          {hotels.length > 0 && (
-            <div className="min-w-0">
+          <div className="mt-3 min-w-0">
+            {hotelSelector(
+              "w-full max-w-[220px] truncate rounded-lg border border-[#E4E4DF] bg-[#F7F7F5] px-2 py-1.5 text-sm font-medium text-[#1C2624] outline-none focus:border-[#134E48]",
+            )}
+            <p className="mt-1 truncate text-[13px] text-[var(--rec-muted,#5C6663)]">{userName}</p>
+            {isPlatformAdmin ? (
+              <Link
+                href="/admin"
+                className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-[#134E48] underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand-600/40"
+              >
+                <SvgIcon className="h-4 w-4">{shieldIcon}</SvgIcon>
+                Administración global
+              </Link>
+            ) : null}
+          </div>
+        </div>
+        <nav aria-label="Módulos" className="flex-1 overflow-y-auto px-3 pb-3">
+          {hotel ? (
+            visibleGroups.map((group) => {
+              const groupCollapsed = collapsedGroups.has(group.label);
+              return (
+                <div key={group.label} className="mb-1">
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(group.label)}
+                    aria-expanded={!groupCollapsed}
+                    title={groupCollapsed ? `Desplegar ${group.label}` : `Plegar ${group.label}`}
+                    className="flex w-full items-center gap-1 px-3 pt-4 pb-2 text-left text-[11px] font-semibold tracking-wider text-stone-400 uppercase outline-none transition-colors hover:text-stone-600 focus-visible:ring-2 focus-visible:ring-brand-600/40"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={2}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className={`h-3 w-3 transition-transform ${groupCollapsed ? "" : "rotate-90"}`}
+                      aria-hidden="true"
+                    >
+                      <path d="m9 6 6 6-6 6" />
+                    </svg>
+                    {group.label}
+                  </button>
+                  {!groupCollapsed ? (
+                    <ul className="space-y-0.5">
+                      {group.items.map((item) => {
+                        const active = itemActive(item, moduleKey);
+                        return (
+                          <li key={item.key}>
+                            <Link
+                              href={`/dashboard/${hotelId}/${item.key}`}
+                              title={item.label}
+                              aria-current={active ? "page" : undefined}
+                              className={`block rounded-lg px-3 py-2 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-600/40 ${
+                                active
+                                  ? "bg-[#E7EFED] font-semibold text-[#134E48]"
+                                  : "text-stone-700 hover:bg-stone-50 hover:text-stone-900"
+                              }`}
+                            >
+                              {item.label}
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : null}
+                </div>
+              );
+            })
+          ) : (
+            <p className="px-1 text-sm text-stone-500">—</p>
+          )}
+        </nav>
+        <div className="grid shrink-0 grid-cols-4 border-t border-[#E4E4DF] px-2 py-2">
+          <GlobalSearch
+            hotelId={hotelId}
+            triggerClassName="flex min-h-11 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-[11px] font-medium text-stone-600 outline-none transition-colors hover:text-stone-900 focus-visible:ring-2 focus-visible:ring-brand-600/40"
+            triggerContent={
+              <>
+                <SvgIcon className="h-5 w-5">{searchIcon}</SvgIcon>
+                <span>Buscar</span>
+              </>
+            }
+          />
+          <Link
+            href="/dashboard/notifications"
+            aria-label={unread > 0 ? `Avisos (${unread} sin leer)` : "Avisos"}
+            title={unread > 0 ? `Avisos (${unread} sin leer)` : "Avisos"}
+            className={`${footerLinkClass} relative`}
+          >
+            <SvgIcon className="h-5 w-5">{bellIcon}</SvgIcon>
+            {unread > 0 ? (
+              <span className="absolute top-1 right-[calc(50%-18px)] flex h-4 min-w-4 items-center justify-center rounded-full bg-[#FFF6E0] px-1 text-[10px] font-semibold text-[#5C4200] ring-1 ring-[#5C4200]/20">
+                {unread}
+              </span>
+            ) : null}
+            <span>Avisos</span>
+          </Link>
+          <Link
+            href="/account/security"
+            aria-label="Seguridad"
+            title="Seguridad"
+            className={footerLinkClass}
+          >
+            <SvgIcon className="h-5 w-5">{lockIcon}</SvgIcon>
+            <span>Seguridad</span>
+          </Link>
+          <form action={signOut}>
+            <button type="submit" className={`w-full ${footerLinkClass}`}>
+              <SvgIcon className="h-5 w-5">{logoutIcon}</SvgIcon>
+              <span>Salir</span>
+            </button>
+          </form>
+        </div>
+      </aside>
+
+      {/* Celular: franja blanca fina (salvo en el «El día» rediseñado, donde
+          el botón de menú va junto al título de la página) */}
+      {!isReceptionRoot ? (
+        <div className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-[#E4E4DF] bg-white px-4 lg:hidden">
+          <MobileMenuButton />
+          <div className="min-w-0 flex-1">
+            {hotelSelector(
+              "w-full max-w-[240px] truncate rounded-lg border border-[#E4E4DF] bg-[#F7F7F5] px-2 py-1.5 text-sm font-medium text-[#1C2624] outline-none focus:border-[#134E48]",
+            )}
+          </div>
+        </div>
+      ) : null}
+
+      {/* Celular: menú a pantalla completa */}
+      {menuOpen ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menú"
+          className="fixed inset-0 z-50 flex flex-col bg-[#F7F7F5] lg:hidden"
+        >
+          <div className="flex items-center gap-3 px-4 pt-4">
+            <button
+              ref={closeMenuRef}
+              type="button"
+              onClick={() => setMenuOpen(false)}
+              aria-label="Cerrar menú"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] border border-[#E4E4DF] bg-white text-[#1C2624] outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"
+            >
+              <SvgIcon className="h-5 w-5">{closeIcon}</SvgIcon>
+            </button>
+            <div className="min-w-0 flex-1">
               {hotels.length > 1 ? (
                 <select
                   value={hotelId ?? ""}
                   onChange={(e) => changeHotel(e.target.value)}
-                  className="w-full max-w-[220px] truncate rounded-lg border border-white/20 bg-brand-800 px-2 py-1 text-sm text-white outline-none focus:border-accent-600"
+                  aria-label="Hotel"
+                  className="w-full max-w-[280px] truncate rounded-lg border border-[#E4E4DF] bg-white px-2 py-1.5 text-xl font-extrabold text-[#1C2624] outline-none focus:border-[#134E48]"
                 >
                   {hotels.map((h) => (
                     <option key={h.hotelId} value={h.hotelId}>
@@ -428,161 +632,107 @@ export function Sidebar({
                   ))}
                 </select>
               ) : (
-                <p className="truncate text-sm font-medium text-white/90">
-                  {hotels[0].hotelName}
+                <p className="truncate text-[22px] leading-tight font-extrabold text-[#1C2624]">
+                  {hotels[0]?.hotelName ?? "tuhotel"}
                 </p>
               )}
+              <p className="truncate text-[13px] text-[#5C6663]">
+                {userName} · tuhotel
+              </p>
             </div>
-          )}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2">
-          <GlobalSearch hotelId={hotelId} />
-          <Link
-            href="/dashboard/notifications"
-            className="relative rounded-lg p-2 text-white/80 transition-colors hover:bg-white/10 hover:text-white"
-            aria-label={unread > 0 ? `Notificaciones (${unread} sin leer)` : "Notificaciones"}
-            title={unread > 0 ? `Notificaciones (${unread} sin leer)` : "Notificaciones"}
-          >
-            <SvgIcon className="h-5 w-5">{bellIcon}</SvgIcon>
-            {unread > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-500 px-1 text-[10px] font-semibold text-brand-900">
-                {unread}
-              </span>
-            )}
-          </Link>
-          {isPlatformAdmin && (
-            <Link
-              href="/admin"
-              className="rounded-lg p-2 text-white/80 transition-colors hover:bg-white/10 hover:text-white"
-              aria-label="Administración global"
-              title="Administración global"
-            >
-              <SvgIcon className="h-5 w-5">{shieldIcon}</SvgIcon>
-            </Link>
-          )}
-          <Link
-            href="/account/security"
-            className="rounded-lg p-2 text-white/80 transition-colors hover:bg-white/10 hover:text-white"
-            aria-label="Seguridad"
-            title="Seguridad"
-          >
-            <SvgIcon className="h-5 w-5">{lockIcon}</SvgIcon>
-          </Link>
-          <span className="hidden max-w-[160px] truncate text-sm text-white/80 md:inline">
-            {userName}
-          </span>
-          <form action={signOut}>
-            <button
-              type="submit"
-              className="rounded-lg border border-white/20 px-3 py-1.5 text-xs font-medium text-white/90 transition-colors hover:bg-white/10"
-            >
-              Salir
-            </button>
-          </form>
-        </div>
-      </header>
-
-      {/* Menú lateral (auto-ocultable: se expande al pasar el mouse) */}
-      <aside data-app-sidebar className="group fixed bottom-0 left-0 top-14 z-30 hidden w-16 flex-col overflow-y-auto overflow-x-hidden border-r border-stone-200 bg-white transition-all duration-150 [scrollbar-color:#d6d3d1_transparent] [scrollbar-width:thin] hover:w-64 hover:shadow-lg lg:flex">
-        <nav className="flex-1 px-2 py-4">
-          {hotel ? (
-            GROUPS.map((group) => {
-              const items = group.items.filter((item) => itemVisible(hotel, item));
-              if (items.length === 0) return null;
-              const groupCollapsed = collapsedGroups.has(group.label);
-              return (
-                <div key={group.label} className="mb-5">
-                  <button
-                    type="button"
-                    onClick={() => toggleGroup(group.label)}
-                    aria-expanded={!groupCollapsed}
-                    title={groupCollapsed ? `Desplegar ${group.label}` : `Plegar ${group.label}`}
-                    className={`w-full px-3 pb-2 text-left text-[11px] font-semibold uppercase tracking-wider text-stone-400 transition-colors hover:text-stone-600 ${
-                      expanded ? "block whitespace-nowrap" : "hidden whitespace-nowrap group-hover:block"
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-1">
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth={2}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        className={`h-3 w-3 transition-transform ${groupCollapsed ? "" : "rotate-90"}`}
-                        aria-hidden="true"
-                      >
-                        <path d="m9 6 6 6-6 6" />
-                      </svg>
-                      {group.label}
-                    </span>
-                  </button>
-                  {!(groupCollapsed && expanded) && (
-                    <ul className="space-y-1">
-                      {items.map((item) => renderItem(item, itemActive(item, moduleKey)))}
-                    </ul>
-                  )}
+          </div>
+          <div className="px-4 pt-4">
+            <GlobalSearch
+              hotelId={hotelId}
+              triggerClassName="flex min-h-14 w-full items-center gap-3 rounded-[18px] border border-[#E4E4DF] bg-white px-4 text-left text-[15px] text-stone-400 outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"
+              triggerContent={
+                <>
+                  <SvgIcon className="h-5 w-5 shrink-0">{searchIcon}</SvgIcon>
+                  <span>Buscar reserva o huésped</span>
+                </>
+              }
+            />
+          </div>
+          <nav aria-label="Módulos" className="flex-1 overflow-y-auto px-4 py-4">
+            {hotel ? (
+              visibleGroups.map((group) => (
+                <div key={group.label} className="mb-4">
+                  <p className="pb-2 text-[11px] font-semibold tracking-wider text-stone-400 uppercase">
+                    {group.label}
+                  </p>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {group.items.map((item) => {
+                      const active = itemActive(item, moduleKey);
+                      return (
+                        <Link
+                          key={item.key}
+                          href={`/dashboard/${hotelId}/${item.key}`}
+                          onClick={() => setMenuOpen(false)}
+                          aria-current={active ? "page" : undefined}
+                          className={`flex min-h-14 items-center gap-3 rounded-[18px] border px-4 py-2 text-[15px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-600/40 ${
+                            active
+                              ? "border-transparent bg-[#134E48] text-white"
+                              : "border-[#E4E4DF] bg-white text-[#1C2624] hover:bg-stone-50"
+                          }`}
+                        >
+                          <SvgIcon
+                            className={`h-6 w-6 shrink-0 ${active ? "text-white" : "text-[#134E48]"}`}
+                          >
+                            {item.icon}
+                          </SvgIcon>
+                          <span className="min-w-0">{item.label}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
                 </div>
-              );
-            })
-          ) : (
-            <p className="px-1 text-sm text-stone-500">
-              {hotels.length > 0 ? "—" : "—"}
-            </p>
-          )}
-        </nav>
-        <div className="border-t border-stone-200 p-2">
-          <button
-            type="button"
-            onClick={toggleExpanded}
-            aria-expanded={expanded}
-            aria-label={expanded ? "Contraer menú lateral" : "Expandir menú lateral"}
-            title={expanded ? "Contraer menú" : "Expandir menú"}
-            className="flex w-full items-center justify-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className={`h-4 w-4 shrink-0 transition-transform ${expanded ? "rotate-180" : ""}`}
-              aria-hidden="true"
-            >
-              <path d="m9 6 6 6-6 6" />
-            </svg>
-            <span className={expanded ? "" : "hidden group-hover:inline"}>
-              {expanded ? "Contraer" : "Expandir"}
-            </span>
-          </button>
-        </div>
-      </aside>
-
-      {/* Navegación móvil */}
-      <div className="sticky top-14 z-20 border-b border-stone-200 bg-white lg:hidden">
-        {hotel && (
-          <nav className="flex gap-1 overflow-x-auto px-3 py-2">
-            {GROUPS.flatMap((g) => g.items)
-              .filter((item) => itemVisible(hotel, item))
-              .map((item) => {
-                const active = itemActive(item, moduleKey);
-                return (
+              ))
+            ) : (
+              <p className="text-sm text-stone-500">—</p>
+            )}
+            {isPlatformAdmin ? (
+              <div className="mb-4">
+                <div className="grid grid-cols-2 gap-2.5">
                   <Link
-                    key={item.key}
-                    href={`/dashboard/${hotelId}/${item.key}`}
-                    className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-                      active ? "bg-brand-800 text-white" : "bg-stone-100 text-stone-600"
-                    }`}
+                    href="/admin"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex min-h-14 items-center gap-3 rounded-[18px] border border-[#E4E4DF] bg-white px-4 py-2 text-[15px] font-semibold text-[#1C2624] outline-none transition-colors hover:bg-stone-50 focus-visible:ring-2 focus-visible:ring-brand-600/40"
                   >
-                    {item.label}
+                    <SvgIcon className="h-6 w-6 shrink-0 text-[#134E48]">{shieldIcon}</SvgIcon>
+                    <span className="min-w-0">Administración global</span>
                   </Link>
-                );
-              })}
+                </div>
+              </div>
+            ) : null}
           </nav>
-        )}
-      </div>
+          <div className="grid shrink-0 grid-cols-3 border-t border-[#E4E4DF] bg-white px-2 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+            <Link
+              href="/dashboard/notifications"
+              aria-label={unread > 0 ? `Avisos (${unread} sin leer)` : "Avisos"}
+              title={unread > 0 ? `Avisos (${unread} sin leer)` : "Avisos"}
+              className={`${footerLinkClass} relative`}
+            >
+              <SvgIcon className="h-6 w-6">{bellIcon}</SvgIcon>
+              {unread > 0 ? (
+                <span className="absolute top-1 right-[calc(50%-20px)] flex h-4 min-w-4 items-center justify-center rounded-full bg-[#FFF6E0] px-1 text-[10px] font-semibold text-[#5C4200] ring-1 ring-[#5C4200]/20">
+                  {unread}
+                </span>
+              ) : null}
+              <span>Avisos</span>
+            </Link>
+            <Link href="/account/security" aria-label="Seguridad" title="Seguridad" className={footerLinkClass}>
+              <SvgIcon className="h-6 w-6">{lockIcon}</SvgIcon>
+              <span>Seguridad</span>
+            </Link>
+            <form action={signOut}>
+              <button type="submit" className={`w-full ${footerLinkClass}`}>
+                <SvgIcon className="h-6 w-6">{logoutIcon}</SvgIcon>
+                <span>Salir</span>
+              </button>
+            </form>
+          </div>
+        </div>
+      ) : null}
     </>
   );
 }

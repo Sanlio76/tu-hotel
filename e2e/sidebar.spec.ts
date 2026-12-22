@@ -5,7 +5,7 @@ import { DEMO, login } from "./helpers";
 test.describe("menú lateral (1440 px)", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("expandir corre el contenido; al recargar no hay salto; contraer lo devuelve", async ({
+  test("siempre abierto: el contenido arranca corrido y se mantiene al recargar", async ({
     page,
   }) => {
     const { enrolledMfa } = await login(
@@ -22,28 +22,21 @@ test.describe("menú lateral (1440 px)", () => {
       (await page.getByRole("heading", { name: "Calendario" }).boundingBox())
         ?.x ?? -1;
 
-    // Arranca contraído (salvo preferencia previa de la corrida: contraer si hace falta).
-    const contraer = page.getByRole("button", { name: "Contraer menú lateral" });
-    if (await contraer.isVisible().catch(() => false)) {
-      await contraer.click();
-    }
-    await expect.poll(titleX).toBeLessThan(210);
-
-    // Expandir fijado: el contenido se corre (aside 256 + padding 24).
-    await page.getByRole("button", { name: "Expandir menú lateral" }).click();
+    // Menú nuevo (22/12/2026): sin barra verde y siempre abierto (260 px),
+    // sin botones de contraer/expandir.
     await expect.poll(titleX).toBeGreaterThan(270);
     const asideBox = await page.locator("aside").boundingBox();
     expect(asideBox?.width).toBeGreaterThan(240);
+    await expect(page.getByRole("link", { name: "Reservas" })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /menú lateral/ }),
+    ).toHaveCount(0);
 
-    // Recargar: la cookie hace que el servidor ya renderice corrido (sin salto).
+    // Recargar: sigue corrido, sin salto.
     await page.reload();
     await expect(
       page.getByRole("heading", { name: "Calendario" }),
     ).toBeVisible();
     await expect.poll(titleX).toBeGreaterThan(270);
-
-    // Contraer: vuelve a su lugar.
-    await page.getByRole("button", { name: "Contraer menú lateral" }).click();
-    await expect.poll(titleX).toBeLessThan(210);
   });
 });

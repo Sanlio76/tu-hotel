@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -21,7 +21,16 @@ const magnifierIcon = (
  * reservas, huéspedes y habitaciones (solo los grupos con permiso), con
  * navegación por teclado (↑/↓ y Enter).
  */
-export function GlobalSearch({ hotelId }: { hotelId: string | null }) {
+export function GlobalSearch({
+  hotelId,
+  triggerClassName,
+  triggerContent,
+}: {
+  hotelId: string | null;
+  /** Clases completas del botón disparador (menú nuevo); por defecto, ícono sobre barra oscura. */
+  triggerClassName?: string;
+  triggerContent?: ReactNode;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -101,20 +110,25 @@ export function GlobalSearch({ hotelId }: { hotelId: string | null }) {
         onClick={() => setOpen(true)}
         aria-label="Buscar (Ctrl+K)"
         title="Buscar (Ctrl+K)"
-        className="rounded-lg p-2 text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+        className={
+          triggerClassName ??
+          "rounded-lg p-2 text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+        }
       >
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={1.8}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="h-5 w-5"
-          aria-hidden="true"
-        >
-          {magnifierIcon}
-        </svg>
+        {triggerContent ?? (
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.8}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="h-5 w-5"
+            aria-hidden="true"
+          >
+            {magnifierIcon}
+          </svg>
+        )}
       </button>
 
       {open && (

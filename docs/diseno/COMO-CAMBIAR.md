@@ -27,3 +27,13 @@ Check-in (`checkin-form.tsx`), check-out compartido
 (`scan-session.tsx` y la pantalla móvil) y cambio de habitación
 (`traslado/`) conservan su lógica y su aspecto actual: en esta etapa
 solo se despliegan desde la tarjeta.
+
+## Menú y shell del panel (22/12/2026)
+
+| Qué | Dónde |
+|---|---|
+| Lateral de escritorio, franja de celular y menú a pantalla completa | `src/app/(app)/sidebar.tsx` (grupos e ítems en `GROUPS`; el estado abrir/cerrar vive en `AppMenuProvider` del mismo archivo) |
+| Botón de menú junto al título (solo «El día») | `MobileMenuButton` en `sidebar.tsx`, usado en el encabezado de `reception/page.tsx` |
+| Buscador general (disparadores escritorio/celular) | `triggerClassName`/`triggerContent` en `src/app/(app)/global-search.tsx`; el overlay y Ctrl+K no cambian |
+| Ancho del contenido en escritorio | `lg:pl-[260px]` en `src/app/(app)/layout.tsx` (debe coincidir con el `w-[260px]` del lateral) |
+| Buscador de Recepción (un solo campo, Enter) | `reception/search-form.tsx` (`ReceptionSearchForm`) |

@@ -3,7 +3,6 @@
 import { useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
-import { Button } from "@/components/ui/button";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 
 /**
@@ -61,18 +60,32 @@ export function ReceptionSearchForm({
       <label className="sr-only" htmlFor="reception-code">
         Buscar por código, huésped o habitación
       </label>
-      <input
-        id="reception-code"
-        name="code"
-        value={value}
-        onChange={onChange}
-        placeholder="Nombre, código o habitación"
-        autoComplete="off"
-        className="h-11 w-44 rounded-[var(--rec-radius-btn,12px)] border border-[var(--rec-line,#E4E4DF)] bg-[var(--rec-surface,#FFFFFF)] px-3 text-sm transition-colors outline-none focus:border-[var(--rec-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20 lg:w-64"
-      />
-      <Button type="submit" size="sm" className="h-11">
-        Buscar
-      </Button>
+      <span className="relative block">
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.8}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-stone-400"
+        >
+          <circle cx="11" cy="11" r="7" />
+          <path d="m21 21-4.3-4.3" />
+        </svg>
+        <input
+          id="reception-code"
+          name="code"
+          value={value}
+          onChange={onChange}
+          placeholder="Nombre, código o habitación"
+          autoComplete="off"
+          className="h-11 w-44 rounded-[var(--rec-radius-btn,12px)] border border-[var(--rec-line,#E4E4DF)] bg-[var(--rec-surface,#FFFFFF)] pr-3 pl-9 text-sm transition-colors outline-none focus:border-[var(--rec-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20 lg:w-72"
+        />
+      </span>
     </form>
   );
 }
