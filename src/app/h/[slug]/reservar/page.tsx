@@ -105,11 +105,12 @@ export default async function ReservarPage({
       : [];
 
   // Montos de la reserva recién creada (seña vs. total) para el paso de pago.
-  let createdBooking: { total_cents: number; deposit_cents: number | null } | null = null;
+  let createdBooking: { total_cents: number; deposit_cents: number | null; status: string } | null =
+    null;
   if (code) {
     const { data } = await createAdminClient()
       .from("bookings")
-      .select("total_cents, deposit_cents")
+      .select("total_cents, deposit_cents, status")
       .eq("code", code)
       .eq("hotel_id", hotel.id)
       .maybeSingle();
@@ -135,8 +136,12 @@ export default async function ReservarPage({
       {code && (
         <div className="mt-4 rounded-xl border border-emerald-300 bg-emerald-50 p-4">
           <p className="text-sm font-semibold">
-            {t.numeroReserva}: <span className="font-mono">{code}</span>
+            {createdBooking?.status === "pending" ? t.numeroSolicitud : t.numeroReserva}:{" "}
+            <span className="font-mono">{code}</span>
           </p>
+          {createdBooking?.status === "pending" ? (
+            <p className="mt-1 text-sm text-stone-700">{t.pendienteConfirmacion}</p>
+          ) : null}
           {createdBooking && (
             <div className="mt-2 space-y-1 text-sm">
               <p className="flex justify-between">
@@ -173,6 +178,42 @@ export default async function ReservarPage({
               {t.pagarOnline}
             </button>
           </form>
+          {hotel.contact &&
+          (hotel.contact.whatsapp || hotel.contact.phone || hotel.contact.email) ? (
+            <details className="mt-3">
+              <summary className="inline-block cursor-pointer rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-800 hover:bg-stone-50">
+                {t.consultarHotel}
+              </summary>
+              <div className="mt-2 flex flex-wrap gap-2 text-sm">
+                {hotel.contact.whatsapp ? (
+                  <a
+                    href={`https://wa.me/${hotel.contact.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(t.consultaPorSolicitud.replace("{code}", code))}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-lg border border-emerald-400 bg-white px-3 py-1.5 font-medium text-emerald-800 hover:bg-emerald-50"
+                  >
+                    {t.porWhatsApp}: {hotel.contact.whatsapp}
+                  </a>
+                ) : null}
+                {hotel.contact.phone ? (
+                  <a
+                    href={`tel:${(hotel.contact.phone.trim().startsWith("+") ? "+" : "") + hotel.contact.phone.replace(/\D/g, "")}`}
+                    className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 font-medium text-stone-800 hover:bg-stone-50"
+                  >
+                    {t.telefono}: {hotel.contact.phone}
+                  </a>
+                ) : null}
+                {hotel.contact.email ? (
+                  <a
+                    href={`mailto:${hotel.contact.email}?subject=${encodeURIComponent(t.consultaPorSolicitud.replace("{code}", code))}`}
+                    className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 font-medium text-stone-800 hover:bg-stone-50"
+                  >
+                    {t.porEmail}: {hotel.contact.email}
+                  </a>
+                ) : null}
+              </div>
+            </details>
+          ) : null}
           {token && (
             <Link
               href={`/h/${slug}/checkin/${token}`}
@@ -180,29 +221,6 @@ export default async function ReservarPage({
             >
               Completar datos de los huéspedes
             </Link>
-          )}
-          {hotel.contact && (hotel.contact.whatsapp || hotel.contact.email) && (
-            <p className="mt-3 border-t border-emerald-200 pt-3 text-xs text-stone-600">
-              {t.reservarConSena}{" "}
-              {hotel.contact.whatsapp && (
-                <a
-                  href={`https://wa.me/${hotel.contact.whatsapp.replace(/\D/g, "")}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-medium text-emerald-700 underline"
-                >
-                  {t.porWhatsApp}
-                </a>
-              )}{" "}
-              {hotel.contact.email && (
-                <a
-                  href={`mailto:${hotel.contact.email}`}
-                  className="font-medium text-emerald-700 underline"
-                >
-                  {t.porEmail}
-                </a>
-              )}
-            </p>
           )}
         </div>
       )}

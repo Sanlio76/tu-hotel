@@ -9669,3 +9669,15 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Supuesto:** A-143 (gana quien confirma/paga primero; la preferencia creada no reserva nada; la perdedora vence por TTL o coordinación manual).
 
 **Pregunta abierta:** ¿interruptor reutilizado (`pay_at_hotel_allowed`) o clave propia? ¿La solicitud sigue guardando habitación concreta asignada o pasa a categoría hasta confirmarse? ¿Mensaje y procedimiento exactos cuando al pagar/webhook el cuarto ya está tomado (incl. si el dinero ya entró)? ¿Se publica primero el paso de textos+contacto sin cambiar bloqueos?
+
+## 2026-12-22 - Textos de solicitud y botón «Consultar al hotel» en /reservar, sin migración (8.354)
+
+**Contexto:** paso intermedio de D-323 (solo textos y botón, sin cambiar la lógica de reservas ni de pagos y sin migración): primero se mergearon los registros #237 (8.352/D-322) y #238 (8.353/D-323) conservando todas las entradas.
+
+**Hecho comprobado:**
+- **Etiqueta según estado:** la caja posterior al envío ahora lee el `status` junto a los montos; si está `pending` dice «**Número de solicitud**» con la línea «**Pendiente de confirmación**»; en otro estado conserva «Número de reserva». Sin cambios en disponibilidad, vencimiento ni confirmación.
+- **Botón de consulta:** junto a «Pagar online», un desplegable «**Consultar al hotel**» (details/summary, sin envíos automáticos) que muestra solo los datos cargados en `hotels.contact`: WhatsApp (`wa.me` con mensaje pre-cargado «Hola, consulto por mi solicitud {código}.»), teléfono (`tel:`) y email (`mailto:` con ese texto en el asunto). Si el hotel no cargó ningún dato, no se muestra nada. Reemplaza al párrafo «¿Preferís reservar con una seña? …» anterior. El texto no promete reservar sin seña: solo inicia una consulta.
+- **Idiomas:** claves nuevas en `translations.ts` para **es y en** (`numeroSolicitud`, `pendienteConfirmacion`, `consultarHotel`, `consultaPorSolicitud`); se reutilizan `porWhatsApp`, `telefono` y `porEmail` existentes.
+- **Verificación:** typecheck 0, lint 0, `npm test` **604 unitarias + 474 DB**; E2E solo del flujo de reserva web (`public.spec.ts`, build fresca) **8/8 una vez**; `npm run check:globals` antes y después: **2 globales, cuenta E2E no global**.
+
+**Pendiente:** el cambio de comportamiento de D-323 (que `pending` deje de bloquear) sigue sin implementar y requiere migración + chequeos, con autorización aparte; merge de este PR con autorización aparte. El paso de textos/contacto no habilita por sí solo la coordinación sin pago como confirmación: el hotel confirma a mano desde el panel como hoy.
