@@ -520,19 +520,19 @@ export function Sidebar({
     <>
       {/* Escritorio: lateral colapsable como antes (íconos, hover/foco
           expande, botón para fijarlo abierto) con la estética nueva */}
-      <aside className="group fixed inset-y-0 left-0 z-30 hidden h-dvh w-16 flex-col overflow-x-hidden border-r border-[#E4E4DF] bg-white transition-all duration-150 [scrollbar-color:#d6d3d1_transparent] [scrollbar-width:thin] hover:w-[260px] hover:shadow-lg focus-within:w-[260px] lg:flex">
-        <div className="px-3 pt-3 pb-2 group-hover:px-5">
+      <aside data-app-sidebar="" className="group fixed inset-y-0 left-0 z-30 hidden h-dvh w-16 flex-col overflow-x-hidden border-r border-[#E4E4DF] bg-white transition-all duration-150 [scrollbar-color:#d6d3d1_transparent] [scrollbar-width:thin] hover:w-[260px] hover:shadow-lg focus-within:w-[260px] lg:flex">
+        <div className="px-3 pt-3 pb-2 group-hover:px-5 group-focus-within:px-5">
           <Link href="/dashboard" aria-label="tuhotel — Panel" className="inline-flex">
             <BrandLogo variant="light" size={expanded ? "md" : "sm"} showText={expanded} />
           </Link>
           <div className="mt-3 min-w-0">
-            <div className={expanded ? "min-w-0" : "hidden group-hover:block"}>
+            <div className={expanded ? "min-w-0" : "hidden group-hover:block group-focus-within:block"}>
               {hotelSelector(
                 "w-full max-w-[220px] truncate rounded-lg border border-[#E4E4DF] bg-[#F7F7F5] px-2 py-1.5 text-sm font-medium text-[#1C2624] outline-none focus:border-[#134E48]",
               )}
             </div>
             <p
-              className={`mt-1 truncate text-[13px] text-[var(--rec-muted,#5C6663)] ${expanded ? "" : "hidden group-hover:block"}`}
+              className={`mt-1 truncate text-[13px] text-[var(--rec-muted,#5C6663)] ${expanded ? "" : "hidden group-hover:block group-focus-within:block"}`}
             >
               {userName}
             </p>
@@ -544,7 +544,7 @@ export function Sidebar({
                 className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-[#134E48] underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand-600/40"
               >
                 <SvgIcon className="h-4 w-4 shrink-0">{shieldIcon}</SvgIcon>
-                <span className={expanded ? "" : "hidden group-hover:inline"}>
+                <span className={expanded ? "" : "hidden group-hover:inline group-focus-within:inline"}>
                   Administración global
                 </span>
               </Link>
@@ -562,7 +562,7 @@ export function Sidebar({
                     onClick={() => toggleGroup(group.label)}
                     aria-expanded={!groupCollapsed}
                     title={groupCollapsed ? `Desplegar ${group.label}` : `Plegar ${group.label}`}
-                    className={`w-full items-center gap-1 px-3 pt-4 pb-2 text-left text-[11px] font-semibold tracking-wider text-stone-400 uppercase outline-none transition-colors hover:text-stone-600 focus-visible:ring-2 focus-visible:ring-brand-600/40 ${expanded ? "flex" : "hidden group-hover:flex"}`}
+                    className={`w-full items-center gap-1 px-3 pt-4 pb-2 text-left text-[11px] font-semibold tracking-wider text-stone-400 uppercase outline-none transition-colors hover:text-stone-600 focus-visible:ring-2 focus-visible:ring-brand-600/40 ${expanded ? "flex" : "hidden group-hover:flex group-focus-within:flex"}`}
                   >
                     <svg
                       viewBox="0 0 24 24"
@@ -595,10 +595,10 @@ export function Sidebar({
                                         ? "bg-[#E7EFED] font-semibold text-[#134E48]"
                                         : "text-stone-700 hover:bg-stone-50 hover:text-stone-900"
                                     }`
-                                  : `justify-center px-0 py-0 group-hover:bg-[#E7EFED] ${
+                                  : `justify-center px-0 py-0 group-hover:bg-[#E7EFED] group-focus-within:bg-[#E7EFED] ${
                                       active
                                         ? "font-semibold text-[#134E48]"
-                                        : "text-stone-600 group-hover:hover:bg-stone-50 hover:text-stone-900"
+                                        : "text-stone-600 group-hover:hover:bg-stone-50 group-focus-within:hover:bg-stone-50 hover:text-stone-900"
                                     }`
                               }`}
                             >
@@ -613,7 +613,7 @@ export function Sidebar({
                               </span>
                               <span
                                 className={
-                                  expanded ? "whitespace-nowrap" : "hidden whitespace-nowrap group-hover:inline"
+                                  expanded ? "whitespace-nowrap" : "hidden whitespace-nowrap group-hover:inline group-focus-within:inline"
                                 }
                               >
                                 {item.label}
@@ -652,7 +652,7 @@ export function Sidebar({
             >
               <path d="m9 6 6 6-6 6" />
             </svg>
-            <span className={expanded ? "" : "hidden group-hover:inline"}>
+            <span className={expanded ? "" : "hidden group-hover:inline group-focus-within:inline"}>
               {expanded ? "Contraer" : "Expandir"}
             </span>
           </button>
@@ -661,7 +661,7 @@ export function Sidebar({
           className={`shrink-0 border-t border-[#E4E4DF] px-2 py-1.5 ${
             expanded
               ? "grid grid-cols-4"
-              : "flex flex-col group-hover:grid group-hover:grid-cols-4"
+              : "flex flex-col group-hover:grid group-hover:grid-cols-4 group-focus-within:grid group-focus-within:grid-cols-4"
           }`}
         >
           <GlobalSearch
@@ -670,7 +670,7 @@ export function Sidebar({
             triggerContent={
               <>
                 <SvgIcon className="h-5 w-5">{searchIcon}</SvgIcon>
-                <span className={expanded ? "" : "hidden group-hover:inline"}>Buscar</span>
+                <span className={expanded ? "" : "hidden group-hover:inline group-focus-within:inline"}>Buscar</span>
               </>
             }
           />
@@ -686,7 +686,7 @@ export function Sidebar({
                 {unread}
               </span>
             ) : null}
-            <span className={expanded ? "" : "hidden group-hover:inline"}>Avisos</span>
+            <span className={expanded ? "" : "hidden group-hover:inline group-focus-within:inline"}>Avisos</span>
           </Link>
           <Link
             href="/account/security"
@@ -695,12 +695,12 @@ export function Sidebar({
             className={footerLinkClass}
           >
             <SvgIcon className="h-5 w-5">{lockIcon}</SvgIcon>
-            <span className={expanded ? "" : "hidden group-hover:inline"}>Seguridad</span>
+            <span className={expanded ? "" : "hidden group-hover:inline group-focus-within:inline"}>Seguridad</span>
           </Link>
           <form action={signOut}>
             <button type="submit" className={`w-full ${footerLinkClass}`}>
               <SvgIcon className="h-5 w-5">{logoutIcon}</SvgIcon>
-              <span className={expanded ? "" : "hidden group-hover:inline"}>Salir</span>
+              <span className={expanded ? "" : "hidden group-hover:inline group-focus-within:inline"}>Salir</span>
             </button>
           </form>
         </div>

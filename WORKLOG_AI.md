@@ -9872,3 +9872,17 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, build 0, `npm test` **604+474**; E2E de lo tocado verde: `scan-manual` **1 passed** (actualizado al portapapeles de «Copiar enlace» y a los textos nuevos) y `reception` **1 passed** tras corregir, con causa informada, el selector «Copiar enlace» (acotado al diálogo), la expectativa posterior a «Llegaron todos» (pase «EN CASA» con PIN) y la búsqueda de «Llegan hoy» por rol (el texto literal va en minúsculas y solo se ve en mayúsculas por CSS); el caso nuevo cubre la búsqueda manual en el celular. Capturas QA `recepcion-qr-computadora.png` y `recepcion-escanear-celular.png`; la de pase leído no se tomó porque el demo no tenía llegadas confirmadas de hoy al momento (el flujo quedó cubierto por la E2E).
 
 **Pendiente:** PR de la etapa 5 y merge a master con CI verde (**sin publicar**). Con esto quedan completadas las etapas 2–5 de Recepción en master; la publicación de todo el lote requiere autorización aparte.
+
+## 2026-12-22 10:27 (-03:00) - Barra lateral de computadora: «Expandir» no fijaba (8.370)
+
+**Contexto:** rama `fix-sidebar-fija` desde master `54bcba9`, pedida por el responsable tras las etapas 2–5, **sin publicar**. Bug reportado: «Expandir» no dejaba la barra fija (quedaba angosta, con nombres cortados y botones de abajo encimados) y tras «Contraer» podía quedar ancha con íconos centrados y sin nombres.
+
+**Hecho comprobado (causa verificada por código):**
+- En el rediseño del menú, el `<aside>` de escritorio de `src/app/(app)/sidebar.tsx` perdió el atributo **`data-app-sidebar`** del que depende `globals.css` para fijar el ancho expandido (`.app-shell[data-sidebar="expanded"] aside[data-app-sidebar] { width: 260px }`). Sin el atributo, el único ancho permanente era `w-16`: expandida se veía bien solo mientras el mouse o el foco estaban dentro (`hover:`/`focus-within:`), y al salir quedaba en 64px con los nombres visibles cortados por `overflow-x-hidden` y el pie en grilla de 4 aplastado (el `<main>` sí se corría por el padding del shell).
+- Segundo desacople: el aside se ensancha con `focus-within:` pero ningún nombre respondía al foco, solo a `group-hover:`; tras «Contraer», el foco quedaba en el botón y la barra quedaba ancha (260px) con íconos centrados y sin nombres.
+
+**Corrección (solo el aside de escritorio; el menú de celular no cambia):** se restaura `data-app-sidebar=""` en el `<aside>` y se agregan las variantes `group-focus-within:` simétricas a cada `group-hover:` de nombres/contenedores (logo, hotel/usuario, administración global, encabezados de grupo, ítems, botón Expandir/Contraer y pie). No se tocan `globals.css`, el layout, la cookie/`localStorage` ni las ramas móviles.
+
+**Verificación:** typecheck 0, lint 0, build 0, `npm test` **604+474**; E2E `sidebar` **2 passed (33s)** con la prueba de escritorio extendida para **medir el ancho del aside** (`boundingBox`) en todos los estados: contraída ≈64, hover temporal 260 y vuelta a 64 al salir, **expandida fijada en 260 sin hover ni foco** (regresión del bug), tras recargar, contraída con foco (ancha **con** los nombres visibles) y vuelta a 64 al salir foco y mouse; la prueba móvil existente sigue verde sin cambios.
+
+**Pendiente:** PR de esta corrección y merge a master con CI verde (**sin publicar**). El lote completo (etapas 2–5 de Recepción + esta corrección) sigue esperando autorización de publicación.

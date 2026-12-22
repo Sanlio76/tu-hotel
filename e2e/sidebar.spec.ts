@@ -23,18 +23,35 @@ test.describe("menú lateral (1440 px)", () => {
       (await page.getByRole("heading", { name: "Calendario" }).boundingBox())
         ?.x ?? -1;
 
-    // Arranca contraído (salvo preferencia previa de la corrida: contraer si hace falta).
+    const aside = page.locator("aside[data-app-sidebar]");
+    const asideWidth = async () => (await aside.boundingBox())?.width ?? -1;
+    const blurAsideFocus = () =>
+      page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+    // Arranca contraído (salvo preferencia previa de la corrida: contraer si hace falta),
+    // con el mouse lejos del lateral y el foco fuera de la barra.
+    await page.mouse.move(720, 450);
     const contraer = page.getByRole("button", { name: "Contraer menú lateral" });
     if (await contraer.isVisible().catch(() => false)) {
       await contraer.click();
     }
+    await blurAsideFocus();
     await expect.poll(titleX).toBeLessThan(210);
+    await expect.poll(asideWidth).toBeLessThan(80);
+
+    // Hover: expande temporal a 260 sin correr el contenido; al salir el mouse vuelve a 64.
+    await page.mouse.move(40, 300);
+    await expect.poll(asideWidth).toBeGreaterThan(240);
+    await page.mouse.move(720, 450);
+    await expect.poll(asideWidth).toBeLessThan(80);
 
     // Expandir fijado: el contenido se corre (aside 260 + padding 24).
     await page.getByRole("button", { name: "Expandir menú lateral" }).click();
     await expect.poll(titleX).toBeGreaterThan(270);
-    const asideBox = await page.locator("aside").boundingBox();
-    expect(asideBox?.width).toBeGreaterThan(240);
+    // Regresión (8.370): fijado sigue en 260 sin hover ni foco adentro.
+    await page.mouse.move(720, 450);
+    await blurAsideFocus();
+    await expect.poll(asideWidth).toBeGreaterThan(240);
 
     // Recargar: la cookie hace que el servidor ya renderice corrido (sin salto).
     await page.reload();
@@ -42,10 +59,18 @@ test.describe("menú lateral (1440 px)", () => {
       page.getByRole("heading", { name: "Calendario" }),
     ).toBeVisible();
     await expect.poll(titleX).toBeGreaterThan(270);
+    await expect.poll(asideWidth).toBeGreaterThan(240);
 
-    // Contraer: vuelve a su lugar.
+    // Contraer: el contenido vuelve (el padding ya no acompaña), pero el foco
+    // que queda en el botón mantiene el aside ancho CON los nombres visibles;
+    // al salir el foco y el mouse, vuelve a 64.
     await page.getByRole("button", { name: "Contraer menú lateral" }).click();
     await expect.poll(titleX).toBeLessThan(210);
+    await expect.poll(asideWidth).toBeGreaterThan(240);
+    await expect(aside.getByText("Calendario", { exact: true })).toBeVisible();
+    await page.mouse.move(720, 450);
+    await blurAsideFocus();
+    await expect.poll(asideWidth).toBeLessThan(80);
   });
 });
 
