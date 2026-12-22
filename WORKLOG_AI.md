@@ -9801,3 +9801,17 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - Typecheck 0 y lint 0 sobre el estado final; `npm test` 604+474 había corrido verde sobre el código previo a estos ajustes de dibujo (sin cambios de lógica).
 
 **Pendiente:** re-corrida autorizada de `reception` para cerrar la verificación; merge/publicación del PR #241 con autorización aparte.
+
+## 2026-12-22 08:40 (-03:00) - Publicación del menú nuevo y «El día» (Worker `33781769…`) (8.365)
+
+**Contexto:** autorización del responsable para correr la suite E2E completa una vez y publicar con `npm run deploy:cloudflare` desde master si todo pasaba (sin migraciones nuevas: el diff de `supabase/migrations` desde lo publicado en `46710e9` es vacío; master confirmado en `a3ba077` exacto, sin commits ajenos).
+
+**Hecho comprobado:**
+- **Puertas y suite (una vez):** typecheck 0, lint 0, `npm test` **604+474**; suite E2E completa **120 passed / 3 skipped / 0 failed (37,4 min)**, sin fallos. `check:globals` antes y después: **2 globales, cuenta E2E no global** (el teardown la degradó solo).
+- **Respaldo previo al deploy:** marca `20261222-083652`, SHA-256 verificado contra manifiesto en `D:` y segunda copia verificada en `E:` (ambos dumps).
+- **Worker vigente antes de publicar (punto de vuelta):** `31bc3aa7-09c9-4f33-9e81-e5b70cb5140c`, re-verificado justo antes del deploy, sin cambios ajenos. Variables sin cambios (`MFA_ENFORCEMENT_ENABLED="true"` sigue activo; `APP_ENV` y demás intactos).
+- **Deploy:** `npm run deploy:cloudflare` desde master `a3ba077` (22/12 08:40 -03:00), exit 0. **Worker nuevo: `33781769-842e-4bf6-8379-b60c7d6cbf67`**. Punto de vuelta: `31bc3aa7-09c9-4f33-9e81-e5b70cb5140c`.
+- **Smoke sin sesión:** `tuhotel.app/` 307, `/h/demo-giraldilla` 200, `/login` 200 y `/api/health` 200. Sin rollback.
+- **Efecto vigente:** el menú nuevo (lateral colapsable en computadora, pantalla completa en celular) y «El día» rediseñado quedan publicados; la etapa 1 de Recepción entra con este mismo despliegue.
+
+**Pendiente:** merge de este registro con autorización aparte. Siguen pendientes de implementación la etapa 2 de solicitudes (D-323/D-324, E.242), el diseño UX/UI completo del flujo (E.243) y el prune por cron (E.241).
