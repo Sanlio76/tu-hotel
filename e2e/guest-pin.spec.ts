@@ -146,7 +146,7 @@ test.describe("Mi estadía: PIN del check-in (Paquete 24, Paso 2)", () => {
       // Etapa 1: la reemisión vive en la zona «Código», colapsada hasta abrirla.
       await casa.getByRole("button", { name: "Abrir código de cargo" }).click();
       await casa.locator('input[name="reason"]').fill("Perdió la tarjeta (QA)");
-      await casa.getByRole("button", { name: "Reemitir código de cargo" }).click();
+      await casa.getByRole("button", { name: "Generar código nuevo" }).click();
       await expect(page.getByText(/el huésped lo ve una sola vez en «Mi estadía»/)).toBeVisible({
         timeout: 30_000,
       });

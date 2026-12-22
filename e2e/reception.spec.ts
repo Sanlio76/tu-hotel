@@ -42,6 +42,7 @@ test.describe("recepción: llegadas", () => {
     const code2 = `QA-REC2-${stamp}`;
     const guestIds: string[] = [];
     const bookingIds: string[] = [];
+    let origHotelSettings: Record<string, unknown> | null = null;
 
     async function makeBooking(code: string, guestName: string) {
       const { data: guest } = await admin
@@ -444,6 +445,93 @@ test.describe("recepción: llegadas", () => {
       expect(closed8!.status).toBe("checked_out");
       expect(closed8!.invoice_number).toBe("B 0003-00001999");
 
+      // Etapa 4: cambio de habitación con tiles buscables. La reserva queda
+      // «en casa» con una línea en la habitación de origen y se traslada a
+      // una libre elegida por tile; el botón refleja el destino.
+      const code9 = `QA-REC9-${stamp}`;
+      const booking9 = await makeBooking(code9, "QA Traslado Gómez");
+      const { data: activeRooms } = await admin
+        .from("rooms")
+        .select("id, code")
+        .eq("hotel_id", hotelId)
+        .eq("status", "active")
+        .order("code");
+      expect((activeRooms ?? []).length).toBeGreaterThan(1);
+      const originRoom = activeRooms![0];
+      const { data: busyRooms } = await admin
+        .from("booking_rooms")
+        .select("room_id")
+        .eq("hotel_id", hotelId)
+        .in("status", ["pending", "confirmed"])
+        .lt("check_in", plusDays(today, 2))
+        .gt("check_out", iso(today));
+      const takenIds = new Set((busyRooms ?? []).map((b) => b.room_id));
+      const targetRoom = (activeRooms ?? []).find(
+        (r) => r.id !== originRoom.id && !takenIds.has(r.id),
+      );
+      expect(targetRoom).toBeTruthy();
+      await admin.from("booking_rooms").insert({
+        hotel_id: hotelId,
+        booking_id: booking9,
+        room_id: originRoom.id,
+        check_in: iso(today),
+        check_out: plusDays(today, 2),
+        price_cents: 100000,
+        status: "confirmed",
+      });
+      await admin
+        .from("bookings")
+        .update({ status: "checked_in" })
+        .eq("id", booking9);
+      await page.goto(`/dashboard/${hotelId}/reception?tab=en-casa&code=${code9}`);
+      const card9 = page.locator("li", { hasText: code9 }).first();
+      await expect(card9).toBeVisible({ timeout: 30000 });
+      await card9.getByRole("link", { name: "Cambiar hab." }).click();
+      await expect(
+        page.getByRole("heading", { name: /Cambiar de habitación/ }),
+      ).toBeVisible({ timeout: 30000 });
+      await page.getByLabel("Buscar habitación").fill(targetRoom!.code);
+      await page
+        .getByRole("button", { name: new RegExp(`Habitación ${targetRoom!.code}`) })
+        .click();
+      await expect(
+        page.getByRole("button", { name: `Pasar a la ${targetRoom!.code}` }).first(),
+      ).toBeVisible();
+      await page.locator('textarea[name="reason"]').fill("No anda el aire acondicionado (QA)");
+      await page
+        .getByRole("button", { name: `Pasar a la ${targetRoom!.code}` })
+        .first()
+        .click();
+      await expect(page.getByText(/trasladada de la/)).toBeVisible({ timeout: 30000 });
+      const { data: lines9 } = await admin
+        .from("booking_rooms")
+        .select("room_id")
+        .eq("booking_id", booking9);
+      expect((lines9 ?? []).some((l) => l.room_id === targetRoom!.id)).toBe(true);
+
+      // Etapa 4: hoja «Código de consumos» para reemitir (misma acción; el
+      // PIN nuevo no se muestra en recepción).
+      const { data: hotelRowPin } = await admin
+        .from("hotels")
+        .select("settings")
+        .eq("id", hotelId)
+        .single();
+      origHotelSettings = (hotelRowPin?.settings ?? {}) as Record<string, unknown>;
+      await admin
+        .from("hotels")
+        .update({ settings: { ...origHotelSettings, pos_charge_requires_pin: true } })
+        .eq("id", hotelId);
+      await page.goto(`/dashboard/${hotelId}/reception?tab=en-casa&code=${code5}`);
+      const cardPin = page.locator("li", { hasText: code5 }).first();
+      await expect(cardPin).toBeVisible({ timeout: 30000 });
+      await cardPin.getByRole("button", { name: "Abrir código de cargo" }).click();
+      await expect(page.getByText("Código de consumos", { exact: true })).toBeVisible();
+      await page.locator('input[name="reason"]').fill("Perdió la tarjeta (QA etapa 4)");
+      await page.getByRole("button", { name: "Generar código nuevo" }).click();
+      await expect(page.getByText(/el huésped lo ve una sola vez en «Mi estadía»/)).toBeVisible({
+        timeout: 30000,
+      });
+
       // Una `pending` encontrada por búsqueda no muestra el formulario
       // (la RPC 0149 solo admite confirmed/checked_in).
       const pendingCode = `QA-PNDG-${stamp}`;
@@ -475,6 +563,9 @@ test.describe("recepción: llegadas", () => {
       await expect(pendingCard.getByText(/Personas de la reserva/)).toHaveCount(0);
       await expect(pendingCard.getByRole("button", { name: "Guardar personas" })).toHaveCount(0);
     } finally {
+      if (origHotelSettings) {
+        await admin.from("hotels").update({ settings: origHotelSettings }).eq("id", hotelId);
+      }
       await admin
         .from("shift_notes")
         .delete()

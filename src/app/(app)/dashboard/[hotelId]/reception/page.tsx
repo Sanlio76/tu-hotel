@@ -365,31 +365,43 @@ export default async function ReceptionPage({
       </div>
     );
 
+    // Hoja inferior «Código de consumos» (etapa 4): mismo `issueChargePin`;
+    // la alerta solo aparece cuando el código está bloqueado.
     const pinZone =
       chargeRequiresPin && canOperate && booking.status === "checked_in" ? (
-        <form
-          action={issueChargePin}
-          className="flex flex-wrap items-end gap-2 rounded-[var(--rec-radius-btn,12px)] border border-[var(--rec-line,#E4E4DF)] bg-[var(--rec-accent-soft,#E7EFED)] p-3"
-        >
-          <input type="hidden" name="hotelId" value={hotelId} />
-          <input type="hidden" name="bookingId" value={booking.id} />
-          <input type="hidden" name="bookingCode" value={booking.code} />
-          <input type="hidden" name="tab" value={activeTab} />
-          <label className="text-xs text-stone-600">
-            Motivo de la reemisión
-            <input
-              name="reason"
-              required
-              minLength={3}
-              maxLength={200}
-              placeholder="Ej. perdió la tarjeta"
-              className="mt-1 block w-44 min-h-[var(--rec-control-h,44px)] rounded-lg border border-stone-300 px-2 py-1.5 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
-            />
-          </label>
-          <Button type="submit" variant="accentOutline" size="touch">
-            Reemitir código de cargo
-          </Button>
-        </form>
+        <>
+          <p className="text-sm text-stone-500">
+            {titleCaseName(booking.guests?.full_name) || "—"} · habitación {roomLabel}
+          </p>
+          {booking.charge_pin_locked_at ? (
+            <p className="mt-3 rounded-[var(--rec-radius-btn,12px)] bg-[#FDE4DC] px-3 py-2 text-sm text-[#8A2414]">
+              El código está bloqueado. Generá uno nuevo.
+            </p>
+          ) : null}
+          <form action={issueChargePin} className="mt-4 space-y-3">
+            <input type="hidden" name="hotelId" value={hotelId} />
+            <input type="hidden" name="bookingId" value={booking.id} />
+            <input type="hidden" name="bookingCode" value={booking.code} />
+            <input type="hidden" name="tab" value={activeTab} />
+            <label className="block text-sm font-medium text-stone-700">
+              Motivo
+              <input
+                name="reason"
+                required
+                minLength={3}
+                maxLength={200}
+                placeholder="Ej. perdió la tarjeta"
+                className="mt-1 block min-h-[var(--rec-control-h,44px)] w-full rounded-[var(--rec-radius-btn,12px)] border border-[var(--rec-line,#E4E4DF)] bg-white px-3 text-sm text-[var(--rec-ink,#1C2624)] outline-none focus:border-[var(--rec-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20"
+              />
+            </label>
+            <button
+              type="submit"
+              className="flex min-h-[var(--rec-primary-h,56px)] w-full items-center justify-center rounded-[var(--rec-radius-btn-lg,16px)] bg-[var(--rec-accent,#134E48)] text-base font-bold text-white shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 focus-visible:ring-offset-2"
+            >
+              Generar código nuevo
+            </button>
+          </form>
+        </>
       ) : undefined;
 
     const actions: BookingCardAction[] = [];

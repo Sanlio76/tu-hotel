@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 
+import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button, buttonClass } from "@/components/ui/button";
 import { RoomNumber } from "@/components/ui/room-number";
 
@@ -69,21 +70,12 @@ export function ReceptionBookingCard({
     },
     () => null,
   );
-  const storedPin = useSyncExternalStore(
-    subscribeNoop,
-    () => {
-      try {
-        return window.sessionStorage.getItem(`${storageKey}:pin`);
-      } catch {
-        return null;
-      }
-    },
-    () => null,
-  );
   const [openOverride, setOpenOverride] = useState<boolean | null>(null);
   const [pinOverride, setPinOverride] = useState<boolean | null>(null);
   const open = openOverride ?? (storedOpen !== null ? storedOpen === "1" : defaultOpen);
-  const pinOpen = pinOverride ?? storedPin === "1";
+  // La hoja del código (etapa 4) solo abre con el toque en «Código»: no se
+  // reabre sola tras los redirects (el éxito vuelve con el aviso de reemisión).
+  const pinOpen = pinOverride ?? false;
 
   // Abierta por búsqueda/escaneo único: se recuerda igual, para que siga
   // abierta tras los redirects de sus propias acciones.
@@ -106,7 +98,6 @@ export function ReceptionBookingCard({
     const next = !pinOpen;
     setPinOverride(next);
     try {
-      window.sessionStorage.setItem(`${storageKey}:pin`, next ? "1" : "0");
       window.sessionStorage.setItem(`${storageKey}:open`, "1");
     } catch {}
     setOpenOverride(true);
@@ -197,10 +188,19 @@ export function ReceptionBookingCard({
         ) : null}
       </div>
       {open ? (
-        <div className="border-t border-[var(--rec-line,#E4E4DF)] px-3.5 py-3.5 sm:px-5">
-          {pinZone && pinOpen ? <div className="mb-3">{pinZone}</div> : null}
-          {detail}
-        </div>
+        <div className="border-t border-[var(--rec-line,#E4E4DF)] px-3.5 py-3.5 sm:px-5">{detail}</div>
+      ) : null}
+      {pinZone && pinOpen ? (
+        <BottomSheet open onClose={togglePin} title="Código de consumos">
+          {pinZone}
+          <button
+            type="button"
+            onClick={togglePin}
+            className="mt-3 flex min-h-[var(--rec-control-h,44px)] w-full items-center justify-center rounded-[var(--rec-radius-btn-lg,16px)] border border-[var(--rec-line,#E4E4DF)] bg-white text-base font-semibold text-[var(--rec-accent,#134E48)] outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"
+          >
+            Cancelar
+          </button>
+        </BottomSheet>
       ) : null}
     </li>
   );
