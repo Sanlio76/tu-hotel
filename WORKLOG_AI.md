@@ -9630,6 +9630,20 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente:** cargar `IP_HASH_SECRET` como secreto del Worker (valor fuera del repo) y recién ahí autorizar la publicación del código ya mergeado; enganche de prune al cron diario (E.241, propuesto en 8.350). Merge de este registro con autorización aparte.
 
+## 2026-12-22 02:27 (-03:00) - Publicación del límite de intentos del pago web (Worker `3b264cf8…`) (8.352)
+
+**Contexto:** autorización del responsable para mergear el registro #236 y publicar con `npm run deploy:cloudflare` desde master actualizado (código del límite de intentos del PR #235; migración 0154 ya aplicada en 8.351). Sin migraciones nuevas ni SQL de escritura.
+
+**Hecho comprobado:**
+- **Worker vigente antes de publicar (punto de vuelta):** `wrangler deployments list` a las 02:20 (-03:00) mostró como vigente al 100 % el **`2f87c333-f8bb-44c3-ac5e-ca26e16a8f08`** (creado el 22/12 05:19:39Z, la versión que creó la carga del secreto desde el panel de Cloudflare). Re-verificado justo antes del deploy, sin cambios.
+- **Secreto:** `wrangler secret list` (solo nombres, nunca valores) confirma que **`IP_HASH_SECRET` existe** en el Worker.
+- **Merge y puertas:** PR #236 mergeado (`873f334`, CI verde); sobre ese master, typecheck 0 y `npm test` **604 unitarias + 474 DB** (sin repetir la suite E2E completa: ya se había corrido sobre este mismo código en 8.351).
+- **Variables:** `wrangler.jsonc` sin cambios desde la publicación MFA (`d56b67b`): **`MFA_ENFORCEMENT_ENABLED="true"` sigue activo**, `APP_ENV="staging"` y el resto de las variables intactos.
+- **Deploy:** `npm run deploy:cloudflare` desde master `873f334` (22/12 02:27 -03:00), exit 0. **Worker nuevo: `3b264cf8-bc0d-485b-9445-1de8f7bee197`**. Punto de vuelta: `2f87c333-f8bb-44c3-ac5e-ca26e16a8f08`.
+- **Smoke sin sesión:** `/login` 200, `/h/demo-giraldilla` 200 y `/api/health` 200. Sin rollback.
+- **Efecto vigente:** `initiateWebPayment` ya publica el contador (IP primero, tope por código) contra la 0154 aplicada, con la IP del borde hasheada por `IP_HASH_SECRET`; sin IP de confianza consume solo por código, y ante fallo del contador corta con el mensaje genérico.
+
+**Pendiente:** prueba manual de pago web del responsable en el hotel demo y su verificación de solo lectura posterior; merge de este registro con autorización aparte. Queda además el enganche de prune al cron (E.241).
 ## 2026-12-22 - Diagnóstico (sin implementar): la solicitud pendiente hoy sí bloquea; textos y coordinación (8.353)
 
 **Contexto:** decisión del responsable (D-323, 22/12/2026): una solicitud pendiente **no** debe bloquear la habitación hasta que se pague la seña/total o el hotel la confirme a mano si su política lo permite; la pantalla posterior al envío debe decir «solicitud» mientras esté pendiente y ofrecer «Prefiero coordinar con el hotel» con el contacto del hotel en enlaces simples. Este registro es solo el diagnóstico y la propuesta; no hay cambios de código.
