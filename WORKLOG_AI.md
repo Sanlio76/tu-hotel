@@ -9777,6 +9777,12 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente:** re-corrida autorizada del test móvil nuevo de `sidebar.spec.ts` para cerrar la verificación; merge/publicación del PR #242 con autorización aparte.
 
+## 2026-12-22 - Re-corrida del test móvil de `sidebar.spec.ts`: verde (8.363)
+
+**Hecho comprobado:** con autorización expresa del responsable se corrió **una vez** la prueba móvil que había fallado en 8.362 («se cierra al navegar a Avisos y al elegir la página actual», `sidebar.spec.ts` con el `hotelId` resuelto por slug demo): **1 passed** (build fresca vía `test:e2e`, 21,3 s). Queda cerrada la verificación E2E del menú en esta rama: en la corrida anterior pasaron `panel`, `rooms-create`, `reception`, `editor`, `object-rotation`, `object-video`, `site-header` y el test de escritorio de `sidebar`.
+
+**Pendiente:** merge/publicación del PR #242 con autorización aparte.
+
 ## 2026-12-22 - Recepción etapa 1: fila móvil según lámina (bloque único, sin flecha) y re-corrida de specs (8.358)
 
 **Contexto:** corrección sobre el PR #241 pedida por el responsable: en celular la tarjeta no coincidía con `1-dia-celular.png`. Sin tocar lógica de reservas/pagos ni otros módulos.
