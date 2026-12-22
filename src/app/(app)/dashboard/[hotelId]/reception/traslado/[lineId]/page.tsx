@@ -2,15 +2,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { Alert } from "@/components/ui/alert";
-import { PageHeader } from "@/components/ui/page-header";
-import { SearchSelect } from "@/components/ui/search-select";
+import { RoomNumber } from "@/components/ui/room-number";
 import { requirePermission } from "@/lib/auth/session";
 import { formatStayRange } from "@/lib/date-format";
 import { titleCaseName } from "@/lib/format";
 import { hotelToday } from "@/lib/hotel-today";
 import { createClient } from "@/lib/supabase/server";
 
-import { transferGuests } from "./actions";
+import { bricolage, inter } from "../../fonts";
+import { TransferForm } from "./transfer-form";
+import "../../reception-tokens.css";
 
 type Line = {
   id: string;
@@ -23,10 +24,12 @@ type Line = {
   bookings: { code: string; status: string; guests: { full_name: string } | null } | null;
 };
 
-const fieldClass =
-  "w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-900";
-
-/** Traslado de huéspedes en casa por tramos (D-188): elegir destino, desde cuándo y motivo. */
+/**
+ * Traslado de huéspedes en casa por tramos (D-188): la presentación sigue
+ * las láminas de la etapa 4 (tiles de libres, fecha y motivo); la acción
+ * `transferGuests`, el cálculo de habitaciones libres y las validaciones
+ * de la base no cambian.
+ */
 export default async function TransferPage({
   params,
   searchParams,
@@ -94,95 +97,67 @@ export default async function TransferPage({
   const free = hotelBlocked ? [] : (rooms ?? []).filter((r) => r.id !== line.room_id && !taken.has(r.id));
   const categoryNameById = new Map(((categories ?? []) as Array<{ id: string; name: string }>).map((c) => [c.id, c.name]));
 
+  const originCode = line.rooms?.code ?? "?";
+  const guestName = titleCaseName(line.bookings.guests?.full_name) || "—";
+  const stayMeta = `${formatStayRange(line.check_in, line.check_out)}`;
+  const scopeClass = `${inter.variable} ${bricolage.variable} reception-scope -mx-4 -mt-8 space-y-4 px-4 pt-3 pb-28 sm:-mx-6 sm:px-6 sm:pb-10`;
+  const cardClass =
+    "rounded-[var(--rec-radius-card,18px)] border border-[var(--rec-line,#E4E4DF)] bg-[var(--rec-surface,#FFFFFF)] p-4 shadow-sm";
+
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <PageHeader
-        title="Trasladar huéspedes"
-        description="Las noches ya cumplidas quedan en la habitación actual y las restantes pasan a la nueva. Se conservan la reserva, los cargos, el PIN y los huéspedes; el total no cambia."
-        breadcrumb={
-          <Link href={`/dashboard/${hotelId}/reception?tab=en-casa`} className="text-sm text-stone-600 underline">
-            ← Recepción
-          </Link>
-        }
-      />
+    <div className={scopeClass}>
+      <header className="flex items-center gap-3">
+        <Link
+          href={`/dashboard/${hotelId}/reception?tab=en-casa`}
+          aria-label="Volver a Recepción"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-[var(--rec-radius-btn,12px)] border border-[var(--rec-line,#E4E4DF)] bg-[var(--rec-surface,#FFFFFF)] text-[var(--rec-ink,#1C2624)] outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m15 6-6 6 6 6" />
+          </svg>
+        </Link>
+        <h1 className="rec-display min-w-0 flex-1 text-2xl font-extrabold text-[var(--rec-ink,#1C2624)]">
+          <span className="hidden sm:inline">Recepción · </span>Cambiar de habitación
+        </h1>
+      </header>
 
-      {error && <Alert tone="error">{error}</Alert>}
-
-      <section className="rounded-2xl border border-stone-200 bg-white shadow-sm p-5 text-sm">
-        <p className="font-mono text-xs text-stone-500">{line.bookings.code}</p>
-        <p className="font-medium">{titleCaseName(line.bookings.guests?.full_name) || "—"}</p>
-        <p className="text-stone-600">
-          Habitación <strong>{line.rooms?.code ?? "?"}</strong> · {formatStayRange(line.check_in, line.check_out)}
-        </p>
-      </section>
+      {error ? <Alert tone="error">{error}</Alert> : null}
 
       {!movable ? (
-        <Alert tone="warning">Solo se trasladan reservas con huéspedes en casa que todavía tienen noches por delante.</Alert>
+        <>
+          <section aria-label="Estadía actual" className={cardClass}>
+            <div className="flex items-center gap-3">
+              <RoomNumber label={originCode} />
+              <div className="min-w-0">
+                <p className="rec-display text-xl font-extrabold text-[var(--rec-ink,#1C2624)]">
+                  {guestName}
+                </p>
+                <p className="text-[13px] text-[var(--rec-muted,#5C6663)]">
+                  Habitación {originCode} · {stayMeta} · {line.bookings.code}
+                </p>
+              </div>
+            </div>
+          </section>
+          <Alert tone="warning">Solo se trasladan reservas con huéspedes en casa que todavía tienen noches por delante.</Alert>
+        </>
       ) : (
-        <form action={transferGuests} className="grid gap-4 rounded-2xl border border-stone-200 bg-white shadow-sm p-5">
-          <input type="hidden" name="hotelId" value={hotelId} />
-          <input type="hidden" name="lineId" value={line.id} />
-          {ticket && <input type="hidden" name="ticketId" value={ticket} />}
-
-          <label className="grid gap-1 text-sm">
-            <span className="font-medium text-stone-700">Habitación destino</span>
-            {free.length === 0 ? (
-              <span className="text-red-800">No hay habitaciones libres hasta la salida de este tramo.</span>
-            ) : (
-              <SearchSelect
-                name="newRoomId"
-                placeholder="Elegí una habitación libre"
-                aria-label="Habitación destino"
-                options={free.map((room) => {
-                  const categoryName = room.category_id ? categoryNameById.get(room.category_id) : undefined;
-                  return {
-                    value: room.id,
-                    label: `Habitación ${room.code}`,
-                    description: categoryName,
-                    keywords: `${room.code} ${categoryName ?? ""}`,
-                  };
-                })}
-              />
-            )}
-          </label>
-
-          <label className="grid gap-1 text-sm">
-            <span className="font-medium text-stone-700">Duermen en la nueva habitación desde la noche del</span>
-            <input
-              type="date"
-              name="fromDate"
-              required
-              defaultValue={fromDefault}
-              min={fromDefault}
-              max={maxFrom}
-              className={fieldClass}
-            />
-            <span className="text-xs text-stone-500">
-              Libres calculadas desde {fromDefault}. Si elegís otra fecha, la base vuelve a controlar la disponibilidad.
-            </span>
-          </label>
-
-          <label className="grid gap-1 text-sm">
-            <span className="font-medium text-stone-700">Motivo</span>
-            <textarea
-              name="reason"
-              required
-              minLength={3}
-              maxLength={300}
-              rows={2}
-              defaultValue={ticketDescription ? `Mantenimiento: ${ticketDescription}`.slice(0, 300) : ""}
-              className={fieldClass}
-            />
-          </label>
-
-          <button
-            type="submit"
-            disabled={free.length === 0}
-            className="justify-self-start rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
-          >
-            Trasladar
-          </button>
-        </form>
+        <TransferForm
+          hotelId={hotelId}
+          lineId={line.id}
+          ticketId={ticket}
+          rooms={free.map((room) => ({
+            id: room.id,
+            code: room.code,
+            category: room.category_id ? (categoryNameById.get(room.category_id) ?? "") : "",
+          }))}
+          fromDefault={fromDefault}
+          maxFrom={maxFrom}
+          initialReason={ticketDescription ? `Mantenimiento: ${ticketDescription}`.slice(0, 300) : ""}
+          originCode={originCode}
+          guestName={guestName}
+          stayMeta={stayMeta}
+          bookingCode={line.bookings.code}
+        />
       )}
     </div>
   );

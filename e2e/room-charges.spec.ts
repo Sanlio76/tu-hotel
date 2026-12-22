@@ -110,7 +110,7 @@ test.describe("cargos a la habitación, primera etapa (D-189)", () => {
       const card2 = page.locator("li", { hasText: code }).first();
       await card2.getByRole("button", { name: "Abrir código de cargo" }).click();
       await card2.locator('input[name="reason"]').fill("Perdió la tarjeta (QA)");
-      await card2.getByRole("button", { name: "Reemitir código de cargo" }).click();
+      await card2.getByRole("button", { name: "Generar código nuevo" }).click();
       await expect(page.getByText(/el huésped lo ve una sola vez en «Mi estadía»/)).toBeVisible({ timeout: 20000 });
       await expect(page.getByRole("button", { name: "Enviar enlace de «Mi estadía» por WhatsApp" })).toBeVisible();
       await expect(page.locator("#charge-pin-card")).toHaveCount(0);
