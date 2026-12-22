@@ -585,10 +585,18 @@ export function Sidebar({
                               href={`/dashboard/${hotelId}/${item.key}`}
                               title={item.label}
                               aria-current={active ? "page" : undefined}
-                              className={`flex items-center gap-3 rounded-lg px-2.5 py-0 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-600/40 ${
-                                active
-                                  ? "bg-[#E7EFED] font-semibold text-[#134E48]"
-                                  : "text-stone-700 hover:bg-stone-50 hover:text-stone-900"
+                              className={`flex items-center rounded-lg text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-600/40 ${
+                                expanded
+                                  ? `gap-3 px-2.5 py-0 ${
+                                      active
+                                        ? "bg-[#E7EFED] font-semibold text-[#134E48]"
+                                        : "text-stone-700 hover:bg-stone-50 hover:text-stone-900"
+                                    }`
+                                  : `justify-center px-0 py-0 group-hover:bg-[#E7EFED] ${
+                                      active
+                                        ? "font-semibold text-[#134E48]"
+                                        : "text-stone-600 group-hover:hover:bg-stone-50 hover:text-stone-900"
+                                    }`
                               }`}
                             >
                               <span

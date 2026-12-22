@@ -9783,6 +9783,10 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente:** merge/publicación del PR #242 con autorización aparte.
 
+## 2026-12-22 - Menú cerrado en computadora: solo el cuadrado del ícono activo (8.364)
+
+**Hecho comprobado:** con el lateral contraído, el fondo suave del módulo activo ocupaba todo el ancho del enlace y se veía cortado/corrido a la izquierda. Ahora, contraído, el enlace no tiene fondo ancho ni padding lateral: se ve únicamente el cuadrado del ícono activo (y el suave en el resto), centrado en el riel; al expandirse (fijo o por hover) el fondo vuelve a ocupar la fila como en el diseño abierto. Verificado con typecheck 0, lint 0 y captura nueva `menu-computadora-cerrado.png` en `D:\Desktop\diseno-illustrator\capturas\` (fuera del repo), sin E2E en este ajuste. Con CI verde, el PR #242 se mergea a master sin publicar, por autorización del responsable en este mismo mensaje.
+
 ## 2026-12-22 - Recepción etapa 1: fila móvil según lámina (bloque único, sin flecha) y re-corrida de specs (8.358)
 
 **Contexto:** corrección sobre el PR #241 pedida por el responsable: en celular la tarjeta no coincidía con `1-dia-celular.png`. Sin tocar lógica de reservas/pagos ni otros módulos.
