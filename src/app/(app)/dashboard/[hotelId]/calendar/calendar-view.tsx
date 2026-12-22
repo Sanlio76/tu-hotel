@@ -7,12 +7,14 @@ import { createClient } from "@/lib/supabase/server";
 import { childEffects, type ChildAgeBand } from "@/lib/occupancy";
 import { getRoomPrices, getWeekendConfig, type RoomPrice } from "@/lib/room-prices";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
-import { PageHeader } from "@/components/ui/page-header";
-import { Tabs } from "@/components/ui/tabs";
+import { ActionBar } from "@/components/ui/action-bar";
 import { SearchSelect } from "@/components/ui/search-select";
 import { buttonClass } from "@/components/ui/button";
 
+import { bricolage, inter } from "../reception/fonts";
 import { createBlock, deleteBlock } from "./actions";
+import { CalendarDateJump } from "./calendar-date-jump";
+import "./calendar-tokens.css";
 import {
   BookingInteractionProvider,
   DraggableSegment,
@@ -71,6 +73,12 @@ function monthStart(month: string | undefined, today: Date): Date {
     if (m >= 1 && m <= 12) return new Date(y, m - 1, 1);
   }
   return new Date(today.getFullYear(), today.getMonth(), 1);
+}
+
+/** "10 feb" (día corto para listas). */
+function formatShortDay(iso: string): string {
+  const d = parseISO(iso);
+  return `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`;
 }
 
 /** "11 dic – 24 dic 2026" (con año en ambos extremos si cambian de año). */
@@ -134,21 +142,21 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 function statusBarClass(status: string): string {
-  // Confirmada celeste (sky) vs En casa verde esmeralda + ✓: se distinguen
-  // por tono y luminosidad (contraste AA y apto para daltonismo).
-  if (status === "checked_in") return "bg-emerald-700 text-white";
-  if (status === "pending") return "text-amber-950";
-  return "bg-sky-600 text-white";
+  // Lenguaje A+N2 (láminas del Calendario): Confirmada verde oscuro, En casa
+  // suave con ✓, Pendiente pálido con borde punteado (el patrón va en style).
+  if (status === "checked_in") return "bg-[var(--cal-inhouse,#BCD8D0)] text-[var(--cal-accent,#134E48)]";
+  if (status === "pending") return "border border-dashed border-[var(--cal-pending-line,#C9A227)] text-[#7A5B00]";
+  return "bg-[var(--cal-accent,#134E48)] text-white";
 }
 
 const PENDING_PATTERN = {
   backgroundImage:
-    "repeating-linear-gradient(45deg, #fde68a 0 6px, #f59e0b 6px 12px)",
+    "repeating-linear-gradient(45deg, #FBF3D5 0 6px, #F3E5B8 6px 12px)",
 } as const;
 
 const BLOCK_PATTERN = {
   backgroundImage:
-    "repeating-linear-gradient(45deg, #d6d3d1 0 5px, #a8a29e 5px 10px)",
+    "repeating-linear-gradient(45deg, #E7E5E0 0 5px, #CFCBC4 5px 10px)",
 } as const;
 
 export type CalendarSearchParams = {
@@ -537,7 +545,7 @@ export async function CalendarView({
     const nextDay = toISO(addDays(parseISO(day), 1));
     const isLastVisible = index === total - 1 || b.checkOut === nextDay;
     const startsMidCell = day === b.checkIn && index > 0;
-    const className = `flex h-6 items-center overflow-hidden px-1 text-[11px] font-medium ${
+    const className = `flex h-7 items-center overflow-hidden px-2 text-xs font-semibold ${
       isFirstVisible ? "rounded-l-md" : ""
     } ${isLastVisible ? "rounded-r-md" : ""} ${startsMidCell ? "ml-[50%]" : ""} ${statusBarClass(b.status)}`;
     const style = b.status === "pending" ? PENDING_PATTERN : undefined;
@@ -629,6 +637,52 @@ export async function CalendarView({
     ? blocks.filter((b) => b.room_id === null || b.room_id === selectedRoomId)
     : [];
 
+  const occupiedToday = new Set(
+    bookings
+      .filter((b) => todayIso >= b.checkIn && todayIso < b.checkOut)
+      .map((b) => b.roomId),
+  ).size;
+  const occupancyPct = rooms.length > 0 ? Math.round((occupiedToday / rooms.length) * 100) : 0;
+  const WEEKDAYS_LONG = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+  const longToday = `${WEEKDAYS_LONG[today.getDay()]} ${today.getDate()} de ${MONTHS[today.getMonth()]}`;
+  const scopeClass = `${inter.variable} ${bricolage.variable} calendar-scope`;
+
+  const rangeSegmented = (
+    <div
+      className="flex items-center gap-0.5 rounded-full border border-[var(--cal-line,#E4E4DF)] bg-[var(--cal-surface,#FFFFFF)] p-1"
+      aria-label="Días visibles"
+    >
+      {RANGES.map((r) => (
+        <Link
+          key={r}
+          href={generalHref({ days: String(r) })}
+          aria-current={!isMonthMode && r === rangeDays ? "page" : undefined}
+          className={`min-h-[var(--cal-control-h,44px)] rounded-full px-3.5 py-2 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-600/40 ${
+            !isMonthMode && r === rangeDays
+              ? "bg-[var(--cal-accent-soft,#E7EFED)] text-[var(--cal-accent,#134E48)]"
+              : "text-[var(--cal-muted,#5C6663)] hover:text-[var(--cal-ink,#1C2624)]"
+          }`}
+        >
+          {r}
+          <span className="sr-only"> días</span>
+        </Link>
+      ))}
+      {!full && (
+        <Link
+          href={generalHref({ days: "month", start: toISO(monthBaseDate) })}
+          aria-current={isMonthMode ? "page" : undefined}
+          className={`min-h-[var(--cal-control-h,44px)] rounded-full px-3.5 py-2 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-600/40 ${
+            isMonthMode
+              ? "bg-[var(--cal-accent-soft,#E7EFED)] text-[var(--cal-accent,#134E48)]"
+              : "text-[var(--cal-muted,#5C6663)] hover:text-[var(--cal-ink,#1C2624)]"
+          }`}
+        >
+          Mes
+        </Link>
+      )}
+    </div>
+  );
+
   return (
     <CalendarDragProvider hotelId={hotelId} newTab={full}>
     <BookingInteractionProvider
@@ -641,158 +695,153 @@ export async function CalendarView({
       canOperate={canOperateReception}
       canCancel={canCancelBooking}
     >
-    <div className={full ? "space-y-2 p-3" : "space-y-8"}>
+    <div
+      className={
+        full
+          ? `${scopeClass} space-y-2 p-3`
+          : `${scopeClass} -mx-4 -mt-8 space-y-4 px-4 pt-3 pb-28 sm:-mx-6 sm:px-6 sm:pb-10`
+      }
+    >
       {full ? (
         <header className="flex flex-wrap items-center gap-2 text-sm">
-          <h1 className="mr-1 font-brand text-lg font-bold tracking-tight text-[#1C2624]">
+          <h1 className="cal-display mr-1 text-xl font-extrabold text-[var(--cal-ink,#1C2624)]">
             Calendario · {formatRangeLabel(startDate, addDays(startDate, rangeDays - 1))}
           </h1>
-          <nav aria-label="Saltos rápidos" className="flex flex-wrap items-center gap-1">
-            {[-14, -7, -1].map((n) => (
-              <Link
-                key={n}
-                href={generalHref({ start: toISO(addDays(startDate, n)) })}
-                aria-label={`${-n} ${n === -1 ? "día" : "días"} antes`}
-                className="rounded-md border border-stone-300 bg-white px-2 py-1 hover:bg-stone-100"
-              >
-                −{-n}
-              </Link>
-            ))}
-            <Link
-              href={generalHref({ start: todayIso })}
-              className="rounded-md bg-brand-800 px-2.5 py-1 font-medium text-white hover:bg-brand-700"
-            >
-              Hoy
-            </Link>
-            {[1, 7, 14].map((n) => (
-              <Link
-                key={n}
-                href={generalHref({ start: toISO(addDays(startDate, n)) })}
-                aria-label={`${n} ${n === 1 ? "día" : "días"} después`}
-                className="rounded-md border border-stone-300 bg-white px-2 py-1 hover:bg-stone-100"
-              >
-                +{n}
-              </Link>
-            ))}
-          </nav>
-          <form method="get" action={basePath} className="flex items-center gap-1">
-            <input type="hidden" name="days" value={String(rangeDays)} />
-            {selectedCategory && (
-              <input type="hidden" name="category" value={selectedCategory} />
-            )}
-            <label htmlFor="cal-goto" className="text-stone-600">
-              Ir a fecha
-            </label>
-            <input
-              id="cal-goto"
-              name="start"
-              type="date"
-              required
-              defaultValue={toISO(startDate)}
-              className="rounded-md border border-stone-300 px-2 py-1"
-            />
-            <button
-              type="submit"
-              className="rounded-md border border-stone-300 bg-white px-2 py-1 hover:bg-stone-100"
-            >
-              Ir
-            </button>
-          </form>
-          <div className="flex overflow-hidden rounded-md border border-stone-300" aria-label="Días visibles">
-            {RANGES.map((r) => (
-              <Link
-                key={r}
-                href={generalHref({ days: String(r) })}
-                aria-current={r === rangeDays ? "true" : undefined}
-                className={`px-2 py-1 ${r === rangeDays ? "bg-brand-800 text-white" : "bg-white hover:bg-stone-100"}`}
-              >
-                {r} días
-              </Link>
-            ))}
-          </div>
+          <CalendarDateJump
+            label={monthTitle(startDate)}
+            basePath={basePath}
+            target={{ kind: "range", days: String(rangeDays), category: selectedCategory }}
+            initialDate={toISO(startDate)}
+            prevHref={generalHref({ start: prevGeneral })}
+            nextHref={generalHref({ start: nextGeneral })}
+            todayHref={generalHref({ start: todayIso })}
+            prevLabel="Anterior"
+            nextLabel="Siguiente"
+          />
+          {rangeSegmented}
           <AutoRefresh />
           <Link
             href={`/dashboard/${hotelId}/calendar`}
-            className="ml-auto text-stone-600 hover:underline"
+            className="ml-auto font-medium text-[var(--cal-accent,#134E48)] underline-offset-2 hover:underline"
           >
             Volver al panel
           </Link>
         </header>
       ) : (
-      <PageHeader
-        title="Calendario"
-        description={`Disponibilidad por habitación y bloqueos.${
-          canCreateBooking
-            ? " Tocá una celda libre (o arrastrá sobre varias de una misma habitación) para crear la reserva con esas fechas."
-            : ""
-        }`}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href={`/dashboard/${hotelId}/calendar/completo`}
-            target="_blank"
-            rel="noopener"
-            className={buttonClass("secondary", "md")}
-          >
-            Abrir en pestaña nueva
-          </Link>
-          {canEdit ? (
-            <details className="relative">
-              <summary
-                className={`cursor-pointer list-none ${buttonClass("primary", "md")} [&::-webkit-details-marker]:hidden`}
-              >
-                Nuevo bloqueo
-              </summary>
-              <form
-                action={createBlock}
-                className="absolute right-0 top-full z-30 mt-2 grid w-[min(760px,92vw)] gap-3 rounded-2xl border border-stone-200 bg-white p-5 shadow-xl sm:grid-cols-5"
-              >
-                <input type="hidden" name="hotelId" value={hotelId} />
-                <SearchSelect
-                  name="roomId"
-                  placeholder="Todo el hotel"
-                  emptyLabel="Todo el hotel"
-                  allowEmpty
-                  aria-label="Habitación del bloqueo"
-                  options={rooms.map((room) => ({
-                    value: room.id,
-                    label: `Habitación ${room.code}`,
-                    description: room.room_categories?.name ?? undefined,
-                    keywords: `${room.code} ${room.room_categories?.name ?? ""}`,
-                  }))}
-                />
-                <input
-                  name="reason"
-                  placeholder="Motivo (ej. mantenimiento)"
-                  required
-                  className="rounded-lg border border-stone-300 px-3 py-2 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
-                />
-                <input
-                  name="checkIn"
-                  type="date"
-                  required
-                  defaultValue={todayIso}
-                  className="rounded-lg border border-stone-300 px-3 py-2 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
-                />
-                <input
-                  name="checkOut"
-                  type="date"
-                  required
-                  defaultValue={toISO(addDays(today, 1))}
-                  className="rounded-lg border border-stone-300 px-3 py-2 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
-                />
-                <button
-                  type="submit"
-                  className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
-                >
-                  Bloquear
-                </button>
-              </form>
-            </details>
-          ) : null}
+      <header>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="cal-display text-[26px] leading-none font-extrabold text-[var(--cal-ink,#1C2624)] sm:text-3xl">
+              Calendario
+            </h1>
+            <p className="mt-1.5 text-[13px] text-[var(--cal-muted,#5C6663)]">
+              {longToday} · Ocupación hoy {occupancyPct}%
+            </p>
           </div>
-        }
-      />
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href={`/dashboard/${hotelId}/calendar/completo`}
+              target="_blank"
+              rel="noopener"
+              className={`${buttonClass("accentOutline", "touch")} px-3 sm:px-4`}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
+                <path d="M15 3h6v6" />
+                <path d="M10 14 21 3" />
+                <path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5" />
+              </svg>
+              <span className="hidden sm:inline">Abrir en pestaña nueva</span>
+              <span className="sr-only sm:hidden">Abrir en pestaña nueva</span>
+            </Link>
+            {canEdit ? (
+              <details id="cal-nuevo-bloqueo" className="relative">
+                <summary
+                  className={`cursor-pointer list-none gap-2 ${buttonClass("accentOutline", "touch")} [&::-webkit-details-marker]:hidden`}
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
+                    <rect x="3" y="11" width="18" height="11" rx="2" />
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                  </svg>
+                  Nuevo bloqueo
+                </summary>
+                <form
+                  action={createBlock}
+                  className="fixed inset-x-0 bottom-0 z-40 grid max-h-[92dvh] gap-3 overflow-y-auto rounded-t-[24px] border border-[var(--cal-line,#E4E4DF)] bg-[var(--cal-surface,#FFFFFF)] p-5 shadow-2xl sm:absolute sm:inset-x-auto sm:bottom-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[min(440px,92vw)] sm:rounded-[24px]"
+                >
+                  <h2 className="cal-display text-xl font-extrabold text-[var(--cal-ink,#1C2624)]">
+                    Nuevo bloqueo
+                  </h2>
+                  <input type="hidden" name="hotelId" value={hotelId} />
+                  <div>
+                    <SearchSelect
+                      name="roomId"
+                      label="Habitación"
+                      placeholder="Todo el hotel"
+                      emptyLabel="Todo el hotel"
+                      allowEmpty
+                      aria-label="Habitación del bloqueo"
+                      options={rooms.map((room) => ({
+                        value: room.id,
+                        label: `Habitación ${room.code}`,
+                        description: room.room_categories?.name ?? undefined,
+                        keywords: `${room.code} ${room.room_categories?.name ?? ""}`,
+                      }))}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="block text-sm font-medium text-stone-700">
+                      Desde
+                      <input
+                        name="checkIn"
+                        type="date"
+                        required
+                        defaultValue={todayIso}
+                        className="mt-1 block min-h-[var(--cal-control-h,44px)] w-full rounded-[var(--cal-radius-btn,12px)] border border-[var(--cal-line,#E4E4DF)] bg-white px-3 text-sm text-[var(--cal-ink,#1C2624)] outline-none focus:border-[var(--cal-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20"
+                      />
+                    </label>
+                    <label className="block text-sm font-medium text-stone-700">
+                      Hasta
+                      <input
+                        name="checkOut"
+                        type="date"
+                        required
+                        defaultValue={toISO(addDays(today, 1))}
+                        className="mt-1 block min-h-[var(--cal-control-h,44px)] w-full rounded-[var(--cal-radius-btn,12px)] border border-[var(--cal-line,#E4E4DF)] bg-white px-3 text-sm text-[var(--cal-ink,#1C2624)] outline-none focus:border-[var(--cal-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20"
+                      />
+                    </label>
+                  </div>
+                  <label className="block text-sm font-medium text-stone-700">
+                    Motivo
+                    <input
+                      name="reason"
+                      placeholder="Ej. mantenimiento"
+                      required
+                      className="mt-1 block min-h-[var(--cal-control-h,44px)] w-full rounded-[var(--cal-radius-btn,12px)] border border-[var(--cal-line,#E4E4DF)] bg-white px-3 text-sm text-[var(--cal-ink,#1C2624)] outline-none focus:border-[var(--cal-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20"
+                    />
+                  </label>
+                  <button
+                    type="submit"
+                    className="flex min-h-[var(--cal-primary-h,56px)] w-full items-center justify-center rounded-[var(--cal-radius-btn-lg,16px)] bg-[var(--cal-accent,#134E48)] px-4 text-base font-bold text-white shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 focus-visible:ring-offset-2"
+                  >
+                    Bloquear
+                  </button>
+                </form>
+              </details>
+            ) : null}
+            {canCreateBooking ? (
+              <Link
+                href={`/dashboard/${hotelId}/bookings/new`}
+                className={`${buttonClass("primary", "touch")} px-4`}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true" className="shrink-0">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+                Nueva reserva
+              </Link>
+            ) : null}
+          </div>
+        </div>
+      </header>
       )}
 
       {error && (
@@ -810,90 +859,91 @@ export async function CalendarView({
         </p>
       )}
 
-      {/* Pestañas de vista */}
+      {/* Pestañas de vista + navegación por fechas (flechas y botón de fecha) */}
       {!full && (
-      <Tabs
-        activeId={roomView ? "room" : "general"}
-        tabs={[
-          {
-            id: "general",
-            label: "Todas las habitaciones",
-            href: generalHref(
-              roomView ? { days: "month", start: monthISO(currentMonth) } : {},
-            ),
-          },
-          {
-            id: "room",
-            label: "Una habitación",
-            href: `/dashboard/${hotelId}/calendar?view=room${selectedRoomId ? `&room=${selectedRoomId}` : ""}&month=${monthISO(currentMonth)}`,
-          },
-        ]}
-      />
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-0.5 rounded-full border border-[var(--cal-line,#E4E4DF)] bg-[var(--cal-surface,#FFFFFF)] p-1">
+            <Link
+              href={generalHref(
+                roomView ? { days: "month", start: monthISO(currentMonth) } : {},
+              )}
+              aria-current={!roomView ? "page" : undefined}
+              className={`min-h-[var(--cal-control-h,44px)] rounded-full px-3.5 py-2 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-600/40 ${
+                !roomView
+                  ? "bg-[var(--cal-accent-soft,#E7EFED)] text-[var(--cal-accent,#134E48)]"
+                  : "text-[var(--cal-muted,#5C6663)] hover:text-[var(--cal-ink,#1C2624)]"
+              }`}
+            >
+              Todas las habitaciones
+            </Link>
+            <Link
+              href={`/dashboard/${hotelId}/calendar?view=room${selectedRoomId ? `&room=${selectedRoomId}` : ""}&month=${monthISO(currentMonth)}`}
+              aria-current={roomView ? "page" : undefined}
+              className={`min-h-[var(--cal-control-h,44px)] rounded-full px-3.5 py-2 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-600/40 ${
+                roomView
+                  ? "bg-[var(--cal-accent-soft,#E7EFED)] text-[var(--cal-accent,#134E48)]"
+                  : "text-[var(--cal-muted,#5C6663)] hover:text-[var(--cal-ink,#1C2624)]"
+              }`}
+            >
+              Una habitación
+            </Link>
+          </div>
+
+          {roomView ? (
+            <>
+              <h2 className="sr-only">{monthTitle(currentMonth)}</h2>
+              <CalendarDateJump
+                label={monthTitle(currentMonth)}
+                basePath={basePath}
+                target={{ kind: "month", roomId: selectedRoomId ?? undefined }}
+                initialDate={toISO(currentMonth)}
+                prevHref={`/dashboard/${hotelId}/calendar?view=room&month=${prevMonth}${selectedRoomId ? `&room=${selectedRoomId}` : ""}`}
+                nextHref={`/dashboard/${hotelId}/calendar?view=room&month=${nextMonth}${selectedRoomId ? `&room=${selectedRoomId}` : ""}`}
+                todayHref={`/dashboard/${hotelId}/calendar?view=room${selectedRoomId ? `&room=${selectedRoomId}` : ""}`}
+                prevLabel="Mes anterior"
+                nextLabel="Mes siguiente"
+              />
+            </>
+          ) : (
+            <>
+              <h2 className="sr-only">
+                {isMonthMode
+                  ? monthTitle(startDate)
+                  : formatRangeLabel(startDate, addDays(startDate, rangeDays - 1))}
+              </h2>
+              <CalendarDateJump
+                label={monthTitle(startDate)}
+                basePath={basePath}
+                target={{
+                  kind: "range",
+                  days: isMonthMode ? "month" : String(rangeDays),
+                  category: selectedCategory,
+                }}
+                initialDate={toISO(startDate)}
+                prevHref={
+                  isMonthMode
+                    ? generalHref({ start: toISO(addMonths(monthBaseDate, -1)) })
+                    : generalHref({ start: prevGeneral })
+                }
+                nextHref={
+                  isMonthMode
+                    ? generalHref({ start: toISO(addMonths(monthBaseDate, 1)) })
+                    : generalHref({ start: nextGeneral })
+                }
+                todayHref={generalHref({ start: todayIso })}
+                prevLabel={isMonthMode ? "Mes anterior" : "Anterior"}
+                nextLabel={isMonthMode ? "Mes siguiente" : "Siguiente"}
+              />
+              <div className="ml-auto">{rangeSegmented}</div>
+            </>
+          )}
+        </div>
       )}
 
       {/* ===== Vista general (timeline) ===== */}
       <section
         className={full ? "space-y-2" : roomView ? "hidden" : "hidden space-y-3 sm:block"}
       >
-        <div className={full ? "hidden" : "flex flex-wrap items-center justify-between gap-3"}>
-          <h2 className="text-base font-semibold text-stone-900">
-            {isMonthMode
-              ? monthTitle(startDate)
-              : formatRangeLabel(startDate, addDays(startDate, rangeDays - 1))}
-          </h2>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <div className="flex overflow-hidden rounded-lg border border-stone-300">
-              {RANGES.map((r) => (
-                <Link
-                  key={r}
-                  href={generalHref({ days: String(r) })}
-                  className={`px-2.5 py-1.5 ${
-                    !isMonthMode && r === rangeDays
-                      ? "bg-brand-800 text-white"
-                      : "bg-white hover:bg-stone-100"
-                  }`}
-                >
-                  {r} días
-                </Link>
-              ))}
-              <Link
-                href={generalHref({ days: "month", start: toISO(monthBaseDate) })}
-                className={`px-2.5 py-1.5 ${
-                  isMonthMode ? "bg-brand-800 text-white" : "bg-white hover:bg-stone-100"
-                }`}
-              >
-                Mes
-              </Link>
-            </div>
-            <Link
-              href={
-                isMonthMode
-                  ? generalHref({ start: toISO(addMonths(monthBaseDate, -1)) })
-                  : generalHref({ start: prevGeneral })
-              }
-              className="rounded-lg border border-stone-300 px-3 py-1.5 transition-colors hover:bg-stone-100"
-            >
-              {isMonthMode ? "Mes anterior" : "Anterior"}
-            </Link>
-            <Link
-              href={generalHref({ start: todayIso })}
-              className="rounded-lg border border-stone-300 px-3 py-1.5 transition-colors hover:bg-stone-100"
-            >
-              Hoy
-            </Link>
-            <Link
-              href={
-                isMonthMode
-                  ? generalHref({ start: toISO(addMonths(monthBaseDate, 1)) })
-                  : generalHref({ start: nextGeneral })
-              }
-              className="rounded-lg border border-stone-300 px-3 py-1.5 transition-colors hover:bg-stone-100"
-            >
-              {isMonthMode ? "Mes siguiente" : "Siguiente"}
-            </Link>
-          </div>
-        </div>
-
         <div className="flex flex-wrap items-center gap-3">
           <CalendarFilters
             basePath={basePath}
@@ -904,19 +954,19 @@ export async function CalendarView({
             initialRoomq={roomq ?? ""}
             initialAvailable={available === "1"}
           />
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-600">
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--cal-muted,#5C6663)]">
             <span className="inline-flex items-center gap-1">
-              <span className="inline-block h-3 w-4 rounded bg-sky-600" /> Confirmada
+              <span className="inline-block h-3 w-4 rounded bg-[var(--cal-accent,#134E48)]" /> Confirmada
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-block h-3 w-4 rounded bg-[var(--cal-inhouse,#BCD8D0)]" /> ✓ En casa
             </span>
             <span className="inline-flex items-center gap-1">
               <span
-                className="inline-block h-3 w-4 rounded"
+                className="inline-block h-3 w-4 rounded border border-dashed border-[var(--cal-pending-line,#C9A227)]"
                 style={PENDING_PATTERN}
               />{" "}
-              Pendiente de pago
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="inline-block h-3 w-4 rounded bg-emerald-700" /> ✓ En casa
+              Pendiente
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="inline-block h-3 w-4 rounded" style={BLOCK_PATTERN} />{" "}
@@ -943,11 +993,12 @@ export async function CalendarView({
             .
           </p>
         ) : (
+          <div className="overflow-hidden rounded-[var(--cal-radius-card,18px)] border border-[var(--cal-line,#E4E4DF)] bg-[var(--cal-surface,#FFFFFF)] shadow-sm">
           <CalendarHover>
             <table className="w-full min-w-max border-separate border-spacing-0 text-sm">
               <thead>
                 <tr>
-                  <th className="sticky left-0 top-0 z-20 min-w-36 border-b border-r border-stone-200 bg-brand-50 px-4 py-2 text-left font-medium text-stone-600">
+                  <th className="sticky left-0 top-0 z-20 min-w-24 border-b border-r border-[var(--cal-line,#E4E4DF)] bg-[var(--cal-surface,#FFFFFF)] px-4 py-2 text-left text-[11px] font-bold tracking-wider text-[var(--cal-muted,#5C6663)] uppercase sm:min-w-36">
                     Habitación
                   </th>
                   {dayStrings.map((day, i) => {
@@ -957,16 +1008,18 @@ export async function CalendarView({
                       <th
                         key={day}
                         data-col={i + 1}
-                        className={`sticky top-0 z-10 border-b border-stone-200 px-1 ${full ? "py-1 text-xs" : "py-2"} text-center font-medium ${isMonthMode || full ? "min-w-8" : "min-w-20"} ${d.getDay() === 1 && i > 0 ? "border-l-2 border-l-stone-300" : ""} ${
+                        className={`sticky top-0 z-10 border-b border-[var(--cal-line,#E4E4DF)] px-1 ${full ? "py-1 text-xs" : "py-2"} text-center font-medium ${isMonthMode || full ? "min-w-8" : "min-w-20"} ${d.getDay() === 1 && i > 0 ? "border-l-2 border-l-stone-300" : ""} ${
                           day === todayIso
-                            ? "bg-brand-100 text-brand-900"
+                            ? "bg-[var(--cal-accent-soft,#E7EFED)] text-[var(--cal-accent,#134E48)]"
                             : weekend
-                              ? "bg-stone-100 text-stone-500"
-                              : "bg-brand-50 text-stone-500"
+                              ? "bg-stone-50 text-[var(--cal-muted,#5C6663)]"
+                              : "bg-[var(--cal-surface,#FFFFFF)] text-[var(--cal-muted,#5C6663)]"
                         }`}
                       >
-                        <div className="text-xs">{WEEKDAYS[d.getDay()].charAt(0).toUpperCase()}</div>
-                        <div>{d.getDate()}</div>
+                        <div className="text-[11px] font-semibold tracking-wide uppercase">
+                          {WEEKDAYS[d.getDay()]}
+                        </div>
+                        <div className="cal-display text-base leading-tight font-extrabold">{d.getDate()}</div>
                       </th>
                     );
                   })}
@@ -982,7 +1035,7 @@ export async function CalendarView({
                       <tr key={`cat-${room.category_id}`}>
                         <td
                           colSpan={rangeDays + 1}
-                          className="sticky left-0 border-b border-stone-100 bg-stone-50 px-4 py-1 text-xs font-semibold uppercase tracking-wide text-stone-500"
+                          className="sticky left-0 border-b border-[var(--cal-line,#E4E4DF)] bg-[#F0F0EE] px-4 py-1.5 text-[11px] font-bold tracking-widest text-[var(--cal-muted,#5C6663)] uppercase"
                         >
                           {room.room_categories.name}
                         </td>
@@ -993,7 +1046,7 @@ export async function CalendarView({
                       className={`cal-row border-b border-stone-100 ${roomIndex % 2 === 1 ? "bg-stone-50/60" : ""}`}
                     >
                       <td
-                        className={`sticky left-0 z-[5] border-r border-stone-100 bg-white font-medium ${full ? "px-2 py-0.5 text-xs" : "px-4 py-2"}`}
+                        className={`sticky left-0 z-[5] border-r border-[var(--cal-line,#E4E4DF)] bg-[var(--cal-surface,#FFFFFF)] text-[15px] font-bold text-[var(--cal-ink,#1C2624)] ${full ? "px-2 py-0.5 text-xs" : "px-4 py-2"}`}
                       >
                         {room.code}
                       </td>
@@ -1011,7 +1064,7 @@ export async function CalendarView({
                             data-col={i + 1}
                             data-room-id={room.id}
                             data-day={day}
-                            className={`border-b border-stone-100 px-0 ${full ? "py-0.5" : "py-1.5"} ${d.getDay() === 1 && i > 0 ? "border-l-2 border-l-stone-300" : ""} ${
+                            className={`border-b border-[var(--cal-line,#E4E4DF)] px-0 ${full ? "py-0.5" : "py-1.5"} ${d.getDay() === 1 && i > 0 ? "border-l-2 border-l-stone-300" : ""} ${
                               hotelBlockedDay(day)
                                 ? "bg-stone-200/60"
                                 : weekend
@@ -1025,13 +1078,13 @@ export async function CalendarView({
                               <a
                                 href="#bloqueos"
                                 title={`Bloqueo: ${block.reason} · ${block.check_in} → ${block.check_out}`}
-                                className="block h-6 w-full"
+                                className="block h-7 w-full"
                                 style={BLOCK_PATTERN}
                               />
                             ) : ending ? (
                               <div
                                 title={bookingTitle(ending)}
-                                className={`h-6 w-1/2 ${statusBarClass(ending.status)}`}
+                                className={`h-7 w-1/2 ${statusBarClass(ending.status)}`}
                                 style={ending.status === "pending" ? PENDING_PATTERN : undefined}
                               />
                             ) : canCreateBooking ? (
@@ -1040,7 +1093,7 @@ export async function CalendarView({
                                 roomId={room.id}
                                 day={day}
                                 newTab={full}
-                                className="block h-6 w-full hover:bg-brand-100"
+                                className="block h-7 w-full hover:bg-[var(--cal-accent-soft,#E7EFED)]"
                               />
                             ) : (
                               <div className="h-6 w-full" />
@@ -1054,7 +1107,7 @@ export async function CalendarView({
               </tbody>
               <tfoot>
                 <tr>
-                  <td className="sticky left-0 z-[5] border-r border-t border-stone-200 bg-brand-50 px-4 py-1.5 text-xs font-medium text-stone-600">
+                  <td className="sticky left-0 z-[5] border-r border-t border-[var(--cal-line,#E4E4DF)] bg-[var(--cal-accent-soft,#E7EFED)] px-4 py-1.5 text-xs font-semibold text-[var(--cal-muted,#5C6663)]">
                     Ocupadas
                   </td>
                   {dayStrings.map((day, i) => {
@@ -1067,7 +1120,7 @@ export async function CalendarView({
                       <td
                         key={day}
                         data-col={i + 1}
-                        className="border-t border-stone-200 bg-brand-50/60 px-2 py-1.5 text-center text-xs text-stone-600"
+                        className="border-t border-[var(--cal-line,#E4E4DF)] bg-[var(--cal-accent-soft,#E7EFED)]/60 px-2 py-1.5 text-center text-xs font-bold text-[var(--cal-accent,#134E48)]"
                       >
                         {count > 0 ? count : ""}
                       </td>
@@ -1077,34 +1130,33 @@ export async function CalendarView({
               </tfoot>
             </table>
           </CalendarHover>
+          </div>
         )}
 
         {!full && (
         <section id="bloqueos" className="scroll-mt-24 space-y-3">
-          <h2 className="text-base font-semibold text-stone-900">
+          <h2 className="text-base font-semibold text-[var(--cal-ink,#1C2624)]">
             Bloqueos activos ({blocks.length})
           </h2>
           {blocks.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-600">
+            <p className="rounded-[var(--cal-radius-card,18px)] border border-dashed border-[var(--cal-line,#E4E4DF)] bg-[var(--cal-surface,#FFFFFF)] p-6 text-sm text-[var(--cal-muted,#5C6663)]">
               No hay bloqueos en este período.
             </p>
           ) : (
-            <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
+            <ul className="divide-y divide-[var(--cal-line,#E4E4DF)] overflow-hidden rounded-[var(--cal-radius-card,18px)] border border-[var(--cal-line,#E4E4DF)] bg-[var(--cal-surface,#FFFFFF)] shadow-sm">
               {blocks.map((block) => (
                 <li
                   key={block.id}
                   className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"
                 >
                   <div>
-                    <p className="font-medium">
+                    <p className="font-semibold text-[var(--cal-ink,#1C2624)]">
                       {block.room_id == null
-                        ? "Todo el hotel"
-                        : `Habitación ${
-                            rooms.find((r) => r.id === block.room_id)?.code ?? "?"
-                          }`}
+                        ? `Todo el hotel · ${block.reason}`
+                        : `Hab. ${rooms.find((r) => r.id === block.room_id)?.code ?? "?"} · ${block.reason}`}
                     </p>
-                    <p className="text-sm text-stone-500">
-                      {block.reason} · {block.check_in} → {block.check_out}
+                    <p className="text-sm text-[var(--cal-muted,#5C6663)]">
+                      {block.check_in} → {block.check_out}
                     </p>
                   </div>
                   {canEdit && (
@@ -1131,32 +1183,6 @@ export async function CalendarView({
       <section
         className={full ? "hidden" : roomView ? "space-y-4" : "space-y-4 sm:hidden"}
       >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-base font-semibold text-stone-900">
-            {monthTitle(currentMonth)}
-          </h2>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <Link
-              href={`/dashboard/${hotelId}/calendar?view=room&month=${prevMonth}${selectedRoomId ? `&room=${selectedRoomId}` : ""}`}
-              className="rounded-lg border border-stone-300 px-3 py-1.5 transition-colors hover:bg-stone-100"
-            >
-              Anterior
-            </Link>
-            <Link
-              href={`/dashboard/${hotelId}/calendar?view=room${selectedRoomId ? `&room=${selectedRoomId}` : ""}`}
-              className="rounded-lg border border-stone-300 px-3 py-1.5 transition-colors hover:bg-stone-100"
-            >
-              Este mes
-            </Link>
-            <Link
-              href={`/dashboard/${hotelId}/calendar?view=room&month=${nextMonth}${selectedRoomId ? `&room=${selectedRoomId}` : ""}`}
-              className="rounded-lg border border-stone-300 px-3 py-1.5 transition-colors hover:bg-stone-100"
-            >
-              Siguiente
-            </Link>
-          </div>
-        </div>
-
         <form method="get" className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="view" value="room" />
           <input type="hidden" name="month" value={monthISO(currentMonth)} />
@@ -1196,12 +1222,12 @@ export async function CalendarView({
           </p>
         ) : (
           <>
-            <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
-              <div className="grid grid-cols-7 border-b border-stone-200 bg-brand-50">
+            <div className="overflow-hidden rounded-[var(--cal-radius-card,18px)] border border-[var(--cal-line,#E4E4DF)] bg-[var(--cal-surface,#FFFFFF)] shadow-sm">
+              <div className="grid grid-cols-7 border-b border-[var(--cal-line,#E4E4DF)] bg-[var(--cal-surface,#FFFFFF)]">
                 {["lun", "mar", "mié", "jue", "vie", "sáb", "dom"].map((d) => (
                   <div
                     key={d}
-                    className="px-2 py-2 text-center text-xs font-medium text-stone-500"
+                    className="px-2 py-2 text-center text-[11px] font-semibold tracking-wide text-[var(--cal-muted,#5C6663)] uppercase"
                   >
                     {d}
                   </div>
@@ -1226,16 +1252,16 @@ export async function CalendarView({
                       key={`${day}-${idx}`}
                       data-room-id={selectedRoomId ?? undefined}
                       data-day={day}
-                      className={`min-h-24 border-b border-r border-stone-100 p-1.5 ${
-                        inMonth ? (weekend ? "bg-stone-50" : "bg-white") : "bg-stone-50/50"
+                      className={`min-h-24 border-b border-r border-[var(--cal-line,#E4E4DF)] p-1.5 ${
+                        inMonth ? (weekend ? "bg-stone-50" : "bg-[var(--cal-surface,#FFFFFF)]") : "bg-stone-50/50"
                       }`}
                     >
                       <div
-                        className={`mb-1 inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-medium ${
+                        className={`mb-1 inline-flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${
                           day === todayIso
-                            ? "bg-brand-700 text-white"
+                            ? "text-[var(--cal-accent,#134E48)] ring-2 ring-[var(--cal-accent,#134E48)] ring-offset-1"
                             : inMonth
-                              ? "text-stone-700"
+                              ? "text-[var(--cal-ink,#1C2624)]"
                               : "text-stone-400"
                         }`}
                       >
@@ -1256,7 +1282,7 @@ export async function CalendarView({
                           hotelId={hotelId}
                           roomId={selectedRoomId}
                           day={day}
-                          className="block min-h-16 w-full rounded hover:bg-brand-50"
+                          className="block min-h-16 w-full rounded hover:bg-[var(--cal-accent-soft,#E7EFED)]"
                         />
                       ) : null}
                     </div>
@@ -1265,8 +1291,31 @@ export async function CalendarView({
               </div>
             </div>
 
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--cal-muted,#5C6663)]">
+              <span className="inline-flex items-center gap-1">
+                <span className="inline-block h-3 w-4 rounded bg-[var(--cal-accent,#134E48)]" /> Confirmada
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="inline-block h-3 w-4 rounded bg-[var(--cal-inhouse,#BCD8D0)]" /> ✓ En casa
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span
+                  className="inline-block h-3 w-4 rounded border border-dashed border-[var(--cal-pending-line,#C9A227)]"
+                  style={PENDING_PATTERN}
+                />{" "}
+                Pendiente
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="inline-block h-3 w-4 rounded" style={BLOCK_PATTERN} /> Bloqueo
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="inline-block h-3 w-4 rounded bg-stone-200 ring-1 ring-stone-300" /> Bloqueo
+                de hotel
+              </span>
+            </p>
+
             <div className="space-y-3">
-              <h3 className="text-base font-semibold text-stone-900">
+              <h3 className="text-base font-semibold text-[var(--cal-ink,#1C2624)]">
                 Reservas y bloqueos del mes ({selectedRoomBookings.length + selectedRoomBlocks.length})
               </h3>
               {selectedRoomBookings.length === 0 && selectedRoomBlocks.length === 0 ? (
@@ -1274,20 +1323,27 @@ export async function CalendarView({
                   Sin reservas ni bloqueos este mes.
                 </p>
               ) : (
-                <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
+                <ul className="divide-y divide-[var(--cal-line,#E4E4DF)] overflow-hidden rounded-[var(--cal-radius-card,18px)] border border-[var(--cal-line,#E4E4DF)] bg-[var(--cal-surface,#FFFFFF)] shadow-sm">
                   {selectedRoomBookings.map((b) => (
                     <li
                       key={`${b.bookingId ?? b.code ?? "occ"}-${b.checkIn}`}
-                      className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"
+                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
                     >
-                      <div>
-                        <p className="font-medium">
-                          {b.code ? `${b.code} · ${b.guestName ?? "—"}` : "Ocupada"}
-                        </p>
-                        <p className="text-sm text-stone-500">
-                          {b.checkIn} → {b.checkOut} ·{" "}
-                          {STATUS_LABEL[b.status] ?? b.status}
-                        </p>
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span
+                          aria-hidden="true"
+                          className={`w-1.5 shrink-0 self-stretch rounded-full ${statusBarClass(b.status)}`}
+                          style={b.status === "pending" ? PENDING_PATTERN : undefined}
+                        />
+                        <div className="min-w-0">
+                          <p className="truncate font-bold text-[var(--cal-ink,#1C2624)]">
+                            {b.guestName ?? b.code ?? "Ocupada"}
+                          </p>
+                          <p className="text-sm text-[var(--cal-muted,#5C6663)]">
+                            {formatShortDay(b.checkIn)} → {formatShortDay(b.checkOut)} ·{" "}
+                            {STATUS_LABEL[b.status] ?? b.status}
+                          </p>
+                        </div>
                       </div>
                       {canViewBookings && (b.bookingId || b.code) && (
                         <Link
@@ -1296,7 +1352,7 @@ export async function CalendarView({
                               ? `/dashboard/${hotelId}/bookings/cuenta/${b.bookingId}`
                               : `/dashboard/${hotelId}/bookings#booking-${b.code}`
                           }
-                          className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium hover:bg-stone-100"
+                          className={buttonClass("accentOutline", "touch")}
                         >
                           Abrir reserva
                         </Link>
@@ -1306,15 +1362,24 @@ export async function CalendarView({
                   {selectedRoomBlocks.map((block) => (
                     <li
                       key={block.id}
-                      className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"
+                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
                     >
-                      <div>
-                        <p className="font-medium">
-                          {block.room_id == null ? "Todo el hotel" : "Bloqueo"}
-                        </p>
-                        <p className="text-sm text-stone-500">
-                          {block.reason} · {block.check_in} → {block.check_out}
-                        </p>
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span
+                          aria-hidden="true"
+                          className="w-1.5 shrink-0 self-stretch rounded-full"
+                          style={BLOCK_PATTERN}
+                        />
+                        <div className="min-w-0">
+                          <p className="truncate font-bold text-[var(--cal-ink,#1C2624)]">
+                            {block.room_id == null
+                              ? `Todo el hotel · ${block.reason}`
+                              : `Bloqueo · ${block.reason}`}
+                          </p>
+                          <p className="text-sm text-[var(--cal-muted,#5C6663)]">
+                            {formatShortDay(block.check_in)} → {formatShortDay(block.check_out)}
+                          </p>
+                        </div>
                       </div>
                       {canEdit && (
                         <form action={deleteBlock}>
@@ -1336,6 +1401,36 @@ export async function CalendarView({
           </>
         )}
       </section>
+
+      {!full && (canEdit || canCreateBooking) && (
+        <ActionBar className="sm:hidden">
+          <div className="flex gap-2">
+            {canEdit && (
+              <a
+                href="#cal-nuevo-bloqueo"
+                className="flex min-h-[var(--cal-primary-h,56px)] flex-1 items-center justify-center gap-2 rounded-[var(--cal-radius-btn-lg,16px)] border border-[var(--cal-accent,#134E48)] bg-[var(--cal-surface,#FFFFFF)] px-4 font-bold text-[var(--cal-accent,#134E48)] outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="3" y="11" width="18" height="11" rx="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+                Bloquear
+              </a>
+            )}
+            {canCreateBooking && (
+              <Link
+                href={`/dashboard/${hotelId}/bookings/new`}
+                className="flex min-h-[var(--cal-primary-h,56px)] flex-1 items-center justify-center gap-2 rounded-[var(--cal-radius-btn-lg,16px)] bg-[var(--cal-accent,#134E48)] px-4 font-bold text-white shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+                Nueva reserva
+              </Link>
+            )}
+          </div>
+        </ActionBar>
+      )}
     </div>
     </BookingInteractionProvider>
     </CalendarDragProvider>

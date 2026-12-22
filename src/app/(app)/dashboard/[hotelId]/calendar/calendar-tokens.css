@@ -1,0 +1,30 @@
+/* Tokens del rediseño del Calendario (etapa 6): solo aplican bajo
+ * .calendar-scope, igual que Recepción acotó los suyos a .reception-scope.
+ * Valores compartidos del lenguaje A+N2 (láminas aprobadas). */
+.calendar-scope {
+  --cal-bg: #f7f7f5;
+  --cal-surface: #ffffff;
+  --cal-line: #e4e4df;
+  --cal-ink: #1c2624;
+  --cal-muted: #5c6663;
+  --cal-accent: #134e48;
+  --cal-accent-soft: #e7efed;
+  --cal-inhouse: #bcd8d0;
+  --cal-pending-bg: #fbf3d5;
+  --cal-pending-line: #c9a227;
+  --cal-debt: #9a3b12;
+  --cal-radius-card: 18px;
+  --cal-radius-btn: 12px;
+  --cal-radius-btn-lg: 16px;
+  --cal-control-h: 44px;
+  --cal-primary-h: 56px;
+
+  background:
+    linear-gradient(var(--cal-bg), var(--cal-bg)) fixed;
+  font-family: var(--font-inter), system-ui, sans-serif;
+  color: var(--cal-ink);
+}
+
+.calendar-scope .cal-display {
+  font-family: var(--font-bricolage), system-ui, sans-serif;
+}

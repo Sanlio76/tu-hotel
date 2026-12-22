@@ -71,12 +71,12 @@ export function CalendarFilters({
 
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <label className="text-xs text-stone-600">
+      <label className="text-[13px] font-medium text-[var(--cal-muted,#5C6663)]">
         Tipo de habitación
         <select
           value={category}
           onChange={(e) => applyCategory(e.target.value)}
-          className="ml-2 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
+          className="ml-2 min-h-[var(--cal-control-h,44px)] rounded-[var(--cal-radius-btn,12px)] border border-[var(--cal-line,#E4E4DF)] bg-white px-2 py-1.5 text-sm text-[var(--cal-ink,#1C2624)] transition-colors outline-none focus:border-[var(--cal-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20"
           aria-label="Tipo de habitación"
         >
           <option value="">Todas</option>
@@ -87,22 +87,22 @@ export function CalendarFilters({
           ))}
         </select>
       </label>
-      <label className="text-xs text-stone-600">
+      <label className="text-[13px] font-medium text-[var(--cal-muted,#5C6663)]">
         Habitación
         <input
           value={roomq}
           onChange={(e) => setRoomq(e.target.value)}
           placeholder="Código, tipo o huésped…"
-          className="ml-2 w-48 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm transition-colors outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-600/20"
+          className="ml-2 min-h-[var(--cal-control-h,44px)] w-48 rounded-[var(--cal-radius-btn,12px)] border border-[var(--cal-line,#E4E4DF)] bg-white px-3 py-1.5 text-sm text-[var(--cal-ink,#1C2624)] transition-colors outline-none focus:border-[var(--cal-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20"
           aria-label="Buscar habitación"
         />
       </label>
-      <label className="flex items-center gap-2 text-xs text-stone-600">
+      <label className="flex items-center gap-2 text-[13px] font-medium text-[var(--cal-muted,#5C6663)]">
         <input
           type="checkbox"
           checked={available}
           onChange={(e) => applyAvailable(e.target.checked)}
-          className="h-4 w-4 accent-brand-800"
+          className="h-5 w-5 accent-[#134E48]"
         />
         Solo disponibles en este rango
       </label>
