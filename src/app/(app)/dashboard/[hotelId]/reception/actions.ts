@@ -12,19 +12,25 @@ import { registerPaymentForBooking } from "@/lib/register-payment";
 import { attemptCheckIn, performCheckOut } from "@/lib/booking-transitions";
 import { createClient } from "@/lib/supabase/server";
 
-function fail(hotelId: string, message: string): never {
-  redirect(
-    `/dashboard/${hotelId}/reception?error=${encodeURIComponent(message)}`,
-  );
-}
-
 const RECEPTION_TABS = ["llegadas", "pronto", "salidas", "en-casa"] as const;
 
-/** Base de redirección: la pantalla móvil si el formulario vino de ahí; si no, Recepción de escritorio. */
+/** Base de redirección: la pantalla propia (check-in/check-out) si el formulario vino de ahí; la móvil si vino de ahí; si no, Recepción de escritorio. */
 function receptionBase(hotelId: string, formData: FormData): string {
-  return String(formData.get("returnTo") ?? "") === "movil"
-    ? `/dashboard/${hotelId}/reception/movil`
-    : `/dashboard/${hotelId}/reception`;
+  const returnTo = String(formData.get("returnTo") ?? "");
+  if (returnTo === "movil") return `/dashboard/${hotelId}/reception/movil`;
+  const screen = returnTo.match(/^(checkin|checkout):([0-9a-f-]{36})$/i);
+  if (screen) return `/dashboard/${hotelId}/reception/${screen[1]}/${screen[2]}`;
+  return `/dashboard/${hotelId}/reception`;
+}
+
+/** Error con vuelta a la pantalla del formulario (lista, móvil o propia). */
+function failReturn(hotelId: string, formData: FormData, message: string): never {
+  const query = new URLSearchParams({ error: message });
+  const bookingCode = String(formData.get("bookingCode") ?? "").trim();
+  if (bookingCode) query.set("code", bookingCode);
+  const tab = tabParam(formData);
+  if (tab) query.set("tab", tab);
+  redirect(`${receptionBase(hotelId, formData)}?${query.toString()}`);
 }
 
 /** Pestaña activa que envía el formulario (para volver a la misma vista tras la acción). */
@@ -68,7 +74,7 @@ export async function saveBookingGuests(formData: FormData) {
 
   const bookingId = String(formData.get("bookingId") ?? "");
   const bookingCode = String(formData.get("bookingCode") ?? "").trim();
-  if (!bookingId) fail(hotelId, "Reserva inválida.");
+  if (!bookingId) failReturn(hotelId, formData, "Reserva inválida.");
 
   const supabase = await createClient();
   const { data: booking, error: bookingError } = await supabase
@@ -77,8 +83,8 @@ export async function saveBookingGuests(formData: FormData) {
     .eq("id", bookingId)
     .eq("hotel_id", hotelId)
     .maybeSingle();
-  if (bookingError) fail(hotelId, "No se pudieron guardar las personas. Intentá de nuevo.");
-  if (!booking) fail(hotelId, "Reserva no encontrada.");
+  if (bookingError) failReturn(hotelId, formData, "No se pudieron guardar las personas. Intentá de nuevo.");
+  if (!booking) failReturn(hotelId, formData, "Reserva no encontrada.");
 
   const expected = (booking.adults ?? 1) + (booking.children ?? 0);
   const guests = Array.from({ length: expected }, (_, i) => {
@@ -96,9 +102,9 @@ export async function saveBookingGuests(formData: FormData) {
     p_booking_id: bookingId,
     p_guests: guests,
   });
-  if (error) fail(hotelId, saveGuestsErrorMessage(error.message));
+  if (error) failReturn(hotelId, formData, saveGuestsErrorMessage(error.message));
 
-  receptionRedirect(hotelId, bookingCode, "Personas actualizadas.", tabParam(formData));
+  receptionRedirect(hotelId, bookingCode, "Personas actualizadas.", tabParam(formData), formData);
 }
 
 /** Marca la llegada individual de un huésped declarado. */
@@ -110,7 +116,7 @@ export async function markGuestArrival(formData: FormData) {
   const arrived = String(formData.get("arrived") ?? "") === "1";
   const bookingCode = String(formData.get("bookingCode") ?? "").trim();
 
-  if (!guestId) fail(hotelId, "Huésped inválido.");
+  if (!guestId) failReturn(hotelId, formData, "Huésped inválido.");
 
   const supabase = await createClient();
   const { data: issuedPin, error } = await supabase.rpc("set_booking_guest_arrival", {
@@ -118,7 +124,7 @@ export async function markGuestArrival(formData: FormData) {
     p_arrived: arrived,
   });
 
-  if (error) fail(hotelId, error.message);
+  if (error) failReturn(hotelId, formData, error.message);
 
   revalidatePath(`/dashboard/${hotelId}/reception`);
   const query = new URLSearchParams({
@@ -139,9 +145,38 @@ export async function markAllGuestsArrived(formData: FormData) {
 
   const bookingId = String(formData.get("bookingId") ?? "");
   const bookingCode = String(formData.get("bookingCode") ?? "").trim();
-  if (!bookingId) fail(hotelId, "Reserva inválida.");
+  if (!bookingId) failReturn(hotelId, formData, "Reserva inválida.");
 
   const supabase = await createClient();
+  const { pin: issuedPin, marked, error: markError } = await markEveryPendingArrival(
+    supabase,
+    hotelId,
+    bookingId,
+  );
+  if (markError) failReturn(hotelId, formData, markError);
+
+  revalidatePath(`/dashboard/${hotelId}/reception`);
+  const query = new URLSearchParams({
+    ok:
+      marked > 0
+        ? "Llegaron todos."
+        : "Esas personas ya estaban marcadas como llegadas.",
+  });
+  if (bookingCode) query.set("code", bookingCode);
+  const tab = tabParam(formData);
+  if (tab) query.set("tab", tab);
+  if (issuedPin) query.set("pin", issuedPin);
+  redirect(`${receptionBase(hotelId, formData)}?${query.toString()}`);
+}
+
+type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
+
+/** Marca todas las llegadas pendientes (misma RPC que el formulario clásico). */
+async function markEveryPendingArrival(
+  supabase: SupabaseServerClient,
+  hotelId: string,
+  bookingId: string,
+): Promise<{ pin: string | null; marked: number; error: string | null }> {
   const { data: pending } = await supabase
     .from("booking_guests")
     .select("id")
@@ -151,28 +186,59 @@ export async function markAllGuestsArrived(formData: FormData) {
     .order("position", { ascending: true });
 
   let issuedPin: string | null = null;
+  let marked = 0;
   for (const guest of pending ?? []) {
     const { data: pin, error } = await supabase.rpc("set_booking_guest_arrival", {
       p_guest_id: guest.id,
       p_arrived: true,
     });
-    if (error) fail(hotelId, error.message);
-    // La primera llegada emite el PIN de cargo: vuelve una sola vez para la tarjeta.
+    if (error) return { pin: issuedPin, marked, error: error.message };
+    marked += 1;
     if (typeof pin === "string" && pin) issuedPin = pin;
   }
+  return { pin: issuedPin, marked, error: null };
+}
 
-  revalidatePath(`/dashboard/${hotelId}/reception`);
-  const query = new URLSearchParams({
-    ok:
-      (pending?.length ?? 0) > 0
-        ? "Llegaron todos."
-        : "Esas personas ya estaban marcadas como llegadas.",
+export type GuestArrivalClientResult =
+  | { ok: true; pin: string | null }
+  | { error: string };
+
+/**
+ * Llegada individual invocada desde la pantalla de check-in (filas
+ * unificadas): misma RPC y permisos que el formulario clásico, pero sin
+ * redirect, para no perder lo tipeado sin guardar en las filas.
+ */
+export async function setGuestArrivalFromClient(input: {
+  hotelId: string;
+  guestId: string;
+  arrived: boolean;
+}): Promise<GuestArrivalClientResult> {
+  await requirePermission(input.hotelId, "reception", "operate");
+  const supabase = await createClient();
+  const { data: pin, error } = await supabase.rpc("set_booking_guest_arrival", {
+    p_guest_id: input.guestId,
+    p_arrived: input.arrived,
   });
-  if (bookingCode) query.set("code", bookingCode);
-  const tab = tabParam(formData);
-  if (tab) query.set("tab", tab);
-  if (issuedPin) query.set("pin", issuedPin);
-  redirect(`${receptionBase(hotelId, formData)}?${query.toString()}`);
+  if (error) return { error: error.message };
+  revalidatePath(`/dashboard/${input.hotelId}/reception`);
+  return { ok: true, pin: typeof pin === "string" && pin ? pin : null };
+}
+
+/** «Llegaron todos» invocado desde la pantalla de check-in (sin redirect). */
+export async function markAllArrivalsFromClient(input: {
+  hotelId: string;
+  bookingId: string;
+}): Promise<GuestArrivalClientResult> {
+  await requirePermission(input.hotelId, "reception", "operate");
+  const supabase = await createClient();
+  const { pin, error } = await markEveryPendingArrival(
+    supabase,
+    input.hotelId,
+    input.bookingId,
+  );
+  if (error) return { error };
+  revalidatePath(`/dashboard/${input.hotelId}/reception`);
+  return { ok: true, pin };
 }
 
 export type CheckInState = { error: string | null };
@@ -190,6 +256,9 @@ function checkInSuccessRedirect(hotelId: string, formData: FormData, issuedPin?:
   if (bookingCode) query.set("code", bookingCode);
   // El PIN de cargo se emite con el check-in y vuelve una sola vez para la tarjeta.
   if (issuedPin) query.set("pin", issuedPin);
+  if (String(formData.get("returnTo") ?? "").startsWith("checkin:")) {
+    query.set("hecho", "1");
+  }
   redirect(`${receptionBase(hotelId, formData)}?${query.toString()}`);
 }
 
@@ -199,7 +268,7 @@ export async function checkIn(formData: FormData) {
   await requirePermission(hotelId, "reception", "operate");
 
   const result = await attemptCheckIn(formData);
-  if ("error" in result) fail(hotelId, result.error);
+  if ("error" in result) failReturn(hotelId, formData, result.error);
   checkInSuccessRedirect(hotelId, formData, result.issuedPin);
 }
 
@@ -228,8 +297,8 @@ export async function issueChargePin(formData: FormData) {
   const bookingId = String(formData.get("bookingId") ?? "");
   const bookingCode = String(formData.get("bookingCode") ?? "").trim();
   const reason = String(formData.get("reason") ?? "").trim();
-  if (!bookingId) fail(hotelId, "Reserva inválida.");
-  if (reason.length < 3) fail(hotelId, "Indicá el motivo de la reemisión del código.");
+  if (!bookingId) failReturn(hotelId, formData, "Reserva inválida.");
+  if (reason.length < 3) failReturn(hotelId, formData, "Indicá el motivo de la reemisión del código.");
 
   // Reemisión con motivo (0111): el PIN nuevo no vuelve a esta pantalla; el huésped
   // lo ve una sola vez en «Mi estadía».
@@ -238,7 +307,7 @@ export async function issueChargePin(formData: FormData) {
     p_booking_id: bookingId,
     p_reason: reason,
   });
-  if (error) fail(hotelId, error.message);
+  if (error) failReturn(hotelId, formData, error.message);
 
   revalidatePath(`/dashboard/${hotelId}/reception`);
   const query = new URLSearchParams({
@@ -277,9 +346,9 @@ export async function whatsappStayPin(formData: FormData) {
   const manualDigits = String(formData.get("phone") ?? "").replace(/\D/g, "");
   const digits =
     manualDigits.length >= 8 ? manualDigits : (guest?.phone ?? "").replace(/\D/g, "");
-  if (!data?.checkin_token) fail(hotelId, "La reserva no tiene enlace de «Mi estadía».");
+  if (!data?.checkin_token) failReturn(hotelId, formData, "La reserva no tiene enlace de «Mi estadía».");
   if (digits.length < 8)
-    fail(hotelId, "Escribí un celular válido para WhatsApp (o cargá el teléfono del huésped en Huéspedes).");
+    failReturn(hotelId, formData, "Escribí un celular válido para WhatsApp (o cargá el teléfono del huésped en Huéspedes).");
 
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
@@ -299,7 +368,7 @@ export async function checkOut(formData: FormData) {
 
   const bookingId = String(formData.get("bookingId") ?? "");
   const bookingCode = String(formData.get("bookingCode") ?? "").trim();
-  if (!bookingId) fail(hotelId, "Reserva inválida.");
+  if (!bookingId) failReturn(hotelId, formData, "Reserva inválida.");
 
   // Núcleo compartido (`@/lib/booking-transitions`): saldo/motivo en la RPC y
   // comprobante atómico adentro de la misma transacción (0152).
@@ -309,7 +378,7 @@ export async function checkOut(formData: FormData) {
     balanceReason: String(formData.get("balanceReason") ?? ""),
     invoiceNumber: String(formData.get("invoiceNumber") ?? ""),
   });
-  if (!result.ok) fail(hotelId, result.error);
+  if (!result.ok) failReturn(hotelId, formData, result.error);
 
   receptionRedirect(
     hotelId,
@@ -324,10 +393,18 @@ function receptionRedirect(
   bookingCode: string,
   message: string,
   tab?: string | null,
+  formData?: FormData,
 ): never {
   const query = new URLSearchParams({ ok: message });
   if (bookingCode) query.set("code", bookingCode);
   if (tab) query.set("tab", tab);
+  // Pantallas propias (check-in/check-out): volver a la pantalla del formulario.
+  if (
+    formData &&
+    /^(checkin|checkout):/.test(String(formData.get("returnTo") ?? ""))
+  ) {
+    redirect(`${receptionBase(hotelId, formData)}?${query.toString()}`);
+  }
   redirect(`/dashboard/${hotelId}/reception?${query.toString()}`);
 }
 
@@ -342,10 +419,10 @@ export async function addBookingCharge(formData: FormData) {
   const amountCents = Math.round(Number(formData.get("amountPesos") ?? "0") * 100);
 
   if (!bookingId || description.length < 2 || amountCents <= 0) {
-    fail(hotelId, "Completá concepto e importe del cargo.");
+    failReturn(hotelId, formData, "Completá concepto e importe del cargo.");
   }
   const request = parseChargeRequest(formData);
-  if (!request) fail(hotelId, "Indicá quién pidió el cargo y por qué canal.");
+  if (!request) failReturn(hotelId, formData, "Indicá quién pidió el cargo y por qué canal.");
 
   const supabase = await createClient();
   const { data: chargeId, error } = await supabase.rpc("add_booking_charge", {
@@ -358,10 +435,10 @@ export async function addBookingCharge(formData: FormData) {
     p_request_channel: request.channel,
     p_request_note: request.note,
   });
-  if (error) fail(hotelId, error.message);
+  if (error) failReturn(hotelId, formData, error.message);
 
   const pinFailure = chargePinFailureMessage(chargeId);
-  if (pinFailure) fail(hotelId, pinFailure);
+  if (pinFailure) failReturn(hotelId, formData, pinFailure);
 
   const notice = await noticeChargeToGuest(supabase, bookingId, description, amountCents);
   receptionRedirect(hotelId, bookingCode, `Cargo registrado. ${notice}`, tabParam(formData));
@@ -376,7 +453,7 @@ export async function voidBookingCharge(formData: FormData) {
   const bookingCode = String(formData.get("bookingCode") ?? "").trim();
   const reason = String(formData.get("voidReason") ?? "").trim();
   if (!chargeId || reason.length < 2) {
-    fail(hotelId, "El motivo de anulación es obligatorio.");
+    failReturn(hotelId, formData, "El motivo de anulación es obligatorio.");
   }
 
   const supabase = await createClient();
@@ -384,7 +461,7 @@ export async function voidBookingCharge(formData: FormData) {
     p_charge_id: chargeId,
     p_reason: reason,
   });
-  if (error) fail(hotelId, error.message);
+  if (error) failReturn(hotelId, formData, error.message);
 
   receptionRedirect(hotelId, bookingCode, "Cargo anulado", tabParam(formData));
 }
@@ -410,5 +487,5 @@ export async function registerPayment(formData: FormData) {
   });
   if (!result.ok) return { error: result.message };
 
-  receptionRedirect(hotelId, bookingCode, "Pago registrado", tabParam(formData));
+  receptionRedirect(hotelId, bookingCode, "Pago registrado", tabParam(formData), formData);
 }

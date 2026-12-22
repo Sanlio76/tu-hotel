@@ -105,7 +105,7 @@ describe("check-in clásico (móvil, redirect)", () => {
       message: "El importe supera el saldo pendiente de la reserva",
     });
     await expect(checkIn(formData({ amountPesos: "99999" }))).rejects.toThrow(
-      /\/reception\?error=El%20importe%20supera/,
+      /\/reception\?error=El\+importe\+supera/,
     );
     expect(h.rpc).not.toHaveBeenCalled();
   });
