@@ -1,8 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-type Variant = "primary" | "secondary" | "soft" | "ghost" | "danger";
-type Size = "sm" | "md" | "lg";
+type Variant = "primary" | "secondary" | "soft" | "ghost" | "danger" | "accentOutline";
+type Size = "sm" | "md" | "lg" | "touch";
 
 // Lenguaje A «Actual refinado» (17/12/2026): verde marca brand-800, radios
 // 10px, jerarquía relleno suave/duro y foco visible con anillo brand.
@@ -19,6 +19,11 @@ const VARIANTS: Record<Variant, string> = {
     "text-brand-800 hover:bg-brand-50 disabled:opacity-40 disabled:cursor-not-allowed",
   danger:
     "border border-red-300 bg-white text-red-700 hover:bg-red-50 disabled:opacity-40 disabled:cursor-not-allowed",
+  // Contorno de acento (Recepción etapa 1): transparente con borde/texto de
+  // acento por tokens --rec-* (con fallback a la marca actual fuera de
+  // Recepción; solo cambia donde se usa la variante).
+  accentOutline:
+    "border-[1.5px] border-[var(--rec-accent,#134E48)] bg-transparent text-[var(--rec-accent,#134E48)] rounded-[var(--rec-radius-btn,12px)] hover:bg-[var(--rec-accent-soft,#E7EFED)] disabled:opacity-40 disabled:cursor-not-allowed",
 };
 
 const SIZES: Record<Size, string> = {
@@ -26,6 +31,8 @@ const SIZES: Record<Size, string> = {
   md: "px-4 py-2 text-sm",
   // Acción principal de una pantalla: objetivo táctil de 44 px (Paquete 20).
   lg: "min-h-11 px-5 text-sm font-semibold",
+  // Objetivo táctil de Recepción (44 px por token; 44 px si no hay scope).
+  touch: "min-h-[var(--rec-control-h,44px)] px-4 text-sm",
 };
 
 /**
@@ -48,6 +55,8 @@ export function Button({
   onClick,
   className = "",
   title,
+  ariaLabel,
+  ariaExpanded,
   children,
 }: {
   variant?: Variant;
@@ -61,6 +70,8 @@ export function Button({
   onClick?: () => void;
   className?: string;
   title?: string;
+  ariaLabel?: string;
+  ariaExpanded?: boolean;
   children: ReactNode;
 }) {
   const cls = `${buttonClass(variant, size)} ${className}`;
@@ -69,11 +80,11 @@ export function Button({
   if (href && !formAction) {
     // Las rutas API (descargas) van con <a> plano: Link haría navegación cliente.
     return href.startsWith("/api/") ? (
-      <a href={href} className={cls} title={title}>
+      <a href={href} className={cls} title={title} aria-label={ariaLabel}>
         {content}
       </a>
     ) : (
-      <Link href={href} className={cls} title={title}>
+      <Link href={href} className={cls} title={title} aria-label={ariaLabel}>
         {content}
       </Link>
     );
@@ -87,6 +98,8 @@ export function Button({
       onClick={onClick}
       className={cls}
       title={title}
+      aria-label={ariaLabel}
+      aria-expanded={ariaExpanded}
     >
       {content}
     </button>

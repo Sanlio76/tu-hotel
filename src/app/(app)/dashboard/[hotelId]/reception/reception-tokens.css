@@ -1,0 +1,37 @@
+/*
+ * Tokens de diseño de Recepción (etapa 1, 22/12/2026): valores de las
+ * láminas aprobadas de `docs/diseno/recepcion/`. Solo se aplican bajo
+ * `.reception-scope` (la pantalla «El día»): ningún otro módulo cambia.
+ * Para ajustar: colores/tipografías/radios/alturas se cambian acá.
+ */
+.reception-scope {
+  --rec-bg: #f7f7f5;
+  --rec-surface: #ffffff;
+  --rec-line: #e4e4df;
+  --rec-accent: #134e48;
+  --rec-accent-soft: #e7efed;
+  --rec-ink: #1c2624;
+  --rec-muted: #5c6663;
+  --rec-warn-bg: #fff6e0;
+  --rec-warn-ink: #5c4200;
+  --rec-debt: #9a3b12;
+  --rec-block-bg: #fde4dc;
+  --rec-block-ink: #8a2414;
+  --rec-radius-card: 18px;
+  --rec-radius-btn: 12px;
+  --rec-radius-btn-lg: 16px;
+  --rec-radius-tile: 16px;
+  --rec-control-h: 44px;
+  --rec-primary-h: 56px;
+  --rec-font-display: var(--font-bricolage), "Arial Black", sans-serif;
+  --rec-font-text: var(--font-inter), system-ui, -apple-system, sans-serif;
+
+  background: var(--rec-bg);
+  color: var(--rec-ink);
+  font-family: var(--rec-font-text);
+}
+
+/* Títulos y números grandes de Recepción (Bricolage Grotesque 800). */
+.rec-display {
+  font-family: var(--rec-font-display);
+}

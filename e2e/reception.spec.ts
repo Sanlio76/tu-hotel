@@ -103,19 +103,19 @@ test.describe("recepción: llegadas", () => {
       // Pestañas: se muestra una lista por vez y la búsqueda queda visible.
       await page
         .getByRole("navigation", { name: "Listas de recepción" })
-        .getByRole("link", { name: /Salidas hoy/ })
+        .getByRole("link", { name: /Salen hoy/ })
         .click();
       await expect(page).toHaveURL(/tab=salidas/, { timeout: 20000 });
       await page
         .getByRole("navigation", { name: "Listas de recepción" })
-        .getByRole("link", { name: /Llegadas hoy/ })
+        .getByRole("link", { name: /Llegan hoy/ })
         .click();
       await expect(page).toHaveURL(/tab=llegadas/, { timeout: 20000 });
       // Paquete 20, Fase C: pestañas con contador y «Ocupación hoy» (no la del período).
       await expect(
         page
           .getByRole("navigation", { name: "Listas de recepción" })
-          .getByRole("link", { name: /^Llegadas hoy \d+$/ }),
+          .getByRole("link", { name: /^Llegan hoy \d+$/ }),
       ).toHaveAttribute("aria-current", "page");
       await expect(page.getByText("Ocupación hoy", { exact: true })).toBeVisible();
       await expect(card.getByText("0 de 3 llegaron")).toBeVisible({
@@ -131,6 +131,10 @@ test.describe("recepción: llegadas", () => {
 
       // «Llegaron todos»: marca a las 3 personas, emite el código de cargo y
       // el control de llegadas se oculta (queda la etiqueta "todos" en la tarjeta).
+      // Etapa 1: el detalle de la tarjeta arranca colapsado y se abre primero.
+      await card
+        .getByRole("button", { name: `Ver detalle de la reserva ${code1}` })
+        .click();
       await card.getByRole("button", { name: /Llegaron todos/ }).click();
       await expect(card.getByText("todos", { exact: true })).toBeVisible({
         timeout: 30000,
@@ -276,6 +280,9 @@ test.describe("recepción: llegadas", () => {
         "href",
         `/dashboard/${hotelId}/bookings#booking-${lateCode}`,
       );
+      await lateCard
+        .getByRole("button", { name: `Ver detalle de la reserva ${lateCode}` })
+        .click();
       await expect(lateCard.getByLabel(/Seña/)).toBeVisible();
 
       const earlyCode = `QA-EARLY-${stamp}`;
@@ -300,6 +307,9 @@ test.describe("recepción: llegadas", () => {
       await page.goto(`/dashboard/${hotelId}/reception?code=${code5}`);
       const card5 = page.locator("li", { hasText: code5 }).first();
       await expect(card5).toBeVisible({ timeout: 30000 });
+      await card5
+        .getByRole("button", { name: `Ver detalle de la reserva ${code5}` })
+        .click();
       const depositInput = card5.getByLabel(/Seña/);
       await depositInput.fill("99999");
       await card5.getByRole("button", { name: "Check-in", exact: true }).click();
@@ -332,6 +342,9 @@ test.describe("recepción: llegadas", () => {
       await page.goto(`/dashboard/${hotelId}/reception?code=${code6}`);
       const card6 = page.locator("li", { hasText: code6 }).first();
       await expect(card6).toBeVisible({ timeout: 30000 });
+      await card6
+        .getByRole("button", { name: `Ver detalle de la reserva ${code6}` })
+        .click();
       await card6.getByLabel("Nombre persona 2").fill("Acompañante Editado");
       await card6.getByRole("button", { name: "Guardar personas" }).click();
       await expect(page.getByText(/Personas actualizadas/)).toBeVisible({ timeout: 30000 });
