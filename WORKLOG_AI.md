@@ -10127,3 +10127,19 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, build 0, `npm test` **604+474**; E2E del área (una corrida): `agenda-public` **verde** (panel + QR; público/kiosco sin tocar). Capturas QA `agenda-computadora.png`, `agenda-celular.png` y `agenda-stats-celular.png` (módulo habilitado en el demo solo para la captura, ya restaurado).
 
 **Pendiente:** PR de esta rama y merge a master con CI verde (**sin publicar todavía**). Sigue Reportes (punto 18).
+
+## 2026-12-23 13:18 (-03:00) - Reportes rediseñado completo + CSV en pesos (8.388)
+
+**Contexto:** rama `feat-reportes` desde master `87ff933`, según `docs/diseno/reportes/` (LEEME punto 18), **sin publicar todavía** y **sin tocar cifras ni permisos**: mismos RPCs (`revenue_report`, `arrivals_departures`, `owner_metrics`, `cash_close_report`), misma fórmula TS `occupancyPct`, misma agregación de Comercio en página, mismos defaults (últimos 7 días TZ hotel), mismo tope de 366 días y mismos mensajes de rango. Tokens propios `--rep-*` acotados a `.reportes-scope`. Las cifras de pantalla no cambian (verificado por E2E con montos y por no tocar ningún cálculo).
+
+**Hecho comprobado:**
+- **Corrección del CSV (autorizada, con prueba):** `toCSV` salió de la ruta a `src/lib/report-csv.ts` (`toReportCSV` + `montoPesosCsv`): los 6 importes monetarios ahora van en **pesos con 2 decimales y punto decimal, sin `$` ni miles** (`1234.50`, `0.00`, negativos y valores texto de RPC cubiertos), con las **mismas secciones, filas, orden y valores no monetarios**. Prueba nueva `tests/unit/report-csv.test.ts` (3 casos) fija ambos formatos; la fila no monetaria del CSV sigue byte a byte igual y `reports.spec` (que la aserta) pasó sin tocar esa aserción. El PDF no cambia (ya usaba `pesos()`).
+- **Pestañas Resumen/Caja/Ocupación/Comercio** por `?tab=` conservando `from/to/arqueo` (la de Comercio solo con su doble gate de siempre). Resumen reagrupa los KPI actuales (con «Año anterior:» y coma decimal), el gráfico suma ejes 0/50/100, puntos y etiquetas DD, y «Reservas por origen» va nombre/detalle/monto/barra.
+- **Período:** en escritorio el mismo formulario Desde/Hasta/Ver (conserva pestaña); en celular, chip «Período: DD/MM al DD/MM · Cambiar» que abre panel con Desde/Hasta, presets **Últimos 7 días / Este mes (1°..hoy) / Mes pasado (mes anterior completo)** y nota de máximo. La alerta de rango inválido conserva su texto exacto.
+- **Descargar:** en escritorio los mismos links CSV/PDF arriba; en celular barra fija «Descargar» que abre el panel con las mismas opciones y la nota del PDF. El CSV sigue siendo el global único (no por pestaña).
+- **Caja:** tarjeta de total del día y lista por método en celular, tabla en escritorio; mismo RPC, mismos textos y vacío exactos. **Ocupación:** ambas tablas lado a lado en escritorio con fechas DD/MM; mismos conteos. **Comercio:** segmentado Por día/Punto/Producto en celular y las tres columnas en escritorio, con los mismos agregados y textos.
+- Spec `reports.spec` actualizada solo en localizadores/formato visible (hint corto, coma decimal, click a la pestaña Ocupación y fila `10/02`); la aserción del CSV no monetario quedó intacta.
+
+**Verificación:** typecheck 0, lint 0, build 0, `npm test` **607+474** (82→83 archivos por la prueba nueva del CSV), E2E del área (una corrida): `reports` **verde**. Capturas QA `reportes-computadora.png`, `reportes-celular.png` y `reportes-caja-celular.png`, con las mismas cifras del demo antes/después de la reorganización.
+
+**Pendiente:** PR de esta rama y merge a master con CI verde (**sin publicar todavía**: con este módulo quedan los tres mergeados y sigue la publicación del lote autorizada en el pedido).

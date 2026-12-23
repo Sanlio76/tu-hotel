@@ -6,39 +6,7 @@ import { isAppError } from "@/lib/errors";
 import { validateReportRange } from "@/lib/report-range";
 import { fetchReportData, occupancyPct, pesos } from "@/lib/reports";
 import { safeReportFilename } from "@/lib/report-export";
-
-function toCSV(report: Awaited<ReturnType<typeof fetchReportData>>): string {
-  const lines: string[] = [];
-  lines.push("Métrica,Valor");
-  lines.push(`Ingresos,${report.revenue.revenue_cents}`);
-  lines.push(`Cobros,${report.revenue.collected_cents}`);
-  lines.push("");
-  lines.push("Día,Ocupadas,Total,%");
-  for (const row of report.owner.daily) {
-    lines.push(`${row.day},${row.occupied},${row.total},${Number(row.occupancy_pct).toFixed(0)}%`);
-  }
-  lines.push("");
-  lines.push("Día,Llegadas,Salidas");
-  for (const row of report.arrivals) {
-    lines.push(`${row.day},${row.arrivals},${row.departures}`);
-  }
-  lines.push("");
-  lines.push("Indicadores del dueño,Valor");
-  lines.push(`Ocupación %,${occupancyPct(report.owner.daily)}`);
-  lines.push(`Tarifa promedio por noche ocupada,${report.owner.adr_cents}`);
-  lines.push(`Ingreso por habitación disponible,${report.owner.revpar_cents}`);
-  lines.push(`Noches vendidas,${report.owner.nights_sold}`);
-  lines.push(`Cancelaciones,${report.owner.cancellations}`);
-  lines.push(`Estadía promedio (noches),${report.owner.avg_stay_nights}`);
-  lines.push(`Reservas vendidas,${report.owner.bookings_count}`);
-  lines.push(`Ingreso por reservas prorrateado,${report.owner.revenue_cents}`);
-  lines.push("");
-  lines.push("Origen,Reservas,Noches,Ingreso");
-  for (const row of report.owner.by_origin) {
-    lines.push(`${row.origin},${row.bookings},${row.nights},${row.revenue_cents}`);
-  }
-  return lines.join("\n");
-}
+import { toReportCSV } from "@/lib/report-csv";
 
 async function toPDF(report: Awaited<ReturnType<typeof fetchReportData>>, title: string): Promise<Buffer> {
   // `pdfkit` intenta leer sus fuentes con `fs` al importarse, y en Cloudflare
@@ -129,7 +97,7 @@ export async function GET(request: Request) {
     });
   }
 
-  const csv = toCSV(report);
+  const csv = toReportCSV(report);
   return new NextResponse(csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

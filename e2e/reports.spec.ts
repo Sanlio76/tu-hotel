@@ -67,7 +67,8 @@ test.describe("reportes: una sola cifra de ocupación (Paquete 20, Fase C)", () 
       price_cents: 0,
       status: "confirmed",
     });
-    const expected = `${(100 / activeRooms).toFixed(1)}%`;
+    // Etapa 18: el porcentaje se muestra con coma decimal, como en la lámina.
+    const expected = `${(100 / activeRooms).toFixed(1).replace(".", ",")}%`;
 
     await login(page, DEMO.owner.email, DEMO.owner.password);
     await page.goto(`/dashboard/${hotelId}/reports?from=${FROM}&to=${TO}`);
@@ -77,15 +78,16 @@ test.describe("reportes: una sola cifra de ocupación (Paquete 20, Fase C)", () 
     await expect(page.getByText("Ocupación promedio")).toHaveCount(0);
     await expect(page.getByText("Tarifa media")).toHaveCount(0);
     const card = page.locator("div", { has: page.getByText("Ocupación", { exact: true }) }).filter({
-      hasText: "Mismo período año anterior",
+      hasText: "Año anterior:",
     });
     await expect(card.first()).toContainText(expected);
 
-    // La tabla por día usa la misma cuenta.
+    // La tabla por día (pestaña Ocupación, etapa 18) usa la misma cuenta; las fechas van DD/MM.
+    await page.getByRole("link", { name: "Ocupación", exact: true }).click();
     const occupancyTable = page
       .locator("section", { has: page.getByRole("heading", { name: "Ocupación por día" }) })
       .getByRole("table");
-    const row = occupancyTable.getByRole("row").filter({ hasText: FROM });
+    const row = occupancyTable.getByRole("row").filter({ hasText: "10/02" });
     await expect(row).toContainText(`${(100 / activeRooms).toFixed(0)}%`);
 
     // El CSV da la misma cifra que la pantalla.
