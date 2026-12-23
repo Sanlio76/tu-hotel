@@ -40,8 +40,7 @@ test("mantenimiento: fuera de servicio bloquea la habitación y se libera al res
   try {
     await login(page, DEMO.owner.email, DEMO.owner.password);
     await page.goto(`/dashboard/${hotelId}/maintenance`);
-    await page.getByText("Nueva incidencia").click();
-
+    // En escritorio el alta está siempre visible en la columna lateral.
     const roomSearch = page.getByRole("combobox", { name: "Habitación de la incidencia" });
     await expect(async () => {
       await roomSearch.fill(room!.code);
@@ -50,7 +49,7 @@ test("mantenimiento: fuera de servicio bloquea la habitación y se libera al res
       });
     }).toPass({ timeout: 30_000 });
     await page.getByRole("button", { name: `Habitación ${room!.code}`, exact: true }).click();
-    await page.fill('input[name="description"]', description);
+    await page.fill('textarea[name="description"]', description);
     await page.check('input[name="outOfService"]');
     await page.fill('input[name="oosFrom"]', from);
     await page.fill('input[name="oosUntil"]', until);
