@@ -1,0 +1,44 @@
+-- 0155 — confirm_web_payment: EXECUTE solo para service_role (urgente).
+--
+-- `confirm_web_payment(uuid, integer, text)` es SECURITY DEFINER y su cuerpo
+-- (0048, redefinido en 0054, 0075 y 0136) NO controla permisos ni sesión:
+-- confía en que solo la llamaba el webhook. Pero conserva EXECUTE para
+-- `authenticated` desde 0048 (`revoke ... from public, anon; grant ...
+-- to authenticated, service_role`): cualquier usuario con sesión —incluido
+-- un usuario de otro hotel o una cuenta de huésped— podía invocarla vía RPC
+-- con (booking_id, monto, payment_id) y confirmar reservas registrando
+-- pagos falsos en cualquier hotel. El único llamador legítimo es la ruta
+-- del webhook (`src/app/api/payments/webhook/route.ts`), que usa el cliente
+-- admin (service_role) tras validar firma y contra la API de Mercado Pago.
+--
+-- Esta migración revoca EXECUTE a PUBLIC, anon y authenticated y lo deja
+-- solo en service_role. No cambia el cuerpo de la función. La guarda
+-- permanente es tests/db/confirm_web_payment_permissions.test.ts (rol
+-- authenticated y anon reciben 42501; service_role confirma como el webhook).
+--
+-- Auditoría hermana (mismos relevamientos, 23/12/2026): se revisaron todas
+-- las funciones SECURITY DEFINER con EXECUTE efectivo para authenticated
+-- (188 según las migraciones). Sin control de sesión en el cuerpo, además
+-- de esta, solo quedan —todas de impacto bajo—:
+--   * expire_agenda_orders(): barrido por reloj de órdenes vencidas;
+--     invocarla solo anticipa un trabajo idempotente del servidor.
+--   * current_agenda_pricing(): lectura de los precios vigentes de agenda.
+--   * web_booking_code(uuid): devuelve el código RG de una reserva web si
+--     se conoce su uuid (no enumerable).
+--   * hotel_onboarding_pending(uuid): devuelve un booleano por hotel_id.
+-- El resto controla permisos en el cuerpo (directo o vía helpers como
+-- agenda_assert_event_writable/can_approve_website_publication), controla
+-- por token secreto (portal/check-in web, PIN, códigos de un solo uso),
+-- es pública por diseño con hotel publicado verificado en el cuerpo
+-- (cotizaciones/disponibilidad web), o es función de trigger (su EXECUTE
+-- no habilita escritura directa). Candidato natural para una higiene
+-- posterior: dejar expire_agenda_orders/current_agenda_pricing también
+-- solo para service_role si ningún cliente autenticado las necesita.
+--
+-- Al recrear confirm_web_payment en el futuro (p. ej. la 0156 de E.242),
+-- repetir este cierre: una función recién creada puede recibir EXECUTE
+-- para PUBLIC por los default privileges del rol que la crea si no se
+-- revocan en la misma migración.
+
+revoke all on function public.confirm_web_payment(uuid, integer, text) from public, anon, authenticated;
+grant execute on function public.confirm_web_payment(uuid, integer, text) to service_role;

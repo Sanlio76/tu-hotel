@@ -138,9 +138,10 @@ describe("portal del huésped + seña (0075)", () => {
     expect(info.hotel?.wifi_ssid ?? null).toBeNull();
     expect(info.hotel?.wifi_password ?? null).toBeNull();
 
-    // Pago manipulado (menos que la seña): rechazado.
+    // Pago manipulado (menos que la seña): rechazado. Desde la 0155 la
+    // función es solo service_role (el webhook), no authenticated.
     const underpaid = await expectSqlError(() =>
-      asUserCommitting(ADMIN, (c) =>
+      asServiceCommitting((c) =>
         c.query("select public.confirm_web_payment($1::uuid, 10000, 'mp-test-1')", [
           bookingId,
         ]),
@@ -149,7 +150,7 @@ describe("portal del huésped + seña (0075)", () => {
     expect(underpaid).toBe("23514");
 
     // Pago exacto de la seña: confirma y el resto queda como saldo.
-    await asUserCommitting(ADMIN, (c) =>
+    await asServiceCommitting((c) =>
       c.query("select public.confirm_web_payment($1::uuid, 30000, 'mp-test-2')", [
         bookingId,
       ]),
@@ -981,7 +982,7 @@ describe("portal del huésped + seña (0075)", () => {
          returning id`,
         [hotelId, gRows[0].id],
       );
-      await asUserCommitting(ADMIN, (c) =>
+      await asServiceCommitting((c) =>
         c.query("select public.confirm_web_payment($1::uuid, 10000, 'pay-qa-usd')", [
           bRows[0].id,
         ]),
