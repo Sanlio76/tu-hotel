@@ -603,6 +603,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** la clasificación de una falla de suite completa usa la re-corrida sola sobre la misma build como evidencia: si pasa, la causa fue demora por carga de la corrida conjunta (el servidor local lleva decenas de pruebas secuenciales encima y algunas aserciones con presupuestos cortos vencen); si también falla sola, recién ahí se separa prueba desactualizada de falla real revisando si el texto/flujo que busca sigue vigente en el código.
 - **Impacto si cambia:** si la suite pasara a paralela o el servidor de prueba fuera remoto, la demora sería de otro origen y esta regla habría que revisarla; el arreglo propuesto en E.271 (presupuestos explícitos por aserción) reduciría estos falsos positivos sin importar el origen.
 
+## A-182 - Los presupuestos de espera de una spec larga viven en la spec, no en el timeout global (D-365)
+
+- **Supuesto:** cada espera interna de una prueba E2E debe entrar holgadamente dentro del timeout propio de esa prueba; cuando el `expect.poll`/heading declara 30 s y el timeout global también es 30 s, el margen real es cero y la prueba depende de que todo lo anterior haya sido instantáneo (así falló la vista mensual en la suite de 8.400 y pasó sola).
+- **Impacto si cambia:** si el timeout global subiera, estos presupuestos propios seguirían siendo válidos (son cotas por aserción); si una pantalla se vuelve aún más lenta, el síntoma será otra vez una falla que pasa sola, y corresponderá subir el presupuesto de la aserción puntual, no el global.
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.

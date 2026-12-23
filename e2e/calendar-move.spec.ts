@@ -220,6 +220,9 @@ test.describe("calendario: mover reservas arrastrando", () => {
   });
 
   test("vista mensual por defecto, navegación de meses y pestañas", async ({ page }) => {
+    // E.271: sin timeout propio, el presupuesto global (30 s) empataba con el
+    // de cada espera interna y la prueba vencía en la corrida conjunta.
+    test.setTimeout(120_000);
     test.skip(!DEMO.owner.password, "falta E2E_HOTEL_ADMIN_PASSWORD");
     const admin = serviceClient();
     const { data: hotel } = await admin
