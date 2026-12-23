@@ -585,6 +585,10 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** la pantalla completa de edición/página en celular y las pestañas Bloques/Vista previa son estado visual del mismo cliente (`mobileEditorOpen`, `pageEditing`, `mobileTab`), sin parámetros URL nuevos; el `<form>` de guardado envuelve ahora todo el editor (antes solo el pie) para poder ofrecer Guardar arriba (escritorio) y fijo abajo (celular) con los mismos hidden y submit. Los campos por tipo conservan labels/ids, incluidos Título ES/EN en foto.
 - **Impacto si cambia:** si la edición móvil pasara a ruta propia, habría que persistir el borrador en curso; si el formulario volviera a envolver solo el pie, las barras de guardado duplicadas (una visible por viewport) deberían volver a un único botón.
+## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
+
+- **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.
+- **Impacto si cambia:** si en el futuro cada apartado fino tuviera parámetro propio, el índice debería apuntar ahí y las anclas actuales quedarían como compatibilidad; el hallazgo de dominio (E.263) no se ve afectado por la presentación: alinear el permiso exigido o reflejar el vigente en la UI es una decisión de regla aparte.
 ## A-156 - La publicación de Reservas se apoyó en las E2E del área de su rama, sin suite completa (D-339)
 
 - **Supuesto:** con la regla nueva D-336, publicar un cambio de diseño con las E2E de las pantallas tocadas verdes en su rama (Reservas: 28 passed / 1 skipped, incluidas las de otras áreas) y las puertas typecheck/lint/`npm test` alcanza como evidencia, sin correr la suite completa; la suite completa queda para migraciones o cambios de lógica en login/permisos/cobros/reservas, avisando antes.
