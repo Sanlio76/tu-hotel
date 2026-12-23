@@ -203,9 +203,12 @@ export default async function AdminUsersPage({
             }
           />
         ) : (
-          <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white">
+          <ul className="space-y-3">
             {staff.map((user) => (
-              <li key={user.user_id} className="space-y-4 px-5 py-4">
+              <li
+                key={user.user_id}
+                className="space-y-4 rounded-[var(--adm-radius-card,18px)] border border-[var(--adm-line,#E4E4DF)] bg-[var(--adm-surface,#FFFFFF)] p-5 shadow-sm"
+              >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="space-y-0.5">
                     <p className="flex flex-wrap items-center gap-2 font-medium">
@@ -223,12 +226,6 @@ export default async function AdminUsersPage({
                     <p className="text-sm text-stone-600">{user.email}</p>
                   </div>
 
-                  {!user.is_platform_admin && user.user_id !== myUserId && (
-                    <DeleteUserButton
-                      userId={user.user_id}
-                      name={user.full_name || user.email}
-                    />
-                  )}
                 </div>
 
                 {user.memberships.length === 0 ? (
@@ -240,7 +237,7 @@ export default async function AdminUsersPage({
                     {user.memberships.map((membership) => (
                       <li
                         key={membership.id}
-                        className="flex flex-wrap items-end gap-3 rounded-lg border border-stone-200 bg-stone-50 p-3"
+                        className="flex flex-wrap items-end gap-3 rounded-[var(--adm-radius-btn-lg,16px)] border border-[var(--adm-line,#E4E4DF)] bg-[var(--adm-bg,#F7F7F5)] p-3"
                       >
                         <div className="min-w-40 space-y-1">
                           <p className="text-sm font-medium">
@@ -345,8 +342,12 @@ export default async function AdminUsersPage({
                 </details>
 
                 {user.user_id !== myUserId && (
-                  <details className="rounded-lg border border-stone-200 p-3">
-                    <summary className="cursor-pointer text-xs font-medium text-stone-700">
+                  <div className="space-y-2 rounded-[var(--adm-radius-btn-lg,16px)] border border-[var(--adm-line,#E4E4DF)] bg-[var(--adm-bg,#F7F7F5)] p-3">
+                    <h3 className="adm-display text-base font-extrabold text-[var(--adm-ink,#1C2624)]">
+                      Acciones delicadas
+                    </h3>
+                  <details className="rounded-[var(--adm-radius-btn,12px)] border border-[var(--adm-line,#E4E4DF)] bg-[var(--adm-surface,#FFFFFF)] p-3">
+                    <summary className="cursor-pointer text-xs font-bold text-[var(--adm-ink,#1C2624)]">
                       Quitar 2FA (recuperación)
                     </summary>
                     <form action={removeUserTotpFactor} className="mt-3 space-y-3">
@@ -374,11 +375,8 @@ export default async function AdminUsersPage({
                       />
                     </form>
                   </details>
-                )}
-
-                {user.user_id !== myUserId && (
-                  <details className="rounded-lg border border-stone-200 p-3">
-                    <summary className="cursor-pointer text-xs font-medium text-stone-700">
+                  <details className="rounded-[var(--adm-radius-btn,12px)] border border-[var(--adm-line,#E4E4DF)] bg-[var(--adm-surface,#FFFFFF)] p-3">
+                    <summary className="cursor-pointer text-xs font-bold text-[var(--adm-ink,#1C2624)]">
                       {user.is_platform_admin
                         ? "Quitar rol de administrador global"
                         : "Hacer administrador global"}
@@ -419,6 +417,10 @@ export default async function AdminUsersPage({
                       />
                     </form>
                   </details>
+                  {!user.is_platform_admin && (
+                    <DeleteUserButton userId={user.user_id} name={user.full_name || user.email} />
+                  )}
+                  </div>
                 )}
               </li>
             ))}

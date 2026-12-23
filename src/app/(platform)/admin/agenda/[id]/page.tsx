@@ -233,7 +233,7 @@ export default async function AdminAgendaEventDetailPage({
                 <img
                   src={agendaImageUrl(img.storage_path)}
                   alt={img.alt_text}
-                  className="aspect-[16/9] w-full rounded-lg border border-stone-200 object-cover"
+                  className="aspect-[16/9] w-full rounded-lg border border-[var(--adm-line,#E4E4DF)] object-cover"
                 />
                 <p className="mt-1 text-xs text-stone-500">{img.alt_text}</p>
               </li>
