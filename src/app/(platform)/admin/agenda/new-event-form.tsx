@@ -6,7 +6,11 @@ import { AgendaFileUpload } from "@/components/agenda/agenda-file-upload";
 import { EventPreviewCard } from "@/components/agenda/event-preview-card";
 import { LocationMapButton } from "@/components/agenda/location-map";
 import { Button } from "@/components/ui/button";
-import { Field, inputClass } from "@/components/ui/field";
+import { Field } from "@/components/ui/field";
+
+// Alta de evento completa (sin acortar): mismos campos, solo presentación nueva.
+const inputClass =
+  "mt-1 block min-h-[var(--adm-control-h,44px)] w-full rounded-[var(--adm-radius-btn,12px)] border border-[var(--adm-line,#E4E4DF)] bg-white px-3 py-2 text-base text-[var(--adm-ink,#1C2624)] outline-none focus:border-[var(--adm-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20 sm:text-sm";
 import { SearchSelect } from "@/components/ui/search-select";
 import { AGENDA_CATEGORIES } from "@/lib/agenda/display";
 

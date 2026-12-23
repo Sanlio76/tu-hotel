@@ -5,10 +5,7 @@ import { ALL_MODULE_KEYS, isModuleEnabled } from "@/lib/hotel-modules";
 import { requirePlatformAdminPage } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { Badge } from "@/components/ui/badge";
-import { DataTable } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
-import { inputClass } from "@/components/ui/field";
-import { PageHeader } from "@/components/ui/page-header";
 import { ListToolbar } from "@/components/ui/list-toolbar";
 import { parsePagination, totalPagesFor } from "@/lib/pagination";
 
@@ -74,12 +71,47 @@ export default async function AdminHotelsPage({
 
   const rows = hotels ?? [];
 
+  const statusHref = (value: string) => {
+    const params = new URLSearchParams();
+    if (query) params.set("q", query);
+    if (value) params.set("status", value);
+    const qs = params.toString();
+    return `/admin/hoteles${qs ? `?${qs}` : ""}`;
+  };
   return (
-    <div className="space-y-8">
-      <PageHeader
-        title="Hoteles"
-        description="Todos los establecimientos de la plataforma. Los datos sensibles de cobro no se muestran: solo su estado."
-      />
+    <div className="space-y-6">
+      <header>
+        <h1 className="adm-display text-3xl font-extrabold tracking-tight text-[var(--adm-ink,#1C2624)]">Hoteles</h1>
+        <p className="mt-1.5 text-[13px] text-[var(--adm-muted,#5C6663)]">
+          Todos los establecimientos de la plataforma. Los datos sensibles de cobro no se muestran: solo su estado.
+        </p>
+      </header>
+
+      <nav aria-label="Estado" className="flex flex-wrap gap-2">
+        {[
+          { value: "", label: "Todos" },
+          { value: "active", label: "Activos" },
+          { value: "suspended", label: "Suspendidos" },
+        ].map((f) => {
+          const active = statusFilter === f.value;
+          const count = f.value === "" ? total : undefined;
+          return (
+            <Link
+              key={f.value || "todos"}
+              href={statusHref(f.value)}
+              aria-current={active ? "page" : undefined}
+              className={`inline-flex min-h-[var(--adm-control-h,44px)] items-center gap-1.5 rounded-full px-4 text-sm font-bold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-600/40 ${
+                active
+                  ? "bg-[var(--adm-accent,#134E48)] text-white"
+                  : "border border-[var(--adm-line,#E4E4DF)] bg-[var(--adm-surface,#FFFFFF)] text-[var(--adm-ink,#1C2624)] hover:bg-[var(--adm-accent-soft,#E7EFED)]"
+              }`}
+            >
+              {f.label}
+              {count !== undefined && <span className="tabular-nums opacity-80">{count}</span>}
+            </Link>
+          );
+        })}
+      </nav>
 
       <ListToolbar
         params={hotelsParams}
@@ -87,19 +119,10 @@ export default async function AdminHotelsPage({
         page={pagination.page}
         totalPages={totalPagesFor(total, pagination.pageSize)}
         searchPlaceholder="Buscar por nombre o slug…"
-      >
-        <label className="text-sm text-stone-600">
-          <span className="sr-only">Estado</span>
-          <select name="status" defaultValue={statusFilter} className={inputClass}>
-            <option value="">Todos</option>
-            <option value="active">Activos</option>
-            <option value="suspended">Suspendidos</option>
-          </select>
-        </label>
-      </ListToolbar>
+      />
 
-      <details className="rounded-2xl border border-stone-200 bg-white p-6">
-        <summary className="cursor-pointer text-base font-semibold text-stone-900">
+      <details className="rounded-[var(--adm-radius-card,18px)] border border-[var(--adm-line,#E4E4DF)] bg-[var(--adm-surface,#FFFFFF)] p-5 shadow-sm">
+        <summary className="cursor-pointer text-base font-extrabold text-[var(--adm-ink,#1C2624)]">
           Nuevo hotel
         </summary>
         <CreateHotelForm />
@@ -111,86 +134,60 @@ export default async function AdminHotelsPage({
           description="Probá con otra búsqueda o creá el primer hotel."
         />
       ) : (
-        <DataTable
-          rows={rows}
-          rowKey={(h) => h.id}
-          columns={[
-            {
-              key: "hotel",
-              label: "Hotel",
-              render: (h) => (
-                <span>
-                  <Link
-                    href={`/admin/hoteles/${h.id}`}
-                    className="font-medium text-brand-800 hover:underline"
-                  >
-                    {h.name}
-                  </Link>{" "}
-                  <span className="font-mono text-xs text-stone-500">{h.slug}</span>
-                </span>
-              ),
-            },
-            {
-              key: "status",
-              label: "Estado",
-              render: (h) => (
-                <Badge tone={h.status === "active" ? "success" : "neutral"}>
-                  {h.status === "active" ? "Activo" : "Suspendido"}
-                </Badge>
-              ),
-            },
-            {
-              key: "modules",
-              label: "Módulos",
-              render: (h) => {
-                const configured =
-                  (h.settings as { modules_configured?: boolean } | null)
-                    ?.modules_configured === true;
-                if (!configured) return "Todos";
-                const hotelLike = {
-                  enabledModules: h.enabled_modules ?? [],
-                  modulesConfigured: true,
-                };
-                const on = ALL_MODULE_KEYS.filter((k) =>
-                  isModuleEnabled(hotelLike, k),
-                ).length;
-                return `${on} de ${ALL_MODULE_KEYS.length}`;
-              },
-            },
-            {
-              key: "published",
-              label: "Sitio publicado",
-              render: (h) => (
-                <Badge tone={h.published ? "success" : "neutral"}>
-                  {h.published ? "Publicado" : "Sin publicar"}
-                </Badge>
-              ),
-            },
-            {
-              key: "domain",
-              label: "Dominio",
-              render: (h) => primaryDomain.get(h.id) ?? "—",
-            },
-            {
-              key: "payments",
-              label: "Cobros",
-              render: (h) => {
-                const acc = payByHotel.get(h.id);
-                if (!acc?.access_token_secret_id) return "Sin configurar";
-                const mode = acc.sandbox ? "Sandbox" : "Producción";
-                const firma = acc.webhook_secret_secret_id
-                  ? "firma verificada"
-                  : "sin clave";
-                return `${mode} · ${acc.enabled ? "habilitado" : "deshabilitado"} · ${firma}`;
-              },
-            },
-            {
-              key: "created",
-              label: "Alta",
-              render: (h) => formatDateEsAr(h.created_at.slice(0, 10)),
-            },
-          ]}
-        />
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {rows.map((h) => {
+            const configured =
+              (h.settings as { modules_configured?: boolean } | null)?.modules_configured === true;
+            const modulesText = !configured
+              ? "Todos los módulos"
+              : `${ALL_MODULE_KEYS.filter((k) =>
+                  isModuleEnabled({ enabledModules: h.enabled_modules ?? [], modulesConfigured: true }, k),
+                ).length} de ${ALL_MODULE_KEYS.length} módulos`;
+            const acc = payByHotel.get(h.id);
+            const cobrosBadge = !acc?.access_token_secret_id
+              ? { tone: "warning" as const, text: "Cobros sin configurar" }
+              : acc.sandbox
+                ? { tone: "warning" as const, text: "Cobros de prueba" }
+                : { tone: "neutral" as const, text: "Cobros configurados" };
+            return (
+              <li
+                key={h.id}
+                className="rounded-[var(--adm-radius-card,18px)] border border-[var(--adm-line,#E4E4DF)] bg-[var(--adm-surface,#FFFFFF)] shadow-sm"
+              >
+                <Link
+                  href={`/admin/hoteles/${h.id}`}
+                  aria-label={`Hotel ${h.name}`}
+                  className="block p-4 outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"
+                >
+                  <span className="flex items-start justify-between gap-3">
+                    <span className="min-w-0">
+                      <span className="block truncate font-extrabold text-[var(--adm-ink,#1C2624)]">{h.name}</span>
+                      <span className="block truncate text-sm text-[var(--adm-muted,#5C6663)]">{h.slug}</span>
+                    </span>
+                    <span aria-hidden="true" className="shrink-0 text-lg font-bold text-[var(--adm-muted,#5C6663)]">
+                      ›
+                    </span>
+                  </span>
+                  <span className="mt-2 flex flex-wrap gap-1.5">
+                    {h.status === "suspended" ? (
+                      <Badge tone="danger">Suspendido</Badge>
+                    ) : (
+                      <Badge tone="success">Activo</Badge>
+                    )}
+                    <Badge tone={h.published ? "success" : "neutral"}>
+                      {h.published ? "Publicado" : "Sin publicar"}
+                    </Badge>
+                    <Badge tone={cobrosBadge.tone}>{cobrosBadge.text}</Badge>
+                  </span>
+                  <span className="mt-2 block text-[13px] text-[var(--adm-muted,#5C6663)]">
+                    {modulesText} · Alta {formatDateEsAr(h.created_at.slice(0, 10))}
+                    {primaryDomain.get(h.id) ? ` · ${primaryDomain.get(h.id)}` : ""}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </div>
   );

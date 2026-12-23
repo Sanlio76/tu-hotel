@@ -7,7 +7,10 @@ import { mfaRequirement } from "@/lib/auth/mfa-policy";
 import { getMfaState, requirePlatformAdminPage } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 
+import { bricolage, inter } from "@/app/(app)/dashboard/[hotelId]/reception/fonts";
+
 import { PlatformNav } from "./platform-nav";
+import "./administracion-tokens.css";
 
 /**
  * Layout del panel del administrador global: grupo de rutas separado del
@@ -41,7 +44,7 @@ export default async function PlatformLayout({
   const hotels = hotelsData ?? [];
 
   return (
-    <div className="min-h-dvh">
+    <div className={`${inter.variable} ${bricolage.variable} administracion-scope min-h-dvh`}>
       <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between gap-4 bg-stone-900 px-4 text-white sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <BrandLogo variant="dark" size="sm" className="shrink-0" />

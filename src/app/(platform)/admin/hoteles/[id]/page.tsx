@@ -218,7 +218,7 @@ export default async function AdminHotelDetailPage({
               Entrar a su panel
             </Link>
           </form>
-          <div className="mt-4 border-t border-stone-200 pt-4">
+          <div className="mt-4 border-t border-[var(--adm-line,#E4E4DF)] pt-4">
             <h3 className="text-sm font-semibold text-stone-800">Respaldo de datos del hotel</h3>
             <p className="mt-1 text-sm text-stone-600">
               Descarga el mismo JSON que el hotel puede bajar desde Configuración
@@ -254,7 +254,7 @@ export default async function AdminHotelDetailPage({
               {HOTEL_MODULES.map((m) => (
                 <label
                   key={m.key}
-                  className="flex items-center gap-2 rounded-lg border border-stone-200 px-3 py-2 text-sm"
+                  className="flex items-center gap-2 rounded-lg border border-[var(--adm-line,#E4E4DF)] px-3 py-2 text-sm"
                 >
                   <input
                     type="checkbox"

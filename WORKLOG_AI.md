@@ -10253,3 +10253,18 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, build 0, `npm test` **607+474**; E2E del área (una corrida): `raiz-login` + `temp-password` + `own-password` = **5 verdes**, sin tocar ninguna spec (el helper de login compartido siguió funcionando tal cual). Capturas QA `acceso-login-celular.png`, `acceso-seguridad-celular.png` y `acceso-login-computadora.png`, sin el texto de demo.
 
 **Pendiente:** PR de esta rama y merge a master con CI verde (**sin publicar todavía**: el lote Inicio+Acceso+Administración+Organizadores se publica al final). Sigue Administración (punto 25, sin acortar el alta de evento).
+
+## 2026-12-23 14:57 (-03:00) - Administración rediseñado completo (8.397)
+
+**Contexto:** rama `feat-administracion` desde master `3500ec3`, según `docs/diseno/administracion/` (LEEME punto 25), **sin publicar todavía** y sin tocar permisos (sigue binario: administrador global sí/no, con 404 en páginas y FORBIDDEN en actions), pagos ni publicación de eventos. Tokens propios `--adm-*` acotados a `.administracion-scope` en el layout `(platform)`; el header oscuro conserva su identidad.
+
+**Hecho comprobado:**
+- **Menú:** escritorio con el mismo sidebar (activo con el acento del sistema) y **menú móvil a pantalla completa** (tarjetas de sección, buscador de hotel con el mismo destino, Seguridad y Salir) en vez de la barra horizontal. Mismos links y nombres.
+- **Hoteles:** tarjetas con estado/publicado/cobros (mismos datos y textos derivados de los mismos campos), filtros por píldoras Todos/Activos/Suspendidos conservando `q` (el buscador y la paginación de `ListToolbar` no cambian), y «Nuevo hotel» con el mismo formulario completo en su `<details>`.
+- **Usuarios:** cada persona en tarjeta con sus membresías y, al final, el grupo **«Acciones delicadas»** (Quitar 2FA / Hacer o quitar administrador global / Eliminar usuario) con las mismas confirmaciones, motivos obligatorios y guardas de visibilidad (no a uno mismo ni a globales). Alta de usuario global sin cambios de campos.
+- **Agenda:** cola de revisión y todos los eventos en tarjetas (mismo `<li>`, mismos botones Aprobar/Rechazar/Publicar/Enviar/Archivar y el mismo `aria-label` del motivo), organizadores y editores en tarjetas. **El alta de evento NO se acortó**: `NewEventForm` conserva los 15 grupos de campos de hoy (organizador, título, resumen, descripción, categoría, lugar, dirección+mapa, precio, entradas, redes, video, contacto, fechas repetibles, inglés y preview) solo con el nuevo estilo; la idea de pedir solo organizador y título quedó anotada en BACKLOG (E.268) porque requiere lógica nueva.
+- **Ficha de hotel, pagos, auditoría, sistema y resumen:** mismas tabs `?tab=`, campos, RPCs y mensajes, con las superficies del sistema nuevo. Sin cambios de specs.
+
+**Verificación:** typecheck 0, lint 0, build 0, `npm test` **607+474**; E2E del área (una corrida): `admin` + `temp-password` + `backup` + `agenda-events` + `agenda-payments` + `audit` = **10 verdes, 1 skipped**, sin tocar ninguna spec. Capturas QA no obtenidas: el usuario de plataforma de la suite no es administrador global en la base local (devuelve el 404 correcto sin escribir nada en la base); la verificación visual queda cubierta por las E2E verdes de este panel.
+
+**Pendiente:** PR de esta rama y merge a master con CI verde (**sin publicar todavía**: el lote Inicio+Acceso+Administración+Organizadores se publica al final). Sigue Organizadores (punto 26, último).

@@ -1,0 +1,26 @@
+/* Tokens del rediseño de Administración global (etapa 25 de la cola de
+ * diseños): solo aplican bajo .administracion-scope (layout (platform)).
+ * El header oscuro del layout conserva su identidad; estos tokens visten
+ * el contenido y el chrome de navegación del panel global. */
+.administracion-scope {
+  --adm-bg: #f7f7f5;
+  --adm-surface: #ffffff;
+  --adm-line: #e4e4df;
+  --adm-ink: #1c2624;
+  --adm-muted: #5c6663;
+  --adm-accent: #134e48;
+  --adm-accent-soft: #e7efed;
+  --adm-radius-card: 18px;
+  --adm-radius-btn: 12px;
+  --adm-radius-btn-lg: 16px;
+  --adm-control-h: 44px;
+  --adm-primary-h: 56px;
+
+  background:
+    linear-gradient(var(--adm-bg), var(--adm-bg)) fixed;
+  color: var(--adm-ink);
+}
+
+.administracion-scope .adm-display {
+  font-family: var(--font-bricolage), system-ui, sans-serif;
+}

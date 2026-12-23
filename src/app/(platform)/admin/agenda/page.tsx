@@ -189,9 +189,9 @@ export default async function AdminAgendaPage({
         {reviewQueue.length === 0 ? (
           <EmptyState title="Sin eventos en revisión" description="Nada esperando aprobación." />
         ) : (
-          <ul className="divide-y divide-stone-200">
+          <ul className="space-y-3">
             {reviewQueue.map((event) => (
-              <li key={event.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
+              <li key={event.id} className="flex flex-wrap items-start justify-between gap-3 rounded-[var(--adm-radius-btn-lg,16px)] border border-[var(--adm-line,#E4E4DF)] bg-[var(--adm-bg,#F7F7F5)] p-3">
                 <div className="min-w-0 space-y-1">
                   <p className="font-medium">
                     <Link
@@ -257,9 +257,9 @@ export default async function AdminAgendaPage({
         {events.length === 0 ? (
           <EmptyState title="Sin eventos" description="Todavía no hay eventos cargados." />
         ) : (
-          <ul className="divide-y divide-stone-200">
+          <ul className="space-y-3">
             {events.map((event) => (
-              <li key={event.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
+              <li key={event.id} className="flex flex-wrap items-start justify-between gap-3 rounded-[var(--adm-radius-btn-lg,16px)] border border-[var(--adm-line,#E4E4DF)] bg-[var(--adm-bg,#F7F7F5)] p-3">
                 <div className="min-w-0 space-y-1">
                   <p className="flex flex-wrap items-center gap-2">
                     <Link
@@ -343,7 +343,7 @@ export default async function AdminAgendaPage({
             description="Creá el primero con el formulario de abajo."
           />
         ) : (
-          <ul className="divide-y divide-stone-200">
+          <ul className="space-y-3">
             {organizers.map((org) => (
               <li key={org.id} className="py-3">
                 <p className="flex flex-wrap items-center gap-2 font-medium">
@@ -464,7 +464,7 @@ export default async function AdminAgendaPage({
         {editors.length === 0 ? (
           <EmptyState title="Sin editores" description="Creá el primero con el formulario de abajo." />
         ) : (
-          <ul className="divide-y divide-stone-200">
+          <ul className="space-y-3">
             {editors.map((editor) => (
               <li
                 key={editor.user_id}
