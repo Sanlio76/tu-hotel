@@ -59,12 +59,11 @@ test.describe("aviso por dólar (D-199, E.132)", () => {
 
     await login(page, DEMO.owner.email, DEMO.owner.password);
     await page.goto(`/dashboard/${hotelId}/rooms?tab=tarifas`);
-    // Una sola opción avanzada para todo el hotel, plegada si no hay avisos.
-    const section = page.getByRole("group", { name: "Aviso por dólar" });
+    // «Para todo el hotel» (etapa 14): una tarjeta «Aviso por dólar» que
+    // abre el panel aparte; la verificación es la misma, adentro del panel.
+    await page.getByRole("link", { name: "Ver" }).click();
+    const section = page.getByRole("dialog", { name: "Aviso por dólar" });
     await expect(section).toBeVisible();
-    if (!(await section.evaluate((el) => (el as HTMLDetailsElement).open))) {
-      await section.getByText("Aviso por dólar", { exact: true }).click();
-    }
 
     // Cotización a mano: $1000 por dólar (más nueva que la de la fuente).
     await section.getByLabel(/Cotización a mano/).fill("1000");
@@ -73,7 +72,13 @@ test.describe("aviso por dólar (D-199, E.132)", () => {
     // (E.149: la captura de la falla mostraba la página todavía cargando).
     const SAVE_TIMEOUT = 30_000;
     await expect(page.getByText("Cotización a mano guardada")).toBeVisible({ timeout: SAVE_TIMEOUT });
-    await expect(page.getByTestId("usd-quote")).toContainText("cargado a mano");
+    await page.getByRole("link", { name: "Ver" }).click();
+    await expect(
+      page.getByRole("dialog", { name: "Aviso por dólar" }).getByTestId("usd-quote"),
+    ).toContainText("cargado a mano");
+    // El panel del aviso tapa la lista: cerrarlo antes de abrir la tarifa.
+    await page.getByRole("dialog", { name: "Aviso por dólar" }).getByRole("link", { name: "Cerrar" }).click();
+    await expect(page.getByRole("dialog", { name: "Aviso por dólar" })).toHaveCount(0);
 
     // Referencia: el doble del precio actual en dólares → desactualizada (−50 %).
     const referenceUsd = (rate!.night_cents / 100 / 1000) * 2;
@@ -83,8 +88,11 @@ test.describe("aviso por dólar (D-199, E.132)", () => {
     await panel.getByLabel(`Referencia en dólares de ${rate!.name}`).fill(String(referenceUsd));
     await panel.getByRole("button", { name: "Guardar referencia" }).click();
     await expect(page.getByText("Los precios no cambiaron")).toBeVisible({ timeout: SAVE_TIMEOUT });
-    await expect(page.getByRole("group", { name: "Aviso por dólar" })).toHaveAttribute("open", "");
-    await expect(page.getByRole("listitem", { name: `Dólar ${rate!.name}` })).toContainText("Desactualizada: -50 %");
+    await page.getByRole("link", { name: "Ver" }).click();
+    const usdPanel = page.getByRole("dialog", { name: "Aviso por dólar" });
+    await expect(usdPanel.getByRole("listitem", { name: `Dólar ${rate!.name}` })).toContainText(
+      "Desactualizada: -50 %",
+    );
 
     // El precio sigue igual.
     const { data: after } = await admin.from("rates").select("night_cents").eq("id", rateId).single();
@@ -122,11 +130,9 @@ test.describe("aviso por dólar (D-199, E.132)", () => {
 
     await login(page, DEMO.owner.email, DEMO.owner.password);
     await page.goto(`/dashboard/${hotelId}/rooms?tab=tarifas`);
-    const section = page.getByRole("group", { name: "Aviso por dólar" });
+    await page.getByRole("link", { name: "Ver" }).click();
+    const section = page.getByRole("dialog", { name: "Aviso por dólar" });
     await expect(section).toBeVisible();
-    if (!(await section.evaluate((el) => (el as HTMLDetailsElement).open))) {
-      await section.getByText("Aviso por dólar", { exact: true }).click();
-    }
     // Cotización a mano $1000 (más nueva que la de la fuente: manda esta).
     await section.getByLabel(/Cotización a mano/).fill("1000");
     await section.getByRole("button", { name: "Cargar cotización" }).click();

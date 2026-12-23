@@ -6,12 +6,15 @@ import { childBandsSummary, tiersSummary } from "@/lib/occupancy";
 import { can } from "@/lib/permissions";
 import { MIXED_STAY_RULES, NIGHT_LABELS } from "@/lib/stay-price";
 import type { RateAssignmentItem } from "@/lib/rate-assignment";
+import { ActionBar } from "@/components/ui/action-bar";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Field, inputClass } from "@/components/ui/field";
-import { FilterTable } from "@/components/ui/filter-table";
+import { Field } from "@/components/ui/field";
 import { primaryActionClass } from "@/components/ui/page-template";
 import { PanelGroup, SidePanel } from "@/components/ui/side-panel";
+
+const inputClass =
+  "mt-1 block min-h-[var(--alo-control-h,44px)] w-full rounded-[var(--alo-radius-btn,12px)] border border-[var(--alo-line,#E4E4DF)] bg-white px-3 py-2 text-sm text-[var(--alo-ink,#1C2624)] outline-none focus:border-[var(--alo-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20";
 
 import {
   archiveRate,
@@ -207,8 +210,12 @@ export async function RatesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
   const editing = query.edit ? rates.find((r) => r.id === query.edit) : undefined;
   const editingExtras = editing ? (extrasByRate.get(editing.id) ?? []) : [];
   const editingExtra = query.extra ? editingExtras.find((e) => e.id === query.extra) : undefined;
-  const changingWeekend = query.cambiar === "finde" && canEdit;
-  const changingChildren = query.cambiar === "menores" && canEdit;
+  // «Para todo el hotel» se abre aparte en panel (etapa 14): si ya hay un
+  // panel de tarifa abierto (edit/nuevo), no se apila otro encima.
+  const panelOpen = Boolean(editing || query.nuevo);
+  const changingWeekend = query.cambiar === "finde" && canEdit && !panelOpen;
+  const changingChildren = query.cambiar === "menores" && canEdit && !panelOpen;
+  const changingDolar = query.cambiar === "dolar" && !panelOpen;
   const byOccupancy = (rate: RateRow) => rate.pricing_mode === "by_occupancy" && rate.occupancy.length > 0;
   /** Capacidad máxima de los tipos que usan la tarifa (aviso si los tramos no llegan). */
   const maxOccupancyOf = (rate?: RateRow) => {
@@ -219,103 +226,267 @@ export async function RatesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
 
   return (
     <>
-      <p className="text-sm text-stone-600">
+      <p className="text-sm text-[var(--alo-muted,#5C6663)]">
         Cada habitación usa una sola tarifa. Cargá el precio de entre semana y el de fin de semana en la misma
         tarifa (y por cantidad de personas, si corresponde).
       </p>
-      <FilterTable
-        rows={rates}
-        rowKey={(rate) => rate.id}
-        rowHref={canEdit ? (rate) => lodgingHref(hotelId, { tab: "tarifas", edit: rate.id }) : undefined}
-        rowLabel={(rate) => rate.name}
-        columns={[
-          {
-            key: "name",
-            label: "Tarifa",
-            render: (rate) => <span className="font-semibold text-[#1C2624]">{rate.name}</span>,
-          },
-          {
-            key: "weekday",
-            label: capitalize(weekdayText),
-            render: (rate) => (byOccupancy(rate) ? tiersSummary(rate.occupancy) : formatMoney(rate.night_cents)),
-          },
-          {
-            key: "weekend",
-            label: capitalize(weekendText),
-            render: (rate) =>
-              byOccupancy(rate) ? (
-                rate.occupancy.some((t) => t.weekend_night_cents != null) ? (
-                  tiersSummary(rate.occupancy, true)
-                ) : (
-                  <span className="text-stone-400">igual</span>
-                )
-              ) : rate.weekend_night_cents != null ? (
-                formatMoney(rate.weekend_night_cents)
-              ) : (
-                <span className="text-stone-400">{formatMoney(rate.night_cents)} · igual</span>
-              ),
-          },
-          {
-            key: "extras",
-            label: "Extras",
-            render: (rate) => {
-              const extras = extrasByRate.get(rate.id) ?? [];
-              return extras.length > 0 ? (
-                <span className="text-stone-600">{extras.map((e) => extraText(e)).join(" · ")}</span>
-              ) : (
-                <span className="text-stone-400">Sin extras</span>
-              );
-            },
-          },
-          {
-            key: "applies",
-            label: "Se aplica a",
-            plain: true,
-            render: (rate) =>
-              inUse(rate) ? appliesToCell(rate) : <span className="text-amber-700">Sin uso</span>,
-          },
-        ]}
-        empty={
-          <EmptyState
-            title="Todavía no hay tarifas"
-            description="Cada tipo de habitación nuevo crea su tarifa; también podés crear una con «+ Nueva tarifa»."
-          />
-        }
-        footer={
-          ownPriceRooms.length > 0 ? (
-            <p className="text-sm text-stone-500">
-              Con precio propio (se cambia en la pestaña Habitaciones): {ownPriceRooms.map((r) => r.code).join(", ")}.
-            </p>
-          ) : null
-        }
-      />
-
-      <section aria-labelledby="fin-de-semana" className="rounded-2xl border border-stone-200 bg-white shadow-sm p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
-            <h2 id="fin-de-semana" className="text-base font-semibold text-stone-900">
-              Qué días cuentan como fin de semana
-            </h2>
-            <p className="text-sm text-stone-600">
-              Noches de {weekendText}, para todo el hotel. Estadía con noches de los dos tipos:{" "}
-              {MIXED_STAY_RULES.find((r) => r.value === weekend.rule)?.label.toLowerCase()}.
-            </p>
+      {rates.length === 0 ? (
+        <EmptyState
+          title="Todavía no hay tarifas"
+          description="Cada tipo de habitación nuevo crea su tarifa; también podés crear una con «+ Nueva tarifa»."
+        />
+      ) : (
+        <>
+          <div className="hidden overflow-hidden rounded-[var(--alo-radius-card,18px)] border border-[var(--alo-line,#E4E4DF)] bg-[var(--alo-surface,#FFFFFF)] shadow-sm sm:block">
+            <table className="w-full border-separate border-spacing-0 text-sm">
+              <thead>
+                <tr className="text-left text-[11px] font-bold tracking-wider text-[var(--alo-muted,#5C6663)] uppercase">
+                  <th className="px-4 py-2.5">Tarifa</th>
+                  <th className="px-4 py-2.5">{capitalize(weekdayText)}</th>
+                  <th className="px-4 py-2.5">{capitalize(weekendText)}</th>
+                  <th className="px-4 py-2.5">Extras</th>
+                  <th className="px-4 py-2.5">Se aplica a</th>
+                  <th className="px-4 py-2.5">
+                    <span className="sr-only">Abrir</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--alo-line,#E4E4DF)]">
+                {rates.map((rate) => {
+                  const extras = extrasByRate.get(rate.id) ?? [];
+                  const href = canEdit ? lodgingHref(hotelId, { tab: "tarifas", edit: rate.id }) : undefined;
+                  const cell = (content: React.ReactNode, index: number) =>
+                    href ? (
+                      <Link
+                        href={href}
+                        aria-label={index === 0 ? rate.name : undefined}
+                        aria-hidden={index === 0 ? undefined : true}
+                        tabIndex={index === 0 ? undefined : -1}
+                        className="block outline-none focus-visible:underline"
+                      >
+                        {content}
+                      </Link>
+                    ) : (
+                      content
+                    );
+                  return (
+                    <tr key={rate.id} className="hover:bg-stone-50">
+                      <td className="px-4 py-2">
+                        {cell(<span className="font-bold text-[var(--alo-ink,#1C2624)]">{rate.name}</span>, 0)}
+                      </td>
+                      <td className="px-4 py-2">
+                        {cell(
+                          byOccupancy(rate) ? (
+                            tiersSummary(rate.occupancy)
+                          ) : (
+                            <span className="font-bold tabular-nums">{formatMoney(rate.night_cents)}</span>
+                          ),
+                          1,
+                        )}
+                      </td>
+                      <td className="px-4 py-2">
+                        {cell(
+                          byOccupancy(rate) ? (
+                            rate.occupancy.some((t) => t.weekend_night_cents != null) ? (
+                              tiersSummary(rate.occupancy, true)
+                            ) : (
+                              <span className="text-stone-400">igual</span>
+                            )
+                          ) : rate.weekend_night_cents != null ? (
+                            <span className="font-bold tabular-nums">{formatMoney(rate.weekend_night_cents)}</span>
+                          ) : (
+                            <span className="text-stone-400">{formatMoney(rate.night_cents)} · igual</span>
+                          ),
+                          2,
+                        )}
+                      </td>
+                      <td className="px-4 py-2">
+                        {cell(
+                          extras.length > 0 ? (
+                            <span className="text-[var(--alo-muted,#5C6663)]">
+                              {extras.map((e) => extraText(e)).join(" · ")}
+                            </span>
+                          ) : (
+                            <span className="text-stone-400">Sin extras</span>
+                          ),
+                          3,
+                        )}
+                      </td>
+                      <td className="px-4 py-2">
+                        {inUse(rate) ? appliesToCell(rate) : <span className="text-amber-700">Sin uso</span>}
+                      </td>
+                      <td aria-hidden="true" className="px-4 py-2 text-[var(--alo-muted,#5C6663)]">
+                        ›
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
-          {canEdit && !changingWeekend && (
-            <Link
-              href={lodgingHref(hotelId, { tab: "tarifas", cambiar: "finde" })}
-              scroll={false}
-              className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 px-4 text-sm font-medium hover:bg-stone-100"
-            >
-              Cambiar
-            </Link>
-          )}
-        </div>
-        {changingWeekend && (
-          <form action={setWeekendSettings} className="mt-4 space-y-4">
+
+          <ul className="space-y-3 sm:hidden">
+            {rates.map((rate) => {
+              const extras = extrasByRate.get(rate.id) ?? [];
+              const href = canEdit ? lodgingHref(hotelId, { tab: "tarifas", edit: rate.id }) : undefined;
+              const cardContent = (
+                <>
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="alo-display text-lg font-extrabold text-[var(--alo-ink,#1C2624)]">
+                      {rate.name}
+                    </span>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-[var(--alo-muted,#5C6663)]">
+                      <path d="m9 6 6 6-6 6" />
+                    </svg>
+                  </span>
+                  <span className="mt-2 grid grid-cols-2 gap-3">
+                    <span>
+                      <span className="block text-xs text-[var(--alo-muted,#5C6663)]">
+                        {capitalize(weekdayText)}
+                      </span>
+                      <span className="block text-base font-extrabold tabular-nums text-[var(--alo-ink,#1C2624)]">
+                        {byOccupancy(rate) ? tiersSummary(rate.occupancy) : formatMoney(rate.night_cents)}
+                      </span>
+                    </span>
+                    <span>
+                      <span className="block text-xs text-[var(--alo-muted,#5C6663)]">
+                        {capitalize(weekendText)}
+                      </span>
+                      {byOccupancy(rate) ? (
+                        rate.occupancy.some((t) => t.weekend_night_cents != null) ? (
+                          <span className="block text-base font-extrabold tabular-nums text-[var(--alo-ink,#1C2624)]">
+                            {tiersSummary(rate.occupancy, true)}
+                          </span>
+                        ) : (
+                          <span className="block text-sm text-stone-400">igual que la semana</span>
+                        )
+                      ) : rate.weekend_night_cents != null ? (
+                        <span className="block text-base font-extrabold tabular-nums text-[var(--alo-ink,#1C2624)]">
+                          {formatMoney(rate.weekend_night_cents)}
+                        </span>
+                      ) : (
+                        <>
+                          <span className="block text-base font-bold tabular-nums text-[var(--alo-muted,#5C6663)]">
+                            {formatMoney(rate.night_cents)}
+                          </span>
+                          <span className="block text-xs text-[var(--alo-muted,#5C6663)]">igual que la semana</span>
+                        </>
+                      )}
+                    </span>
+                  </span>
+                  <span className="mt-3 block border-t border-[var(--alo-line,#E4E4DF)] pt-2 text-[13px] text-[var(--alo-muted,#5C6663)]">
+                    {extras.length > 0 ? extras.map((e) => extraText(e)).join(" · ") : "Sin extras"}
+                  </span>
+                  <span className="mt-0.5 block text-[13px] text-[var(--alo-ink,#1C2624)]">
+                    {inUse(rate) ? (
+                      appliesTo(rate)
+                    ) : (
+                      <span className="font-medium text-amber-700">Sin uso</span>
+                    )}
+                  </span>
+                </>
+              );
+              return (
+                <li
+                  key={rate.id}
+                  className="rounded-[var(--alo-radius-card,18px)] border border-[var(--alo-line,#E4E4DF)] bg-[var(--alo-surface,#FFFFFF)] shadow-sm"
+                >
+                  {href ? (
+                    <Link
+                      href={href}
+                      aria-label={rate.name}
+                      className="block p-4 outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"
+                    >
+                      {cardContent}
+                    </Link>
+                  ) : (
+                    <div className="p-4">{cardContent}</div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+
+      {ownPriceRooms.length > 0 && (
+        <p className="text-sm text-[var(--alo-muted,#5C6663)]">
+          Con precio propio (se cambia en la pestaña Habitaciones): {ownPriceRooms.map((r) => r.code).join(", ")}.
+        </p>
+      )}
+
+      <h2 className="alo-display text-xl font-extrabold text-[var(--alo-ink,#1C2624)]">Para todo el hotel</h2>
+      <div className="grid gap-3 lg:grid-cols-3">
+        <section
+          aria-labelledby="fin-de-semana"
+          className="rounded-[var(--alo-radius-card,18px)] border border-[var(--alo-line,#E4E4DF)] bg-[var(--alo-surface,#FFFFFF)] p-5 shadow-sm"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-1">
+              <h3 id="fin-de-semana" className="text-base font-bold text-[var(--alo-ink,#1C2624)]">
+                Días de fin de semana
+              </h3>
+              <p className="text-sm text-[var(--alo-muted,#5C6663)]">
+                Noches de {weekendText}, para todo el hotel. Estadía con noches de los dos tipos:{" "}
+                {MIXED_STAY_RULES.find((r) => r.value === weekend.rule)?.label.toLowerCase()}.
+              </p>
+            </div>
+            {canEdit && (
+              <Link
+                href={lodgingHref(hotelId, { tab: "tarifas", cambiar: "finde" })}
+                scroll={false}
+                className="inline-flex min-h-11 shrink-0 items-center text-sm font-bold text-[var(--alo-accent,#134E48)] underline-offset-2 hover:underline"
+              >
+                Cambiar
+              </Link>
+            )}
+          </div>
+        </section>
+
+        <section
+          aria-labelledby="menores"
+          className="rounded-[var(--alo-radius-card,18px)] border border-[var(--alo-line,#E4E4DF)] bg-[var(--alo-surface,#FFFFFF)] p-5 shadow-sm"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-1">
+              <h3 id="menores" className="text-base font-bold text-[var(--alo-ink,#1C2624)]">
+                Menores por edad
+              </h3>
+              <p className="text-sm text-[var(--alo-muted,#5C6663)]">
+                {childBands.length > 0
+                  ? childBandsSummary(childBands)
+                  : "Sin tramos cargados: los menores no cambian el precio."}
+              </p>
+              <p className="text-xs text-[var(--alo-muted,#5C6663)]">
+                Para todo el hotel. Las reservas ya hechas conservan su precio.
+              </p>
+            </div>
+            {canEdit && (
+              <Link
+                href={lodgingHref(hotelId, { tab: "tarifas", cambiar: "menores" })}
+                scroll={false}
+                className="inline-flex min-h-11 shrink-0 items-center text-sm font-bold text-[var(--alo-accent,#134E48)] underline-offset-2 hover:underline"
+              >
+                Cambiar
+              </Link>
+            )}
+          </div>
+        </section>
+
+        <UsdAlertSection hotelId={hotelId} timezone={hotel.timezone} canEdit={canEdit} openPanel={changingDolar} />
+      </div>
+
+      {changingWeekend && (
+        <SidePanel
+          title="Días de fin de semana"
+          subtitle={`Qué días cuentan como fin de semana · para todo el hotel`}
+          closeHref={closeHref}
+          submit={{ form: "weekend-settings", label: "Guardar fin de semana" }}
+        >
+          <form id="weekend-settings" action={setWeekendSettings} className="space-y-4">
             <input type="hidden" name="hotelId" value={hotelId} />
             <fieldset>
-              <legend className="text-sm font-medium text-stone-700">
+              <legend className="text-sm font-bold text-[var(--alo-ink,#1C2624)]">
                 Noches de fin de semana (la noche que empieza ese día)
               </legend>
               <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
@@ -333,7 +504,7 @@ export async function RatesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
               </div>
             </fieldset>
             <fieldset>
-              <legend className="text-sm font-medium text-stone-700">
+              <legend className="text-sm font-bold text-[var(--alo-ink,#1C2624)]">
                 Si la estadía tiene noches de semana y de fin de semana
               </legend>
               <div className="mt-1 space-y-1">
@@ -345,66 +516,26 @@ export async function RatesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
                 ))}
               </div>
             </fieldset>
-            <div className="flex flex-wrap gap-2">
-              <button type="submit" className={primaryActionClass}>
-                Guardar fin de semana
-              </button>
-              <Link
-                href={closeHref}
-                scroll={false}
-                className="inline-flex min-h-11 items-center rounded-lg px-4 text-sm text-stone-600 hover:bg-stone-100"
-              >
-                Cancelar
-              </Link>
-            </div>
           </form>
-        )}
-      </section>
+        </SidePanel>
+      )}
 
-      <section aria-labelledby="menores" className="rounded-2xl border border-stone-200 bg-white shadow-sm p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
-            <h2 id="menores" className="text-base font-semibold text-stone-900">
-              Menores por edad
-            </h2>
-            <p className="text-sm text-stone-600">
-              {childBands.length > 0
-                ? childBandsSummary(childBands)
-                : "Sin tramos cargados: los menores no cambian el precio."}
-            </p>
-            <p className="text-xs text-stone-500">Para todo el hotel. Las reservas ya hechas conservan su precio.</p>
-          </div>
-          {canEdit && !changingChildren && (
-            <Link
-              href={lodgingHref(hotelId, { tab: "tarifas", cambiar: "menores" })}
-              scroll={false}
-              className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 px-4 text-sm font-medium hover:bg-stone-100"
-            >
-              Cambiar
-            </Link>
-          )}
-        </div>
-        {changingChildren && (
-          <form action={setChildAgeBands} className="mt-4 space-y-4">
+      {changingChildren && (
+        <SidePanel
+          title="Menores por edad"
+          subtitle="Para todo el hotel"
+          closeHref={closeHref}
+          submit={{ form: "child-bands", label: "Guardar tramos de edad" }}
+        >
+          <form id="child-bands" action={setChildAgeBands} className="space-y-4">
             <input type="hidden" name="hotelId" value={hotelId} />
             <ChildBandsFields initial={childBands} />
-            <div className="flex flex-wrap gap-2">
-              <button type="submit" className={primaryActionClass}>
-                Guardar tramos de edad
-              </button>
-              <Link
-                href={closeHref}
-                scroll={false}
-                className="inline-flex min-h-11 items-center rounded-lg px-4 text-sm text-stone-600 hover:bg-stone-100"
-              >
-                Cancelar
-              </Link>
-            </div>
+            <p className="text-xs text-[var(--alo-muted,#5C6663)]">
+              Para todo el hotel. Las reservas ya hechas conservan su precio.
+            </p>
           </form>
-        )}
-      </section>
-
-      <UsdAlertSection hotelId={hotelId} timezone={hotel.timezone} canEdit={canEdit} />
+        </SidePanel>
+      )}
 
       {query.nuevo && canEdit && (
         <SidePanel title="Nueva tarifa" closeHref={closeHref} submit={{ form: "rate-new", label: "Crear tarifa" }}>
@@ -631,6 +762,21 @@ export async function RatesTab({ hotel, query }: { hotel: HotelAccess; query: Lo
             </p>
           </PanelGroup>
         </SidePanel>
+      )}
+
+      {canEdit && !panelOpen && !changingWeekend && !changingChildren && !changingDolar && (
+        <ActionBar className="sm:hidden">
+          <Link
+            href={lodgingHref(hotelId, { tab: "tarifas", nuevo: "1" })}
+            scroll={false}
+            className="flex min-h-[var(--alo-primary-h,56px)] w-full items-center justify-center gap-2 rounded-[var(--alo-radius-btn-lg,16px)] bg-[var(--alo-accent,#134E48)] px-4 text-base font-bold text-white shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            Nueva tarifa
+          </Link>
+        </ActionBar>
       )}
     </>
   );

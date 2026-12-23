@@ -51,7 +51,7 @@ export function RateAssignForm({
       <input type="hidden" name="rateId" value={rateId} />
       {categories.length > 0 && (
         <fieldset>
-          <legend className="text-sm text-stone-700">Tipos de habitación</legend>
+          <legend className="text-sm font-bold text-[var(--alo-ink,#1C2624)]">Tipos de habitación</legend>
           <div className="mt-1 flex flex-wrap gap-x-4">
             {categories.map((c) => (
               <label key={c.id} className="inline-flex min-h-11 items-center gap-1.5 text-sm">
@@ -73,7 +73,7 @@ export function RateAssignForm({
       )}
       {rooms.length > 0 && (
         <fieldset>
-          <legend className="text-sm text-stone-700">Habitaciones (tarifa propia)</legend>
+          <legend className="text-sm font-bold text-[var(--alo-ink,#1C2624)]">Habitaciones (tarifa propia)</legend>
           <div className="mt-1 flex max-h-40 flex-wrap gap-x-4 overflow-y-auto">
             {rooms.map((r) => (
               <label key={r.id} className="inline-flex min-h-11 items-center gap-1.5 text-sm">
@@ -101,7 +101,7 @@ export function RateAssignForm({
       ) : (
         <button
           type="submit"
-          className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 px-4 text-sm font-medium hover:bg-stone-100"
+          className="inline-flex min-h-[var(--alo-control-h,44px)] items-center rounded-[var(--alo-radius-btn,12px)] border border-[var(--alo-accent,#134E48)] bg-white px-4 text-sm font-bold text-[var(--alo-accent,#134E48)] transition-colors hover:bg-[var(--alo-accent-soft,#E7EFED)]"
         >
           Aplicar a lo marcado
         </button>

@@ -427,11 +427,15 @@ test.describe("tarifas (D-199, E.129; pestaña Tarifas del Paquete 20)", () => {
 
     await login(page, DEMO.owner.email, DEMO.owner.password);
     await page.goto(`/dashboard/${hotelId}/rooms?tab=tarifas`);
-    const section = page.getByRole("region", { name: "Qué días cuentan como fin de semana" });
+    // «Para todo el hotel» (etapa 14): la tarjeta «Días de fin de semana»
+    // abre el panel aparte; la verificación es la misma, adentro del panel.
+    const section = page.getByRole("region", { name: "Días de fin de semana" });
     await section.getByRole("link", { name: "Cambiar" }).click();
-    await section.getByRole("checkbox", { name: "Domingo" }).check();
-    await section.getByRole("radio", { name: "Toda la estadía a precio de semana" }).check();
-    await section.getByRole("button", { name: "Guardar fin de semana" }).click();
+    const panel = page.getByRole("dialog", { name: "Días de fin de semana" });
+    await expect(panel).toBeVisible();
+    await panel.getByRole("checkbox", { name: "Domingo" }).check();
+    await panel.getByRole("radio", { name: "Toda la estadía a precio de semana" }).check();
+    await panel.getByRole("button", { name: "Guardar fin de semana" }).click();
     // Guardar redirige dos veces (/rates → /rooms?tab=tarifas) y la pestaña puede consultar el dólar:
     // con la suite completa en marcha la respuesta llegó a tardar más de 10 s.
     await expect(page.getByText("Fin de semana guardado")).toBeVisible({ timeout: 30_000 });
