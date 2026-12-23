@@ -4,15 +4,21 @@ import { PasswordFields } from "@/components/password-fields";
 import { RoleCheckboxes } from "@/components/role-checkboxes";
 import { requirePermission } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { ActionBar } from "@/components/ui/action-bar";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Field, inputClass } from "@/components/ui/field";
-import { FilterTable } from "@/components/ui/filter-table";
-import { PageTemplate, primaryActionClass } from "@/components/ui/page-template";
+import { Field } from "@/components/ui/field";
+import { primaryActionClass } from "@/components/ui/page-template";
 import { PanelGroup, SidePanel } from "@/components/ui/side-panel";
 import { Tabs } from "@/components/ui/tabs";
+
+import { bricolage, inter } from "../reception/fonts";
+import "./equipo-tokens.css";
+
+const inputClass =
+  "mt-1 block min-h-[var(--eq-control-h,44px)] w-full rounded-[var(--eq-radius-btn,12px)] border border-[var(--eq-line,#E4E4DF)] bg-white px-3 py-2 text-base text-[var(--eq-ink,#1C2624)] outline-none focus:border-[var(--eq-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20 sm:text-sm";
 
 import {
   createTeamMember,
@@ -202,18 +208,34 @@ export default async function TeamPage({
     for (const code of codesOf(member)) peopleByRole.set(code, (peopleByRole.get(code) ?? 0) + 1);
   }
 
+  const panelAbierto = Boolean(editing || query.nuevo);
+
   return (
-    <PageTemplate
-      title="Equipo"
-      description={`Quién trabaja en ${hotel.hotelName} y qué puede hacer cada uno. Las contraseñas se crean acá y se entregan por un canal seguro.`}
-      action={
-        tab === "personas" && roles.length > 0 ? (
-          <Link href={teamHref(hotelId, { tab: "personas", nuevo: "1" })} scroll={false} className={primaryActionClass}>
+    <div
+      className={`${inter.variable} ${bricolage.variable} equipo-scope -mx-4 -mt-8 space-y-6 px-4 pt-3 pb-28 sm:-mx-6 sm:px-6 lg:pb-10`}
+    >
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="eq-display text-[26px] leading-none font-extrabold text-[var(--eq-ink,#1C2624)] sm:text-3xl">
+            Equipo
+          </h1>
+          <p className="mt-1.5 text-[13px] text-[var(--eq-muted,#5C6663)]">
+            <span className="sm:hidden">Quién trabaja y qué puede hacer</span>
+            <span className="hidden sm:inline">
+              {`Quién trabaja en ${hotel.hotelName} y qué puede hacer cada uno. Las contraseñas se crean acá y se entregan por un canal seguro.`}
+            </span>
+          </p>
+        </div>
+        {tab === "personas" && roles.length > 0 && (
+          <Link
+            href={teamHref(hotelId, { tab: "personas", nuevo: "1" })}
+            scroll={false}
+            className={`${primaryActionClass} eq-new-desktop`}
+          >
             + Nuevo usuario
           </Link>
-        ) : undefined
-      }
-    >
+        )}
+      </header>
       <Tabs
         tone="accent"
         label="Equipo"
@@ -228,61 +250,81 @@ export default async function TeamPage({
       {ok && <Alert tone="ok">{ok}</Alert>}
 
       {tab === "personas" && (
-        <FilterTable
-          rows={visibleMembers}
-          rowKey={(m) => m.membership_id}
-          rowHref={(m) => teamHref(hotelId, { tab: "personas", q: query.q, edit: m.membership_id })}
-          rowLabel={(m) => `Persona ${m.full_name || m.email}`}
-          search={{
-            name: "q",
-            value: query.q ?? "",
-            placeholder: "Buscar por nombre o email…",
-            label: "Buscar personas por nombre o email",
-            keep: { tab: "personas" },
-          }}
-          columns={[
-            {
-              key: "person",
-              label: "Persona",
-              render: (m) => (
-                <span className="block">
-                  <span className="flex flex-wrap items-center gap-2 font-semibold text-[#1C2624]">
-                    {m.full_name || "(sin nombre)"}
-                    {m.user_id === myUserId && <Badge tone="info">Vos</Badge>}
-                    {m.is_platform_admin && <Badge tone="neutral">Admin global</Badge>}
-                  </span>
-                  <span className="block text-sm font-normal text-stone-600">{m.email}</span>
-                </span>
-              ),
-            },
-            {
-              key: "roles",
-              label: "Roles",
-              render: (m) => (
-                <span className="text-stone-700">
-                  {codesOf(m)
-                    .map((code) => roleNameByCode.get(code) ?? code)
-                    .join(", ")}
-                </span>
-              ),
-            },
-            {
-              key: "status",
-              label: "Acceso",
-              render: (m) => (
-                <Badge tone={m.status === "active" ? "success" : "neutral"}>
-                  {m.status === "active" ? "Acceso activo" : "Acceso desactivado"}
-                </Badge>
-              ),
-            },
-          ]}
-          empty={
+        <>
+          <form role="search" action={`/dashboard/${hotelId}/team`} method="get" className="max-w-md">
+            <input type="hidden" name="tab" value="personas" />
+            <label className="text-xs font-bold text-[var(--eq-ink,#1C2624)]" htmlFor="team-search">
+              Buscar
+            </label>
+            <input
+              id="team-search"
+              type="search"
+              name="q"
+              defaultValue={query.q ?? ""}
+              placeholder="Buscar por nombre o email…"
+              aria-label="Buscar personas por nombre o email"
+              autoComplete="off"
+              className={`${inputClass} sm:text-sm`}
+            />
+            <button type="submit" className="sr-only">
+              Buscar
+            </button>
+          </form>
+
+          {visibleMembers.length === 0 ? (
             <EmptyState
               title={q ? "Sin coincidencias" : "Todavía no hay usuarios en este hotel"}
               description={q ? "Probá con otro nombre o email." : "Creá el primero con «+ Nuevo usuario»."}
             />
-          }
-        />
+          ) : (
+            <ul className="max-w-2xl space-y-3">
+              {visibleMembers.map((m) => {
+                const displayName = m.full_name || "(sin nombre)";
+                const initial = (m.full_name || m.email || "?").trim().charAt(0).toUpperCase();
+                const disabled = m.status !== "active";
+                return (
+                  <li
+                    key={m.membership_id}
+                    className="rounded-[var(--eq-radius-card,18px)] border border-[var(--eq-line,#E4E4DF)] bg-[var(--eq-surface,#FFFFFF)] shadow-sm"
+                  >
+                    <Link
+                      href={teamHref(hotelId, { tab: "personas", q: query.q, edit: m.membership_id })}
+                      scroll={false}
+                      aria-label={`Persona ${m.full_name || m.email}`}
+                      className="flex items-center gap-3 p-4 outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="eq-display grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[var(--eq-accent-soft,#E7EFED)] text-lg font-extrabold text-[var(--eq-accent,#134E48)]"
+                      >
+                        {initial}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center gap-2 font-bold text-[var(--eq-ink,#1C2624)]">
+                          <span className="truncate">{displayName}</span>
+                          {m.user_id === myUserId && <Badge tone="info">Vos</Badge>}
+                          {m.is_platform_admin && <Badge tone="neutral">Admin global</Badge>}
+                        </span>
+                        <span className="block truncate text-sm text-[var(--eq-muted,#5C6663)]">{m.email}</span>
+                        <span className="block truncate text-sm text-[var(--eq-ink,#1C2624)]">
+                          {codesOf(m)
+                            .map((code) => roleNameByCode.get(code) ?? code)
+                            .join(", ")}
+                        </span>
+                        {disabled && (
+                          <span className="block text-sm font-bold text-red-700">Acceso desactivado</span>
+                        )}
+                      </span>
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-[var(--eq-muted,#5C6663)]">
+                        <path d="m9 6 6 6-6 6" />
+                      </svg>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
       )}
 
       {tab === "roles" && (
@@ -291,7 +333,7 @@ export default async function TeamPage({
             Qué puede hacer cada rol en {hotel.hotelName}. Una persona puede tener varios roles; los roles se
             asignan en la pestaña Personas.
           </p>
-          <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
+          <ul className="grid gap-3 sm:grid-cols-2">
             {roles.map((role) => {
               const perms = permissionsByRole.get(role.id) ?? [];
               const count = peopleByRole.get(role.code) ?? 0;
@@ -300,15 +342,19 @@ export default async function TeamPage({
                 items: perms.filter((p) => p.module === module),
               })).filter((g) => g.items.length > 0);
               return (
-                <li key={role.id} aria-label={`Rol ${role.name}`} className="px-5 py-4">
+                <li
+                  key={role.id}
+                  aria-label={`Rol ${role.name}`}
+                  className="rounded-[var(--eq-radius-card,18px)] border border-[var(--eq-line,#E4E4DF)] bg-[var(--eq-surface,#FFFFFF)] p-5 shadow-sm"
+                >
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <p className="font-semibold text-[#1C2624]">{role.name}</p>
-                    <p className="text-sm text-stone-600">
+                    <p className="eq-display text-lg font-extrabold text-[var(--eq-ink,#1C2624)]">{role.name}</p>
+                    <p className="text-sm text-[var(--eq-muted,#5C6663)]">
                       {count} {count === 1 ? "persona" : "personas"}
                     </p>
                   </div>
                   <details className="mt-2">
-                    <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium text-brand-800">
+                    <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-bold text-[var(--eq-accent,#134E48)] underline-offset-2 hover:underline">
                       Qué puede hacer ({perms.length} {perms.length === 1 ? "permiso" : "permisos"})
                     </summary>
                     <dl className="mt-2 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
@@ -462,6 +508,20 @@ export default async function TeamPage({
           )}
         </SidePanel>
       )}
-    </PageTemplate>
+      {tab === "personas" && roles.length > 0 && !panelAbierto && (
+        <ActionBar className="sm:hidden">
+          <Link
+            href={teamHref(hotelId, { tab: "personas", nuevo: "1" })}
+            scroll={false}
+            className="flex min-h-[var(--eq-primary-h,56px)] w-full items-center justify-center gap-2 rounded-[var(--eq-radius-btn-lg,16px)] bg-[var(--eq-accent,#134E48)] px-4 text-base font-bold text-white shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            Nuevo usuario
+          </Link>
+        </ActionBar>
+      )}
+    </div>
   );
 }

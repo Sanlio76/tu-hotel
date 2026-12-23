@@ -10200,3 +10200,17 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, build 0, `npm test` **607+474**; E2E del área (una corrida): `settings` + `backup` + `mp-connect` + `guest-portal-content` + `guest-rules-pdf` = **7 verdes, 2 skipped** (de entorno), sin tocar ninguna spec. Capturas QA `configuracion-computadora.png` y `configuracion-celular.png`.
 
 **Pendiente:** PR de esta rama y merge a master con CI verde (**sin publicar todavía**). Sigue Equipo (punto 22, último de la tanda).
+
+## 2026-12-23 14:14 (-03:00) - Equipo rediseñado completo (8.393)
+
+**Contexto:** rama `feat-equipo` desde master `c968fbd`, según `docs/diseno/equipo/` (LEEME punto 22), **sin publicar todavía** y sin tocar permisos, roles ni contraseñas: mismo permiso único `staff.manage`, mismas actions/RPCs, mismos campos/mensajes/confirmaciones y mismas protecciones (sin auto-editarse, sin tocar cuentas globales, último administrador). Tokens propios `--eq-*` acotados a `.equipo-scope`.
+
+**Hecho comprobado:**
+- **Personas en tarjetas:** avatar con inicial, nombre con badges «Vos»/«Admin global», email, roles y «Acceso desactivado» cuando aplica; la tarjeta entera enlaza al mismo `?edit=` con el mismo nombre accesible `Persona {nombre}`. Buscador GET por nombre/email con el mismo placeholder/label y sin paginación, como hoy.
+- **Detalle al costado en escritorio y a pantalla completa en celular** (mismo `SidePanel` por URL, grupos en tarjeta en celular vía CSS acotado): Roles, Puntos de venta y Contraseña con los mismos forms, botones y visibilidad condicional (global / yo / solo-lectura de POS). Restablecer sigue siendo el `<details>` de siempre dentro del panel (en celular el panel ya es pantalla completa); eliminar conserva su confirmación exacta («¿Eliminar a … de este hotel?», «Sí, eliminar», «Cancelar») y desactivar/reactivar sin confirmación, como hoy.
+- **Roles en tarjetas** (1 columna en celular, 2 en escritorio) con el mismo `<details>` «Qué puede hacer (N permisos)» y los mismos grupos/descripciones. «+ Nuevo usuario» arriba en escritorio y **barra fija abajo en celular** (mismo enlace `?nuevo=1`).
+- Spec `team.spec` actualizada solo en localizadores de lista (fila de tabla → tarjeta): mismas verificaciones de alta, roles, eliminar y aislamiento.
+
+**Verificación:** typecheck 0, lint 0, build 0, `npm test` **607+474**; E2E del área (una corrida): `team` + `own-password` + `pos-points` = **5 verdes**. Capturas QA `equipo-computadora.png` y `equipo-celular.png`.
+
+**Pendiente:** PR de esta rama y merge a master con CI verde (**sin publicar todavía**: con este módulo quedan los cuatro mergeados y sigue la publicación del lote autorizada en el pedido).

@@ -1,0 +1,50 @@
+/* Tokens del rediseño de Equipo (etapa 22 de la cola de diseños): solo
+ * aplican bajo .equipo-scope en la página de Equipo. */
+.equipo-scope {
+  --eq-bg: #f7f7f5;
+  --eq-surface: #ffffff;
+  --eq-line: #e4e4df;
+  --eq-ink: #1c2624;
+  --eq-muted: #5c6663;
+  --eq-accent: #134e48;
+  --eq-accent-soft: #e7efed;
+  --eq-radius-card: 18px;
+  --eq-radius-btn: 12px;
+  --eq-radius-btn-lg: 16px;
+  --eq-control-h: 44px;
+  --eq-primary-h: 56px;
+
+  background:
+    linear-gradient(var(--eq-bg), var(--eq-bg)) fixed;
+  font-family: var(--font-inter), system-ui, sans-serif;
+  color: var(--eq-ink);
+}
+
+.equipo-scope .eq-display {
+  font-family: var(--font-bricolage), system-ui, sans-serif;
+}
+
+/* El botón «+ Nuevo usuario» de la cabecera solo va en escritorio; en celular
+ * la acción principal es la barra fija inferior. */
+.eq-new-desktop {
+  display: none !important;
+}
+@media (min-width: 640px) {
+  .eq-new-desktop {
+    display: inline-flex !important;
+  }
+}
+
+/* Detalle de la persona a pantalla completa en celular: cada grupo de
+ * campos es una tarjeta. En escritorio el panel lateral no cambia. */
+@media (max-width: 639.98px) {
+  .equipo-scope [data-panel-body] {
+    background: var(--eq-bg);
+  }
+  .equipo-scope [data-panel-body] section {
+    background: var(--eq-surface);
+    border: 1px solid var(--eq-line);
+    border-radius: var(--eq-radius-card);
+    padding: 16px;
+  }
+}
