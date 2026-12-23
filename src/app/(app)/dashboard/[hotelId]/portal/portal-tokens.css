@@ -1,0 +1,27 @@
+/* Tokens del rediseño del Portal del huésped (editor del panel, etapa 20
+ * de la cola de diseños): solo aplican bajo .portal-scope y solo en clases
+ * del chrome del editor. La vista del huésped (/h/[slug]/mi-estadia) y el
+ * interior de la vista previa interna no usan estas variables. */
+.portal-scope {
+  --por-bg: #f7f7f5;
+  --por-surface: #ffffff;
+  --por-line: #e4e4df;
+  --por-ink: #1c2624;
+  --por-muted: #5c6663;
+  --por-accent: #134e48;
+  --por-accent-soft: #e7efed;
+  --por-radius-card: 18px;
+  --por-radius-btn: 12px;
+  --por-radius-btn-lg: 16px;
+  --por-control-h: 44px;
+  --por-primary-h: 56px;
+
+  background:
+    linear-gradient(var(--por-bg), var(--por-bg)) fixed;
+  font-family: var(--font-inter), system-ui, sans-serif;
+  color: var(--por-ink);
+}
+
+.portal-scope .por-display {
+  font-family: var(--font-bricolage), system-ui, sans-serif;
+}

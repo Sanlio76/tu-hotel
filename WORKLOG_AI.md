@@ -10170,3 +10170,18 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, build 0, `npm test` **607+474**; E2E del área (una corrida): `editor` (14) + `object-rotation` + `object-video` + `site-header` = **20 verdes**, sin tocar ninguna spec. Capturas QA `sitio-computadora.png` y `sitio-celular.png`.
 
 **Pendiente:** PR de esta rama y merge a master con CI verde (**sin publicar todavía**: el lote Sitio+Portal+Configuración+Equipo se publica al final). Sigue Portal del huésped (punto 20).
+
+## 2026-12-23 13:54 (-03:00) - Portal del huésped rediseñado completo (solo editor del panel) (8.391)
+
+**Contexto:** rama `feat-portal` desde master `b387202`, según `docs/diseno/portal/` (LEEME punto 20), **sin publicar todavía** y **sin tocar lo que ve el huésped**: el diff es `portal/page.tsx` (scope/encabezado) + `settings/guest-portal-editor.tsx` (chrome del editor) + `portal-tokens.css` nuevo; la vista pública (`/h/[slug]/mi-estadia`), `PortalBlockView` y el interior de la vista previa no cambiaron. Tokens `--por-*` acotados a `.portal-scope` (solo en `/portal`, sin filtrar a Configuración).
+
+**Hecho comprobado:**
+- **Tres columnas en escritorio** (bloques | edición | vista previa) y **pestañas Bloques/Vista previa en celular** (estado cliente; en escritorio no ocultan nada). El formulario de guardado ahora envuelve todo el editor (mismos hidden `hotelId/layout`, misma validación cliente y misma action/RPC) con «Ver como huésped» y «Guardar diseño del portal» arriba en escritorio y barra fija abajo en celular.
+- **Edición a pantalla completa en celular** (volver ‹, título por tipo, «Listo» fijo) y panel en la columna central en escritorio, con los **mismos campos, labels e ids** por tipo (incluidos Título ES/EN en foto, que la lámina omite). **«Borrar bloque» ahora también vive dentro de la edición** (texto rojo con la misma confirmación «¿Borrar este bloque?» / «Sí, borrar» / «No»); en la fila queda solo en escritorio.
+- **Editar página** abre la vista de la página en la columna central (o pantalla completa en celular) con los mismos nombres ES/EN; al crear una página se abre sola para nombrarla. Las pestañas de página conservan sus botones ←/→/Borrar con los mismos `data-testid` y aria-labels.
+- **Agregar bloque** como hoja inferior en celular (mismas 6 opciones) e inline en escritorio; filas sin handle en celular y con texto Ocultar/Mostrar/Fijo (mismos aria-labels, PIN deshabilitado como antes). Plantillas a pantalla completa en celular conservando preview real, confirmación en 2 pasos y Deshacer. Solo lectura: aviso ámbar arriba con el mismo texto y todos los controles deshabilitados como hoy (la lámina los muestra activos: prevalece la regla).
+- Sin cambios de specs: las 5 pruebas del editor pasaron tal cual.
+
+**Verificación:** typecheck 0, lint 0, build 0, `npm test` **607+474**; E2E del área (una corrida): `guest-portal-editor` + `guest-portal-pages` + `guest-portal-templates` + `guest-portal-media` = **5 verdes**, sin tocar ninguna spec. Capturas QA `portal-computadora.png` y `portal-celular.png`.
+
+**Pendiente:** PR de esta rama y merge a master con CI verde (**sin publicar todavía**). Sigue Configuración (punto 21, con la verificación de permisos de subdominio sin cambiar nada).
