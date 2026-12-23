@@ -1,0 +1,39 @@
+/* Tokens del rediseño de Reportes (etapa 18 de la cola de diseños): solo
+ * aplican bajo .reportes-scope, igual que los módulos anteriores acotaron
+ * los suyos. */
+.reportes-scope {
+  --rep-bg: #f7f7f5;
+  --rep-surface: #ffffff;
+  --rep-line: #e4e4df;
+  --rep-ink: #1c2624;
+  --rep-muted: #5c6663;
+  --rep-accent: #134e48;
+  --rep-accent-soft: #e7efed;
+  --rep-radius-card: 18px;
+  --rep-radius-btn: 12px;
+  --rep-radius-btn-lg: 16px;
+  --rep-control-h: 44px;
+  --rep-primary-h: 56px;
+
+  background:
+    linear-gradient(var(--rep-bg), var(--rep-bg)) fixed;
+  font-family: var(--font-inter), system-ui, sans-serif;
+  color: var(--rep-ink);
+}
+
+.reportes-scope .rep-display {
+  font-family: var(--font-bricolage), system-ui, sans-serif;
+}
+
+/* Paneles a pantalla completa en celular: cada grupo de campos es una tarjeta. */
+@media (max-width: 639.98px) {
+  .reportes-scope [data-panel-body] {
+    background: var(--rep-bg);
+  }
+  .reportes-scope [data-panel-body] section {
+    background: var(--rep-surface);
+    border: 1px solid var(--rep-line);
+    border-radius: var(--rep-radius-card);
+    padding: 16px;
+  }
+}
