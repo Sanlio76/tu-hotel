@@ -2,14 +2,20 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { Alert } from "@/components/ui/alert";
-import { Field, inputClass } from "@/components/ui/field";
-import { PageHeader } from "@/components/ui/page-header";
+import { Field } from "@/components/ui/field";
 import { requirePermission } from "@/lib/auth/session";
 import { ONBOARDING_STEPS, onboardingState } from "@/lib/onboarding";
 import { createClient } from "@/lib/supabase/server";
 import { getRoomPrices } from "@/lib/room-prices";
 
+import { bricolage, inter } from "../reception/fonts";
 import { confirmRoomsStep, saveBasicsStep, saveChargesStep, saveWebStep } from "./actions";
+import "./inicio-tokens.css";
+
+const inputClass =
+  "mt-1 block min-h-[var(--ini-control-h,44px)] w-full rounded-[var(--ini-radius-btn,12px)] border border-[var(--ini-line,#E4E4DF)] bg-white px-3 py-2 text-base text-[var(--ini-ink,#1C2624)] outline-none focus:border-[var(--ini-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20 sm:text-sm";
+
+const STEP_SHORT_LABELS = ["Datos y contacto", "Habitaciones y precios", "Reservas web", "Cargos a la habitación"];
 
 const TIMEZONES = [
   "America/Argentina/Buenos_Aires",
@@ -24,7 +30,7 @@ const TIMEZONES = [
 ];
 
 const buttonClass =
-  "rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700";
+  "fixed inset-x-3 bottom-3 z-40 flex min-h-[var(--ini-primary-h,56px)] items-center justify-center rounded-[var(--ini-radius-btn-lg,16px)] bg-[var(--ini-accent,#134E48)] px-5 text-base font-bold text-white shadow-sm transition-colors hover:bg-brand-700 lg:static lg:min-h-[var(--ini-control-h,44px)] lg:justify-self-start lg:rounded-[var(--ini-radius-btn,12px)] lg:px-5 lg:text-sm";
 
 type Contact = { email?: string | null; phone?: string | null; whatsapp?: string | null } | null;
 type Settings = {
@@ -73,17 +79,33 @@ export default async function OnboardingPage({
     (r) => (prices.get(r.id)?.night_cents ?? 0) > 0,
   ).length;
 
+  const showResumen = !state.pending && !(Number.isInteger(requested) && requested >= 1 && requested <= 4);
+
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <PageHeader
-        title="Configuración inicial"
-        description="Cuatro pasos para dejar el hotel listo. Podés pausar y seguir después: hasta terminar no se puede publicar el sitio ni recibir reservas web."
-        actions={
-          <Link href={`/dashboard/${hotelId}/calendar`} className="text-sm text-stone-600 underline hover:text-stone-800">
-            Seguir después
-          </Link>
-        }
-      />
+    <div
+      className={`${inter.variable} ${bricolage.variable} inicio-scope -mx-4 -mt-8 space-y-6 px-4 pt-3 pb-28 sm:-mx-6 sm:px-6 lg:pb-10`}
+    >
+      <div className="mx-auto w-full max-w-3xl space-y-6">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="ini-display text-[26px] leading-none font-extrabold text-[var(--ini-ink,#1C2624)] sm:text-3xl">
+            Configuración inicial
+          </h1>
+          <p className="mt-1.5 text-[13px] text-[var(--ini-muted,#5C6663)]">
+            <span className="sm:hidden">{STEP_SHORT_LABELS[current - 1]}</span>
+            <span className="hidden sm:inline">
+              Cuatro pasos para dejar el hotel listo. Podés pausar y seguir después: hasta terminar no se puede
+              publicar el sitio ni recibir reservas web.
+            </span>
+          </p>
+        </div>
+        <Link
+          href={`/dashboard/${hotelId}/calendar`}
+          className="inline-flex min-h-11 items-center text-sm font-bold text-[var(--ini-accent,#134E48)] underline-offset-2 hover:underline"
+        >
+          Seguir después
+        </Link>
+      </header>
 
       {!state.pending && (
         <Alert tone="ok" title="Configuración terminada">
@@ -92,7 +114,32 @@ export default async function OnboardingPage({
       )}
       {error && <Alert tone="error">{error}</Alert>}
 
-      <ol className="grid gap-2 sm:grid-cols-4" aria-label="Pasos">
+      <div className="sm:hidden">
+        <ol className="flex gap-1.5" aria-label="Pasos">
+          {ONBOARDING_STEPS.map((step, i) => {
+            const number = i + 1;
+            const done = state.done[step.key];
+            const active = number === current;
+            return (
+              <li key={step.key} className="flex-1">
+                <Link
+                  href={`/dashboard/${hotelId}/inicio?paso=${number}`}
+                  aria-current={active ? "step" : undefined}
+                  aria-label={`Paso ${number}: ${STEP_SHORT_LABELS[i]}`}
+                  className={`block h-2 rounded-full ${
+                    done || active ? "bg-[var(--ini-accent,#134E48)]" : "bg-[var(--ini-line,#E4E4DF)]"
+                  }`}
+                />
+              </li>
+            );
+          })}
+        </ol>
+        <p className="mt-2 text-xs font-semibold text-[var(--ini-muted,#5C6663)]">
+          Paso {current} de 4 · {STEP_SHORT_LABELS[current - 1]}
+        </p>
+      </div>
+
+      <ol className="hidden gap-2 sm:grid sm:grid-cols-4" aria-label="Pasos">
         {ONBOARDING_STEPS.map((step, i) => {
           const number = i + 1;
           const done = state.done[step.key];
@@ -102,13 +149,15 @@ export default async function OnboardingPage({
               <Link
                 href={`/dashboard/${hotelId}/inicio?paso=${number}`}
                 aria-current={active ? "step" : undefined}
-                className={`block rounded-2xl border p-3 text-xs ${
-                  active ? "border-brand-600 bg-brand-50" : "border-stone-200 bg-white hover:border-stone-300"
+                className={`block rounded-[var(--ini-radius-card,18px)] border p-3 text-xs shadow-sm ${
+                  active
+                    ? "border-[var(--ini-accent,#134E48)] bg-[var(--ini-accent-soft,#E7EFED)]"
+                    : "border-[var(--ini-line,#E4E4DF)] bg-[var(--ini-surface,#FFFFFF)] hover:border-stone-300"
                 }`}
               >
-                <span className="font-semibold">
+                <span className="font-bold text-[var(--ini-ink,#1C2624)]">
                   {done ? "✓ " : `${number}. `}
-                  {step.label}
+                  {STEP_SHORT_LABELS[i]}
                 </span>
                 <span className="mt-1 block text-stone-500">{done ? "Hecho" : "Falta"}</span>
               </Link>
@@ -117,7 +166,36 @@ export default async function OnboardingPage({
         })}
       </ol>
 
-      <section className="rounded-2xl border border-stone-200 bg-white shadow-sm p-6">
+      {showResumen ? (
+        <section className="space-y-4 rounded-[var(--ini-radius-card,18px)] border border-[var(--ini-line,#E4E4DF)] bg-[var(--ini-surface,#FFFFFF)] p-5 shadow-sm">
+          <h2 className="ini-display text-2xl font-extrabold text-[var(--ini-ink,#1C2624)]">¡Listo!</h2>
+          <p className="text-sm text-[var(--ini-muted,#5C6663)]">
+            Ya podés publicar el sitio y recibir reservas web. Estos datos se cambian en Configuración.
+          </p>
+          <ul className="divide-y divide-[var(--ini-line,#E4E4DF)]">
+            {ONBOARDING_STEPS.map((step, i) => (
+              <li key={step.key}>
+                <Link
+                  href={`/dashboard/${hotelId}/inicio?paso=${i + 1}`}
+                  className="flex min-h-11 items-center justify-between gap-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"
+                >
+                  <span className="font-semibold text-[var(--ini-ink,#1C2624)]">
+                    ✓ {STEP_SHORT_LABELS[i]}
+                  </span>
+                  <span className="text-[var(--ini-muted,#5C6663)]">Hecho ›</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <Link
+            href={`/dashboard/${hotelId}/calendar`}
+            className="flex min-h-[var(--ini-primary-h,56px)] w-full items-center justify-center rounded-[var(--ini-radius-btn-lg,16px)] bg-[var(--ini-accent,#134E48)] px-5 text-base font-bold text-white shadow-sm lg:w-auto"
+          >
+            Ir al calendario
+          </Link>
+        </section>
+      ) : (
+      <section className="rounded-[var(--ini-radius-card,18px)] border border-[var(--ini-line,#E4E4DF)] bg-[var(--ini-surface,#FFFFFF)] shadow-sm p-6">
         {current === 1 && (
           <form action={saveBasicsStep} className="grid gap-4">
             <input type="hidden" name="hotelId" value={hotelId} />
@@ -145,7 +223,7 @@ export default async function OnboardingPage({
                 <input name="contactWhatsapp" type="tel" defaultValue={contact?.whatsapp ?? ""} className={inputClass} />
               </Field>
             </div>
-            <button type="submit" className={`justify-self-start ${buttonClass}`}>
+            <button type="submit" className={buttonClass}>
               Guardar y seguir
             </button>
           </form>
@@ -162,10 +240,16 @@ export default async function OnboardingPage({
               </Link>
               . Hace falta al menos una habitación activa con precio.
             </p>
-            <p className="text-sm" data-testid="rooms-with-price">
-              Habitaciones activas con precio: <strong>{roomsWithPrice}</strong>
-            </p>
-            <button type="submit" className={`justify-self-start ${buttonClass}`}>
+            <div
+              className="rounded-[var(--ini-radius-btn-lg,16px)] bg-[var(--ini-accent-soft,#E7EFED)] p-4"
+              data-testid="rooms-with-price"
+            >
+              <p className="text-sm text-[var(--ini-muted,#5C6663)]">Habitaciones activas con precio</p>
+              <p className="ini-display mt-0.5 text-3xl font-extrabold tabular-nums text-[var(--ini-accent,#134E48)]">
+                {roomsWithPrice}
+              </p>
+            </div>
+            <button type="submit" className={buttonClass}>
               Listo, seguir
             </button>
           </form>
@@ -229,7 +313,7 @@ export default async function OnboardingPage({
                 check-in se habilita sin seña.
               </span>
             </label>
-            <button type="submit" className={`justify-self-start ${buttonClass}`}>
+            <button type="submit" className={buttonClass}>
               Guardar y seguir
             </button>
           </form>
@@ -249,12 +333,14 @@ export default async function OnboardingPage({
               <input type="checkbox" name="requiresAdult" defaultChecked={settings.pos_charge_requires_adult ?? false} />
               <span>Pedir que confirme un adulto de la habitación.</span>
             </label>
-            <button type="submit" className={`justify-self-start ${buttonClass}`}>
+            <button type="submit" className={buttonClass}>
               Guardar y terminar
             </button>
           </form>
         )}
       </section>
+      )}
+      </div>
     </div>
   );
 }

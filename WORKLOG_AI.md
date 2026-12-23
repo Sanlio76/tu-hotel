@@ -10227,3 +10227,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Efecto vigente:** quedan publicados los rediseños de los cuatro paneles desde master `7c1e3a7`. La verificación de dominio de Configuración (E.263) **no** forma parte de esta publicación: el servidor ya frenaba con `staff.manage` y sigue igual; queda la tarea aparte para decisión del responsable.
 
 **Pendiente:** merge de este registro. La cola de diseños de módulos (puntos 12–22) quedó completa; faltan solo las tareas anotadas en BACKLOG cuando se pidan (E.257 «Abrir venta», E.263 dominio).
+
+## 2026-12-23 14:34 (-03:00) - Inicio/Avisos/Hoteles rediseñado completo (8.395)
+
+**Contexto:** rama `feat-inicio-avisos` desde master `f736451`, según `docs/diseno/inicio-avisos-hoteles/` (LEEME punto 23), **sin publicar todavía** y sin tocar lógica: el asistente ya guardaba por paso (mismas 4 actions/RPCs, mismo `?paso=` con salto libre y mismo primer paso pendiente), Avisos conserva sus 4 actions y el límite de 50, y el selector conserva destinos y redirects de 1 hotel. Tokens compartidos `--ini-*` acotados a `.inicio-scope` en las tres pantallas.
+
+**Hecho comprobado:**
+- **Inicio:** barra segmentada móvil con «Paso N de 4» (enlaces a cada paso, misma navegación libre de hoy) y tarjetas de pasos en escritorio con etiquetas cortas; subtítulo por tamaño; cada botón de paso fijo abajo en celular y en su lugar en escritorio (mismo submit del form de cada paso). El conteo de habitaciones con precio va en tarjeta con número grande (mismo `data-testid`). Completado el asistente y sin `?paso=` explícito, se muestra el resumen «¡Listo!» con las 4 filas enlazadas a cada paso (re-editar sigue siendo posible entrando por `?paso=N`, como hoy) y el CTA al calendario.
+- **Avisos:** título «Avisos» con el mismo conteo exacto sin leer; grupos por tipo con su badge; tarjetas con acento izquierdo en no leídas, «Marcar leída» y «Borrar» como acciones de texto (mismos botones, preguntas y confirmaciones exactas, baja lógica igual); «Marcar todas leídas»/«Borrar leídas» arriba como píldoras. Las novedades importantes quedan en columna lateral en escritorio y arriba en celular, con los mismos enlaces a Novedades. Vacío con el mismo texto.
+- **Tus hoteles:** título «Tus hoteles», tarjetas con avatar de inicial, nombre y **solo el rol** (sin «N permisos» ni slug), mismo destino `/calendar`; sin acceso con el texto fusionado de la lámina en celular y el texto actual en escritorio. El redirect de un solo hotel no cambió.
+
+**Verificación:** typecheck 0, lint 0, build 0, `npm test` **607+474**; E2E del área (una corrida): `onboarding` + `notifications` + `sidebar` + `panel` = **7 verdes, 1 skipped**, sin tocar ninguna spec. Capturas QA `inicio-celular.png`, `inicio-computadora.png` y `avisos-celular.png` (onboarding del demo marcado pendiente solo para la captura, ya restaurado; el selector no se capturó porque el demo tiene un solo hotel y entra directo, igual que en las specs).
+
+**Pendiente:** PR de esta rama y merge a master con CI verde (**sin publicar todavía**: el lote Inicio+Acceso+Administración+Organizadores se publica al final). Sigue Acceso (punto 24).
