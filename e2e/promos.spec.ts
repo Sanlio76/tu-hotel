@@ -57,7 +57,7 @@ test.describe("promos y estadía mínima (D-199, E.131)", () => {
     await page.getByRole("link", { name: "+ Nueva promo" }).click();
     const form = page.getByRole("dialog", { name: "Nueva promo" });
     await form.getByLabel(/^Nombre/).fill(PROMO);
-    await form.getByLabel("Tipo").selectOption("discount");
+    await form.getByRole("radio", { name: /Descuento/ }).check();
     // La etiqueta del tipo incluye la opción «Descuento (%)»: se busca el campo numérico.
     await form.getByRole("spinbutton", { name: "Descuento (%)" }).fill("10");
     await form.getByLabel(/^Desde/).fill(startsOn);
@@ -65,7 +65,8 @@ test.describe("promos y estadía mínima (D-199, E.131)", () => {
     await form.getByRole("button", { name: "Crear promo" }).click();
     await expect(page.getByText(`Promo «${PROMO}» guardada`)).toBeVisible();
     const promoLink = page.getByRole("link", { name: `Promo ${PROMO}`, exact: true });
-    const item = page.getByRole("row").filter({ has: promoLink });
+    // Con tarjetas (etapa 15) ya no hay fila de tabla: la tarjeta es el ítem.
+    const item = page.getByRole("listitem").filter({ has: promoLink });
     await expect(item).toContainText("10 % de descuento");
     await expect(item).toContainText("Próxima");
 
@@ -82,15 +83,23 @@ test.describe("promos y estadía mínima (D-199, E.131)", () => {
     await page.goto(`/h/demo-giraldilla/reservar?checkin=${isoPlus(201)}&checkout=${isoPlus(203)}`);
     await expect(page.getByText(PROMO).first()).toBeVisible();
 
-    // Fecha especial con estadía mínima.
+    // Fecha especial con estadía mínima (etapa 15): vive en el panel de
+    // «Para todo el hotel», al que se entra con «Cambiar».
     await page.goto(`/dashboard/${hotelId}/rooms?tab=promos`);
-    await page.getByLabel("Nombre (p. ej. Fin de año)").fill(SPECIAL);
-    await page.getByLabel("Primera noche").fill(isoPlus(300));
-    await page.getByLabel("Última noche").fill(isoPlus(301));
-    await page.getByLabel("Mínimo de noches", { exact: true }).fill("3");
-    await page.getByRole("button", { name: "Agregar fecha especial" }).click();
+    await page.getByRole("link", { name: "Cambiar" }).click();
+    const minPanel = page.getByRole("dialog", { name: "Estadía mínima" });
+    await expect(minPanel).toBeVisible();
+    await minPanel.getByLabel("Nombre (p. ej. Fin de año)").fill(SPECIAL);
+    await minPanel.getByLabel("Primera noche").fill(isoPlus(300));
+    await minPanel.getByLabel("Última noche").fill(isoPlus(301));
+    await minPanel.getByLabel("Mínimo de noches", { exact: true }).fill("3");
+    await minPanel.getByRole("button", { name: "Agregar fecha especial" }).click();
     await expect(page.getByText("Fecha especial creada")).toBeVisible();
-    const special = page.getByRole("listitem").filter({ hasText: SPECIAL });
+    await page.getByRole("link", { name: "Cambiar" }).click();
+    const special = page
+      .getByRole("dialog", { name: "Estadía mínima" })
+      .getByRole("listitem")
+      .filter({ hasText: SPECIAL });
     await expect(special).toContainText("mínimo 3 noches");
     await special.getByRole("button", { name: "Quitar" }).click();
     await expect(page.getByText("Fecha especial quitada")).toBeVisible();
@@ -121,7 +130,7 @@ test.describe("promos y estadía mínima (D-199, E.131)", () => {
       await page.getByRole("link", { name: "+ Nueva promo" }).click();
       const form = page.getByRole("dialog", { name: "Nueva promo" });
       await form.getByLabel(/^Nombre/).fill(name);
-      await form.getByLabel("Tipo").selectOption("discount");
+      await form.getByRole("radio", { name: /Descuento/ }).check();
       await form.getByRole("spinbutton", { name: "Descuento (%)" }).fill("10");
       await expect(
         form.getByText("De 0 a 10. Si aplican dos promos, gana la de mayor prioridad"),

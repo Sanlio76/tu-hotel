@@ -10068,3 +10068,18 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, build 0, `npm test` **604+474**; E2E del área (una corrida + re-corrida de la spec del dólar tras el ajuste de secuencia): **21 verdes** (`rates` 5, `rates-occupancy` 3, `usd-alert` 2, `lodging`, `rooms-rate`, `iphone-filas`, `panels`). Capturas QA `tarifas-computadora.png`, `tarifas-celular.png` y `tarifas-finde-celular.png`.
 
 **Pendiente:** PR de esta rama y merge a master con CI verde (**sin publicar todavía**). Sigue Promos (punto 15). El formulario de menores no tiene E2E de UI (solo unitarios/DB): se verificó por captura y por los mismos campos/valores que hoy.
+
+## 2026-12-23 12:28 (-03:00) - Promos rediseñado completo (8.384)
+
+**Contexto:** rama `feat-promos` desde master `ce8c51a`, según `docs/diseno/alojamiento-promos/` (LEEME: «Promos en tarjetas y estadía mínima en «Para todo el hotel». Mismas funciones y reglas»), **sin publicar todavía** y **sin tocar la regla de promo/precio**: el diff no incluye `rates/promos/actions.ts`, `lib/promos.ts`, `stay-price.ts` ni migraciones. CABECERA: Promos se sumó a la rama nueva y se eliminó el fallback `PageTemplate` (las cuatro pestañas quedan en el scope).
+
+**Hecho comprobado:**
+- **Cotización igual antes/después (pedido expreso):** la misma reserva de prueba fijada ANTES (`stayPrice`: persona extra **53.800.000** centavos / por tramos **46.600.000**, línea por línea) dio **byte a byte igual** DESPUÉS. La promo en sí la calcula la base (`room_stay_quote_people`, 0137) y `tests/db/promos` no se tocó; `npm test` incluye esas suites de cotización en verde.
+- **Lista en tarjetas:** chip de estado (Vigente/Próxima/Vencida con la misma lógica de `promoState`), nombre, valor grande («10 % de descuento» / «$ X por N noches»), detalle corto (fechas · base · prioridad · mínimo) y alcance («Todas las tarifas» / «Tarifas: …»). Las alertas ámbar de vencimiento conservan su texto. Un único enlace «Promo {nombre}» por tarjeta si hay `rates.edit`.
+- **Estadía mínima en «Para todo el hotel»:** tarjeta con resumen (tarifas y fechas especiales con mínimo, o «Sin mínimo cargado») y «Cambiar» que abre su panel (`?cambiar=estadia`) con **los mismos tres formularios** (por tarifa, alta y baja de fecha especial), mismos labels y botones. Sin `rates.edit`, resumen solo lectura.
+- **Paneles nueva/editar:** de ventana ancha centrada (760 px) a **lateral de 480 px** como el resto de Alojamiento (celular pantalla completa igual). «Tipo» y «Noches de más» y «Las fechas cuentan por» como tarjetas de radio (mismos `name`/valores; los campos del tipo no elegido siguen en el DOM ocultos y el servidor los anula por tipo, como antes); etiquetas cortas de lámina («Noches», «Precio ($)») y tarifas como chips con checkbox real. Archivar conserva `ConfirmSubmit` y su texto (no «Volver» de la lámina, por el compartido).
+- Specs actualizadas solo en localizadores/aserciones de tamaño: `promos.spec` (fila→tarjeta, `Tipo` select→radio, fecha especial vía panel) y `panels.spec` (ancho 760 centrado→480 lateral, labels cortos, radio de descuento). Sin debilitar verificaciones de montos/DB.
+
+**Verificación:** typecheck 0, lint 0, build 0, `npm test` **604+474**; E2E del área (una corrida): `promos` + `panels` + `lodging` + `iphone-filas` = **10 verdes**. Capturas QA `promos-computadora.png`, `promos-celular.png` (estado vacío del demo) y `promos-nueva-celular.png`; el contenido de tarjeta quedó verificado por E2E.
+
+**Pendiente:** PR de esta rama y merge a master con CI verde (**sin publicar todavía**: con este módulo quedan los cuatro de Alojamiento mergeados y sigue la publicación del lote autorizada en el pedido).

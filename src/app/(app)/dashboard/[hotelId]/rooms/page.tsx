@@ -5,7 +5,7 @@ import { isModuleEnabled } from "@/lib/hotel-modules";
 import { can } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { Alert } from "@/components/ui/alert";
-import { PageTemplate, primaryActionClass } from "@/components/ui/page-template";
+import { primaryActionClass } from "@/components/ui/page-template";
 import { Tabs } from "@/components/ui/tabs";
 
 import { bricolage, inter } from "../reception/fonts";
@@ -107,10 +107,9 @@ export default async function LodgingPage({
     </>
   );
 
-  // Habitaciones (etapa 12), Tipos (etapa 13) y Tarifas (etapa 14):
-  // cabecera y pestañas nuevas solo en esas pestañas; Promos conserva el
-  // PageTemplate/Tabs de siempre hasta su etapa.
-  if (tab === "habitaciones" || tab === "tipos" || tab === "tarifas") {
+  // Habitaciones (etapa 12), Tipos (etapa 13), Tarifas (etapa 14) y Promos
+  // (etapa 15): las cuatro pestañas usan la cabecera y pestañas nuevas.
+  if (tab === "habitaciones" || tab === "tipos" || tab === "tarifas" || tab === "promos") {
     return (
       <div
         className={`${inter.variable} ${bricolage.variable} alojamiento-scope -mx-4 -mt-8 space-y-4 px-4 pt-3 pb-10 sm:-mx-6 sm:px-6`}
@@ -145,31 +144,17 @@ export default async function LodgingPage({
           <RoomsTab hotel={hotel} query={query} />
         ) : tab === "tipos" ? (
           <TypesTab hotel={hotel} query={query} />
-        ) : (
+        ) : tab === "tarifas" ? (
           <RatesTab hotel={hotel} query={query} />
+        ) : (
+          <PromosTab hotel={hotel} query={query} />
         )}
       </div>
     );
   }
 
-  return (
-    <PageTemplate
-      title="Alojamiento y tarifas"
-      description="Qué habitaciones tiene el hotel y cuánto cobra cada una. Las reservas ya hechas conservan su precio."
-      action={
-        canCreate[tab] ? (
-          <Link href={lodgingHref(hotelId, { tab, nuevo: "1" })} scroll={false} className={primaryActionClass}>
-            {NEW_LABELS[tab]}
-          </Link>
-        ) : undefined
-      }
-    >
-      {tabsNode("accent")}
-      {alertsNode}
-
-      {tab === "promos" && <PromosTab hotel={hotel} query={query} />}
-    </PageTemplate>
-  );
+  // Inalcanzable: `tab` siempre es una de las cuatro pestañas de arriba.
+  return null;
 }
 
 type CountQuery = {

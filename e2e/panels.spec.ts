@@ -108,7 +108,8 @@ test.describe("Paneles: tamaño y orden (Paquete 22)", () => {
     ]);
 
     await checkPanel(page, `/dashboard/${hotelId}/rooms?tab=promos&nuevo=1`, "Nueva promo", "Crear promo", "nueva-promo");
-    await expect(page.getByRole("dialog", { name: "Nueva promo" })).toHaveAttribute("data-panel-size", "wide");
+    // Etapa 15: las promos pasaron de ventana ancha centrada a lateral de 480 px.
+    await expect(page.getByRole("dialog", { name: "Nueva promo" })).toHaveAttribute("data-panel-size", "medium");
 
     await checkPanel(
       page,
@@ -119,14 +120,14 @@ test.describe("Paneles: tamaño y orden (Paquete 22)", () => {
     );
     await checkPanel(page, `/dashboard/${hotelId}/rooms?tab=tipos&edit=${type!.id}`, type!.name as string, "Guardar cambios", "editar-tipo");
 
-    // En escritorio, el lateral mide 480 px y la ventana ancha 760 px, centrada.
+    // En escritorio, todos los paneles laterales miden 480 px pegados a la derecha.
     await page.setViewportSize({ width: 1440, height: 900 });
     const sideBox = await page.getByRole("dialog").boundingBox();
     expect(Math.round(sideBox!.width)).toBe(480);
     await page.goto(`/dashboard/${hotelId}/rooms?tab=promos&nuevo=1`);
-    const wideBox = await page.getByRole("dialog", { name: "Nueva promo" }).boundingBox();
-    expect(Math.round(wideBox!.width)).toBe(760);
-    expect(Math.abs(wideBox!.x + wideBox!.width / 2 - 720)).toBeLessThanOrEqual(1);
+    const promoBox = await page.getByRole("dialog", { name: "Nueva promo" }).boundingBox();
+    expect(Math.round(promoBox!.width)).toBe(480);
+    expect(Math.round(promoBox!.x + promoBox!.width)).toBe(1440);
 
     // Con el menú lateral fijado abierto, los paneles no toman el ancho del menú (8.211: la regla
     // del menú alcanzaba a cualquier `aside` y dejaba la ventana de la promo en 256 px).
@@ -135,7 +136,7 @@ test.describe("Paneles: tamaño y orden (Paquete 22)", () => {
     await page.goto(`/dashboard/${hotelId}/rooms?tab=promos&nuevo=1`);
     await expect(page.locator(".app-shell")).toHaveAttribute("data-sidebar", "expanded");
     const wideOpen = page.getByRole("dialog", { name: "Nueva promo" });
-    expect(Math.round((await wideOpen.boundingBox())!.width)).toBe(760);
+    expect(Math.round((await wideOpen.boundingBox())!.width)).toBe(480);
     await expectTidy(page, wideOpen);
     await page.goto(`/dashboard/${hotelId}/rooms?edit=${room!.id}`);
     expect(Math.round((await page.getByRole("dialog").boundingBox())!.width)).toBe(480);
@@ -147,19 +148,19 @@ test.describe("Paneles: tamaño y orden (Paquete 22)", () => {
     for (const group of ["Qué es", "Cuánto", "Cuándo", "A qué se aplica"]) {
       await expect(dialog.getByRole("heading", { name: group, exact: true })).toBeVisible();
     }
-    await expect(dialog.getByLabel("Paquete: noches", { exact: true })).toBeVisible();
+    await expect(dialog.getByLabel("Noches", { exact: true })).toBeVisible();
     await expect(dialog.getByRole("spinbutton", { name: "Descuento (%)" })).toBeHidden();
-    await dialog.getByLabel("Tipo").selectOption("discount");
+    await dialog.getByRole("radio", { name: /Descuento/ }).check();
     await expect(dialog.getByRole("spinbutton", { name: "Descuento (%)" })).toBeVisible();
-    await expect(dialog.getByLabel("Paquete: noches", { exact: true })).toBeHidden();
+    await expect(dialog.getByLabel("Noches", { exact: true })).toBeHidden();
   });
 
   test("Crear una promo de paquete y una de descuento desde el formulario nuevo", async ({ page }) => {
     await page.goto(`/dashboard/${hotelId}/rooms?tab=promos&nuevo=1`);
     let dialog = page.getByRole("dialog", { name: "Nueva promo" });
     await dialog.getByLabel(/^Nombre/).fill(PACKAGE_PROMO);
-    await dialog.getByLabel("Paquete: noches", { exact: true }).fill("3");
-    await dialog.getByLabel("Paquete: precio ($)").fill("90000");
+    await dialog.getByLabel("Noches", { exact: true }).fill("3");
+    await dialog.getByLabel("Precio ($)", { exact: true }).fill("90000");
     await dialog.getByLabel("Mínimo de noches (opcional)").fill("2");
     await dialog.getByRole("button", { name: "Crear promo" }).click();
     await expect(page.getByText(`Promo «${PACKAGE_PROMO}» guardada`)).toBeVisible();
@@ -167,7 +168,7 @@ test.describe("Paneles: tamaño y orden (Paquete 22)", () => {
     await page.goto(`/dashboard/${hotelId}/rooms?tab=promos&nuevo=1`);
     dialog = page.getByRole("dialog", { name: "Nueva promo" });
     await dialog.getByLabel(/^Nombre/).fill(DISCOUNT_PROMO);
-    await dialog.getByLabel("Tipo").selectOption("discount");
+    await dialog.getByRole("radio", { name: /Descuento/ }).check();
     await dialog.getByRole("spinbutton", { name: "Descuento (%)" }).fill("15");
     await dialog.getByLabel("Día en que se reserva").check();
     await dialog.getByRole("button", { name: "Crear promo" }).click();
