@@ -1,0 +1,19 @@
+/* Tokens del rediseño de Sitio web (editor del panel, etapa 19 de la cola
+ * de diseños): solo aplican bajo .sitio-scope y solo en clases del chrome
+ * del editor. El lienzo, la vista previa interna y la web pública
+ * (/h/[slug]) no usan estas variables: sus estilos salen del borrador. */
+.sitio-scope {
+  --sit-bg: #f7f7f5;
+  --sit-surface: #ffffff;
+  --sit-line: #e4e4df;
+  --sit-ink: #1c2624;
+  --sit-muted: #5c6663;
+  --sit-accent: #134e48;
+  --sit-accent-soft: #e7efed;
+  --sit-warn-bg: #fff6e0;
+  --sit-radius-card: 18px;
+  --sit-radius-btn: 12px;
+  --sit-radius-btn-lg: 16px;
+  --sit-control-h: 44px;
+  --sit-primary-h: 56px;
+}

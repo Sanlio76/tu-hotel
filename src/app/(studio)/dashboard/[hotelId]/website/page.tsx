@@ -6,6 +6,7 @@ import { getWebsiteDraft, getWebsitePublished, type WebsiteContent } from "@/lib
 import { websiteContentSchema } from "@/lib/website-schema";
 
 import { WebsiteEditor } from "./editor";
+import "./sitio-tokens.css";
 
 
 export default async function WebsitePage({
@@ -95,7 +96,7 @@ export default async function WebsitePage({
   };
 
   return (
-    <div className={`${SITE_FONT_VARIABLES} h-full`}>
+    <div className={`${SITE_FONT_VARIABLES} sitio-scope h-full`}>
       <WebsiteEditor
         hotelId={hotelId}
         hotelName={hotel.hotelName}

@@ -10156,3 +10156,17 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Efecto vigente:** quedan publicados Comercio, Agenda y Reportes desde master `639b1bf`, incluido el CSV de reportes en pesos (antes en centavos). La corrección de «Abrir venta» (E.257) **no** forma parte de esta publicación: sigue como tarea aparte en BACKLOG.
 
 **Pendiente:** merge de este registro. La cola de diseños de módulos (puntos 12–18) quedó completa; faltan solo las tareas anotadas en BACKLOG cuando se pidan (p. ej. E.257).
+
+## 2026-12-23 13:41 (-03:00) - Sitio web rediseñado completo (solo chrome del editor) (8.390)
+
+**Contexto:** rama `feat-sitio-web` desde master `b749e64`, según `docs/diseno/sitio-web/` (LEEME punto 19: «Solo estilo nuevo, mismas funciones y permisos»), **sin publicar todavía** y **sin tocar lo que ven los visitantes**: el diff es solo `website/page.tsx` (scope) + `website/editor.tsx` (clases del chrome) + `sitio-tokens.css` nuevo; `canvas-editor.tsx`, los paneles hijos, las actions, la preview y **toda la web pública (`/h/[slug]`, `SiteVisual`) quedaron intactos**.
+
+**Hecho comprobado:**
+- **Scope acotado:** `.sitio-scope` con variables `--sit-*` aplicado solo en la raíz del editor del panel (`(studio)`), nunca en `/preview` ni en `/h/[slug]`. Sin selectores genéricos sobre el lienzo: los objetos del canvas conservan sus estilos inline del borrador y la paridad editor↔publicado.
+- **Chrome de escritorio:** bordes y acentos con las variables del scope, segmented «Páginas|Editar» y «Escritorio|Celular» como píldoras, Publicar píldora, riel y paneles con el mismo ancho/geometría (sin mover el lienzo: los clics por coordenadas de la suite no cambian).
+- **Teléfono:** título «Sitio web / {hotel}» con pill de estado, nota en tarjeta suave, selector de página como card, tarjetas de objetos con radio/sombra del sistema, hoja inferior con título por tipo y ✕ de cierre (conservando Descripción obligatoria y Enlace, que la lámina omite pero son regla), «Listo» a todo ancho, y **Publicar como barra fija inferior** (mismo botón, handler y disabled que el del header, que se retira en teléfono). El aviso de botones sin destino pasa a hoja inferior en teléfono con los mismos textos y botones («Revisar vínculos» primario a la izquierda).
+- Sin cambios de specs: las 20 pruebas del editor pasaron tal cual, incluidas las verificaciones de salida a la web pública (publicar y ver en `/h/demo-giraldilla`).
+
+**Verificación:** typecheck 0, lint 0, build 0, `npm test` **607+474**; E2E del área (una corrida): `editor` (14) + `object-rotation` + `object-video` + `site-header` = **20 verdes**, sin tocar ninguna spec. Capturas QA `sitio-computadora.png` y `sitio-celular.png`.
+
+**Pendiente:** PR de esta rama y merge a master con CI verde (**sin publicar todavía**: el lote Sitio+Portal+Configuración+Equipo se publica al final). Sigue Portal del huésped (punto 20).
