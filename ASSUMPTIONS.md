@@ -613,6 +613,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** el modelo del borrador (apartado bloqueante por línea con `held_until`, re-chequeo al confirmar, pago tardío registrado con `late_payment_review` que confirma solo si la habitación sigue libre, re-apartado permitido con tope en el vencimiento general y habitación concreta desde el alta) refleja las recomendaciones del plan; si el responsable elige otra opción en alguna decisión, el SQL y el plan se ajustan en esa sección antes de implementar, sin cambiar el resto.
 - **Impacto si cambia:** la Decisión 2 (confirmar o devolver el pago tardío con habitación libre) cambia solo el tramo final de `confirm_web_payment`; la 1 (re-apartado) solo `start_web_payment_hold`; la 8 (habitación concreta vs. categoría) es la única que obligaría a rehacer el modelo de alta si se eligiera lo contrario.
 
+## A-185 - En E.242 el apartado solo existe sobre líneas pending y tiene tope de 3 por solicitud (D-368)
+
+- **Supuesto:** el modelo corregido deja el apartado atado al estado `pending` en las tres capas (exclusión, disponibilidad y confirmaciones): un `held_until` residual en una línea de otro estado es inerte por construcción del predicado, y `cancel_booking`/el vencimiento general lo limpian además para no dejar estado sucio. El tope de 3 cuenta apartados *nuevos* (`hold_attempts`), no re-toques dentro de la ventana.
+- **Impacto si cambia:** si en el futuro apareciera un nuevo camino que pase líneas a `cancelled`/`confirmed` sin limpiar, el predicado sigue protegiendo (no bloquea), pero las lecturas de `held_until` podrían mostrar apartados fantasmas: por eso todo camino nuevo de estado debe nacer limpiando el apartado o justificando por qué no.
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.

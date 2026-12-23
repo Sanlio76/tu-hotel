@@ -1,14 +1,18 @@
 -- ===========================================================================
 -- BORRADOR E.242 — Solicitud pendiente NO bloqueante + apartado de 30 minutos
 -- al tocar «Pagar online» + pago tardío registrado (D-323/D-324).
+-- Número de migración asignado: 0156. La 0155 quedó reservada por el cierre
+-- urgente de confirm_web_payment (solo service_role, en su propia rama);
+-- esta migración recrea esa misma función y debe repetir ese cierre.
 --
 -- *** NO APLICAR TAL CUAL. ***Archivo de planificación: vive en docs/e242/,
 -- FUERA de supabase/migrations/, así el runner de migraciones no lo aplica.
 -- Cuando el responsable autorice implementar, este texto se copia a
--- supabase/migrations/0155_*.sql (última aplicada hoy: 0154), se contrasta
--- función por función contra las definiciones vigentes listadas abajo, se
--- prueba en la base local de tests y en staging, y recién ahí se aplica a
--- la remota con respaldo previo. Ver docs/30_PLAN_E242_*.md.
+-- supabase/migrations/0156_*.sql, se contrasta función por función contra
+-- las definiciones vigentes listadas abajo, se prueba en la base local de
+-- tests y en staging, y recién ahí se aplica a la remota con respaldo
+-- previo. Ver docs/30_PLAN_E242_*.md (decisiones 1-8 aceptadas el
+-- 23/12/2026 con máximo 3 apartados por solicitud).
 --
 -- Definiciones vigentes en las que se basa cada reemplazo (confirmadas en el
 -- relevamiento del 23/12/2026, sin aplicar nada):
@@ -22,6 +26,9 @@
 --   * create_web_booking_server ........ 0127:1122-1368 (última)
 --   * move_booking_room ................ 0127:1370-1563 (última)
 --   * confirm_booking .................. 0018 (única definición)
+--   * cancel_booking ................... 0018 (única definición)
+--   * transfer_booking_room ............ 0110 (única definición)
+--   * maintenance_ticket_conflicts ..... 0108:195-232 (última)
 --   * confirm_web_payment .............. 0136:69-131 (última)
 -- Sin cambio (revisadas): validate_booking_rules (0119, solo reglas de
 -- estadía), room_occupancy (0059, devuelve status para mostrar; la pantalla
@@ -62,6 +69,8 @@ begin;
 alter table public.bookings
   add column hold_started_at   timestamptz,
   add column hold_expires_at   timestamptz,
+  add column hold_attempts     integer not null default 0
+                                 check (hold_attempts >= 0),
   add column late_payment_review boolean not null default false,
   add constraint bookings_hold_window
     check (hold_expires_at is null or hold_started_at is null
@@ -72,6 +81,8 @@ alter table public.booking_rooms
 
 comment on column public.bookings.hold_expires_at is
   'Apartado de pago (D-324): vence 30 min después del toque de «Pagar online». NULL = sin apartado.';
+comment on column public.bookings.hold_attempts is
+  'Cantidad de apartados tomados por la solicitud (máx. 3, decisión del responsable 23/12/2026). El re-toque dentro de la ventana vigente no cuenta.';
 comment on column public.booking_rooms.held_until is
   'Apartado de pago a nivel línea (copia de bookings.hold_expires_at). Bloquea solo mientras no es NULL.';
 comment on column public.bookings.late_payment_review is
@@ -92,11 +103,18 @@ create index booking_rooms_held_until_idx
 -- 2) Restricción de exclusión: bloquea lo confirmado y lo apartado
 -- ---------------------------------------------------------------------------
 -- Antes: where (status in ('pending','confirmed')) — toda solicitud retenía.
--- Ahora: where (status = 'confirmed' or held_until is not null).
--- El predicado no puede usar now(): un apartado recién vencido pero aún no
--- barrido por el cron (cada minuto) sigue bloqueando hasta ~1 min. Es el
--- lado conservador (nunca sobrevende) y las funciones de disponibilidad sí
--- comparan contra now(), así que la web lo libera antes que la exclusión.
+-- Ahora: where (status = 'confirmed'
+--                or (status = 'pending' and held_until is not null)).
+-- Corrección clave (23/12/2026): el predicado exige status='pending' para el
+-- apartado. Ninguna línea cancelada, vencida ni confirmada puede bloquear
+-- por un held_until residual que un camino de estado haya dejado cargado
+-- (vencimiento general y cancelación limpian held_until, §9 bis y §12,
+-- pero aunque un camino futuro no limpie, la exclusión ya no lo obedece).
+-- El predicado tampoco puede usar now(): un apartado pendiente recién
+-- vencido pero aún no barrido por el cron (cada minuto) sigue bloqueando
+-- hasta ~1 min. Es el lado conservador (nunca sobrevende) y las funciones
+-- de disponibilidad sí comparan contra now(), así que la web lo libera
+-- antes que la exclusión.
 alter table public.booking_rooms
   drop constraint booking_rooms_no_overlap;
 
@@ -106,7 +124,8 @@ alter table public.booking_rooms
       hotel_id with =,
       room_id   with =,
       daterange(check_in, check_out, '[)') with &&
-    ) where (status = 'confirmed' or held_until is not null);
+    ) where (status = 'confirmed'
+             or (status = 'pending' and held_until is not null));
 
 -- ---------------------------------------------------------------------------
 -- 3) Disponibilidad pública por categoría (base 0021)
@@ -979,6 +998,213 @@ revoke all on function public.move_booking_room(uuid, uuid, date, date, boolean)
 grant execute on function public.move_booking_room(uuid, uuid, date, date, boolean) to authenticated;
 
 -- ---------------------------------------------------------------------------
+-- 8 bis) Otros dos lugares que trataban «pending» como ocupado (inventario
+--        completo en el plan, §4):
+--        a) Traslado dentro de la estadía (base 0110): el destino de un
+--           huésped ya en casa no debe frenar por una solicitud pendiente
+--           sin apartado (esa solicitud perderá el cuarto, no el huésped
+--           presente). Único cambio: el predicado de solape del destino.
+create or replace function public.transfer_booking_room(
+  p_line_id        uuid,
+  p_new_room_id    uuid,
+  p_reason         text,
+  p_from_date      date default null,
+  p_ticket_id      uuid default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_line record;
+  v_room public.rooms;
+  v_from date;
+  v_today date;
+  v_reason text := nullif(btrim(coalesce(p_reason, '')), '');
+  v_total_nights integer;
+  v_done_nights integer;
+  v_done_price integer;
+  v_rest_price integer;
+  v_new_line_id uuid;
+  v_old_room_code text;
+begin
+  select br.*, b.hotel_id as b_hotel_id, b.code as b_code, b.status as b_status
+    into v_line
+  from public.booking_rooms br
+  join public.bookings b on b.id = br.booking_id
+  where br.id = p_line_id
+  for update of br, b;
+
+  if v_line.id is null then
+    raise exception 'La habitación de la reserva no fue encontrada' using errcode = 'no_data_found';
+  end if;
+  if not (public.is_hotel_member(v_line.b_hotel_id)
+          and public.has_permission(v_line.b_hotel_id, 'reception', 'operate')) then
+    raise exception 'Permiso insuficiente para trasladar huéspedes' using errcode = 'insufficient_privilege';
+  end if;
+  if v_line.b_status <> 'checked_in' or v_line.status <> 'confirmed' then
+    raise exception 'Solo se trasladan reservas con huéspedes en casa' using errcode = 'check_violation';
+  end if;
+  if v_reason is null or char_length(v_reason) < 3 or char_length(v_reason) > 300 then
+    raise exception 'Indicá el motivo del traslado (entre 3 y 300 caracteres)' using errcode = 'check_violation';
+  end if;
+
+  v_today := public._hotel_today(v_line.b_hotel_id);
+  v_from := coalesce(p_from_date, v_today);
+  if v_from < v_today then
+    raise exception 'El traslado no puede empezar antes de hoy' using errcode = 'check_violation';
+  end if;
+  if v_from < v_line.check_in or v_from >= v_line.check_out then
+    raise exception 'La fecha del traslado tiene que estar dentro de la estadía en esa habitación'
+      using errcode = 'check_violation';
+  end if;
+
+  select * into v_room from public.rooms
+  where id = p_new_room_id and hotel_id = v_line.b_hotel_id and status = 'active';
+  if v_room.id is null then
+    raise exception 'La habitación destino no está activa en este hotel' using errcode = 'check_violation';
+  end if;
+  if v_room.id = v_line.room_id then
+    raise exception 'Elegí una habitación distinta de la actual' using errcode = 'check_violation';
+  end if;
+
+  if p_ticket_id is not null and not exists (
+    select 1 from public.maintenance_tickets t where t.id = p_ticket_id and t.hotel_id = v_line.b_hotel_id
+  ) then
+    raise exception 'La incidencia no es de este hotel' using errcode = 'foreign_key_violation';
+  end if;
+
+  if exists (
+    select 1 from public.booking_rooms br
+    where br.room_id = v_room.id
+      and (br.status = 'confirmed'
+           or (br.status = 'pending' and br.held_until is not null
+               and br.held_until > now()))
+      and br.check_in < v_line.check_out and br.check_out > v_from
+  ) then
+    raise exception 'La habitación % está ocupada o reservada en esas fechas', v_room.code
+      using errcode = 'exclusion_violation';
+  end if;
+  if exists (
+    select 1 from public.room_blocks rb
+    where rb.hotel_id = v_line.b_hotel_id
+      and (rb.room_id = v_room.id or rb.room_id is null)
+      and rb.check_in < v_line.check_out and rb.check_out > v_from
+  ) then
+    raise exception 'La habitación % está bloqueada en esas fechas', v_room.code
+      using errcode = 'exclusion_violation';
+  end if;
+
+  select code into v_old_room_code from public.rooms where id = v_line.room_id;
+  v_total_nights := v_line.check_out - v_line.check_in;
+  v_done_nights := v_from - v_line.check_in;
+
+  begin
+    if v_done_nights = 0 then
+      -- Todavía no durmió ninguna noche ahí: cambia la habitación de la línea entera.
+      update public.booking_rooms set room_id = v_room.id where id = p_line_id;
+      v_new_line_id := p_line_id;
+      v_done_price := 0;
+      v_rest_price := v_line.price_cents;
+    else
+      v_done_price := round(v_line.price_cents::numeric * v_done_nights / v_total_nights)::integer;
+      v_rest_price := v_line.price_cents - v_done_price;
+      update public.booking_rooms
+         set check_out = v_from, price_cents = v_done_price
+       where id = p_line_id;
+      insert into public.booking_rooms (booking_id, hotel_id, room_id, check_in, check_out, price_cents, status)
+      values (v_line.booking_id, v_line.b_hotel_id, v_room.id, v_from, v_line.check_out, v_rest_price, 'confirmed')
+      returning id into v_new_line_id;
+    end if;
+  exception when exclusion_violation then
+    raise exception 'La habitación % está ocupada o reservada en esas fechas', v_room.code
+      using errcode = 'exclusion_violation';
+  end;
+
+  -- La habitación que dejan queda para limpiar (solo si el traslado es hoy).
+  if v_from = v_today then
+    update public.rooms set clean_status = 'dirty' where id = v_line.room_id;
+  end if;
+
+  perform public.log_audit(
+    v_line.b_hotel_id, 'transfer', 'booking', v_line.booking_id::text,
+    jsonb_build_object(
+      'booking_code', v_line.b_code,
+      'reason', v_reason,
+      'maintenance_ticket_id', p_ticket_id,
+      'from_date', v_from,
+      'from_room_id', v_line.room_id, 'from_room_code', v_old_room_code,
+      'to_room_id', v_room.id, 'to_room_code', v_room.code,
+      'kept_line_id', case when v_done_nights = 0 then null else p_line_id end,
+      'new_line_id', v_new_line_id,
+      'kept_price_cents', v_done_price, 'moved_price_cents', v_rest_price
+    )
+  );
+
+  return jsonb_build_object(
+    'booking_code', v_line.b_code,
+    'from_room_code', v_old_room_code,
+    'to_room_code', v_room.code,
+    'from_date', v_from,
+    'split', v_done_nights > 0
+  );
+end;
+$$;
+
+comment on function public.transfer_booking_room(uuid, uuid, text, date, uuid) is
+  'Traslada una línea de una reserva en casa desde una fecha: noches cumplidas quedan, el resto pasa a la habitación destino. Total sin cambios. reception.operate. Auditado.';
+
+revoke all on function public.transfer_booking_room(uuid, uuid, text, date, uuid) from public, anon;
+grant execute on function public.transfer_booking_room(uuid, uuid, text, date, uuid) to authenticated;
+--        b) Conflictos de mantenimiento (base 0108:195-232): el aviso de
+--           «reservas a reubicar» por un fuera de servicio pasa a listar
+--           confirmadas y apartados vigentes; una solicitud sin apartado
+--           no figura (no hay nada que reubicar: no bloquea, y el bloqueo
+--           de la habitación le impedirá confirmar hasta liberarse).
+-- ---------------------------------------------------------------------------
+create or replace function public.maintenance_ticket_conflicts(p_ticket_id uuid)
+returns table (code text, check_in date, check_out date)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_ticket public.maintenance_tickets;
+begin
+  select * into v_ticket from public.maintenance_tickets where id = p_ticket_id;
+  if not found then
+    return;
+  end if;
+  if not (public.is_hotel_member(v_ticket.hotel_id)
+          and public.has_permission(v_ticket.hotel_id, 'maintenance', 'view')) then
+    raise exception 'Sin permiso' using errcode = 'insufficient_privilege';
+  end if;
+  if not v_ticket.out_of_service or v_ticket.room_block_id is null then
+    return;
+  end if;
+
+  return query
+    select distinct b.code, br.check_in, br.check_out
+    from public.booking_rooms br
+    join public.bookings b on b.id = br.booking_id
+    where br.hotel_id = v_ticket.hotel_id
+      and br.room_id = v_ticket.room_id
+      and (br.status = 'confirmed'
+           or (br.status = 'pending' and br.held_until is not null
+               and br.held_until > now()))
+      and b.status in ('pending', 'confirmed', 'checked_in')
+      and br.check_in < v_ticket.oos_until
+      and br.check_out > v_ticket.oos_from
+    order by br.check_in;
+end;
+$$;
+
+revoke all on function public.maintenance_ticket_conflicts(uuid) from public, anon;
+grant execute on function public.maintenance_ticket_conflicts(uuid) to authenticated;
+
+-- ---------------------------------------------------------------------------
 -- 9) Confirmación manual en el panel (base 0018) + re-chequeo explícito.
 --    Hasta hoy la confirmación confiaba solo en la exclusión, que con el
 --    cambio nuevo ya no ve a las solicitudes sin apartado: el re-chequeo da
@@ -1034,6 +1260,22 @@ begin
       using errcode = 'exclusion_violation';
   end if;
 
+  -- Bloqueos de habitación (room_blocks) también frenan la confirmación
+  -- manual: el hotel bloqueó el cuarto en esas fechas para mantenimiento
+  -- u otro motivo y la solicitud no puede confirmarse encima.
+  if exists (
+    select 1
+    from public.booking_rooms mine
+    join public.room_blocks rb
+      on rb.hotel_id = mine.hotel_id
+     and (rb.room_id = mine.room_id or rb.room_id is null)
+     and rb.check_in < mine.check_out and rb.check_out > mine.check_in
+    where mine.booking_id = p_booking_id and mine.status = 'pending'
+  ) then
+    raise exception 'La habitación está bloqueada en esas fechas: no se puede confirmar esta solicitud hasta que se libere el bloqueo.'
+      using errcode = 'exclusion_violation';
+  end if;
+
   update public.bookings
     set status = 'confirmed', expires_at = null,
         hold_started_at = null, hold_expires_at = null,
@@ -1049,6 +1291,57 @@ $$;
 
 revoke all on function public.confirm_booking(uuid) from public;
 grant execute on function public.confirm_booking(uuid) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 9 bis) Cancelación (base 0018) limpiando el apartado.
+--     Cancelar una solicitud apartada debe liberar la habitación al instante:
+--     se limpia el apartado en cabecera y en líneas (held_until = null) junto
+--     con el cambio de estado, para que ninguna línea cancelada conserve un
+--     apartado cargado. (Con el predicado de §2 ya no bloquearía, pero no se
+--     deja estado sucio para lecturas futuras.)
+-- ---------------------------------------------------------------------------
+create or replace function public.cancel_booking(p_booking_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_booking record;
+begin
+  select id, hotel_id, code, status into v_booking
+  from public.bookings where id = p_booking_id for update;
+
+  if v_booking.id is null then
+    raise exception 'Reserva no encontrada' using errcode = 'no_data_found';
+  end if;
+
+  if not public.is_hotel_member(v_booking.hotel_id) then
+    raise exception 'No tenés acceso a este hotel' using errcode = 'insufficient_privilege';
+  end if;
+
+  if not public.has_permission(v_booking.hotel_id, 'bookings', 'cancel') then
+    raise exception 'Permiso insuficiente' using errcode = 'insufficient_privilege';
+  end if;
+
+  if v_booking.status not in ('pending', 'confirmed') then
+    raise exception 'Solo se puede cancelar una reserva pendiente o confirmada'
+      using errcode = 'check_violation';
+  end if;
+
+  update public.bookings
+    set status = 'cancelled', hold_started_at = null, hold_expires_at = null
+  where id = p_booking_id;
+  update public.booking_rooms set status = 'cancelled', held_until = null
+  where booking_id = p_booking_id;
+
+  perform public.log_audit(v_booking.hotel_id, 'cancel', 'booking', p_booking_id::text,
+    jsonb_build_object('code', v_booking.code, 'from', v_booking.status, 'to', 'cancelled'));
+end;
+$$;
+
+revoke all on function public.cancel_booking(uuid) from public;
+grant execute on function public.cancel_booking(uuid) to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- 10) Apartado al tocar «Pagar online» (D-324) — función NUEVA.
@@ -1069,7 +1362,7 @@ declare
   v_booking record;
   v_until   timestamptz;
 begin
-  select id, hotel_id, code, status, expires_at, hold_expires_at
+  select id, hotel_id, code, status, expires_at, hold_expires_at, hold_attempts
     into v_booking
   from public.bookings where id = p_booking_id
   for update;
@@ -1092,6 +1385,16 @@ begin
       set held_until = v_booking.hold_expires_at
     where booking_id = p_booking_id and status = 'pending';
     return v_booking.hold_expires_at;
+  end if;
+
+  -- Máximo 3 apartados por solicitud (decisión del responsable, 23/12/2026):
+  -- el re-toque dentro de la ventana vigente (rama de arriba) no cuenta;
+  -- cada apartado nuevo tras un vencimiento suma uno. Agotados, el huésped
+  -- coordina con el hotel («Consultar al hotel») y el hotel confirma a mano
+  -- si corresponde.
+  if v_booking.hold_attempts >= 3 then
+    raise exception 'Esta solicitud ya alcanzó el máximo de 3 apartados de pago. Coordiná con el hotel para completar la reserva.'
+      using errcode = 'check_violation';
   end if;
 
   -- Conflicto con lo que ya ganó: confirmada ajena, apartado vigente ajeno
@@ -1126,7 +1429,8 @@ begin
                    coalesce(v_booking.expires_at, now() + interval '30 minutes'));
 
   update public.bookings
-    set hold_started_at = now(), hold_expires_at = v_until
+    set hold_started_at = now(), hold_expires_at = v_until,
+        hold_attempts = hold_attempts + 1
   where id = p_booking_id;
 
   begin
@@ -1190,33 +1494,38 @@ begin
     raise exception 'Reserva no encontrada' using errcode = 'no_data_found';
   end if;
 
-  if v_booking.status = 'confirmed' then
-    -- Idempotencia: un reintento del webhook no duplica el pago.
-    return 'already_processed';
-  end if;
-
-  -- El mismo pago de MP ya quedó registrado (reintento del webhook tras un
-  -- pago tardío): no se duplica. La nota lleva el id, como desde 0048.
+  -- El mismo pago ya registrado (reintento del webhook): no se duplica.
+  -- La comparación es EXACTA contra las notas conocidas que esta función
+  -- escribe ('Mercado Pago <id>' y sus tres sufijos): nada de LIKE por
+  -- prefijo, para que el pago 'mp-1' jamás se confunda con 'mp-12'.
   if exists (
     select 1 from public.payments
-    where booking_id = v_booking.id and note like 'Mercado Pago ' || p_payment_id || '%'
+    where booking_id = v_booking.id
+      and note in (
+        v_note,
+        v_note || ' (pago tardío: la solicitud ya no estaba pendiente; revisar devolución)',
+        v_note || ' (la habitación se ocupó antes de acreditarse: revisar devolución)',
+        v_note || ' (la reserva ya estaba confirmada: revisar devolución)'
+      )
   ) then
-    if v_booking.status = 'pending' then
-      return 'late_registered';
-    end if;
     return 'already_processed';
   end if;
 
   if v_booking.status <> 'pending' then
-    -- Pago tardío sobre una solicitud ya vencida/cancelada/terminada: el
-    -- dinero entró igual. Se registra, se marca para revisión (devolución
-    -- por MP o coordinación) y la reserva NO cambia de estado.
+    -- Pago NUEVO sobre una reserva que ya no está pendiente —incluida una
+    -- YA CONFIRMADA—: el dinero entró igual. Se registra, se marca para
+    -- revisión (devolución por MP o coordinación) y la reserva NO cambia
+    -- de estado. (Confirmada ocurre si el huésped paga de nuevo con otra
+    -- preferencia/link viejo después de que la primera seña confirmó.)
     insert into public.payments
       (hotel_id, booking_id, amount_cents, currency, method, type, note, created_by)
     values
       (v_booking.hotel_id, v_booking.id, p_amount_cents, v_booking.currency, 'other',
        case when p_amount_cents >= v_booking.total_cents then 'full' else 'deposit' end,
-       v_note || ' (pago tardío: la solicitud ya no estaba pendiente; revisar devolución)', null);
+       case when v_booking.status = 'confirmed'
+         then v_note || ' (la reserva ya estaba confirmada: revisar devolución)'
+         else v_note || ' (pago tardío: la solicitud ya no estaba pendiente; revisar devolución)'
+       end, null);
 
     update public.bookings set late_payment_review = true where id = v_booking.id;
 
@@ -1246,6 +1555,17 @@ begin
           or (br.status = 'pending' and br.held_until is not null
               and br.held_until > now()))
      and br.check_in < mine.check_out and br.check_out > mine.check_in
+    where mine.booking_id = v_booking.id and mine.status = 'pending'
+  ) or exists (
+    -- Bloqueos de habitación: si el hotel bloqueó el cuarto en esas fechas
+    -- (mantenimiento), el pago igual se registra pero NO confirma: queda
+    -- marcado para revisión/devolución, nunca confirmado en silencio.
+    select 1
+    from public.booking_rooms mine
+    join public.room_blocks rb
+      on rb.hotel_id = mine.hotel_id
+     and (rb.room_id = mine.room_id or rb.room_id is null)
+     and rb.check_in < mine.check_out and rb.check_out > mine.check_in
     where mine.booking_id = v_booking.id and mine.status = 'pending'
   ) into v_conflict;
 
@@ -1300,8 +1620,13 @@ $$;
 comment on function public.confirm_web_payment(uuid, integer, text) is
   'E.242: confirma una reserva web por pago acreditado; si llega tarde o la habitación ya está ocupada, registra el pago y marca late_payment_review. Devuelve confirmed|late_registered|already_processed.';
 
-revoke all on function public.confirm_web_payment(uuid, integer, text) from public, anon;
-grant execute on function public.confirm_web_payment(uuid, integer, text) to authenticated;
+-- Solo service_role (el webhook), igual que el cierre urgente de la 0155:
+-- esta función se RECREA arriba (DROP + CREATE por el cambio de retorno),
+-- y una función recién creada puede nacer con EXECUTE para PUBLIC según los
+-- default privileges del rol que la aplica. El revoke explícito de PUBLIC,
+-- anon y authenticated en la misma migración deja el cierre garantizado
+-- sin depender de esos defaults.
+revoke all on function public.confirm_web_payment(uuid, integer, text) from public, anon, authenticated;
 grant execute on function public.confirm_web_payment(uuid, integer, text) to service_role;
 
 -- ---------------------------------------------------------------------------
@@ -1310,6 +1635,14 @@ grant execute on function public.confirm_web_payment(uuid, integer, text) to ser
 --     (la solicitud sigue pendiente hasta su vencimiento general);
 --     (b) el vencimiento general de la solicitud la pasa a expired y libera
 --     todo, como hoy. El cron de pg_cron (0044) ya corre esto cada minuto.
+--     Caminos de estado revisados SIN cambio en esta migración: check-in
+--     (cabecera confirmed->checked_in, líneas intactas), check-out y
+--     no-show (líneas confirmed->cancelled: llegan con held_until ya limpio
+--     desde las confirmaciones de §9/§11, y con el predicado de §2 un
+--     held_until residual no bloquearía de todos modos), undo_no_show y
+--     set_booking_guests (sin cambio de estados de línea). La única baja
+--     de líneas desde `pending` que apartaba era cancelar/vencer, y ambas
+--     limpian held_until arriba (§9 bis y los dos bucles (b) de esta sección).
 -- ---------------------------------------------------------------------------
 create or replace function public.expire_pending_bookings()
 returns integer
@@ -1360,7 +1693,7 @@ begin
     update public.bookings set status = 'expired' where id = v_booking.id;
 
     update public.booking_rooms
-    set status = 'cancelled'
+    set status = 'cancelled', held_until = null
     where booking_id = v_booking.id and status = 'pending';
 
     perform public.log_audit(
@@ -1432,7 +1765,7 @@ begin
     update public.bookings set status = 'expired' where id = v_booking.id;
 
     update public.booking_rooms
-    set status = 'cancelled'
+    set status = 'cancelled', held_until = null
     where booking_id = v_booking.id and status = 'pending';
 
     perform public.log_audit(
