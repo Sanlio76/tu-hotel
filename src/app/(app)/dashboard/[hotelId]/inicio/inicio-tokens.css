@@ -1,0 +1,25 @@
+/* Tokens del rediseño de Inicio/Avisos/Hoteles (etapa 23 de la cola de
+ * diseños): solo aplican bajo .inicio-scope en esas tres pantallas. */
+.inicio-scope {
+  --ini-bg: #f7f7f5;
+  --ini-surface: #ffffff;
+  --ini-line: #e4e4df;
+  --ini-ink: #1c2624;
+  --ini-muted: #5c6663;
+  --ini-accent: #134e48;
+  --ini-accent-soft: #e7efed;
+  --ini-radius-card: 18px;
+  --ini-radius-btn: 12px;
+  --ini-radius-btn-lg: 16px;
+  --ini-control-h: 44px;
+  --ini-primary-h: 56px;
+
+  background:
+    linear-gradient(var(--ini-bg), var(--ini-bg)) fixed;
+  font-family: var(--font-inter), system-ui, sans-serif;
+  color: var(--ini-ink);
+}
+
+.inicio-scope .ini-display {
+  font-family: var(--font-bricolage), system-ui, sans-serif;
+}
