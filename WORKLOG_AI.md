@@ -10039,3 +10039,17 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, build 0, `npm test` **604+474**; E2E del área (una corrida): `lodging` + `rooms-create` + `rooms-range` + `rooms-rate` + `room-photo` + `iphone-filas` + `panels` = **13 verdes**. Capturas QA `habitaciones-computadora.png`, `habitaciones-celular.png` y `habitaciones-editar-celular.png`.
 
 **Pendiente:** PR de esta rama y merge a master con CI verde (**sin publicar todavía**: el lote de los cuatro de Alojamiento se publica al final). Siguen Tipos (punto 13), Tarifas (14) y Promos (15).
+
+## 2026-12-23 11:57 (-03:00) - Tipos rediseñado completo (8.382)
+
+**Contexto:** rama `feat-tipos` desde master `b6540a4`, según `docs/diseno/alojamiento-tipos/` (LEEME: «Solo estilo nuevo»), **sin publicar todavía** y sin migraciones ni cambios de lógica/permisos: mismas acciones (`createCategory`/`updateCategory`), RPCs (`assign_rate`/`set_category_own_price`), permisos `rooms.view/create/edit` + `rates.view` donde ya aplicaban, y parámetros `tab/nuevo/edit`. La cabecera nueva se extendió a `tab=tipos` (Habitaciones conserva byte a byte su render); Tarifas/Promos siguen en `PageTemplate` hasta sus etapas.
+
+**Hecho comprobado:**
+- **Lista en tarjetas (misma estructura de siempre, nuevo aspecto):** foto más alta o «Sin foto», nombre con chevron decorativo, «personas · habitaciones», y fila de cobro dividida («Hoy cobra · Tarifa X» + monto grande de esta noche, con «(fin de semana)» cuando corresponde). Un único enlace «Tipo {nombre}» por tarjeta si hay `rooms.edit`; sin buscador/chips/paginación, como hoy y como en la lámina.
+- **Cabecera:** la misma de Habitaciones (pestañas grandes, «+ Nuevo tipo» arriba en escritorio / barra fija inferior «Nuevo tipo» en celular).
+- **Paneles:** mismos campos, validaciones y textos de contrato (título «Nuevo tipo de habitación», «Crear tipo», leyenda «Personas, desde / hasta» con «Desde»/«Hasta» exactos, sin inputs de precio en edición —se verifican y se sigue sin tener—). Presentación nueva: inputs del scope, caja de cobro suave con el monto destacado (`category-panel-charge` conserva tarifa y persona extra), foto con `layout="panel"` en alta y edición con su ayuda «Es la foto que ve el huésped en la web.», subtítulo «Se crea con su tarifa» en el alta y singular «1 habitación» en edición.
+- Sin baja/reactivar de tipo: **no existía** en la UI ni se agrega (excedería «solo estilo»); la rama de precio propio dormida de `updateCategory` no se tocó.
+
+**Verificación:** typecheck 0, lint 0, build 0, `npm test` **604+474**; E2E del área (una corrida): `lodging` + `rooms-rate` (describe de Tipos) + `panels` + `room-photo` + `iphone-filas` = **11 verdes**. Capturas QA `tipos-computadora.png`, `tipos-celular.png` y `tipos-editar-celular.png`.
+
+**Pendiente:** PR de esta rama y merge a master con CI verde (**sin publicar todavía**). Siguen Tarifas (punto 14, con la misma reserva de prueba cotizando igual antes/después) y Promos (15).
