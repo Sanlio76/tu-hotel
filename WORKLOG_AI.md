@@ -10143,3 +10143,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, build 0, `npm test` **607+474** (82→83 archivos por la prueba nueva del CSV), E2E del área (una corrida): `reports` **verde**. Capturas QA `reportes-computadora.png`, `reportes-celular.png` y `reportes-caja-celular.png`, con las mismas cifras del demo antes/después de la reorganización.
 
 **Pendiente:** PR de esta rama y merge a master con CI verde (**sin publicar todavía**: con este módulo quedan los tres mergeados y sigue la publicación del lote autorizada en el pedido).
+
+## 2026-12-23 13:26 (-03:00) - Publicación del lote Comercio + Agenda + Reportes (Worker `998a9b66…`) (8.389)
+
+**Contexto:** publicación del lote autorizada por el responsable (23/12/2026) con los tres módulos mergeados y verdes en sus ramas, **sin suite completa** (regla D-336). Master confirmado en `639b1bf` justo antes (sin otra sesión ni deploys ajenos; el otro worktree sigue viejo sin trabajo nuevo), Worker vigente `1f4eb3a2-7c6b-4564-b11d-cf82682879ba` re-verificado antes del deploy, y cero migraciones nuevas desde lo publicado (diff desde `2d8fd1b` vacío; última `0154`).
+
+**Hecho comprobado:**
+- **Puertas:** typecheck 0, lint 0, `npm test` **607+474** sobre `639b1bf` (incluye la prueba nueva del CSV). Sin suite completa (D-336: rediseños sin migración ni cambios de lógica de cobros/precios/permisos; cada módulo verificó las E2E de sus pantallas en su rama).
+- **Respaldo previo:** marca `20261223-132258` con `npm run db:backup`; SHA-256 verificado contra manifiestos en `D:\Respaldos\tuhotel` y segunda copia verificada en `E:\Respaldos\tuhotel` (ambos dumps).
+- **Deploy:** `npm run deploy:cloudflare` al primer intento (exit 0, sin rechazo 10021). **Worker nuevo: `998a9b66-c917-4401-8281-8282851262c1`** (Total Upload 15.936,60 KiB / gzip 3.300,90 KiB; Worker Startup Time reportado 293 ms). Punto de vuelta: `1f4eb3a2-7c6b-4564-b11d-cf82682879ba`. Sin cambios de variables/secrets; no hizo falta rollback.
+- **Smoke sin sesión:** `tuhotel.app/` 307, `/h/demo-giraldilla` 200, `/login` 200 y `/api/health` 200.
+- **Efecto vigente:** quedan publicados Comercio, Agenda y Reportes desde master `639b1bf`, incluido el CSV de reportes en pesos (antes en centavos). La corrección de «Abrir venta» (E.257) **no** forma parte de esta publicación: sigue como tarea aparte en BACKLOG.
+
+**Pendiente:** merge de este registro. La cola de diseños de módulos (puntos 12–18) quedó completa; faltan solo las tareas anotadas en BACKLOG cuando se pidan (p. ej. E.257).
