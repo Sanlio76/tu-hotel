@@ -9945,3 +9945,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, build 0, `npm test` **604+474**; E2E de las pantallas tocadas (incluidas las de otras áreas) en una corrida final: `bookings-tabs`, `booking-payments`, `new-booking-availability`, `noshow-damages`, `checkin-pass`, `room-charges`, `guest-one-time-code`, `void-payment`, `comercio`, `reception`, `guest-pin`, `calendar`, `guests`, `rates-occupancy`, `rates` y `panel` = **28 passed / 1 skipped**, tras corregir con causa informada la duplicación de «Extras por estadía» entre el resumen y el detalle del precio, y la espera del redirect al crear desde el Calendario (`calendar.spec` consultaba el huésped antes de que el alta terminara bajo carga). Las specs se actualizaron solo en localizadores/aperturas (link de check-in + «Hacer check-in» en Recepción, hoja ⋯, secciones cerradas de la cuenta), sin debilitar verificaciones. Capturas QA `reservas-computadora.png`, `reservas-celular.png`, `reservas-nueva-computadora.png`, `reservas-cuenta-computadora.png` y `reservas-acciones-computadora.png` (la primera recapturada tras corregir un solape Estadía/Total).
 
 **Pendiente:** PR de esta rama y merge a master con CI verde (**sin publicar**). Sigue en la cola de diseños Huéspedes (punto 8), solo cuando se pida.
+
+## 2026-12-23 10:24 (-03:00) - Publicación de Reservas (Worker `1f645dd3…`) (8.375)
+
+**Contexto:** publicación autorizada por el responsable (23/12/2026), **sin suite completa ni repetir las E2E** (el conjunto del área ya estaba verde en la rama, 28 passed / 1 skipped, y rige la regla nueva D-336). Master confirmado en `33bc009` justo antes (sin otra sesión ni deploys ajenos), Worker vigente `ed28ea29-7657-44d7-bd71-54688ce039a6` re-verificado antes del deploy, y cero migraciones nuevas desde lo publicado (diff desde `7197945` vacío; última `0154`).
+
+**Hecho comprobado:**
+- **Puertas:** typecheck 0, lint 0, `npm test` **604+474** sobre `33bc009`. Sin suite completa (D-336: cambio de diseño/pantallas, sin migración ni cambios de lógica en login/permisos/cobros/reservas).
+- **Respaldo previo:** marca `20261223-102125` con `npm run db:backup`; SHA-256 verificado contra manifiestos en `D:\Respaldos\tuhotel` y segunda copia verificada en `E:\Respaldos\tuhotel` (ambos dumps).
+- **Deploy:** `npm run deploy:cloudflare` al primer intento (exit 0, sin rechazo 10021). **Worker nuevo: `1f645dd3-5a76-4e4e-88f4-b1e96c712a4f`** (Total Upload 15.777,82 KiB / gzip 3.272,79 KiB; Worker Startup Time reportado 257 ms, dentro del margen ya medido en 8.372). Punto de vuelta: `ed28ea29-7657-44d7-bd71-54688ce039a6`. Sin cambios de variables/secrets; no hizo falta rollback.
+- **Smoke sin sesión:** `tuhotel.app/` 307, `/h/demo-giraldilla` 200, `/login` 200 y `/api/health` 200.
+- **Efecto vigente:** el rediseño completo de Reservas queda publicado desde master `33bc009`.
+
+**Pendiente:** merge de este registro. Sigue en la cola de diseños Huéspedes (punto 8), solo cuando se pida.
