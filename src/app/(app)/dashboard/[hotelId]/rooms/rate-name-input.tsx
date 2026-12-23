@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 
-import { Field, inputClass } from "@/components/ui/field";
+import { Field } from "@/components/ui/field";
+
+const inputClass =
+  "mt-1 block min-h-[var(--alo-control-h,44px)] w-full rounded-[var(--alo-radius-btn,12px)] border border-[var(--alo-line,#E4E4DF)] bg-white px-3 py-2 text-sm text-[var(--alo-ink,#1C2624)] outline-none focus:border-[var(--alo-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20";
 
 /**
  * Nombre de la tarifa con aviso suave (Paquete 27, paso 1): si el nombre

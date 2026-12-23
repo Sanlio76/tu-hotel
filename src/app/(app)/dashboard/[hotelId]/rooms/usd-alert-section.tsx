@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { formatMoney } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -11,9 +13,14 @@ import { refreshUsdQuotesIfStale } from "@/lib/usd-quotes";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Field, inputClass } from "@/components/ui/field";
+import { Field } from "@/components/ui/field";
+import { SidePanel } from "@/components/ui/side-panel";
 
 import { setManualUsdQuote, setUsdAlertSettings } from "../rates/actions";
+import { lodgingHref } from "./lodging-url";
+
+const inputClass =
+  "mt-1 block min-h-[var(--alo-control-h,44px)] w-full rounded-[var(--alo-radius-btn,12px)] border border-[var(--alo-line,#E4E4DF)] bg-white px-3 py-2 text-sm text-[var(--alo-ink,#1C2624)] outline-none focus:border-[var(--alo-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20";
 
 function formatUsd(cents: number): string {
   return `US$ ${(cents / 100).toLocaleString("es-AR", { maximumFractionDigits: 2 })}`;
@@ -43,10 +50,13 @@ export async function UsdAlertSection({
   hotelId,
   timezone,
   canEdit,
+  openPanel = false,
 }: {
   hotelId: string;
   timezone: string;
   canEdit: boolean;
+  /** Etapa 14: el aviso vive en «Para todo el hotel» y se abre en panel aparte (`?cambiar=dolar`). */
+  openPanel?: boolean;
 }) {
   const supabase = await createClient();
   const { data: hotelRow } = await supabase
@@ -86,21 +96,41 @@ export async function UsdAlertSection({
   const outdated = checks.filter((c) => c.check.status === "outdated");
 
   return (
-    <details
-      aria-labelledby="aviso-dolar"
-      className="group space-y-4 rounded-2xl border border-stone-200 bg-white shadow-sm p-5"
-      open={outdated.length > 0}
-    >
-      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3">
-        <span>
-          <span className="block text-xs font-semibold uppercase tracking-wide text-stone-500">Opciones avanzadas</span>
-          <span id="aviso-dolar" className="block text-base font-semibold text-stone-900">
-            Aviso por dólar
-          </span>
-        </span>
-        <span className="text-sm text-brand-800 group-open:hidden">Ver</span>
-      </summary>
-      <p className="text-sm text-stone-600">
+    <>
+      <section
+        aria-labelledby="aviso-dolar"
+        className="rounded-[var(--alo-radius-card,18px)] border border-[var(--alo-line,#E4E4DF)] bg-[var(--alo-surface,#FFFFFF)] p-5 shadow-sm"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="space-y-1">
+            <h3 id="aviso-dolar" className="text-base font-bold text-[var(--alo-ink,#1C2624)]">
+              Aviso por dólar
+            </h3>
+            <p className="text-sm text-[var(--alo-muted,#5C6663)]">
+              Opción avanzada
+              {outdated.length > 0
+                ? ` · ${outdated.length} ${outdated.length === 1 ? "tarifa desactualizada" : "tarifas desactualizadas"}`
+                : ""}
+            </p>
+          </div>
+          <Link
+            href={lodgingHref(hotelId, { tab: "tarifas", cambiar: "dolar" })}
+            scroll={false}
+            className="inline-flex min-h-11 shrink-0 items-center text-sm font-bold text-[var(--alo-accent,#134E48)] underline-offset-2 hover:underline"
+          >
+            Ver
+          </Link>
+        </div>
+      </section>
+
+      {openPanel && (
+        <SidePanel
+          title="Aviso por dólar"
+          subtitle="Opciones avanzadas · para todo el hotel"
+          closeHref={lodgingHref(hotelId, { tab: "tarifas" })}
+        >
+          <div className="space-y-4">
+            <p className="text-sm text-stone-600">
         Para todo el hotel: compara cada tarifa con su precio de referencia en dólares (se carga en el panel de
         cada tarifa). Solo avisa: los precios se cambian a mano.
       </p>
@@ -198,7 +228,10 @@ export async function UsdAlertSection({
             )}
           </div>
         </div>
+            )}
+          </div>
+        </SidePanel>
       )}
-    </details>
+    </>
   );
 }

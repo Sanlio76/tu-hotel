@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 
-import { inputClass } from "@/components/ui/field";
+const inputClass =
+  "mt-1 block min-h-[var(--alo-control-h,44px)] w-full rounded-[var(--alo-radius-btn,12px)] border border-[var(--alo-line,#E4E4DF)] bg-white px-3 py-2 text-sm text-[var(--alo-ink,#1C2624)] outline-none focus:border-[var(--alo-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20";
+
 import {
   MAX_GUESTS,
   PRICING_MODES,
@@ -86,27 +88,40 @@ export function RatePricingFields({
 
   return (
     <>
-      <fieldset className="space-y-1">
-        <legend className="text-sm font-medium text-stone-700">Cómo cobra</legend>
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-bold text-[var(--alo-ink,#1C2624)]">Cómo cobra</legend>
         {PRICING_MODES.map((m) => (
-          <label key={m.value} className="flex min-h-11 items-center gap-2 text-sm">
+          <label
+            key={m.value}
+            className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-[var(--alo-radius-btn-lg,16px)] border px-4 py-3 text-sm ${
+              mode === m.value
+                ? "border-[var(--alo-accent,#134E48)] bg-[var(--alo-accent-soft,#E7EFED)]"
+                : "border-[var(--alo-line,#E4E4DF)] bg-white"
+            }`}
+          >
             <input
               type="radio"
               name="pricingMode"
               value={m.value}
               checked={mode === m.value}
               onChange={() => setMode(m.value)}
+              className="mt-0.5 accent-[var(--alo-accent,#134E48)]"
             />
-            {m.label}
+            <span>
+              <span className="block font-bold text-[var(--alo-ink,#1C2624)]">{m.label}</span>
+              <span className="block text-xs text-[var(--alo-muted,#5C6663)]">
+                {m.value === "by_occupancy" ? "Un precio para cada cantidad" : "Un precio y un adicional"}
+              </span>
+            </span>
           </label>
         ))}
       </fieldset>
 
       <div hidden={!extra} className="space-y-6">
         <fieldset className="space-y-2">
-          <legend className="text-sm font-medium text-stone-700">Entre semana</legend>
+          <legend className="text-sm font-bold text-[var(--alo-ink,#1C2624)]">Entre semana</legend>
           <div className="grid grid-cols-2 gap-3">
-            <label className="text-xs text-stone-600">
+            <label className="text-xs font-bold text-[var(--alo-ink,#1C2624)]">
               Por noche ($)
               <input
                 name="nightPesos"
@@ -119,7 +134,7 @@ export function RatePricingFields({
                 className={`${inputClass} mt-1`}
               />
             </label>
-            <label className="text-xs text-stone-600">
+            <label className="text-xs font-bold text-[var(--alo-ink,#1C2624)]">
               Persona extra ($)
               <input
                 name="extraPesos"
@@ -134,9 +149,9 @@ export function RatePricingFields({
           </div>
         </fieldset>
         <fieldset className="space-y-2">
-          <legend className="text-sm font-medium text-stone-700">Fin de semana ({weekendText})</legend>
+          <legend className="text-sm font-bold text-[var(--alo-ink,#1C2624)]">Fin de semana ({weekendText})</legend>
           <div className="grid grid-cols-2 gap-3">
-            <label className="text-xs text-stone-600">
+            <label className="text-xs font-bold text-[var(--alo-ink,#1C2624)]">
               Por noche ($)
               <input
                 name="weekendNightPesos"
@@ -149,7 +164,7 @@ export function RatePricingFields({
                 className={`${inputClass} mt-1`}
               />
             </label>
-            <label className="text-xs text-stone-600">
+            <label className="text-xs font-bold text-[var(--alo-ink,#1C2624)]">
               Persona extra ($)
               <input
                 name="weekendExtraPesos"
