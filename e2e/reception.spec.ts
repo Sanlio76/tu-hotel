@@ -220,7 +220,7 @@ test.describe("recepción: llegadas", () => {
       await page
         .getByLabel("Qué pasó / qué queda pendiente")
         .fill(noteBody);
-      await page.getByLabel("Prioridad").selectOption("important");
+      await page.getByLabel("Importante").check();
       await page.getByRole("button", { name: "Dejar novedad" }).click();
       await expect(page.getByText(noteBody)).toBeVisible({ timeout: 20000 });
 
