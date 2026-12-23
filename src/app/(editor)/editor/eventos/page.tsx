@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { requireAgendaEditorPage } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { ActionBar } from "@/components/ui/action-bar";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -135,14 +136,16 @@ export default async function EditorEventsPage({
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 pb-24 sm:pb-0">
       <PageHeader
         title="Mis eventos"
         description="Los eventos de tu organización, con su estado de publicación."
         actions={
-          <Button href="/editor/eventos/nuevo" size="sm">
-            Nuevo evento
-          </Button>
+          <span className="hidden sm:inline-block">
+            <Button href="/editor/eventos/nuevo" size="sm">
+              Nuevo evento
+            </Button>
+          </span>
         }
       />
 
@@ -205,9 +208,12 @@ export default async function EditorEventsPage({
           }
         />
       ) : (
-        <ul className="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white">
+        <ul className="space-y-3">
           {events.map((event) => (
-            <li key={event.id} className="px-5 py-4">
+            <li
+              key={event.id}
+              className="rounded-[var(--ed-radius-card,18px)] border border-[var(--ed-line,#E4E4DF)] bg-[var(--ed-surface,#FFFFFF)] p-4 shadow-sm"
+            >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 space-y-1">
                   <p className="flex flex-wrap items-center gap-2">
@@ -257,6 +263,15 @@ export default async function EditorEventsPage({
           ))}
         </ul>
       )}
+
+      <ActionBar className="sm:hidden">
+        <Link
+          href="/editor/eventos/nuevo"
+          className="flex min-h-[var(--ed-primary-h,56px)] w-full items-center justify-center rounded-[var(--ed-radius-btn-lg,16px)] bg-[var(--ed-accent,#134E48)] px-4 text-base font-bold text-white shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"
+        >
+          Nuevo evento
+        </Link>
+      </ActionBar>
     </div>
   );
 }

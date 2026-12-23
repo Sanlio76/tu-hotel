@@ -1,0 +1,21 @@
+/* Tokens del rediseño del portal del editor/organizador (etapa 26 de la
+ * cola de diseños): solo aplican bajo .editor-scope en el layout (editor).
+ * La vista pública de la agenda (/h/[slug]/agenda) no usa estas variables. */
+.editor-scope {
+  --ed-bg: #f7f7f5;
+  --ed-surface: #ffffff;
+  --ed-line: #e4e4df;
+  --ed-ink: #1c2624;
+  --ed-muted: #5c6663;
+  --ed-accent: #134e48;
+  --ed-accent-soft: #e7efed;
+  --ed-radius-card: 18px;
+  --ed-radius-btn: 12px;
+  --ed-radius-btn-lg: 16px;
+  --ed-control-h: 44px;
+  --ed-primary-h: 56px;
+}
+
+.editor-scope .ed-display {
+  font-family: var(--font-bricolage), system-ui, sans-serif;
+}

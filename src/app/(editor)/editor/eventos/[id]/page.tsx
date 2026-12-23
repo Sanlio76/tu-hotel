@@ -29,6 +29,7 @@ import {
 import { startAgendaPayment } from "../../pagos/actions";
 import { EventStudio } from "../event-form";
 import { AgendaImageUpload } from "../images-manager";
+import { ArchiveEventButton } from "./archive-event-button";
 
 type EventDetail = {
   id: string;
@@ -303,12 +304,7 @@ export default async function EditEditorEventPage({
           </Button>
         </form>
         {event.status !== "archived" && (
-          <form action={archiveEditorEvent}>
-            <input type="hidden" name="eventId" value={id} />
-            <Button type="submit" variant="secondary" size="sm">
-              Archivar
-            </Button>
-          </form>
+          <ArchiveEventButton eventId={id} action={archiveEditorEvent} />
         )}
       </div>
     </>

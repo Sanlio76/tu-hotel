@@ -3,7 +3,10 @@ import { BrandLogo } from "@/components/brand-logo";
 import { requireAgendaEditorPage } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 
+import { bricolage, inter } from "@/app/(app)/dashboard/[hotelId]/reception/fonts";
+
 import { EditorMain, EditorNav, EditorRail } from "./editor-nav";
+import "./editor-tokens.css";
 
 /**
  * Portal propio del editor de agenda (Paquete 13, grupo (editor)), con el
@@ -27,8 +30,10 @@ export default async function EditorLayout({
     .maybeSingle();
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-stone-100">
-      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-stone-200 bg-white px-3">
+    <div
+      className={`${inter.variable} ${bricolage.variable} editor-scope flex h-dvh flex-col overflow-hidden bg-[var(--ed-bg,#F7F7F5)]`}
+    >
+      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-[var(--ed-line,#E4E4DF)] bg-white px-3">
         <span className="flex min-w-0 items-center gap-2">
           <BrandLogo size="sm" showText={false} />
           <span className="text-sm font-semibold text-stone-800">Agenda</span>
