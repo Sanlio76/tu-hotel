@@ -1,0 +1,26 @@
+/* Tokens del rediseño de Agenda (etapa 17 de la cola de diseños): solo
+ * aplican bajo .agenda-scope, igual que los módulos anteriores acotaron
+ * los suyos. */
+.agenda-scope {
+  --age-bg: #f7f7f5;
+  --age-surface: #ffffff;
+  --age-line: #e4e4df;
+  --age-ink: #1c2624;
+  --age-muted: #5c6663;
+  --age-accent: #134e48;
+  --age-accent-soft: #e7efed;
+  --age-radius-card: 18px;
+  --age-radius-btn: 12px;
+  --age-radius-btn-lg: 16px;
+  --age-control-h: 44px;
+  --age-primary-h: 56px;
+
+  background:
+    linear-gradient(var(--age-bg), var(--age-bg)) fixed;
+  font-family: var(--font-inter), system-ui, sans-serif;
+  color: var(--age-ink);
+}
+
+.agenda-scope .age-display {
+  font-family: var(--font-bricolage), system-ui, sans-serif;
+}

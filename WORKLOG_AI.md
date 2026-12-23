@@ -10112,3 +10112,18 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, build 0, `npm test` **604+474**; E2E del área (una corrida + re-corridas de `comercio.spec` tras ajustes de localizadores por totales duplicados en DOM): `comercio` + `pos-qr` + `pos-points` = **verdes**. Capturas QA `comercio-computadora.png`, `comercio-celular.png` y `comercio-pedido-celular.png` (con punto/productos temporarios en el demo, ya retirados).
 
 **Pendiente:** PR de esta rama y merge a master con CI verde (**sin publicar todavía**: el lote Comercio+Agenda+Reportes se publica al final). Siguen Agenda (punto 17) y Reportes (18, con la corrección de centavos del CSV + prueba unitaria).
+
+## 2026-12-23 13:07 (-03:00) - Agenda rediseñado completo (8.387)
+
+**Contexto:** rama `feat-agenda` desde master `1b1bce5`, según `docs/diseno/agenda/` (LEEME punto 17), **sin publicar todavía** y sin tocar funciones/permisos/paginación: el panel del hotel no tiene alta/edición (eso vive en el editor, fuera de alcance y sin cambios); se conserva la única acción `setAgendaHighlight` con su RPC, mensajes y redirect, el orden de `fetchCityAgenda`, el tamaño de página 25 y el `<li>` por evento con el título enlazado a la página pública. Tokens propios `--age-*` acotados a `.agenda-scope`. Kiosco, página pública del evento, mapa compartido, editor y admin **no se tocaron**.
+
+**Hecho comprobado:**
+- **Pestañas Eventos/Estadísticas** (`?tab=` nuevo, con `q/category/page` preservados al volver a Eventos): las estadísticas salen del pie de la lista a su pestaña, con los **mismos datos y textos** (tarjetas en celular con «N vistas» grande y grilla 2×2; tabla en escritorio). Mismo vacío y mismo pie «Solo las de tu hotel».
+- **Eventos en tarjetas:** foto **también en celular** (antes `hidden sm:block`; sin foto no hay área en celular y en escritorio va el marco «Sin foto»), tile de fecha día/mes de la próxima ocurrencia, badges y línea `fecha · lugar · categoría` intactos, acciones «Ver ubicación»/«Destacar»/«Quitar destacado» con el mismo formulario. Categorías como **botones píldora** (enlaces `?category=`, resetean página y conservan `q`; el «Limpiar» de la toolbar sigue limpiando categoría por URL). Buscador y paginación de `ListToolbar` sin cambios de comportamiento.
+- **Acciones fijas abajo en celular** (barra con «Abrir kiosco»/«Imprimir QR») y arriba en escritorio, mismos destinos. Sin ciudad: subtítulo corto + el mismo aviso largo como alerta.
+- **QR tarjeta/A4:** segmented Tarjeta/A4, impresión fija abajo en celular y arriba en escritorio; misma URL del QR (`/h/{slug}/agenda`), mismos textos y `?tipo=`.
+- Sin cambios en specs: `agenda-public` pasó tal cual (el `li`, «Destacar», `Tu destacado` y el QR se conservaron).
+
+**Verificación:** typecheck 0, lint 0, build 0, `npm test` **604+474**; E2E del área (una corrida): `agenda-public` **verde** (panel + QR; público/kiosco sin tocar). Capturas QA `agenda-computadora.png`, `agenda-celular.png` y `agenda-stats-celular.png` (módulo habilitado en el demo solo para la captura, ya restaurado).
+
+**Pendiente:** PR de esta rama y merge a master con CI verde (**sin publicar todavía**). Sigue Reportes (punto 18).

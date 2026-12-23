@@ -4,7 +4,11 @@ import QRCode from "qrcode";
 
 import { requirePermission } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { ActionBar } from "@/components/ui/action-bar";
 import { PrintButton } from "@/components/ui/print-button";
+
+import { bricolage, inter } from "../../reception/fonts";
+import "../agenda-tokens.css";
 
 function prettyCity(city: string): string {
   return city
@@ -41,28 +45,39 @@ export default async function AgendaQrPrintPage({
   const qrDataUrl = await QRCode.toDataURL(agendaUrl, { margin: 1, width: 480 });
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-2 print:hidden">
+    <div
+      className={`${inter.variable} ${bricolage.variable} agenda-scope -mx-4 -mt-8 space-y-6 px-4 pt-3 pb-28 sm:-mx-6 sm:px-6 sm:pb-10`}
+    >
+      <div className="flex flex-wrap items-center gap-3 print:hidden">
         <Link
           href={`/dashboard/${hotelId}/agenda`}
-          className="text-sm text-brand-800 underline"
+          className="inline-flex min-h-[var(--age-control-h,44px)] items-center text-sm font-bold text-[var(--age-accent,#134E48)] underline-offset-2 hover:underline"
         >
           ← Volver a Agenda
         </Link>
-        <span className="text-stone-300">|</span>
-        <Link
-          href={`/dashboard/${hotelId}/agenda/qr?tipo=tarjeta`}
-          className={`text-sm underline ${!isA4 ? "font-semibold text-stone-900" : "text-brand-800"}`}
-        >
-          Tarjeta
-        </Link>
-        <Link
-          href={`/dashboard/${hotelId}/agenda/qr?tipo=a4`}
-          className={`text-sm underline ${isA4 ? "font-semibold text-stone-900" : "text-brand-800"}`}
-        >
-          A4
-        </Link>
-        <PrintButton label={isA4 ? "Imprimir A4" : "Imprimir tarjeta"} />
+        <div role="group" aria-label="Tipo de QR" className="flex rounded-full bg-stone-100 p-1">
+          <Link
+            href={`/dashboard/${hotelId}/agenda/qr?tipo=tarjeta`}
+            aria-current={!isA4 ? "true" : undefined}
+            className={`inline-flex min-h-11 items-center rounded-full px-4 text-sm font-bold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-600/40 ${
+              !isA4 ? "bg-[var(--age-accent,#134E48)] text-white shadow-sm" : "text-stone-600 hover:text-stone-900"
+            }`}
+          >
+            Tarjeta
+          </Link>
+          <Link
+            href={`/dashboard/${hotelId}/agenda/qr?tipo=a4`}
+            aria-current={isA4 ? "true" : undefined}
+            className={`inline-flex min-h-11 items-center rounded-full px-4 text-sm font-bold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-600/40 ${
+              isA4 ? "bg-[var(--age-accent,#134E48)] text-white shadow-sm" : "text-stone-600 hover:text-stone-900"
+            }`}
+          >
+            A4
+          </Link>
+        </div>
+        <span className="hidden sm:block">
+          <PrintButton label={isA4 ? "Imprimir A4" : "Imprimir tarjeta"} />
+        </span>
       </div>
 
       {isA4 ? (
@@ -96,6 +111,10 @@ export default async function AgendaQrPrintPage({
           </div>
         </div>
       )}
+
+      <ActionBar className="print:hidden sm:hidden [&_button]:w-full">
+        <PrintButton label={isA4 ? "Imprimir A4" : "Imprimir tarjeta"} />
+      </ActionBar>
     </div>
   );
 }
