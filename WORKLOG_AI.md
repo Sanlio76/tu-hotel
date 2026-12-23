@@ -10025,3 +10025,17 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Efecto vigente:** quedan publicados los rediseños completos de Huéspedes, Novedades, Limpieza y Mantenimiento desde master `3e78c1c`.
 
 **Pendiente:** merge de este registro. La cola de diseños sigue con módulos desde Alojamiento (punto 12 en adelante), solo cuando se pidan.
+
+## 2026-12-23 11:43 (-03:00) - Habitaciones rediseñado completo (8.381)
+
+**Contexto:** rama `feat-habitaciones` desde master `4583490`, según `docs/diseno/alojamiento-habitaciones/` (LEEME: «Solo estilo nuevo; en celular, tarjetas y edición a pantalla completa»), **sin publicar todavía** y sin migraciones ni cambios de lógica/permisos: mismas acciones (`createRoom`/`createRoomRange`/`updateRoom`/`setRoomStatus`), RPCs (`hotel_room_prices`, `assign_rate`, `set_room_prices`), permisos `rooms.view/create/edit` + `rates.view/edit` para el precio, y parámetros `tab/edit/nuevo/varias/q/tipo/page`. Tokens propios `--alo-*` acotados a `.alojamiento-scope`; solo la pestaña Habitaciones usa la cabecera nueva (las demás conservan `PageTemplate`/píldoras hasta sus etapas).
+
+**Hecho comprobado:**
+- **Lista:** tabla en escritorio (baldosa de código, tipo, piso, precio con su sufijo y píldora de estado) y **tarjetas en celular** (baldosa, tipo, «Piso X»/«Sin piso», precio a la derecha y chevron; la píldora de estado solo si no está activa). Buscador «Código o piso» y chips por tipo con los mismos `q`/`tipo`. La semántica de enlaces no cambia: un único enlace accesible «Habitación {código}» por fila/tarjeta si hay `rooms.edit` (el resto `aria-hidden`, como antes); sin permiso, texto plano.
+- **Cabecera solo en esta pestaña:** título «Alojamiento y tarifas» (en celular «Alojamiento / Habitaciones y tarifas»), pestañas grandes con contadores (`Tabs tone="display"`, mismo nombre accesible) y «+ Nueva habitación» arriba en escritorio / **barra fija inferior en celular** (un solo CTA visible por tamaño).
+- **Paneles intactos en contrato, nuevos en presentación:** edición a pantalla completa en celular con cada grupo en tarjeta (CSS acotado al scope) y lateral derecho en escritorio; «Cuánto cobra por noche» como tarjetas de radio (mismos valores, ayuda, bloqueos por permiso y campos ocultos que vacían lo no elegido), con precio propio apilado; foto con caja punteada «Sin foto»/vista previa grande y «Elegir foto…» a todo ancho (variante opt-in de `RoomPhotoInput`; Tipos conserva el aspecto anterior); subtítulos de lámina en «Nueva»/«Varias». La confirmación de baja conserva su texto exacto y «Cancelar» (la lámina usa «Volver»/«¿Dar de baja la 102?», pero el spec verifica el texto actual: no se debilita).
+- `iphone-filas.spec.ts` actualizado solo en localizador: en celular toca el enlace de la tarjeta (ya no hay `<td>`), misma verificación (abre la habitación de esa tarjeta).
+
+**Verificación:** typecheck 0, lint 0, build 0, `npm test` **604+474**; E2E del área (una corrida): `lodging` + `rooms-create` + `rooms-range` + `rooms-rate` + `room-photo` + `iphone-filas` + `panels` = **13 verdes**. Capturas QA `habitaciones-computadora.png`, `habitaciones-celular.png` y `habitaciones-editar-celular.png`.
+
+**Pendiente:** PR de esta rama y merge a master con CI verde (**sin publicar todavía**: el lote de los cuatro de Alojamiento se publica al final). Siguen Tipos (punto 13), Tarifas (14) y Promos (15).

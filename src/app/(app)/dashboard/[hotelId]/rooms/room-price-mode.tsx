@@ -45,8 +45,10 @@ export function RoomPriceMode({
   const typeDisabled = locked || (!canPickRate && Boolean(rateId));
   const radio = (value: RoomPriceModeValue, label: string, help: string, disabled: boolean) => (
     <label
-      className={`flex min-h-11 cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-sm ${
-        mode === value ? "border-brand-800 bg-brand-50" : "border-stone-200 bg-white"
+      className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-[var(--alo-radius-btn-lg,16px)] border px-4 py-3 text-sm ${
+        mode === value
+          ? "border-[var(--alo-accent,#134E48)] bg-[var(--alo-accent-soft,#E7EFED)]"
+          : "border-[var(--alo-line,#E4E4DF)] bg-white"
       } ${disabled ? "cursor-not-allowed opacity-50" : ""}`}
     >
       <input
@@ -59,8 +61,8 @@ export function RoomPriceMode({
         className="mt-1 accent-brand-800"
       />
       <span>
-        <span className="block font-medium text-stone-900">{label}</span>
-        <span className="block text-xs text-stone-500">{help}</span>
+        <span className="block font-bold text-[var(--alo-ink,#1C2624)]">{label}</span>
+        <span className="block text-xs text-[var(--alo-muted,#5C6663)]">{help}</span>
       </span>
     </label>
   );
@@ -94,8 +96,8 @@ export function RoomPriceMode({
         locked || !canEditRates,
       )}
       {mode === "own" && canEditRates && (
-        <div className="grid grid-cols-2 gap-3">
-          <label className="text-xs font-medium text-stone-700">
+        <div className="space-y-3">
+          <label className="block text-xs font-bold text-[var(--alo-ink,#1C2624)]">
             Precio por noche ($)
             <input
               name="basePricePesos"
@@ -104,10 +106,10 @@ export function RoomPriceMode({
               step="0.01"
               required
               defaultValue={basePesos}
-              className={`${inputClass} mt-1`}
+              className={`${inputClass} mt-1 bg-white`}
             />
           </label>
-          <label className="text-xs font-medium text-stone-700">
+          <label className="block text-xs font-bold text-[var(--alo-ink,#1C2624)]">
             Persona extra ($)
             <input
               name="extraGuestPesos"
@@ -116,7 +118,7 @@ export function RoomPriceMode({
               step="0.01"
               defaultValue={extraPesos}
               placeholder="Igual que la noche"
-              className={`${inputClass} mt-1`}
+              className={`${inputClass} mt-1 bg-white`}
             />
           </label>
         </div>

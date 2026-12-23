@@ -1,0 +1,53 @@
+/* Tokens del rediseño de Alojamiento (pestaña Habitaciones, etapa 12 de la
+ * cola de diseños): solo aplican bajo .alojamiento-scope, igual que los
+ * módulos anteriores acotaron los suyos. Las pestañas Tipos/Tarifas/Promos
+ * conservan su aspecto hasta sus propias etapas. */
+.alojamiento-scope {
+  --alo-bg: #f7f7f5;
+  --alo-surface: #ffffff;
+  --alo-line: #e4e4df;
+  --alo-ink: #1c2624;
+  --alo-muted: #5c6663;
+  --alo-accent: #134e48;
+  --alo-accent-soft: #e7efed;
+  --alo-radius-card: 18px;
+  --alo-radius-btn: 12px;
+  --alo-radius-btn-lg: 16px;
+  --alo-control-h: 44px;
+  --alo-primary-h: 56px;
+
+  background:
+    linear-gradient(var(--alo-bg), var(--alo-bg)) fixed;
+  font-family: var(--font-inter), system-ui, sans-serif;
+  color: var(--alo-ink);
+}
+
+.alojamiento-scope .alo-display {
+  font-family: var(--font-bricolage), system-ui, sans-serif;
+}
+
+/* El botón «+ Nueva …» de la cabecera solo va en escritorio; en celular la
+ * acción principal es la barra fija inferior (láminas de lista). */
+.alo-new-desktop {
+  display: none !important;
+}
+@media (min-width: 640px) {
+  .alo-new-desktop {
+    display: inline-flex !important;
+  }
+}
+
+/* Edición a pantalla completa en celular (lámina AloHabCel): el cuerpo del
+ * panel va sobre el fondo del módulo y cada grupo de campos es una tarjeta.
+ * En escritorio el panel lateral conserva su fondo blanco de siempre. */
+@media (max-width: 639.98px) {
+  .alojamiento-scope [data-panel-body] {
+    background: var(--alo-bg);
+  }
+  .alojamiento-scope [data-panel-body] section {
+    background: var(--alo-surface);
+    border: 1px solid var(--alo-line);
+    border-radius: var(--alo-radius-card);
+    padding: 16px;
+  }
+}

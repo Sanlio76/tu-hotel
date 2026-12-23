@@ -8,11 +8,13 @@ import { Alert } from "@/components/ui/alert";
 import { PageTemplate, primaryActionClass } from "@/components/ui/page-template";
 import { Tabs } from "@/components/ui/tabs";
 
+import { bricolage, inter } from "../reception/fonts";
 import { lodgingHref, type LodgingParams, type LodgingTab } from "./lodging-url";
 import { PromosTab } from "./promos-tab";
 import { RatesTab } from "./rates-tab";
 import { RoomsTab } from "./rooms-tab";
 import { TypesTab } from "./types-tab";
+import "./alojamiento-tokens.css";
 
 // Panel dinámico: sesión, permisos y datos por hotel.
 
@@ -85,6 +87,64 @@ export default async function LodgingPage({
   ]);
   const counts: Record<LodgingTab, number> = { habitaciones: rooms, tipos: types, tarifas: rates, promos };
 
+  const tabsNode = (tone: "accent" | "display") => (
+    <Tabs
+      tone={tone}
+      label="Alojamiento y tarifas"
+      activeId={tab}
+      tabs={allowed.map((id) => ({
+        id,
+        label: TAB_LABELS[id],
+        count: counts[id],
+        href: lodgingHref(hotelId, { tab: id }),
+      }))}
+    />
+  );
+  const alertsNode = (
+    <>
+      {query.error && <Alert tone="error">{query.error}</Alert>}
+      {query.ok && <Alert tone="ok">{query.ok}</Alert>}
+    </>
+  );
+
+  // Habitaciones (etapa 12): cabecera y pestañas nuevas solo en esta pestaña;
+  // las demás conservan el PageTemplate/Tabs de siempre hasta sus etapas.
+  if (tab === "habitaciones") {
+    return (
+      <div
+        className={`${inter.variable} ${bricolage.variable} alojamiento-scope -mx-4 -mt-8 space-y-4 px-4 pt-3 pb-10 sm:-mx-6 sm:px-6`}
+      >
+        <header className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="alo-display text-[26px] leading-none font-extrabold text-[var(--alo-ink,#1C2624)] sm:text-3xl">
+              Alojamiento<span className="hidden sm:inline"> y tarifas</span>
+            </h1>
+            <p className="mt-1.5 text-[13px] text-[var(--alo-muted,#5C6663)]">
+              <span className="sm:hidden">Habitaciones y tarifas</span>
+              <span className="hidden sm:inline">
+                Qué habitaciones tiene el hotel y cuánto cobra cada una. Las reservas ya hechas
+                conservan su precio.
+              </span>
+            </p>
+          </div>
+          {canCreate[tab] ? (
+            <Link
+              href={lodgingHref(hotelId, { tab, nuevo: "1" })}
+              scroll={false}
+              className={`${primaryActionClass} alo-new-desktop`}
+            >
+              {NEW_LABELS[tab]}
+            </Link>
+          ) : null}
+        </header>
+
+        {tabsNode("display")}
+        {alertsNode}
+        <RoomsTab hotel={hotel} query={query} />
+      </div>
+    );
+  }
+
   return (
     <PageTemplate
       title="Alojamiento y tarifas"
@@ -97,22 +157,9 @@ export default async function LodgingPage({
         ) : undefined
       }
     >
-      <Tabs
-        tone="accent"
-        label="Alojamiento y tarifas"
-        activeId={tab}
-        tabs={allowed.map((id) => ({
-          id,
-          label: TAB_LABELS[id],
-          count: counts[id],
-          href: lodgingHref(hotelId, { tab: id }),
-        }))}
-      />
+      {tabsNode("accent")}
+      {alertsNode}
 
-      {query.error && <Alert tone="error">{query.error}</Alert>}
-      {query.ok && <Alert tone="ok">{query.ok}</Alert>}
-
-      {tab === "habitaciones" && <RoomsTab hotel={hotel} query={query} />}
       {tab === "tipos" && <TypesTab hotel={hotel} query={query} />}
       {tab === "tarifas" && <RatesTab hotel={hotel} query={query} />}
       {tab === "promos" && <PromosTab hotel={hotel} query={query} />}
