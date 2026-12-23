@@ -598,6 +598,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** la evidencia de publicación del lote (master `d15df01`) es la suma de las corridas por módulo en sus ramas (cada uno con las E2E de las pantallas que tocó) más las puertas siempre presentes, conforme a la regla D-336; ninguna corrida completa se ejecutó porque ninguno de los cuatro módulos incluyó migración ni cambios de lógica de permisos/cobros/reservas/publicación, y lo que ven visitantes y huéspedes (web publicada y portal) quedó fuera del diff.
 - **Impacto si cambia:** si un módulo futuro mezclara rediseño del panel con cambios en la vista pública, en permisos/roles, en cobros/reservas o en el login, la evidencia por pantalla ya no alcanza y corresponde la suite completa (avisando y esperando el OK, como manda D-336).
 
+## A-181 - Una prueba que falla en la suite conjunta y pasa sola en la misma build se clasifica demora por carga (D-364)
+
+- **Supuesto:** la clasificación de una falla de suite completa usa la re-corrida sola sobre la misma build como evidencia: si pasa, la causa fue demora por carga de la corrida conjunta (el servidor local lleva decenas de pruebas secuenciales encima y algunas aserciones con presupuestos cortos vencen); si también falla sola, recién ahí se separa prueba desactualizada de falla real revisando si el texto/flujo que busca sigue vigente en el código.
+- **Impacto si cambia:** si la suite pasara a paralela o el servidor de prueba fuera remoto, la demora sería de otro origen y esta regla habría que revisarla; el arreglo propuesto en E.271 (presupuestos explícitos por aserción) reduciría estos falsos positivos sin importar el origen.
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.
