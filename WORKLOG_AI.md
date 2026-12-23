@@ -10214,3 +10214,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, build 0, `npm test` **607+474**; E2E del área (una corrida): `team` + `own-password` + `pos-points` = **5 verdes**. Capturas QA `equipo-computadora.png` y `equipo-celular.png`.
 
 **Pendiente:** PR de esta rama y merge a master con CI verde (**sin publicar todavía**: con este módulo quedan los cuatro mergeados y sigue la publicación del lote autorizada en el pedido).
+
+## 2026-12-23 14:22 (-03:00) - Publicación del lote Sitio web + Portal + Configuración + Equipo (Worker `94e01d3f…`) (8.394)
+
+**Contexto:** publicación del lote autorizada por el responsable (23/12/2026) con los cuatro módulos mergeados y verdes en sus ramas, **sin suite completa** (regla D-336) y sin tocar lo que ven visitantes y huéspedes. Master confirmado en `7c1e3a7` justo antes (sin otra sesión ni deploys ajenos; el otro worktree sigue viejo sin trabajo nuevo), Worker vigente `998a9b66-c917-4401-8281-8282851262c1` re-verificado antes del deploy, y cero migraciones nuevas desde lo publicado (diff desde `639b1bf` vacío; última `0154`).
+
+**Hecho comprobado:**
+- **Puertas:** typecheck 0, lint 0, `npm test` **607+474** sobre `7c1e3a7`. Sin suite completa (D-336: rediseños de panel sin migración ni cambios de permisos/roles/cobros/dominios/contraseñas; cada módulo verificó las E2E de sus pantallas en su rama, y las specs de la web pública y del portal del huésped quedaron verdes sin cambios porque esas vistas no se tocaron).
+- **Respaldo previo:** marca `20261223-141932` con `npm run db:backup`; SHA-256 verificado contra manifiestos en `D:\Respaldos\tuhotel` y segunda copia verificada en `E:\Respaldos\tuhotel` (ambos dumps).
+- **Deploy:** `npm run deploy:cloudflare` al primer intento (exit 0, sin rechazo 10021). **Worker nuevo: `94e01d3f-d11d-4894-8d84-680f909aac8e`** (Total Upload 15.943,54 KiB / gzip 3.302,74 KiB; Worker Startup Time reportado 292 ms). Punto de vuelta: `998a9b66-c917-4401-8281-8282851262c1`. Sin cambios de variables/secrets; no hizo falta rollback.
+- **Smoke sin sesión:** `tuhotel.app/` 307, `/h/demo-giraldilla` 200, `/login` 200 y `/api/health` 200.
+- **Efecto vigente:** quedan publicados los rediseños de los cuatro paneles desde master `7c1e3a7`. La verificación de dominio de Configuración (E.263) **no** forma parte de esta publicación: el servidor ya frenaba con `staff.manage` y sigue igual; queda la tarea aparte para decisión del responsable.
+
+**Pendiente:** merge de este registro. La cola de diseños de módulos (puntos 12–22) quedó completa; faltan solo las tareas anotadas en BACKLOG cuando se pidan (E.257 «Abrir venta», E.263 dominio).
