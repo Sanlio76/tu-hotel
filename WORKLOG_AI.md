@@ -10083,3 +10083,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, build 0, `npm test` **604+474**; E2E del área (una corrida): `promos` + `panels` + `lodging` + `iphone-filas` = **10 verdes**. Capturas QA `promos-computadora.png`, `promos-celular.png` (estado vacío del demo) y `promos-nueva-celular.png`; el contenido de tarjeta quedó verificado por E2E.
 
 **Pendiente:** PR de esta rama y merge a master con CI verde (**sin publicar todavía**: con este módulo quedan los cuatro de Alojamiento mergeados y sigue la publicación del lote autorizada en el pedido).
+
+## 2026-12-23 12:36 (-03:00) - Publicación del lote Alojamiento (Habitaciones + Tipos + Tarifas + Promos) (Worker `1f4eb3a2…`) (8.385)
+
+**Contexto:** publicación del lote autorizada por el responsable (23/12/2026) con los cuatro módulos mergeados y verdes en sus ramas, **sin suite completa** (regla D-336) y con la cotización de la reserva de prueba idéntica antes/después en Tarifas y Promos. Master confirmado en `2d8fd1b` justo antes (sin otra sesión ni deploys ajenos; el otro worktree sigue viejo sin trabajo nuevo), Worker vigente `6f93ea71-1859-44cf-9f2d-d57d3140b7ce` re-verificado antes del deploy, y cero migraciones nuevas desde lo publicado (diff desde `4583490` vacío; última `0154`).
+
+**Hecho comprobado:**
+- **Puertas:** typecheck 0, lint 0, `npm test` **604+474** sobre `2d8fd1b`. Sin suite completa (D-336: rediseños sin migración ni cambios de lógica de precio/permisos; cada módulo verificó las E2E de sus pantallas en su rama, incluidas las de cotización con montos exactos).
+- **Respaldo previo:** marca `20261223-123321` con `npm run db:backup`; SHA-256 verificado contra manifiestos en `D:\Respaldos\tuhotel` y segunda copia verificada en `E:\Respaldos\tuhotel` (ambos dumps).
+- **Deploy:** `npm run deploy:cloudflare` al primer intento (exit 0, sin rechazo 10021). **Worker nuevo: `1f4eb3a2-7c6b-4564-b11d-cf82682879ba`** (Total Upload 15.893,29 KiB / gzip 3.294,05 KiB; Worker Startup Time reportado 630 ms, dentro del límite de 1 s medido en 8.372 aunque por encima de los 286 ms del deploy anterior). Punto de vuelta: `6f93ea71-1859-44cf-9f2d-d57d3140b7ce`. Sin cambios de variables/secrets; no hizo falta rollback.
+- **Smoke sin sesión:** `tuhotel.app/` 307, `/h/demo-giraldilla` 200, `/login` 200 y `/api/health` 200.
+- **Efecto vigente:** quedan publicados los rediseños completos de las cuatro pestañas de Alojamiento (Habitaciones, Tipos, Tarifas y Promos) desde master `2d8fd1b`, con «Para todo el hotel» (fin de semana, menores, dólar y estadía mínima) abriéndose en panel aparte.
+
+**Pendiente:** merge de este registro. La cola de diseños quedó sin módulos programados en esta tanda (puntos 12–15 completos); siguen Reportes/Configuración cuando se pidan.
