@@ -1,7 +1,7 @@
 /* Tokens del rediseño de Alojamiento (Habitaciones, etapa 12; Tipos, etapa
- * 13, y Tarifas, etapa 14, de la cola de diseños): solo aplican bajo
- * .alojamiento-scope, igual que los módulos anteriores acotaron los suyos.
- * La pestaña Promos conserva su aspecto hasta su propia etapa. */
+ * 13; Tarifas, etapa 14, y Promos, etapa 15, de la cola de diseños): solo
+ * aplican bajo .alojamiento-scope, igual que los módulos anteriores
+ * acotaron los suyos. Con Promos quedan las cuatro pestañas en el scope. */
 .alojamiento-scope {
   --alo-bg: #f7f7f5;
   --alo-surface: #ffffff;

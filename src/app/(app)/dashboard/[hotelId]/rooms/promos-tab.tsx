@@ -1,15 +1,23 @@
+import Link from "next/link";
+
 import type { HotelAccess } from "@/lib/auth/session";
+import { formatMoney } from "@/lib/format";
 import { hotelToday } from "@/lib/hotel-today";
 import { can } from "@/lib/permissions";
 import { describePromo, formatDay, promoState, type PromoRow, type PromoState } from "@/lib/promos";
 import { createClient } from "@/lib/supabase/server";
+import { ActionBar } from "@/components/ui/action-bar";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Field, inputClass } from "@/components/ui/field";
-import { FilterTable } from "@/components/ui/filter-table";
-import { SidePanel } from "@/components/ui/side-panel";
+import { Field } from "@/components/ui/field";
+import { PanelGroup, SidePanel } from "@/components/ui/side-panel";
+
+const inputClass =
+  "mt-1 block min-h-[var(--alo-control-h,44px)] w-full rounded-[var(--alo-radius-btn,12px)] border border-[var(--alo-line,#E4E4DF)] bg-white px-3 py-2 text-sm text-[var(--alo-ink,#1C2624)] outline-none focus:border-[var(--alo-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20";
+const shortInputClass =
+  "min-h-[var(--alo-control-h,44px)] w-28 rounded-[var(--alo-radius-btn,12px)] border border-[var(--alo-line,#E4E4DF)] bg-white px-3 py-2 text-sm text-[var(--alo-ink,#1C2624)] outline-none focus:border-[var(--alo-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20";
 
 import {
   archivePromo,
@@ -25,19 +33,52 @@ type RestrictionRow = { id: string; name: string; starts_on: string; ends_on: st
 
 /** Estado visible de una promo: Vigente, Próxima o Vencida (las promos no se pausan). */
 function stateBadge(state: PromoState) {
-  if (state.kind === "expired") return <span className="rounded-full bg-stone-200 px-2.5 py-1 text-xs font-medium text-stone-600">Vencida</span>;
+  if (state.kind === "expired") return <span className="rounded-full bg-stone-200 px-2.5 py-1 text-xs font-bold text-stone-600">Vencida</span>;
   if (state.kind === "upcoming") {
     return (
-      <span className="rounded-full bg-sky-100 px-2.5 py-1 text-xs font-medium text-sky-800">
+      <span className="rounded-full bg-sky-100 px-2.5 py-1 text-xs font-bold text-sky-800">
         Próxima · en {state.startsIn} días
       </span>
     );
   }
   return (
-    <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-800">
+    <span
+      className={`rounded-full px-2.5 py-1 text-xs font-bold ${
+        state.kind === "expiring" ? "bg-amber-100 text-amber-900" : "bg-[var(--alo-accent-soft,#E7EFED)] text-[var(--alo-accent,#134E48)]"
+      }`}
+    >
       Vigente{state.kind === "permanent" ? " · sin vencimiento" : state.kind === "expiring" ? " · por vencer" : ""}
     </span>
   );
+}
+
+/** Valor grande de la tarjeta: «10 % de descuento» o «$ 270.000 por 3 noches». */
+function promoValue(promo: PromoRow): { big: string; small: string } {
+  if (promo.kind === "discount" && promo.discount_percent != null) {
+    return { big: `${promo.discount_percent} %`, small: "de descuento" };
+  }
+  if (promo.kind === "package" && promo.package_price_cents != null && promo.package_nights != null) {
+    return {
+      big: formatMoney(promo.package_price_cents),
+      small: `por ${promo.package_nights} ${promo.package_nights === 1 ? "noche" : "noches"}`,
+    };
+  }
+  return { big: describePromo(promo), small: "" };
+}
+
+/** Detalle corto de la tarjeta: fechas · base · prioridad (+ mínimo si hay). */
+function promoDetail(promo: PromoRow): string {
+  const range =
+    promo.starts_on && promo.ends_on
+      ? `${formatDay(promo.starts_on)} al ${formatDay(promo.ends_on)}`
+      : promo.starts_on
+        ? `desde el ${formatDay(promo.starts_on)}`
+        : promo.ends_on
+          ? `hasta el ${formatDay(promo.ends_on)}`
+          : "sin vencimiento";
+  const basis = promo.date_basis === "stay" ? "por fecha de ingreso" : "por día de reserva";
+  const min = promo.min_nights ? ` · desde ${promo.min_nights} noches` : "";
+  return `${range} · ${basis} · prioridad ${promo.priority}${min}`;
 }
 
 /**
@@ -90,6 +131,12 @@ export async function PromosTab({ hotel, query }: { hotel: HotelAccess; query: L
 
   const closeHref = lodgingHref(hotelId, { tab: "promos" });
   const editing = query.edit ? promos.find((p) => p.id === query.edit) : undefined;
+  const panelOpen = Boolean(editing || query.nuevo);
+  const changingMin = query.cambiar === "estadia" && canEdit && !panelOpen;
+  const minSummary = [
+    ...rates.filter((r) => r.min_nights != null).map((r) => `${r.name}: ${r.min_nights} noches`),
+    ...restrictions.map((r) => `${r.name}: ${r.min_nights} noches`),
+  ].join(" · ");
 
   return (
     <>
@@ -103,56 +150,98 @@ export async function PromosTab({ hotel, query }: { hotel: HotelAccess; query: L
         </Alert>
       ))}
 
-      <FilterTable
-        rows={rows}
-        rowKey={(row) => row.promo.id}
-        rowHref={canEdit ? (row) => lodgingHref(hotelId, { tab: "promos", edit: row.promo.id }) : undefined}
-        rowLabel={(row) => `Promo ${row.promo.name}`}
-        columns={[
-          {
-            key: "name",
-            label: "Promo",
-            render: (row) => <span className="font-semibold text-[#1C2624]">{row.promo.name}</span>,
-          },
-          {
-            key: "what",
-            label: "Qué es",
-            render: (row) => {
-              const promoRates = ratesByPromo.get(row.promo.id) ?? [];
-              return (
-                <span className="text-stone-600">
-                  {describePromo(row.promo)}
-                  <span className="block text-xs text-stone-400">
-                    {promoRates.length > 0
-                      ? `Tarifas: ${promoRates.map((id) => rateName.get(id) ?? "—").join(", ")}`
-                      : "Todas las tarifas"}
-                  </span>
+      {rows.length === 0 ? (
+        <EmptyState
+          title="Todavía no hay promos"
+          description="Una promo es un paquete o un descuento sobre la tarifa normal. Al vencer, vuelve la tarifa normal sola."
+        />
+      ) : (
+        <ul className="grid gap-4 sm:grid-cols-2">
+          {rows.map(({ promo, state }) => {
+            const promoRates = ratesByPromo.get(promo.id) ?? [];
+            const value = promoValue(promo);
+            const cardContent = (
+              <>
+                <span className="flex items-center justify-between gap-2">
+                  {stateBadge(state)}
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-[var(--alo-muted,#5C6663)]">
+                    <path d="m9 6 6 6-6 6" />
+                  </svg>
                 </span>
-              );
-            },
-          },
-          { key: "state", label: "Estado", render: (row) => stateBadge(row.state) },
-        ]}
-        empty={
-          <EmptyState
-            title="Todavía no hay promos"
-            description="Una promo es un paquete o un descuento sobre la tarifa normal. Al vencer, vuelve la tarifa normal sola."
-          />
-        }
-      />
+                <span className="alo-display mt-2 block text-xl font-extrabold text-[var(--alo-ink,#1C2624)]">
+                  {promo.name}
+                </span>
+                <span className="mt-1 block">
+                  <span className="alo-display text-2xl font-extrabold tabular-nums text-[var(--alo-accent,#134E48)]">
+                    {value.big}
+                  </span>{" "}
+                  {value.small && <span className="text-sm text-[var(--alo-muted,#5C6663)]">{value.small}</span>}
+                </span>
+                <span className="mt-3 block border-t border-[var(--alo-line,#E4E4DF)] pt-3 text-sm text-[var(--alo-muted,#5C6663)]">
+                  {promoDetail(promo)}
+                </span>
+                <span className="mt-0.5 block text-sm text-[var(--alo-ink,#1C2624)]">
+                  {promoRates.length > 0
+                    ? `Tarifas: ${promoRates.map((id) => rateName.get(id) ?? "—").join(", ")}`
+                    : "Todas las tarifas"}
+                </span>
+              </>
+            );
+            return (
+              <li
+                key={promo.id}
+                className="rounded-[var(--alo-radius-card,18px)] border border-[var(--alo-line,#E4E4DF)] bg-[var(--alo-surface,#FFFFFF)] shadow-sm"
+              >
+                {canEdit ? (
+                  <Link
+                    href={lodgingHref(hotelId, { tab: "promos", edit: promo.id })}
+                    scroll={false}
+                    aria-label={`Promo ${promo.name}`}
+                    className="block p-5 outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"
+                  >
+                    {cardContent}
+                  </Link>
+                ) : (
+                  <div className="p-5">{cardContent}</div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
-      <section aria-labelledby="estadia-minima" className="space-y-4 rounded-2xl border border-stone-200 bg-white shadow-sm p-5">
-        <div className="space-y-1">
-          <h2 id="estadia-minima" className="text-base font-semibold text-stone-900">
-            Estadía mínima
-          </h2>
-          <p className="text-sm text-stone-600">
-            Vale para reservas del panel y de la web, y al mover reservas. Se suma a la del tipo de habitación o la
-            del hotel en Configuración: rige la mayor.
-          </p>
+      <h2 className="alo-display text-xl font-extrabold text-[var(--alo-ink,#1C2624)]">Para todo el hotel</h2>
+      <section
+        aria-labelledby="estadia-minima"
+        className="rounded-[var(--alo-radius-card,18px)] border border-[var(--alo-line,#E4E4DF)] bg-[var(--alo-surface,#FFFFFF)] p-5 shadow-sm"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="space-y-1">
+            <h3 id="estadia-minima" className="text-base font-bold text-[var(--alo-ink,#1C2624)]">
+              Estadía mínima
+            </h3>
+            <p className="text-sm text-[var(--alo-muted,#5C6663)]">{minSummary || "Sin mínimo cargado"}</p>
+          </div>
+          {canEdit && (
+            <Link
+              href={lodgingHref(hotelId, { tab: "promos", cambiar: "estadia" })}
+              scroll={false}
+              className="inline-flex min-h-11 shrink-0 items-center text-sm font-bold text-[var(--alo-accent,#134E48)] underline-offset-2 hover:underline"
+            >
+              Cambiar
+            </Link>
+          )}
         </div>
-        <div className="space-y-2">
-          <h3 className="text-sm font-semibold text-stone-800">Por tarifa</h3>
+      </section>
+
+      {changingMin && (
+        <SidePanel title="Estadía mínima" subtitle="Para todo el hotel" closeHref={closeHref}>
+          <div className="space-y-6">
+            <p className="text-sm text-stone-600">
+              Vale para reservas del panel y de la web, y al mover reservas. Se suma a la del tipo de habitación o la
+              del hotel en Configuración: rige la mayor.
+            </p>
+            <PanelGroup title="Por tarifa">
           <ul className="space-y-2">
             {rates.map((rate) => (
               <li key={rate.id} className="flex flex-wrap items-center gap-2 text-sm">
@@ -169,7 +258,7 @@ export async function PromosTab({ hotel, query }: { hotel: HotelAccess; query: L
                       defaultValue={rate.min_nights ?? ""}
                       placeholder="Sin mínimo"
                       aria-label={`Estadía mínima de ${rate.name}`}
-                      className="min-h-11 w-28 rounded-lg border border-stone-300 px-2"
+                      className={shortInputClass}
                     />
                     <Button type="submit" variant="secondary" size="sm">
                       Guardar
@@ -181,9 +270,10 @@ export async function PromosTab({ hotel, query }: { hotel: HotelAccess; query: L
               </li>
             ))}
           </ul>
-        </div>
-        <div className="space-y-2">
-          <h3 className="text-sm font-semibold text-stone-800">Fechas especiales</h3>
+              <p className="text-xs text-[var(--alo-muted,#5C6663)]">En noches. Vacío = sin mínimo.</p>
+            </PanelGroup>
+            <div className="space-y-2">
+              <h3 className="text-sm font-bold text-[var(--alo-ink,#1C2624)]">Fechas especiales</h3>
           {restrictions.length === 0 ? (
             <p className="text-sm text-stone-600">Ninguna.</p>
           ) : (
@@ -205,7 +295,7 @@ export async function PromosTab({ hotel, query }: { hotel: HotelAccess; query: L
             </ul>
           )}
           {canEdit && (
-            <form action={createStayRestriction} className="grid gap-3 sm:grid-cols-5">
+            <form action={createStayRestriction} className="grid gap-3 sm:grid-cols-2">
               <input type="hidden" name="hotelId" value={hotelId} />
               <div className="sm:col-span-2">
                 <Field label="Nombre (p. ej. Fin de año)">
@@ -221,21 +311,23 @@ export async function PromosTab({ hotel, query }: { hotel: HotelAccess; query: L
               <Field label="Mínimo de noches">
                 <input name="minNights" type="number" min="1" max="60" required className={inputClass} />
               </Field>
-              <div className="sm:col-span-5">
+              <div className="sm:col-span-2">
                 <Button type="submit" size="sm">
                   Agregar fecha especial
                 </Button>
               </div>
             </form>
           )}
-        </div>
-      </section>
+            </div>
+          </div>
+        </SidePanel>
+      )}
 
       {query.nuevo && canEdit && (
         <SidePanel
           title="Nueva promo"
+          subtitle="Paquete o descuento"
           closeHref={closeHref}
-          size="wide"
           submit={{ form: "promo-new", label: "Crear promo" }}
         >
           <form id="promo-new" action={savePromo}>
@@ -249,7 +341,6 @@ export async function PromosTab({ hotel, query }: { hotel: HotelAccess; query: L
           title={editing.name}
           subtitle={describePromo(editing)}
           closeHref={closeHref}
-          size="wide"
           submit={{ form: "promo-edit", label: "Guardar cambios" }}
           danger={
             <form action={archivePromo}>
@@ -267,6 +358,21 @@ export async function PromosTab({ hotel, query }: { hotel: HotelAccess; query: L
             <PromoFields hotelId={hotelId} rates={rates} promo={editing} rateIds={ratesByPromo.get(editing.id) ?? []} />
           </form>
         </SidePanel>
+      )}
+
+      {canEdit && !panelOpen && !changingMin && (
+        <ActionBar className="sm:hidden">
+          <Link
+            href={lodgingHref(hotelId, { tab: "promos", nuevo: "1" })}
+            scroll={false}
+            className="flex min-h-[var(--alo-primary-h,56px)] w-full items-center justify-center gap-2 rounded-[var(--alo-radius-btn-lg,16px)] bg-[var(--alo-accent,#134E48)] px-4 text-base font-bold text-white shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            Nueva promo
+          </Link>
+        </ActionBar>
       )}
     </>
   );
