@@ -10012,3 +10012,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, build 0, `npm test` **604+474**; E2E del área (una corrida): `maintenance-out-of-service` + `transfer-in-house` + `panel` = **verdes** (la spec dedicada se actualizó solo en localizadores: el alta ya visible en escritorio y la descripción como `<textarea>`). Capturas QA `mantenimiento-computadora.png` y `mantenimiento-celular.png`.
 
 **Pendiente:** PR de esta rama y merge a master con CI verde (**sin publicar todavía**: con este módulo quedan los cuatro mergeados y sigue la publicación del lote autorizada en el pedido). Cierra la cola de diseños programados en esta tanda (Huéspedes, Novedades, Limpieza, Mantenimiento).
+
+## 2026-12-23 11:22 (-03:00) - Publicación del lote Huéspedes + Novedades + Limpieza + Mantenimiento (Worker `6f93ea71…`) (8.380)
+
+**Contexto:** publicación del lote autorizada por el responsable (23/12/2026) con los cuatro módulos mergeados y verdes en sus ramas, **sin suite completa** (regla D-336). Master confirmado en `3e78c1c` justo antes (sin otra sesión ni deploys ajenos), Worker vigente `1f645dd3-5a76-4e4e-88f4-b1e96c712a4f` re-verificado antes del deploy, y cero migraciones nuevas desde lo publicado (diff desde `33bc009` vacío; última `0154`).
+
+**Hecho comprobado:**
+- **Puertas:** typecheck 0, lint 0, `npm test` **604+474** sobre `3e78c1c`. Sin suite completa (D-336: cambios de diseño sin migración ni cambios de lógica en login/permisos/cobros/reservas; el conjunto E2E de las pantallas tocadas ya estaba verde por módulo en sus ramas).
+- **Respaldo previo:** marca `20261223-111926` con `npm run db:backup`; SHA-256 verificado contra manifiestos en `D:\Respaldos\tuhotel` y segunda copia verificada en `E:\Respaldos\tuhotel` (ambos dumps).
+- **Deploy:** `npm run deploy:cloudflare` al primer intento (exit 0, sin rechazo 10021). **Worker nuevo: `6f93ea71-1859-44cf-9f2d-d57d3140b7ce`** (Total Upload 15.845,51 KiB / gzip 3.290,52 KiB; Worker Startup Time reportado 286 ms, dentro del margen medido en 8.372). Punto de vuelta: `1f645dd3-5a76-4e4e-88f4-b1e96c712a4f`. Sin cambios de variables/secrets; no hizo falta rollback.
+- **Smoke sin sesión:** `tuhotel.app/` 307, `/h/demo-giraldilla` 200, `/login` 200 y `/api/health` 200.
+- **Efecto vigente:** quedan publicados los rediseños completos de Huéspedes, Novedades, Limpieza y Mantenimiento desde master `3e78c1c`.
+
+**Pendiente:** merge de este registro. La cola de diseños sigue con módulos desde Alojamiento (punto 12 en adelante), solo cuando se pidan.
