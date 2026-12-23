@@ -10336,3 +10336,20 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** solo lectura y contraste de archivos (definiciones vigentes localizadas por migración y línea en el propio borrador; conteos de funciones/predicados verificados). Sin base remota, sin tests nuevos (no hay implementación que probar todavía).
 
 **Pendiente:** definiciones del responsable sobre las 8 decisiones; recién entonces se copia el SQL a `supabase/migrations/0155_*.sql`, se implementa la app acompañante y se prueba. Merge de este registro por PR.
+
+## 2026-12-23 16:52 (-03:00) - Decisiones 1–8 de E.242 aceptadas y borrador corregido como futura 0156 (8.404)
+
+**Contexto:** aceptación expresa del responsable de las decisiones 1 a 8 de E.242 **con máximo 3 apartados por solicitud**, y pedido de corregir el borrador (sigue sin aplicarse) en cinco puntos. Nada implementado, aplicado ni publicado; sin escrituras en la base remota ni lectura de `.env`.
+
+**Hecho comprobado (correcciones aplicadas a `docs/e242/borrador-migracion-0156-e242.sql` y al plan `docs/30_…`, el borrador pasa a ser la futura 0156 porque la 0155 es el cierre urgente de permisos):**
+- **Ninguna línea no-pending bloquea por `held_until`:** el predicado de exclusión ahora exige `status='pending'` para el apartado (una línea cancelada/vencida/confirmada con `held_until` residual no retiene aunque un camino futuro no limpie); `cancel_booking` se reescribe limpiando el apartado y el barrido por vencimiento general ahora también limpia `held_until` al cancelar las líneas. Revisados y documentados en el borrador los demás caminos de estado (check-in/out, no-show, undo) sin cambio: llegan con el apartado ya limpio y el predicado los vuelve inertes igual.
+- **`confirm_web_payment`:** un pago **nuevo** sobre reserva ya confirmada también se registra y se marca para revisión; el mismo pago no se duplica comparando la nota de forma **exacta** (lista cerrada de notas conocidas, sin LIKE por prefijo); queda **sin EXECUTE para `authenticated`** (solo `service_role`, revoke explícito a PUBLIC/anon/authenticated al recrearla, por los default privileges).
+- **Bloqueos de habitación** (`room_blocks`) ahora frenan también la confirmación manual y la confirmación por pago (en el pago, el dinero se registra igual y va a revisión).
+- **Máximo 3 apartados por solicitud:** nueva columna `hold_attempts`; cada apartado nuevo suma uno, el re-toque dentro de la ventana no cuenta, el cuarto intento se rechaza.
+- **Inventario completo de «pending como ocupado»** en migraciones y código (tabla nueva en el plan §4): se sumaron al borrador `transfer_booking_room` (0110) y `maintenance_ticket_conflicts` (0108) con el predicado nuevo; el resto quedó clasificado sin cambio con su motivo (`room_occupancy` devuelve estado para mostrar; `booking_guests_*` cuentan líneas propias; cotizaciones/precio sin reservas; app: filtro «Solo disponibles» y solape en celda como trabajo de presentación).
+- **Pruebas sumadas** para cada punto (ítems 9–15 del plan §5, con aserciones de `held_until` limpio, pago nuevo sobre confirmada, id exacto vs. prefijo, ACL 42501, bloqueos en ambas confirmaciones y tope de 3).
+- El rollback se actualizó en consecuencia (restaura también cancelación/traslado/mantenimiento y borra `hold_attempts`): 1361 líneas, 13 funciones.
+
+**Verificación:** solo lectura y contraste de textos (definiciones vigentes re-localizadas; conteos de predicados/grants verificados en el borrador). Sin ejecutar el SQL contra ninguna base: sigue siendo borrador para la implementación autorizada, que exigirá suite completa al publicar (D-224).
+
+**Pendiente:** implementación de E.242 cuando se autorice (copiar a `supabase/migrations/0156_*.sql` tras la 0155, app acompañante según plan §4, migración primero y app enseguida). Este registro va en rama de documentación separada de la urgente 0155 (PR #282, sin mergear); si se integra después de ella, los números de esta rama (8.404/D-368/A-185) ya son los siguientes libres.
