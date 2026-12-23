@@ -127,7 +127,7 @@ function Section({
   return (
     <details
       open={defaultOpen}
-      className="group border-t border-stone-200 pt-2 first:border-t-0 first:pt-0"
+      className="group border-t border-[var(--sit-line,#E4E4DF)] pt-2 first:border-t-0 first:pt-0"
     >
       <summary className="flex cursor-pointer list-none items-center justify-between py-0.5 text-[11px] font-semibold uppercase text-stone-500 [&::-webkit-details-marker]:hidden">
         {title}
@@ -256,7 +256,7 @@ function ChoiceRow<T extends string>({
             aria-pressed={value === option.id}
             className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium ${
               value === option.id
-                ? "border-brand-800 bg-brand-800 text-white"
+                ? "border-brand-800 bg-[var(--sit-accent,#134E48)] text-white"
                 : "border-stone-300 text-stone-700 hover:bg-stone-100"
             }`}
           >
@@ -428,7 +428,7 @@ function TemplatePreview({ tpl }: { tpl: SiteTemplate }) {
   const { canvas } = tpl;
   return (
     <div
-      className="relative overflow-hidden rounded-md border border-stone-200"
+      className="relative overflow-hidden rounded-md border border-[var(--sit-line,#E4E4DF)]"
       style={{
         aspectRatio: `${canvas.width} / ${canvas.height}`,
         height: "100%",
@@ -1041,7 +1041,7 @@ export function WebsiteEditor({
           {label}
         </button>
         {linkOpen && (
-          <div className="absolute left-0 top-9 z-40 w-64 rounded-lg border border-stone-200 bg-white p-3 text-stone-800 shadow-xl">
+          <div className="absolute left-0 top-9 z-40 w-64 rounded-lg border border-[var(--sit-line,#E4E4DF)] bg-white p-3 text-stone-800 shadow-xl">
             <LinkEditor
               link={selectedLinkValue(obj)}
               isButton={obj.type === "button"}
@@ -1477,7 +1477,7 @@ export function WebsiteEditor({
     return (
       <aside
         aria-label="Orden en celular"
-        className="flex w-72 shrink-0 flex-col overflow-y-auto rounded-xl border border-stone-200 bg-white p-3"
+        className="flex w-72 shrink-0 flex-col overflow-y-auto rounded-xl border border-[var(--sit-line,#E4E4DF)] bg-white p-3"
       >
         <h2 className="text-[11px] font-semibold uppercase text-stone-500">Orden en celular</h2>
         <p className="mb-2 mt-0.5 text-[10px] leading-snug text-stone-400">
@@ -1504,7 +1504,7 @@ export function WebsiteEditor({
                 }
               }}
               data-mobile-entry={entry.object.id}
-              className="flex cursor-grab items-center gap-1 rounded-lg border border-stone-200 bg-white px-1.5 py-1 text-[11px] active:cursor-grabbing"
+              className="flex cursor-grab items-center gap-1 rounded-lg border border-[var(--sit-line,#E4E4DF)] bg-white px-1.5 py-1 text-[11px] active:cursor-grabbing"
             >
               <span className="text-stone-300" aria-hidden="true">⋮⋮</span>
               <span className="min-w-0 flex-1 truncate" title={label(entry.object)}>
@@ -1550,7 +1550,7 @@ export function WebsiteEditor({
               {hidden.map((entry) => (
                 <li
                   key={entry.object.id}
-                  className="flex items-center gap-1 rounded-lg border border-dashed border-stone-200 px-1.5 py-1 text-[11px] text-stone-400"
+                  className="flex items-center gap-1 rounded-lg border border-dashed border-[var(--sit-line,#E4E4DF)] px-1.5 py-1 text-[11px] text-stone-400"
                 >
                   <span className="min-w-0 flex-1 truncate">{label(entry.object)}</span>
                   <button
@@ -1583,71 +1583,81 @@ export function WebsiteEditor({
     const editable = (obj: CanvasObject) => obj.type === "text" || obj.type === "image" || obj.type === "button";
     const editing = activeCanvas.objects.find((o) => o.id === phoneEditId) ?? null;
     return (
-      <div className="flex h-full flex-col bg-stone-100">
+      <div className="flex h-full flex-col bg-[var(--sit-bg,#F7F7F5)]">
         <h1 className="sr-only">Editor del sitio web</h1>
         {pendingBanner}
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-stone-200 bg-white px-3">
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-[var(--sit-line,#E4E4DF)] bg-white px-3">
           <Link
             href="/dashboard"
             onClick={leaveToPanel}
             aria-label="Volver al panel"
-            className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 bg-white px-2.5 text-sm font-medium text-stone-700 hover:bg-stone-100"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-[var(--sit-radius-btn,12px)] border border-[var(--sit-line,#E4E4DF)] bg-white px-2.5 text-sm font-bold text-[var(--sit-ink,#1C2624)] hover:bg-stone-100"
           >
             ←
           </Link>
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-stone-800">{hotelName}</span>
-          <span role="status" aria-live="polite" data-testid="save-status" className="max-w-[110px] truncate text-[10px] text-stone-500">
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-base leading-tight font-extrabold text-[var(--sit-ink,#1C2624)]">
+              Sitio web
+            </span>
+            <span className="block truncate text-[11px] leading-tight text-[var(--sit-muted,#5C6663)]">
+              {hotelName}
+            </span>
+          </span>
+          <span
+            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+              hasChanges ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"
+            }`}
+          >
+            {hasChanges ? "Sin publicar" : "Publicado"}
+          </span>
+          <span role="status" aria-live="polite" data-testid="save-status" className="max-w-[110px] truncate text-[10px] text-[var(--sit-muted,#5C6663)]">
             {autosaveLabel(saveStatus, nowTick)}
           </span>
-          <button
-            type="button"
-            onClick={() => handlePublish()}
-            disabled={saving || !hasChanges}
-            className="h-8 rounded-lg bg-brand-800 px-3 text-xs font-semibold text-white disabled:opacity-50"
-          >
-            {saving ? (canDirectPublish ? "Publicando…" : "Proponiendo…") : canDirectPublish ? "Publicar" : "Proponer publicación"}
-          </button>
           {brokenPublish !== null && (
             <div
               role="alertdialog"
               aria-label="Botones sin destino"
-              className="fixed right-4 top-14 z-50 w-72 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 shadow-lg"
+              className="fixed inset-x-4 bottom-20 z-50 rounded-[var(--sit-radius-card,18px)] border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 shadow-2xl"
             >
-              <p className="font-medium">
+              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-amber-300" aria-hidden="true" />
+              <p className="text-base font-extrabold">
                 {brokenPublish === 1
                   ? "Hay 1 botón sin destino. ¿Publicar igual?"
                   : `Hay ${brokenPublish} botones sin destino. ¿Publicar igual?`}
               </p>
-              <p className="mt-1 text-[11px] text-amber-800">
+              <p className="mt-1 text-[13px] text-amber-800">
                 Llevan a una página que ya no existe: en la web no hacen nada.
               </p>
-              <div className="mt-2 flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => void handlePublish(true)}
-                  className="rounded-lg bg-brand-800 px-2.5 py-1 font-semibold text-white hover:bg-brand-700"
-                >
-                  Publicar igual
-                </button>
+              <div className="mt-3 flex gap-2">
                 <button
                   type="button"
                   onClick={() => {
                     setBrokenPublish(null);
                     setRailPanel("pages");
                   }}
-                  className="rounded-lg border border-amber-300 px-2.5 py-1 hover:bg-amber-100"
+                  className="min-h-11 flex-1 rounded-[var(--sit-radius-btn-lg,16px)] bg-[var(--sit-accent,#134E48)] px-3 text-sm font-bold text-white shadow-sm hover:bg-brand-700"
                 >
                   Revisar vínculos
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handlePublish(true)}
+                  className="min-h-11 flex-1 rounded-[var(--sit-radius-btn-lg,16px)] border border-[var(--sit-accent,#134E48)] bg-white px-3 text-sm font-bold text-[var(--sit-accent,#134E48)] hover:bg-[var(--sit-accent-soft,#E7EFED)]"
+                >
+                  Publicar igual
                 </button>
               </div>
             </div>
           )}
         </header>
-        <p role="note" className="border-b border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+        <p
+          role="note"
+          className="mx-3 mt-3 rounded-[var(--sit-radius-btn-lg,16px)] border border-[var(--sit-line,#E4E4DF)] bg-[var(--sit-accent-soft,#E7EFED)] px-3 py-2.5 text-[11px] leading-relaxed text-[var(--sit-ink,#1C2624)]"
+        >
           El diseño fino se hace en la compu. Desde el teléfono podés cambiar textos, fotos, colores y enlaces.
         </p>
         {isMulti && (
-          <div className="border-b border-stone-200 bg-white px-3 py-2">
+          <div className="px-3 pt-3">
             <select
               aria-label="Página que se edita"
               value={activePage}
@@ -1655,7 +1665,7 @@ export function WebsiteEditor({
                 switchPage(Number(e.target.value));
                 setPhoneEditId(null);
               }}
-              className="h-9 w-full rounded-lg border border-stone-300 bg-white px-2 text-sm"
+              className="min-h-[var(--sit-control-h,44px)] w-full rounded-[var(--sit-radius-btn,12px)] border border-[var(--sit-line,#E4E4DF)] bg-white px-3 text-sm font-semibold outline-none focus:border-[var(--sit-accent,#134E48)]"
             >
               {pages.map((page, index) => (
                 <option key={page.slug} value={index}>
@@ -1669,7 +1679,7 @@ export function WebsiteEditor({
         {message && <p className="bg-white px-3 py-2 text-[11px] text-stone-600">{message}</p>}
         <ul aria-label="Elementos de la página" className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
           {items.length === 0 && (
-            <li className="rounded-lg bg-white p-4 text-center text-xs text-stone-500">
+            <li className="rounded-[var(--sit-radius-card,18px)] border border-dashed border-[var(--sit-line,#E4E4DF)] bg-[var(--sit-surface,#FFFFFF)] p-6 text-center text-xs text-[var(--sit-muted,#5C6663)]">
               Esta página está vacía. Armala desde la compu.
             </li>
           )}
@@ -1680,7 +1690,7 @@ export function WebsiteEditor({
                   type="button"
                   onClick={() => setPhoneEditId(obj.id)}
                   aria-label={`Editar ${layerLabel(obj)}`}
-                  className="block w-full overflow-hidden rounded-xl border border-stone-200 bg-white p-3 text-left active:bg-stone-50"
+                  className="block w-full overflow-hidden rounded-[var(--sit-radius-card,18px)] border border-[var(--sit-line,#E4E4DF)] bg-[var(--sit-surface,#FFFFFF)] p-4 text-left shadow-sm active:bg-stone-50"
                 >
                   {obj.type === "text" && (
                     <span
@@ -1731,9 +1741,22 @@ export function WebsiteEditor({
               aria-modal="true"
               aria-label={`Editar ${layerLabel(editing)}`}
               onClick={(e) => e.stopPropagation()}
-              className="max-h-[85dvh] w-full space-y-3 overflow-y-auto rounded-t-2xl bg-white p-4 shadow-2xl"
+              className="max-h-[85dvh] w-full space-y-3 overflow-y-auto rounded-t-[var(--sit-radius-card,18px)] bg-white p-4 shadow-2xl"
             >
               <div className="mx-auto h-1 w-10 rounded-full bg-stone-300" aria-hidden="true" />
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-base font-extrabold text-[var(--sit-ink,#1C2624)]">
+                  {editing.type === "text" ? "Texto" : editing.type === "image" ? "Foto" : "Botón"}
+                </h2>
+                <button
+                  type="button"
+                  aria-label="Cerrar"
+                  onClick={() => setPhoneEditId(null)}
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--sit-radius-btn,12px)] border border-[var(--sit-line,#E4E4DF)] bg-white text-lg font-bold text-[var(--sit-ink,#1C2624)]"
+                >
+                  ×
+                </button>
+              </div>
               {editing.type === "text" && (
                 <>
                   <textarea
@@ -1820,13 +1843,24 @@ export function WebsiteEditor({
               <button
                 type="button"
                 onClick={() => setPhoneEditId(null)}
-                className="w-full rounded-lg bg-brand-800 px-3 py-2.5 text-sm font-semibold text-white"
+                className="min-h-[var(--sit-primary-h,56px)] w-full rounded-[var(--sit-radius-btn-lg,16px)] bg-[var(--sit-accent,#134E48)] px-3 text-base font-bold text-white shadow-sm"
               >
                 Listo
               </button>
             </div>
           </div>
         )}
+
+        <div className="shrink-0 border-t border-[var(--sit-line,#E4E4DF)] bg-white p-3 print:hidden">
+          <button
+            type="button"
+            onClick={() => handlePublish()}
+            disabled={saving || !hasChanges}
+            className="min-h-[var(--sit-primary-h,56px)] w-full rounded-[var(--sit-radius-btn-lg,16px)] bg-[var(--sit-accent,#134E48)] px-4 text-base font-bold text-white shadow-sm disabled:opacity-50"
+          >
+            {saving ? (canDirectPublish ? "Publicando…" : "Proponiendo…") : canDirectPublish ? "Publicar" : "Proponer publicación"}
+          </button>
+        </div>
       </div>
     );
   }
@@ -2384,7 +2418,7 @@ export function WebsiteEditor({
       <h1 className="sr-only">Editor del sitio web</h1>
       {pendingBanner}
       {/* Barra superior (56 px) */}
-      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-stone-200 bg-white px-3">
+      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-[var(--sit-line,#E4E4DF)] bg-white px-3">
         <Link
           href="/dashboard"
           onClick={leaveToPanel}
@@ -2392,7 +2426,7 @@ export function WebsiteEditor({
         >
           ← Panel
         </Link>
-        <span className="flex min-w-0 items-center gap-2 border-l border-stone-200 pl-3">
+        <span className="flex min-w-0 items-center gap-2 border-l border-[var(--sit-line,#E4E4DF)] pl-3">
           <BrandLogo size="sm" showText={false} />
           <span className="max-w-[180px] truncate text-sm font-semibold text-stone-800">{hotelName}</span>
         </span>
@@ -2428,8 +2462,8 @@ export function WebsiteEditor({
                   }}
                   aria-pressed={editorMode === value}
                   title={title}
-                  className={`rounded-md px-2.5 py-0.5 text-[11px] font-medium ${
-                    editorMode === value ? "bg-brand-800 text-white" : "text-stone-600 hover:bg-stone-100"
+                  className={`rounded-full px-3 py-1 text-[11px] font-bold ${
+                    editorMode === value ? "bg-[var(--sit-accent,#134E48)] text-white" : "text-stone-600 hover:bg-stone-100"
                   }`}
                 >
                   {label}
@@ -2439,7 +2473,7 @@ export function WebsiteEditor({
           </div>
         )}
 
-        <div className="ml-2 flex items-center border-l border-stone-200 pl-2">
+        <div className="ml-2 flex items-center border-l border-[var(--sit-line,#E4E4DF)] pl-2">
           <button
             type="button"
             onClick={undo}
@@ -2475,8 +2509,8 @@ export function WebsiteEditor({
               onClick={() => setViewMode(value)}
               aria-pressed={viewMode === value}
               title={value === "mobile" ? "Ver la pila celular dentro del editor" : "Volver al lienzo de escritorio"}
-              className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${
-                viewMode === value ? "bg-brand-800 text-white" : "text-stone-600 hover:bg-stone-100"
+              className={`rounded-full px-3 py-1 text-[11px] font-bold ${
+                viewMode === value ? "bg-[var(--sit-accent,#134E48)] text-white" : "text-stone-600 hover:bg-stone-100"
               }`}
             >
               {label}
@@ -2499,7 +2533,7 @@ export function WebsiteEditor({
             {zoomMenuOpen && (
               <div
                 role="menu"
-                className="absolute left-0 top-9 z-50 w-44 rounded-lg border border-stone-200 bg-white p-1 text-xs shadow-lg"
+                className="absolute left-0 top-9 z-50 w-44 rounded-lg border border-[var(--sit-line,#E4E4DF)] bg-white p-1 text-xs shadow-lg"
               >
                 {(
                   [
@@ -2592,7 +2626,7 @@ export function WebsiteEditor({
             type="button"
             onClick={() => handlePublish()}
             disabled={saving || !hasChanges}
-            className="h-8 rounded-lg bg-brand-800 px-4 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
+            className="h-8 rounded-full bg-[var(--sit-accent,#134E48)] px-4 text-xs font-bold text-white shadow-sm transition-colors hover:bg-brand-700 disabled:opacity-50"
           >
             {saving ? (canDirectPublish ? "Publicando…" : "Proponiendo…") : canDirectPublish ? "Publicar" : "Proponer publicación"}
           </button>
@@ -2600,7 +2634,7 @@ export function WebsiteEditor({
             <div
               role="alertdialog"
               aria-label="Botones sin destino"
-              className="fixed right-4 top-14 z-50 w-72 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 shadow-lg"
+              className="fixed right-4 top-14 z-50 w-72 rounded-[var(--sit-radius-card,18px)] border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900 shadow-lg"
             >
               <p className="font-medium">
                 {brokenPublish === 1
@@ -2643,7 +2677,7 @@ export function WebsiteEditor({
               ⋯
             </button>
             {moreMenuOpen && (
-              <div role="menu" className="absolute right-0 top-9 z-50 w-56 rounded-lg border border-stone-200 bg-white p-1 text-xs shadow-lg">
+              <div role="menu" className="absolute right-0 top-9 z-50 w-56 rounded-lg border border-[var(--sit-line,#E4E4DF)] bg-white p-1 text-xs shadow-lg">
                 <button
                   type="button"
                   role="menuitem"
@@ -2690,7 +2724,7 @@ export function WebsiteEditor({
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* Riel izquierdo (64 px) */}
-        <nav aria-label="Paneles del editor" className="flex w-16 shrink-0 flex-col items-center gap-1 border-r border-stone-200 bg-stone-50 py-2">
+        <nav aria-label="Paneles del editor" className="flex w-16 shrink-0 flex-col items-center gap-1 border-r border-[var(--sit-line,#E4E4DF)] bg-stone-50 py-2">
           {railItems.map((item) => (
             <button
               key={item.id}
@@ -2698,8 +2732,8 @@ export function WebsiteEditor({
               onClick={() => setRailPanel((current) => (current === item.id ? null : item.id))}
               aria-pressed={railPanel === item.id}
               title={item.label}
-              className={`flex w-14 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[10px] font-medium ${
-                railPanel === item.id ? "bg-brand-800 text-white" : "text-stone-600 hover:bg-stone-200/70"
+              className={`flex w-14 flex-col items-center gap-0.5 rounded-[var(--sit-radius-btn,12px)] py-1.5 text-[10px] font-bold ${
+                railPanel === item.id ? "bg-[var(--sit-accent,#134E48)] text-white" : "text-stone-600 hover:bg-stone-200/70"
               }`}
             >
               <span className="text-base leading-none" aria-hidden="true">
@@ -2714,7 +2748,7 @@ export function WebsiteEditor({
         {railPanel && (
           <aside
             aria-label={railItems.find((item) => item.id === railPanel)?.label}
-            className="flex w-[272px] shrink-0 flex-col overflow-y-auto border-r border-stone-200 bg-white"
+            className="flex w-[272px] shrink-0 flex-col overflow-y-auto border-r border-[var(--sit-line,#E4E4DF)] bg-white"
           >
             {railPanel === "add" && (
               <div className="p-3">
@@ -2737,7 +2771,7 @@ export function WebsiteEditor({
                       type="button"
                       onClick={() => withCanvas(action)}
                       title={hint}
-                      className="flex flex-col items-center gap-1 rounded-lg border border-stone-200 px-2 py-3 text-xs font-medium text-stone-700 hover:border-brand-600 hover:bg-brand-50"
+                      className="flex flex-col items-center gap-1 rounded-lg border border-[var(--sit-line,#E4E4DF)] px-2 py-3 text-xs font-medium text-stone-700 hover:border-brand-600 hover:bg-brand-50"
                     >
                       <span className="text-lg leading-none" aria-hidden="true">
                         {icon}
@@ -2763,7 +2797,7 @@ export function WebsiteEditor({
                       }}
                       onClick={() => addSection(kind.id)}
                       aria-label={`Agregar sección ${kind.label}`}
-                      className="rounded-lg border border-stone-200 px-2.5 py-2 text-left hover:border-brand-600 hover:bg-brand-50"
+                      className="rounded-lg border border-[var(--sit-line,#E4E4DF)] px-2.5 py-2 text-left hover:border-brand-600 hover:bg-brand-50"
                     >
                       <span className="block text-xs font-medium text-stone-800">{kind.label}</span>
                       <span className="block text-[10px] text-stone-500">{kind.hint}</span>
@@ -2775,7 +2809,7 @@ export function WebsiteEditor({
 
             {railPanel === "layers" && (
               <div className="flex min-h-0 flex-1 flex-col">
-                <h2 className="border-b border-stone-200 px-3 py-2 text-[11px] font-semibold uppercase text-stone-500">
+                <h2 className="border-b border-[var(--sit-line,#E4E4DF)] px-3 py-2 text-[11px] font-semibold uppercase text-stone-500">
                   Capas de «{pages[activePage]?.title}»
                 </h2>
               <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
@@ -2783,7 +2817,7 @@ export function WebsiteEditor({
                   type="button"
                   onClick={() => setSelectedIds([])}
                   className={`mb-1 flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-xs ${
-                    selectedIds.length === 0 ? "bg-brand-800 text-white" : "text-stone-600 hover:bg-stone-200/70"
+                    selectedIds.length === 0 ? "bg-[var(--sit-accent,#134E48)] text-white" : "text-stone-600 hover:bg-stone-200/70"
                   }`}
                 >
                   <span className="text-[10px]">▢</span>
@@ -2807,7 +2841,7 @@ export function WebsiteEditor({
                       }
                       title="Clic para seleccionar · Shift+clic para sumar a la selección"
                       className={`flex min-w-0 flex-1 items-center gap-1.5 rounded px-2 py-1 text-left text-xs ${
-                        selectedIds.includes(o.id) ? "bg-brand-800 text-white" : "text-stone-600 hover:bg-stone-200/70"
+                        selectedIds.includes(o.id) ? "bg-[var(--sit-accent,#134E48)] text-white" : "text-stone-600 hover:bg-stone-200/70"
                       }`}
                     >
                       <span className="w-3 shrink-0 text-center text-[10px] opacity-70">{layerIcon(o)}</span>
@@ -2842,7 +2876,7 @@ export function WebsiteEditor({
 
             {railPanel === "pages" && (
               <div className="flex flex-col">
-                <div className="space-y-1.5 border-b border-stone-200 p-3">
+                <div className="space-y-1.5 border-b border-[var(--sit-line,#E4E4DF)] p-3">
                   <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase text-stone-500">
                     Tipo de sitio
                     <select
@@ -2914,7 +2948,7 @@ export function WebsiteEditor({
             {railPanel === "style" && (
               <div className="space-y-4 p-3">
               {siteStyleSection()}
-                <section className="border-t border-stone-200 pt-3">
+                <section className="border-t border-[var(--sit-line,#E4E4DF)] pt-3">
                   <button
                     type="button"
                     onClick={() => setTemplatesOpen(true)}
@@ -3032,8 +3066,8 @@ export function WebsiteEditor({
 
         {/* Propiedades / asistente (derecha) */}
         {boardMode ? (
-          <aside className="flex w-72 shrink-0 flex-col overflow-y-auto border-l border-stone-200">
-            <p className="border-b border-stone-200 bg-white px-3 py-2 text-[11px] font-semibold uppercase text-stone-500">
+          <aside className="flex w-72 shrink-0 flex-col overflow-y-auto border-l border-[var(--sit-line,#E4E4DF)]">
+            <p className="border-b border-[var(--sit-line,#E4E4DF)] bg-white px-3 py-2 text-[11px] font-semibold uppercase text-stone-500">
               Vista general
             </p>
             <div className="space-y-3 p-3 text-xs text-stone-600">
@@ -3056,12 +3090,12 @@ export function WebsiteEditor({
               </p>
             </div>
             {message && (
-              <p className="mt-auto border-t border-stone-200 px-3 py-2 text-[11px] text-stone-600">{message}</p>
+              <p className="mt-auto border-t border-[var(--sit-line,#E4E4DF)] px-3 py-2 text-[11px] text-stone-600">{message}</p>
             )}
           </aside>
         ) : (
-        <aside className="flex w-72 shrink-0 flex-col overflow-y-auto border-l border-stone-200">
-          <p className="sticky top-0 z-10 border-b border-stone-200 bg-white px-3 py-2 text-[11px] font-semibold uppercase text-stone-500">
+        <aside className="flex w-72 shrink-0 flex-col overflow-y-auto border-l border-[var(--sit-line,#E4E4DF)]">
+          <p className="sticky top-0 z-10 border-b border-[var(--sit-line,#E4E4DF)] bg-white px-3 py-2 text-[11px] font-semibold uppercase text-stone-500">
             Propiedades
           </p>
 
@@ -3193,7 +3227,7 @@ export function WebsiteEditor({
                         onClick={() => updateObject(selected.id, { bold: !selected.bold })}
                         aria-pressed={Boolean(selected.bold)}
                         className={`rounded border px-2 py-1 text-xs font-bold ${
-                          selected.bold ? "border-brand-800 bg-brand-800 text-white" : "border-stone-300"
+                          selected.bold ? "border-brand-800 bg-[var(--sit-accent,#134E48)] text-white" : "border-stone-300"
                         }`}
                         title="Negrita"
                       >
@@ -3206,7 +3240,7 @@ export function WebsiteEditor({
                           onClick={() => updateObject(selected.id, { align: a })}
                           className={`rounded border p-1 ${
                             (selected.align ?? "left") === a
-                              ? "border-brand-800 bg-brand-800 text-white"
+                              ? "border-brand-800 bg-[var(--sit-accent,#134E48)] text-white"
                               : "border-stone-300"
                           }`}
                           title={a === "left" ? "Izquierda" : a === "center" ? "Centro" : "Derecha"}
@@ -3322,7 +3356,7 @@ export function WebsiteEditor({
               {selected.type === "image" && (
                 <>
                   <Section title="Imagen">
-                    <div className="overflow-hidden rounded-lg border border-stone-200 bg-stone-100">
+                    <div className="overflow-hidden rounded-lg border border-[var(--sit-line,#E4E4DF)] bg-stone-100">
                       {selected.url ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -3435,7 +3469,7 @@ export function WebsiteEditor({
                     {(selected.images ?? []).map((image, index) => (
                       <div
                         key={`${selected.id}-foto-${index}`}
-                        className="rounded border border-stone-200 bg-stone-50 p-2"
+                        className="rounded border border-[var(--sit-line,#E4E4DF)] bg-stone-50 p-2"
                       >
                         <div className="mb-1 flex items-center justify-between">
                           <span className="text-[11px] font-semibold text-stone-600">
@@ -3635,7 +3669,7 @@ export function WebsiteEditor({
                       onClick={() => updateObject(selected.id, { bold: !selected.bold })}
                       aria-pressed={Boolean(selected.bold)}
                       className={`rounded border px-2 py-1 text-xs font-bold ${
-                        selected.bold ? "border-brand-800 bg-brand-800 text-white" : "border-stone-300"
+                        selected.bold ? "border-brand-800 bg-[var(--sit-accent,#134E48)] text-white" : "border-stone-300"
                       }`}
                     >
                       Negrita
@@ -3829,9 +3863,9 @@ export function WebsiteEditor({
                 </div>
               </section>
 
-              <div className="border-t border-stone-200 pt-3">{siteStyleSection()}</div>
+              <div className="border-t border-[var(--sit-line,#E4E4DF)] pt-3">{siteStyleSection()}</div>
 
-              <section className="border-t border-stone-200 pt-3">
+              <section className="border-t border-[var(--sit-line,#E4E4DF)] pt-3">
                 <button
                   type="button"
                   onClick={() => setTemplatesOpen(true)}
@@ -3844,7 +3878,7 @@ export function WebsiteEditor({
           ))}
 
           {message && (
-            <p className="mt-auto border-t border-stone-200 px-3 py-2 text-[11px] text-stone-600">{message}</p>
+            <p className="mt-auto border-t border-[var(--sit-line,#E4E4DF)] px-3 py-2 text-[11px] text-stone-600">{message}</p>
           )}
         </aside>
         )}
@@ -3879,7 +3913,7 @@ export function WebsiteEditor({
                         className={`flex flex-col rounded-xl border p-2 text-left ${
                           startTemplate === option.id
                             ? "border-brand-800 ring-2 ring-brand-800"
-                            : "border-stone-200 hover:border-stone-400"
+                            : "border-[var(--sit-line,#E4E4DF)] hover:border-stone-400"
                         }`}
                       >
                         <span className="flex h-32 items-center justify-center overflow-hidden rounded-lg bg-stone-100 p-1.5">
@@ -3908,7 +3942,7 @@ export function WebsiteEditor({
                       aria-checked={startSiteType === value}
                       onClick={() => setStartSiteType(value)}
                       className={`rounded-lg border px-3 py-2 text-left ${
-                        startSiteType === value ? "border-brand-800 bg-brand-50" : "border-stone-200 hover:bg-stone-50"
+                        startSiteType === value ? "border-brand-800 bg-brand-50" : "border-[var(--sit-line,#E4E4DF)] hover:bg-stone-50"
                       }`}
                     >
                       <span className="block text-xs font-semibold text-stone-800">{label}</span>
@@ -3978,7 +4012,7 @@ export function WebsiteEditor({
                     <div className="flex items-center gap-2">
                       {startLogo && (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={startLogo} alt="" className="h-10 w-10 rounded border border-stone-200 object-contain" />
+                        <img src={startLogo} alt="" className="h-10 w-10 rounded border border-[var(--sit-line,#E4E4DF)] object-contain" />
                       )}
                       <label className="cursor-pointer rounded-lg border border-stone-300 px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-stone-100">
                         {startLogo ? "Cambiar logo" : "Subir logo"}
@@ -4046,7 +4080,7 @@ export function WebsiteEditor({
               </button>
             </div>
 
-            <div className="mb-5 border-b border-stone-200 pb-4">
+            <div className="mb-5 border-b border-[var(--sit-line,#E4E4DF)] pb-4">
               <h3 className="text-sm font-semibold text-stone-800">Mis plantillas</h3>
               <p className="mt-0.5 text-xs text-stone-500">
                 Guardá el diseño actual del borrador (máximo 3 por hotel; al guardar la cuarta se borra la más
@@ -4077,7 +4111,7 @@ export function WebsiteEditor({
                   {savedTemplates.map((tpl) => (
                     <li
                       key={tpl.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-stone-200 px-3 py-2"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--sit-line,#E4E4DF)] px-3 py-2"
                     >
                       <span className="text-sm text-stone-700">
                         <span className="font-medium">{tpl.name}</span>{" "}
@@ -4151,7 +4185,7 @@ export function WebsiteEditor({
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {SITE_TEMPLATES.map((tpl) => (
-                <div key={tpl.id} className="flex flex-col rounded-xl border border-stone-200 p-3">
+                <div key={tpl.id} className="flex flex-col rounded-xl border border-[var(--sit-line,#E4E4DF)] p-3">
                   <div className="flex h-44 items-center justify-center overflow-hidden rounded-lg bg-stone-100 p-2">
                     <TemplatePreview tpl={tpl} />
                   </div>
