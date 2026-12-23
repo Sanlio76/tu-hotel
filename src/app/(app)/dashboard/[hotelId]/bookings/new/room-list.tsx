@@ -123,26 +123,30 @@ export function RoomCheckboxList({
 
   return (
     <div ref={rootRef} className="space-y-2">
-      <div role="radiogroup" aria-label="Cómo elegir la habitación" className="flex flex-wrap gap-x-5">
-        <label className="inline-flex min-h-11 items-center gap-2 text-sm">
+      <div
+        role="radiogroup"
+        aria-label="Cómo elegir la habitación"
+        className="flex rounded-full border border-[var(--res-line,#E4E4DF)] bg-[var(--res-surface,#FFFFFF)] p-1"
+      >
+        <label className="relative flex min-h-[var(--res-control-h,44px)] flex-1 cursor-pointer items-center justify-center rounded-full px-3 text-sm font-semibold text-[var(--res-muted,#5C6663)] has-checked:bg-[var(--res-accent-soft,#E7EFED)] has-checked:text-[var(--res-accent,#134E48)]">
           <input
             type="radio"
             name="roomMode"
             value="auto"
             checked={mode === "auto"}
             onChange={() => setMode("auto")}
-            className="h-4 w-4"
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
           />
           Asignar automáticamente
         </label>
-        <label className="inline-flex min-h-11 items-center gap-2 text-sm">
+        <label className="relative flex min-h-[var(--res-control-h,44px)] flex-1 cursor-pointer items-center justify-center rounded-full px-3 text-sm font-semibold text-[var(--res-muted,#5C6663)] has-checked:bg-[var(--res-accent-soft,#E7EFED)] has-checked:text-[var(--res-accent,#134E48)]">
           <input
             type="radio"
             name="roomMode"
             value="manual"
             checked={mode === "manual"}
             onChange={() => setMode("manual")}
-            className="h-4 w-4"
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
           />
           Elegir habitaciones
         </label>
@@ -171,7 +175,7 @@ export function RoomCheckboxList({
         placeholder="Buscar habitación (ej. 47)…"
         aria-label="Buscar habitación"
         autoComplete="off"
-        className="w-full rounded-lg border border-stone-300 px-3 py-2 text-base outline-none focus:border-stone-900 sm:text-sm"
+        className="min-h-[var(--res-control-h,44px)] w-full rounded-[var(--res-radius-btn,12px)] border border-[var(--res-line,#E4E4DF)] bg-white px-3 text-base text-[var(--res-ink,#1C2624)] outline-none focus:border-[var(--res-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20 sm:text-sm"
       />
       <p role="status" aria-live="polite" className="text-xs text-stone-500">
         {checking
@@ -194,8 +198,12 @@ export function RoomCheckboxList({
             <li
               key={room.id}
               hidden={!matches.has(room.id)}
-              className={`flex items-center gap-3 rounded-lg border px-3 py-2 ${
-                reason ? "border-stone-200 bg-stone-50" : "border-stone-200"
+              className={`flex items-center gap-3 rounded-[var(--res-radius-btn,12px)] border px-3 py-2.5 ${
+                reason
+                  ? "border-[var(--res-line,#E4E4DF)] bg-stone-50"
+                  : checked.has(room.id)
+                    ? "border-2 border-[var(--res-accent,#134E48)] bg-[var(--res-accent-soft,#E7EFED)]"
+                    : "border-[var(--res-line,#E4E4DF)] bg-white"
               }`}
             >
               <input
@@ -212,16 +220,27 @@ export function RoomCheckboxList({
                   else next.delete(room.id);
                   setChecked(next);
                 }}
-                className="h-4 w-4 disabled:opacity-40"
+                className="h-5 w-5 shrink-0 accent-[#134E48] disabled:opacity-40"
               />
               <label
                 htmlFor={`room-${room.id}`}
-                className={`flex-1 text-sm ${reason ? "text-stone-400" : ""}`}
+                className={`flex flex-1 flex-wrap items-baseline gap-x-2 text-sm ${reason ? "text-stone-400" : ""}`}
               >
-                <span className="font-medium">Habitación {room.code}</span>
-                <span className={reason ? "" : "text-stone-500"}> · {room.categoryName}</span>
-                {room.priceText && <span className={reason ? "" : "text-stone-500"}> · {room.priceText}</span>}
+                <span className="res-display text-lg font-extrabold text-[var(--res-accent,#134E48)]">
+                  {room.code}
+                </span>
+                <span className={reason ? "" : "font-medium text-[var(--res-ink,#1C2624)]"}>
+                  {room.categoryName}
+                </span>
+                {room.priceText && (
+                  <span className={reason ? "" : "text-[var(--res-muted,#5C6663)]"}>· {room.priceText}</span>
+                )}
               </label>
+              {!reason && checked.has(room.id) && (
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-[var(--res-accent,#134E48)]">
+                  <path d="m4 12.5 5 5L20 6.5" />
+                </svg>
+              )}
               {reason && (
                 <span
                   id={`room-${room.id}-reason`}

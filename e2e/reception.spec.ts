@@ -162,7 +162,8 @@ test.describe("recepción: llegadas", () => {
       await page.goto(`/dashboard/${hotelId}/bookings`);
       const bookingsCard = page.locator("li", { hasText: code3 }).first();
       await expect(bookingsCard).toBeVisible({ timeout: 30000 });
-      await bookingsCard.getByRole("button", { name: "Check-in" }).click();
+      await bookingsCard.getByRole("link", { name: "Check-in", exact: true }).click();
+      await page.getByRole("button", { name: "Hacer check-in" }).first().click();
       await expect(
         page.getByText("Código para cargos a la habitación"),
       ).toBeVisible({ timeout: 30000 });

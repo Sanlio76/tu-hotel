@@ -107,6 +107,10 @@ test.describe("calendario", () => {
       await page.fill('input[name="checkOut"]', panelOut);
       await page.check(`input[name="roomId"][value="${room!.id}"]`);
       await page.getByRole("button", { name: "Crear reserva" }).click();
+      // Esperar a que el alta termine (redirect a la lista) antes de buscar
+      // el huésped por email: sin esto, con el servidor cargado la consulta
+      // puede correr antes de que la reserva exista.
+      await expect(page).toHaveURL(/\/bookings\?ok=/, { timeout: 30_000 });
       await expect(page.getByText(panelName).first()).toBeVisible();
 
       const { data: panelBooking } = await admin

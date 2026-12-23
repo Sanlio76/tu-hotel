@@ -88,6 +88,7 @@ test.describe("cargos a la habitación, primera etapa (D-189)", () => {
       await login(page, DEMO.owner.email, DEMO.owner.password);
       // El consumo se carga desde la Cuenta (misma ficha que abre "Ver cuenta completa").
       await page.goto(`/dashboard/${hotelId}/bookings/cuenta/${bookingId}`);
+      await page.locator("summary", { hasText: "Cargar consumo" }).click();
       const chargeForm = page.locator("form").filter({ has: page.getByRole("button", { name: "Cargar consumo" }) }).first();
       await chargeForm.locator('input[name="description"]').fill("Lavandería QA");
       await chargeForm.locator('input[name="amountPesos"]').fill("1500");

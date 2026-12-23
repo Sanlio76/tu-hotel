@@ -92,6 +92,7 @@ test.describe("reservas: pestañas por estado (Paquete 20, Fase C)", () => {
 
     // Cancelar pide confirmación: «Cancelar» no cancela, «Sí, cancelar reserva» sí.
     const row = page.locator(`#booking-${code}`);
+    await row.getByRole("button", { name: new RegExp(`Acciones de la reserva ${code}`) }).click();
     await row.getByRole("button", { name: "Cancelar reserva" }).click();
     const ask = row.getByRole("group", { name: new RegExp(`^¿Cancelar la reserva ${code}\\?`) });
     await ask.getByRole("button", { name: "Cancelar", exact: true }).click();

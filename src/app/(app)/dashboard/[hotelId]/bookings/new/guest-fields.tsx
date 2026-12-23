@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import { findGuestSuggestion, type GuestSuggestion } from "../actions";
 
 const inputClass =
-  "w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900";
+  "mt-1 block min-h-[var(--res-control-h,44px)] w-full rounded-[var(--res-radius-btn,12px)] border border-[var(--res-line,#E4E4DF)] bg-white px-3 text-sm text-[var(--res-ink,#1C2624)] outline-none focus:border-[var(--res-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20";
+const labelClass = "block text-sm font-medium text-stone-700";
 
 /**
  * Datos del huésped en la reserva nueva: al escribir el email o el documento,
@@ -58,50 +59,64 @@ export function GuestFields({
   return (
     <div className="space-y-3">
       <input type="hidden" name="guestId" value={selectedGuestId} />
-      <input
-        name="guestName"
-        placeholder="Nombre completo"
-        required
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        className={inputClass}
-      />
-      <input
-        name="guestEmail"
-        type="email"
-        placeholder="Email (opcional)"
-        value={email}
-        onChange={(e) => {
-          setEmail(e.target.value);
-          setSelectedGuestId("");
-        }}
-        className={inputClass}
-      />
-      <input
-        name="guestPhone"
-        placeholder="Teléfono (opcional)"
-        value={phone}
-        onChange={(e) => setPhone(e.target.value)}
-        className={inputClass}
-      />
-      <input
-        name="guestDocument"
-        placeholder="Documento DNI/pasaporte (opcional)"
-        value={document}
-        onChange={(e) => {
-          setDocument(e.target.value);
-          setSelectedGuestId("");
-        }}
-        className={inputClass}
-      />
+      <label className={labelClass}>
+        Nombre completo
+        <input
+          name="guestName"
+          placeholder="Nombre completo"
+          required
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className={inputClass}
+        />
+      </label>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className={labelClass}>
+          Email
+          <input
+            name="guestEmail"
+            type="email"
+            placeholder="Email (opcional)"
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setSelectedGuestId("");
+            }}
+            className={inputClass}
+          />
+        </label>
+        <label className={labelClass}>
+          Teléfono
+          <input
+            name="guestPhone"
+            placeholder="Teléfono (opcional)"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            className={inputClass}
+          />
+        </label>
+        <label className={labelClass}>
+          Documento
+          <input
+            name="guestDocument"
+            placeholder="Documento DNI/pasaporte (opcional)"
+            value={document}
+            onChange={(e) => {
+              setDocument(e.target.value);
+              setSelectedGuestId("");
+            }}
+            className={inputClass}
+          />
+        </label>
+      </div>
 
       {suggestion &&
         (/.+@.+\..+/.test(email.trim()) || document.trim().length >= 4) && (
-        <div className="rounded-2xl border border-brand-200 bg-brand-50 p-3 text-sm">
-          <p className="font-medium text-brand-900">
-            Ya existe un huésped con esos datos
+        <div className="rounded-[var(--res-radius-btn,12px)] border border-amber-200 bg-amber-50 p-3 text-sm">
+          <p className="font-bold text-amber-900">
+            Ya existe un huésped con esos datos.
           </p>
-          <p className="mt-0.5 text-stone-600">
+          <p className="mt-0.5 text-amber-900/80">
             {suggestion.fullName}
             {suggestion.email ? ` · ${suggestion.email}` : ""}
             {suggestion.phone ? ` · ${suggestion.phone}` : ""}
@@ -114,7 +129,7 @@ export function GuestFields({
             <button
               type="button"
               onClick={useSuggestion}
-              className="rounded-lg bg-brand-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700"
+              className="rounded-[var(--res-radius-btn,12px)] bg-[var(--res-accent,#134E48)] px-3 py-2 text-xs font-bold text-white shadow-sm outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-brand-600/40"
             >
               Usar este huésped
             </button>
@@ -125,7 +140,7 @@ export function GuestFields({
                   `${email.trim().toLowerCase()}|${document.trim()}`,
                 )
               }
-              className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium hover:bg-stone-100"
+              className="rounded-[var(--res-radius-btn,12px)] border border-[var(--res-line,#E4E4DF)] bg-white px-3 py-2 text-xs font-semibold text-[var(--res-accent,#134E48)] outline-none hover:bg-[var(--res-accent-soft,#E7EFED)] focus-visible:ring-2 focus-visible:ring-brand-600/40"
             >
               Crear uno nuevo
             </button>

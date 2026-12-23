@@ -1,0 +1,27 @@
+/* Tokens del rediseño de Reservas (etapa 7 de la cola de diseños): solo
+ * aplican bajo .bookings-scope, igual que Recepción y Calendario acotaron
+ * los suyos. Valores compartidos del lenguaje A+N2 (láminas aprobadas). */
+.bookings-scope {
+  --res-bg: #f7f7f5;
+  --res-surface: #ffffff;
+  --res-line: #e4e4df;
+  --res-ink: #1c2624;
+  --res-muted: #5c6663;
+  --res-accent: #134e48;
+  --res-accent-soft: #e7efed;
+  --res-debt: #9a3b12;
+  --res-radius-card: 18px;
+  --res-radius-btn: 12px;
+  --res-radius-btn-lg: 16px;
+  --res-control-h: 44px;
+  --res-primary-h: 56px;
+
+  background:
+    linear-gradient(var(--res-bg), var(--res-bg)) fixed;
+  font-family: var(--font-inter), system-ui, sans-serif;
+  color: var(--res-ink);
+}
+
+.bookings-scope .res-display {
+  font-family: var(--font-bricolage), system-ui, sans-serif;
+}
