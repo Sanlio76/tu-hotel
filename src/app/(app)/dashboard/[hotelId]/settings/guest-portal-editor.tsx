@@ -132,6 +132,11 @@ export function GuestPortalEditor({
     activePageId: string;
   } | null>(null);
   const [showAdd, setShowAdd] = useState(false);
+  // Etapa 20: en celular, pestañas Bloques/Vista previa y edición a pantalla
+  // completa (estado visual; en escritorio todo se ve junto).
+  const [mobileTab, setMobileTab] = useState<"bloques" | "vista">("bloques");
+  const [mobileEditorOpen, setMobileEditorOpen] = useState(false);
+  const [pageEditing, setPageEditing] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
@@ -187,6 +192,9 @@ export function GuestPortalEditor({
     if (creada) {
       setActivePageId(creada.id);
       setSelectedId(null);
+      // La página nueva se nombra enseguida: se abre su editor.
+      setPageEditing(true);
+      setMobileEditorOpen(true);
     }
     setFormError(null);
   }
@@ -302,6 +310,8 @@ export function GuestPortalEditor({
     const id = nextGuestPortalBlockId(pages.flatMap((p) => p.blocks), type);
     setBlocks((prev) => [...prev, newGuestPortalBlock(type, id)]);
     setSelectedId(id);
+    setPageEditing(false);
+    setMobileEditorOpen(true);
     setShowAdd(false);
     setFormError(null);
   }
@@ -310,7 +320,10 @@ export function GuestPortalEditor({
     const next = removeGuestPortalBlock(blocks, id);
     setBlocks(next);
     setConfirmDeleteId(null);
-    if (selectedId === id) setSelectedId(next[0]?.id ?? null);
+    if (selectedId === id) {
+      setSelectedId(next[0]?.id ?? null);
+      setMobileEditorOpen(false);
+    }
   }
 
   function reorderBlocksTo(targetId: string) {
@@ -328,6 +341,9 @@ export function GuestPortalEditor({
 
   function selectBlockAndScroll(id: string) {
     setSelectedId(id);
+    setPageEditing(false);
+    setMobileTab("bloques");
+    setMobileEditorOpen(true);
     window.setTimeout(() => {
       document
         .getElementById("portal-block-editor")
@@ -353,8 +369,62 @@ export function GuestPortalEditor({
 
   return (
     <div data-testid="guest-portal-editor" className="mt-4">
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="min-w-0">
+      <form action={saveGuestPortalLayout} onSubmit={onSubmit} className="pb-28 lg:pb-0">
+        <input type="hidden" name="hotelId" value={hotelId} />
+        <input type="hidden" name="layout" value={layoutJson} />
+
+        {!canManage && (
+          <p className="mb-4 rounded-[var(--por-radius-card,18px)] border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            Tenés permiso de lectura: quien administra la configuración puede guardar los cambios.
+          </p>
+        )}
+
+        <div className="mb-4 hidden items-center justify-end gap-2 lg:flex">
+          {dirty && (
+            <span
+              data-testid="portal-editor-dirty"
+              className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900"
+            >
+              Cambios sin guardar
+            </span>
+          )}
+          {guestUrl && (
+            <a href={guestUrl} target="_blank" rel="noopener noreferrer" className={buttonClass("secondary", "lg")}>
+              Ver como huésped
+            </a>
+          )}
+          {canManage && (
+            <button type="submit" disabled={saving} className={buttonClass("primary", "lg")}>
+              {saving ? "Guardando…" : "Guardar diseño del portal"}
+            </button>
+          )}
+        </div>
+
+        <div className="mb-4 flex rounded-full bg-stone-100 p-1 lg:hidden" role="group" aria-label="Vista del editor">
+          {(
+            [
+              ["bloques", "Bloques"],
+              ["vista", "Vista previa"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={mobileTab === value}
+              onClick={() => setMobileTab(value)}
+              className={`min-h-11 flex-1 rounded-full px-3 text-sm font-bold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-600/40 ${
+                mobileTab === value
+                  ? "bg-[var(--por-accent,#134E48)] text-white shadow-sm"
+                  : "text-stone-600 hover:text-stone-900"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+      <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)_340px]">
+        <div className={`${mobileTab === "vista" ? "hidden lg:block" : ""} min-w-0`}>
           <div data-testid="portal-pages-tabs" className="mb-3">
             <div className="flex flex-wrap items-center gap-2">
               {pages.map((page, index) => {
@@ -470,43 +540,6 @@ export function GuestPortalEditor({
                 );
               })()}
 
-            {canManage && (
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                <Field label="Nombre de la página (español)" htmlFor="portal-active-page-name-es">
-                  <input
-                    id="portal-active-page-name-es"
-                    className={`${inputClass} min-h-11`}
-                    value={activePage.name_es}
-                    maxLength={80}
-                    onChange={(e) =>
-                      setPages((prev) =>
-                        prev.map((p) =>
-                          p.id === activePage.id ? { ...p, name_es: e.target.value } : p,
-                        ),
-                      )
-                    }
-                  />
-                </Field>
-                <Field label="Nombre de la página (inglés, opcional)" htmlFor="portal-active-page-name-en">
-                  <input
-                    id="portal-active-page-name-en"
-                    className={`${inputClass} min-h-11`}
-                    value={activePage.name_en ?? ""}
-                    maxLength={80}
-                    placeholder="Opcional"
-                    onChange={(e) =>
-                      setPages((prev) =>
-                        prev.map((p) =>
-                          p.id === activePage.id
-                            ? { ...p, name_en: e.target.value ? e.target.value : undefined }
-                            : p,
-                        ),
-                      )
-                    }
-                  />
-                </Field>
-              </div>
-            )}
           </div>
 
           {canManage && (
@@ -521,6 +554,16 @@ export function GuestPortalEditor({
                 className={buttonClass("secondary", "lg")}
               >
                 Cambiar plantilla
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPageEditing(true);
+                  setMobileEditorOpen(true);
+                }}
+                className="inline-flex min-h-11 items-center rounded-[var(--por-radius-btn-lg,16px)] px-3 text-sm font-bold text-[var(--por-accent,#134E48)] underline-offset-2 hover:underline"
+              >
+                Editar página
               </button>
               {undoSnapshot && (
                 <>
@@ -543,9 +586,22 @@ export function GuestPortalEditor({
           {showTemplates && canManage && (
             <section
               data-testid="portal-templates-panel"
-              className="mb-4 rounded-2xl border border-stone-300 bg-stone-50 p-4"
+              className="fixed inset-0 z-50 overflow-y-auto bg-[var(--por-bg,#F7F7F5)] p-4 lg:static lg:mb-4 lg:overflow-visible lg:rounded-[var(--por-radius-card,18px)] lg:border lg:border-[var(--por-line,#E4E4DF)] lg:bg-[var(--por-surface,#FFFFFF)] lg:p-4 lg:shadow-sm"
             >
-              <h3 className="text-sm font-semibold text-stone-900">Plantillas del portal</h3>
+              <div className="flex items-center justify-between gap-3 lg:hidden">
+                <h3 className="por-display text-xl font-extrabold text-[var(--por-ink,#1C2624)]">
+                  Cambiar plantilla
+                </h3>
+                <button
+                  type="button"
+                  aria-label="Cerrar plantillas"
+                  onClick={() => setShowTemplates(false)}
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--por-radius-btn,12px)] border border-[var(--por-line,#E4E4DF)] bg-white text-lg font-bold"
+                >
+                  ×
+                </button>
+              </div>
+              <h3 className="hidden text-sm font-semibold text-stone-900 lg:block">Plantillas del portal</h3>
               <p className="mt-1 text-xs text-stone-600">
                 Elegí una y mirá cómo quedan sus páginas. Al aplicar se conserva
                 lo ya cargado en horarios, reglas, PDF y wifi.
@@ -702,17 +758,19 @@ export function GuestPortalEditor({
                     setDragId(null);
                     setDragOverId(null);
                   }}
-                  className={`rounded-2xl border bg-white p-2 transition-colors ${
-                    isSelected ? "border-brand-800 shadow-sm" : "border-stone-200"
+                  className={`rounded-[var(--por-radius-card,18px)] border bg-[var(--por-surface,#FFFFFF)] p-3 shadow-sm transition-colors ${
+                    isSelected
+                      ? "border-[var(--por-accent,#134E48)] ring-1 ring-[var(--por-accent,#134E48)]"
+                      : "border-[var(--por-line,#E4E4DF)]"
                   } ${dragOverId === block.id && dragId !== block.id ? "ring-2 ring-brand-800" : ""} ${
                     dragId === block.id ? "opacity-60" : ""
-                  }`}
+                  } ${!block.visible ? "opacity-70" : ""}`}
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <span
                       aria-hidden="true"
                       title="Arrastrar para reordenar (o usá Subir/Bajar)"
-                      className="cursor-grab px-1 text-stone-400 select-none"
+                      className="hidden cursor-grab px-1 text-stone-400 select-none lg:block"
                     >
                       ⠿
                     </span>
@@ -728,8 +786,8 @@ export function GuestPortalEditor({
                       aria-label={`Editar bloque ${title}`}
                       className="min-h-11 min-w-0 flex-1 text-left"
                     >
-                      <span className="block truncate text-sm font-semibold text-stone-900">{title}</span>
-                      <span className="block text-xs text-stone-500">{TYPE_LABEL[block.type]}</span>
+                      <span className="block truncate text-sm font-bold text-[var(--por-ink,#1C2624)]">{title}</span>
+                      <span className="block text-xs text-[var(--por-muted,#5C6663)]">{TYPE_LABEL[block.type]}</span>
                     </button>
                     {block.type === "pin" && (
                       <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">
@@ -770,9 +828,9 @@ export function GuestPortalEditor({
                         e.stopPropagation();
                         setBlocks((prev) => setGuestPortalBlockVisible(prev, block.id, !block.visible));
                       }}
-                      className={`${touchButton} px-3 text-xs ${block.visible ? "" : "bg-stone-100 text-stone-500"}`}
+                      className={`${touchButton} px-3 text-xs font-bold ${block.visible ? "" : "bg-stone-100 text-stone-500"}`}
                     >
-                      {block.visible ? "Visible" : "Oculto"}
+                      {block.type === "pin" ? "Fijo" : block.visible ? "Ocultar" : "Mostrar"}
                     </button>
                     {isDeletableGuestPortalBlock(block) && (
                       <button
@@ -783,7 +841,7 @@ export function GuestPortalEditor({
                           e.stopPropagation();
                           setConfirmDeleteId(block.id);
                         }}
-                        className="inline-flex min-h-11 items-center rounded-lg border border-red-300 bg-white px-3 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-40"
+                        className="hidden min-h-11 items-center rounded-lg border border-red-300 bg-white px-3 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-40 lg:inline-flex"
                       >
                         Borrar
                       </button>
@@ -826,35 +884,159 @@ export function GuestPortalEditor({
                 type="button"
                 onClick={() => setShowAdd((v) => !v)}
                 aria-expanded={showAdd}
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-dashed border-stone-400 bg-white px-4 text-sm font-semibold text-stone-800 hover:bg-stone-50"
+                className="flex min-h-[var(--por-primary-h,56px)] w-full items-center justify-center gap-2 rounded-[var(--por-radius-btn-lg,16px)] border border-[var(--por-accent,#134E48)] bg-white px-4 text-base font-bold text-[var(--por-accent,#134E48)] shadow-sm outline-none transition-colors hover:bg-[var(--por-accent-soft,#E7EFED)] focus-visible:ring-2 focus-visible:ring-brand-600/40"
               >
                 ＋ Agregar bloque
               </button>
               {showAdd && (
-                <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                  {ADD_OPTIONS.map((option) => (
-                    <button
-                      key={option.type}
-                      type="button"
-                      onClick={() => onAdd(option.type)}
-                      className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 text-sm font-semibold text-stone-800 hover:bg-stone-50"
-                    >
-                      <span aria-hidden="true">{option.icon}</span>
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
+                <>
+                  <button
+                    type="button"
+                    aria-hidden="true"
+                    tabIndex={-1}
+                    onClick={() => setShowAdd(false)}
+                    className="fixed inset-0 z-40 bg-stone-900/40 lg:hidden"
+                  />
+                  <div className="fixed inset-x-3 bottom-3 z-50 rounded-[var(--por-radius-card,18px)] border border-[var(--por-line,#E4E4DF)] bg-[var(--por-surface,#FFFFFF)] p-4 shadow-2xl lg:static lg:mt-2 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
+                    <div className="mb-3 flex items-center justify-between gap-3 lg:hidden">
+                      <h3 className="por-display text-lg font-extrabold text-[var(--por-ink,#1C2624)]">
+                        Agregar bloque
+                      </h3>
+                      <button
+                        type="button"
+                        aria-label="Cerrar agregar bloque"
+                        onClick={() => setShowAdd(false)}
+                        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--por-radius-btn,12px)] border border-[var(--por-line,#E4E4DF)] bg-white text-lg font-bold"
+                      >
+                        ×
+                      </button>
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {ADD_OPTIONS.map((option) => (
+                        <button
+                          key={option.type}
+                          type="button"
+                          onClick={() => onAdd(option.type)}
+                          className="inline-flex min-h-11 items-center gap-2 rounded-[var(--por-radius-btn,12px)] border border-[var(--por-line,#E4E4DF)] bg-white px-4 text-sm font-bold text-[var(--por-ink,#1C2624)] hover:bg-[var(--por-accent-soft,#E7EFED)]"
+                        >
+                          <span aria-hidden="true">{option.icon}</span>
+                          {option.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </>
               )}
             </div>
           )}
 
-          {selected && (
+        </div>
+
+        {pageEditing && canManage ? (
+          <section
+            id="portal-page-editor"
+            data-testid="portal-page-editor"
+            className="fixed inset-0 z-50 overflow-y-auto bg-[var(--por-bg,#F7F7F5)] p-4 lg:static lg:overflow-visible lg:rounded-[var(--por-radius-card,18px)] lg:border lg:border-[var(--por-line,#E4E4DF)] lg:bg-[var(--por-surface,#FFFFFF)] lg:p-5 lg:shadow-sm"
+          >
+            <div className="mb-4 flex items-start gap-3 lg:mb-3">
+              <button
+                type="button"
+                aria-label="Volver a bloques"
+                onClick={() => {
+                  setPageEditing(false);
+                  setMobileEditorOpen(false);
+                }}
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--por-radius-btn,12px)] border border-[var(--por-line,#E4E4DF)] bg-white text-lg font-bold lg:hidden"
+              >
+                ‹
+              </button>
+              <div className="min-w-0 flex-1">
+                <h3 className="por-display text-xl font-extrabold text-[var(--por-ink,#1C2624)]">
+                  Página {pickLocalized(activePage.name_es, activePage.name_en, "es") ?? "Página"}
+                </h3>
+                <p className="text-[13px] text-[var(--por-muted,#5C6663)]">
+                  Al borrar una página, sus bloques pasan a la primera.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPageEditing(false)}
+                className="hidden min-h-11 shrink-0 items-center rounded-[var(--por-radius-btn,12px)] border border-[var(--por-line,#E4E4DF)] bg-white px-3 text-sm font-bold lg:inline-flex"
+              >
+                Listo
+              </button>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Nombre de la página (español)" htmlFor="portal-active-page-name-es">
+                <input
+                  id="portal-active-page-name-es"
+                  className={`${inputClass} min-h-11`}
+                  value={activePage.name_es}
+                  maxLength={80}
+                  onChange={(e) =>
+                    setPages((prev) =>
+                      prev.map((p) =>
+                        p.id === activePage.id ? { ...p, name_es: e.target.value } : p,
+                      ),
+                    )
+                  }
+                />
+              </Field>
+              <Field label="Nombre de la página (inglés, opcional)" htmlFor="portal-active-page-name-en">
+                <input
+                  id="portal-active-page-name-en"
+                  className={`${inputClass} min-h-11`}
+                  value={activePage.name_en ?? ""}
+                  maxLength={80}
+                  placeholder="Opcional"
+                  onChange={(e) =>
+                    setPages((prev) =>
+                      prev.map((p) =>
+                        p.id === activePage.id
+                          ? { ...p, name_en: e.target.value ? e.target.value : undefined }
+                          : p,
+                      ),
+                    )
+                  }
+                />
+              </Field>
+            </div>
+            <div className="sticky bottom-0 -mx-4 mt-6 border-t border-[var(--por-line,#E4E4DF)] bg-white p-3 lg:hidden">
+              <button
+                type="button"
+                onClick={() => {
+                  setPageEditing(false);
+                  setMobileEditorOpen(false);
+                }}
+                className="min-h-[var(--por-primary-h,56px)] w-full rounded-[var(--por-radius-btn-lg,16px)] bg-[var(--por-accent,#134E48)] px-4 text-base font-bold text-white shadow-sm"
+              >
+                Listo
+              </button>
+            </div>
+          </section>
+        ) : selected ? (
             <section
               id="portal-block-editor"
               data-testid="portal-block-editor"
-              className="mt-5 scroll-mt-24 rounded-2xl border border-stone-200 bg-white shadow-sm p-4"
+              className={`${mobileEditorOpen ? "" : "hidden "}fixed inset-0 z-50 overflow-y-auto bg-[var(--por-bg,#F7F7F5)] p-4 lg:static lg:block lg:overflow-visible lg:rounded-[var(--por-radius-card,18px)] lg:border lg:border-[var(--por-line,#E4E4DF)] lg:bg-[var(--por-surface,#FFFFFF)] lg:p-5 lg:shadow-sm`}
             >
-              <h3 className="text-sm font-semibold text-stone-900">
+              <div className="mb-3 flex items-start gap-3 lg:hidden">
+                <button
+                  type="button"
+                  aria-label="Volver a bloques"
+                  onClick={() => setMobileEditorOpen(false)}
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--por-radius-btn,12px)] border border-[var(--por-line,#E4E4DF)] bg-white text-lg font-bold"
+                >
+                  ‹
+                </button>
+                <div className="min-w-0">
+                  <h3 className="por-display truncate text-xl font-extrabold text-[var(--por-ink,#1C2624)]">
+                    {TYPE_LABEL[selected.type]}
+                  </h3>
+                  <p className="text-[13px] text-[var(--por-muted,#5C6663)]">Bloque del portal</p>
+                </div>
+              </div>
+              <h3 className="hidden text-sm font-semibold text-stone-900 lg:block">
                 Editar bloque: {TYPE_LABEL[selected.type]}
               </h3>
 
@@ -1304,58 +1486,58 @@ export function GuestPortalEditor({
                   </select>
                 </label>
               )}
-            </section>
-          )}
 
-          {canManage ? (
-            <form action={saveGuestPortalLayout} onSubmit={onSubmit} className="mt-5">
-              <input type="hidden" name="hotelId" value={hotelId} />
-              <input type="hidden" name="layout" value={layoutJson} />
-              <div className="flex flex-wrap items-center gap-3">
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className={buttonClass("primary", "lg")}
-                >
-                  {saving ? "Guardando…" : "Guardar diseño del portal"}
-                </button>
-                {dirty && (
-                  <span
-                    data-testid="portal-editor-dirty"
-                    className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900"
-                  >
-                    Cambios sin guardar
-                  </span>
-                )}
-                {guestUrl && (
-                  <a
-                    href={guestUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={buttonClass("secondary", "lg")}
-                  >
-                    Ver como huésped
-                  </a>
-                )}
-              </div>
-              {formError && (
-                <p
-                  role="alert"
-                  className="mt-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800"
-                >
-                  {formError}
-                </p>
+              {canManage && isDeletableGuestPortalBlock(selected) && (
+                <div className="mt-5">
+                  {confirmDeleteId === selected.id ? (
+                    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2">
+                      <p className="text-sm text-red-900">¿Borrar este bloque?</p>
+                      <button
+                        type="button"
+                        disabled={!canManage}
+                        onClick={() => onDelete(selected.id)}
+                        className="inline-flex min-h-11 items-center rounded-lg bg-red-700 px-3 text-sm font-semibold text-white"
+                      >
+                        Sí, borrar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 bg-white px-3 text-sm font-medium text-stone-700"
+                      >
+                        No
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={!canManage}
+                      onClick={() => setConfirmDeleteId(selected.id)}
+                      className="inline-flex min-h-11 items-center px-2 text-sm font-bold text-red-700 underline-offset-2 hover:underline disabled:opacity-40"
+                    >
+                      Borrar bloque
+                    </button>
+                  )}
+                </div>
               )}
-            </form>
-          ) : (
-            <p className="mt-5 rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-700">
-              Tenés permiso de lectura: quien administra la configuración puede guardar
-              los cambios.
-            </p>
-          )}
-        </div>
 
-        <aside className="self-start lg:sticky lg:top-4">
+              <div className="sticky bottom-0 -mx-4 mt-6 border-t border-[var(--por-line,#E4E4DF)] bg-white p-3 lg:hidden">
+                <button
+                  type="button"
+                  onClick={() => setMobileEditorOpen(false)}
+                  className="min-h-[var(--por-primary-h,56px)] w-full rounded-[var(--por-radius-btn-lg,16px)] bg-[var(--por-accent,#134E48)] px-4 text-base font-bold text-white shadow-sm"
+                >
+                  Listo
+                </button>
+              </div>
+            </section>
+          ) : (
+            <div className="hidden items-center justify-center rounded-[var(--por-radius-card,18px)] border border-dashed border-[var(--por-line,#E4E4DF)] bg-[var(--por-surface,#FFFFFF)] p-8 text-center text-sm text-[var(--por-muted,#5C6663)] lg:flex">
+              Tocá un bloque de la lista para editarlo.
+            </div>
+          )}
+
+        <aside className={`${mobileTab === "vista" ? "" : "hidden "}self-start lg:sticky lg:top-4 lg:block`}>
           <h3 className="text-sm font-semibold text-stone-900">Vista previa</h3>
           <p className="mt-1 text-xs text-stone-500">
             Así lo ve el huésped en su celular, con el contenido actual del hotel.
@@ -1431,6 +1613,28 @@ export function GuestPortalEditor({
           </div>
         </aside>
       </div>
+
+      {formError && (
+        <p
+          role="alert"
+          className="mt-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800"
+        >
+          {formError}
+        </p>
+      )}
+
+      {canManage && (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--por-line,#E4E4DF)] bg-white p-3 lg:hidden">
+          <button
+            type="submit"
+            disabled={saving}
+            className="min-h-[var(--por-primary-h,56px)] w-full rounded-[var(--por-radius-btn-lg,16px)] bg-[var(--por-accent,#134E48)] px-4 text-base font-bold text-white shadow-sm disabled:opacity-50"
+          >
+            {saving ? "Guardando…" : "Guardar diseño del portal"}
+          </button>
+        </div>
+      )}
+      </form>
     </div>
   );
 }

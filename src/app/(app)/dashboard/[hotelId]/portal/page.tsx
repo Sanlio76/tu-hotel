@@ -1,12 +1,13 @@
 import { Alert } from "@/components/ui/alert";
-import { PageHeader } from "@/components/ui/page-header";
 import { requirePermission } from "@/lib/auth/session";
 import { getGuestPortalEditorData } from "@/lib/guest-portal-editor-data";
 import { can } from "@/lib/permissions";
 import { PORTAL_TEMPLATES } from "@/lib/portal-templates";
 import { createClient } from "@/lib/supabase/server";
 
+import { bricolage, inter } from "../reception/fonts";
 import { GuestPortalEditor } from "../settings/guest-portal-editor";
+import "./portal-tokens.css";
 
 /**
  * Módulo propio del Portal del huésped «Mi estadía» (ítem 15 de la etapa de
@@ -27,13 +28,24 @@ export default async function PortalModulePage({
 
   const supabase = await createClient();
   const data = await getGuestPortalEditorData(supabase, hotelId);
+  const firstPageName = data.layout.pages[0]?.name_es?.trim() || "Mi estadía";
 
   return (
-    <div className="space-y-4">
-      <PageHeader
-        title="Portal del huésped"
-        description="El diseño de «Mi estadía»: ordená y ocultá los bloques, agregá los tuyos y mirá el resultado en la vista previa. El código de cargo (PIN) no se oculta ni se borra, y nunca lo ven las personas acompañantes."
-      />
+    <div
+      className={`${inter.variable} ${bricolage.variable} portal-scope -mx-4 -mt-8 space-y-4 px-4 pt-3 pb-10 sm:-mx-6 sm:px-6`}
+    >
+      <header>
+        <h1 className="por-display text-[26px] leading-none font-extrabold text-[var(--por-ink,#1C2624)] sm:text-3xl">
+          Portal del huésped
+        </h1>
+        <p className="mt-1.5 text-[13px] text-[var(--por-muted,#5C6663)]">
+          <span className="sm:hidden">Diseño de «{firstPageName}».</span>
+          <span className="hidden sm:inline">
+            El diseño de «Mi estadía»: ordená y ocultá los bloques, agregá los tuyos y mirá el resultado en la vista
+            previa. El código de cargo (PIN) no se oculta ni se borra, y nunca lo ven las personas acompañantes.
+          </span>
+        </p>
+      </header>
       {ok && <Alert tone="ok">{ok}</Alert>}
       {error && <Alert tone="error">{error}</Alert>}
       <GuestPortalEditor
