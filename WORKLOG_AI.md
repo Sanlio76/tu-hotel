@@ -9997,3 +9997,18 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, `npm test` **604+474**; E2E del área: `noshow-damages` (el check-out deja la habitación por limpiar en la base) verde y `panel` verde al re-correrla sola tras un fallo por demora de la corrida conjunta (al llegar a Reportes; el recorrido por Limpieza ya había pasado) — ninguna spec visita hoy esta pantalla, así que no hubo selectores que migrar. Capturas QA `limpieza-computadora.png` y `limpieza-celular.png`.
 
 **Pendiente:** PR de esta rama y merge a master con CI verde (**sin publicar todavía**: el lote se publica al final, con los cuatro módulos). Sigue Mantenimiento (punto 11).
+
+## 2026-12-23 11:14 (-03:00) - Mantenimiento rediseñado completo (8.379)
+
+**Contexto:** rama `feat-mantenimiento` desde master `0bb078a` (Limpieza mergeada por #257), según `docs/diseno/mantenimiento/` (LEEME + 4 láminas), **sin publicar todavía** y sin migraciones ni cambios de lógica/permisos: mismas acciones (`createTicket`/`setTicketStatus`), RPC `maintenance_ticket_conflicts`, permisos `maintenance.view/create/manage` + `reception.operate` para trasladar, y parámetros `q/status/page`. Tokens propios `--man-*` acotados a `.mantenimiento-scope`.
+
+**Hecho comprobado:**
+- **Filtro en pestañas con cantidades:** «Pendientes / Abiertas / En curso / Resueltas / Todas» con conteos que respetan la búsqueda (consultas de conteo por estado, solo lectura), enlazando a los mismos `?status=` de siempre (sin parámetro = pendientes, como hoy). El `<select>` de estado se retira.
+- **Incidencias en tarjetas:** franja por prioridad/estado, chips de habitación o «Todo el hotel», prioridad y estado, caja ámbar «Hay huéspedes en casa» con el enlace «Trasladar huéspedes» de siempre (mismo href con `?ticket=`), línea de fuera de servicio y botón según estado: «Pasar a en curso» (borde) en abiertas y «Resolver» (sólido) en curso.
+- **Corrección del LEEME — las resueltas ya no muestran «Resolver»:** el formulario de cambio de estado solo se renderiza si `status !== "done"` (antes el botón aparecía en resueltas y reenviaba `done→done` reiniciando `resolved_at`). Sin reapertura nueva: la UI sigue sin ofrecerla, como hasta hoy.
+- **Aviso de reservas a reubicar destacado:** tarjeta ámbar persistente sobre la lista cuando hay incidencias abiertas fuera de servicio con conflictos (misma RPC `maintenance_ticket_conflicts` que al crear, una lectura por incidencia visible): «Habitación fuera de servicio y bloqueada en el Calendario. Tiene reservas en esas fechas que hay que reubicar: {códigos}.»
+- **Alta según dispositivo:** en escritorio el formulario va **al costado** (columna derecha fija, mismos campos: habitación, «¿Qué hay que reparar?», prioridad segmentada Baja/Normal/Alta con los mismos valores, fuera de servicio con Desde/Hasta estimados y su ayuda); en celular es **pantalla propia** con `?nueva=1` y barra inferior «+ Nueva incidencia» (un solo formulario en el DOM). El buscador lleva el placeholder de la lámina («Descripción o habitación»).
+
+**Verificación:** typecheck 0, lint 0, build 0, `npm test` **604+474**; E2E del área (una corrida): `maintenance-out-of-service` + `transfer-in-house` + `panel` = **verdes** (la spec dedicada se actualizó solo en localizadores: el alta ya visible en escritorio y la descripción como `<textarea>`). Capturas QA `mantenimiento-computadora.png` y `mantenimiento-celular.png`.
+
+**Pendiente:** PR de esta rama y merge a master con CI verde (**sin publicar todavía**: con este módulo quedan los cuatro mergeados y sigue la publicación del lote autorizada en el pedido). Cierra la cola de diseños programados en esta tanda (Huéspedes, Novedades, Limpieza, Mantenimiento).
