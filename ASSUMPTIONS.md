@@ -589,6 +589,10 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** la pantalla completa de edición/página en celular y las pestañas Bloques/Vista previa son estado visual del mismo cliente (`mobileEditorOpen`, `pageEditing`, `mobileTab`), sin parámetros URL nuevos; el `<form>` de guardado envuelve ahora todo el editor (antes solo el pie) para poder ofrecer Guardar arriba (escritorio) y fijo abajo (celular) con los mismos hidden y submit. Los campos por tipo conservan labels/ids, incluidos Título ES/EN en foto.
 - **Impacto si cambia:** si la edición móvil pasara a ruta propia, habría que persistir el borrador en curso; si el formulario volviera a envolver solo el pie, las barras de guardado duplicadas (una visible por viewport) deberían volver a un único botón.
+## A-179 - En el estudio del organizador la pantalla-por-sección móvil es visibilidad CSS, nunca desmontaje (D-362)
+
+- **Supuesto:** el índice y las pantallas de sección en celular muestran/ocultan por clase los mismos `<details>` ya montados (forzando `open` en la sección activa), porque el autosave captura `FormData(formRef)` completo y desmontar una sección grabaría sus campos vacíos. En escritorio las secciones conservan su toggle nativo y su estado previo.
+- **Impacto si cambia:** si en el futuro cada sección tuviera ruta o form propio, habría que rediseñar el guardado (hoy es un único form principal con `form=` en todos los campos) y revalidar el flush previo a fechas/fotos/kiosco y las specs del editor.
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.

@@ -10268,3 +10268,17 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, build 0, `npm test` **607+474**; E2E del área (una corrida): `admin` + `temp-password` + `backup` + `agenda-events` + `agenda-payments` + `audit` = **10 verdes, 1 skipped**, sin tocar ninguna spec. Capturas QA no obtenidas: el usuario de plataforma de la suite no es administrador global en la base local (devuelve el 404 correcto sin escribir nada en la base); la verificación visual queda cubierta por las E2E verdes de este panel.
 
 **Pendiente:** PR de esta rama y merge a master con CI verde (**sin publicar todavía**: el lote Inicio+Acceso+Administración+Organizadores se publica al final). Sigue Organizadores (punto 26, último).
+
+## 2026-12-23 15:10 (-03:00) - Organizadores rediseñado completo (8.398)
+
+**Contexto:** rama `feat-organizadores` desde master `eb4a66e`, según `docs/diseno/organizadores/` (LEEME punto 26), **sin publicar todavía** y sin tocar lógica de publicación/pagos/permisos: mismos guards de editor, mismas actions/RPCs y mensajes, mismo autosave (delay 1500 ms, captura del form completo, flush previo a fechas/fotos/kiosco/enviar) y misma checklist. Tokens propios `--ed-*` acotados a `.editor-scope` en el layout `(editor)`.
+
+**Hecho comprobado:**
+- **Celular: cada sección en pantalla propia** sin desmontar nada: índice de secciones (con estado Listo/Falta y resúmenes) → al tocar una, esa sección ocupa la pantalla con volver ‹; el resto queda montado pero oculto, así el autosave sigue capturando el formulario completo. El pie de sección dice **«Listo»** en borrador/rechazado (solo navega; el autosave ya guardó) y **«Guardar cambios»** en publicado (envía el form principal, como el botón de la barra). La vista previa se abre como pantalla propia en celular desde el botón «Vista previa» (en escritorio conserva su toggle/scroll de hoy). Escritorio queda como hoy (secciones plegables apiladas + preview), con Inglés y Pantalla de los hoteles como secciones separadas (antes iban juntas; mismos campos y slots).
+- **Confirmar antes de archivar:** el botón «Archivar» del pie ahora abre hoja inferior («¿Archivar el evento?» / «Deja de mostrarse en los hoteles.» / Cancelar / «Sí, archivar») reutilizando el mismo form y action; antes enviaba directo.
+- **Lista «Mis eventos»** en tarjetas (mismo `<li>`, título enlazado, badge de estado, categoría·lugary próxima fecha, Duplicar/Editar intactos), buscador y filtros por URL sin cambios, y «Nuevo evento» fijo abajo en celular. El botón principal por estado ya era el del LEEME y no se tocó (municipal «Publicar», privado «Enviar a revisión», publicado «Guardar cambios» en la barra).
+- Sin cambios de specs: las 5 pruebas del portal pasaron tal cual (autosave, checklist, pago y estadísticas incluidos).
+
+**Verificación:** typecheck 0, lint 0, build 0, `npm test` **607+474**; E2E del área (una corrida): `agenda-editor` + `agenda-events` + `agenda-payments` + `agenda-stats` = **5 verdes**, sin tocar ninguna spec. Capturas QA `organizadores-lista-computadora.png` y `organizadores-lista-celular.png` (con el usuario editor de la suite E2E).
+
+**Pendiente:** PR de esta rama y merge a master con CI verde (**sin publicar todavía**: con este módulo quedan los cuatro mergeados y sigue la publicación del lote autorizada en el pedido).

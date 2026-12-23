@@ -45,7 +45,7 @@ export function EditorRail() {
             aria-current={active ? "page" : undefined}
             title={item.label}
             className={`flex w-14 flex-col items-center gap-0.5 rounded-lg py-1.5 text-center text-[10px] font-medium leading-tight ${
-              active ? "bg-brand-800 text-white" : "text-stone-600 hover:bg-stone-200/70"
+              active ? "bg-[var(--ed-accent,#134E48)] text-white" : "text-stone-600 hover:bg-stone-200/70"
             }`}
           >
             <span className="text-base leading-none" aria-hidden="true">

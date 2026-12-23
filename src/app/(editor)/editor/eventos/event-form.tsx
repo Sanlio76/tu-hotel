@@ -7,7 +7,10 @@ import { AgendaFileUpload } from "@/components/agenda/agenda-file-upload";
 import { EventPreviewCard } from "@/components/agenda/event-preview-card";
 import { LocationMapButton } from "@/components/agenda/location-map";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
-import { Field, inputClass } from "@/components/ui/field";
+import { Field } from "@/components/ui/field";
+
+const inputClass =
+  "mt-1 block min-h-[var(--ed-control-h,44px)] w-full rounded-[var(--ed-radius-btn,12px)] border border-[var(--ed-line,#E4E4DF)] bg-white px-3 py-2 text-base text-[var(--ed-ink,#1C2624)] outline-none focus:border-[var(--ed-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20 sm:text-sm";
 import { AGENDA_CATEGORIES } from "@/lib/agenda/display";
 import {
   autosaveLabel,
@@ -61,27 +64,61 @@ function Section({
   description,
   defaultOpen = false,
   children,
+  mobileId,
+  mobileActive,
+  onBack,
+  mobileFooter,
 }: {
   title: string;
   description?: string;
   defaultOpen?: boolean;
   children: ReactNode;
+  /** Etapa 26: en celular cada sección es pantalla propia; el resto queda montado pero oculto. */
+  mobileId?: string;
+  mobileActive?: string | null;
+  onBack?: () => void;
+  mobileFooter?: ReactNode;
 }) {
+  const [openState, setOpenState] = useState(defaultOpen);
+  const forcedOpen = mobileActive ? mobileActive === mobileId : null;
+  const isOpen = forcedOpen ?? openState;
+  const hiddenOnMobile = mobileActive !== null && mobileActive !== undefined && mobileActive !== mobileId;
   return (
     <details
-      open={defaultOpen}
-      className="group rounded-xl border border-stone-200 bg-white shadow-sm"
+      open={isOpen}
+      onToggle={(e) => setOpenState(e.currentTarget.open)}
+      className={`group rounded-[var(--ed-radius-card,18px)] border border-[var(--ed-line,#E4E4DF)] bg-[var(--ed-surface,#FFFFFF)] shadow-sm ${hiddenOnMobile ? "hidden lg:block" : ""}`}
     >
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3">
         <span>
-          <span className="block text-sm font-semibold text-stone-900">{title}</span>
-          {description && <span className="block text-xs text-stone-500">{description}</span>}
+          <span className="block text-sm font-bold text-[var(--ed-ink,#1C2624)]">{title}</span>
+          {description && <span className="block text-xs text-[var(--ed-muted,#5C6663)]">{description}</span>}
         </span>
         <span className="text-stone-400 transition-transform group-open:rotate-90" aria-hidden="true">
           ›
         </span>
       </summary>
-      <div className="space-y-4 border-t border-stone-100 p-4">{children}</div>
+      <div className="space-y-4 border-t border-[var(--ed-line,#E4E4DF)] p-4">
+        {onBack && (
+          <div className="-mx-4 -mt-4 mb-1 flex items-center gap-3 border-b border-[var(--ed-line,#E4E4DF)] bg-white px-4 py-3 lg:hidden">
+            <button
+              type="button"
+              aria-label="Volver a las secciones"
+              onClick={onBack}
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--ed-radius-btn,12px)] border border-[var(--ed-line,#E4E4DF)] bg-white text-lg font-bold"
+            >
+              ‹
+            </button>
+            <span className="ed-display truncate text-lg font-extrabold text-[var(--ed-ink,#1C2624)]">{title}</span>
+          </div>
+        )}
+        {children}
+        {mobileFooter && (
+          <div className="sticky bottom-0 -mx-4 border-t border-[var(--ed-line,#E4E4DF)] bg-white p-3 lg:hidden">
+            {mobileFooter}
+          </div>
+        )}
+      </div>
     </details>
   );
 }
@@ -150,6 +187,9 @@ export function EventStudio({
   const [address, setAddress] = useState(initial.address);
   const [videoUrl, setVideoUrl] = useState(initial.videoUrl);
   const [showPreview, setShowPreview] = useState(true);
+  // Etapa 26: en celular, índice de secciones o una sección a pantalla propia
+  // (todo sigue montado: el autosave captura el formulario completo).
+  const [mobileSection, setMobileSection] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [changeTick, setChangeTick] = useState(0);
   const [submitError, setSubmitError] = useState("");
@@ -254,12 +294,66 @@ export function EventStudio({
   }
 
   function togglePreview() {
+    if (window.matchMedia("(max-width: 1023px)").matches) {
+      setMobileSection("previa");
+      return;
+    }
     if (window.matchMedia("(min-width: 1280px)").matches) {
       setShowPreview((v) => !v);
     } else {
       previewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   }
+
+  const closeMobileSection = () => setMobileSection(null);
+  const mobileFooter = autosaveOn ? (
+    <button
+      type="button"
+      onClick={closeMobileSection}
+      className="min-h-[var(--ed-primary-h,56px)] w-full rounded-[var(--ed-radius-btn-lg,16px)] bg-[var(--ed-accent,#134E48)] px-4 text-base font-bold text-white shadow-sm"
+    >
+      Listo
+    </button>
+  ) : (
+    <button
+      type="submit"
+      form={MAIN_FORM}
+      className="min-h-[var(--ed-primary-h,56px)] w-full rounded-[var(--ed-radius-btn-lg,16px)] bg-[var(--ed-accent,#134E48)] px-4 text-base font-bold text-white shadow-sm"
+    >
+      Guardar cambios
+    </button>
+  );
+  const infoDone = title.trim().length >= 2 && summary.trim().length >= 2 && description.trim().length >= 2;
+  const fechaDone = venueName.trim().length >= 2 && occurrenceCount > 0;
+  const mobileIndexItems: Array<{
+    id: string;
+    title: string;
+    description: string;
+    pill?: string;
+  }> = [
+    {
+      id: "informacion",
+      title: "Información",
+      description: "Título, resumen, descripción y categoría",
+      pill: infoDone ? "Listo" : "Falta",
+    },
+    {
+      id: "fecha",
+      title: "Fecha y lugar",
+      description: occurrenceCount > 0 ? `${occurrenceCount} fechas` : "Todavía no hay fechas",
+      pill: fechaDone ? "Listo" : "Falta",
+    },
+    {
+      id: "precio",
+      title: "Precio y entradas",
+      description: isFree ? "Gratis" : priceText.trim() ? priceText.trim() : "Sin precio",
+    },
+    { id: "fotos", title: "Fotos y video", description: `${imageCount} de 6 fotos` },
+    { id: "contacto", title: "Contacto y redes", description: "Solo se muestra lo que tildás" },
+    { id: "ingles", title: "Inglés", description: "Opcional" },
+    { id: "pantalla", title: "Pantalla de los hoteles", description: "Diseño de la pantalla de los hoteles" },
+    { id: "previa", title: "Vista previa", description: "Así se ve la tarjeta" },
+  ];
 
   const saveText = autosaveOn
     ? autosaveLabel(saveStatus, nowTick)
@@ -307,7 +401,7 @@ export function EventStudio({
             <button
               type="submit"
               form={MAIN_FORM}
-              className="h-8 rounded-lg bg-brand-800 px-3 text-xs font-medium text-white hover:bg-brand-700"
+              className="h-8 rounded-lg bg-[var(--ed-accent,#134E48)] px-3 text-xs font-medium text-white hover:bg-brand-700"
             >
               Guardar cambios
             </button>
@@ -318,7 +412,7 @@ export function EventStudio({
               onClick={sendForReview}
               disabled={missing.length > 0}
               title={missing.length > 0 ? `Falta: ${missing.join(", ")}` : undefined}
-              className="h-8 rounded-lg bg-brand-800 px-3 text-xs font-medium text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="h-8 rounded-lg bg-[var(--ed-accent,#134E48)] px-3 text-xs font-medium text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {primaryLabel}
             </button>
@@ -368,7 +462,42 @@ export function EventStudio({
 
             {editable ? (
               <>
-                <Section title="Información" description="Título, resumen y descripción." defaultOpen>
+                {mobileSection === null && (
+                  <div className="space-y-2 lg:hidden">
+                    {mobileIndexItems.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setMobileSection(item.id)}
+                        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-[var(--ed-radius-card,18px)] border border-[var(--ed-line,#E4E4DF)] bg-[var(--ed-surface,#FFFFFF)] p-4 text-left shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"
+                      >
+                        <span>
+                          <span className="block font-bold text-[var(--ed-ink,#1C2624)]">{item.title}</span>
+                          <span className="block text-[13px] text-[var(--ed-muted,#5C6663)]">{item.description}</span>
+                        </span>
+                        <span className="flex shrink-0 items-center gap-2">
+                          {item.pill && (
+                            <span
+                              className={`rounded-full px-2.5 py-1 text-xs font-bold ${
+                                item.pill === "Listo"
+                                  ? "bg-[var(--ed-accent-soft,#E7EFED)] text-[var(--ed-accent,#134E48)]"
+                                  : "bg-amber-100 text-amber-900"
+                              }`}
+                            >
+                              {item.pill}
+                            </span>
+                          )}
+                          <span aria-hidden="true" className="text-[var(--ed-muted,#5C6663)]">
+                            ›
+                          </span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <div className={`${mobileSection === null ? "hidden lg:block" : ""} space-y-4`}>
+                <Section title="Información" description="Título, resumen y descripción." defaultOpen mobileId="informacion" mobileActive={mobileSection} onBack={closeMobileSection} mobileFooter={mobileFooter}>
                   <Field label="Título">
                     <input
                       name="title"
@@ -415,7 +544,7 @@ export function EventStudio({
                   </Field>
                 </Section>
 
-                <Section title="Fecha y lugar" description="Dónde y cuándo." defaultOpen>
+                <Section title="Fecha y lugar" description="Dónde y cuándo." defaultOpen mobileId="fecha" mobileActive={mobileSection} onBack={closeMobileSection} mobileFooter={mobileFooter}>
                   <Field label="Lugar">
                     <input
                       name="venueName"
@@ -445,7 +574,7 @@ export function EventStudio({
                   {datesSlot}
                 </Section>
 
-                <Section title="Precio y entradas">
+                <Section title="Precio y entradas" mobileId="precio" mobileActive={mobileSection} onBack={closeMobileSection} mobileFooter={mobileFooter}>
                   <label className="flex items-center gap-2 text-sm font-medium text-stone-900">
                     <input
                       type="checkbox"
@@ -480,7 +609,7 @@ export function EventStudio({
                   </Field>
                 </Section>
 
-                <Section title="Fotos y video" description="La primera foto es la de la tarjeta.">
+                <Section title="Fotos y video" description="La primera foto es la de la tarjeta." mobileId="fotos" mobileActive={mobileSection} onBack={closeMobileSection} mobileFooter={mobileFooter}>
                   {photosSlot}
                   <div className="space-y-3 border-t border-stone-100 pt-4">
                     <p className="text-xs text-stone-500">
@@ -511,7 +640,7 @@ export function EventStudio({
                   </div>
                 </Section>
 
-                <Section title="Contacto y redes" description="Solo se muestra al público lo que tildás.">
+                <Section title="Contacto y redes" description="Solo se muestra al público lo que tildás." mobileId="contacto" mobileActive={mobileSection} onBack={closeMobileSection} mobileFooter={mobileFooter}>
                   <p className="text-xs text-stone-500">Ojo: un email visible puede recibir spam.</p>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <Field label="Nombre de contacto">
@@ -623,8 +752,12 @@ export function EventStudio({
                 </Section>
 
                 <Section
-                  title="Inglés y pantallas (kiosco)"
-                  description="Textos en inglés opcionales y cómo se ve en las pantallas de los hoteles."
+                  title="Inglés"
+                  description="Textos en inglés opcionales."
+                  mobileId="ingles"
+                  mobileActive={mobileSection}
+                  onBack={closeMobileSection}
+                  mobileFooter={mobileFooter}
                 >
                   <p className="text-xs text-stone-500">Si quedan vacíos, la web muestra la versión en español.</p>
                   <Field label="Título (EN)">
@@ -647,7 +780,16 @@ export function EventStudio({
                       className={inputClass}
                     />
                   </Field>
-                  {kioskSlot && <div className="border-t border-stone-100 pt-4">{kioskSlot}</div>}
+                </Section>
+
+                <Section
+                  title="Pantalla de los hoteles"
+                  description="Cómo se ve en las pantallas de los hoteles."
+                  mobileId="pantalla"
+                  mobileActive={mobileSection}
+                  onBack={closeMobileSection}
+                >
+                  {kioskSlot}
                 </Section>
 
                 {!autosaveOn && kind === "private" && (
@@ -657,6 +799,7 @@ export function EventStudio({
                     entradas no.
                   </p>
                 )}
+                </div>
               </>
             ) : null}
 
@@ -666,9 +809,24 @@ export function EventStudio({
           <aside
             ref={previewRef}
             aria-label="Vista previa"
-            className={`space-y-3 xl:sticky xl:top-0 xl:self-start ${showPreview ? "" : "xl:hidden"}`}
+            className={`space-y-3 xl:sticky xl:top-0 xl:self-start ${
+              mobileSection === "previa"
+                ? "fixed inset-0 z-50 overflow-y-auto bg-[var(--ed-bg,#F7F7F5)] p-4 lg:static lg:overflow-visible lg:bg-transparent lg:p-0"
+                : "hidden lg:block"
+            } ${showPreview ? "" : "xl:hidden"}`}
           >
-            <h2 className="text-sm font-semibold text-stone-900">Vista previa</h2>
+            <div className="flex items-center gap-3 lg:hidden">
+              <button
+                type="button"
+                aria-label="Volver a las secciones"
+                onClick={closeMobileSection}
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--ed-radius-btn,12px)] border border-[var(--ed-line,#E4E4DF)] bg-white text-lg font-bold"
+              >
+                ‹
+              </button>
+              <h2 className="ed-display text-xl font-extrabold text-[var(--ed-ink,#1C2624)]">Vista previa</h2>
+            </div>
+            <h2 className="hidden text-sm font-semibold text-stone-900 lg:block">Vista previa</h2>
             <p className="text-xs text-stone-500">Así se ve la tarjeta en la agenda del huésped.</p>
             <EventPreviewCard
               title={title}
