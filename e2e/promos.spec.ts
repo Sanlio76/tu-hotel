@@ -94,7 +94,7 @@ test.describe("promos y estadía mínima (D-199, E.131)", () => {
     await minPanel.getByLabel("Última noche").fill(isoPlus(301));
     await minPanel.getByLabel("Mínimo de noches", { exact: true }).fill("3");
     await minPanel.getByRole("button", { name: "Agregar fecha especial" }).click();
-    await expect(page.getByText("Fecha especial creada")).toBeVisible();
+    await expect(page.getByText("Fecha especial creada")).toBeVisible({ timeout: 30_000 });
     await page.getByRole("link", { name: "Cambiar" }).click();
     const special = page
       .getByRole("dialog", { name: "Estadía mínima" })
@@ -102,14 +102,14 @@ test.describe("promos y estadía mínima (D-199, E.131)", () => {
       .filter({ hasText: SPECIAL });
     await expect(special).toContainText("mínimo 3 noches");
     await special.getByRole("button", { name: "Quitar" }).click();
-    await expect(page.getByText("Fecha especial quitada")).toBeVisible();
+    await expect(page.getByText("Fecha especial quitada")).toBeVisible({ timeout: 30_000 });
 
     // Archivar la promo desde su panel (con confirmación): vuelve la tarifa normal.
     await promoLink.click();
     const panel = page.getByRole("dialog", { name: PROMO });
     await panel.getByRole("button", { name: "Archivar esta promo" }).click();
     await panel.getByRole("button", { name: "Sí, archivar" }).click();
-    await expect(page.getByText("Promo archivada")).toBeVisible();
+    await expect(page.getByText("Promo archivada")).toBeVisible({ timeout: 30_000 });
     const { count } = await admin
       .from("promos")
       .select("id", { count: "exact", head: true })

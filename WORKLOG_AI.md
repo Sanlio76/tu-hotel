@@ -10309,3 +10309,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Sin correcciones** en esta tarea (pedido expreso). La propuesta de arreglo quedó anotada en BACKLOG (E.271): presupuestos de tiempo explícitos para esas dos aserciones.
 
 **Pendiente:** merge de este registro. Nada publicado. Si se autoriza E.271, el arreglo es solo de timeouts/esperas en esas dos specs, sin tocar pantallas.
+
+## 2026-12-23 16:22 (-03:00) - E.271 hecho: timeouts explícitos en calendar-move y promos (8.401)
+
+**Contexto:** estabilización de pruebas pedida por el responsable tras 8.400, **solo las specs, sin debilitar lo que verifican, sin publicar y sin migraciones**.
+
+**Hecho comprobado:**
+- `e2e/calendar-move.spec.ts` (prueba de vista mensual): `test.setTimeout(120_000)` propio, para que las esperas internas de 30 s (heading de cada mes y llegada a `view=room`) tengan presupuesto real dentro de la prueba en vez de empatar con el timeout global de 30 s que las anulaba en la corrida conjunta.
+- `e2e/promos.spec.ts`: timeout explícito de 30 s en los tres mensajes posteriores a acciones del panel («Fecha especial creada», «Fecha especial quitada», «Promo archivada»), en vez del `expect` por defecto de 10 s. Mismos textos, mismos pasos, misma limpieza `afterEach`.
+- Ninguna aserción cambiada en contenido: solo presupuestos de espera.
+
+**Verificación:** typecheck 0, lint 0; E2E de las dos specs en una corrida: **4 passed** (`calendar-move` mover 17,1 s y vista mensual 13,1 s; `promos` 34,7 s y M9 11,3 s). Sin suite completa (regla D-336: solo cambian presupuestos de dos specs ya revisadas en 8.400).
+
+**Pendiente:** PR de esta rama y merge a master con CI verde. Lo que sigue en esta misma entrega es solo el plan de E.242 (D-323/D-324), sin implementar.
