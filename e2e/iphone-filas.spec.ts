@@ -62,19 +62,14 @@ test.describe("filas clicables en iPhone (WebKit)", () => {
     expect(page.url()).not.toContain("edit=");
     await expect(page.getByRole("dialog")).toHaveCount(0);
 
-    // Volver a Habitaciones y tocar una celda que no es la primera de la fila.
+    // Volver a Habitaciones y tocar la tarjeta de la segunda habitación.
     await page.goto(`/dashboard/${hotelId}/rooms?tab=habitaciones`);
-    const row = page
-      .getByRole("row")
-      .filter({ has: page.getByRole("link", { name: `Habitación ${target.code}`, exact: true }) });
-    await expect(row).toBeVisible();
-    // E.246: se toca el enlace de la celda (en bloque, llena la celda) y no el
-    // <td>: bajo la carga de la suite completa el tap al td podía caer antes
-    // de que la página se asentara (hidratación/layout) y no navegar. La
-    // verificación es la misma: abre la habitación de ESA fila, no la primera.
-    const cellLink = row.locator("td").nth(2).locator("a");
-    await expect(cellLink).toBeVisible();
-    await cellLink.tap();
+    // En celular la lista son tarjetas (etapa 12): el enlace de la tarjeta
+    // reemplaza al de la celda de la tabla. La verificación es la misma:
+    // abre la habitación de ESA tarjeta, no la primera.
+    const cardLink = page.getByRole("link", { name: `Habitación ${target.code}`, exact: true });
+    await expect(cardLink).toBeVisible();
+    await cardLink.tap();
 
     await expect(page).toHaveURL(new RegExp(`edit=${target.id}`));
     await expect(
