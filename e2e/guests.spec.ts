@@ -60,28 +60,21 @@ test.describe("huéspedes: expediente e historial", () => {
     await page.getByRole("button", { name: "Crear huésped" }).click();
     await expect(page.getByText("Huésped creado")).toBeVisible({ timeout: 20000 });
 
-    // La fila ofrece el expediente.
-    const row = page.locator("tr", { hasText: guestName });
-    await expect(row.getByRole("link", { name: "Expediente" })).toBeVisible();
-    await row.getByRole("link", { name: "Expediente" }).click();
+    // La fila abre la ficha al tocarla (sin botón «Expediente»).
+    const row = page.locator("li", { hasText: guestName });
+    await expect(row.getByRole("link").first()).toBeVisible();
+    await row.getByRole("link").first().click();
 
-    // Pestaña Datos: la ficha editable, sin el historial mezclado.
+    // En computadora, Datos y Estadías se ven juntos: ficha editable y
+    // resumen/vacío del historial en la misma pantalla.
     await expect(page.getByRole("heading", { name: guestName })).toBeVisible({
       timeout: 20000,
     });
     await expect(page.locator('input[name="email"]')).toHaveValue(guestEmail);
-    await expect(page.getByText("Todavía no tiene estadías")).toHaveCount(0);
-
-    // Pestaña Historial: resumen y vacío (recién creado, sin reservas).
-    await page.getByRole("link", { name: "Historial de estadías" }).click();
     await expect(page.getByText("Estadías registradas")).toBeVisible({
       timeout: 20000,
     });
     await expect(page.getByText("Todavía no tiene estadías")).toBeVisible();
-
-    // Volver a Datos conserva la selección.
-    await page.getByRole("link", { name: "Datos", exact: true }).click();
-    await expect(page.locator('input[name="email"]')).toHaveValue(guestEmail);
 
     // Reintentar el alta con el mismo email: avisa y abre la ficha existente.
     await page.goto(guestsPath);

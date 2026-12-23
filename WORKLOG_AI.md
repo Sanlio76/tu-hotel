@@ -9958,3 +9958,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Efecto vigente:** el rediseño completo de Reservas queda publicado desde master `33bc009`.
 
 **Pendiente:** merge de este registro. Sigue en la cola de diseños Huéspedes (punto 8), solo cuando se pida.
+
+## 2026-12-23 10:42 (-03:00) - Huéspedes rediseñado completo (8.376)
+
+**Contexto:** rama `feat-huespedes` desde master `fe750a0`, según `docs/diseno/huespedes/` (LEEME + 9 láminas), **sin publicar** y sin migraciones ni cambios de lógica/permisos: mismas acciones (`createGuest`/`updateGuest`/`mergeGuest`), RPC `merge_guests`, parámetros de URL (`guest/tab/edit/nuevo/dup*/q/page`) y gates `guests.view/create/edit` + `bookings.view` para visitas/historial. Tokens propios `--gue-*` acotados a `.guests-scope`.
+
+**Hecho comprobado:**
+- **Lista:** filas tocables que abren la ficha (sin botones «Expediente» ni «Editar»; el parámetro `?edit=` sigue abriendo la edición rápida), avatar de iniciales, contacto y visitas como en las láminas, e insignia **«No contactar» visible** en la fila (corrección del LEEME). El alta sigue en el `<details>` de la lista, ahora como panel lateral en computadora y hoja inferior en celular, con los mismos campos, placeholders y botón «Crear huésped». El pop-up de posible duplicado compartido **no cambia** (mismos textos que asertan tres specs).
+- **Ficha:** en computadora Datos y Estadías se ven **juntos** (formulario a la izquierda con guardar al pie; stats y tarjetas de estadías a la derecha, con fechas humanas, código enlazado, personas, origen, total y estado); en celular, pestañas segmentadas Datos/Estadías con los mismos hrefs. La variante solo-lectura sin `guests.edit` y la alerta sin `bookings.view` se conservan.
+- **Fusión con confirmación (corrección del LEEME):** la sección inline pasa a tarjeta «Fusionar con otra ficha» que abre la hoja «Fusionar fichas» (explica que las estadías pasan a la ficha principal y la otra se elimina, aviso «No se puede deshacer.», Volver y «Fusionar en esta ficha» en rojo); la acción y la RPC no cambian.
+
+**Verificación:** typecheck 0, lint 0, `npm test` **604+474**; E2E de lo tocado en una corrida final: `guests` + `booking-payments` + `panel` = **verdes** (tras corregir con causa informada el título duplicado del panel de alta que rompía un selector estricto, y la búsqueda del enlace de la fila por nombre ya capitalizado). `guests.spec` se actualizó solo en localizadores/flujo (fila tocable y Datos+Estadías juntos en escritorio), sin debilitar verificaciones. Capturas QA `huespedes-computadora.png` y `huespedes-celular.png` (la de ficha no se conserva: la captura salió como la lista y el flujo quedó cubierto por la E2E).
+
+**Pendiente:** PR de esta rama y merge a master con CI verde (**sin publicar todavía**: la publicación de este lote de cuatro módulos va al final, con los cuatro mergeados). Sigue Novedades (punto 9).
