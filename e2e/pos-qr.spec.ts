@@ -118,7 +118,8 @@ test.describe("comercio: QR dinámico de Mercado Pago", () => {
       await page.locator("#pos-point-select").fill(pointName);
       await page.getByRole("button", { name: pointName, exact: true }).click();
       await page.getByText(productName, { exact: true }).click();
-      await page.locator('select:has(option[value="qr"])').selectOption("qr");
+      // Etapa 16: el medio de pago se elige con chips (mismo valor `qr` al enviar).
+      await page.getByRole("button", { name: "QR", exact: true }).click();
       await page.getByRole("button", { name: "Confirmar cobro" }).click();
       await expect(page.getByText(/Mercado Pago no generó el QR/)).toBeVisible({ timeout: 30000 });
 

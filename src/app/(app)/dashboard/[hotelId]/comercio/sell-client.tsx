@@ -5,10 +5,16 @@ import { useActionState, useMemo, useState } from "react";
 import { CHARGE_CHANNELS, CHARGE_REQUESTERS } from "@/lib/charge-request";
 import { formatMoney } from "@/lib/format";
 
-import { Field, inputClass } from "@/components/ui/field";
+import { ActionBar } from "@/components/ui/action-bar";
+import { Field } from "@/components/ui/field";
 import { SearchSelect } from "@/components/ui/search-select";
 
 import { createSale, type SaleState } from "./actions";
+
+const inputClass =
+  "mt-1 block min-h-[var(--com-control-h,44px)] w-full rounded-[var(--com-radius-btn,12px)] border border-[var(--com-line,#E4E4DF)] bg-white px-3 py-2 text-base text-[var(--com-ink,#1C2624)] outline-none focus:border-[var(--com-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20 sm:text-sm";
+const selectClass =
+  "min-h-[var(--com-control-h,44px)] w-full rounded-[var(--com-radius-btn,12px)] border border-[var(--com-line,#E4E4DF)] bg-white px-3 py-2.5 text-base text-[var(--com-ink,#1C2624)] outline-none focus:border-[var(--com-accent,#134E48)] sm:text-sm";
 
 type Point = { id: string; name: string };
 type Product = {
@@ -84,6 +90,9 @@ export function SellPanel({
   const [guestQuery, setGuestQuery] = useState("");
   const [guestOpen, setGuestOpen] = useState(false);
   const [productQuery, setProductQuery] = useState("");
+  // Celular (etapa 16): el pedido y el cobro viven en pantalla aparte, con el
+  // mismo formulario y estado. En escritorio el panel siempre se ve al costado.
+  const [orderOpen, setOrderOpen] = useState(false);
   const [saleState, saleAction, salePending] = useActionState<SaleState, FormData>(createSale, {
     error: null,
   });
@@ -205,39 +214,52 @@ export function SellPanel({
         (!chargeRequiresPin ||
           (oneTimeCodesEnabled ? /^\d{4}$|^\d{6}$/ : /^\d{6}$/).test(chargePin.trim()))));
 
+  const cartCount = entries.reduce((acc, [, qty]) => acc + qty, 0);
+  const currentPointName = points.find((p) => p.id === pointId)?.name ?? "";
+
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
-      <div className="space-y-4">
-        <div className="grid max-w-3xl gap-3 sm:grid-cols-3">
-        <SearchSelect
-          id="pos-point-select"
-          label="Punto de venta"
-          aria-label="Punto de venta"
-          value={pointId}
-          onValueChange={setPointId}
-          options={points.map((p) => ({ value: p.id, label: p.name, keywords: p.name }))}
-        />
-        <SearchSelect
-          id="pos-category-select"
-          label="Categoría"
-          aria-label="Categoría"
-          value={categoryFilter}
-          onValueChange={setCategoryFilter}
-          options={[
-            { value: "Todas", label: "Todas" },
-            ...categories.map((c) => ({ value: c, label: c, keywords: c })),
-          ]}
-        />
-        <Field label="Buscar producto">
-          <input
-            id="pos-product-search"
-            value={productQuery}
-            onChange={(e) => setProductQuery(e.target.value)}
-            placeholder="Escribí el nombre…"
-            autoComplete="off"
-            className={inputClass}
+      <div className={`${orderOpen ? "hidden lg:block" : ""} space-y-4`}>
+        <div className="max-w-sm">
+          <SearchSelect
+            id="pos-point-select"
+            label="Punto de venta"
+            aria-label="Punto de venta"
+            value={pointId}
+            onValueChange={setPointId}
+            options={points.map((p) => ({ value: p.id, label: p.name, keywords: p.name }))}
           />
-        </Field>
+        </div>
+
+        <nav aria-label="Categorías" className="flex flex-wrap gap-2">
+          {["Todas", ...categories].map((c) => (
+            <button
+              key={c}
+              type="button"
+              aria-pressed={categoryFilter === c}
+              onClick={() => setCategoryFilter(c)}
+              className={`inline-flex min-h-[var(--com-control-h,44px)] items-center rounded-full px-4 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-600/40 ${
+                categoryFilter === c
+                  ? "bg-[var(--com-accent,#134E48)] text-white"
+                  : "border border-[var(--com-line,#E4E4DF)] bg-[var(--com-surface,#FFFFFF)] text-[var(--com-ink,#1C2624)] hover:bg-[var(--com-accent-soft,#E7EFED)]"
+              }`}
+            >
+              {c}
+            </button>
+          ))}
+        </nav>
+
+        <div className="max-w-md">
+          <Field label="Buscar producto">
+            <input
+              id="pos-product-search"
+              value={productQuery}
+              onChange={(e) => setProductQuery(e.target.value)}
+              placeholder="Buscar producto"
+              autoComplete="off"
+              className={inputClass}
+            />
+          </Field>
         </div>
 
         {productQuery.trim() !== "" && (
@@ -264,24 +286,24 @@ export function SellPanel({
         ) : (
           groupedCategories.map(([category, items]) => (
             <section key={category} className="space-y-2">
-              <h3 className="text-base font-semibold text-stone-900">{category}</h3>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <h3 className="com-display text-lg font-extrabold text-[var(--com-ink,#1C2624)]">{category}</h3>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {items.map((p) => {
                   const draft = draftQty[p.id] ?? 0;
                   const inOrder = cart[p.id] ?? 0;
-                  const cardClass = `min-h-[120px] rounded-2xl border p-3 ${
+                  const cardClass = `min-h-[120px] rounded-[var(--com-radius-card,18px)] border p-4 shadow-sm ${
                     draft > 0 || inOrder > 0
-                      ? "border-brand-700 bg-brand-50"
-                      : "border-stone-200 bg-white"
+                      ? "border-[var(--com-accent,#134E48)] bg-[var(--com-accent-soft,#E7EFED)]"
+                      : "border-[var(--com-line,#E4E4DF)] bg-[var(--com-surface,#FFFFFF)]"
                   }`;
                   const cardBody = (
                     <>
-                      <span className="block text-base font-medium">{p.name}</span>
-                      <span className="mt-1 block text-lg font-bold text-brand-900">
+                      <span className="block text-base font-semibold text-[var(--com-ink,#1C2624)]">{p.name}</span>
+                      <span className="mt-1 block text-lg font-extrabold tabular-nums text-[var(--com-accent,#134E48)]">
                         {pesos(p.price_cents)}
                       </span>
                       {inOrder > 0 && (
-                        <span className="mt-0.5 block text-xs font-medium text-brand-800">
+                        <span className="mt-0.5 block text-xs font-bold text-[var(--com-accent,#134E48)]">
                           En el pedido: {inOrder}
                         </span>
                       )}
@@ -305,37 +327,37 @@ export function SellPanel({
                     <div key={p.id} className={cardClass}>
                       {cardBody}
                       {addMode === "bulk" && (
-                        <div className="mt-2 flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            aria-label={`Quitar uno de ${p.name}`}
-                            onClick={() => bumpDraft(p.id, -1)}
-                            disabled={draft === 0}
-                            className="flex h-11 w-11 items-center justify-center rounded-lg border border-stone-300 bg-white text-lg font-semibold disabled:opacity-40"
-                          >
-                            −
-                          </button>
-                          <span className="min-w-8 text-center text-base font-semibold">
-                            {draft}
-                          </span>
-                          <button
-                            type="button"
-                            aria-label={`Sumar uno de ${p.name}`}
-                            onClick={() => bumpDraft(p.id, 1)}
-                            className="flex h-11 w-11 items-center justify-center rounded-lg bg-brand-800 text-lg font-semibold text-white"
-                          >
-                            +
-                          </button>
+                        <>
+                          <div className="mt-3 flex items-center gap-2">
+                            <button
+                              type="button"
+                              aria-label={`Quitar uno de ${p.name}`}
+                              onClick={() => bumpDraft(p.id, -1)}
+                              disabled={draft === 0}
+                              className="flex h-11 w-11 items-center justify-center rounded-[var(--com-radius-btn,12px)] border border-[var(--com-line,#E4E4DF)] bg-white text-lg font-semibold disabled:opacity-40"
+                            >
+                              −
+                            </button>
+                            <span className="min-w-8 text-center text-base font-bold tabular-nums">{draft}</span>
+                            <button
+                              type="button"
+                              aria-label={`Sumar uno de ${p.name}`}
+                              onClick={() => bumpDraft(p.id, 1)}
+                              className="flex h-11 w-11 items-center justify-center rounded-[var(--com-radius-btn,12px)] bg-[var(--com-accent,#134E48)] text-lg font-semibold text-white"
+                            >
+                              +
+                            </button>
+                          </div>
                           <button
                             type="button"
                             aria-label={`Agregar ${p.name} al pedido`}
                             onClick={() => addToOrder(p.id)}
                             disabled={draft === 0}
-                            className="min-h-11 rounded-lg bg-brand-800 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-brand-800/40"
+                            className="mt-3 min-h-[var(--com-control-h,44px)] w-full rounded-[var(--com-radius-btn,12px)] border border-[var(--com-accent,#134E48)] bg-white px-4 text-sm font-bold text-[var(--com-accent,#134E48)] transition-colors hover:bg-[var(--com-accent-soft,#E7EFED)] disabled:cursor-not-allowed disabled:opacity-40"
                           >
                             Agregar{draft > 0 ? ` (${draft})` : ""}
                           </button>
-                        </div>
+                        </>
                       )}
                     </div>
                   );
@@ -348,7 +370,7 @@ export function SellPanel({
 
       <form
         action={saleAction}
-        className="h-fit rounded-2xl border border-stone-200 bg-white shadow-sm p-4 lg:sticky lg:top-20"
+        className={`${orderOpen ? "" : "hidden lg:block"} h-fit rounded-[var(--com-radius-card,18px)] border border-[var(--com-line,#E4E4DF)] bg-[var(--com-surface,#FFFFFF)] p-4 shadow-sm lg:sticky lg:top-20`}
       >
         <input type="hidden" name="hotelId" value={hotelId} />
         <input type="hidden" name="pointId" value={pointId} />
@@ -371,7 +393,28 @@ export function SellPanel({
         <input type="hidden" name="requestChannel" value={mode === "charge" ? requestChannel : ""} />
         <input type="hidden" name="requestNote" value={mode === "charge" ? requestNote : ""} />
 
-        <h3 className="text-base font-semibold text-stone-900">Pedido</h3>
+        <div className="mb-3 flex items-start gap-3 lg:hidden">
+          <button
+            type="button"
+            aria-label="Volver a productos"
+            onClick={() => setOrderOpen(false)}
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--com-radius-btn,12px)] border border-[var(--com-line,#E4E4DF)] bg-white text-xl font-bold text-[var(--com-ink,#1C2624)]"
+          >
+            ‹
+          </button>
+          <span>
+            <span className="com-display block text-xl leading-tight font-extrabold text-[var(--com-ink,#1C2624)]">
+              {mode === "charge" ? "Cargar a habitación" : "Pedido"}
+            </span>
+            <span className="block text-[13px] text-[var(--com-muted,#5C6663)]">
+              {mode === "charge"
+                ? `Pedido · ${pesos(total)}`
+                : `${currentPointName} · ${cartCount} ${cartCount === 1 ? "producto" : "productos"}`}
+            </span>
+          </span>
+        </div>
+
+        <h3 className="com-display hidden text-xl font-extrabold text-[var(--com-ink,#1C2624)] lg:block">Pedido</h3>
         {entries.length === 0 ? (
           <p className="mt-2 text-sm text-stone-500">
             Todavía no agregaste productos.{" "}
@@ -390,10 +433,10 @@ export function SellPanel({
                 const product = byId.get(id);
                 const name = product?.name ?? "Producto";
                 return (
-                  <li key={id} className="flex items-center justify-between gap-2">
+                  <li key={id} className="flex items-center justify-between gap-2 border-b border-[var(--com-line,#E4E4DF)] pb-3">
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{name}</span>
-                      <span className="text-stone-500">
+                      <span className="block truncate font-bold text-[var(--com-ink,#1C2624)]">{name}</span>
+                      <span className="text-[var(--com-muted,#5C6663)]">
                         {pesos(product?.price_cents ?? 0)} c/u
                       </span>
                     </span>
@@ -402,16 +445,16 @@ export function SellPanel({
                         type="button"
                         aria-label={`Quitar uno de ${name} del pedido`}
                         onClick={() => bump(id, -1)}
-                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-stone-300 bg-white font-semibold hover:bg-stone-100"
+                        className="flex h-11 w-11 items-center justify-center rounded-[var(--com-radius-btn,12px)] border border-[var(--com-line,#E4E4DF)] bg-white font-bold hover:bg-stone-100 lg:h-9 lg:w-9"
                       >
                         −
                       </button>
-                      <span className="min-w-7 text-center font-semibold">{qty}</span>
+                      <span className="min-w-7 text-center font-bold tabular-nums">{qty}</span>
                       <button
                         type="button"
                         aria-label={`Agregar uno de ${name} al pedido`}
                         onClick={() => bump(id, 1)}
-                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-stone-300 bg-white font-semibold hover:bg-stone-100"
+                        className="flex h-11 w-11 items-center justify-center rounded-[var(--com-radius-btn,12px)] border border-[var(--com-line,#E4E4DF)] bg-white font-bold hover:bg-stone-100 lg:h-9 lg:w-9"
                       >
                         +
                       </button>
@@ -419,12 +462,12 @@ export function SellPanel({
                         type="button"
                         aria-label={`Eliminar ${name} del pedido`}
                         onClick={() => removeFromOrder(id)}
-                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 bg-white font-semibold text-red-700 hover:bg-red-50"
+                        className="flex h-11 w-11 items-center justify-center rounded-[var(--com-radius-btn,12px)] border border-red-200 bg-white font-bold text-red-700 hover:bg-red-50 lg:h-9 lg:w-9"
                       >
                         ×
                       </button>
                     </span>
-                    <span className="w-20 text-right font-medium">
+                    <span className="w-16 shrink-0 text-right text-sm font-bold tabular-nums sm:w-20 sm:text-base">
                       {pesos((product?.price_cents ?? 0) * qty)}
                     </span>
                   </li>
@@ -433,9 +476,11 @@ export function SellPanel({
             </ul>
           </>
         )}
-        <p className="mt-3 flex justify-between border-t border-stone-200 pt-2 text-lg font-semibold">
-          <span>Total</span>
-          <span>{pesos(total)}</span>
+        <p className="mt-3 flex items-end justify-between border-t border-[var(--com-line,#E4E4DF)] pt-3">
+          <span className="text-base font-bold text-[var(--com-ink,#1C2624)]">Total</span>
+          <span className="com-display text-2xl font-extrabold tabular-nums text-[var(--com-ink,#1C2624)]">
+            {pesos(total)}
+          </span>
         </p>
 
         <div
@@ -447,9 +492,9 @@ export function SellPanel({
             type="button"
             onClick={() => setMode("paid")}
             aria-pressed={mode === "paid"}
-            className={`min-h-12 flex-1 rounded-full px-3 text-sm font-semibold transition-colors ${
+            className={`min-h-12 flex-1 rounded-full px-3 text-sm font-bold transition-colors ${
               mode === "paid"
-                ? "bg-brand-800 text-white shadow-sm"
+                ? "bg-[var(--com-accent,#134E48)] text-white shadow-sm"
                 : "text-stone-600 hover:text-stone-900"
             }`}
           >
@@ -459,9 +504,9 @@ export function SellPanel({
             type="button"
             onClick={() => setMode("charge")}
             aria-pressed={mode === "charge"}
-            className={`min-h-12 flex-1 rounded-full px-3 text-sm font-semibold transition-colors ${
+            className={`min-h-12 flex-1 rounded-full px-3 text-sm font-bold transition-colors ${
               mode === "charge"
-                ? "bg-brand-800 text-white shadow-sm"
+                ? "bg-[var(--com-accent,#134E48)] text-white shadow-sm"
                 : "text-stone-600 hover:text-stone-900"
             }`}
           >
@@ -470,20 +515,28 @@ export function SellPanel({
         </div>
 
         {mode === "paid" ? (
-          <label className="mt-3 flex flex-col gap-1 text-sm font-medium text-stone-700">
-            Medio de pago
-            <select
-              value={method}
-              onChange={(e) => setMethod(e.target.value)}
-              className="rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-base outline-none focus:border-stone-900"
-            >
+          <div className="mt-4">
+            <span id="pos-method-label" className="text-sm font-bold text-[var(--com-ink,#1C2624)]">
+              Medio de pago
+            </span>
+            <div role="group" aria-labelledby="pos-method-label" className="mt-2 flex flex-wrap gap-2">
               {METHODS.map((m) => (
-                <option key={m.value} value={m.value}>
+                <button
+                  key={m.value}
+                  type="button"
+                  aria-pressed={method === m.value}
+                  onClick={() => setMethod(m.value)}
+                  className={`inline-flex min-h-[var(--com-control-h,44px)] items-center rounded-full px-4 text-sm font-bold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-600/40 ${
+                    method === m.value
+                      ? "bg-[var(--com-accent,#134E48)] text-white"
+                      : "border border-[var(--com-line,#E4E4DF)] bg-white text-[var(--com-ink,#1C2624)] hover:bg-[var(--com-accent-soft,#E7EFED)]"
+                  }`}
+                >
                   {m.label}
-                </option>
+                </button>
               ))}
-            </select>
-          </label>
+            </div>
+          </div>
         ) : (
           <div className="mt-3 space-y-3">
             <div className="relative flex flex-col gap-1 text-sm font-medium text-stone-700">
@@ -511,7 +564,7 @@ export function SellPanel({
                 }
                 disabled={inHouse.length === 0}
                 autoComplete="off"
-                className="rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-base outline-none focus:border-stone-900 disabled:bg-stone-100"
+                className={`${inputClass} disabled:bg-stone-100`}
               />
               {guestOpen && inHouse.length > 0 && (
                 <ul className="absolute left-0 right-0 top-full z-20 mt-1 max-h-56 overflow-y-auto rounded-2xl border border-stone-200 bg-white shadow-sm py-1 shadow-lg">
@@ -556,7 +609,7 @@ export function SellPanel({
                 onChange={(e) => setSurname(e.target.value)}
                 placeholder="Apellido"
                 autoComplete="off"
-                className="rounded-lg border border-stone-300 px-3 py-2.5 text-base outline-none focus:border-stone-900"
+                className={inputClass}
               />
             </label>
             <div className="grid grid-cols-2 gap-2">
@@ -566,7 +619,7 @@ export function SellPanel({
                   aria-label="Quién lo pidió"
                   value={requestedBy}
                   onChange={(e) => setRequestedBy(e.target.value)}
-                  className="rounded-lg border border-stone-300 bg-white px-2 py-2.5 text-base outline-none focus:border-stone-900"
+                  className={selectClass}
                 >
                   <option value="">Elegí…</option>
                   {CHARGE_REQUESTERS.map((o) => (
@@ -582,7 +635,7 @@ export function SellPanel({
                   aria-label="Por qué canal"
                   value={requestChannel}
                   onChange={(e) => setRequestChannel(e.target.value)}
-                  className="rounded-lg border border-stone-300 bg-white px-2 py-2.5 text-base outline-none focus:border-stone-900"
+                  className={selectClass}
                 >
                   <option value="">Elegí…</option>
                   {CHARGE_CHANNELS.map((o) => (
@@ -600,7 +653,7 @@ export function SellPanel({
                 onChange={(e) => setRequestNote(e.target.value.slice(0, 200))}
                 placeholder="Ej. nombre de quien llamó"
                 autoComplete="off"
-                className="rounded-lg border border-stone-300 px-3 py-2.5 text-base outline-none focus:border-stone-900"
+                className={inputClass}
               />
             </label>
             {(chargeRequiresPin || oneTimeCodesEnabled) && (
@@ -618,7 +671,7 @@ export function SellPanel({
                   }
                   inputMode="numeric"
                   autoComplete="off"
-                  className="rounded-lg border border-stone-300 px-3 py-2.5 text-base tracking-widest outline-none focus:border-stone-900"
+                  className={`${inputClass} tracking-widest`}
                 />
                 <span className="text-xs font-normal text-stone-500">
                   Pedilo a quien carga el consumo: es el código secreto de esta
@@ -659,11 +712,26 @@ export function SellPanel({
         <button
           type="submit"
           disabled={!canSubmit || salePending}
-          className="mt-4 min-h-12 w-full rounded-lg bg-brand-800 px-4 text-base font-semibold text-white transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
+          className="mt-4 min-h-[var(--com-primary-h,56px)] w-full rounded-[var(--com-radius-btn-lg,16px)] bg-[var(--com-accent,#134E48)] px-4 text-base font-bold text-white shadow-sm transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {mode === "paid" ? "Confirmar cobro" : "Confirmar cargo a habitación"}
         </button>
       </form>
+
+      {!orderOpen && entries.length > 0 && (
+        <ActionBar className="lg:hidden">
+          <button
+            type="button"
+            onClick={() => setOrderOpen(true)}
+            className="flex min-h-[var(--com-primary-h,56px)] w-full items-center justify-between rounded-[var(--com-radius-btn-lg,16px)] bg-[var(--com-accent,#134E48)] px-5 text-base font-bold text-white shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"
+          >
+            <span>
+              Ver pedido · {cartCount}
+            </span>
+            <span className="tabular-nums">{pesos(total)}</span>
+          </button>
+        </ActionBar>
+      )}
     </div>
   );
 }
