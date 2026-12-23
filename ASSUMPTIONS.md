@@ -545,6 +545,10 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** las cuatro pestañas comparten `rooms/page.tsx`; la cabecera/tabs nuevas se activan solo con `tab=habitaciones` (las demás conservan el render anterior hasta sus etapas), y la presentación nueva de la foto es una variante opt-in de `RoomPhotoInput` (`layout="panel"`) para no alterar Tipos antes de su turno. En celular el CTA «+ Nueva habitación» vive en la barra inferior y el de cabecera se oculta por tamaño (uno solo accesible por viewport).
 - **Impacto si cambia:** si la cabecera nueva se aplicara a las cuatro pestañas en esta etapa, Tipos/Tarifas/Promos cambiarían sin su verificación propia; si ambos CTA quedaran visibles, los selectores por rol darían duplicado. Al llegar Tipos conviene absorber la variante de foto como aspecto único y retirar el opt-in.
+## A-163 - La variante de foto «panel» ya es el aspecto único de Habitaciones y Tipos; la cabecera condicional creció a dos pestañas (D-346)
+
+- **Supuesto:** con Tipos rediseñado, `layout="panel"` de `RoomPhotoInput` se usa en los dos únicos paneles de foto de la pantalla (habitación y tipo) y el bloque de cabecera nueva de `rooms/page.tsx` cubre `tab=habitaciones|tipos` con el mismo render parametrizado por pestaña. Tarifas/Promos conservan `PageTemplate`/`accent` hasta sus etapas.
+- **Impacto si cambia:** si la cabecera de esas dos pestañas divergiera en el futuro, conviene separarla en un componente por pestaña en vez de seguir parametrizando una sola; si un tercer panel de foto apareciera fuera del scope, el `layout="panel"` (caja punteada/botón ancho) debería evaluarse antes de reutilizarlo tal cual.
 ## A-156 - La publicación de Reservas se apoyó en las E2E del área de su rama, sin suite completa (D-339)
 
 - **Supuesto:** con la regla nueva D-336, publicar un cambio de diseño con las E2E de las pantallas tocadas verdes en su rama (Reservas: 28 passed / 1 skipped, incluidas las de otras áreas) y las puertas typecheck/lint/`npm test` alcanza como evidencia, sin correr la suite completa; la suite completa queda para migraciones o cambios de lógica en login/permisos/cobros/reservas, avisando antes.

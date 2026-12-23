@@ -107,9 +107,10 @@ export default async function LodgingPage({
     </>
   );
 
-  // Habitaciones (etapa 12): cabecera y pestañas nuevas solo en esta pestaña;
-  // las demás conservan el PageTemplate/Tabs de siempre hasta sus etapas.
-  if (tab === "habitaciones") {
+  // Habitaciones (etapa 12) y Tipos (etapa 13): cabecera y pestañas nuevas
+  // solo en estas pestañas; Tarifas y Promos conservan el PageTemplate/Tabs
+  // de siempre hasta sus etapas.
+  if (tab === "habitaciones" || tab === "tipos") {
     return (
       <div
         className={`${inter.variable} ${bricolage.variable} alojamiento-scope -mx-4 -mt-8 space-y-4 px-4 pt-3 pb-10 sm:-mx-6 sm:px-6`}
@@ -140,7 +141,11 @@ export default async function LodgingPage({
 
         {tabsNode("display")}
         {alertsNode}
-        <RoomsTab hotel={hotel} query={query} />
+        {tab === "habitaciones" ? (
+          <RoomsTab hotel={hotel} query={query} />
+        ) : (
+          <TypesTab hotel={hotel} query={query} />
+        )}
       </div>
     );
   }
@@ -160,7 +165,6 @@ export default async function LodgingPage({
       {tabsNode("accent")}
       {alertsNode}
 
-      {tab === "tipos" && <TypesTab hotel={hotel} query={query} />}
       {tab === "tarifas" && <RatesTab hotel={hotel} query={query} />}
       {tab === "promos" && <PromosTab hotel={hotel} query={query} />}
     </PageTemplate>
