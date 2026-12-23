@@ -613,6 +613,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** el modelo del borrador (apartado bloqueante por línea con `held_until`, re-chequeo al confirmar, pago tardío registrado con `late_payment_review` que confirma solo si la habitación sigue libre, re-apartado permitido con tope en el vencimiento general y habitación concreta desde el alta) refleja las recomendaciones del plan; si el responsable elige otra opción en alguna decisión, el SQL y el plan se ajustan en esa sección antes de implementar, sin cambiar el resto.
 - **Impacto si cambia:** la Decisión 2 (confirmar o devolver el pago tardío con habitación libre) cambia solo el tramo final de `confirm_web_payment`; la 1 (re-apartado) solo `start_web_payment_hold`; la 8 (habitación concreta vs. categoría) es la única que obligaría a rehacer el modelo de alta si se eligiera lo contrario.
 
+## A-184 - El ACL de las migraciones puede diferir del remoto por default privileges (D-367)
+
+- **Supuesto:** la reconstrucción del EXECUTE efectivo se hizo desde el texto de las migraciones; en el remoto de Supabase los default privileges pueden haber agregado EXECUTE para `authenticated`/`anon` a funciones fuera de lo que las migraciones declaran (ya pasó con `anon` antes de la 0151). Por eso, antes de aplicar la 0155, hay que leer el ACL real de `confirm_web_payment` en el remoto (solo lectura) y confirmar que el `revoke` lo deja solo en `service_role`; la prueba DB local fija el comportamiento esperado, no el estado remoto.
+- **Impacto si cambia:** si en el remoto la función tuviera grants extra (p. ej. a un rol de portal), el `revoke ... from public, anon, authenticated` de la 0155 igual los cubre para esos tres; cualquier rol distinto habría que revocarlo a mano según lo que muestre el catálogo.
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.
