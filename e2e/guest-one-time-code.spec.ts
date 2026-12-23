@@ -132,6 +132,7 @@ test.describe("Mi estadía: código de un solo uso para autorizar un pedido (Paq
       const cargarConCodigo = async (desc: string, monto: string, pin: string) => {
         // El consumo se carga desde la Cuenta (misma ficha que abre "Ver cuenta completa").
         await page.goto(`/dashboard/${hotelId}/bookings/cuenta/${bookingId}`);
+        await page.locator("summary", { hasText: "Cargar consumo" }).click();
         const form = page.locator("form").filter({ has: page.getByRole("button", { name: "Cargar consumo" }) }).first();
         await form.locator('input[name="description"]').fill(desc);
         await form.locator('input[name="amountPesos"]').fill(monto);

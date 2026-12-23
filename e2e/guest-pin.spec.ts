@@ -102,7 +102,8 @@ test.describe("Mi estadía: PIN del check-in (Paquete 24, Paso 2)", () => {
       await page.goto(`/dashboard/${hotelId}/bookings?status=confirmed&q=${code}`);
       const card = page.locator("li", { hasText: code }).first();
       await expect(card).toBeVisible({ timeout: 30_000 });
-      await card.getByRole("button", { name: "Check-in" }).click();
+      await card.getByRole("link", { name: "Check-in", exact: true }).click();
+      await page.getByRole("button", { name: "Hacer check-in" }).first().click();
       await expect(page.locator("#charge-pin-card")).toBeVisible({ timeout: 30_000 });
       const pinRecepcion = (await page.locator("#charge-pin-card").innerText()).match(/\d{6}/)?.[0];
       expect(pinRecepcion).toBeTruthy();

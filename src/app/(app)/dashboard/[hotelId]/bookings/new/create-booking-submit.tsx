@@ -9,7 +9,7 @@ import { isPaymentMethod, paymentMethodLabel } from "@/lib/payment-methods";
 type PaymentDraft = { mode: string; amountPesos: string; method: string };
 
 const buttonClass =
-  "w-full rounded-lg bg-brand-800 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-700";
+  "flex min-h-[var(--res-primary-h,56px)] w-full items-center justify-center rounded-[var(--res-radius-btn-lg,16px)] bg-[var(--res-accent,#134E48)] px-4 text-base font-bold text-white shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 focus-visible:ring-offset-2";
 
 /**
  * Botón «Crear reserva» (M12): si el bloque «Registrar pago ahora» tiene un

@@ -182,7 +182,8 @@ test.describe("recepción: no-show, check-out y daños (D-190)", () => {
     // No-show: pide motivo y confirmación; después se deshace.
     await page.goto(`/dashboard/${hotelId}/bookings?q=${codeNs}`);
     const row = page.locator(`#booking-${codeNs}`);
-    await row.locator("summary", { hasText: "No show" }).click();
+    await row.getByRole("button", { name: new RegExp(`Acciones de la reserva ${codeNs}`) }).click();
+    await row.locator("summary", { hasText: "Marcar como no show" }).click();
     await row.getByLabel("Motivo del no-show").fill("No llegó ni avisó (QA)");
     await row.getByRole("button", { name: "Confirmar no-show" }).click();
     await expect(page.getByText(/No-show registrado/)).toBeVisible({
@@ -191,6 +192,7 @@ test.describe("recepción: no-show, check-out y daños (D-190)", () => {
 
     await page.goto(`/dashboard/${hotelId}/bookings?q=${codeNs}`);
     const rowAfter = page.locator(`#booking-${codeNs}`);
+    await rowAfter.getByRole("button", { name: new RegExp(`Acciones de la reserva ${codeNs}`) }).click();
     await rowAfter.locator("summary", { hasText: "Deshacer no-show" }).click();
     await rowAfter
       .getByLabel("Motivo para deshacer el no-show")
@@ -230,6 +232,7 @@ test.describe("recepción: no-show, check-out y daños (D-190)", () => {
     c.ticketId = ticket!.id;
     await page.goto(`/dashboard/${hotelId}/bookings/cuenta/${outId}`);
     const form = page.getByTestId("post-checkout-charge");
+    await form.locator("summary").click();
     await form.locator('select[name="ticketId"]').selectOption(c.ticketId!);
     await form.locator('input[name="description"]').fill("Lámpara QA");
     await form.locator('input[name="amountPesos"]').fill("4500");

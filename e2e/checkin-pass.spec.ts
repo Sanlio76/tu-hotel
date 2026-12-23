@@ -64,6 +64,7 @@ test("pase de check-in: sin seña no hay QR; «paga en el hotel» lo habilita (D
     await login(page, DEMO.owner.email, DEMO.owner.password);
     await page.goto(`/dashboard/${hotelId}/bookings/cuenta/${booking!.id}`);
     await expect(page.getByTestId("pass-status")).toHaveText("QR no habilitado");
+    await page.locator("summary", { hasText: "Pago en el hotel" }).click();
     await page.getByPlaceholder("Motivo (queda en la auditoría)").fill("QA: cliente habitual");
     await page.getByRole("button", { name: "Marcar «paga en el hotel»" }).click();
     await expect(page.getByTestId("pass-status")).toHaveText("QR habilitado", { timeout: 30_000 });
