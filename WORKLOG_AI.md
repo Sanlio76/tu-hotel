@@ -9984,3 +9984,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, `npm test` **604+474**; E2E de lo tocado: `reception` + `panel` = **verdes** (la única spec que ejercita Novedades es el bloque de `reception.spec`, actualizada solo en el control de prioridad: radio «Importante» en vez de `<select>`). Capturas QA `novedades-computadora.png` y `novedades-celular.png` (el demo no tenía pendientes al momento; se ven las resueltas con su chip de código·huésped).
 
 **Pendiente:** PR de esta rama y merge a master con CI verde (**sin publicar todavía**: el lote se publica al final, con los cuatro módulos). Sigue Limpieza (punto 10).
+
+## 2026-12-23 11:04 (-03:00) - Limpieza rediseñado completo (8.378)
+
+**Contexto:** rama `feat-limpieza` desde master `35bc385` (Novedades mergeada por #256), según `docs/diseno/limpieza/` (LEEME + 3 láminas), **sin publicar todavía** y sin migraciones ni cambios de lógica/permisos: misma acción `setCleanStatus` (RPC `set_room_clean_status`), mismos hidden (`hotelId/roomId/status`) y parámetros (`q/status/page`). Tokens propios `--lim-*` acotados a `.limpieza-scope`.
+
+**Hecho comprobado:**
+- **Primero lo que falta limpiar (corrección del LEEME):** la consulta ordena por `clean_status` descendente **antes** de paginar (sucias primero en todo el listado, no solo en la página visible) y dentro de cada grupo por código de habitación; la lista se presenta en secciones «Por limpiar · N» y «Limpias · N» con los conteos del conjunto filtrado por búsqueda.
+- **Filtro en tres pestañas con cantidades:** «Todas / Por limpiar / Limpias» con conteos que respetan la búsqueda pero no el filtro de estado (consultas de conteo extra, solo lectura), enlazando a los mismos `?status=` de siempre; el `<select>` de estado se retira. Buscador con el placeholder de la lámina («Número de habitación») y paginación existente.
+- **Tarjetas según lámina:** número en tile, Libre/Ocupada y piso (en escritorio también el estado de limpieza), «Marcar limpia» sólido solo en sucias y **«Marcar por limpiar» discreto** (borde suave) en limpias — mismo formulario y textos de siempre. Encabezado con «N por limpiar» en celular y la descripción habitual en escritorio.
+
+**Verificación:** typecheck 0, lint 0, `npm test` **604+474**; E2E del área: `noshow-damages` (el check-out deja la habitación por limpiar en la base) verde y `panel` verde al re-correrla sola tras un fallo por demora de la corrida conjunta (al llegar a Reportes; el recorrido por Limpieza ya había pasado) — ninguna spec visita hoy esta pantalla, así que no hubo selectores que migrar. Capturas QA `limpieza-computadora.png` y `limpieza-celular.png`.
+
+**Pendiente:** PR de esta rama y merge a master con CI verde (**sin publicar todavía**: el lote se publica al final, con los cuatro módulos). Sigue Mantenimiento (punto 11).
