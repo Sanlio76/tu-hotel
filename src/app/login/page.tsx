@@ -8,6 +8,8 @@ import { signIn } from "./actions";
 import { LanguageSelector } from "./language-selector";
 import { PasswordField } from "./password-field";
 import { SubmitGate } from "./submit-gate";
+import { bricolage, inter } from "@/app/(app)/dashboard/[hotelId]/reception/fonts";
+import "./acceso-tokens.css";
 
 const TEXT = {
   es: {
@@ -21,7 +23,7 @@ const TEXT = {
     ],
     leftFooter: "tuhotel.app",
     title: "Iniciar sesión",
-    subtitle: "Usuarios individuales. Cada hotel ve únicamente sus propios datos.",
+    subtitle: "Cada hotel ve únicamente sus propios datos.",
     email: "Correo",
     emailPlaceholder: "nombre@hotel.com",
     password: "Contraseña",
@@ -33,7 +35,6 @@ const TEXT = {
     enter: "Entrar",
     forgot:
       "¿Olvidaste tu contraseña? Pedile a quien administra tu hotel que la restablezca.",
-    demoFooter: "Versión de demostración con datos ficticios. No ingreses credenciales reales.",
   },
   en: {
     leftTitle: "Everything about your hotel, in one place.",
@@ -46,7 +47,7 @@ const TEXT = {
     ],
     leftFooter: "tuhotel.app",
     title: "Log in",
-    subtitle: "Individual users. Each hotel only sees its own data.",
+    subtitle: "Each hotel only sees its own data.",
     email: "Email",
     emailPlaceholder: "name@hotel.com",
     password: "Password",
@@ -57,7 +58,6 @@ const TEXT = {
     hide: "Hide",
     enter: "Log in",
     forgot: "Forgot your password? Ask whoever manages your hotel to reset it.",
-    demoFooter: "Demo version with fictional data. Do not enter real credentials.",
   },
 } as const;
 
@@ -71,9 +71,22 @@ export default async function LoginPage({
   const configured = isSupabaseConfigured();
   const lang: Lang = parseLang((await cookies()).get("lang")?.value);
   const t = TEXT[lang];
+  // Solo errores conocidos de la action; ante cualquier otro valor del parámetro se
+  // muestra el genérico (sin imprimir texto arbitrario ni revelar si el email existe).
+  const errorText = error
+    ? error === "Completá correo y contraseña"
+      ? lang === "en"
+        ? "Enter your email and password."
+        : "Completá correo y contraseña"
+      : lang === "en"
+        ? "Incorrect email or password."
+        : "Correo o contraseña incorrectos."
+    : null;
 
   return (
-    <main className="flex min-h-dvh w-full bg-arena text-tinta">
+    <main
+      className={`${inter.variable} ${bricolage.variable} acceso-scope flex min-h-dvh w-full bg-[var(--acc-bg,#F7F7F5)] text-tinta`}
+    >
       <aside className="relative hidden w-[42%] max-w-[560px] flex-col justify-between overflow-hidden bg-brand-800 px-10 py-10 text-white lg:flex xl:px-14">
         <div
           aria-hidden="true"
@@ -119,8 +132,10 @@ export default async function LoginPage({
 
         <div className="flex flex-1 items-center justify-center py-10">
           <div className="w-full max-w-[380px]">
-            <h1 className="font-brand text-3xl font-bold tracking-tight text-tinta">{t.title}</h1>
-            <p className="mt-2 text-sm leading-relaxed text-stone-600">{t.subtitle}</p>
+            <h1 className="acc-display text-3xl font-extrabold tracking-tight text-[var(--acc-ink,#1C2624)]">
+              {t.title}
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed text-[var(--acc-muted,#5C6663)]">{t.subtitle}</p>
 
             {!configured && (
               <p className="mt-5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -142,19 +157,19 @@ export default async function LoginPage({
               </p>
             )}
 
-            {error && (
+            {errorText && (
               <p
                 role="alert"
-                className="mt-5 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800"
+                className="mt-5 rounded-[var(--acc-radius-btn-lg,16px)] bg-[#FDECEA] px-4 py-3 text-sm font-bold text-red-900"
               >
-                {error}
+                {errorText}
               </p>
             )}
 
             <div className="mt-6">
               <SubmitGate action={signIn}>
                 <div className="space-y-1.5">
-                  <label htmlFor="email" className="text-sm font-medium text-tinta">
+                  <label htmlFor="email" className="text-sm font-bold text-[var(--acc-ink,#1C2624)]">
                     {t.email}
                   </label>
                   <input
@@ -165,7 +180,7 @@ export default async function LoginPage({
                     required
                     disabled={!configured}
                     placeholder={t.emailPlaceholder}
-                    className="h-12 w-full rounded-xl border border-stone-300 bg-white px-3 text-base text-tinta outline-none transition-colors focus:border-brand-800 focus:ring-2 focus:ring-brand-800/20 disabled:bg-stone-100"
+                    className="h-12 w-full rounded-[var(--acc-radius-btn-lg,16px)] border border-[var(--acc-line,#E4E4DF)] bg-white px-3 text-base text-tinta outline-none transition-colors focus:border-[var(--acc-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20 disabled:bg-stone-100"
                   />
                 </div>
 
@@ -182,18 +197,18 @@ export default async function LoginPage({
                 <button
                   type="submit"
                   disabled={!configured}
-                  className="min-h-12 w-full rounded-xl bg-brand-800 px-4 text-base font-semibold text-white transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-stone-400"
+                  className="min-h-[var(--acc-primary-h,56px)] w-full rounded-[var(--acc-radius-btn-lg,16px)] bg-[var(--acc-accent,#134E48)] px-4 text-base font-bold text-white shadow-sm transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-stone-400"
                 >
                   {t.enter}
                 </button>
 
-                <p className="pt-1 text-center text-sm leading-relaxed text-stone-600">{t.forgot}</p>
+                <p className="pt-1 text-center text-sm leading-relaxed text-[var(--acc-muted,#5C6663)]">
+                  {t.forgot}
+                </p>
               </SubmitGate>
             </div>
           </div>
         </div>
-
-        <p className="pb-2 text-center text-xs text-stone-600">{t.demoFooter}</p>
       </section>
     </main>
   );

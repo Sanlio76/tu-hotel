@@ -12,7 +12,9 @@ export function ChangePasswordForm() {
   return (
     <form action={action} className="grid gap-3">
       <label className="space-y-1">
-        <span className="block text-xs font-medium text-stone-600">Nueva contraseña (mín. 12)</span>
+        <span className="block text-xs font-bold text-[var(--acc-muted,#5C6663)]">
+          Contraseña nueva (mín. 12)
+        </span>
         <input
           name="password"
           type="password"
@@ -20,11 +22,11 @@ export function ChangePasswordForm() {
           minLength={12}
           maxLength={72}
           autoComplete="new-password"
-          className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+          className="min-h-[var(--acc-control-h,44px)] w-full rounded-[var(--acc-radius-btn-lg,16px)] border border-[var(--acc-line,#E4E4DF)] bg-white px-3 py-2 text-base text-[var(--acc-ink,#1C2624)] outline-none focus:border-[var(--acc-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20 sm:text-sm"
         />
       </label>
       <label className="space-y-1">
-        <span className="block text-xs font-medium text-stone-600">Repetila</span>
+        <span className="block text-xs font-bold text-[var(--acc-muted,#5C6663)]">Repetir contraseña</span>
         <input
           name="passwordConfirm"
           type="password"
@@ -32,18 +34,21 @@ export function ChangePasswordForm() {
           minLength={12}
           maxLength={72}
           autoComplete="new-password"
-          className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+          className="min-h-[var(--acc-control-h,44px)] w-full rounded-[var(--acc-radius-btn-lg,16px)] border border-[var(--acc-line,#E4E4DF)] bg-white px-3 py-2 text-base text-[var(--acc-ink,#1C2624)] outline-none focus:border-[var(--acc-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20 sm:text-sm"
         />
       </label>
       {state.error && (
-        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+        <p
+          role="alert"
+          className="rounded-[var(--acc-radius-btn-lg,16px)] bg-[#FDECEA] px-4 py-3 text-sm font-bold text-red-900"
+        >
           {state.error}
         </p>
       )}
       <button
         type="submit"
         disabled={pending}
-        className="justify-self-start rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-60"
+        className="min-h-[var(--acc-primary-h,56px)] w-full rounded-[var(--acc-radius-btn-lg,16px)] bg-[var(--acc-accent,#134E48)] px-4 text-base font-bold text-white shadow-sm transition-colors hover:bg-brand-700 disabled:opacity-60 sm:justify-self-start sm:px-6"
       >
         {pending ? "Guardando…" : "Guardar contraseña"}
       </button>

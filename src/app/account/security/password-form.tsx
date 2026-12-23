@@ -6,7 +6,8 @@ import { changeOwnPassword, type OwnPasswordState } from "./password-actions";
 
 const initial: OwnPasswordState = { error: null, ok: null };
 
-const inputClass = "w-full rounded-lg border border-stone-300 px-3 py-2 text-sm";
+const inputClass =
+  "min-h-[var(--acc-control-h,44px)] w-full rounded-[var(--acc-radius-btn-lg,16px)] border border-[var(--acc-line,#E4E4DF)] bg-white px-3 py-2 text-base text-[var(--acc-ink,#1C2624)] outline-none focus:border-[var(--acc-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20 sm:text-sm";
 
 /** Cambio de la propia contraseña (D-198): actual + nueva repetida. */
 export function OwnPasswordForm() {
@@ -19,12 +20,9 @@ export function OwnPasswordForm() {
   }, [state]);
 
   return (
-    <section className="rounded-2xl border border-stone-200 bg-white shadow-sm p-6 shadow-sm">
-      <h2 className="font-medium text-stone-900">Contraseña</h2>
-      <p className="mt-1 text-sm text-stone-600">
-        Al cambiarla se cierran tus sesiones en otros equipos; en este seguís adentro.
-      </p>
-      <form ref={formRef} action={action} className="mt-4 grid max-w-sm gap-3">
+    <section className="rounded-[var(--acc-radius-card,18px)] border border-[var(--acc-line,#E4E4DF)] bg-[var(--acc-surface,#FFFFFF)] p-5 shadow-sm">
+      <h2 className="acc-display text-xl font-extrabold text-[var(--acc-ink,#1C2624)]">Contraseña</h2>
+      <form ref={formRef} action={action} className="mt-4 grid gap-3">
         <label className="space-y-1">
           <span className="block text-xs font-medium text-stone-600">Contraseña actual</span>
           <input
@@ -59,20 +57,29 @@ export function OwnPasswordForm() {
             className={inputClass}
           />
         </label>
+        <p className="text-xs text-[var(--acc-muted,#5C6663)]">
+          Al cambiarla se cierran tus sesiones en otros equipos; en este seguís adentro.
+        </p>
         {state.error && (
-          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          <p
+            role="alert"
+            className="rounded-[var(--acc-radius-btn-lg,16px)] bg-[#FDECEA] px-4 py-3 text-sm font-bold text-red-900"
+          >
             {state.error}
           </p>
         )}
         {state.ok && (
-          <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+          <p
+            role="status"
+            className="rounded-[var(--acc-radius-btn-lg,16px)] border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+          >
             {state.ok}
           </p>
         )}
         <button
           type="submit"
           disabled={pending}
-          className="justify-self-start rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-60"
+          className="min-h-[var(--acc-primary-h,56px)] w-full rounded-[var(--acc-radius-btn-lg,16px)] bg-[var(--acc-accent,#134E48)] px-4 text-base font-bold text-white shadow-sm transition-colors hover:bg-brand-700 disabled:opacity-60"
         >
           {pending ? "Guardando…" : "Cambiar contraseña"}
         </button>

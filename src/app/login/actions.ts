@@ -11,14 +11,16 @@ export async function signIn(formData: FormData) {
   const password = String(formData.get("password") ?? "");
 
   if (!email || !password) {
-    redirect("/login?error=Complet%C3%A1%20correo%20y%20contrase%C3%B1a");
+    redirect(`/login?error=${encodeURIComponent("Completá correo y contraseña")}`);
   }
 
   const supabase = await createClient();
   const { data: signedIn, error } = await supabase.auth.signInWithPassword({ email, password });
 
+  // Genérico a propósito: el mismo texto para email inexistente y contraseña
+  // incorrecta (nada revela si el email existe). El detalle de Supabase no se muestra.
   if (error) {
-    redirect("/login?error=Credenciales%20incorrectas");
+    redirect(`/login?error=${encodeURIComponent("Correo o contraseña incorrectos.")}`);
   }
 
   // Contraseña temporal (D-191): directo al cambio. Ir primero al panel deja la

@@ -1,0 +1,21 @@
+/* Tokens del rediseño de Acceso (etapa 24 de la cola de diseños): solo
+ * aplican bajo .acceso-scope en /login, /mfa y /account/*. No tocar
+ * :root/body: estas variables no deben filtrar a las rutas públicas. */
+.acceso-scope {
+  --acc-bg: #f7f7f5;
+  --acc-surface: #ffffff;
+  --acc-line: #e4e4df;
+  --acc-ink: #1c2624;
+  --acc-muted: #5c6663;
+  --acc-accent: #134e48;
+  --acc-accent-soft: #e7efed;
+  --acc-radius-card: 18px;
+  --acc-radius-btn: 12px;
+  --acc-radius-btn-lg: 16px;
+  --acc-control-h: 44px;
+  --acc-primary-h: 56px;
+}
+
+.acceso-scope .acc-display {
+  font-family: var(--font-bricolage), system-ui, sans-serif;
+}
