@@ -27,7 +27,7 @@ export function PasswordField({
 
   return (
     <div className="space-y-1.5">
-      <label htmlFor="password" className="text-sm font-medium text-tinta">
+      <label htmlFor="password" className="text-sm font-bold text-[var(--acc-ink,#1C2624)]">
         {label}
       </label>
       <div className="relative">
@@ -39,7 +39,7 @@ export function PasswordField({
           required
           disabled={disabled}
           placeholder={placeholder}
-          className="h-12 w-full rounded-xl border border-stone-300 bg-white px-3 pr-24 text-base text-tinta outline-none transition-colors focus:border-brand-800 focus:ring-2 focus:ring-brand-800/20 disabled:bg-stone-100"
+          className="h-12 w-full rounded-[var(--acc-radius-btn-lg,16px)] border border-[var(--acc-line,#E4E4DF)] bg-white px-3 pr-24 text-base text-tinta outline-none transition-colors focus:border-[var(--acc-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20 disabled:bg-stone-100"
         />
         <button
           type="button"
@@ -47,7 +47,7 @@ export function PasswordField({
           aria-label={show ? hideAriaLabel : showAriaLabel}
           aria-pressed={show}
           disabled={disabled}
-          className="absolute right-1 top-1/2 flex min-h-11 -translate-y-1/2 items-center rounded-lg px-3 text-sm font-medium text-brand-800 transition-colors hover:bg-brand-50 disabled:opacity-50"
+          className="absolute right-1 top-1/2 flex min-h-11 -translate-y-1/2 items-center rounded-lg px-3 text-sm font-bold text-[var(--acc-accent,#134E48)] transition-colors hover:bg-brand-50 disabled:opacity-50"
         >
           {show ? hideLabel : showLabel}
         </button>

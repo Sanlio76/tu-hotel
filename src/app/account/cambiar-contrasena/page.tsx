@@ -5,6 +5,8 @@ import { landingPathForSession } from "@/lib/auth/landing";
 import { mustChangePassword } from "@/lib/auth/temp-password";
 import { createClient } from "@/lib/supabase/server";
 
+import { bricolage, inter } from "@/app/(app)/dashboard/[hotelId]/reception/fonts";
+import "../../login/acceso-tokens.css";
 import { ChangePasswordForm } from "./change-form";
 
 export default async function ChangePasswordPage() {
@@ -17,22 +19,31 @@ export default async function ChangePasswordPage() {
   if (!mustChangePassword(user)) redirect(await landingPathForSession(supabase));
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-6 px-4 py-10">
-      <div className="space-y-2">
-        <h1 className="text-2xl font-semibold text-stone-900">Elegí tu contraseña</h1>
-        <p className="text-sm text-stone-600">
-          Entraste con una contraseña temporal o reiniciada por un administrador. Para seguir,
-          elegí una propia: solo vos la vas a conocer.
-        </p>
+    <main
+      className={`${inter.variable} ${bricolage.variable} acceso-scope flex min-h-dvh w-full flex-col justify-center bg-[var(--acc-bg,#F7F7F5)] px-4 py-10`}
+    >
+      <div className="mx-auto w-full max-w-md rounded-none bg-transparent sm:rounded-[var(--acc-radius-card,18px)] sm:border sm:border-[var(--acc-line,#E4E4DF)] sm:bg-[var(--acc-surface,#FFFFFF)] sm:p-6 sm:shadow-sm">
+        <div className="space-y-2">
+          <h1 className="acc-display text-3xl font-extrabold tracking-tight text-[var(--acc-ink,#1C2624)]">
+            Elegí tu contraseña
+          </h1>
+          <p className="text-sm leading-relaxed text-[var(--acc-muted,#5C6663)]">
+            Entraste con una contraseña temporal o reiniciada por un administrador. Para seguir, elegí una propia:
+            solo vos la vas a conocer.
+          </p>
+        </div>
+        <div className="mt-5">
+          <ChangePasswordForm />
+        </div>
+        <form action={signOut} className="mt-5 text-center">
+          <button
+            type="submit"
+            className="inline-flex min-h-11 items-center text-sm font-bold text-[var(--acc-muted,#5C6663)] underline-offset-2 hover:underline"
+          >
+            Salir
+          </button>
+        </form>
       </div>
-      <div className="rounded-2xl border border-stone-200 bg-white shadow-sm p-6">
-        <ChangePasswordForm />
-      </div>
-      <form action={signOut}>
-        <button type="submit" className="text-sm text-stone-500 underline hover:text-stone-700">
-          Salir
-        </button>
-      </form>
     </main>
   );
 }

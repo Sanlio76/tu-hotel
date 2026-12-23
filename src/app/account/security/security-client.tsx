@@ -76,7 +76,7 @@ export default function SecurityClient({ mfaRequired }: { mfaRequired: boolean }
     });
     setBusy(false);
     if (error) {
-      setError(error.message);
+      setError("No pudimos activar el 2FA. Probá de nuevo.");
       return;
     }
     setNewFactorId(data.id);
@@ -94,7 +94,7 @@ export default function SecurityClient({ mfaRequired }: { mfaRequired: boolean }
 
     const challenge = await supabase.auth.mfa.challenge({ factorId: newFactorId });
     if (challenge.error) {
-      setError(challenge.error.message);
+      setError("El código no es correcto.");
       setBusy(false);
       return;
     }
@@ -106,7 +106,7 @@ export default function SecurityClient({ mfaRequired }: { mfaRequired: boolean }
     });
     setBusy(false);
     if (verify.error) {
-      setError(verify.error.message);
+      setError("El código no es correcto.");
       return;
     }
 
@@ -164,7 +164,7 @@ export default function SecurityClient({ mfaRequired }: { mfaRequired: boolean }
     const { error } = await supabase.auth.mfa.unenroll({ factorId: factor.id });
     setBusy(false);
     if (error) {
-      setError(error.message);
+      setError("No pudimos quitar el factor. Probá de nuevo.");
       return;
     }
     setRemovingId(null);
@@ -178,7 +178,7 @@ export default function SecurityClient({ mfaRequired }: { mfaRequired: boolean }
     const { error } = await supabase.auth.mfa.unenroll({ factorId: factor.id });
     setBusy(false);
     if (error) {
-      setError(error.message);
+      setError("No pudimos quitar el factor. Probá de nuevo.");
       return;
     }
     await loadFactors();
@@ -194,7 +194,7 @@ export default function SecurityClient({ mfaRequired }: { mfaRequired: boolean }
           onChange={(e) => setFriendlyName(e.target.value)}
           placeholder={defaultName()}
           maxLength={40}
-          className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-brand-600"
+          className="mt-1 min-h-[var(--acc-control-h,44px)] w-full rounded-[var(--acc-radius-btn-lg,16px)] border border-[var(--acc-line,#E4E4DF)] bg-white px-3 py-2 text-base text-[var(--acc-ink,#1C2624)] outline-none focus:border-[var(--acc-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20 sm:text-sm"
         />
       </label>
       {enrolling && qrCode ? (
@@ -226,14 +226,14 @@ export default function SecurityClient({ mfaRequired }: { mfaRequired: boolean }
               placeholder="000000"
               value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-center font-mono text-xl tracking-[0.5em] outline-none focus:border-brand-600"
+              className="min-h-[var(--acc-primary-h,56px)] w-full rounded-[var(--acc-radius-btn-lg,16px)] border border-[var(--acc-line,#E4E4DF)] bg-white px-3 py-2 text-center font-mono text-xl tracking-[0.5em] text-[var(--acc-ink,#1C2624)] outline-none focus:border-[var(--acc-accent,#134E48)] focus:ring-2 focus:ring-brand-600/20"
               autoFocus
             />
             <div className="flex gap-2">
               <button
                 type="submit"
                 disabled={busy || code.length !== 6}
-                className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700 disabled:bg-stone-400"
+                className="min-h-[var(--acc-primary-h,56px)] flex-1 rounded-[var(--acc-radius-btn-lg,16px)] bg-[var(--acc-accent,#134E48)] px-4 text-base font-bold text-white shadow-sm transition-colors hover:bg-brand-700 disabled:bg-stone-400 sm:flex-none"
               >
                 Verificar y activar
               </button>
@@ -253,7 +253,7 @@ export default function SecurityClient({ mfaRequired }: { mfaRequired: boolean }
           type="button"
           onClick={startEnroll}
           disabled={busy}
-          className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700 disabled:opacity-50"
+          className="min-h-[var(--acc-primary-h,56px)] w-full rounded-[var(--acc-radius-btn-lg,16px)] bg-[var(--acc-accent,#134E48)] px-4 text-base font-bold text-white shadow-sm transition-colors hover:bg-brand-700 disabled:opacity-50"
         >
           Activar 2FA
         </button>
@@ -262,16 +262,19 @@ export default function SecurityClient({ mfaRequired }: { mfaRequired: boolean }
   );
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-8">
+    <div className="w-full space-y-6">
       <header className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Seguridad</h1>
-        <p className="text-sm text-stone-600">
+        <h1 className="acc-display text-3xl font-extrabold tracking-tight text-[var(--acc-ink,#1C2624)]">Seguridad</h1>
+        <p className="text-sm text-[var(--acc-muted,#5C6663)]">
           Verificación en dos pasos para proteger tu cuenta.
         </p>
       </header>
 
       {error && (
-        <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800">
+        <p
+          role="alert"
+          className="rounded-[var(--acc-radius-btn-lg,16px)] bg-[#FDECEA] px-4 py-3 text-sm font-bold text-red-900"
+        >
           {error}{" "}
           {error.includes("desafío") && (
             <Link href="/mfa" className="font-medium underline">
@@ -285,12 +288,12 @@ export default function SecurityClient({ mfaRequired }: { mfaRequired: boolean }
         <p className="text-sm text-stone-500">Cargando…</p>
       ) : (
         <>
-          <section className="rounded-2xl border border-stone-200 bg-white shadow-sm p-6 shadow-sm">
+          <section className="rounded-[var(--acc-radius-card,18px)] border border-[var(--acc-line,#E4E4DF)] bg-[var(--acc-surface,#FFFFFF)] p-5 shadow-sm">
             <div className="flex items-center gap-3">
               <span
-                className={`flex h-10 w-10 items-center justify-center rounded-full ${
+                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${
                   verified.length > 0
-                    ? "bg-emerald-100 text-emerald-700"
+                    ? "bg-[var(--acc-accent,#134E48)] text-white"
                     : "bg-stone-100 text-stone-500"
                 }`}
               >
@@ -313,7 +316,7 @@ export default function SecurityClient({ mfaRequired }: { mfaRequired: boolean }
             {verified.map((factor) => (
               <div
                 key={factor.id}
-                className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-stone-200 p-3"
+                className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[var(--acc-radius-btn-lg,16px)] border border-[var(--acc-line,#E4E4DF)] bg-[var(--acc-bg,#F7F7F5)] p-3"
               >
                 <div>
                   <p className="text-sm font-medium text-stone-900">
@@ -359,7 +362,7 @@ export default function SecurityClient({ mfaRequired }: { mfaRequired: boolean }
             {unverified.map((factor) => (
               <div
                 key={factor.id}
-                className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-stone-200 p-3"
+                className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[var(--acc-radius-btn-lg,16px)] border border-[var(--acc-line,#E4E4DF)] bg-[var(--acc-bg,#F7F7F5)] p-3"
               >
                 <div>
                   <p className="text-sm font-medium text-stone-900">
