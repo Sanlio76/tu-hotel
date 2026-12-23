@@ -46,16 +46,16 @@ export function CierreDia({
   }
 
   const chipClass = (active: boolean) =>
-    `rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+    `inline-flex min-h-[var(--com-control-h,44px)] items-center rounded-full border px-4 text-sm font-bold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 ${
       active
-        ? "border-brand-800 bg-brand-800 text-white"
-        : "border-stone-300 bg-white text-stone-500 hover:border-stone-400 hover:text-stone-800"
+        ? "border-[var(--com-accent,#134E48)] bg-[var(--com-accent,#134E48)] text-white"
+        : "border-[var(--com-line,#E4E4DF)] bg-white text-[var(--com-muted,#5C6663)] hover:border-[var(--com-accent,#134E48)] hover:text-[var(--com-ink,#1C2624)]"
     }`;
 
   return (
     <section
       id="cierre-imprimible"
-      className="space-y-4 rounded-2xl border border-stone-200 bg-white shadow-sm p-5 shadow-sm"
+      className="space-y-4 rounded-[var(--com-radius-card,18px)] border border-[var(--com-line,#E4E4DF)] bg-[var(--com-surface,#FFFFFF)] p-5 shadow-sm"
     >
       <style>{`
         @media print {
@@ -81,8 +81,8 @@ export function CierreDia({
       </div>
 
       <div className="space-y-1 print:hidden">
-        <h2 className="text-base font-semibold text-stone-900">Cierre del día</h2>
-        <p className="text-sm text-stone-600">
+        <h2 className="com-display text-xl font-extrabold text-[var(--com-ink,#1C2624)]">Cierre del día</h2>
+        <p className="text-sm text-[var(--com-muted,#5C6663)]">
           Totales de hoy ({dateLabel}) por medio de pago. Tocá los medios que
           querés ver: los demás desaparecen y el total suma solo los visibles.
         </p>
@@ -133,11 +133,13 @@ export function CierreDia({
         </ul>
       )}
 
-      <div className="flex items-center justify-between border-t-2 border-stone-200 pt-3">
-        <span className="text-base font-semibold">
+      <div className="flex items-end justify-between border-t-2 border-[var(--com-line,#E4E4DF)] pt-3">
+        <span className="text-base font-bold text-[var(--com-ink,#1C2624)]">
           Total{allSelected ? "" : " visible"}
         </span>
-        <span className="text-lg font-bold">{pesos(total)}</span>
+        <span className="com-display text-2xl font-extrabold tabular-nums text-[var(--com-ink,#1C2624)]">
+          {pesos(total)}
+        </span>
       </div>
       <p className="text-xs text-stone-500 print:hidden">
         {visibleRows.length === 0

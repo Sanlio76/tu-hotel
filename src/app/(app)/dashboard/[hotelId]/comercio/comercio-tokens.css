@@ -1,0 +1,50 @@
+/* Tokens del rediseño de Comercio (etapa 16 de la cola de diseños): solo
+ * aplican bajo .comercio-scope, igual que los módulos anteriores acotaron
+ * los suyos. */
+.comercio-scope {
+  --com-bg: #f7f7f5;
+  --com-surface: #ffffff;
+  --com-line: #e4e4df;
+  --com-ink: #1c2624;
+  --com-muted: #5c6663;
+  --com-accent: #134e48;
+  --com-accent-soft: #e7efed;
+  --com-radius-card: 18px;
+  --com-radius-btn: 12px;
+  --com-radius-btn-lg: 16px;
+  --com-control-h: 44px;
+  --com-primary-h: 56px;
+
+  background:
+    linear-gradient(var(--com-bg), var(--com-bg)) fixed;
+  font-family: var(--font-inter), system-ui, sans-serif;
+  color: var(--com-ink);
+}
+
+.comercio-scope .com-display {
+  font-family: var(--font-bricolage), system-ui, sans-serif;
+}
+
+/* El botón «+ Nuevo …» de la cabecera solo va en escritorio; en celular la
+ * acción principal es la barra fija inferior. */
+.com-new-desktop {
+  display: none !important;
+}
+@media (min-width: 640px) {
+  .com-new-desktop {
+    display: inline-flex !important;
+  }
+}
+
+/* Paneles a pantalla completa en celular: cada grupo de campos es una tarjeta. */
+@media (max-width: 639.98px) {
+  .comercio-scope [data-panel-body] {
+    background: var(--com-bg);
+  }
+  .comercio-scope [data-panel-body] section {
+    background: var(--com-surface);
+    border: 1px solid var(--com-line);
+    border-radius: var(--com-radius-card);
+    padding: 16px;
+  }
+}

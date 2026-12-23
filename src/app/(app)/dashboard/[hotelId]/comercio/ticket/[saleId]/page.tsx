@@ -5,10 +5,13 @@ import { requirePermission } from "@/lib/auth/session";
 import { qrDataURL } from "@/lib/qr";
 import { createClient } from "@/lib/supabase/server";
 import { pesos } from "@/lib/reports";
+import { ActionBar } from "@/components/ui/action-bar";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { PrintButton } from "@/components/ui/print-button";
 
+import { bricolage, inter } from "../../../reception/fonts";
+import "../../comercio-tokens.css";
 import { QrPoller } from "./qr-poller";
 
 const METHOD_LABEL: Record<string, string> = {
@@ -121,7 +124,9 @@ export default async function TicketPage({
   }).format(new Date(sale.created_at as string));
 
   return (
-    <div className="space-y-6">
+    <div
+      className={`${inter.variable} ${bricolage.variable} comercio-scope -mx-4 -mt-8 space-y-6 px-4 pt-3 pb-24 sm:-mx-6 sm:px-6 sm:pb-10`}
+    >
       <style>{`@media print { @page { size: ${widthMm}mm auto; margin: 2mm; } }`}</style>
 
       {ok && (
@@ -136,11 +141,16 @@ export default async function TicketPage({
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <Link
           href={`/dashboard/${hotelId}/comercio`}
-          className="text-sm text-stone-600 underline hover:text-stone-900"
+          className="inline-flex min-h-[var(--com-control-h,44px)] items-center gap-2 text-sm font-bold text-[var(--com-accent,#134E48)] underline-offset-2 hover:underline"
         >
           ← Volver a Comercio
         </Link>
-        <PrintButton label="Imprimir ticket" />
+        <h1 className="com-display text-xl font-extrabold text-[var(--com-ink,#1C2624)]">
+          Ticket N° {sale.number as number}
+        </h1>
+        <span className="hidden sm:block">
+          <PrintButton label="Imprimir ticket" />
+        </span>
       </div>
 
       <div
@@ -226,6 +236,10 @@ export default async function TicketPage({
           Comprobante no válido como factura
         </p>
       </div>
+
+      <ActionBar className="print:hidden sm:hidden [&_button]:w-full">
+        <PrintButton label="Imprimir ticket" />
+      </ActionBar>
     </div>
   );
 }

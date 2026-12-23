@@ -214,11 +214,9 @@ test.describe("comercio (POS)", () => {
       await page.locator("#pos-point-select").fill("Cafetería E2E");
       await page.getByRole("button", { name: "Cafetería E2E" }).click();
 
-      // Filtro por categoría (SearchSelect): solo quedan los productos de esa categoría.
-      await page.locator("#pos-category-select").fill("Café");
+      // Filtro por categoría (chips, etapa 16): solo quedan los productos de esa categoría.
       await page.getByRole("button", { name: "Café", exact: true }).click();
       await expect(page.getByText("Medialuna E2E", { exact: true })).toBeHidden();
-      await page.locator("#pos-category-select").fill("Todas");
       await page.getByRole("button", { name: "Todas", exact: true }).click();
 
       // Búsqueda de productos por nombre (sin distinguir mayúsculas).
@@ -235,17 +233,19 @@ test.describe("comercio (POS)", () => {
       for (let i = 0; i < 3; i++) {
         await page.getByText("Medialuna E2E", { exact: true }).first().click();
       }
-      await expect(page.getByText("$ 1.400")).toBeVisible();
+      // El total está en el panel del pedido y en la barra móvil «Ver pedido»: se toma el primero.
+      await expect(page.getByText("$ 1.400").first()).toBeVisible();
 
       // La lista del pedido permite eliminar una línea por error y volver a agregarla.
       await page
         .getByRole("button", { name: "Eliminar Medialuna E2E del pedido" })
         .click();
-      await expect(page.getByText("$ 500").last()).toBeVisible();
+      // El total del pedido vive en su formulario (el precio de la tarjeta y la barra móvil también dicen $ 500).
+      await expect(page.locator("form").getByText("$ 500", { exact: true }).last()).toBeVisible();
       for (let i = 0; i < 3; i++) {
         await page.getByText("Medialuna E2E", { exact: true }).first().click();
       }
-      await expect(page.getByText("$ 1.400")).toBeVisible();
+      await expect(page.getByText("$ 1.400").first()).toBeVisible();
 
       await page.getByRole("button", { name: "Cargar a habitación" }).click();
       // Buscador de huésped en casa: se escribe el n.º de habitación y se elige de la lista.
@@ -277,9 +277,9 @@ test.describe("comercio (POS)", () => {
       // Sin email en la reserva no se avisa, y lo dice.
       await expect(page.getByText(/Sin aviso al huésped/)).toBeVisible();
 
-      // Ventas del día: el buscador encuentra el cargo por apellido, para anularlo si hace falta.
+      // Ventas del día (pestaña propia, etapa 16): el buscador encuentra el cargo por apellido.
       await page.goto(
-        `/dashboard/${hotelId}/comercio?tab=vender&q=gomez`,
+        `/dashboard/${hotelId}/comercio?tab=ventas&q=gomez`,
       );
       await expect(page.getByText(/coincidencias con «gomez»/)).toBeVisible({
         timeout: 20000,
@@ -289,7 +289,7 @@ test.describe("comercio (POS)", () => {
       ).toBeVisible();
 
       // Cierre del día: filtros por medio; lo no elegido desaparece y el total suma lo visible.
-      await page.goto(`/dashboard/${hotelId}/comercio`);
+      await page.goto(`/dashboard/${hotelId}/comercio?tab=ventas`);
       await expect(
         page.getByRole("heading", { name: "Cierre del día" }),
       ).toBeVisible({ timeout: 20000 });
@@ -301,7 +301,8 @@ test.describe("comercio (POS)", () => {
       await expect(page.getByText("Total visible")).toBeVisible();
       await page.getByRole("button", { name: "Todos" }).click();
       await expect(chargedRow).toBeVisible();
-      await expect(page.getByText("$ 1.400").first()).toBeVisible();
+      // El total del cierre (el banner móvil de «Total de hoy» va primero en el DOM y está oculto en escritorio).
+      await expect(page.locator("#cierre-imprimible").getByText("$ 1.400", { exact: true }).last()).toBeVisible();
 
       // Al imprimir, solo se ve el cierre (formulario limpio).
       await page.emulateMedia({ media: "print" });
