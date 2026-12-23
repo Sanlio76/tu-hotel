@@ -593,6 +593,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** el índice y las pantallas de sección en celular muestran/ocultan por clase los mismos `<details>` ya montados (forzando `open` en la sección activa), porque el autosave captura `FormData(formRef)` completo y desmontar una sección grabaría sus campos vacíos. En escritorio las secciones conservan su toggle nativo y su estado previo.
 - **Impacto si cambia:** si en el futuro cada sección tuviera ruta o form propio, habría que rediseñar el guardado (hoy es un único form principal con `form=` en todos los campos) y revalidar el flush previo a fechas/fotos/kiosco y las specs del editor.
+## A-180 - El lote Inicio+Acceso+Administración+Organizadores se publicó con la evidencia por módulo, sin suite completa (D-363)
+
+- **Supuesto:** la evidencia de publicación del lote (master `d15df01`) es la suma de las corridas por módulo en sus ramas (cada uno con las E2E de las pantallas que tocó) más las puertas siempre presentes, conforme a la regla D-336; ninguna corrida completa se ejecutó porque ninguno de los cuatro módulos incluyó migración ni cambios de lógica de permisos/cobros/reservas/publicación, y lo que ven visitantes y huéspedes (web publicada y portal) quedó fuera del diff.
+- **Impacto si cambia:** si un módulo futuro mezclara rediseño del panel con cambios en la vista pública, en permisos/roles, en cobros/reservas o en el login, la evidencia por pantalla ya no alcanza y corresponde la suite completa (avisando y esperando el OK, como manda D-336).
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.
