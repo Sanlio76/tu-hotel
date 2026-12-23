@@ -112,14 +112,15 @@ test.describe("equipo por hotel (aislamiento)", () => {
       await expect(page.getByText(email).first()).toBeVisible();
 
       // Su fila abre el panel: cambiar roles con su Guardar.
-      const row = page.getByRole("row").filter({ hasText: email });
+      // Etapa 22: la lista son tarjetas (ya no hay filas de tabla).
+      const row = page.getByRole("listitem").filter({ hasText: email });
       await expect(row).toContainText("Recepción");
       await page.getByRole("link", { name: "Persona E2E Equipo", exact: true }).click();
       const panel = page.getByRole("dialog", { name: "E2E Equipo" });
       await panel.locator('input[name="roleCodes"][value="housekeeping"]').check();
       await panel.getByRole("button", { name: "Guardar roles" }).click();
       await expect(page.getByText("Roles actualizados")).toBeVisible();
-      await expect(page.getByRole("row").filter({ hasText: email })).toContainText("Limpieza");
+      await expect(page.getByRole("listitem").filter({ hasText: email })).toContainText("Limpieza");
 
       // Eliminar: pregunta en el panel, «Cancelar» no borra, «Sí, eliminar» borra.
       await page.getByRole("link", { name: "Persona E2E Equipo", exact: true }).click();
