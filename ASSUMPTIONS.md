@@ -608,6 +608,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** cada espera interna de una prueba E2E debe entrar holgadamente dentro del timeout propio de esa prueba; cuando el `expect.poll`/heading declara 30 s y el timeout global también es 30 s, el margen real es cero y la prueba depende de que todo lo anterior haya sido instantáneo (así falló la vista mensual en la suite de 8.400 y pasó sola).
 - **Impacto si cambia:** si el timeout global subiera, estos presupuestos propios seguirían siendo válidos (son cotas por aserción); si una pantalla se vuelve aún más lenta, el síntoma será otra vez una falla que pasa sola, y corresponderá subir el presupuesto de la aserción puntual, no el global.
 
+## A-183 - El borrador SQL de E.242 asume las recomendaciones de las 8 decisiones marcadas (D-366)
+
+- **Supuesto:** el modelo del borrador (apartado bloqueante por línea con `held_until`, re-chequeo al confirmar, pago tardío registrado con `late_payment_review` que confirma solo si la habitación sigue libre, re-apartado permitido con tope en el vencimiento general y habitación concreta desde el alta) refleja las recomendaciones del plan; si el responsable elige otra opción en alguna decisión, el SQL y el plan se ajustan en esa sección antes de implementar, sin cambiar el resto.
+- **Impacto si cambia:** la Decisión 2 (confirmar o devolver el pago tardío con habitación libre) cambia solo el tramo final de `confirm_web_payment`; la 1 (re-apartado) solo `start_web_payment_hold`; la 8 (habitación concreta vs. categoría) es la única que obligaría a rehacer el modelo de alta si se eligiera lo contrario.
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.
