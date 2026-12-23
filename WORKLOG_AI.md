@@ -10185,3 +10185,18 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, build 0, `npm test` **607+474**; E2E del área (una corrida): `guest-portal-editor` + `guest-portal-pages` + `guest-portal-templates` + `guest-portal-media` = **5 verdes**, sin tocar ninguna spec. Capturas QA `portal-computadora.png` y `portal-celular.png`.
 
 **Pendiente:** PR de esta rama y merge a master con CI verde (**sin publicar todavía**). Sigue Configuración (punto 21, con la verificación de permisos de subdominio sin cambiar nada).
+
+## 2026-12-23 14:05 (-03:00) - Configuración rediseñado completo (8.392)
+
+**Contexto:** rama `feat-configuracion` desde master `95871ad`, según `docs/diseno/configuracion/` (LEEME punto 21), **sin publicar todavía** y sin tocar permisos, roles, cobros, Mercado Pago, dominios ni contraseñas: mismos `?tab=` (general/reservas/cobros/contacto/web/checkin), mismas 24 forms con sus actions/RPCs y mensajes, mismos defaults y `<details>` de avanzadas. Tokens propios `--cfg-*` acotados a `.configuracion-scope`.
+
+**Verificación de dominio pedida (solo lectura, SIN cambiar nada):** la UI sí muestra «Crear subdominio» y «Quitar» sin mirar permiso alguno (es el único campo sin `disabled={!canManage}`). El servidor **sí frena**, por duplicado: las actions `requestSubdomain`/`removeDomain` exigen `requirePermission("staff","manage")` en TS (`settings/actions.ts:148-150,183-185`) y la RLS `hotel_domains_write` (migración 0043) exige `has_permission('staff','manage')`. Pero el permiso exigido es **`staff.manage`** (administrar usuarios/roles), **no** `settings.manage` como el resto de Configuración: un usuario con `settings.manage` sin `staff.manage` ve los botones habilitados y recibe el FORBIDDEN al usarlos, y uno con `staff.manage` + solo `settings.view` puede crear/quitar dominios. El `hotel_admin` de plantilla trae ambos y por eso no se nota. Queda anotado como tarea aparte en BACKLOG (E.263) para decisión del responsable; en esta etapa no se cambió ni la UI ni el servidor.
+
+**Hecho comprobado:**
+- **Escritorio:** temas al costado (misma navegación `?tab=` con `aria-current`, mismos nombres) y las secciones de siempre en tarjetas del sistema a la derecha; avanzadas cerradas como hoy (las claves MP siguen abiertas si ya hay cuenta, como exige la spec).
+- **Celular:** índice de temas agrupado (General / Reservas y estadías / Cobros / Contacto / Web y dominio / Check-in y portal) con resumen vivo de cada apartado; tocar uno abre su pestaña (mismo `?tab=` + ancla de sección nueva) con «‹ Configuración» para volver. Sin `?tab=` explícito, en celular se ve el índice; en escritorio, General como hoy.
+- Cada apartado sigue guardando por separado (mismos forms, hidden y botones, incluida la lectura silenciosa sin `settings.manage`: campos deshabilitados y Guardar ocultos, como hoy; la lámina de solo lectura no se copió literal). Ancla `#informacion-huespedes` intacta para el enlace desde el editor del portal.
+
+**Verificación:** typecheck 0, lint 0, build 0, `npm test` **607+474**; E2E del área (una corrida): `settings` + `backup` + `mp-connect` + `guest-portal-content` + `guest-rules-pdf` = **7 verdes, 2 skipped** (de entorno), sin tocar ninguna spec. Capturas QA `configuracion-computadora.png` y `configuracion-celular.png`.
+
+**Pendiente:** PR de esta rama y merge a master con CI verde (**sin publicar todavía**). Sigue Equipo (punto 22, último de la tanda).

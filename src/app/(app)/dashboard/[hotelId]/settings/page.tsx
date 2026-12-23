@@ -11,8 +11,9 @@ import { Alert } from "@/components/ui/alert";
 import { buttonClass } from "@/components/ui/button";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { Field, inputClass } from "@/components/ui/field";
-import { PageHeader } from "@/components/ui/page-header";
-import { Tabs } from "@/components/ui/tabs";
+
+import { bricolage, inter } from "../reception/fonts";
+import "./configuracion-tokens.css";
 import { parseGuestRulesPdf, type GuestRulesPdf } from "@/lib/guest-rules-pdf";
 import {
   removeDomain,
@@ -160,10 +161,15 @@ export default async function SettingsPage({
   ] as const;
   const activeTab = SETTINGS_TABS.some((t) => t.id === tab) ? (tab as string) : "general";
   const sectionClass = (tabId: string) =>
-    activeTab === tabId ? "space-y-4 rounded-2xl border border-stone-200 bg-white shadow-sm p-5" : "hidden";
+    activeTab === tabId
+      ? "space-y-4 rounded-[var(--cfg-radius-card,18px)] border border-[var(--cfg-line,#E4E4DF)] bg-[var(--cfg-surface,#FFFFFF)] shadow-sm p-5"
+      : "hidden";
   // «Opciones avanzadas» (glosario único): lo que casi no se toca va plegado.
   const advancedClass = (tabId: string) =>
-    activeTab === tabId ? "group rounded-2xl border border-stone-200 bg-white shadow-sm p-5" : "hidden";
+    activeTab === tabId
+      ? "group rounded-[var(--cfg-radius-card,18px)] border border-[var(--cfg-line,#E4E4DF)] bg-[var(--cfg-surface,#FFFFFF)] shadow-sm p-5"
+      : "hidden";
+  const hasExplicitTab = SETTINGS_TABS.some((t) => t.id === tab);
 
   let hotel: Awaited<ReturnType<typeof requirePermission>>;
   try {
@@ -279,27 +285,215 @@ export default async function SettingsPage({
     verified: boolean;
   }>;
 
+  const indexGroups: Array<{
+    title: string;
+    items: Array<{ label: string; summary: string; summaryTone?: "danger"; href: string }>;
+  }> = [
+    {
+      title: "General",
+      items: [
+        {
+          label: "Plan del servicio",
+          summary: monthlyFee ? `$ ${monthlyFee}` : "Sin definir",
+          href: `/dashboard/${hotelId}/settings?tab=general#plan`,
+        },
+        {
+          label: "Respaldo de mis datos",
+          summary: "Descargar archivo",
+          href: `/dashboard/${hotelId}/settings?tab=general#respaldo`,
+        },
+      ],
+    },
+    {
+      title: "Reservas y estadías",
+      items: [
+        {
+          label: "Reglas del hotel",
+          summary:
+            hotelMin != null
+              ? `Mínimo ${hotelMin} ${hotelMin === 1 ? "noche" : "noches"} · todos los días`
+              : "Sin definir",
+          href: `/dashboard/${hotelId}/settings?tab=reservas#reglas`,
+        },
+        {
+          label: "Reglas por tipo de habitación",
+          summary: "Opciones avanzadas",
+          href: `/dashboard/${hotelId}/settings?tab=reservas#reglas-tipo`,
+        },
+      ],
+    },
+    {
+      title: "Cobros",
+      items: [
+        {
+          label: "Mercado Pago",
+          summary: oauthConnected ? "Conectada" : paymentAccount ? "Clave cargada" : "Sin cuenta conectada",
+          summaryTone: !oauthConnected && !paymentAccount ? "danger" : undefined,
+          href: `/dashboard/${hotelId}/settings?tab=cobros#mercado-pago`,
+        },
+        {
+          label: "Seña y pago en el hotel",
+          summary: depositPercent ? "Se cobra seña" : "Se cobra el total",
+          href: `/dashboard/${hotelId}/settings?tab=cobros#sena`,
+        },
+        {
+          label: "Consumos y códigos",
+          summary: "Opciones avanzadas",
+          href: `/dashboard/${hotelId}/settings?tab=cobros#consumos`,
+        },
+        {
+          label: "Check-out, anulaciones y ticket",
+          summary: "Opciones avanzadas",
+          href: `/dashboard/${hotelId}/settings?tab=cobros#consumos`,
+        },
+      ],
+    },
+    {
+      title: "Contacto",
+      items: [
+        {
+          label: "Email, teléfono y WhatsApp",
+          summary: contact.email || "Sin email cargado",
+          href: `/dashboard/${hotelId}/settings?tab=contacto#contacto`,
+        },
+      ],
+    },
+    {
+      title: "Web y dominio",
+      items: [
+        {
+          label: "Dominio",
+          summary: domains[0]?.domain ?? "Sin dominio",
+          href: `/dashboard/${hotelId}/settings?tab=web#dominio`,
+        },
+        {
+          label: "Datos legales",
+          summary: legalComplete ? "Datos cargados" : "Faltan datos para la privacidad",
+          summaryTone: legalComplete ? undefined : "danger",
+          href: `/dashboard/${hotelId}/settings?tab=web#datos-legales`,
+        },
+      ],
+    },
+    {
+      title: "Check-in y portal",
+      items: [
+        {
+          label: "Check-in del huésped",
+          summary: checkinDocRequired ? "Documento obligatorio" : "Documento opcional",
+          href: `/dashboard/${hotelId}/settings?tab=checkin#checkin`,
+        },
+        {
+          label: "Wifi, llegada y reseñas",
+          summary: settings.wifi_ssid || "Sin red cargada",
+          href: `/dashboard/${hotelId}/settings?tab=checkin#wifi`,
+        },
+        {
+          label: "Información para huéspedes",
+          summary: "Horarios, textos y acompañantes",
+          href: `/dashboard/${hotelId}/settings?tab=checkin#informacion-huespedes`,
+        },
+        {
+          label: "Reglas en PDF",
+          summary: settings.guest_rules_pdf_es ? "Con archivo" : "Sin archivo",
+          href: `/dashboard/${hotelId}/settings?tab=checkin#reglas-pdf`,
+        },
+        {
+          label: "Diseño del portal",
+          summary: "Abre el módulo Portal del huésped",
+          href: `/dashboard/${hotelId}/portal`,
+        },
+      ],
+    },
+  ];
+
   return (
-    <div className="space-y-8">
-      <PageHeader
-        title="Configuración"
-        description="Las reglas y los datos del hotel, ordenados por tema. Lo que casi no se toca está plegado en «Opciones avanzadas»."
-      />
+    <div
+      className={`${inter.variable} ${bricolage.variable} configuracion-scope -mx-4 -mt-8 space-y-6 px-4 pt-3 pb-10 sm:-mx-6 sm:px-6`}
+    >
+      <header>
+        <h1 className="cfg-display text-[26px] leading-none font-extrabold text-[var(--cfg-ink,#1C2624)] sm:text-3xl">
+          Configuración
+        </h1>
+        <p className="mt-1.5 text-[13px] text-[var(--cfg-muted,#5C6663)]">
+          <span className="sm:hidden">Reglas y datos del hotel</span>
+          <span className="hidden sm:inline">
+            Las reglas y los datos del hotel, ordenados por tema. Lo que casi no se toca está plegado en «Opciones
+            avanzadas».
+          </span>
+        </p>
+      </header>
 
       {ok && <Alert tone="ok">{ok}</Alert>}
       {error && <Alert tone="error">{error}</Alert>}
 
-      <Tabs
-        tone="accent"
-        label="Configuración"
-        activeId={activeTab}
-        tabs={SETTINGS_TABS.map((t) => ({
-          ...t,
-          href: `/dashboard/${hotelId}/settings?tab=${t.id}`,
-        }))}
-      />
+      {!hasExplicitTab && (
+        <nav aria-label="Temas" className="space-y-5 lg:hidden">
+          {indexGroups.map((group) => (
+            <div key={group.title} className="space-y-2">
+              <h2 className="px-1 text-xs font-bold tracking-wider text-[var(--cfg-muted,#5C6663)] uppercase">
+                {group.title}
+              </h2>
+              <ul className="space-y-2">
+                {group.items.map((item) => (
+                  <li key={item.label}>
+                    <Link
+                      href={item.href}
+                      className="flex items-center justify-between gap-3 rounded-[var(--cfg-radius-card,18px)] border border-[var(--cfg-line,#E4E4DF)] bg-[var(--cfg-surface,#FFFFFF)] p-4 shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate font-bold text-[var(--cfg-ink,#1C2624)]">{item.label}</span>
+                        <span
+                          className={`block truncate text-[13px] ${
+                            item.summaryTone === "danger" ? "font-semibold text-red-700" : "text-[var(--cfg-muted,#5C6663)]"
+                          }`}
+                        >
+                          {item.summary}
+                        </span>
+                      </span>
+                      <span aria-hidden="true" className="shrink-0 text-[var(--cfg-muted,#5C6663)]">
+                        ›
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </nav>
+      )}
 
-      <section className={sectionClass("general")}>
+      <div className="grid items-start gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
+        <nav aria-label="Configuración" className="hidden space-y-1 lg:block">
+          {SETTINGS_TABS.map((t) => {
+            const active = activeTab === t.id;
+            return (
+              <Link
+                key={t.id}
+                href={`/dashboard/${hotelId}/settings?tab=${t.id}`}
+                aria-current={active ? "page" : undefined}
+                className={`flex min-h-[var(--cfg-control-h,44px)] items-center rounded-[var(--cfg-radius-btn,12px)] px-4 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-600/40 ${
+                  active
+                    ? "bg-[var(--cfg-accent-soft,#E7EFED)] font-extrabold text-[var(--cfg-accent,#134E48)]"
+                    : "font-semibold text-[var(--cfg-ink,#1C2624)] hover:bg-white"
+                }`}
+              >
+                {t.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className={`${hasExplicitTab ? "" : "hidden"} min-w-0 space-y-6 lg:block`}>
+          {hasExplicitTab && (
+            <Link
+              href={`/dashboard/${hotelId}/settings`}
+              className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-[var(--cfg-accent,#134E48)] underline-offset-2 hover:underline lg:hidden"
+            >
+              ‹ Configuración
+            </Link>
+          )}
+
+      <section id="plan" className={sectionClass("general")}>
         <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Plan del servicio</h2>
         <p className="mt-1 text-sm text-stone-600">
           Lo que el hotel paga por mes por usar tuhotel, en pesos argentinos. Lo
@@ -332,7 +526,7 @@ export default async function SettingsPage({
           )}
         </form>
       </section>
-      <section className={sectionClass("general")}>
+      <section id="respaldo" className={sectionClass("general")}>
         <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Respaldo de mis datos</h2>
         <p className="mt-1 text-sm text-stone-600">
           Descargás un archivo JSON con la configuración del hotel, tipos y habitaciones,
@@ -354,7 +548,7 @@ export default async function SettingsPage({
           </p>
         )}
       </section>
-      <section className={sectionClass("reservas")}>
+      <section id="reglas" className={sectionClass("reservas")}>
         <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Reglas generales del hotel</h2>
         <form action={saveHotelRules} className="mt-4 space-y-4">
           <input type="hidden" name="hotelId" value={hotelId} />
@@ -415,7 +609,7 @@ export default async function SettingsPage({
           )}
         </form>
       </section>
-      <details className={advancedClass("reservas")}>
+      <details id="reglas-tipo" className={advancedClass("reservas")}>
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3">
           <span>
             <span className="block text-xs font-semibold uppercase tracking-wide text-stone-500">
@@ -514,7 +708,7 @@ export default async function SettingsPage({
         )}
         </div>
       </details>
-      <section className={sectionClass("cobros")}>
+      <section id="mercado-pago" className={sectionClass("cobros")}>
         <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Cobros (Mercado Pago)</h2>
         <p className="mt-1 text-sm text-stone-600">
           Conectá la cuenta de Mercado Pago de este hotel para cobrar reservas online. La plata va
@@ -693,7 +887,7 @@ export default async function SettingsPage({
           </>
         )}
       </section>
-      <section className={sectionClass("cobros")}>
+      <section id="sena" className={sectionClass("cobros")}>
         <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Seña y pago en el hotel</h2>
         <form action={saveHotelDepositConfig} className="space-y-4">
           <h3 className="text-sm font-semibold text-[#1C2624]">Seña al reservar (web)</h3>
@@ -777,7 +971,7 @@ export default async function SettingsPage({
           )}
         </form>
       </section>
-      <details className={advancedClass("cobros")}>
+      <details id="consumos" className={advancedClass("cobros")}>
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3">
           <span>
             <span className="block text-xs font-semibold uppercase tracking-wide text-stone-500">
@@ -1043,7 +1237,7 @@ export default async function SettingsPage({
         </form>
         </div>
       </details>
-      <section className={sectionClass("contacto")}>
+      <section id="contacto" className={sectionClass("contacto")}>
         <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Contacto</h2>
         <p className="mt-1 text-sm text-stone-600">
           Email, teléfono y WhatsApp del hotel. Se usan en el sitio público para que el huésped pueda
@@ -1097,7 +1291,7 @@ export default async function SettingsPage({
           )}
         </form>
       </section>
-      <section className={sectionClass("web")}>
+      <section id="dominio" className={sectionClass("web")}>
         <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Dominio</h2>
         <p className="mt-1 text-sm text-stone-600">
           Publicá el sitio de este hotel en un subdominio propio (ej.{" "}
@@ -1157,7 +1351,7 @@ export default async function SettingsPage({
           </button>
         </form>
       </section>
-      <section className={sectionClass("web")}>
+      <section id="datos-legales" className={sectionClass("web")}>
         <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Datos legales del hotel</h2>
         <p className="mt-1 text-sm text-stone-600">
           Con estos datos se publica tu política de privacidad en{" "}
@@ -1227,7 +1421,7 @@ export default async function SettingsPage({
           )}
         </form>
       </section>
-      <section className={sectionClass("checkin")}>
+      <section id="checkin" className={sectionClass("checkin")}>
         <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Check-in del huésped</h2>
         <p className="mt-1 text-sm text-stone-600">
           Después del pago, el huésped completa el nombre de cada persona y ve su
@@ -1271,7 +1465,7 @@ export default async function SettingsPage({
           )}
         </form>
       </section>
-      <section className={sectionClass("checkin")}>
+      <section id="wifi" className={sectionClass("checkin")}>
         <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Portal del huésped y reseñas</h2>
         <form action={saveHotelGuestPortalConfig} className="space-y-4">
           <p className="text-xs text-stone-500">
@@ -1473,7 +1667,7 @@ export default async function SettingsPage({
           Abrir el editor del portal
         </Link>
       </section>
-      <section className={sectionClass("checkin")}>
+      <section id="reglas-pdf" className={sectionClass("checkin")}>
         <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Reglas del hotel (PDF)</h2>
         <p className="mt-1 text-sm text-stone-600">
           PDF descargable desde «Mi estadía». El inglés es opcional: si falta un
@@ -1496,6 +1690,8 @@ export default async function SettingsPage({
           />
         </div>
       </section>
+        </div>
+      </div>
     </div>
   );
 }

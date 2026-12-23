@@ -1,0 +1,25 @@
+/* Tokens del rediseño de Configuración (etapa 21 de la cola de diseños):
+ * solo aplican bajo .configuracion-scope en la página de Configuración. */
+.configuracion-scope {
+  --cfg-bg: #f7f7f5;
+  --cfg-surface: #ffffff;
+  --cfg-line: #e4e4df;
+  --cfg-ink: #1c2624;
+  --cfg-muted: #5c6663;
+  --cfg-accent: #134e48;
+  --cfg-accent-soft: #e7efed;
+  --cfg-radius-card: 18px;
+  --cfg-radius-btn: 12px;
+  --cfg-radius-btn-lg: 16px;
+  --cfg-control-h: 44px;
+  --cfg-primary-h: 56px;
+
+  background:
+    linear-gradient(var(--cfg-bg), var(--cfg-bg)) fixed;
+  font-family: var(--font-inter), system-ui, sans-serif;
+  color: var(--cfg-ink);
+}
+
+.configuracion-scope .cfg-display {
+  font-family: var(--font-bricolage), system-ui, sans-serif;
+}
