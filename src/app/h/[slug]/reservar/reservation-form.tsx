@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import type { ResolvedGuestPart } from "@/lib/guest-screens";
 import { MAX_CHILD_AGE, maxTierGuests, tiersSummary, type OccupancyTier } from "@/lib/occupancy";
 import { promoSavingsCents, stayPrice, withoutPromoCents, type WeekendConfig } from "@/lib/stay-price";
 import type { StayQuote } from "@/lib/website";
@@ -31,6 +32,8 @@ export function ReservationForm({
   depositPercent = null,
   depositMinCents = null,
   quotes = [],
+  pagoParts,
+  galeria = false,
 }: {
   slug: string;
   hotelId: string;
@@ -54,6 +57,10 @@ export function ReservationForm({
   depositMinCents?: number | null;
   /** Precio con promo de la base por cantidad de personas (E.131). */
   quotes?: StayQuote[];
+  /** Partes de la pantalla de pago ya resueltas (Etapa 1); sin prop, orden de hoy. */
+  pagoParts?: ResolvedGuestPart[];
+  /** Piel Galería: etiquetas adentro de los campos (Etapa 1, correcciones). */
+  galeria?: boolean;
 }) {
   const [adults, setAdults] = useState(1);
   const [ages, setAges] = useState<string[]>([]);
@@ -187,87 +194,10 @@ export function ReservationForm({
         )
       : total;
 
-  return (
-    <form action={submitWebBooking} className="mt-4 space-y-3">
-      <input type="hidden" name="slug" value={slug} />
-      <input type="hidden" name="hotelId" value={hotelId} />
-      <input type="hidden" name="categoryId" value={category.id} />
-      <input type="hidden" name="checkIn" value={checkin} />
-      <input type="hidden" name="checkOut" value={checkout} />
-      <input type="hidden" name="rooms" value="1" />
-      <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        <input
-          name="guestName"
-          required
-          placeholder={t.nombreCompleto}
-          className="rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
-        />
-        <input
-          name="guestEmail"
-          type="email"
-          required
-          placeholder={t.email}
-          className="rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
-        />
-      </div>
-      <input
-        name="guestPhone"
-        placeholder={t.telefono}
-        className="w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
-      />
-
-      <label className="flex items-center justify-between gap-3 rounded-lg border border-stone-300 px-3 py-2.5">
-        <span className="text-sm text-stone-700">{t.cuantasPersonas}</span>
-        <input
-          type="number"
-          name="adults"
-          min={1}
-          max={maxPeople}
-          value={adults}
-          onChange={(e) => {
-            const next = Math.min(maxPeople, Math.max(1, Number(e.target.value) || 1));
-            setAdults(next);
-            if (next + ages.length > maxPeople) setChildren(maxPeople - next);
-          }}
-          className="w-16 rounded-lg border border-stone-300 px-2 py-1 text-center text-sm outline-none focus:border-stone-900"
-        />
-      </label>
-      {maxPeople > 1 && (
-        <label className="flex items-center justify-between gap-3 rounded-lg border border-stone-300 px-3 py-2.5">
-          <span className="text-sm text-stone-700">{t.menores}</span>
-          <input
-            type="number"
-            min={0}
-            max={Math.max(0, maxPeople - adults)}
-            value={ages.length}
-            onChange={(e) => setChildren(Math.min(maxPeople - adults, Math.max(0, Number(e.target.value) || 0)))}
-            aria-label={t.menores}
-            className="w-16 rounded-lg border border-stone-300 px-2 py-1 text-center text-sm outline-none focus:border-stone-900"
-          />
-        </label>
-      )}
-      {ages.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {ages.map((age, i) => (
-            <input
-              key={i}
-              type="number"
-              name="childAge"
-              required
-              min={0}
-              max={MAX_CHILD_AGE}
-              value={age}
-              placeholder={t.edadMenor}
-              aria-label={`${t.edadMenor} ${i + 1}`}
-              onChange={(e) => setAges((current) => current.map((a, j) => (j === i ? e.target.value : a)))}
-              className="w-28 rounded-lg border border-stone-300 px-2 py-1.5 text-center text-sm outline-none focus:border-stone-900"
-            />
-          ))}
-        </div>
-      )}
-
+  // Pantalla de pago por partes (Etapa 1): mismo contenido de hoy, en bloques
+  // separados para poder moverlos en las etapas siguientes.
+  const pagoResumen = (
+    <>
       <div className="flex items-center justify-between border-t border-stone-100 pt-3">
         <span className="text-sm text-stone-600">{t.total}</span>
         <span className="text-lg font-semibold" data-testid="web-booking-total">
@@ -286,7 +216,7 @@ export function ReservationForm({
         </span>
       </div>
       {priceReady && !noPrice && ((detalleLines && detalleLines.length > 0) || extrasStayCents > 0 || extrasNightCents > 0 || savingsCents > 0) && (
-        <details className="text-sm text-stone-600">
+        <details className="mt-3 text-sm text-stone-600">
           <summary className="cursor-pointer font-medium text-stone-700">{t.detallePrecio}</summary>
           <ul className="mt-2 space-y-1">
             {(detalleLines ?? []).map((l) => (
@@ -322,11 +252,11 @@ export function ReservationForm({
           )}
         </details>
       )}
-      {noPrice && (
-        <p role="alert" className="text-sm text-red-700">
-          {t.sinPrecioPersonas}
-        </p>
-      )}
+    </>
+  );
+
+  const pagoOpciones = (
+    <>
       {priceReady && !noPrice && depositDue < total && (
         <div className="space-y-1 text-sm">
           <p className="flex items-center justify-between">
@@ -350,7 +280,16 @@ export function ReservationForm({
           </p>
         )
       )}
+    </>
+  );
 
+  const pagoAcciones = (
+    <>
+      {noPrice && (
+        <p role="alert" className="text-sm text-red-700">
+          {t.sinPrecioPersonas}
+        </p>
+      )}
       <button
         type="submit"
         disabled={noPrice}
@@ -358,6 +297,174 @@ export function ReservationForm({
       >
         {t.enviarSolicitud}
       </button>
+    </>
+  );
+
+  const pagoBlocks: Record<string, ReactNode> = {
+    resumen: pagoResumen,
+    opciones: pagoOpciones,
+    acciones: pagoAcciones,
+  };
+  const pagoOrder = (pagoParts ?? []).filter((p) => p.visible).map((p) => p.id);
+  const pagoRendered = (pagoOrder.length > 0 ? pagoOrder : ["resumen", "opciones", "acciones"]).filter(
+    (id) => id in pagoBlocks,
+  );
+
+  return (
+    <form action={submitWebBooking} className="mt-4 space-y-3">
+      <input type="hidden" name="slug" value={slug} />
+      <input type="hidden" name="hotelId" value={hotelId} />
+      <input type="hidden" name="categoryId" value={category.id} />
+      <input type="hidden" name="checkIn" value={checkin} />
+      <input type="hidden" name="checkOut" value={checkout} />
+      <input type="hidden" name="rooms" value="1" />
+      <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        {galeria ? (
+          <label className="guest-field">
+            <span>{t.nombreCompleto}</span>
+            <input
+              name="guestName"
+              required
+              placeholder={t.nombreCompleto}
+              className="w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
+            />
+          </label>
+        ) : (
+          <input
+            name="guestName"
+            required
+            placeholder={t.nombreCompleto}
+            className="rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
+          />
+        )}
+        {galeria ? (
+          <label className="guest-field">
+            <span>{t.email}</span>
+            <input
+              name="guestEmail"
+              type="email"
+              required
+              placeholder={t.email}
+              className="w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
+            />
+          </label>
+        ) : (
+          <input
+            name="guestEmail"
+            type="email"
+            required
+            placeholder={t.email}
+            className="rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
+          />
+        )}
+      </div>
+      {galeria ? (
+        <label className="guest-field">
+          <span>{t.telefono}</span>
+          <input
+            name="guestPhone"
+            placeholder={t.telefono}
+            className="w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
+          />
+        </label>
+      ) : (
+        <input
+          name="guestPhone"
+          placeholder={t.telefono}
+          className="w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
+        />
+      )}
+
+      {galeria ? (
+        <label className="guest-field rounded-lg border border-stone-300 px-3 pb-2">
+          <span>{t.cuantasPersonas}</span>
+          <input
+            type="number"
+            name="adults"
+            min={1}
+            max={maxPeople}
+            value={adults}
+            onChange={(e) => {
+              const next = Math.min(maxPeople, Math.max(1, Number(e.target.value) || 1));
+              setAdults(next);
+              if (next + ages.length > maxPeople) setChildren(maxPeople - next);
+            }}
+            className="w-full bg-transparent text-sm outline-none"
+          />
+        </label>
+      ) : (
+        <label className="flex items-center justify-between gap-3 rounded-lg border border-stone-300 px-3 py-2.5">
+          <span className="text-sm text-stone-700">{t.cuantasPersonas}</span>
+          <input
+            type="number"
+            name="adults"
+            min={1}
+            max={maxPeople}
+            value={adults}
+            onChange={(e) => {
+              const next = Math.min(maxPeople, Math.max(1, Number(e.target.value) || 1));
+              setAdults(next);
+              if (next + ages.length > maxPeople) setChildren(maxPeople - next);
+            }}
+            className="w-16 rounded-lg border border-stone-300 px-2 py-1 text-center text-sm outline-none focus:border-stone-900"
+          />
+        </label>
+      )}
+      {maxPeople > 1 &&
+        (galeria ? (
+          <label className="guest-field rounded-lg border border-stone-300 px-3 pb-2">
+            <span>{t.menores}</span>
+            <input
+              type="number"
+              min={0}
+              max={Math.max(0, maxPeople - adults)}
+              value={ages.length}
+              onChange={(e) => setChildren(Math.min(maxPeople - adults, Math.max(0, Number(e.target.value) || 0)))}
+              aria-label={t.menores}
+              className="w-full bg-transparent text-sm outline-none"
+            />
+          </label>
+        ) : (
+          <label className="flex items-center justify-between gap-3 rounded-lg border border-stone-300 px-3 py-2.5">
+            <span className="text-sm text-stone-700">{t.menores}</span>
+            <input
+              type="number"
+              min={0}
+              max={Math.max(0, maxPeople - adults)}
+              value={ages.length}
+              onChange={(e) => setChildren(Math.min(maxPeople - adults, Math.max(0, Number(e.target.value) || 0)))}
+              aria-label={t.menores}
+              className="w-16 rounded-lg border border-stone-300 px-2 py-1 text-center text-sm outline-none focus:border-stone-900"
+            />
+          </label>
+        ))}
+      {ages.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {ages.map((age, i) => (
+            <input
+              key={i}
+              type="number"
+              name="childAge"
+              required
+              min={0}
+              max={MAX_CHILD_AGE}
+              value={age}
+              placeholder={t.edadMenor}
+              aria-label={`${t.edadMenor} ${i + 1}`}
+              onChange={(e) => setAges((current) => current.map((a, j) => (j === i ? e.target.value : a)))}
+              className="w-28 rounded-lg border border-stone-300 px-2 py-1.5 text-center text-sm outline-none focus:border-stone-900"
+            />
+          ))}
+        </div>
+      )}
+
+      {pagoRendered.map((id) => (
+        <div key={id} data-guest-part={id} data-guest-screen="pago">
+          {pagoBlocks[id]}
+        </div>
+      ))}
     </form>
   );
 }

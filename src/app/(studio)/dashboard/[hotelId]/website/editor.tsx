@@ -56,6 +56,7 @@ import {
   unreachablePages,
 } from "@/lib/website-links";
 import { buildStartContent, isBlankSite } from "@/lib/site-onboarding";
+import { preserveGuestScreens, withGuestStyle } from "@/lib/guest-screens";
 import {
   applyMobileOrder,
   buildMobileStack,
@@ -1868,13 +1869,17 @@ export function WebsiteEditor({
   /** Primer arranque: arma el sitio con la plantilla (o en blanco) y los datos del hotel. */
   function finishStart() {
     const template = SITE_TEMPLATES.find((tpl) => tpl.id === startTemplate) ?? null;
-    const content = buildStartContent({
-      template,
-      siteType: startSiteType,
-      data: startData,
-      logoUrl: startLogo,
-      newId: newObjectId,
-    });
+    // El arranque no puede borrar un estilo de pantallas ya elegido (Etapa 1).
+    const content = preserveGuestScreens(
+      buildStartContent({
+        template,
+        siteType: startSiteType,
+        data: startData,
+        logoUrl: startLogo,
+        newId: newObjectId,
+      }),
+      draftRef.current,
+    );
     applyDraft(content, false);
     setActivePage(0);
     setEditorMode("edit");
@@ -1912,18 +1917,23 @@ export function WebsiteEditor({
       objects: tpl.canvas.objects.map((o) => ({ ...o })),
     };
     const multi = d.siteType === "multi" && d.pages?.length;
+    // Aplicar una plantilla reemplaza lienzo/tema, nunca el estilo de las
+    // pantallas del huésped ya elegido (Etapa 1).
     applyDraft(
-      multi
-        ? {
-            ...d,
-            theme: { ...tpl.theme },
-            canvas,
-            pages: d.pages!.map((p, i) => (i === activePage ? { ...p, canvas } : p)),
-          }
-        : {
-            theme: { ...tpl.theme },
-            canvas,
-          },
+      preserveGuestScreens(
+        multi
+          ? {
+              ...d,
+              theme: { ...tpl.theme },
+              canvas,
+              pages: d.pages!.map((p, i) => (i === activePage ? { ...p, canvas } : p)),
+            }
+          : {
+              theme: { ...tpl.theme },
+              canvas,
+            },
+        d,
+      ),
       false,
     );
     setSelectedIds([]);
@@ -4078,6 +4088,37 @@ export function WebsiteEditor({
               >
                 Cerrar
               </button>
+            </div>
+
+            <div className="mb-5 border-b border-[var(--sit-line,#E4E4DF)] pb-4">
+              <h3 className="text-sm font-semibold text-stone-800">Estilo de las pantallas</h3>
+              <p className="mt-0.5 text-xs text-stone-500">
+                Cómo se ven «Reservar» y «Mi estadía» para el huésped, con los colores de tu sitio.
+                Cambiarlo no borra el resto de tu borrador ni la plantilla elegida.
+              </p>
+              <label className="mt-2 block text-sm text-stone-700">
+                Estilo de las pantallas
+                <select
+                  aria-label="Estilo de las pantallas"
+                  value={draft.guestScreens?.style ?? ""}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    applyDraft(
+                      withGuestStyle(draftRef.current, v === "galeria" ? "galeria" : undefined),
+                      false,
+                    );
+                    setMessage(
+                      v === "galeria"
+                        ? "Estilo Galería elegido para las pantallas del huésped. Se guarda solo; publicalo cuando quieras."
+                        : "Las pantallas del huésped vuelven a verse como hoy. Se guarda solo; publicalo cuando quieras.",
+                    );
+                  }}
+                  className="mt-1 block min-h-11 w-full max-w-xs rounded-lg border border-stone-300 px-3 text-sm outline-none focus:border-brand-800"
+                >
+                  <option value="">Como hoy</option>
+                  <option value="galeria">Galería</option>
+                </select>
+              </label>
             </div>
 
             <div className="mb-5 border-b border-[var(--sit-line,#E4E4DF)] pb-4">

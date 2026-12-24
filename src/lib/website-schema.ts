@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { guestScreensSchema } from "./guest-screens";
+
 /**
  * Esquema del contenido del sitio en el límite del servidor.
  * Se valida al guardar/publicar y al leer la versión publicada: un JSON
@@ -173,6 +175,8 @@ export const websiteContentSchema = z
       )
       .max(20)
       .optional(),
+    // Pantallas del huésped por plantilla (Etapa 1): opcional; sin clave, como hoy.
+    guestScreens: guestScreensSchema.optional(),
   })
   .passthrough();
 

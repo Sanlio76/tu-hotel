@@ -44,8 +44,11 @@ export type PortalBlockContext = {
   agendaEvents: PortalAgendaEventPreview[];
 };
 
-const cardClass = "rounded-2xl border border-stone-200 bg-white p-5 shadow-sm";
-const headingClass = "text-lg font-semibold text-[var(--site-primary)]";
+const cardClassDefault = "rounded-2xl border border-stone-200 bg-white p-5 shadow-sm";
+/** Piel Galería (Etapa 1): bordes rectos, sin sombra; solo si el hotel la eligió. */
+const cardClassGaleria = "guest-card rounded border border-transparent bg-white p-5 shadow-none";
+const headingClassDefault = "text-lg font-semibold text-[var(--site-primary)]";
+const headingClassGaleria = "text-lg font-extrabold text-[var(--site-primary)]";
 
 /**
  * Vista de UN bloque del portal «Mi estadía». Es el mismo componente en el
@@ -63,12 +66,17 @@ export function PortalBlockView({
   ctx,
   pinSlot,
   checkinSlot,
+  galeria = false,
 }: {
   block: GuestPortalBlock;
   ctx: PortalBlockContext;
   pinSlot?: ReactNode;
   checkinSlot?: ReactNode;
+  /** Piel Galería de Mi estadía (Etapa 1); la vista previa del editor no la pasa. */
+  galeria?: boolean;
 }) {
+  const cardClass = galeria ? cardClassGaleria : cardClassDefault;
+  const headingClass = galeria ? headingClassGaleria : headingClassDefault;
   const { lang } = ctx;
   const t = T[lang];
   const sectionTitle = (fallbackEs: string, fallbackEn: string) =>
@@ -104,10 +112,7 @@ export function PortalBlockView({
     case "pin": {
       if (pinSlot !== undefined) return <>{pinSlot}</>;
       return (
-        <section
-          data-testid="portal-preview-pin"
-          className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm"
-        >
+        <section data-testid="portal-preview-pin" className={cardClass}>
           <h2 className={headingClass}>
             {lang === "en" ? "Your room charge PIN" : "Tu PIN de consumos"}
           </h2>

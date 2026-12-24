@@ -643,6 +643,31 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto (propuesta presentada al responsable, en espera de OK):** el estilo elegido por pantalla y la posición de cada parte se guardan como una clave opcional nueva (`guestScreens`) validada en `websiteContentSchema`, dentro del mismo JSON de `website_content.draft` que al publicar pasa entero a `published` (con propose/approve igual) — sin migración y heredando permisos, autosave y publicación actuales. Ausencia de la clave = pantallas actuales sin cambios. Cada pantalla guarda su estilo y su lista ordenada de partes (`id` + visibilidad solo para opcionales); la edición libre de la Etapa 3 sumaría campos opcionales de posición sobre las mismas entradas, sin romper lo guardado por la básica.
 - **Impacto si cambia:** si el responsable prefiere otro soporte (p. ej. tabla propia), la propuesta se detiene antes de programar; el validador del servidor (catálogo cerrado de partes y obligatorias no ocultables) es parte de la propuesta en cualquier soporte.
 
+## A-191 - En la Etapa 1 las pantallas son secciones de una sola página, no un wizard (D-374)
+
+- **Supuesto:** «pantallas» (Elegir, Datos, Pago, Confirmación) son las secciones lógicas del flujo actual de una sola página en `/reservar` (buscador → categorías → formulario con su tramo de pago → caja post-envío), no pasos navegables nuevos: reordenarlas a wizard rompería el flujo y los E2E que llenan el formulario apenas carga. Las partes se resuelven por pantalla y se renderizan en el orden guardado dentro de ese flujo; en Mi estadía las partes son el chrome alrededor de los bloques configurados (cuyo orden/páginas/configuración no cambian).
+- **Impacto si cambia:** si en etapas siguientes se quisiera un wizard real por pasos, es un cambio de experiencia/flujo aparte (URL, estados, E2E) y no sale de esta clave de datos: la clave ya guarda estilo y partes por pantalla, así que el trabajo sería de presentación/navegación, no de guardado.
+
+## A-192 - La barra de 4 pasos de Galería refleja la sección visible, no un estado del flujo (D-375)
+
+- **Supuesto:** como Reservar es hoy una sola página (sin wizard), el paso activo se deriva de la sección en pantalla (`data-guest-screen` + parámetros `code`/`category` de la URL) con un scroll-spy de solo presentación; en Mi estadía la barra va sin pasos activos (como en la lámina). Cambiar el paso nunca navega, filtra ni guarda nada.
+- **Impacto si cambia:** si algún día Reservar pasara a wizard por pasos con URL propia, la barra debería leer el paso de la ruta en vez de la intersección; el dato guardado (estilo/partes) no se ve afectado.
+
+## A-193 - En Confirmación Galería el buscador se oculta y queda «Hacer otra reserva» (D-376)
+
+- **Supuesto:** con `code` presente (post-envío) y estilo Galería, la pantalla ya cumplió su cometido: se ocultan el título «Reservar» y el buscador de fechas, y queda solo el enlace para hacer otra reserva. Sin Galería, la página conserva título y buscador como hoy (la solicitud recién creada convive con la búsqueda), porque el cambio es de piel, no de flujo.
+- **Impacto si cambia:** si en el futuro la confirmación pasara a pantalla propia con ruta separada, este ocultamiento debería moverse a esa ruta y la barra de pasos leería el paso de la URL, sin tocar el guardado.
+
+## A-194 - Las portadas Galería van fuera del contenedor acotado, no con bleed por translate (D-377)
+
+- **Supuesto:** una portada a todo el ancho se logra sacándola del contenedor `max-w-*` (hermana anterior, `w-full`) y alineando su título con un contenedor interno del mismo ancho que el contenido; el truco de `left-1/2 w-screen -translate-x-1/2` dentro de un ancestro con `overflow-x-clip` recorta el título contra el borde de la ventana (visto en las capturas de escritorio: «u lugar», saludo invisible).
+- **Impacto si cambia:** si en el futuro el layout ganara un ancestro con transform/filter que cree containing block, el bleed centrado fallaría de nuevo; la estructura fuera-del-contenedor es inmune a eso y debe conservarse al mover portadas entre pantallas.
+
+## A-195 - La Wi-Fi heredada de Mi estadía es una parte propia entre llegada y cuenta (D-378)
+
+- **Supuesto:** la sección Wi-Fi legacy (siempre presente fuera de los bloques configurables) se modela como parte `wifi` del catálogo de Mi estadía, ubicada entre `llegada` y `cuenta` por defecto: así el orden sin estilo vuelve a ser exactamente el de master y la edición básica (Etapa 2) podrá mostrarla/ocultarla o moverla como cualquier parte opcional, sin confundirla con el bloque `wifi` configurable por el hotel (conviven como hoy).
+- **Impacto si cambia:** si en el futuro la Wi-Fi heredada se retirara en favor del bloque configurable, la parte `wifi` sale del catálogo y el orden de las demás partes queda igual.
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.
