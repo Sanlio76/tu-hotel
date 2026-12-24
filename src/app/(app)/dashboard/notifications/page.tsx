@@ -26,6 +26,7 @@ export default async function NotificationsPage() {
   const TYPE_LABEL: Record<string, string> = {
     web_booking: "Solicitudes web",
     housekeeping: "Limpieza",
+    withdrawal: "Arrepentimientos",
   };
   const groups: Array<{ type: string; label: string; items: typeof notifications; unread: number }> = [];
   for (const n of notifications) {

@@ -108,6 +108,21 @@ const GROUPS: Group[] = [
         ),
       },
       {
+        key: "withdrawals",
+        label: "Arrepentimientos",
+        module: "bookings",
+        action: "view",
+        // Sin depender de módulos habilitados: lo muestra el permiso de
+        // Reservas (la página exige bookings.view y resuelve con manage).
+        orModule: "bookings",
+        icon: (
+          <>
+            <path d="M9 14 4 9l5-5" />
+            <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+          </>
+        ),
+      },
+      {
         key: "reception",
         label: "Recepción",
         module: "reception",
