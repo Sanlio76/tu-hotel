@@ -122,6 +122,16 @@ export default async function NotificationsPage() {
                     {notification.hotels?.name ?? ""} ·{" "}
                     {new Date(notification.created_at).toLocaleString("es-AR")}
                   </p>
+                  {notification.type === "withdrawal" && notification.hotel_id && (
+                    <p className="mt-1">
+                      <Link
+                        href={`/dashboard/${notification.hotel_id}/bookings`}
+                        className="text-xs font-bold text-[var(--ini-accent,#134E48)] underline"
+                      >
+                        Ver en Reservas
+                      </Link>
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex shrink-0 flex-col items-end gap-2">

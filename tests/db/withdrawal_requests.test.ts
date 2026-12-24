@@ -269,6 +269,25 @@ describe("withdrawal_requests (0159): lectura y aislamiento", () => {
     expect(foreign).toBe("0");
   });
 
+  it("el hotel lee las columnas del panel pero no ip_key (grant por columnas, 0159)", async () => {
+    const okRows = await asUserCommitting(ADMIN_A, async (c) => {
+      const r = await c.query<{ registration_code: string }>(
+        "select registration_code from public.withdrawal_requests where hotel_id = $1 limit 1",
+        [hotelA],
+      );
+      return r.rows;
+    });
+    expect(okRows.length).toBeGreaterThanOrEqual(1);
+    expect(okRows[0].registration_code).toMatch(ARR_RE);
+
+    const code = await expectSqlError(() =>
+      asUserCommitting(ADMIN_A, (c) =>
+        c.query("select ip_key from public.withdrawal_requests where hotel_id = $1 limit 1", [hotelA]),
+      ),
+    );
+    expect(code).toBe("42501");
+  });
+
   it("nadie inserta directo en la tabla (ni el hotel ni service_role)", async () => {
     const codeUser = await expectSqlError(() =>
       asUserCommitting(ADMIN_A, (c) =>

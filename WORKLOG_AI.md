@@ -10619,3 +10619,18 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, `npm test` **650 + 496**. E2E no corrida a propósito: ejercitan el servidor contra la base compartida, y la 0159 no está aplicada ahí (las pruebas de base locales con la 0159 aplicada en la base efímera cubren permisos, aislamiento, límite y respuesta uniforme).
 
 **Pendiente:** revisión del PR con el SQL final y las capturas. Merge, aplicación de la 0159 y publicación quedan a autorización aparte (en ese orden: respaldo, confirmar pendiente única, aplicar, merge, Worker vigente, deploy, chequeo leyendo). El PR #282 (0155) sigue abierto sin mergear ni aplicar.
+
+## 2026-12-24 15:42 (-03:00) - Correcciones de la Parte B en el PR #296 (8.424)
+
+**Contexto:** correcciones pedidas por el responsable sobre la misma rama, antes de la secuencia autorizada de publicación (respaldo → solo 0159 → merge → deploy → chequeos → un pedido de prueba demo).
+
+**Hecho comprobado:**
+- **Anticipación con zona del hotel:** `withdrawalAnticipation` calcula el ingreso con `guest_checkin_time` (o 00:00 locales si falta) en la zona horaria del hotel (`zonedWallTimeToUtcMs` con `Intl`, doble pasada por bordes de horario de verano), no con medianoche UTC. Pruebas de borde nuevas: 24 h exactas y 24 h + 1 s, pedido a las 23:00 locales, sin hora configurada y otra zona (Pacific/Auckland).
+- **Línea superior:** fondo `var(--site-text)` con letra blanca (se lee con cualquier color principal del hotel, en vez de `--site-primary`).
+- **Sin ítem en el menú lateral:** se quitó «Arrepentimientos» del sidebar; el acceso queda como enlace en **Reservas** con la cantidad sin resolver (`(N sin resolver)`), mismos permisos (`bookings.view` para ver; el panel resuelve con `bookings.manage`), y el aviso de **Avisos** enlaza ahí («Ver en Reservas», con `hotel_id` sumado a la consulta de notificaciones). La cuenta en Reservas tolera la tabla ausente (pre-0159 la consulta falla y el enlace se muestra sin conteo; la pantalla funciona igual, verificado por E2E).
+- **Panel:** estados de la reserva en español (mismos rótulos que Reservas), fechas en formato argentino (check-in `dd/mm/aaaa`; pedido con fecha/hora locales del hotel) y el plazo de 24 h (art. 5) **solo** en pedidos «Recibido» o «En revisión».
+- **SQL (único cambio permitido):** el `grant select` de `withdrawal_requests` pasa a ser por columnas **sin `ip_key`** (un solo hunk contra el commit del PR, verificado por diff antes de aplicar); prueba de base nueva: el hotel lee `registration_code` pero `select ip_key` da 42501.
+
+**Verificación:** typecheck 0, lint 0, `npm test` **654 + 497**; E2E `public` + Reservas (`bookings-tabs`) una vez = **9 passed**.
+
+**Pendiente:** secuencia autorizada — respaldo nuevo, confirmar pendiente única 0159 con el SQL del PR más el grant del punto 5, aplicar solo la 0159, mergear el PR #296, confirmar Worker `18f259c5…` y publicar; comprobar el botón (computadora y celular) y un único pedido de prueba demo (`QA-PRUEBA`), marcado «Resuelto» con nota «Prueba». Si algo falla tras publicar, rollback al Worker anterior.

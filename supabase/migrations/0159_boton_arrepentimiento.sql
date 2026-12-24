@@ -61,7 +61,10 @@ create index withdrawal_requests_hotel_created_idx
 alter table public.withdrawal_requests enable row level security;
 
 revoke all on table public.withdrawal_requests from public, anon, authenticated, service_role;
-grant select on table public.withdrawal_requests to authenticated;
+grant select (id, hotel_id, registration_code, booking_id, matched, entered_code,
+              contact_kind, contact_value, status, resolution_note, resolved_by,
+              resolved_at, created_at)
+  on table public.withdrawal_requests to authenticated;
 
 create policy withdrawal_requests_select on public.withdrawal_requests
   for select to authenticated

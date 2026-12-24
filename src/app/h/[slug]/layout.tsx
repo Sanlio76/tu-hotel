@@ -211,7 +211,7 @@ export default async function HotelLayout({
       {/* Botón de arrepentimiento (Disp. 954/2025 art. 1): línea fina arriba
           del encabezado, visible al entrar también en celular y aunque el
           hotel no tenga datos legales cargados. */}
-      <div className="bg-[var(--site-primary)] px-4 py-1 text-center text-xs">
+      <div className="bg-[var(--site-text)] px-4 py-1 text-center text-xs">
         <Link href={`${basePath}/arrepentimiento`} className="text-white underline hover:opacity-85">
           {lang === "en" ? "Withdrawal button" : "Botón de arrepentimiento"}
         </Link>

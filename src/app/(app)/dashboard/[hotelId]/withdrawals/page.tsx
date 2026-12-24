@@ -31,6 +31,35 @@ const STATUS_LABEL: Record<string, string> = {
   rejected: "Rechazado",
 };
 
+// Mismos rótulos que la pantalla de Reservas.
+const BOOKING_STATUS_LABEL: Record<string, string> = {
+  pending: "Pendiente",
+  confirmed: "Confirmada",
+  cancelled: "Cancelada",
+  expired: "Vencida",
+  checked_in: "En hotel",
+  checked_out: "Finalizada",
+  no_show: "No show",
+};
+
+/** Fecha YYYY-MM-DD en formato argentino (dd/mm/aaaa), sin corrimiento por zona. */
+function formatDateAr(isoDate: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : isoDate;
+}
+
+/** Fecha y hora de un instante en formato argentino, en la zona del hotel. */
+function formatDateTimeAr(iso: string, timeZone?: string): string {
+  return new Date(iso).toLocaleString("es-AR", {
+    ...(timeZone ? { timeZone } : {}),
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 /**
  * Pedidos del Botón de arrepentimiento del sitio (0159). Llega todo pedido
  * válido, coincida o no; lo que no coincide muestra el código escrito. El
@@ -52,6 +81,26 @@ export default async function WithdrawalsPage({
   const canManage = can(hotel.permissions, "bookings", "manage");
 
   const supabase = await createClient();
+
+  // Zona horaria del hotel y su hora de ingreso configurada: para la
+  // anticipación de 24 h (art. 2 inc. c) y las fechas en formato local.
+  const { data: hotelRow } = await supabase
+    .from("hotels")
+    .select("timezone, settings")
+    .eq("id", hotelId)
+    .maybeSingle();
+  const hotelTimeZone =
+    (hotelRow as { timezone?: string | null } | null)?.timezone ?? undefined;
+  const hotelSettings =
+    ((hotelRow as { settings?: Record<string, unknown> } | null)?.settings ?? {}) as Record<
+      string,
+      unknown
+    >;
+  const guestCheckinTime =
+    typeof hotelSettings.guest_checkin_time === "string" && hotelSettings.guest_checkin_time
+      ? hotelSettings.guest_checkin_time
+      : null;
+
   const { data, error: queryError } = await supabase
     .from("withdrawal_requests")
     .select(
@@ -95,8 +144,14 @@ export default async function WithdrawalsPage({
         <ul className="space-y-4">
           {rows.map((row) => {
             const anticipation = withdrawalAnticipationLabel(
-              withdrawalAnticipation(row.bookings?.check_in ?? null, row.created_at),
+              withdrawalAnticipation(row.bookings?.check_in ?? null, row.created_at, {
+                checkInTime: guestCheckinTime,
+                timeZone: hotelTimeZone,
+              }),
             );
+            // El plazo de 24 h (art. 5) solo se muestra mientras el pedido
+            // está Recibido o En revisión.
+            const showDeadline = row.status === "received" || row.status === "in_review";
             return (
               <li key={row.id} className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -109,7 +164,8 @@ export default async function WithdrawalsPage({
                 {row.matched && row.bookings ? (
                   <p className="mt-2 text-sm text-stone-700">
                     Reserva <span className="font-semibold">{row.bookings.code}</span> · Ingreso{" "}
-                    {row.bookings.check_in} · Estado de la reserva: {row.bookings.status}
+                    {formatDateAr(row.bookings.check_in)} · Estado de la reserva:{" "}
+                    {BOOKING_STATUS_LABEL[row.bookings.status] ?? row.bookings.status}
                   </p>
                 ) : (
                   <p className="mt-2 text-sm text-stone-700">
@@ -125,7 +181,8 @@ export default async function WithdrawalsPage({
                   {row.contact_value}
                 </p>
                 <p className="mt-1 text-xs text-stone-500">
-                  {withdrawalDeadlineLabel(row.created_at)}
+                  Pedido el {formatDateTimeAr(row.created_at, hotelTimeZone)}
+                  {showDeadline ? ` · ${withdrawalDeadlineLabel(row.created_at)}` : ""}
                   {anticipation ? ` · ${anticipation}` : ""}
                 </p>
                 {row.resolution_note && (
