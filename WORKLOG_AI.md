@@ -10493,3 +10493,17 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, `npm test` **628+479**; E2E de Reservar y Mi estadía una corrida sobre el código final (public, room-price-web, rates-occupancy, promos, guest-checkin-portal, checkin-pass, guest-pin, guest-portal-content, guest-portal-pages) = **20 passed**. Capturas v5 locales (inyección temporaria revertida): confirmación computadora/celular y Mi estadía arriba/Wi-Fi.
 
 **Pendiente:** merge del PR #289 a master con esta autorización condicionada a verde total (sin publicar); la Etapa 2 sigue a la espera de OK.
+
+## 2026-12-24 13:23 (-03:00) - Sitio público sin marca al cargar, ancho máximo 1200 y escala celular del editor (8.415)
+
+**Contexto:** tres arreglos pedidos por el responsable para **todos los hoteles**, en rama nueva desde master actualizado (`3c5d6a3`, con la Etapa 1 ya mergeada), **sin mergear ni publicar** y sin escrituras en la base remota. Documentación de Next leída antes de programar (`node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventions/loading.md`).
+
+**Hecho comprobado:**
+- **Sin marca tuhotel al cargar en `/h/[slug]`:** `h/[slug]/loading.tsx` ahora no muestra nada (antes el logo animado `PantallaDeCarga`); la precarga del logo sale de esas páginas en las dos capas —hint del servidor en el layout raíz (gateado por las cabeceras `x-hotel-site`/`x-pathname` que pone el proxy, también por subdominio/dominio propio) y fetch cliente en `PrecargaDeCarga`— verificado por HTML local: 0 referencias a `tuhotel-carga` en `/h/demo-giraldilla` y 4 en `/login`. La barra fina `BarraDeNavegacion` usa en el sitio público el `--site-primary` del hotel (leído del contenedor del layout del hotel) y conserva el brand-500 en el panel. Panel y login sin cambios (su `loading.tsx` y precarga siguen).
+- **Ancho máximo en computadora (`site-visual.tsx`):** el contenido de escritorio se acota a `min(1200, ancho del lienzo)` centrado (`desktopCanvasWidth` en `website-model.ts`), con el fondo del lienzo a todo el ancho en el contenedor externo y las letras en `cqw` escalando contra el contenedor acotado (`containerType` en el div limitado). La vista previa usa el mismo componente, así que se ve igual que el sitio; en celular el diseño no cambia (la rama móvil queda fuera del límite).
+- **Vista Celular del editor (`forceMobile`):** el contenedor ya no queda sin ref — se mide como en un celular real (ancho de la vista previa de 390 px) y el efecto re-mide al cambiar de modo. Antes `boxWidth` quedaba en 0 y `compactFontPx` caía al mínimo de 13 px para todos los textos; verificado en captura del editor (título grande, subtítulo medio, pies chicos).
+- **Pruebas:** unitarias nuevas `public-site-brand.test.ts` (detección de página/host público: apex `/h`, subdominio y dominio propio vs plataforma/localhost/workers.dev; ancho de escritorio 1200/lienzo).
+
+**Verificación:** typecheck 0, lint 0, `npm test` **632+479**; E2E de lo tocado una corrida (D-336): `public`, `editor`, `guest-portal-pages`, `guest-checkin-portal` = **27 passed**. Capturas locales a 1366/1920 (contenido a 1200 centrado con fondo a todo el ancho) y celular + vista Celular del editor, en `D:\Desktop\diseno-illustrator\capturas\s1-*.png`, abiertas y revisadas antes de entregar. Sin solicitudes nuevas creadas para las capturas (solo GET y editor con sesión demo).
+
+**Pendiente:** revisión de este PR (sin mergear ni publicar por pedido expreso). La Etapa 2 de plantillas sigue a la espera de OK (E.276).

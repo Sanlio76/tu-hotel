@@ -197,6 +197,14 @@ export const DEFAULT_CANVAS: Canvas = {
 
 export const HOME_PAGE_SLUG = "inicio";
 
+/** Ancho máximo del contenido de escritorio del lienzo (el fondo va a todo el ancho). */
+export const SITE_DESKTOP_MAX_WIDTH = 1200;
+
+/** Ancho efectivo del contenido de escritorio: el del lienzo, acotado a 1200 px. */
+export function desktopCanvasWidth(canvasWidth: number): number {
+  return Math.min(SITE_DESKTOP_MAX_WIDTH, canvasWidth);
+}
+
 /** ¿Se muestra el encabezado fijo en las páginas del hotel? Por defecto, sí. */
 export function siteHeaderEnabled(content: WebsiteContent): boolean {
   return content.showHeader !== false;

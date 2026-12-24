@@ -11,7 +11,7 @@ import {
 } from "@/lib/site-button";
 import { buildMobileStack, mobileRotation } from "@/lib/site-mobile";
 import { videoEmbedUrl, videoRefOf, videoThumbnailUrl } from "@/lib/video-embed";
-import { rotationOf, type CanvasObject } from "@/lib/website-model";
+import { desktopCanvasWidth, rotationOf, type CanvasObject } from "@/lib/website-model";
 
 import { SiteCarousel } from "./site-carousel";
 import { SiteReserveButton, scrollToVisibleBooking } from "./site-reserve-button";
@@ -201,7 +201,8 @@ export function SiteVisual({
       return () => observer.disconnect();
     }
     return undefined;
-  }, []);
+    // Al cambiar a/de forceMobile el contenedor medido es otro: re-medir.
+  }, [forceMobile]);
 
   // Entrada directa con /h/{slug}#site-booking: mismo scroll al widget visible
   // (los ids reales son por rama; el hash histórico se mantiene como respaldo).
@@ -481,24 +482,29 @@ export function SiteVisual({
   );
 
   if (forceMobile) {
+    // Con ref: el ancho de la vista previa celular mide igual que en un
+    // celular real (sin ref, `boxWidth` quedaba en 0 y todo salía a 13 px).
     return (
-      <div style={{ width: "100%", backgroundColor: background }}>
+      <div ref={containerRef} style={{ width: "100%", backgroundColor: background }}>
         {mobileContent}
       </div>
     );
   }
 
   const desktopContent = (
-    <div
-      style={{
-        containerType: "inline-size",
-        position: "relative",
-        width: "100%",
-        aspectRatio: `${w} / ${h}`,
-        backgroundColor: background,
-        overflow: "hidden",
-      }}
-    >
+    <div style={{ width: "100%", backgroundColor: background }}>
+      <div
+        style={{
+          containerType: "inline-size",
+          position: "relative",
+          width: "100%",
+          maxWidth: desktopCanvasWidth(w),
+          marginInline: "auto",
+          aspectRatio: `${w} / ${h}`,
+          backgroundColor: background,
+          overflow: "hidden",
+        }}
+      >
       {objects.map((obj) => (
         <div
           key={obj.id}
@@ -669,6 +675,7 @@ export function SiteVisual({
           {linkOverlay(obj)}
         </div>
       ))}
+      </div>
     </div>
   );
 
