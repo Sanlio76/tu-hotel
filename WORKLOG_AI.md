@@ -10392,3 +10392,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Efecto vigente:** publicado el código de la 0157 (migración ya aplicada en 8.406 + guardados con control de filas). Los hoteles nuevos ya nacen con su fila de `website_content` y los existentes quedaron completados por el backfill; guardar/publicar sin fila ahora devuelve error en vez de fingir éxito.
 
 **Pendiente:** merge de este registro. Siguen abiertos sin tocar: PR #282 (0155, sin mergear ni aplicar) y el borrador 0156 de E.242; anotadas sin arreglar E.274 (aserción de comercio) y E.275 (vista Celular del editor).
+
+## 2026-12-23 23:58 (-03:00) - Etapa 0 plantillas del huésped: «Reservar» ya no da 404 en subdominios (8.408)
+
+**Contexto:** inicio del proyecto por etapas pedido por el responsable (pantallas del huésped con el estilo de la plantilla del sitio, editables en modo básico y libre como en VAR Store; diseños y reglas en `docs/diseno/plantillas-huesped/`, LEEME leído y láminas de Galería vistas). Esta entrega es **solo la Etapa 0**, en su rama y PR, **sin mergear ni publicar** y con freno al terminar para mostrar evidencia y esperar OK antes de la Etapa 1 (que exige propuesta previa de guardado sin migración).
+
+**Hecho comprobado:**
+- **Bug reproducido en producción (GET de solo lectura):** `https://lagiraldilla.tuhotel.app/h/lagiraldilla/reservar` → **404**; en cambio `/reservar` en el subdominio y `/h/lagiraldilla/reservar` en el apex → 200. Causa: el encabezado del sitio enlaza siempre a `/h/{slug}/reservar` (`h/[slug]/layout.tsx:124`, igual que las redirecciones post-envío) y `worker.ts:89` anteponía `/h/{slug}` sin mirar si la ruta ya lo traía → `/h/{slug}/h/{slug}/reservar`.
+- **Arreglo (solo esto):** el prefijo se calcula con la función pura nueva `sitePathForSlug` en `worker-routing.ts` (no antepone si la ruta ya es `/h/{slug}` o empieza con `/h/{slug}/`; el corte es por segmento, un slug parecido no cuenta como propio) y `worker.ts` la usa al reescribir. Sin cambios de app, rutas ni reglas.
+- **Prueba:** `tests/unit/worker-routing.test.ts` (3 casos: antepone a `/reservar` y `/`, no duplica en `/h/{slug}/reservar` ni en la raíz del slug, y el segmento parecido no se confunde). El worker bundlea limpio con esbuild (externo `cloudflare:workers`, como en el build real).
+
+**Verificación:** typecheck 0, lint 0, `npm test` **610 unitarias + 479 de base**. E2E según D-336: **ninguna spec existente ejercita `worker.ts`** (la suite corre `next start`, que no pasa por el Worker de Cloudflare), así que no hay E2E local que cubra este enrutado; la verificación real será el smoke del subdominio tras una publicación autorizada. Queda declarado en el PR.
+
+**Pendiente:** revisión de este PR (sin mergear ni publicar por pedido expreso) y OK del responsable para seguir con la Etapa 1 (propuesta de guardado del estilo/posiciones dentro del contenido del sitio, sin migración salvo aviso previo con SQL). Sin capturas de la corrección hasta publicar: la evidencia de esta etapa es la reproducción 404 en producción + la prueba unitaria.
