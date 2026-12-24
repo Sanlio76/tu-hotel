@@ -296,7 +296,7 @@ export function ReservationForm({
           {termsHref && (
             <>
               {t.aceptaLos}{" "}
-              <a href={termsHref} className="underline">
+              <a href={termsHref} target="_blank" rel="noopener noreferrer" className="underline">
                 {t.terminosYCondiciones}
               </a>
             </>
@@ -305,7 +305,7 @@ export function ReservationForm({
           {privacyHref && (
             <>
               {!termsHref ? <>{t.aceptaLa} </> : null}
-              <a href={privacyHref} className="underline">
+              <a href={privacyHref} target="_blank" rel="noopener noreferrer" className="underline">
                 {t.politicaPrivacidad}
               </a>
             </>

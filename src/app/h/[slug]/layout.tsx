@@ -123,16 +123,34 @@ export default async function HotelLayout({
     (typeof hotel.settings.legal_email === "string" && hotel.settings.legal_email.trim()) ||
     hotel.contact?.email ||
     null;
+  const footerPhone = hotel.contact?.phone?.trim() || null;
+  const footerWhatsapp = hotel.contact?.whatsapp?.trim() || null;
+  const footerArea = lang === "en" ? "Administration" : "Administración";
   const footerInfo = (
     <>
       <p>{hotelFooterLine(hotel.name, new Date().getFullYear(), slug)}</p>
       {footerAddress && <p className="mt-1">{footerAddress}</p>}
-      {footerEmail && (
+      {(footerEmail || footerPhone || footerWhatsapp) && (
         <p className="mt-1">
-          {lang === "en" ? "Questions and complaints" : "Consultas y reclamos"}:{" "}
-          <a href={`mailto:${footerEmail}`} className="underline">
-            {footerEmail}
-          </a>
+          {lang === "en" ? "Questions and complaints" : "Consultas y reclamos"} · {footerArea}:{" "}
+          {footerEmail ? (
+            <a href={`mailto:${footerEmail}`} className="underline">
+              {footerEmail}
+            </a>
+          ) : footerPhone ? (
+            <a href={`tel:${footerPhone.replace(/[^\d+]/g, "")}`} className="underline">
+              {footerPhone}
+            </a>
+          ) : (
+            <a
+              href={`https://wa.me/${(footerWhatsapp ?? "").replace(/\D/g, "")}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline"
+            >
+              {footerWhatsapp}
+            </a>
+          )}
         </p>
       )}
       {(legalComplete || termsComplete) && (

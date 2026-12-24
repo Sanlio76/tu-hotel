@@ -75,7 +75,7 @@ export default async function TermsPage({
               {section.heading}
             </h2>
             {section.paragraphs.map((p, i) => (
-              <p key={i} className="text-sm leading-relaxed text-stone-700">
+              <p key={i} className="whitespace-pre-line text-sm leading-relaxed text-stone-700">
                 {p}
               </p>
             ))}

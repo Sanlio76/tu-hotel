@@ -10575,3 +10575,17 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, `npm test` **645 + 482**; E2E de lo tocado una vez (`public` + `settings`) = **9 passed**. Sin solicitudes demo creadas por capturas.
 
 **Pendiente:** revisión del PR con capturas; merge, aplicación de la 0158 y publicación quedan a autorización aparte. El PR #282 (0155) sigue abierto sin mergear ni aplicar; la Etapa 2 de plantillas sigue a la espera de OK (E.276).
+
+## 2026-12-24 15:30 (-03:00) - Correcciones de la Parte A en el PR #294 y capturas de Términos reconfirmadas (8.421)
+
+**Contexto:** correcciones pedidas por el responsable sobre la misma rama, antes de la secuencia autorizada de publicación (respaldo, 0158, merge, deploy).
+
+**Hecho comprobado:**
+- **Saltos de línea en Términos:** los párrafos cargados por el hotel se renderizan con `whitespace-pre-line` (se respetan los saltos del textarea sin convertirlos en párrafos nuevos).
+- **Enlaces legales en Reservar:** Términos y Privacidad abren en otra pestaña (`target=_blank` + `rel=noopener noreferrer`) para no perder lo escrito en el formulario.
+- **Pie:** «Consultas y reclamos · Administración: …» con el email legal/de contacto; sin email, el teléfono cargado (`tel:`) o el WhatsApp cargado (`wa.me`).
+- **Capturas nuevas:** las anteriores de `/terminos` daban 404 porque al demo le faltaban los datos legales que exige la página; se recapturó con datos inventados **solo en local** e inyección temporaria ya revertida. Confirmado visualmente: página completa en ES (computadora) y EN (celular), con la cancelación y las normas en líneas separadas y el pie nuevo («Administración» + ambos enlaces legales). Archivos: `p1-terminos-{computadora,celular}.png`, `p1-terminos-en-{computadora,celular}.png`, `p1-pie-{computadora,celular}.png`.
+
+**Verificación:** typecheck 0, lint 0, `npm test` 645+482; E2E `public` + `settings` una vez = 9 passed. Sin textos cargados en ningún hotel y sin reservas demo creadas por capturas.
+
+**Pendiente:** secuencia autorizada en este orden — respaldo nuevo, confirmar que la única pendiente es la 0158, aplicarla, mergear el PR #294, confirmar el Worker `58dd76dc…` vigente y publicar; si algo no coincide, frenar.
