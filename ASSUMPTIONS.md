@@ -693,6 +693,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** el árbol publicado (`a2fa49b`) es el del PR #292 ya verificado en su rama (puertas y E2E `public` en verde, CI verde), sin cambios de código entre el merge y el deploy; por eso no correspondía re-correr la suite ni aplicar migración alguna (0 pendientes confirmado por lectura del registro antes de publicar).
 - **Impacto si cambia:** si entre el merge y el deploy apareciera un commit de código ajeno en master, la evidencia deja de cubrir lo publicado y habría que frenar y re-verificar antes de desplegar.
 
+## A-201 - Los Términos se publican con legales + cancelación; el resto de apartados es opcional por idioma (D-384)
+
+- **Supuesto:** el mínimo publicable es datos legales completos (mismo criterio que Privacidad) más la política de cancelación cargada en algún idioma; menores/mascotas/normas son opcionales y, si un apartado tiene texto en un solo idioma, la página en el otro lo muestra en ese idioma en vez de ocultarlo. La sección «Reservas y pago» describe la mecánica ya vigente (solicitud pendiente hasta confirmar, seña configurada, horarios cargados) sin prometer reembolsos: las devoluciones las fija el texto de cancelación de cada hotel y la normativa.
+- **Impacto si cambia:** si un hotel solo quiere términos en un idioma, habría que endurecer el mínimo por idioma (404 en el otro); si la seña cambiara de mecánica (p. ej. sin anticipo), el párrafo fijo debería ajustarse para no afirmar algo que el flujo no hace.
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.

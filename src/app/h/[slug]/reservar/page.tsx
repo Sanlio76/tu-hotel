@@ -13,6 +13,7 @@ import {
   type ResolvedGuestPart,
 } from "@/lib/guest-screens";
 import { legalDataComplete } from "@/lib/legal-privacy-template";
+import { legalTermsComplete } from "@/lib/legal-terms-template";
 import { parseLang, T } from "@/lib/translations";
 import { categoryPhotoUrl } from "@/lib/room-category";
 import {
@@ -416,28 +417,9 @@ export default async function ReservarPage({
         }
         pagoParts={pagoParts}
         galeria={galeria}
+        privacyHref={legalDataComplete(hotel.legal) ? `/h/${slug}/privacidad` : undefined}
+        termsHref={legalTermsComplete(hotel.settings, hotel.legal) ? `/h/${slug}/terminos` : undefined}
       />
-      {legalDataComplete(hotel.legal) && (
-        <p className="mt-3 text-xs text-stone-500">
-          {lang === "en" ? (
-            <>
-              By submitting you accept our{" "}
-              <Link href={`/h/${slug}/privacidad`} className="underline">
-                privacy policy
-              </Link>
-              .
-            </>
-          ) : (
-            <>
-              Al enviar aceptás la{" "}
-              <Link href={`/h/${slug}/privacidad`} className="underline">
-                política de privacidad
-              </Link>
-              .
-            </>
-          )}
-        </p>
-      )}
     </div>
   ) : null;
 

@@ -28,6 +28,7 @@ import {
   saveGuestCompanionsLimit,
   saveHotelGuestPortalContent,
   saveHotelLegalData,
+  saveHotelTermsTexts,
   saveHotelPayAtHotel,
   saveChargeVoidThreshold,
   saveReceptionRules,
@@ -91,6 +92,14 @@ type HotelSettings = {
   legal_cuit?: string | null;
   legal_address?: string | null;
   legal_email?: string | null;
+  terms_cancellation_es?: string | null;
+  terms_cancellation_en?: string | null;
+  terms_minors_es?: string | null;
+  terms_minors_en?: string | null;
+  terms_pets_es?: string | null;
+  terms_pets_en?: string | null;
+  terms_rules_es?: string | null;
+  terms_rules_en?: string | null;
 };
 
 type CategoryRules = {
@@ -262,6 +271,17 @@ export default async function SettingsPage({
   const legalComplete = Boolean(
     legalName.trim() && legalCuit.trim() && legalAddress.trim() && legalEmail.trim(),
   );
+  const termsCancellationEs = settings.terms_cancellation_es ?? "";
+  const termsCancellationEn = settings.terms_cancellation_en ?? "";
+  const termsMinorsEs = settings.terms_minors_es ?? "";
+  const termsMinorsEn = settings.terms_minors_en ?? "";
+  const termsPetsEs = settings.terms_pets_es ?? "";
+  const termsPetsEn = settings.terms_pets_en ?? "";
+  const termsRulesEs = settings.terms_rules_es ?? "";
+  const termsRulesEn = settings.terms_rules_en ?? "";
+  const termsComplete = Boolean(
+    legalComplete && (termsCancellationEs.trim() || termsCancellationEn.trim()),
+  );
 
   const { data: categoriesData } = await supabase
     .from("room_categories")
@@ -371,6 +391,12 @@ export default async function SettingsPage({
           summary: legalComplete ? "Datos cargados" : "Faltan datos para la privacidad",
           summaryTone: legalComplete ? undefined : "danger",
           href: `/dashboard/${hotelId}/settings?tab=web#datos-legales`,
+        },
+        {
+          label: "Términos y condiciones",
+          summary: termsComplete ? "Datos cargados" : "Falta la cancelación para publicar",
+          summaryTone: termsComplete ? undefined : "danger",
+          href: `/dashboard/${hotelId}/settings?tab=web#terminos`,
         },
       ],
     },
@@ -1417,6 +1443,116 @@ export default async function SettingsPage({
               className="justify-self-start rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
             >
               Guardar datos legales
+            </button>
+          )}
+        </form>
+      </section>
+      <section id="terminos" className={sectionClass("web")}>
+        <h2 className="font-brand text-lg font-semibold text-[#1C2624]">Términos y condiciones</h2>
+        <p className="mt-1 text-sm text-stone-600">
+          Con estos textos se publica tu página de términos en{" "}
+          <span className="font-mono">/terminos</span> de tu sitio. Lo que no cargues no se muestra.
+        </p>
+
+        {!termsComplete && (
+          <div className="mt-3">
+            <Alert tone="warning">
+              Para publicar los términos completá los datos legales y cargá al menos la política de
+              cancelación.
+            </Alert>
+          </div>
+        )}
+
+        <form action={saveHotelTermsTexts} className="mt-4 grid max-w-2xl gap-3">
+          <input type="hidden" name="hotelId" value={hotelId} />
+          <Field label="Cancelación (español)">
+            <textarea
+              name="termsCancellationEs"
+              defaultValue={termsCancellationEs}
+              rows={3}
+              maxLength={4000}
+              disabled={!canManage}
+              className={inputClass}
+            />
+          </Field>
+          <Field label="Cancelación (inglés)">
+            <textarea
+              name="termsCancellationEn"
+              defaultValue={termsCancellationEn}
+              rows={3}
+              maxLength={4000}
+              disabled={!canManage}
+              className={inputClass}
+            />
+          </Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Menores (español)">
+              <textarea
+                name="termsMinorsEs"
+                defaultValue={termsMinorsEs}
+                rows={3}
+                maxLength={4000}
+                disabled={!canManage}
+                className={inputClass}
+              />
+            </Field>
+            <Field label="Menores (inglés)">
+              <textarea
+                name="termsMinorsEn"
+                defaultValue={termsMinorsEn}
+                rows={3}
+                maxLength={4000}
+                disabled={!canManage}
+                className={inputClass}
+              />
+            </Field>
+            <Field label="Mascotas (español)">
+              <textarea
+                name="termsPetsEs"
+                defaultValue={termsPetsEs}
+                rows={3}
+                maxLength={4000}
+                disabled={!canManage}
+                className={inputClass}
+              />
+            </Field>
+            <Field label="Mascotas (inglés)">
+              <textarea
+                name="termsPetsEn"
+                defaultValue={termsPetsEn}
+                rows={3}
+                maxLength={4000}
+                disabled={!canManage}
+                className={inputClass}
+              />
+            </Field>
+          </div>
+          <Field label="Normas (español)">
+            <textarea
+              name="termsRulesEs"
+              defaultValue={termsRulesEs}
+              rows={4}
+              maxLength={4000}
+              disabled={!canManage}
+              className={inputClass}
+            />
+          </Field>
+          <Field label="Normas (inglés)">
+            <textarea
+              name="termsRulesEn"
+              defaultValue={termsRulesEn}
+              rows={4}
+              maxLength={4000}
+              disabled={!canManage}
+              className={inputClass}
+            />
+          </Field>
+          {canManage && (
+            <button
+              type="submit"
+              className="justify-self-start rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+            >
+              Guardar términos
             </button>
           )}
         </form>
