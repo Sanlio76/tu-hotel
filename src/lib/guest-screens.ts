@@ -105,14 +105,19 @@ export function withGuestStyle<T extends Record<string, unknown>>(
   return { ...content, guestScreens: next } as T;
 }
 
+export type GuestPhotoPosition = "top" | "center" | "bottom";
+
 export type GuestPartConfig = {
   id: string;
   /** Solo las opcionales pueden venir ocultas; en las obligatorias se ignora. */
   visible?: boolean;
-  // --- Etapa 2 (previsto, sin uso todavía): textos y foto de la parte ---
+  // --- Etapa 2: textos y foto de la parte (ES; el EN es opcional por campo) ---
   title?: string;
+  titleEn?: string;
   buttonLabel?: string;
+  buttonLabelEn?: string;
   photoUrl?: string | null;
+  photoPosition?: GuestPhotoPosition;
   // --- Etapa 3 (previsto, sin uso todavía): posición libre ---
   x?: number;
   y?: number;
@@ -146,8 +151,11 @@ const guestPartSchema = z
     id: z.string().min(1).max(60),
     visible: z.boolean().optional(),
     title: z.string().max(200).optional(),
+    titleEn: z.string().max(200).optional(),
     buttonLabel: z.string().max(80).optional(),
+    buttonLabelEn: z.string().max(80).optional(),
     photoUrl: z.string().max(2048).nullable().optional(),
+    photoPosition: z.enum(["top", "center", "bottom"]).optional(),
     x: z.number().finite().optional(),
     y: z.number().finite().optional(),
     w: z.number().finite().optional(),
@@ -250,6 +258,17 @@ export function resolveGuestParts(
     result.splice(idx, 0, { ...def, visible: true });
   }
 
+  // Restricción de la edición básica: el buscador va siempre antes que las
+  // habitaciones (si el guardado las trae al revés, al mostrar se corrige).
+  if (screen === "elegir") {
+    const buscadorIdx = result.findIndex((p) => p.id === "buscador");
+    const categoriasIdx = result.findIndex((p) => p.id === "categorias");
+    if (buscadorIdx > categoriasIdx && categoriasIdx !== -1) {
+      const [buscador] = result.splice(buscadorIdx, 1);
+      result.splice(result.findIndex((p) => p.id === "categorias"), 0, buscador!);
+    }
+  }
+
   return result;
 }
 
@@ -277,6 +296,15 @@ export function guestScreensSaveError(raw: unknown): string | null {
         return "El contenido del sitio no tiene un formato válido.";
       }
     }
+    // El buscador va siempre antes que las habitaciones en «elegir».
+    if (screen === "elegir") {
+      const ids = parts.map((p) => p.id);
+      const buscadorIdx = ids.indexOf("buscador");
+      const categoriasIdx = ids.indexOf("categorias");
+      if (buscadorIdx !== -1 && categoriasIdx !== -1 && buscadorIdx > categoriasIdx) {
+        return "El contenido del sitio no tiene un formato válido.";
+      }
+    }
   }
   return null;
 }
@@ -293,4 +321,178 @@ export function preserveGuestScreens<T extends Record<string, unknown>>(
   if (next.guestScreens !== undefined) return next;
   if (!isRecord(previous) || previous.guestScreens === undefined) return next;
   return { ...next, guestScreens: previous.guestScreens };
+}
+
+// ===========================================================================
+// Etapa 2: textos, foto y reordenamiento básico (sin posición libre)
+// ===========================================================================
+
+/**
+ * Qué se puede personalizar por parte en la edición básica. El resto de las
+ * partes no tiene título/botón/foto propios (p. ej. los bloques de Mi
+ * estadía se editan en el Portal del huésped).
+ */
+export const GUEST_PART_TEXT_TARGETS: Record<
+  GuestScreenId,
+  Record<string, { title?: boolean; button?: boolean; photo?: boolean }>
+> = {
+  elegir: {
+    hero: { title: true, photo: true },
+    buscador: { title: true, button: true },
+    categorias: { title: true, button: true },
+    resumen: { title: true },
+  },
+  datos: {
+    formulario: { title: true, button: true },
+  },
+  pago: {
+    resumen: { title: true },
+    opciones: { title: true },
+    acciones: { title: true, button: true },
+  },
+  confirmacion: {
+    hero: { title: true, photo: true },
+    resultado: { title: true },
+  },
+  "mi-estadia": {
+    hero: { title: true, photo: true },
+    bloques: {},
+    compartir: { title: true },
+    llegada: { title: true },
+    wifi: { title: true },
+    cuenta: { title: true },
+    whatsapp: { button: true },
+  },
+};
+
+function storedPart(
+  screens: GuestScreens["screens"],
+  screen: GuestScreenId,
+  partId: string,
+): GuestPartConfig | undefined {
+  return screens?.[screen]?.parts?.find((p) => p.id === partId);
+}
+
+/**
+ * Textos personalizados de una parte para el idioma pedido. Lo cargado en
+ * español vale solo en español; en inglés se usa lo cargado en inglés y, si
+ * no hay, el texto original (undefined = usar el de siempre). Vacío = no-op.
+ */
+export function guestPartText(
+  screens: GuestScreens["screens"] | undefined,
+  screen: GuestScreenId,
+  partId: string,
+  lang: "es" | "en",
+): { title?: string; buttonLabel?: string } {
+  const part = storedPart(screens, screen, partId);
+  if (!part) return {};
+  const title = (lang === "en" ? part.titleEn : part.title)?.trim();
+  const buttonLabel = (lang === "en" ? part.buttonLabelEn : part.buttonLabel)?.trim();
+  return {
+    ...(title ? { title } : {}),
+    ...(buttonLabel ? { buttonLabel } : {}),
+  };
+}
+
+/** Posición CSS de la zona visible de la foto de portada. */
+export const GUEST_PHOTO_OBJECT_POSITION: Record<GuestPhotoPosition, string> = {
+  top: "center top",
+  center: "center",
+  bottom: "center bottom",
+};
+
+/**
+ * Foto de una portada: la elegida en la edición básica (`photoUrl`), o la del
+ * sitio si no se eligió ninguna; con su zona visible (arriba/centro/abajo).
+ */
+export function guestPartPhoto(
+  screens: GuestScreens["screens"] | undefined,
+  screen: GuestScreenId,
+  partId: string,
+  sitePhoto: string | null | undefined,
+): { src: string | null; objectPosition: string } {
+  const part = storedPart(screens, screen, partId);
+  const chosen = part?.photoUrl?.trim();
+  return {
+    src: chosen || sitePhoto || null,
+    objectPosition:
+      GUEST_PHOTO_OBJECT_POSITION[part?.photoPosition ?? "center"] ?? "center",
+  };
+}
+
+/** ¿El orden respeta la restricción buscador → habitaciones en «elegir»? */
+export function guestOrderValid(screen: GuestScreenId, ids: readonly string[]): boolean {
+  if (screen !== "elegir") return true;
+  const buscadorIdx = ids.indexOf("buscador");
+  const categoriasIdx = ids.indexOf("categorias");
+  return buscadorIdx === -1 || categoriasIdx === -1 || buscadorIdx < categoriasIdx;
+}
+
+/**
+ * Mueve una parte de `from` a `to` (índices del arreglo dado). Devuelve el
+ * nuevo arreglo o null si el movimiento rompe la restricción de orden.
+ */
+export function moveGuestPart<T extends { id: string }>(
+  screen: GuestScreenId,
+  parts: readonly T[],
+  from: number,
+  to: number,
+): T[] | null {
+  if (from === to || from < 0 || to < 0 || from >= parts.length || to >= parts.length)
+    return null;
+  const next = [...parts];
+  const [row] = next.splice(from, 1);
+  next.splice(to, 0, row!);
+  return guestOrderValid(screen, next.map((p) => p.id)) ? next : null;
+}
+
+function withGuestScreens<T extends Record<string, unknown>>(
+  content: T,
+  patch: (current: GuestScreens) => GuestScreens,
+): T {
+  const current = guestScreensOf(content) ?? { version: 1 as const };
+  return { ...content, guestScreens: patch(current) };
+}
+
+/** Guarda las partes de una pantalla (orden, visibilidad, textos, foto). */
+export function withGuestScreenParts<T extends Record<string, unknown>>(
+  content: T,
+  screen: GuestScreenId,
+  parts: GuestPartConfig[],
+): T {
+  return withGuestScreens(content, (current) => ({
+    ...current,
+    version: 1,
+    screens: {
+      ...current.screens,
+      [screen]: { ...(current.screens?.[screen] ?? {}), parts },
+    },
+  }));
+}
+
+/** «Volver al original» de una pantalla: borra solo sus partes guardadas. */
+export function resetGuestScreen<T extends Record<string, unknown>>(
+  content: T,
+  screen: GuestScreenId,
+): T {
+  return withGuestScreens(content, (current) => {
+    const screens = { ...(current.screens ?? {}) };
+    delete screens[screen];
+    const next: GuestScreens = { ...current, version: 1 };
+    if (Object.keys(screens).length > 0) next.screens = screens;
+    else delete next.screens;
+    return next;
+  });
+}
+
+/** Opciones generales de la edición básica (letra y bordes). */
+export function withGuestOptions<T extends Record<string, unknown>>(
+  content: T,
+  options: GuestScreensOptions,
+): T {
+  return withGuestScreens(content, (current) => ({
+    ...current,
+    version: 1,
+    options: { ...current.options, ...options },
+  }));
 }

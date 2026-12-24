@@ -56,7 +56,13 @@ import {
   unreachablePages,
 } from "@/lib/website-links";
 import { buildStartContent, isBlankSite } from "@/lib/site-onboarding";
-import { preserveGuestScreens, withGuestStyle } from "@/lib/guest-screens";
+import {
+  preserveGuestScreens,
+  withGuestStyle,
+  type GuestScreenId,
+} from "@/lib/guest-screens";
+import { GuestScreensRail } from "./guest-screens-rail";
+import { GuestScreenPreview } from "./guest-screen-preview";
 import {
   applyMobileOrder,
   buildMobileStack,
@@ -609,6 +615,9 @@ export function WebsiteEditor({
   const [phoneEditId, setPhoneEditId] = useState<string | null>(null);
   const phoneFileRef = useRef<HTMLInputElement>(null);
   const [viewMode, setViewMode] = useState<"desktop" | "mobile">("desktop");
+  /** Pantalla del huésped en edición (Etapa 2); null = lienzo del sitio como siempre. */
+  const [guestScreen, setGuestScreen] = useState<GuestScreenId | null>(null);
+  const [guestPart, setGuestPart] = useState<string | null>(null);
   const [railPanel, setRailPanel] = useState<RailPanel | null>("add");
   const [zoomMenuOpen, setZoomMenuOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
@@ -2920,7 +2929,11 @@ export function WebsiteEditor({
                     pages={pages}
                     activeIndex={activePage}
                     nav={draft.nav}
-                    onSwitch={switchPage}
+                    onSwitch={(index) => {
+                      switchPage(index);
+                      setGuestScreen(null);
+                      setGuestPart(null);
+                    }}
                     onAdd={addPage}
                     onDuplicate={duplicatePage}
                     onRename={renamePage}
@@ -2952,6 +2965,20 @@ export function WebsiteEditor({
                     ]}
                   />
                 )}
+                <GuestScreensRail
+                  hotelId={hotelId}
+                  content={draft}
+                  activeScreen={guestScreen}
+                  selectedPart={guestPart}
+                  onSelectScreen={(next) => {
+                    setGuestScreen(next);
+                    setGuestPart(null);
+                  }}
+                  onSelectPart={setGuestPart}
+                  onChangeContent={(next) => applyDraft(next, false)}
+                  onUpload={uploadFile}
+                  onChooseStyle={() => setTemplatesOpen(true)}
+                />
               </div>
             )}
 
@@ -3015,7 +3042,17 @@ export function WebsiteEditor({
             addSection(kind, point ? point.y : undefined);
           }}
         >
-          {boardMode ? (
+          {guestScreen ? (
+            <GuestScreenPreview
+              screen={guestScreen}
+              content={draft}
+              hotelId={hotelId}
+              siteSlug={siteSlug}
+              viewMode={viewMode}
+              selectedPart={guestPart}
+              onSelectPart={setGuestPart}
+            />
+          ) : boardMode ? (
             <PagesBoard
               pages={pages}
               activeIndex={activePage}

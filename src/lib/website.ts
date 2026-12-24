@@ -5,12 +5,12 @@ import { formatMoney } from "@/lib/format";
 import { stripInvalidGuestScreens } from "@/lib/guest-screens";
 import type { LegalData } from "@/lib/legal-privacy-template";
 import type { OccupancyTier } from "@/lib/occupancy";
-import { groupRoomPhotos, isValidPhotoUrl } from "@/lib/room-category";
+import { groupRoomPhotos } from "@/lib/room-category";
 import { createAnonClient } from "@/lib/supabase/anon";
 import { createClient } from "@/lib/supabase/server";
 import { websiteContentSchema } from "@/lib/website-schema";
 
-import { DEFAULT_CANVAS, DEFAULT_THEME, contentPages } from "./website-model";
+import { DEFAULT_CANVAS, DEFAULT_THEME } from "./website-model";
 
 // Tipos, constantes y helpers puros (sin dependencias de servidor).
 export * from "./website-model";
@@ -28,19 +28,6 @@ function asContent(raw: Partial<WebsiteContent> | null | undefined): WebsiteCont
     theme: { ...DEFAULT_THEME },
     canvas: { ...DEFAULT_CANVAS, objects: [] },
   };
-}
-
-/** Primera foto usable de la página de inicio (hero de las pantallas del huésped). */
-export function homeCoverPhoto(content: WebsiteContent): string | null {
-  const home = contentPages(content)[0];
-  for (const obj of home?.canvas.objects ?? []) {
-    if (obj.type === "image" && obj.url && isValidPhotoUrl(obj.url)) return obj.url;
-    if (obj.type === "carousel") {
-      const first = obj.images?.find((img) => isValidPhotoUrl(img.url));
-      if (first) return first.url;
-    }
-  }
-  return null;
 }
 
 export type PublicHotel = {

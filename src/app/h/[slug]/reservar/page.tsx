@@ -7,11 +7,21 @@ import Link from "next/link";
 import { formatPortalDate } from "@/components/guest-portal/portal-block-view";
 import { hotelToday } from "@/lib/hotel-today";
 import {
+  guestPartPhoto,
+  guestPartText,
   guestScreensOf,
   hideReservarOkAlert,
   resolveGuestParts,
+  type GuestScreenId,
   type ResolvedGuestPart,
 } from "@/lib/guest-screens";
+import {
+  BuscadorPart,
+  CategoriaCardPart,
+  GuestHeroPart,
+  ResultadoPart,
+  ResumenPart,
+} from "@/components/guest-screens/parts";
 import { legalDataComplete } from "@/lib/legal-privacy-template";
 import { legalTermsComplete } from "@/lib/legal-terms-template";
 import { parseLang, T } from "@/lib/translations";
@@ -33,7 +43,6 @@ import { initiateWebPayment } from "../actions";
 import "../guest-galeria.css";
 import { ReservationForm } from "./reservation-form";
 import { SinHabitaciones } from "./sin-habitaciones";
-import { RoomGallery } from "./room-gallery";
 
 function todayISO(timezone?: string): string {
   return hotelToday(timezone);
@@ -86,6 +95,26 @@ export default async function ReservarPage({
   const partVisible = (parts: ResolvedGuestPart[], id: string) =>
     parts.find((p) => p.id === id)?.visible ?? true;
   const cover = galeria ? homeCoverPhoto(hotel.content) : null;
+
+  // Textos/foto de la edición básica (Etapa 2): solo aplican con estilo elegido.
+  const partText = (screen: GuestScreenId, partId: string) =>
+    galeria ? guestPartText(guestScreens?.screens, screen, partId, lang) : {};
+  const heroFotoElegir = guestPartPhoto(guestScreens?.screens, "elegir", "hero", cover);
+  const heroFotoConfirmacion = guestPartPhoto(
+    guestScreens?.screens,
+    "confirmacion",
+    "hero",
+    cover,
+  );
+  const guestFontStyle =
+    galeria && guestScreens?.options?.font
+      ? {
+          fontFamily:
+            guestScreens.options.font === "serif"
+              ? "Georgia, 'Times New Roman', serif"
+              : "var(--font-inter), system-ui, sans-serif",
+        }
+      : undefined;
 
   const hasDates = Boolean(checkin && checkout);
   const nights = hasDates ? nightsBetween(checkin!, checkout!) : 0;
@@ -142,89 +171,48 @@ export default async function ReservarPage({
 
   const cardClass = galeria ? "guest-card " : "";
 
-  const heroElegir = galeria && cover && !code && partVisible(elegirParts, "hero") ? (
-    <div
-      data-guest-part="hero"
-      data-guest-screen="elegir"
-      className="relative h-52 w-full overflow-hidden sm:h-64"
-    >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={cover} alt="" className="absolute inset-0 h-full w-full object-cover" />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/55 to-transparent" />
-      <div className="absolute inset-x-0 bottom-0">
-        <div className="mx-auto w-full max-w-6xl px-4 pb-5 sm:px-6">
-          <h1 className="text-4xl font-extrabold tracking-tight text-white">{t.heroElegir}</h1>
-        </div>
-      </div>
-    </div>
+  const heroElegir = galeria && heroFotoElegir.src && !code && partVisible(elegirParts, "hero") ? (
+    <GuestHeroPart
+      screen="elegir"
+      title={partText("elegir", "hero").title ?? t.heroElegir}
+      image={heroFotoElegir.src}
+      photoPosition={heroFotoElegir.objectPosition}
+    />
   ) : null;
 
   const heroConfirmacion =
-    galeria && cover && partVisible(confirmacionParts, "hero") ? (
-      <div
-        data-guest-part="hero"
-        data-guest-screen="confirmacion"
-        className="relative h-40 w-full overflow-hidden sm:h-52"
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={cover} alt="" className="absolute inset-0 h-full w-full object-cover" />
-        <div className="absolute inset-x-0 bottom-0">
-          <div className="mx-auto w-full max-w-6xl px-4 pb-4 sm:px-6">
-            <p className="text-3xl font-extrabold tracking-tight text-white">{t.heroConfirmacion}</p>
-          </div>
-        </div>
-      </div>
+    galeria && heroFotoConfirmacion.src && partVisible(confirmacionParts, "hero") ? (
+      <GuestHeroPart
+        screen="confirmacion"
+        title={partText("confirmacion", "hero").title ?? t.heroConfirmacion}
+        image={heroFotoConfirmacion.src}
+        photoPosition={heroFotoConfirmacion.objectPosition}
+      />
     ) : null;
 
   const buscadorBlock = (
-    <div
-      data-guest-part="buscador"
-      data-guest-screen="elegir"
-      className={`${cardClass}mt-8 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm`}
-    >
-      <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">1 · {t.elegirFechas}</h2>
-      <form method="get" action={`/h/${slug}/reservar`} className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
-        {category && <input type="hidden" name="category" value={category} />}
-        <label className={`text-sm text-stone-700 ${galeria ? "guest-field" : ""}`}>
-          {galeria ? <span>{t.ingreso}</span> : t.ingreso}
-          <input
-            type="date"
-            name="checkin"
-            defaultValue={checkin ?? todayISO(hotel.timezone)}
-            className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
-          />
-        </label>
-        <label className={`text-sm text-stone-700 ${galeria ? "guest-field" : ""}`}>
-          {galeria ? <span>{t.salida}</span> : t.salida}
-          <input
-            type="date"
-            name="checkout"
-            defaultValue={checkout ?? addDaysISO(checkin ?? todayISO(hotel.timezone), 1)}
-            className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
-          />
-        </label>
-        <button
-          type="submit"
-          className={`self-end rounded-lg px-5 py-2.5 text-sm font-medium text-white transition-colors ${
-            galeria
-              ? "bg-[var(--site-primary)] hover:opacity-90"
-              : "bg-brand-800 hover:bg-brand-700"
-          }`}
-        >
-          {t.consultar}
-        </button>
-      </form>
-      {hasDates && nights > 0 && (
-        <p className="mt-2 text-sm text-stone-600">
-          {nights} {nights === 1 ? t.noche : t.noches}
-        </p>
-      )}
-    </div>
+    <BuscadorPart
+      slug={slug}
+      galeria={galeria}
+      cardClass={cardClass}
+      heading={partText("elegir", "buscador").title ?? `1 · ${t.elegirFechas}`}
+      ingresoLabel={t.ingreso}
+      salidaLabel={t.salida}
+      checkinValue={checkin ?? todayISO(hotel.timezone)}
+      checkoutValue={checkout ?? addDaysISO(checkin ?? todayISO(hotel.timezone), 1)}
+      categoryId={category}
+      submitLabel={partText("elegir", "buscador").buttonLabel ?? t.consultar}
+      nightsLine={
+        hasDates && nights > 0 ? `${nights} ${nights === 1 ? t.noche : t.noches}` : null
+      }
+    />
   );
 
   const categoriasBlock = hasDates ? (
     <div data-guest-part="categorias" data-guest-screen="elegir" className="mt-6">
-      <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">2 · {t.habitaciones}</h2>
+      <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">
+        {partText("elegir", "categorias").title ?? `2 · ${t.habitaciones}`}
+      </h2>
       {categories.length === 0 ? (
         <SinHabitaciones
           message={t.sinHabitaciones}
@@ -270,100 +258,53 @@ export default async function ReservarPage({
               })
             : null;
           return (
-            <div
+            <CategoriaCardPart
               key={cat.id}
-              className={`${cardClass}overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm`}
-            >
-              <div className="relative">
-                {cat.room_photos.length === 0 ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={categoryPhotoUrl(cat)}
-                    alt={cat.name}
-                    className="h-40 w-full object-cover"
-                  />
-                ) : (
-                  <RoomGallery
-                    name={cat.name}
-                    photos={[categoryPhotoUrl(cat), ...cat.room_photos]}
-                    photoLabel={t.fotoDe}
-                    caption={t.fotosDelTipo}
-                  />
-                )}
-                {galeria && (
-                  <span className="absolute bottom-2 left-2 bg-[var(--site-accent)] px-2 py-0.5 text-[11px] font-bold tracking-wide text-[var(--site-text)] uppercase">
-                    {t.hasta} {cat.max_occupancy}
-                  </span>
-                )}
-              </div>
-              <div className="p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="font-semibold">{cat.name}</h3>
-                  {!galeria && (
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                        free > 0 ? "bg-emerald-100 text-emerald-800" : "bg-stone-200 text-stone-600"
-                      }`}
-                    >
-                      {free > 0 ? `${free} ${t.libres}` : t.sinDisponibilidad}
-                    </span>
-                  )}
-                </div>
-                {galeria ? (
-                  <p className="mt-1">
-                    {cat.from_price_cents !== cat.base_price_cents && (
-                      <span className="mr-1 text-sm text-stone-500">{t.desde}</span>
-                    )}
-                    <span className="text-2xl font-extrabold text-[var(--site-text)]">
-                      {pesos(cat.from_price_cents)}
-                    </span>{" "}
-                    <span className="text-sm text-stone-500">{t.porNoche}</span>
-                  </p>
-                ) : (
-                  <p className="mt-1 text-sm text-stone-500">
-                    {cat.from_price_cents !== cat.base_price_cents
-                      ? `${t.desde} `
-                      : ""}
-                    {pesos(cat.from_price_cents)} {t.porNoche}
-                  </p>
-                )}
-                {nights > 0 && (
-                  <p className="mt-2 border-t border-stone-100 pt-2 text-sm">
-                    {nights} {nights === 1 ? t.noche : t.noches} ·{" "}
-                    <span className="font-semibold">
-                      {t.desde} {pesos(total)}
-                    </span>
-                    {listQuote?.promo_name && sinPromo != null && sinPromo > total && (
-                      <>
-                        {" "}
-                        <span className="text-stone-400 line-through">{pesos(sinPromo)}</span>{" "}
-                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
-                          {listQuote.promo_name}
-                        </span>
-                      </>
-                    )}
-                  </p>
-                )}
-                {free > 0 ? (
-                  <Link
-                    href={`/h/${slug}/reservar?checkin=${checkin}&checkout=${checkout}&category=${cat.id}`}
-                    className={`mt-3 block ${
-                      galeria ? "rounded" : "rounded-lg"
-                    } px-4 py-2 text-center text-sm font-medium text-white transition-colors ${
-                      galeria
-                        ? "bg-[var(--site-primary)] hover:opacity-90"
-                        : "bg-brand-800 hover:bg-brand-700"
-                    }`}
-                  >
-                    {galeria ? t.elegirAhora : t.seleccionar}
-                  </Link>
-                ) : (
-                  <span className="mt-3 block rounded-lg bg-stone-100 px-4 py-2 text-center text-sm text-stone-400">
-                    {t.sinDisponibilidad}
-                  </span>
-                )}
-              </div>
-            </div>
+              galeria={galeria}
+              cardClass={cardClass}
+              data={{
+                name: cat.name,
+                photos:
+                  cat.room_photos.length === 0
+                    ? [categoryPhotoUrl(cat)]
+                    : [categoryPhotoUrl(cat), ...cat.room_photos],
+                photoLabel: t.fotoDe,
+                captionLabel: t.fotosDelTipo,
+                galeriaBadge: galeria ? `${t.hasta} ${cat.max_occupancy}` : null,
+                freeCount: free,
+                freeLabel: `${free} ${t.libres}`,
+                unavailableLabel: t.sinDisponibilidad,
+                isFromPrice: cat.from_price_cents !== cat.base_price_cents,
+                desdeLabel: t.desde,
+                fromPriceLabel: pesos(cat.from_price_cents),
+                perNightLabel: t.porNoche,
+                nightsLine:
+                  nights > 0 ? (
+                    <p className="mt-2 border-t border-stone-100 pt-2 text-sm">
+                      {nights} {nights === 1 ? t.noche : t.noches} ·{" "}
+                      <span className="font-semibold">
+                        {t.desde} {pesos(total)}
+                      </span>
+                      {listQuote?.promo_name && sinPromo != null && sinPromo > total && (
+                        <>
+                          {" "}
+                          <span className="text-stone-400 line-through">{pesos(sinPromo)}</span>{" "}
+                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
+                            {listQuote.promo_name}
+                          </span>
+                        </>
+                      )}
+                    </p>
+                  ) : undefined,
+                href:
+                  free > 0
+                    ? `/h/${slug}/reservar?checkin=${checkin}&checkout=${checkout}&category=${cat.id}`
+                    : null,
+                selectLabel: galeria
+                  ? (partText("elegir", "categorias").buttonLabel ?? t.elegirAhora)
+                  : t.seleccionar,
+              }}
+            />
           );
         })}
       </div>
@@ -382,7 +323,9 @@ export default async function ReservarPage({
       data-guest-screen="datos"
       className={`${cardClass}mt-8 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm`}
     >
-      <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">3 · {t.tusDatos}</h2>
+      <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">
+        {partText("datos", "formulario").title ?? `3 · ${t.tusDatos}`}
+      </h2>
       <p className="mt-2 text-sm font-medium">{selectedCategory.name}</p>
 
       <ReservationForm
@@ -417,6 +360,14 @@ export default async function ReservarPage({
         }
         pagoParts={pagoParts}
         galeria={galeria}
+        partTexts={{
+          submitLabel:
+            partText("pago", "acciones").buttonLabel ??
+            partText("datos", "formulario").buttonLabel,
+          pagoResumenTitle: partText("pago", "resumen").title,
+          pagoOpcionesTitle: partText("pago", "opciones").title,
+          pagoAccionesTitle: partText("pago", "acciones").title,
+        }}
         privacyHref={legalDataComplete(hotel.legal) ? `/h/${slug}/privacidad` : undefined}
         termsHref={legalTermsComplete(hotel.settings, hotel.legal) ? `/h/${slug}/terminos` : undefined}
       />
@@ -432,25 +383,13 @@ export default async function ReservarPage({
     : null;
   const resumenAside =
     galeria && selectedCategory && hasDates && partVisible(elegirParts, "resumen") ? (
-      <aside
-        data-guest-part="resumen"
-        data-guest-screen="elegir"
-        className="guest-resumen mt-8 hidden p-5 lg:sticky lg:top-20 lg:mt-0 lg:block"
-      >
-        <p className="text-sm font-semibold">{selectedCategory.name}</p>
-        <p className="mt-1 text-sm text-white/85">
-          {formatPortalDate(checkin!, lang)} → {formatPortalDate(checkout!, lang)} · {nights}{" "}
-          {nights === 1 ? t.noche : t.noches}
-        </p>
-        {resumenTotal != null && (
-          <p className="mt-3 flex items-baseline justify-between">
-            <span className="text-sm font-semibold uppercase tracking-wide">{t.total}</span>
-            <span className="guest-resumen-total text-2xl font-extrabold">
-              {t.desde} {pesos(resumenTotal)}
-            </span>
-          </p>
-        )}
-      </aside>
+      <ResumenPart
+        title={partText("elegir", "resumen").title}
+        name={selectedCategory.name}
+        datesLine={`${formatPortalDate(checkin!, lang)} → ${formatPortalDate(checkout!, lang)} · ${nights} ${nights === 1 ? t.noche : t.noches}`}
+        totalLabel={t.total}
+        totalText={resumenTotal != null ? `${t.desde} ${pesos(resumenTotal)}` : undefined}
+      />
     ) : null;
 
   const mainColumn = (
@@ -471,7 +410,14 @@ export default async function ReservarPage({
   );
 
   return (
-    <div className={galeria ? "guest-galeria" : undefined}>
+    <div
+      className={
+        galeria
+          ? `guest-galeria${guestScreens?.options?.borders === "rectos" ? " guest-borders-rectos" : ""}`
+          : undefined
+      }
+      style={guestFontStyle}
+    >
       {galeria ? (code ? heroConfirmacion : heroElegir) : null}
       <div
         className={
@@ -500,67 +446,47 @@ export default async function ReservarPage({
 
       {code && (
         <>
-          <div
-            data-guest-part="resultado"
-            data-guest-screen="confirmacion"
-            className={
-              galeria
-                ? "guest-card mt-4 rounded border border-transparent bg-white p-5"
-                : "mt-4 rounded-xl border border-emerald-300 bg-emerald-50 p-4"
+          <ResultadoPart
+            galeria={galeria}
+            title={partText("confirmacion", "resultado").title ?? t.solicitudEnviada}
+            codeLabel={
+              createdBooking?.status === "pending" ? t.numeroSolicitud : t.numeroReserva
             }
+            code={code}
+            pendingText={
+              createdBooking?.status === "pending" ? t.pendienteConfirmacion : undefined
+            }
+            totalLabel={t.total}
+            totalText={createdBooking ? pesos(createdBooking.total_cents) : "—"}
+            pagasAhoraLabel={
+              createdBooking?.deposit_cents != null &&
+              createdBooking.deposit_cents < createdBooking.total_cents
+                ? t.pagasAhora
+                : undefined
+            }
+            pagasAhoraText={
+              createdBooking?.deposit_cents != null &&
+              createdBooking.deposit_cents < createdBooking.total_cents
+                ? pesos(createdBooking.deposit_cents)
+                : undefined
+            }
+            restoLabel={
+              createdBooking?.deposit_cents != null &&
+              createdBooking.deposit_cents < createdBooking.total_cents
+                ? t.restoEnHotel
+                : undefined
+            }
+            restoText={
+              createdBooking?.deposit_cents != null
+                ? pesos(createdBooking.total_cents - createdBooking.deposit_cents)
+                : undefined
+            }
+            payAction={initiateWebPayment}
+            slug={slug}
+            payCode={code}
+            payToken={token}
+            payLabel={t.pagarOnline}
           >
-            {galeria && (
-              <h2 className="text-2xl font-extrabold tracking-tight text-[var(--site-text)]">
-                {t.solicitudEnviada}
-              </h2>
-            )}
-            <p className={`text-sm font-semibold ${galeria ? "mt-3" : ""}`}>
-              {createdBooking?.status === "pending" ? t.numeroSolicitud : t.numeroReserva}:{" "}
-              <span className="font-mono">{code}</span>
-            </p>
-            {createdBooking?.status === "pending" ? (
-              <p className="mt-1 text-sm text-stone-700">{t.pendienteConfirmacion}</p>
-            ) : null}
-            {createdBooking && (
-              <div className={galeria ? "guest-dark mt-3 space-y-1 rounded p-4 text-sm" : "mt-2 space-y-1 text-sm"}>
-                <p className="flex justify-between">
-                  <span className="text-stone-600">{t.total}</span>
-                  <span className={`font-semibold ${galeria ? "guest-accent-text" : ""}`}>
-                    {pesos(createdBooking.total_cents)}
-                  </span>
-                </p>
-                {createdBooking.deposit_cents != null &&
-                  createdBooking.deposit_cents < createdBooking.total_cents && (
-                    <>
-                      <p className="flex justify-between">
-                        <span className="text-stone-600">{t.pagasAhora}</span>
-                        <span className="font-semibold">
-                          {pesos(createdBooking.deposit_cents)}
-                        </span>
-                      </p>
-                      <p className="flex justify-between">
-                        <span className="text-stone-600">{t.restoEnHotel}</span>
-                        <span>
-                          {pesos(createdBooking.total_cents - createdBooking.deposit_cents)}
-                        </span>
-                      </p>
-                    </>
-                  )}
-              </div>
-            )}
-            <form action={initiateWebPayment} className="mt-3">
-              <input type="hidden" name="slug" value={slug} />
-              <input type="hidden" name="code" value={code} />
-              {token && <input type="hidden" name="token" value={token} />}
-              <button
-                type="submit"
-                className={`rounded-lg bg-[var(--site-accent)] px-4 py-2 text-sm font-semibold text-[var(--site-text)] transition-transform hover:-translate-y-0.5 ${
-                  galeria ? "w-full" : ""
-                }`}
-              >
-                {t.pagarOnline}
-              </button>
-            </form>
             {hotel.contact &&
             (hotel.contact.whatsapp || hotel.contact.phone || hotel.contact.email) ? (
               <details className="mt-3">
@@ -619,7 +545,7 @@ export default async function ReservarPage({
                 Completar datos de los huéspedes
               </Link>
             )}
-          </div>
+          </ResultadoPart>
           {galeria && (
             <p className="mt-6 text-center">
               <Link

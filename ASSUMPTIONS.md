@@ -733,6 +733,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** el árbol publicado (`9e45ca5`) es el del PR #298 ya verificado en su rama (puertas y E2E tocadas en verde, CI verde), sin cambios de código entre el merge y el deploy; la comprobación posterior fue solo de lectura con la cuenta de pruebas (entrar y abrir pantallas), sin crear reservas ni aplicar migración alguna (0 pendientes confirmado por lectura antes de publicar).
 - **Impacto si cambia:** si entre el merge y el deploy apareciera un commit de código ajeno en master, la evidencia dejaría de cubrir lo publicado y habría que frenar y re-verificar antes de desplegar.
 
+## A-209 - En la previa del editor, el marco celular fuerza el apilado y omite el resumen lateral (D-393)
+
+- **Supuesto:** las media queries de Tailwind responden al ancho del navegador, no al marco de 390 px de la vista previa; por eso en el marco celular la previa apila buscador y tarjetas (con `forceMobile`) y no dibuja el resumen lateral (que en el celular real también va oculto: `hidden lg:block`). La foto de zona (arriba/centro/abajo) se aplica con `objectPosition`/`backgroundPosition` sobre la foto elegida o la del sitio.
+- **Impacto si cambia:** si el editor rediseñado previsualizara con ancho real de dispositivo (iframe), el resumen y las grillas `sm:`/`lg:` se comportarían solos y habría que sacar el forzado; mientras tanto, una pantalla renderizada en marco celular puede diferir en esos detalles de la misma pantalla a ancho de navegador intermedio.
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.

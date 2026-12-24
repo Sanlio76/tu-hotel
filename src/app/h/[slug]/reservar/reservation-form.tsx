@@ -36,6 +36,8 @@ export function ReservationForm({
   galeria = false,
   privacyHref,
   termsHref,
+  preview = false,
+  partTexts,
 }: {
   slug: string;
   hotelId: string;
@@ -66,6 +68,15 @@ export function ReservationForm({
   /** Enlaces legales del texto antes de enviar (solo si la página existe). */
   privacyHref?: string;
   termsHref?: string;
+  /** Vista previa del editor (Etapa 2): no envía nada al servidor. */
+  preview?: boolean;
+  /** Textos de edición básica por parte (Etapa 2), ya resueltos por idioma. */
+  partTexts?: {
+    submitLabel?: string;
+    pagoResumenTitle?: string;
+    pagoOpcionesTitle?: string;
+    pagoAccionesTitle?: string;
+  };
 }) {
   const [adults, setAdults] = useState(1);
   const [ages, setAges] = useState<string[]>([]);
@@ -320,10 +331,10 @@ export function ReservationForm({
       )}
       <button
         type="submit"
-        disabled={noPrice}
+        disabled={noPrice || preview}
         className="w-full disabled:cursor-not-allowed disabled:opacity-50 rounded-lg bg-[var(--site-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--site-text)] transition-transform hover:-translate-y-0.5"
       >
-        {t.enviarSolicitud}
+        {partTexts?.submitLabel ?? t.enviarSolicitud}
       </button>
     </>
   );
@@ -339,7 +350,11 @@ export function ReservationForm({
   );
 
   return (
-    <form action={submitWebBooking} className="mt-4 space-y-3">
+    <form
+      action={submitWebBooking}
+      onSubmit={preview ? (e) => e.preventDefault() : undefined}
+      className="mt-4 space-y-3"
+    >
       <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="hotelId" value={hotelId} />
       <input type="hidden" name="categoryId" value={category.id} />
@@ -490,6 +505,17 @@ export function ReservationForm({
 
       {pagoRendered.map((id) => (
         <div key={id} data-guest-part={id} data-guest-screen="pago">
+          {((id === "resumen" && partTexts?.pagoResumenTitle) ||
+            (id === "opciones" && partTexts?.pagoOpcionesTitle) ||
+            (id === "acciones" && partTexts?.pagoAccionesTitle)) && (
+            <h3 className="mb-2 text-sm font-semibold tracking-wide text-stone-600 uppercase">
+              {id === "resumen"
+                ? partTexts?.pagoResumenTitle
+                : id === "opciones"
+                  ? partTexts?.pagoOpcionesTitle
+                  : partTexts?.pagoAccionesTitle}
+            </h3>
+          )}
           {pagoBlocks[id]}
         </div>
       ))}
