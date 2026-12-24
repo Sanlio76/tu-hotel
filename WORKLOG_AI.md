@@ -10380,3 +10380,15 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Paso 5 — NO ejecutado (freno por la regla de la secuencia):** al no pasar todo, **no se publicó**. El sitio sigue en el Worker `43ab12c0-0490-4804-ab4c-3a1e7416842c` (smoke raíz 307 / health 200 verificado al frenar). La base queda con la 0157 aplicada y el código publicado anterior, combinación compatible (el backfill solo creó filas con defaults; `create_hotel` y `publish_website_content` nuevos conservan firma y el código viejo los usa igual).
 
 **Pendiente:** resolver el dato contaminado o la aserción (fuera de esta autorización: nada de SQL a mano ni anulaciones sin pedido) y recién ahí reintentar E2E/publicación con nueva autorización. Este registro va en rama de documentación con su PR.
+
+## 2026-12-23 22:35 (-03:00) - Publicación de la 0157 aceptando la falla de comercio por dato del día (Worker `4e84d231…`) (8.407)
+
+**Contexto:** el responsable confirmó en el mismo mensaje que el cargo de $ 20.250 era de pruebas nuestras de hoy, **aceptó la falla puntual de `comercio.spec` por ese motivo** y autorizó publicar ahora con `npm run deploy:cloudflare` desde master actualizado, verificando antes que no hubiera deploys ni migraciones ajenas y que desde la suite completa solo hubiera cambios de documentación (si no, frenar); sin anular ventas ni cambiar pruebas. Quedaron anotadas en BACKLOG sin arreglar: la dependencia de `comercio.spec` del día sin otras ventas (E.274) y la vista Celular del editor con textos al tamaño mínimo por `forceMobile` sin medición de ancho (E.275).
+
+**Hecho comprobado:**
+- **Chequeos previos (todos en verde):** diff `c2ed542..origin/master` = solo los 4 archivos de registro (`edbc07b`, documentación del freno); Worker vigente reconfirmado `43ab12c0-0490-4804-ab4c-3a1e7416842c` justo antes del deploy, sin deploys ajenos; migraciones: 155 registradas con última `0157` y **0 pendientes** (la 0155 sigue solo en el PR #282 sin mergear; la 0156 sigue en borrador en `docs/e242/`).
+- **Deploy:** `npm run deploy:cloudflare` al primer intento (exit 0) desde `edbc07b`. **Worker nuevo: `4e84d231-631f-4e5b-8666-c367863343ec`** (Total Upload 16.004,43 KiB / gzip 3.310,73 KiB; Startup reportado 560 ms). Punto de vuelta: `43ab12c0-0490-4804-ab4c-3a1e7416842c`. Sin cambios de variables/secrets.
+- **Smoke sin sesión:** raíz 307 a `/login`, `/h/demo-giraldilla` 200, `/login` 200, `/api/health` 200.
+- **Efecto vigente:** publicado el código de la 0157 (migración ya aplicada en 8.406 + guardados con control de filas). Los hoteles nuevos ya nacen con su fila de `website_content` y los existentes quedaron completados por el backfill; guardar/publicar sin fila ahora devuelve error en vez de fingir éxito.
+
+**Pendiente:** merge de este registro. Siguen abiertos sin tocar: PR #282 (0155, sin mergear ni aplicar) y el borrador 0156 de E.242; anotadas sin arreglar E.274 (aserción de comercio) y E.275 (vista Celular del editor).
