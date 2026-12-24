@@ -10777,3 +10777,17 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Arreglo en rama `fix-preview-login` (sin mergear ni publicar):** la ruta interna captura el `UNAUTHENTICATED` de `requirePermission` y redirige a `/login` (con sesión pero sin permiso sigue el error de siempre); la E2E cierra la página del editor y espera antes de restaurar el borrador. Verificado en local: sin sesión responde 307 a `/login`; typecheck/lint 0 y `npm test` 684+497. No se re-corrió la E2E de edición en este mensaje (escribe el borrador del demo y restaurarlo requería la excepción de autorización del mensaje anterior).
 
 **Pendiente:** autorización para mergear/publicar el arreglo (y para limpiar el residuo del borrador del demo). El PR #282 (0155) sigue abierto sin mergear ni aplicar.
+
+## 2026-12-24 20:37 (-03:00) - Arreglo publicado: la previa de pantallas sin sesión manda al login; borrador del demo limpio desde el editor (8.433)
+
+**Contexto:** autorización del responsable para corregir y mergear el PR #301, publicar, y limpiar el borrador del demo solo desde el editor (sin SQL de escritura, sin migraciones y sin tocar otros hoteles).
+
+**Hecho comprobado:**
+- **Corrección de la E2E:** el `finally` esperaba con `page.waitForTimeout` después de cerrar la página (eso lanzaba y el borrador no se restauraba): ahora espera con timer de Node, revisa el `error` del `update` de Supabase y **verifica leyendo** que el borrador restaurado quedó igual al original.
+- **Merge:** PR #301 mergeado (`6f01b78`) con CI en verde, tras typecheck/lint 0 y `npm test` 684+497 en la rama. Sin migraciones en el PR.
+- **Pre-publicación:** Worker vigente reconfirmado `c56ada4f…` (100 %) y diff de `supabase/migrations/` desde esa versión vacío (sin migraciones nuevas): se publicó (`c28c6d06-249a-4e41-ace7-e36943fe651d`, Startup 410 ms). Punto de vuelta anterior: `c56ada4f…`.
+- **Verificaciones en vivo:** `/preview/{hotelId}/pantallas` sin sesión responde **307 a `/login`** (sin error 500) ✓; esa ruta mantiene `frame-ancestors 'self'` + `SAMEORIGIN` y las demás `'none'`/`DENY` ✓; `/h/demo-giraldilla/reservar` y `lagiraldilla.tuhotel.app/reservar` cargan 200 ✓; con la cuenta de pruebas, Páginas → Reservar muestra la vista previa en el editor ✓ (sin errores). No hizo falta rollback.
+- **Borrador del demo (solo lectura primero):** el resto del contenido era igual al publicado; la única diferencia era `guestScreens` (estilo Galería + título de prueba). Desde el editor en local (la cuenta de pruebas enroló MFA en producción y el helper no conserva el secreto; en local/staging la exigencia está desactivada, D-080): «Volver al original» en Reservar y estilo de vuelta a «Como hoy» (igual que lo publicado), guardando solo el borrador: quedó `guestScreens` ausente en ambos y **mismo SHA-256 del JSON** (borrador = publicado). Sin publicar cambios del sitio.
+- **E2E re-corrida una vez** con el borrador ya limpio: `guest-screens-editor` **1 passed** y el borrador quedó igual al volver a leerlo (mismo SHA), como exige el nuevo `finally`.
+
+**Pendiente:** merge de este registro. El PR #282 (0155) sigue abierto sin mergear ni aplicar; la Etapa 3 (posición libre) va después del rediseño del editor (E.276); E.283 anotada.

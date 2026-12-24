@@ -749,6 +749,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** el guardado automático del editor (debounce) puede escribir el borrador después de que la prueba lo restaura por fuera, dejando residuos (pasó con el título de la E2E de pantallas del huésped); por eso esa E2E ahora cierra la página del editor y espera antes de restaurar el `draft` original capturado al inicio.
 - **Impacto si cambia:** si el editor guardara también al cerrar/desmontar, el residuo podría reaparecer aun cerrando primero; habría que restaurar después de confirmar que no quedan guardados en vuelo (o guardar el estado final desde el propio editor).
 
+## A-212 - La cuenta de pruebas enroló MFA en producción: las verificaciones con editor van en local/staging (D-397)
+
+- **Supuesto:** al entrar con la cuenta de pruebas a producción quedó enrolado un factor TOTP (la pantalla de seguridad lo activó en ese ingreso) y el helper de la suite no conserva su secreto, así que un login fresco en producción se frena en el desafío `/mfa`; en local/staging la exigencia sigue desactivada (D-080) y el editor funciona igual contra la misma base. La limpieza del borrador del demo y la E2E se corrieron por eso desde el editor en local.
+- **Impacto si cambia:** si se exige MFA también en staging, esas verificaciones con la cuenta de pruebas van a necesitar el secreto guardado por la suite (o un ingreso por sesión ya enrolada) en vez de asumir el bypass local.
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.
