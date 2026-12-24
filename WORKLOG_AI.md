@@ -10405,3 +10405,15 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, `npm test` **610 unitarias + 479 de base**. E2E según D-336: **ninguna spec existente ejercita `worker.ts`** (la suite corre `next start`, que no pasa por el Worker de Cloudflare), así que no hay E2E local que cubra este enrutado; la verificación real será el smoke del subdominio tras una publicación autorizada. Queda declarado en el PR.
 
 **Pendiente:** revisión de este PR (sin mergear ni publicar por pedido expreso) y OK del responsable para seguir con la Etapa 1 (propuesta de guardado del estilo/posiciones dentro del contenido del sitio, sin migración salvo aviso previo con SQL). Sin capturas de la corrección hasta publicar: la evidencia de esta etapa es la reproducción 404 en producción + la prueba unitaria.
+
+## 2026-12-24 00:04 (-03:00) - Etapa 0 mergeada y publicada: «Reservar» abre en el subdominio (Worker `bb5f7fd1…`) (8.409)
+
+**Contexto:** autorización expresa del responsable en el mismo mensaje para mergear el PR #287 y publicar desde master actualizado, verificando antes que el Worker vigente fuera `4e84d231-631f-4e5b-8666-c367863343ec` (si era otro, frenar), y probar después en `lagiraldilla.tuhotel.app` que «Reservar» abra la pantalla sin enviar ninguna solicitud. Sin escrituras en la base ni migraciones en esta secuencia.
+
+**Hecho comprobado:**
+- **Merge:** PR #287 mergeado (`88ba523`, CI verde sobre `16c21dc`); master actualizado a ese merge antes de publicar.
+- **Worker previo reconfirmado** `4e84d231-631f-4e5b-8666-c367863343ec` (sin deploys ajenos) inmediatamente antes del deploy.
+- **Deploy:** `npm run deploy:cloudflare` al primer intento (exit 0) desde master `88ba523`. **Worker nuevo: `bb5f7fd1-fa8e-4155-9f57-35d863d06991`** (Total Upload 16.004,70 KiB / gzip 3.311,13 KiB; Startup 645 ms). Punto de vuelta: `4e84d231-631f-4e5b-8666-c367863343ec`.
+- **Prueba en el subdominio (solo GET, sin enviar solicitudes):** la home de `lagiraldilla.tuhotel.app` enlaza el encabezado a `/h/lagiraldilla/reservar` y esa ruta ahora responde **200** con la pantalla de reserva (formulario presente; antes 404). Smoke general: raíz 307 a `/login`, demo/login/health 200.
+
+**Pendiente:** merge de este registro. Sigue la Etapa 1 con propuesta previa presentada al responsable y freno hasta su OK (ver propuesta en el informe: clave opcional validada dentro del JSON del contenido del sitio, borrador/publicado sin migración). El PR #282 (0155) sigue abierto sin mergear ni aplicar.
