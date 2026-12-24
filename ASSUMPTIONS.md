@@ -713,6 +713,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** el «ingreso» del art. 2 inc. c es el momento en que empieza el servicio en la zona del hotel: su `guest_checkin_time` si está cargado y, en su defecto, el inicio local del día de check-in. `zonedWallTimeToUtcMs` resuelve el desvío con `Intl` en dos pasadas (borde de horario de verano incluido en la segunda); una zona inválida cae a UTC.
 - **Impacto si cambia:** si un hotel carga una hora de ingreso pero en la práctica recibe antes, la marca «más/menos de 24 h» puede correrse en esas horas; es solo informativa para el hotel y nunca rechaza el pedido, así que el impacto es de lectura, no de derecho.
 
+## A-205 - La fila de prueba demo queda como evidencia visible del flujo completo (D-389)
+
+- **Supuesto:** el pedido `QA-PRUEBA` resuelto (nota «Prueba») se conserva en el panel del demo como evidencia de punta a punta (formulario público → código ARR → bandeja → resolución), igual que las solicitudes demo de capturas anteriores que vencen solas; no se borra porque el hotel no tiene borrado de estos pedidos por diseño (0159).
+- **Impacto si cambia:** si el demo se usa en una evaluación con terceros, la fila puede confundirse con un pedido real; lleva código y nota inconfundibles («QA-PRUEBA»/«Prueba») y ningún dato personal (contacto `qa@demo.local`).
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.
