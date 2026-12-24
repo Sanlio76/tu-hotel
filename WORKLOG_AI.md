@@ -10690,3 +10690,15 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, `npm test` **674 + 497**; E2E `panel` + `onboarding` una vez = **4 passed + 1 skipped** (recepción sin credencial local).
 
 **Pendiente:** confirmar 0 migraciones pendientes y Worker `83f302e1…` vigente; recién entonces mergear el PR #298 y publicar. Si alguna confirmación no coincide, frenar sin mergear.
+
+## 2026-12-24 16:37 (-03:00) - Publicación de Inicio con ajustes (Worker `c56ada4f…`) (8.428)
+
+**Contexto:** merge y publicación autorizados por el responsable en el mensaje de los ajustes, condicionados a confirmar antes 0 migraciones pendientes y Worker `83f302e1…` vigente (si era otro, frenar). Sin migraciones aplicadas en esta secuencia (la rama no trae ninguna nueva).
+
+**Hecho comprobado:**
+- **Confirmaciones previas:** migraciones — 157 registradas, última `0159`, **0 pendientes** (lectura del registro contra los archivos de la rama); Worker vigente reconfirmado `83f302e1-de19-42a0-ad95-3b0bdf892a73` (100 %) sin deploys ajenos.
+- **Merge:** PR #298 mergeado (`9e45ca5`) con CI verde sobre `781f4d5`; puertas en la rama verificadas en 8.427.
+- **Deploy:** `npm run deploy:cloudflare` al primer intento (exit 0) desde `9e45ca5`. **Worker nuevo: `c56ada4f-6d1f-4af2-b102-e1bbf5d91ac0`** (Upload 14.994,57 KiB / gzip 3.109,37 KiB; Startup 365 ms). Punto de vuelta: `83f302e1-de19-42a0-ad95-3b0bdf892a73`.
+- **Comprobación posterior (solo mirando, con la cuenta de pruebas):** el login entra directo a `/dashboard/{hotel}/inicio` («Hola, Dueña», checklist con los textos y verbos nuevos, números, accesos con «Nueva reserva» lleno y movimientos agrupados «23 solicitudes de reserva nuevas · hoy 13:05»); Calendario, Reservas y Recepción abren bien con sus títulos. Capturas `p4-inicio.png`, `p4-calendar.png`, `p4-bookings.png`, `p4-reception.png`. Salud: raíz 307, health 200. Sin necesidad de rollback. Sin reservas creadas.
+
+**Pendiente:** merge de este registro. El PR #282 (0155) sigue abierto sin mergear ni aplicar; la Etapa 2 de plantillas sigue a la espera de OK (E.276); E.282 (post editor nuevo) anotado sin programar.

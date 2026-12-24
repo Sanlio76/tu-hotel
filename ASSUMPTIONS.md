@@ -728,6 +728,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** la franja lateral venía del contenedor `max-w-6xl` centrado del layout del panel; en vez de forzar anchos de viewport (con riesgo de scroll horizontal), las pantallas con `.inicio-scope` pintan el `body` con el mismo crema (`body:has(.inicio-scope)`), así el fondo se ve parejo sin tocar el layout ni otras pantallas.
 - **Impacto si cambia:** un navegador sin `:has()` vería la franja anterior (solo cosmético); si otra pantalla del panel adoptara `.inicio-scope` sin querer el fondo crema, heredaría también el fondo parejo.
 
+## A-208 - La evidencia de esta publicación es la verificación de la rama más las confirmaciones previas (D-392)
+
+- **Supuesto:** el árbol publicado (`9e45ca5`) es el del PR #298 ya verificado en su rama (puertas y E2E tocadas en verde, CI verde), sin cambios de código entre el merge y el deploy; la comprobación posterior fue solo de lectura con la cuenta de pruebas (entrar y abrir pantallas), sin crear reservas ni aplicar migración alguna (0 pendientes confirmado por lectura antes de publicar).
+- **Impacto si cambia:** si entre el merge y el deploy apareciera un commit de código ajeno en master, la evidencia dejaría de cubrir lo publicado y habría que frenar y re-verificar antes de desplegar.
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.
