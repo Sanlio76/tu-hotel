@@ -5,6 +5,7 @@ import { requirePermission, getSession } from "@/lib/auth/session";
 import { isAppError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/server";
 import { invalidDraftMessage, websiteContentSchema } from "@/lib/website-schema";
+import { guestScreensSaveError } from "@/lib/guest-screens";
 
 export type SaveResult = { ok: boolean; error?: string; proposed?: boolean };
 
@@ -25,6 +26,8 @@ export async function saveDraft(
   if (!parsed.success) {
     return { ok: false, error: invalidDraftMessage() };
   }
+  const gsError = guestScreensSaveError(parsed.data.guestScreens);
+  if (gsError) return { ok: false, error: gsError };
 
   const supabase = await createClient();
   const { error, count } = await supabase
@@ -87,6 +90,8 @@ export async function saveAndPublish(
   if (!parsed.success) {
     return { ok: false, error: invalidDraftMessage() };
   }
+  const gsError = guestScreensSaveError(parsed.data.guestScreens);
+  if (gsError) return { ok: false, error: gsError };
   // Toda foto publicada necesita descripción (accesibilidad y buscadores).
   const missingAlt = imagesMissingAlt(parsed.data);
   if (missingAlt.length > 0) {

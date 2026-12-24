@@ -5,6 +5,8 @@
  * y agrega las funciones que hablan con Supabase.
  */
 
+import type { GuestScreens } from "./guest-screens";
+
 export type Theme = {
   primary: string;
   accent: string;
@@ -171,6 +173,11 @@ export type WebsiteContent = {
    * páginas en su orden con su título: los sitios viejos no cambian.
    */
   nav?: WebsiteNavItem[];
+  /**
+   * Estilo y partes de las pantallas del huésped (Reservar y Mi estadía).
+   * Si falta, esas pantallas se ven como siempre (Etapa 1 plantillas).
+   */
+  guestScreens?: GuestScreens;
 };
 
 export const DEFAULT_THEME: Theme = {

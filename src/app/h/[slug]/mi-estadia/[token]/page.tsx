@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -14,7 +15,16 @@ import {
   resolveGuestPortalLayout,
   visibleBlocks,
 } from "@/lib/guest-portal-layout";
+import {
+  GUEST_WHATSAPP_GREEN,
+  guestScreensOf,
+  resolveGuestParts,
+  stripInvalidGuestScreens,
+  type GuestScreens,
+} from "@/lib/guest-screens";
 import { isModuleEnabled } from "@/lib/hotel-modules";
+import { homeCoverPhoto } from "@/lib/website";
+import { websiteContentSchema } from "@/lib/website-schema";
 import { parseLang, T } from "@/lib/translations";
 import { titleCaseName } from "@/lib/format";
 import {
@@ -25,6 +35,7 @@ import {
 import { createAnonClient } from "@/lib/supabase/anon";
 
 import { LanguageSwitcher } from "../../language-switcher";
+import "../../guest-galeria.css";
 
 import type { CompanionItem, OneTimeCodeItem } from "./actions";
 import { CheckinAnchorRedirect } from "./checkin-anchor";
@@ -233,6 +244,26 @@ export default async function GuestPortalPage({
     .maybeSingle();
   const guestSettings = (hotelSettingsRow?.settings ?? {}) as Record<string, unknown>;
 
+  // Plantillas del huésped (Etapa 1): el estilo Galería es solo piel; los
+  // bloques, el orden y las páginas configurados por el hotel no cambian.
+  // Sin estilo elegido (o contenido inválido), todo se ve como hoy.
+  const { data: contentRow } = await supabase
+    .from("website_content")
+    .select("published")
+    .eq("hotel_id", info.hotel.id)
+    .maybeSingle();
+  const publishedParsed = websiteContentSchema.safeParse(
+    stripInvalidGuestScreens(contentRow?.published ?? null),
+  );
+  const siteContent = publishedParsed.success ? publishedParsed.data : null;
+  const guestScreens: GuestScreens | undefined = siteContent
+    ? guestScreensOf(siteContent)
+    : undefined;
+  const galeria = guestScreens?.style === "galeria";
+  const miEstadiaParts = resolveGuestParts("mi-estadia", guestScreens?.screens?.["mi-estadia"]);
+  const partVisible = (id: string) => miEstadiaParts.find((p) => p.id === id)?.visible ?? true;
+  const cover = galeria && siteContent ? homeCoverPhoto(siteContent) : null;
+
   // Agenda de actividades (Paquete 24, Paso 3): mismos datos y mismo criterio
   // que la agenda pública del hotel. Sin módulo Agenda activo (o sin ciudad,
   // o sin próximos eventos) la sección no se muestra.
@@ -331,8 +362,12 @@ export default async function GuestPortalPage({
   });
   const inStay = todayStr >= booking.check_in && todayStr <= booking.check_out;
   const hasPin = booking.has_charge_pin ?? booking.status === "checked_in";
-  const cardClass = "rounded-2xl border border-stone-200 bg-white p-5 shadow-sm";
-  const headingClass = "text-lg font-semibold text-[var(--site-primary)]";
+  const cardClass = galeria
+    ? "guest-card rounded border border-transparent bg-white p-5 shadow-none"
+    : "rounded-2xl border border-stone-200 bg-white p-5 shadow-sm";
+  const headingClass = galeria
+    ? "text-lg font-extrabold text-[var(--site-primary)]"
+    : "text-lg font-semibold text-[var(--site-primary)]";
 
   // Vista por bloques compartida con la vista previa de Configuración
   // (Paquete 26, M2): mismo componente; PIN y check-in entran por slot con
@@ -406,32 +441,10 @@ export default async function GuestPortalPage({
     />
   );
 
-  return (
-    <div className="mx-auto w-full max-w-2xl space-y-4 px-4 pb-6 sm:px-6 sm:py-10">
-      <section className="-mx-4 rounded-b-3xl bg-[var(--site-primary)] px-5 pt-6 pb-6 text-white shadow-sm sm:mx-0 sm:rounded-3xl sm:px-6 sm:py-6">
-        <div className="flex items-start justify-between gap-3">
-          <p className="pt-3 text-sm text-white/80">{hotel.name}</p>
-          <LanguageSwitcher lang={lang} tone="light" />
-        </div>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight">
-          {firstName
-            ? lang === "en"
-              ? `Hello, ${firstName}`
-              : `Hola, ${firstName}`
-            : t.miEstadia}
-        </h1>
-        <p className="mt-1 text-sm text-white/85">
-          {[
-            (booking.room_codes ?? []).length
-              ? `${lang === "en" ? "Room" : "Habitación"} ${(booking.room_codes ?? []).join(", ")}`
-              : null,
-            shortStayRange(booking.check_in, booking.check_out, lang),
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
-      </section>
-
+  // Partes de Mi estadía (Etapa 1): el orden y las páginas de los bloques
+  // configurados no cambian; solo se visten cuando el estilo está elegido.
+  const bloquesPart = (
+    <div className="space-y-4">
       {role === "companion" && (
         <p
           data-testid="companion-banner"
@@ -492,47 +505,12 @@ export default async function GuestPortalPage({
           ctx={blockCtx}
           pinSlot={pinSlot}
           checkinSlot={checkinSlot}
+          galeria={galeria}
         />
       ))}
 
-      {role === "titular" && (
-        <CompanionShare token={token} slug={slug} lang={lang} initial={initialCompanions} />
-      )}
-
-      {oneTimeEnabled && (
-        <OneTimeCodeShare
-          token={token}
-          lang={lang}
-          ttlMinutes={info.hotel.one_time_charge_code_ttl_minutes ?? 120}
-          maxCents={info.hotel.one_time_charge_code_max_cents ?? null}
-          currency="ARS"
-          companions={initialCompanions}
-          initial={initialOneTimeCodes}
-        />
-      )}
-
-      {(hotel.address || hotel.arrival_instructions) && (
-        <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-semibold text-[var(--site-primary)]">{t.comoLlegar}</h2>
-          {hotel.address && <p className="mt-2 text-sm text-stone-700">{hotel.address}</p>}
-          {hotel.arrival_instructions && (
-            <p className="mt-2 whitespace-pre-wrap text-sm text-stone-700">
-              {hotel.arrival_instructions}
-            </p>
-          )}
-          <a
-            href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-3 inline-block rounded-lg bg-[var(--site-primary)] px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
-          >
-            {t.verMapa}
-          </a>
-        </section>
-      )}
-
-      <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-semibold text-[var(--site-primary)]">{t.wifi}</h2>
+      <section className={cardClass}>
+        <h2 className={headingClass}>{t.wifi}</h2>
         {hotel.wifi_ssid ? (
           <div className="mt-3 flex items-start justify-between gap-3 text-sm">
             <div className="min-w-0 space-y-3">
@@ -561,62 +539,167 @@ export default async function GuestPortalPage({
           <p className="mt-2 text-sm text-stone-500">{t.wifiSoloEstadia}</p>
         )}
       </section>
+    </div>
+  );
 
+  const compartirPart = (
+    <div className="space-y-4">
       {role === "titular" && (
-      <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-semibold text-[var(--site-primary)]">{t.consumos}</h2>
-        {charges.length === 0 ? (
-          <p className="mt-2 text-sm text-stone-500">{t.sinConsumos}</p>
-        ) : (
-          <ul className="mt-3 divide-y divide-stone-100 text-sm">
-            {charges.map((c, i) => (
-              <li key={i} className="flex items-center justify-between gap-3 py-2">
-                <span>
-                  {c.description}
-                  {c.one_time_code_id && (
-                    <span className="block text-xs text-stone-500">
-                      {lang === "en" ? "Authorized by you · one-time code" : "Autorizado por vos · código de un solo uso"}
-                    </span>
-                  )}
-                </span>
-                <span className="font-medium">{pesos(c.amount_cents, lang)}</span>
-              </li>
-            ))}
-          </ul>
+        <CompanionShare token={token} slug={slug} lang={lang} initial={initialCompanions} />
+      )}
+      {oneTimeEnabled && (
+        <OneTimeCodeShare
+          token={token}
+          lang={lang}
+          ttlMinutes={info.hotel.one_time_charge_code_ttl_minutes ?? 120}
+          maxCents={info.hotel.one_time_charge_code_max_cents ?? null}
+          currency="ARS"
+          companions={initialCompanions}
+          initial={initialOneTimeCodes}
+        />
+      )}
+    </div>
+  );
+
+  const llegadaPart = (hotel.address || hotel.arrival_instructions) && (
+    <section className={cardClass}>
+      <h2 className={headingClass}>{t.comoLlegar}</h2>
+      {hotel.address && <p className="mt-2 text-sm text-stone-700">{hotel.address}</p>}
+      {hotel.arrival_instructions && (
+        <p className="mt-2 whitespace-pre-wrap text-sm text-stone-700">
+          {hotel.arrival_instructions}
+        </p>
+      )}
+      <a
+        href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="mt-3 inline-block rounded-lg bg-[var(--site-primary)] px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+      >
+        {t.verMapa}
+      </a>
+    </section>
+  );
+
+  const cuentaPart = role === "titular" && (
+    <section className={cardClass}>
+      <h2 className={headingClass}>{t.consumos}</h2>
+      {charges.length === 0 ? (
+        <p className="mt-2 text-sm text-stone-500">{t.sinConsumos}</p>
+      ) : (
+        <ul className="mt-3 divide-y divide-stone-100 text-sm">
+          {charges.map((c, i) => (
+            <li key={i} className="flex items-center justify-between gap-3 py-2">
+              <span>
+                {c.description}
+                {c.one_time_code_id && (
+                  <span className="block text-xs text-stone-500">
+                    {lang === "en" ? "Authorized by you · one-time code" : "Autorizado por vos · código de un solo uso"}
+                  </span>
+                )}
+              </span>
+              <span className="font-medium">{pesos(c.amount_cents, lang)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <dl className="mt-4 space-y-1 border-t border-stone-200 pt-3 text-sm">
+        <p className="flex justify-between">
+          <span className="text-stone-500">{t.total}</span>
+          <span>{pesos(booking.total_cents, lang)}</span>
+        </p>
+        <p className="flex justify-between">
+          <span className="text-stone-500">{t.pagado}</span>
+          <span>{pesos(booking.paid_cents, lang)}</span>
+        </p>
+        <p className="flex justify-between text-base font-semibold">
+          <span>{t.saldo}</span>
+          <span>{pesos(booking.balance_cents, lang)}</span>
+        </p>
+        {booking.deposit_cents != null && booking.deposit_cents < booking.total_cents && (
+          <p className="text-xs text-stone-500">
+            {t.pagasAhora}: {pesos(booking.deposit_cents, lang)} · {t.restoEnHotel}:{" "}
+            {pesos(booking.total_cents - booking.deposit_cents, lang)}
+          </p>
         )}
-        <dl className="mt-4 space-y-1 border-t border-stone-200 pt-3 text-sm">
-          <p className="flex justify-between">
-            <span className="text-stone-500">{t.total}</span>
-            <span>{pesos(booking.total_cents, lang)}</span>
-          </p>
-          <p className="flex justify-between">
-            <span className="text-stone-500">{t.pagado}</span>
-            <span>{pesos(booking.paid_cents, lang)}</span>
-          </p>
-          <p className="flex justify-between text-base font-semibold">
-            <span>{t.saldo}</span>
-            <span>{pesos(booking.balance_cents, lang)}</span>
-          </p>
-          {booking.deposit_cents != null && booking.deposit_cents < booking.total_cents && (
-            <p className="text-xs text-stone-500">
-              {t.pagasAhora}: {pesos(booking.deposit_cents, lang)} · {t.restoEnHotel}:{" "}
-              {pesos(booking.total_cents - booking.deposit_cents, lang)}
-            </p>
-          )}
-        </dl>
+      </dl>
+    </section>
+  );
+
+  const whatsappPart = whatsappDigits && (
+    <a
+      href={`https://wa.me/${whatsappDigits}?text=${whatsappText}`}
+      target="_blank"
+      rel="noopener noreferrer"
+      style={galeria ? { backgroundColor: GUEST_WHATSAPP_GREEN } : undefined}
+      className={
+        galeria
+          ? "block rounded px-4 py-3 text-center text-sm font-semibold uppercase tracking-wide text-white transition-transform hover:-translate-y-0.5"
+          : "block rounded-xl bg-[var(--site-accent)] px-4 py-3 text-center text-sm font-semibold text-[var(--site-text)] transition-transform hover:-translate-y-0.5"
+      }
+    >
+      {t.escribirHotel}
+    </a>
+  );
+
+  const miEstadiaBlocks: Record<string, ReactNode> = {
+    bloques: bloquesPart,
+    compartir: compartirPart,
+    llegada: llegadaPart,
+    cuenta: cuentaPart,
+    whatsapp: whatsappPart,
+  };
+
+  return (
+    <div
+      className={`${galeria ? "guest-galeria " : ""}mx-auto w-full max-w-2xl space-y-4 px-4 pb-6 sm:px-6 sm:py-10`}
+    >
+      {(!galeria || partVisible("hero")) && (
+      <section
+        data-guest-part="hero"
+        data-guest-screen="mi-estadia"
+        style={
+          galeria && cover
+            ? {
+                backgroundImage: `linear-gradient(to top, rgba(0,0,0,.55), rgba(0,0,0,.12)), url(${JSON.stringify(cover)})`,
+                backgroundSize: "cover",
+                backgroundPosition: "center",
+              }
+            : undefined
+        }
+        className="-mx-4 rounded-b-3xl bg-[var(--site-primary)] px-5 pt-6 pb-6 text-white shadow-sm sm:mx-0 sm:rounded-3xl sm:px-6 sm:py-6"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <p className="pt-3 text-sm text-white/80">{hotel.name}</p>
+          <LanguageSwitcher lang={lang} tone="light" />
+        </div>
+        <h1 className="mt-1 text-3xl font-bold tracking-tight">
+          {firstName
+            ? lang === "en"
+              ? `Hello, ${firstName}`
+              : `Hola, ${firstName}`
+            : t.miEstadia}
+        </h1>
+        <p className="mt-1 text-sm text-white/85">
+          {[
+            (booking.room_codes ?? []).length
+              ? `${lang === "en" ? "Room" : "Habitación"} ${(booking.room_codes ?? []).join(", ")}`
+              : null,
+            shortStayRange(booking.check_in, booking.check_out, lang),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
       </section>
       )}
 
-      {whatsappDigits && (
-        <a
-          href={`https://wa.me/${whatsappDigits}?text=${whatsappText}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="block rounded-xl bg-[var(--site-accent)] px-4 py-3 text-center text-sm font-semibold text-[var(--site-text)] transition-transform hover:-translate-y-0.5"
-        >
-          {t.escribirHotel}
-        </a>
-      )}
+      {miEstadiaParts
+        .filter((part) => part.visible)
+        .map((part) => (
+          <div key={part.id} data-guest-part={part.id} data-guest-screen="mi-estadia">
+            {miEstadiaBlocks[part.id]}
+          </div>
+        ))}
     </div>
   );
 }

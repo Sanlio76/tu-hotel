@@ -1,0 +1,156 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  guestScreensSaveError,
+  preserveGuestScreens,
+  resolveGuestParts,
+  sanitizeGuestScreens,
+  stripInvalidGuestScreens,
+  withGuestStyle,
+  type GuestScreens,
+} from "../../src/lib/guest-screens";
+import { websiteContentSchema } from "../../src/lib/website-schema";
+
+const GALERIA: GuestScreens = { version: 1, style: "galeria" };
+
+describe("guestScreens: saneado (nunca dejar el sitio en blanco)", () => {
+  it("una clave inválida se ignora y el resto del contenido queda intacto", () => {
+    const raw = {
+      theme: { primary: "#111111", accent: "#222222", background: "#ffffff", text: "#000000", font: "sans" },
+      canvas: { width: 1000, height: 1600, background: "#ffffff", objects: [] },
+      guestScreens: { version: 99, style: "otra-cosa", screens: "nope" },
+    };
+    const clean = stripInvalidGuestScreens(raw) as typeof raw & { guestScreens?: unknown };
+    expect(clean.guestScreens).toBeUndefined();
+    // El contenido saneado valida entero y conserva el lienzo (no cae al fallback).
+    const parsed = websiteContentSchema.safeParse(clean);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) expect(parsed.data.canvas.width).toBe(1000);
+  });
+
+  it("una clave válida se conserva", () => {
+    const raw = {
+      theme: { primary: "#111111", accent: "#222222", background: "#ffffff", text: "#000000", font: "sans" },
+      canvas: { width: 1000, height: 1600, background: "#ffffff", objects: [] },
+      guestScreens: GALERIA,
+    };
+    const clean = stripInvalidGuestScreens(raw) as typeof raw & { guestScreens?: GuestScreens };
+    expect(clean.guestScreens?.style).toBe("galeria");
+    expect(websiteContentSchema.safeParse(clean).success).toBe(true);
+  });
+
+  it("sanitizeGuestScreens descarta estilos y versiones desconocidos", () => {
+    expect(sanitizeGuestScreens({ version: 1, style: "editorial" })).toBeUndefined();
+    expect(sanitizeGuestScreens({ version: 2, style: "galeria" })).toBeUndefined();
+    expect(sanitizeGuestScreens(GALERIA)?.style).toBe("galeria");
+    expect(sanitizeGuestScreens(undefined)).toBeUndefined();
+  });
+});
+
+describe("guestScreens: preservar ante plantilla/arranque", () => {
+  it("si lo nuevo no trae la clave, queda la anterior (applyTemplate / buildStartContent)", () => {
+    const next = preserveGuestScreens({ theme: {}, canvas: {} }, { guestScreens: GALERIA }) as Record<
+      string,
+      unknown
+    >;
+    expect(next.guestScreens).toEqual(GALERIA);
+  });
+
+  it("si lo nuevo ya trae la clave (plantilla propia), manda lo nuevo", () => {
+    const own: GuestScreens = { version: 1, style: "galeria", screens: { elegir: { parts: [{ id: "hero" }] } } };
+    const next = preserveGuestScreens({ guestScreens: own }, { guestScreens: GALERIA }) as Record<
+      string,
+      unknown
+    >;
+    expect(next.guestScreens).toEqual(own);
+  });
+
+  it("sin clave en lo anterior, lo nuevo queda como está", () => {
+    const next = preserveGuestScreens({ theme: {} }, { theme: {} });
+    expect("guestScreens" in next).toBe(false);
+  });
+});
+
+describe("guestScreens: resolución de partes al mostrar", () => {
+  it("respeta el orden guardado e ignora ids desconocidos y duplicados", () => {
+    const parts = resolveGuestParts("elegir", {
+      parts: [
+        { id: "categorias" },
+        { id: "inexistente" },
+        { id: "categorias" },
+        { id: "buscador" },
+      ],
+    });
+    expect(parts.map((p) => p.id)).toEqual(["hero", "categorias", "buscador", "resumen"]);
+  });
+
+  it("las obligatorias aparecen siempre, aunque falten o vengan ocultas", () => {
+    const datos = resolveGuestParts("datos", { parts: [{ id: "formulario", visible: false }] });
+    expect(datos.map((p) => p.id)).toEqual(["formulario"]);
+    expect(datos[0].visible).toBe(true);
+    const pago = resolveGuestParts("pago", undefined);
+    expect(pago.map((p) => p.id)).toEqual(["resumen", "opciones", "acciones"]);
+    expect(pago.every((p) => p.visible)).toBe(true);
+  });
+
+  it("las opcionales respetan visible:false guardado", () => {
+    const parts = resolveGuestParts("elegir", { parts: [{ id: "hero", visible: false }] });
+    expect(parts.find((p) => p.id === "hero")?.visible).toBe(false);
+  });
+});
+
+describe("guestScreens: validación al guardar (servidor)", () => {
+  it("acepta ausente, sin pantallas y con opcionales ocultas", () => {
+    expect(guestScreensSaveError(undefined)).toBeNull();
+    expect(guestScreensSaveError(GALERIA)).toBeNull();
+    expect(
+      guestScreensSaveError({
+        version: 1,
+        style: "galeria",
+        screens: { elegir: { parts: [{ id: "hero", visible: false }] } },
+      }),
+    ).toBeNull();
+  });
+
+  it("rechaza obligatorias ocultas, ids desconocidos y duplicados", () => {
+    expect(
+      guestScreensSaveError({
+        version: 1,
+        screens: { elegir: { parts: [{ id: "buscador", visible: false }] } },
+      }),
+    ).not.toBeNull();
+    expect(
+      guestScreensSaveError({
+        version: 1,
+        screens: { elegir: { parts: [{ id: "no-existe" }] } },
+      }),
+    ).not.toBeNull();
+    expect(
+      guestScreensSaveError({
+        version: 1,
+        screens: { elegir: { parts: [{ id: "hero" }, { id: "hero" }] } },
+      }),
+    ).not.toBeNull();
+  });
+});
+
+describe("withGuestStyle: un solo estilo para todas las pantallas", () => {
+  it("poner Galería conserva partes ya guardadas", () => {
+    const before = { guestScreens: { version: 1, screens: { elegir: { parts: [{ id: "hero" }] } } } };
+    const next = withGuestStyle(before, "galeria") as typeof before & { guestScreens: GuestScreens };
+    expect(next.guestScreens.style).toBe("galeria");
+    expect(next.guestScreens.screens?.elegir?.parts).toEqual([{ id: "hero" }]);
+  });
+
+  it("sacar el estilo conserva las partes pero sin estilo (pantallas de hoy)", () => {
+    const before = { guestScreens: { ...GALERIA, screens: { elegir: { parts: [{ id: "hero" }] } } } };
+    const next = withGuestStyle(before, undefined) as typeof before & { guestScreens: GuestScreens };
+    expect(next.guestScreens.style).toBeUndefined();
+    expect(next.guestScreens.screens?.elegir?.parts).toEqual([{ id: "hero" }]);
+  });
+
+  it("sin estilo ni partes no queda clave", () => {
+    const next = withGuestStyle({ theme: {} }, undefined);
+    expect("guestScreens" in next).toBe(false);
+  });
+});

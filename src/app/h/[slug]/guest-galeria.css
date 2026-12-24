@@ -1,0 +1,56 @@
+/* Piel Galería para las pantallas del huésped (Etapa 1).
+ * Solo aplica bajo .guest-galeria (cuando el hotel eligió el estilo en el
+ * editor); sin esa clase, las pantallas se ven exactamente como hoy.
+ * Los colores salen del tema de cada hotel (--site-* del layout);
+ * WhatsApp va siempre verde. No altera textos, campos ni lógica. */
+
+.guest-galeria {
+  --guest-wa: #178a4a;
+}
+
+.guest-galeria h1,
+.guest-galeria h2 {
+  letter-spacing: -0.01em;
+}
+
+.guest-galeria .guest-card {
+  border-radius: 4px;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.guest-galeria [data-guest-part] > h2 {
+  color: var(--site-primary);
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+
+.guest-galeria .guest-card input,
+.guest-galeria .guest-card select {
+  border-radius: 4px;
+}
+
+.guest-galeria .guest-card input:focus,
+.guest-galeria .guest-card select:focus {
+  border-color: var(--site-primary);
+}
+
+.guest-galeria form button[type="submit"] {
+  background-color: var(--site-accent);
+  color: #fff;
+  border-radius: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.guest-galeria .guest-resumen {
+  background-color: var(--site-primary);
+  color: #fff;
+  border-radius: 4px;
+}
+
+.guest-galeria .guest-resumen .guest-resumen-total {
+  color: var(--site-accent);
+}

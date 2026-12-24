@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import type { ResolvedGuestPart } from "@/lib/guest-screens";
 import { MAX_CHILD_AGE, maxTierGuests, tiersSummary, type OccupancyTier } from "@/lib/occupancy";
 import { promoSavingsCents, stayPrice, withoutPromoCents, type WeekendConfig } from "@/lib/stay-price";
 import type { StayQuote } from "@/lib/website";
@@ -31,6 +32,7 @@ export function ReservationForm({
   depositPercent = null,
   depositMinCents = null,
   quotes = [],
+  pagoParts,
 }: {
   slug: string;
   hotelId: string;
@@ -54,6 +56,8 @@ export function ReservationForm({
   depositMinCents?: number | null;
   /** Precio con promo de la base por cantidad de personas (E.131). */
   quotes?: StayQuote[];
+  /** Partes de la pantalla de pago ya resueltas (Etapa 1); sin prop, orden de hoy. */
+  pagoParts?: ResolvedGuestPart[];
 }) {
   const [adults, setAdults] = useState(1);
   const [ages, setAges] = useState<string[]>([]);
@@ -187,6 +191,122 @@ export function ReservationForm({
         )
       : total;
 
+  // Pantalla de pago por partes (Etapa 1): mismo contenido de hoy, en bloques
+  // separados para poder moverlos en las etapas siguientes.
+  const pagoResumen = (
+    <>
+      <div className="flex items-center justify-between border-t border-stone-100 pt-3">
+        <span className="text-sm text-stone-600">{t.total}</span>
+        <span className="text-lg font-semibold" data-testid="web-booking-total">
+          {noPrice ? (
+            "—"
+          ) : !priceReady ? (
+            <span className="text-sm font-normal text-stone-500">{t.calculando}</span>
+          ) : (
+            <>
+              {promoName && normal != null && normal > total && (
+                <span className="mr-2 text-sm font-normal text-stone-400 line-through">{formatPesos(normal)}</span>
+              )}
+              {formatPesos(total)}
+            </>
+          )}
+        </span>
+      </div>
+      {priceReady && !noPrice && ((detalleLines && detalleLines.length > 0) || extrasStayCents > 0 || extrasNightCents > 0 || savingsCents > 0) && (
+        <details className="mt-3 text-sm text-stone-600">
+          <summary className="cursor-pointer font-medium text-stone-700">{t.detallePrecio}</summary>
+          <ul className="mt-2 space-y-1">
+            {(detalleLines ?? []).map((l) => (
+              <li key={l.date} className="flex items-center justify-between gap-2">
+                <span>
+                  {formatDay(l.date)} · {l.weekend ? t.finDeSemana : t.entreSemana}
+                  {l.guests !== null ? ` · ${l.guests}` : ""}
+                  {l.tierLabel ? ` · ${l.tierLabel}` : ""}
+                </span>
+                <span>{formatPesos(l.totalCents)}</span>
+              </li>
+            ))}
+          </ul>
+          {extrasStayCents > 0 && (
+            <p className="mt-1 flex items-center justify-between gap-2">
+              <span>{t.extrasPorEstadia}</span>
+              <span>{formatPesos(extrasStayCents)}</span>
+            </p>
+          )}
+          {extrasNightCents > 0 && nights > 0 && (
+            <p className="flex items-center justify-between gap-2">
+              <span>
+                {t.extrasPorNoche} · {formatPesos(Math.round(extrasNightCents / nights))} × {nights}
+              </span>
+              <span>{formatPesos(extrasNightCents)}</span>
+            </p>
+          )}
+          {savingsCents > 0 && (
+            <p className="flex items-center justify-between gap-2">
+              <span>{t.descuentoPromo}</span>
+              <span>−{formatPesos(savingsCents)}</span>
+            </p>
+          )}
+        </details>
+      )}
+    </>
+  );
+
+  const pagoOpciones = (
+    <>
+      {priceReady && !noPrice && depositDue < total && (
+        <div className="space-y-1 text-sm">
+          <p className="flex items-center justify-between">
+            <span className="text-stone-600">{t.pagasAhora}</span>
+            <span className="font-semibold">{formatPesos(depositDue)}</span>
+          </p>
+          <p className="flex items-center justify-between">
+            <span className="text-stone-600">{t.restoEnHotel}</span>
+            <span>{formatPesos(total - depositDue)}</span>
+          </p>
+        </div>
+      )}
+      {byOccupancy ? (
+        <p className="text-xs text-stone-500">
+          {t.porNocheSegunPersonas} {tiersSummary(occupancy)}
+        </p>
+      ) : (
+        maxPeople > 1 && (
+          <p className="text-xs text-stone-500">
+            {t.porPersonaExtra} {formatPesos(extraPrice)} / {t.noche}
+          </p>
+        )
+      )}
+    </>
+  );
+
+  const pagoAcciones = (
+    <>
+      {noPrice && (
+        <p role="alert" className="text-sm text-red-700">
+          {t.sinPrecioPersonas}
+        </p>
+      )}
+      <button
+        type="submit"
+        disabled={noPrice}
+        className="w-full disabled:cursor-not-allowed disabled:opacity-50 rounded-lg bg-[var(--site-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--site-text)] transition-transform hover:-translate-y-0.5"
+      >
+        {t.enviarSolicitud}
+      </button>
+    </>
+  );
+
+  const pagoBlocks: Record<string, ReactNode> = {
+    resumen: pagoResumen,
+    opciones: pagoOpciones,
+    acciones: pagoAcciones,
+  };
+  const pagoOrder = (pagoParts ?? []).filter((p) => p.visible).map((p) => p.id);
+  const pagoRendered = (pagoOrder.length > 0 ? pagoOrder : ["resumen", "opciones", "acciones"]).filter(
+    (id) => id in pagoBlocks,
+  );
+
   return (
     <form action={submitWebBooking} className="mt-4 space-y-3">
       <input type="hidden" name="slug" value={slug} />
@@ -268,96 +388,11 @@ export function ReservationForm({
         </div>
       )}
 
-      <div className="flex items-center justify-between border-t border-stone-100 pt-3">
-        <span className="text-sm text-stone-600">{t.total}</span>
-        <span className="text-lg font-semibold" data-testid="web-booking-total">
-          {noPrice ? (
-            "—"
-          ) : !priceReady ? (
-            <span className="text-sm font-normal text-stone-500">{t.calculando}</span>
-          ) : (
-            <>
-              {promoName && normal != null && normal > total && (
-                <span className="mr-2 text-sm font-normal text-stone-400 line-through">{formatPesos(normal)}</span>
-              )}
-              {formatPesos(total)}
-            </>
-          )}
-        </span>
-      </div>
-      {priceReady && !noPrice && ((detalleLines && detalleLines.length > 0) || extrasStayCents > 0 || extrasNightCents > 0 || savingsCents > 0) && (
-        <details className="text-sm text-stone-600">
-          <summary className="cursor-pointer font-medium text-stone-700">{t.detallePrecio}</summary>
-          <ul className="mt-2 space-y-1">
-            {(detalleLines ?? []).map((l) => (
-              <li key={l.date} className="flex items-center justify-between gap-2">
-                <span>
-                  {formatDay(l.date)} · {l.weekend ? t.finDeSemana : t.entreSemana}
-                  {l.guests !== null ? ` · ${l.guests}` : ""}
-                  {l.tierLabel ? ` · ${l.tierLabel}` : ""}
-                </span>
-                <span>{formatPesos(l.totalCents)}</span>
-              </li>
-            ))}
-          </ul>
-          {extrasStayCents > 0 && (
-            <p className="mt-1 flex items-center justify-between gap-2">
-              <span>{t.extrasPorEstadia}</span>
-              <span>{formatPesos(extrasStayCents)}</span>
-            </p>
-          )}
-          {extrasNightCents > 0 && nights > 0 && (
-            <p className="flex items-center justify-between gap-2">
-              <span>
-                {t.extrasPorNoche} · {formatPesos(Math.round(extrasNightCents / nights))} × {nights}
-              </span>
-              <span>{formatPesos(extrasNightCents)}</span>
-            </p>
-          )}
-          {savingsCents > 0 && (
-            <p className="flex items-center justify-between gap-2">
-              <span>{t.descuentoPromo}</span>
-              <span>−{formatPesos(savingsCents)}</span>
-            </p>
-          )}
-        </details>
-      )}
-      {noPrice && (
-        <p role="alert" className="text-sm text-red-700">
-          {t.sinPrecioPersonas}
-        </p>
-      )}
-      {priceReady && !noPrice && depositDue < total && (
-        <div className="space-y-1 text-sm">
-          <p className="flex items-center justify-between">
-            <span className="text-stone-600">{t.pagasAhora}</span>
-            <span className="font-semibold">{formatPesos(depositDue)}</span>
-          </p>
-          <p className="flex items-center justify-between">
-            <span className="text-stone-600">{t.restoEnHotel}</span>
-            <span>{formatPesos(total - depositDue)}</span>
-          </p>
+      {pagoRendered.map((id) => (
+        <div key={id} data-guest-part={id} data-guest-screen="pago">
+          {pagoBlocks[id]}
         </div>
-      )}
-      {byOccupancy ? (
-        <p className="text-xs text-stone-500">
-          {t.porNocheSegunPersonas} {tiersSummary(occupancy)}
-        </p>
-      ) : (
-        maxPeople > 1 && (
-          <p className="text-xs text-stone-500">
-            {t.porPersonaExtra} {formatPesos(extraPrice)} / {t.noche}
-          </p>
-        )
-      )}
-
-      <button
-        type="submit"
-        disabled={noPrice}
-        className="w-full disabled:cursor-not-allowed disabled:opacity-50 rounded-lg bg-[var(--site-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--site-text)] transition-transform hover:-translate-y-0.5"
-      >
-        {t.enviarSolicitud}
-      </button>
+      ))}
     </form>
   );
 }
