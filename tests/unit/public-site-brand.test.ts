@@ -1,4 +1,8 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+
+import { SinHabitaciones } from "../../src/app/h/[slug]/reservar/sin-habitaciones";
 
 import {
   isHotelPublicHost,
@@ -8,6 +12,7 @@ import {
 import {
   desktopCanvasWidth,
   desktopEdgeBleed,
+  hotelFooterLine,
   SITE_DESKTOP_MAX_WIDTH,
 } from "../../src/lib/website-model";
 
@@ -96,5 +101,58 @@ describe("desktopEdgeBleed: extensión a los bordes de la ventana", () => {
     expect(
       desktopEdgeBleed({ canvasWidth: 1200, x: 0, objectWidth: 1200, containerWidth: 0 }),
     ).toEqual({ leftPx: 0, rightPx: 0 });
+  });
+});
+
+describe("pie del sitio público (hotelFooterLine)", () => {
+  it("dice {hotel} · © {año} sin aviso para hoteles reales", () => {
+    expect(hotelFooterLine("La Giraldilla", 2026, "lagiraldilla")).toBe("La Giraldilla · © 2026");
+  });
+
+  it("el aviso de datos ficticios queda solo en el hotel demo", () => {
+    expect(hotelFooterLine("Hotel Demo Giraldilla", 2026, "demo-giraldilla")).toBe(
+      "Hotel Demo Giraldilla · © 2026 · datos ficticios de demostración",
+    );
+  });
+
+  it("la vista previa suma su marca y conserva el aviso solo en el demo", () => {
+    expect(hotelFooterLine("La Giraldilla", 2026, "lagiraldilla", { vistaPrevia: true })).toBe(
+      "La Giraldilla · © 2026 · vista previa",
+    );
+    expect(hotelFooterLine("Hotel Demo Giraldilla", 2026, "demo-giraldilla", { vistaPrevia: true })).toBe(
+      "Hotel Demo Giraldilla · © 2026 · vista previa · datos ficticios de demostración",
+    );
+  });
+});
+
+describe("SinHabitaciones: mensaje y contactos cargados", () => {
+  const labels = { whatsapp: "WhatsApp", telefono: "Teléfono", email: "Email" };
+  const message = "Todavía no hay habitaciones para reservar online. Escribinos y te ayudamos.";
+
+  it("muestra el mensaje y solo los contactos cargados", () => {
+    const html = renderToStaticMarkup(
+      createElement(SinHabitaciones, {
+        message,
+        contact: { whatsapp: "+54 9 2241 526427", phone: null, email: "hola@hotel.example" },
+        labels,
+      }),
+    );
+    expect(html).toContain(message);
+    expect(html).toContain("wa.me/5492241526427");
+    expect(html).toContain("hola@hotel.example");
+    expect(html).not.toContain("Teléfono");
+  });
+
+  it("sin contactos cargados muestra solo el mensaje", () => {
+    const html = renderToStaticMarkup(
+      createElement(SinHabitaciones, {
+        message,
+        contact: { whatsapp: null, phone: null, email: null },
+        labels,
+      }),
+    );
+    expect(html).toContain(message);
+    expect(html).not.toContain("wa.me");
+    expect(html).not.toContain("mailto:");
   });
 });

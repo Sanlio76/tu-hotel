@@ -200,6 +200,23 @@ export const HOME_PAGE_SLUG = "inicio";
 /** Ancho máximo del contenido de escritorio del lienzo (el fondo va a todo el ancho). */
 export const SITE_DESKTOP_MAX_WIDTH = 1200;
 
+/**
+ * Línea del pie público del sitio: «{hotel} · © {año}». El aviso de datos
+ * ficticios queda solo en el hotel demo (ahí los datos sí son inventados);
+ * no depende de `APP_ENV` (que sigue controlando pagos y otros chequeos).
+ */
+export function hotelFooterLine(
+  hotelName: string,
+  year: number,
+  slug: string,
+  opts?: { vistaPrevia?: boolean },
+): string {
+  const parts = [hotelName, `© ${year}`];
+  if (opts?.vistaPrevia) parts.push("vista previa");
+  if (slug === "demo-giraldilla") parts.push("datos ficticios de demostración");
+  return parts.join(" · ");
+}
+
 /** Ancho efectivo del contenido de escritorio: el del lienzo, acotado a 1200 px. */
 export function desktopCanvasWidth(canvasWidth: number): number {
   return Math.min(SITE_DESKTOP_MAX_WIDTH, canvasWidth);

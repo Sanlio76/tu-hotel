@@ -683,6 +683,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** el árbol publicado (`f0c7b29`) es el del PR #290 ya verificado (suite `public`+`editor` 24 passed y `npm test` completos en su rama, más typecheck/lint/`npm test` re-corridos en master tras el merge); entre la suite de la rama y el deploy solo median commits de registro. Por eso no correspondía suite completa nueva según D-336 (sin migraciones ni lógica de login/permisos/cobros/reservas).
 - **Impacto si cambia:** si el merge trajera código no cubierto por la suite de la rama, la evidencia ya no alcanza y habría que re-correr al menos las E2E de las pantallas tocadas antes de publicar.
 
+## A-199 - El aviso de datos ficticios se decide por slug del hotel, no por entorno (D-382)
+
+- **Supuesto:** lo ficticio de un sitio se reconoce por ser el hotel demo (`demo-giraldilla`: datos inventados para mostrar el producto en cualquier entorno), mientras que `APP_ENV` sigue decidiendo pagos y otros chequeos — por eso el pie ya no lo consulta. Los textos de contenido que un hotel haya elegido en su lienzo (p. ej. pies armados como objetos de plantilla) no se tocan: esto gobierna solo el pie del sistema.
+- **Impacto si cambia:** si apareciera otro hotel de demostración con datos inventados, habría que sumarlo a la regla por slug (o pasar la decisión al contenido); con el criterio actual quedaría sin aviso.
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.
