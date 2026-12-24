@@ -101,8 +101,23 @@ test.describe("editor: pantallas del huésped (Etapa 2)", () => {
         timeout: 15_000,
       });
     } finally {
-      // El borrador del demo vuelve a quedar como estaba.
-      await admin.from("website_content").update({ draft: originalDraft }).eq("hotel_id", hotelId);
+      // Cerrar la página antes de restaurar: si el editor sigue abierto, su
+      // guardado automático puede volver a escribir el borrador ya restaurado.
+      // La espera es de Node (la página ya está cerrada) y la restauración se
+      // verifica leyendo el borrador resultante.
+      await page.close().catch(() => undefined);
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      const { error: restoreError } = await admin
+        .from("website_content")
+        .update({ draft: originalDraft })
+        .eq("hotel_id", hotelId);
+      expect(restoreError).toBeNull();
+      const { data: restored } = await admin
+        .from("website_content")
+        .select("draft")
+        .eq("hotel_id", hotelId)
+        .single();
+      expect(restored?.draft).toEqual(originalDraft);
     }
   });
 });

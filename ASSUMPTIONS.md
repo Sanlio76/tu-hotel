@@ -744,6 +744,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Impacto si cambia:** si la política de emmarcado volviera a `'none'` en esa ruta, la previa quedaría en blanco (la E2E nueva lo detecta); si el editor rediseñado previsualizara sin iframe, habría que reponer los forzados de marco.
 - **Actualización (D-395):** superado el forzado de marco celular de A-209 —con el iframe de 1280/390 px las media queries responden al marco y no hace falta `forceMobile`; el resumen lateral aparece solo en la vista de computadora, como en la web.
 
+## A-211 - Restaurar un borrador que una E2E tocó exige cerrar el editor antes (D-396)
+
+- **Supuesto:** el guardado automático del editor (debounce) puede escribir el borrador después de que la prueba lo restaura por fuera, dejando residuos (pasó con el título de la E2E de pantallas del huésped); por eso esa E2E ahora cierra la página del editor y espera antes de restaurar el `draft` original capturado al inicio.
+- **Impacto si cambia:** si el editor guardara también al cerrar/desmontar, el residuo podría reaparecer aun cerrando primero; habría que restaurar después de confirmar que no quedan guardados en vuelo (o guardar el estado final desde el propio editor).
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.
