@@ -152,18 +152,22 @@ export async function updateCategory(formData: FormData) {
     .eq("id", categoryId)
     .eq("hotel_id", hotelId)
     .maybeSingle();
-  const { error } = await supabase
+  const { error, count } = await supabase
     .from("room_categories")
-    .update({
-      name,
-      default_occupancy: defaultOccupancy,
-      max_occupancy: maxOccupancy,
-      photo_url: photo.value,
-    })
+    .update(
+      {
+        name,
+        default_occupancy: defaultOccupancy,
+        max_occupancy: maxOccupancy,
+        photo_url: photo.value,
+      },
+      { count: "exact" },
+    )
     .eq("id", categoryId)
     .eq("hotel_id", hotelId);
 
   if (error) fail(hotelId, error.message, "tipos");
+  if (count !== 1) fail(hotelId, "El tipo de habitación ya no existe en este hotel.", "tipos");
 
   if (withPrices) {
     // Gana sobre el selector: el tipo queda con su propia tarifa a ese precio.
@@ -296,17 +300,21 @@ export async function updateRoom(formData: FormData) {
     .eq("id", roomId)
     .eq("hotel_id", hotelId)
     .maybeSingle();
-  const { error } = await supabase
+  const { error, count } = await supabase
     .from("rooms")
-    .update({
-      code,
-      category_id: categoryId,
-      floor,
-      ...(photo?.ok ? { photo_url: photo.value } : {}),
-    })
+    .update(
+      {
+        code,
+        category_id: categoryId,
+        floor,
+        ...(photo?.ok ? { photo_url: photo.value } : {}),
+      },
+      { count: "exact" },
+    )
     .eq("id", roomId)
     .eq("hotel_id", hotelId);
   if (error) fail(hotelId, error.message);
+  if (count !== 1) fail(hotelId, "La habitación ya no existe en este hotel.");
 
   // El precio propio es un precio: pide rates.edit (0117).
   if (canEditRates) {
@@ -341,12 +349,13 @@ export async function setRoomStatus(formData: FormData) {
   }
 
   const supabase = await createClient();
-  const { error } = await supabase
+  const { error, count } = await supabase
     .from("rooms")
-    .update({ status })
+    .update({ status }, { count: "exact" })
     .eq("id", roomId)
     .eq("hotel_id", hotelId);
 
   if (error) fail(hotelId, error.message);
+  if (count !== 1) fail(hotelId, "La habitación ya no existe en este hotel.");
   ok(hotelId, "Estado actualizado");
 }

@@ -129,21 +129,27 @@ export async function updateGuest(formData: FormData) {
   }
 
   const supabase = await createClient();
-  const { error } = await supabase
+  const { error, count } = await supabase
     .from("guests")
-    .update({
-      full_name: fullName,
-      email: normalizeEmail(formData.get("email")) || null,
-      phone: String(formData.get("phone") ?? "").trim() || null,
-      document: String(formData.get("document") ?? "").trim() || null,
-      notes: String(formData.get("notes") ?? "").trim() || null,
-      preferences: String(formData.get("preferences") ?? "").trim() || null,
-      do_not_contact: String(formData.get("doNotContact") ?? "") === "1",
-    })
+    .update(
+      {
+        full_name: fullName,
+        email: normalizeEmail(formData.get("email")) || null,
+        phone: String(formData.get("phone") ?? "").trim() || null,
+        document: String(formData.get("document") ?? "").trim() || null,
+        notes: String(formData.get("notes") ?? "").trim() || null,
+        preferences: String(formData.get("preferences") ?? "").trim() || null,
+        do_not_contact: String(formData.get("doNotContact") ?? "") === "1",
+      },
+      { count: "exact" },
+    )
     .eq("id", guestId)
     .eq("hotel_id", hotelId);
   if (error) {
     fail(hotelId, friendlyGuestError(error), inExpediente ? guestId : null);
+  }
+  if (count !== 1) {
+    fail(hotelId, "El huésped ya no existe en este hotel.", inExpediente ? guestId : null);
   }
 
   if (inExpediente) {

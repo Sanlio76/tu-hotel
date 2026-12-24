@@ -113,11 +113,12 @@ export async function submitScan(
   if ("error" in resolved) return resolved;
   const code = resolved.code;
 
-  const { error } = await supabase
+  const { error, count } = await supabase
     .from("reception_scan_sessions")
-    .update({ scanned_code: code, scanned_at: new Date().toISOString() })
+    .update({ scanned_code: code, scanned_at: new Date().toISOString() }, { count: "exact" })
     .eq("id", sessionId);
   if (error) return { error: error.message };
+  if (count !== 1) return { error: "La sesión de escaneo ya no existe." };
 
   return { code };
 }

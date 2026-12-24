@@ -99,15 +99,19 @@ export async function setTicketStatus(formData: FormData) {
   }
 
   const supabase = await createClient();
-  const { error } = await supabase
+  const { error, count } = await supabase
     .from("maintenance_tickets")
-    .update({
-      status,
-      resolved_at: status === "done" ? new Date().toISOString() : null,
-    })
+    .update(
+      {
+        status,
+        resolved_at: status === "done" ? new Date().toISOString() : null,
+      },
+      { count: "exact" },
+    )
     .eq("id", ticketId)
     .eq("hotel_id", hotelId);
   if (error) fail(hotelId, error.message);
+  if (count !== 1) fail(hotelId, "La incidencia ya no existe en este hotel.");
 
   ok(
     hotelId,

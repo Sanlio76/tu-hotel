@@ -618,6 +618,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** el modelo corregido deja el apartado atado al estado `pending` en las tres capas (exclusión, disponibilidad y confirmaciones): un `held_until` residual en una línea de otro estado es inerte por construcción del predicado, y `cancel_booking`/el vencimiento general lo limpian además para no dejar estado sucio. El tope de 3 cuenta apartados *nuevos* (`hold_attempts`), no re-toques dentro de la ventana.
 - **Impacto si cambia:** si en el futuro apareciera un nuevo camino que pase líneas a `cancelled`/`confirmed` sin limpiar, el predicado sigue protegiendo (no bloquea), pero las lecturas de `held_until` podrían mostrar apartados fantasmas: por eso todo camino nuevo de estado debe nacer limpiando el apartado o justificando por qué no.
 
+## A-186 - Todo update por id que anuncia éxito debe poder fallar si afectó 0 filas (D-369)
+
+- **Supuesto:** en esta codebase un UPDATE por PK/hotel_id sin control de filas miente en silencio cuando la fila no existe (filas singleton creadas a medias como `website_content`, ids de formulario ya borrados, o RLS que filtra la fila). La regla para código nuevo: updates directos `.update()` que reportan éxito exigen conteo exacto = 1 (patrón `{ count: "exact" }` o `.select()` con longitud controlada, como ya hacía el update de rol de platform-admin). Quedan fuera las marcas idempotentes en masa (notificaciones leídas/borradas), las compensaciones sobre filas recién creadas en el mismo flujo y los best-effort post-creación, donde 0 filas es un estado válido y no se le promete nada al usuario.
+- **Impacto si cambia:** si un update futuro toca filas por criterios no únicos (bulk legítimo), el chequeo debe ser sobre el criterio esperado (≥1 o el conteo exacto del lote), nunca omitirse sin dejar el motivo escrito en el código.
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.
