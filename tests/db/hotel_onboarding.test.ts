@@ -59,6 +59,9 @@ beforeAll(async () => {
   ).rows[0].id;
   await client.query(`insert into public.rooms (hotel_id, category_id, code) values ($1, $2, '1')`, [nuevo, catId]);
   await client.query(`insert into public.website_content (hotel_id, draft, published) values ($1, '{}', '{}')`, [nuevo]);
+  // Desde la 0157 publish_website_content exige la fila (sin ella falla):
+  // el hotel viejo la tiene porque el backfill la crea para todos.
+  await client.query(`insert into public.website_content (hotel_id, draft, published) values ($1, '{}', '{}')`, [viejo]);
 });
 
 afterAll(async () => {

@@ -273,12 +273,13 @@ export async function updateProduct(formData: FormData) {
   }
 
   const supabase = await createClient();
-  const { error } = await supabase
+  const { error, count } = await supabase
     .from("pos_products")
-    .update({ price_cents: priceCents, sort_order: sortOrder })
+    .update({ price_cents: priceCents, sort_order: sortOrder }, { count: "exact" })
     .eq("id", productId)
     .eq("hotel_id", hotelId);
   if (error) fail(hotelId, error.message);
+  if (count !== 1) fail(hotelId, "El producto ya no existe en este hotel.");
 
   ok(hotelId, "Producto actualizado");
 }
@@ -293,12 +294,13 @@ export async function toggleProduct(formData: FormData) {
   if (!productId) fail(hotelId, "Producto inválido.");
 
   const supabase = await createClient();
-  const { error } = await supabase
+  const { error, count } = await supabase
     .from("pos_products")
-    .update({ active })
+    .update({ active }, { count: "exact" })
     .eq("id", productId)
     .eq("hotel_id", hotelId);
   if (error) fail(hotelId, error.message);
+  if (count !== 1) fail(hotelId, "El producto ya no existe en este hotel.");
 
   ok(hotelId, active ? "Producto activado" : "Producto desactivado");
 }

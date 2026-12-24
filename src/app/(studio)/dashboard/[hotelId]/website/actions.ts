@@ -27,12 +27,20 @@ export async function saveDraft(
   }
 
   const supabase = await createClient();
-  const { error } = await supabase
+  const { error, count } = await supabase
     .from("website_content")
-    .update({ draft: parsed.data })
+    .update({ draft: parsed.data }, { count: "exact" })
     .eq("hotel_id", hotelId);
 
   if (error) return { ok: false, error: error.message };
+  // Sin fila de contenido el update afecta 0 filas sin dar error: hay que
+  // decirlo en vez de mostrar «Guardado» (bug hoteles nuevos, 0157).
+  if (count !== 1) {
+    return {
+      ok: false,
+      error: "No se pudo guardar el borrador: no se encontró el contenido del sitio para este hotel.",
+    };
+  }
 
   return { ok: true };
 }
@@ -87,13 +95,19 @@ export async function saveAndPublish(
 
   const supabase = await createClient();
 
-  const { error: saveError } = await supabase
+  const { error: saveError, count: saveCount } = await supabase
     .from("website_content")
-    .update({ draft: parsed.data })
+    .update({ draft: parsed.data }, { count: "exact" })
     .eq("hotel_id", hotelId);
 
   if (saveError) {
     return { ok: false, error: `No se pudo guardar: ${saveError.message}` };
+  }
+  if (saveCount !== 1) {
+    return {
+      ok: false,
+      error: "No se pudo guardar: no se encontró el contenido del sitio para este hotel.",
+    };
   }
 
   if (!canDirectPublish) {
