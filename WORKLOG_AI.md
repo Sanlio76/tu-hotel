@@ -10589,3 +10589,18 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, `npm test` 645+482; E2E `public` + `settings` una vez = 9 passed. Sin textos cargados en ningún hotel y sin reservas demo creadas por capturas.
 
 **Pendiente:** secuencia autorizada en este orden — respaldo nuevo, confirmar que la única pendiente es la 0158, aplicarla, mergear el PR #294, confirmar el Worker `58dd76dc…` vigente y publicar; si algo no coincide, frenar.
+
+## 2026-12-24 15:23 (-03:00) - Publicación Parte A: pie unificado, Términos y aceptación en Reservar (Worker `18f259c5…`) (8.422)
+
+**Contexto:** secuencia autorizada por el responsable en el mismo mensaje, en ese orden y frenando si algo no coincidía: respaldo nuevo → confirmar pendiente única → aplicar solo la 0158 → merge → confirmar Worker vigente → publicar → comprobar solo mirando. Sin cargar textos en ningún hotel.
+
+**Hecho comprobado:**
+- **Respaldo:** `npm run db:backup` (exit 0), `tuhotel-20261224-151932.dump` (1,66 MB).
+- **Pendientes:** 155 registradas, última `0157`, **única pendiente `0158_set_hotel_terms_texts.sql`** (consulta de solo lectura).
+- **Aplicación:** `npm run db:migrate` aplicó solo la 0158, tal cual está en el PR. Ninguna otra migración aplicada en esta secuencia (la 0155 sigue solo en el PR #282 abierto).
+- **Merge:** PR #294 mergeado (`e87e24f`) con CI verde sobre `a9a77e2`; puertas en la rama ya verificadas en 8.421.
+- **Worker previo reconfirmado:** `58dd76dc-7b97-4932-b5d4-f26299b7be81` (100 %) justo antes de publicar, sin deploys ajenos.
+- **Deploy:** `npm run deploy:cloudflare` al primer intento (exit 0) desde `e87e24f`. **Worker nuevo: `18f259c5-7aee-4610-91bc-cdd723454a88`** (Upload 14.913,19 KiB / gzip 3.092,74 KiB; Startup 326 ms). Punto de vuelta: `58dd76dc-7b97-4932-b5d4-f26299b7be81`.
+- **Comprobación posterior (solo lectura, GET):** `lagiraldilla.tuhotel.app` y su Reservar responden 200 con el pie «© 2026», **sin** «datos ficticios» y con la línea «Consultas y reclamos · Administración: …» (2 coincidencias en cada página). Salud: raíz 307, health 200. La Giraldilla quedó sin textos de Términos cargados (no se cargó nada en ningún hotel): su página `/terminos` seguirá en 404 y sin enlace hasta que el hotel complete legales + cancelación.
+
+**Pendiente:** merge de este registro. La Parte B (Botón de arrepentimiento) sigue solo como propuesta en el PR #294 (`docs/31_…`) hasta su programación autorizada; el PR #282 (0155) sigue abierto sin mergear ni aplicar.
