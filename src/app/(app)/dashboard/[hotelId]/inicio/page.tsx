@@ -3,13 +3,19 @@ import { redirect } from "next/navigation";
 
 import { Alert } from "@/components/ui/alert";
 import { Field } from "@/components/ui/field";
-import { requirePermission } from "@/lib/auth/session";
-import { ONBOARDING_STEPS, onboardingState } from "@/lib/onboarding";
+import {
+  requireHotelAccess,
+  requirePermission,
+  requireSession,
+} from "@/lib/auth/session";
+import { can } from "@/lib/permissions";
+import { ONBOARDING_STEPS, inicioDestination, onboardingState } from "@/lib/onboarding";
 import { createClient } from "@/lib/supabase/server";
 import { getRoomPrices } from "@/lib/room-prices";
 
 import { bricolage, inter } from "../reception/fonts";
 import { confirmRoomsStep, saveBasicsStep, saveChargesStep, saveWebStep } from "./actions";
+import { HomeInicio } from "./home";
 import "./inicio-tokens.css";
 
 const inputClass =
@@ -43,7 +49,7 @@ type Settings = {
 };
 
 /** Asistente de primer ingreso del dueño (D-191): 4 pasos que se pueden pausar. */
-export default async function OnboardingPage({
+async function OnboardingWizardPage({
   params,
   searchParams,
 }: {
@@ -61,7 +67,7 @@ export default async function OnboardingPage({
     .eq("id", hotelId)
     .single();
   const state = onboardingState(hotel?.settings);
-  if (!state.required) redirect(`/dashboard/${hotelId}/settings`);
+  if (!state.required) redirect(`/dashboard/${hotelId}/inicio`);
 
   const requested = Number(paso);
   const current =
@@ -343,4 +349,57 @@ export default async function OnboardingPage({
       </div>
     </div>
   );
+}
+
+/**
+ * /inicio: la pantalla principal del panel. El asistente de primer ingreso se
+ * conserva en esta misma dirección: abre con `?paso=1..4` o, si está pendiente
+ * y la persona administra la configuración, al entrar (sigue bloqueando
+ * publicar y reservar igual que hoy, lo garantiza la base). Sin ese permiso o
+ * con el asistente terminado, se ve Inicio.
+ */
+export default async function InicioPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ hotelId: string }>;
+  searchParams: Promise<{ paso?: string; ok?: string; error?: string }>;
+}) {
+  const { hotelId } = await params;
+  const sp = await searchParams;
+  const access = await requireHotelAccess(hotelId);
+  const session = await requireSession();
+  const canManageSettings = can(access.permissions, "settings", "manage");
+
+  const pasoNum = Number(sp.paso);
+  const paso =
+    Number.isInteger(pasoNum) && pasoNum >= 1 && pasoNum <= 4 ? pasoNum : null;
+
+  if (canManageSettings) {
+    const supabase = await createClient();
+    const { data } = await supabase
+      .from("hotels")
+      .select("settings")
+      .eq("id", hotelId)
+      .maybeSingle();
+    const st = onboardingState(data?.settings);
+    if (
+      inicioDestination({
+        paso,
+        onboardingRequired: st.required,
+        onboardingPending: st.pending,
+        canManageSettings,
+      }) === "wizard"
+    ) {
+      return OnboardingWizardPage({ params, searchParams });
+    }
+  }
+
+  return HomeInicio({
+    hotelId,
+    access,
+    userName: session.user.fullName,
+    ok: typeof sp.ok === "string" ? sp.ok : undefined,
+    error: typeof sp.error === "string" ? sp.error : undefined,
+  });
 }

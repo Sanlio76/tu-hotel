@@ -131,7 +131,7 @@ test.describe("/admin (admin global)", () => {
     );
     expect(enrolledMfa).toBe(false);
 
-    await page.waitForURL(/\/dashboard\/[^/]+\/calendar/);
+    await page.waitForURL(/\/dashboard\/[^/]+\/inicio/);
     const hotelId = page.url().match(/dashboard\/([^/]+)/)?.[1] ?? "";
     expect(hotelId).toBeTruthy();
 

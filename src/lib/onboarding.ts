@@ -44,3 +44,21 @@ export function onboardingState(settings: unknown): OnboardingState {
     missingCount: completed ? 0 : missingCount,
   };
 }
+
+/**
+ * Destino al entrar a `/inicio`: el asistente se conserva y abre con
+ * `?paso=1..4` (o solo, si está pendiente y la persona puede administrar la
+ * configuración); en cualquier otro caso corresponde la pantalla Inicio.
+ * Sin permiso de configuración nunca se abre el asistente (como hoy).
+ */
+export function inicioDestination(input: {
+  paso?: number | null;
+  onboardingRequired: boolean;
+  onboardingPending: boolean;
+  canManageSettings: boolean;
+}): "wizard" | "home" {
+  if (!input.canManageSettings || !input.onboardingRequired) return "home";
+  const paso = input.paso ?? null;
+  if (paso !== null && Number.isInteger(paso) && paso >= 1 && paso <= 4) return "wizard";
+  return input.onboardingPending ? "wizard" : "home";
+}

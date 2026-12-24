@@ -2,9 +2,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { requireSession } from "@/lib/auth/session";
-import { onboardingState } from "@/lib/onboarding";
-import { can } from "@/lib/permissions";
-import { createClient } from "@/lib/supabase/server";
 
 import { bricolage, inter } from "./[hotelId]/reception/fonts";
 import "./[hotelId]/inicio/inicio-tokens.css";
@@ -14,19 +11,12 @@ import "./[hotelId]/inicio/inicio-tokens.css";
 export default async function DashboardPage() {
   const session = await requireSession();
 
-  // Con un solo establecimiento, entramos directo (los módulos se ven de una).
+  // Con un solo establecimiento, entramos directo a Inicio. Si el asistente
+  // de primer ingreso está pendiente, esa misma pantalla abre el asistente
+  // (puede pausarse y seguir después), como hasta ahora.
   if (session.hotels.length === 1) {
     const only = session.hotels[0];
-    // Primer ingreso (D-191): con la configuración inicial pendiente, quien
-    // administra el hotel entra al asistente (puede pausarlo y seguir después).
-    if (can(only.permissions, "settings", "manage")) {
-      const supabase = await createClient();
-      const { data } = await supabase.from("hotels").select("settings").eq("id", only.hotelId).maybeSingle();
-      if (onboardingState(data?.settings).pending) {
-        redirect(`/dashboard/${only.hotelId}/inicio`);
-      }
-    }
-    redirect(`/dashboard/${only.hotelId}/calendar`);
+    redirect(`/dashboard/${only.hotelId}/inicio`);
   }
 
   return (
@@ -63,7 +53,7 @@ export default async function DashboardPage() {
           {session.hotels.map((hotel) => (
             <li key={hotel.hotelId}>
               <Link
-                href={`/dashboard/${hotel.hotelId}/calendar`}
+                href={`/dashboard/${hotel.hotelId}/inicio`}
                 className="group flex items-center gap-3 rounded-[var(--ini-radius-card,18px)] border border-[var(--ini-line,#E4E4DF)] bg-[var(--ini-surface,#FFFFFF)] p-4 shadow-sm outline-none transition-all hover:border-brand-300 hover:shadow-md focus-visible:ring-2 focus-visible:ring-brand-600/40"
               >
                 <span

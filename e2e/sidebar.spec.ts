@@ -16,11 +16,11 @@ test.describe("menú lateral (1440 px)", () => {
     );
     expect(enrolledMfa).toBe(false);
     await expect(
-      page.getByRole("heading", { name: "Calendario" }),
+      page.getByRole("heading", { name: /^Hola,/ }),
     ).toBeVisible();
 
     const titleX = async () =>
-      (await page.getByRole("heading", { name: "Calendario" }).boundingBox())
+      (await page.getByRole("heading", { name: /^Hola,/ }).boundingBox())
         ?.x ?? -1;
 
     const aside = page.locator("aside[data-app-sidebar]");
@@ -36,7 +36,9 @@ test.describe("menú lateral (1440 px)", () => {
       await contraer.click();
     }
     await blurAsideFocus();
-    await expect.poll(titleX).toBeLessThan(210);
+    // Inicio centra su columna (max-w-4xl): el título no nace pegado al borde,
+    // lo que se mide es elcorrimiento al expandir/contraer el lateral.
+    await expect.poll(titleX).toBeLessThan(340);
     await expect.poll(asideWidth).toBeLessThan(80);
 
     // Hover: expande temporal a 260 sin correr el contenido; al salir el mouse vuelve a 64.
@@ -47,7 +49,7 @@ test.describe("menú lateral (1440 px)", () => {
 
     // Expandir fijado: el contenido se corre (aside 260 + padding 24).
     await page.getByRole("button", { name: "Expandir menú lateral" }).click();
-    await expect.poll(titleX).toBeGreaterThan(270);
+    await expect.poll(titleX).toBeGreaterThan(380);
     // Regresión (8.370): fijado sigue en 260 sin hover ni foco adentro.
     await page.mouse.move(720, 450);
     await blurAsideFocus();
@@ -56,16 +58,16 @@ test.describe("menú lateral (1440 px)", () => {
     // Recargar: la cookie hace que el servidor ya renderice corrido (sin salto).
     await page.reload();
     await expect(
-      page.getByRole("heading", { name: "Calendario" }),
+      page.getByRole("heading", { name: /^Hola,/ }),
     ).toBeVisible();
-    await expect.poll(titleX).toBeGreaterThan(270);
+    await expect.poll(titleX).toBeGreaterThan(380);
     await expect.poll(asideWidth).toBeGreaterThan(240);
 
     // Contraer: el contenido vuelve (el padding ya no acompaña), pero el foco
     // que queda en el botón mantiene el aside ancho CON los nombres visibles;
     // al salir el foco y el mouse, vuelve a 64.
     await page.getByRole("button", { name: "Contraer menú lateral" }).click();
-    await expect.poll(titleX).toBeLessThan(210);
+    await expect.poll(titleX).toBeLessThan(340);
     await expect.poll(asideWidth).toBeGreaterThan(240);
     await expect(aside.getByText("Calendario", { exact: true })).toBeVisible();
     await page.mouse.move(720, 450);

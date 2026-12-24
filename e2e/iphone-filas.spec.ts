@@ -41,9 +41,9 @@ test.describe("filas clicables en iPhone (WebKit)", () => {
     const target = rooms![1]; // La segunda: no debe abrirse la primera.
 
     await login(page, DEMO.owner.email, DEMO.owner.password);
-    // /dashboard redirige al Calendario apenas termina el login; sin esta
+    // /dashboard redirige a Inicio apenas termina el login; sin esta
     // espera, el goto siguiente puede ser interrumpido por esa redirección.
-    await page.waitForURL((url) => url.pathname.includes("/calendar"));
+    await page.waitForURL((url) => url.pathname.includes("/inicio"));
     await page.goto(`/dashboard/${hotelId}/rooms?tab=habitaciones`);
 
     const tabs = page.getByRole("navigation", { name: "Alojamiento y tarifas" });
