@@ -6,7 +6,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { SiteVisual } from "@/components/site-visual";
 import { previewChannelName, type PreviewMessage } from "@/lib/site-preview";
 import type { WebsiteContent } from "@/lib/website";
-import { siteHeaderEnabled } from "@/lib/website-model";
+import { hotelFooterLine, siteHeaderEnabled } from "@/lib/website-model";
 import { websiteContentSchema } from "@/lib/website-schema";
 
 type Viewport = "desktop" | "mobile";
@@ -56,11 +56,13 @@ function PreviewBooking() {
 export function PreviewClient({
   hotelId,
   hotelName,
+  hotelSlug,
   initialContent,
   editorHref,
 }: {
   hotelId: string;
   hotelName: string;
+  hotelSlug: string;
   initialContent: WebsiteContent;
   editorHref: string;
 }) {
@@ -187,7 +189,7 @@ export function PreviewClient({
           </main>
 
           <footer className="border-t border-stone-200/70 bg-[var(--site-background)] px-6 py-6 text-center text-xs text-stone-500">
-            {hotelName} · vista previa · datos ficticios de demostración
+            {hotelFooterLine(hotelName, new Date().getFullYear(), hotelSlug, { vistaPrevia: true })}
           </footer>
         </div>
       </div>

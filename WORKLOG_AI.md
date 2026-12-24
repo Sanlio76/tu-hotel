@@ -10533,3 +10533,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Comprobación posterior (solo lectura, sin enviar solicitudes):** `tuhotel.app/login` carga bien (200, formulario); `lagiraldilla.tuhotel.app` abre (200), **sin pedidos del logo tuhotel** al cargar (0 requests a `tuhotel-carga`) y **sin desplazamiento horizontal** (`scrollWidth == innerWidth`); `lagiraldilla.tuhotel.app/h/lagiraldilla/reservar` abre (200, con el paso de la Etapa 0 intacto); el demo en Reservar se ve como antes (encabezado común, botones «Seleccionar», sin pasos de Galería: no tiene Galería elegida). Capturas `pub-{login,subdominio,subdominio-reservar,demo-reservar}.png` revisadas.
 
 **Pendiente:** merge de este registro. La Etapa 2 de plantillas sigue a la espera de OK (E.276); el PR #282 (0155) sigue abierto sin mergear ni aplicar.
+
+## 2026-12-24 14:44 (-03:00) - Pie sin «datos ficticios» salvo el demo y estado sin habitaciones en Reservar (8.418)
+
+**Contexto:** cambio chico pedido y autorizado por el responsable (mergear si queda en verde y publicar; sin base remota ni migraciones; sin tocar `APP_ENV`, que sigue en staging para pagos y otros chequeos), en rama nueva desde master actualizado.
+
+**Hecho comprobado:**
+- **Pie público:** los dos pies del layout del hotel (común y Galería) dicen `{hotel} · © {año}` vía `hotelFooterLine` (`website-model.ts`); el aviso «datos ficticios de demostración» queda solo cuando el slug es `demo-giraldilla`. La vista previa (`preview-client.tsx`, con `hotelSlug` nuevo desde su página) aplica el mismo criterio sumando «vista previa». Sin cambios en el resto del pie (link de privacidad intacto).
+- **Reservar sin habitaciones publicadas:** si buscó fechas y el hotel no tiene categorías para mostrar, en lugar del título vacío se ve «Todavía no hay habitaciones para reservar online. Escribinos y te ayudamos.» (`sinHabitaciones` ES/EN) y los contactos cargados del hotel (WhatsApp/teléfono/email, solo los que tiene), con y sin estilo Galería. No se agregaron funciones ni campos nuevos.
+- **Pruebas:** unitarias del pie por slug/modo vista previa y del estado vacío (mensaje + solo contactos cargados; sin contactos, solo el mensaje) en `public-site-brand.test.ts`.
+
+**Verificación:** typecheck 0, lint 0, `npm test` **643+479**; E2E `public` una corrida = **8 passed**.
+
+**Pendiente:** merge de este PR si CI queda verde (autorizado en el pedido) y publicación con chequeos previos (0 migraciones pendientes y Worker `1a1f4ddf…` vigente como punto de vuelta; si es otro, frenar).

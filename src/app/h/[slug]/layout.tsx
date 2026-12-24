@@ -8,7 +8,13 @@ import { legalDataComplete } from "@/lib/legal-privacy-template";
 import { SITE_FONT_VARIABLES } from "@/lib/site-font-google";
 import { publicBasePath } from "@/lib/site-domain";
 import { parseLang, T } from "@/lib/translations";
-import { contentPages, getPublicHotel, navItems, siteHeaderEnabled } from "@/lib/website";
+import {
+  contentPages,
+  getPublicHotel,
+  hotelFooterLine,
+  navItems,
+  siteHeaderEnabled,
+} from "@/lib/website";
 import type { WebsiteContent } from "@/lib/website";
 
 import { GuestGaleriaHeader } from "./guest-galeria-header";
@@ -164,9 +170,7 @@ export default async function HotelLayout({
             WhatsApp {hotel.contact.whatsapp}
           </a>
           <p className="mt-2 text-xs text-white/70">
-            {process.env.APP_ENV === "production"
-              ? `${hotel.name} · © ${new Date().getFullYear()}`
-              : `${hotel.name} · datos ficticios de demostración`}
+            {hotelFooterLine(hotel.name, new Date().getFullYear(), slug)}
             {legalDataComplete(hotel.legal) && (
               <>
                 {" · "}
@@ -180,9 +184,7 @@ export default async function HotelLayout({
       ) : (
         <footer className="border-t border-stone-200/70 bg-[var(--site-background)] px-6 py-6 text-center text-xs text-stone-500">
           <p>
-            {process.env.APP_ENV === "production"
-              ? `${hotel.name} · © ${new Date().getFullYear()}`
-              : `${hotel.name} · datos ficticios de demostración`}
+            {hotelFooterLine(hotel.name, new Date().getFullYear(), slug)}
           </p>
           {legalDataComplete(hotel.legal) && (
             <p className="mt-1">

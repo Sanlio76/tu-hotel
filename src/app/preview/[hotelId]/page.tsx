@@ -26,6 +26,7 @@ export default async function WebsitePreviewPage({
       <PreviewClient
         hotelId={hotelId}
         hotelName={hotel.hotelName}
+        hotelSlug={hotel.hotelSlug}
         initialContent={draft}
         editorHref={`/dashboard/${hotelId}/website`}
       />

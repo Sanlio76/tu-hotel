@@ -31,6 +31,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { initiateWebPayment } from "../actions";
 import "../guest-galeria.css";
 import { ReservationForm } from "./reservation-form";
+import { SinHabitaciones } from "./sin-habitaciones";
 import { RoomGallery } from "./room-gallery";
 
 function todayISO(timezone?: string): string {
@@ -223,6 +224,14 @@ export default async function ReservarPage({
   const categoriasBlock = hasDates ? (
     <div data-guest-part="categorias" data-guest-screen="elegir" className="mt-6">
       <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">2 · {t.habitaciones}</h2>
+      {categories.length === 0 ? (
+        <SinHabitaciones
+          message={t.sinHabitaciones}
+          contact={hotel.contact}
+          labels={{ whatsapp: t.porWhatsApp, telefono: t.telefono, email: t.porEmail }}
+          className={`${cardClass}mt-3 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm`}
+        />
+      ) : (
       <div className="mt-3 grid gap-4 sm:grid-cols-2">
         {categories.map((cat) => {
           const av = byCategory.get(cat.id);
@@ -357,6 +366,7 @@ export default async function ReservarPage({
           );
         })}
       </div>
+      )}
     </div>
   ) : null;
 
