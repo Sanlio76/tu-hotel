@@ -1,8 +1,10 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { CARGA } from "./carga.config";
+import { isHotelPublicPage } from "./public-site";
 
 /**
  * Logo animado mientras llega una página (Paquete 21). Lo usan los `loading.tsx`.
@@ -78,8 +80,11 @@ export function PantallaDeCarga({ className = "" }: { className?: string }) {
  * aparece al instante cuando hace falta.
  */
 export function PrecargaDeCarga() {
+  const pathname = usePathname() ?? "";
   useEffect(() => {
+    // En las páginas públicas del hotel el logo ni se precarga.
+    if (isHotelPublicPage(pathname, window.location.hostname)) return;
     void cargarEntrada();
-  }, []);
+  }, [pathname]);
   return null;
 }

@@ -12,7 +12,19 @@ import {
  * Si el entorno no está configurado, deja pasar: las páginas muestran el aviso
  * de configuración en lugar de romper el arranque.
  */
+/** ¿El host es el sitio público de un hotel (subdominio/dominio propio)? Mismo criterio que el Worker. */
+function isHotelSiteHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  if (host === "localhost" || host.endsWith(".workers.dev")) return false;
+  const root = (process.env.SITE_ROOT_DOMAIN ?? "tuhotel.site").toLowerCase();
+  const appHost = process.env.APP_HOST?.toLowerCase();
+  return host !== root && host !== `plataforma.${root}` && (!appHost || host !== appHost);
+}
+
 export default async function proxy(request: NextRequest) {
+  // Para que el layout raíz sepa si es página pública de hotel (sin marca al cargar).
+  request.headers.set("x-pathname", request.nextUrl.pathname);
+  request.headers.set("x-hotel-site", isHotelSiteHost(request.nextUrl.hostname) ? "1" : "0");
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 

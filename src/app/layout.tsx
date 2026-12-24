@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Quicksand } from "next/font/google";
+import { headers } from "next/headers";
 
 import { Suspense } from "react";
 import { preload } from "react-dom";
@@ -59,16 +60,23 @@ export const viewport: Viewport = {
   themeColor: "#134e48",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  // En las páginas públicas del hotel (`/h/…` o dominio propio, señalados por
+  // el proxy) no va la marca tuhotel al cargar: ni precarga del logo.
+  const hdrs = await headers();
+  const isHotelSite =
+    hdrs.get("x-hotel-site") === "1" || (hdrs.get("x-pathname") ?? "").startsWith("/h/");
   // Pantalla de carga (Paquete 21): la entrada del logo se descarga de antemano, con baja
   // prioridad, para que aparezca al instante si una página tarda.
-  preload(CARGA.entrada, { as: "fetch", crossOrigin: "anonymous", fetchPriority: "low" });
-  // Con «reducir movimiento» se muestra el logo quieto: se precarga solo en ese caso.
-  preload(CARGA.quieto, { as: "image", fetchPriority: "low", media: "(prefers-reduced-motion: reduce)" });
+  if (!isHotelSite) {
+    preload(CARGA.entrada, { as: "fetch", crossOrigin: "anonymous", fetchPriority: "low" });
+    // Con «reducir movimiento» se muestra el logo quieto: se precarga solo en ese caso.
+    preload(CARGA.quieto, { as: "image", fetchPriority: "low", media: "(prefers-reduced-motion: reduce)" });
+  }
   return (
     <html
       lang="es"
@@ -76,7 +84,7 @@ export default function RootLayout({
     >
       <body className="min-h-full bg-cream text-stone-900">
         <ServiceWorkerRegister />
-        <PrecargaDeCarga />
+        {!isHotelSite && <PrecargaDeCarga />}
         {/* useSearchParams necesita su propio Suspense para no frenar el render de la página. */}
         <Suspense fallback={null}>
           <BarraDeNavegacion />

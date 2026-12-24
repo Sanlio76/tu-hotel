@@ -4,6 +4,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { CARGA } from "./carga.config";
+import { isHotelPublicPage } from "./public-site";
 
 /**
  * Barra fina arriba al tocar un enlace (Paquete 21): se nota que «ya apretaste» mientras llega la
@@ -16,6 +17,23 @@ export function BarraDeNavegacion() {
   const here = `${pathname}?${searchParams.toString()}`;
   // Dirección desde la que se tocó el enlace; mientras siga siendo la actual, está cargando.
   const [startedFrom, setStartedFrom] = useState<string | null>(null);
+  const [hotelColor, setHotelColor] = useState<string | null>(null);
+
+  // En el sitio público del hotel la barra usa su color principal (el layout
+  // del hotel lo define como `--site-primary` en su contenedor).
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      if (!isHotelPublicPage(pathname, window.location.hostname)) {
+        setHotelColor(null);
+        return;
+      }
+      const el = [...document.querySelectorAll<HTMLElement>("[style]")].find((n) =>
+        n.style.getPropertyValue("--site-primary"),
+      );
+      setHotelColor(el?.style.getPropertyValue("--site-primary").trim() || null);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [pathname]);
   const state = startedFrom === null ? "idle" : startedFrom === here ? "loading" : "done";
   const safety = useRef<number | null>(null);
 
@@ -60,6 +78,7 @@ export function BarraDeNavegacion() {
       className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-[3px]"
     >
       <div
+        style={hotelColor ? { backgroundColor: hotelColor } : undefined}
         className={`h-full bg-brand-500 ${
           state === "loading" ? "barra-carga-avanza" : "w-full opacity-0 transition-opacity duration-200"
         }`}
