@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
 import { requirePermission } from "@/lib/auth/session";
+import { AppError } from "@/lib/errors";
 import { SITE_FONT_VARIABLES } from "@/lib/site-font-google";
 import { createClient } from "@/lib/supabase/server";
 
@@ -24,7 +26,17 @@ export default async function GuestScreensPreviewPage({
   params: Promise<{ hotelId: string }>;
 }) {
   const { hotelId } = await params;
-  const hotel = await requirePermission(hotelId, "website", "edit");
+  let hotel: Awaited<ReturnType<typeof requirePermission>>;
+  try {
+    hotel = await requirePermission(hotelId, "website", "edit");
+  } catch (error) {
+    // Sin sesión: al login (esta ruta solo se usa adentro del editor). Con
+    // sesión pero sin permiso, el error sigue como en la vista previa del sitio.
+    if (error instanceof AppError && error.code === "UNAUTHENTICATED") {
+      redirect("/login");
+    }
+    throw error;
+  }
 
   const supabase = await createClient();
   const [{ data: hotelRow }, { count: roomsCount }] = await Promise.all([

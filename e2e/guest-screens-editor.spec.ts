@@ -101,7 +101,10 @@ test.describe("editor: pantallas del huésped (Etapa 2)", () => {
         timeout: 15_000,
       });
     } finally {
-      // El borrador del demo vuelve a quedar como estaba.
+      // Cerrar la página antes de restaurar: si el editor sigue abierto, su
+      // guardado automático puede volver a escribir el borrador ya restaurado.
+      await page.close().catch(() => undefined);
+      await page.waitForTimeout(1500);
       await admin.from("website_content").update({ draft: originalDraft }).eq("hotel_id", hotelId);
     }
   });

@@ -10762,3 +10762,18 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, `npm test` **684 + 497**; E2E `guest-screens-editor` (tipeo + deshacer + barra en 4 al pasar a Confirmación) + `panel` + `onboarding` = **5 passed + 1 skipped** local.
 
 **Pendiente:** revisión del PR #300; merge y publicación a autorización aparte. Etapa 3 después del rediseño del editor (E.276). El PR #282 (0155) sigue abierto sin mergear ni aplicar.
+
+## 2026-12-24 19:58 (-03:00) - Publicación de la Etapa 2 revertida por la verificación; arreglo del redirect en rama (8.432)
+
+**Contexto:** merge y publicación autorizados por el responsable (commit `258cdaa`), sin migraciones ni escrituras en la base remota.
+
+**Hecho comprobado:**
+- **Confirmaciones previas:** PR #300 en `258cdaa` con CI en verde y `master` en `8b67e16`; el PR no trae archivos en `supabase/migrations/` (diff vacío); Worker vigente reconfirmado `c56ada4f…` (100 %) justo antes de publicar, sin ajenos.
+- **Merge y deploy:** PR #300 mergeado (`41a4a13`); puertas en el árbol mergeado (typecheck/lint 0, `npm test` 684+497, sin E2E como se pidió); deploy al primer intento. **Worker publicado: `781d2f1f-0157-49e8-947c-1575a4e6efe6`** (Startup 501 ms).
+- **Verificaciones en vivo:** `/h/demo-giraldilla/reservar` y `lagiraldilla.tuhotel.app/reservar` cargan 200 sin errores de consola ✓. Cabeceras: la ruta interna responde `frame-ancestors 'self'` + `SAMEORIGIN` y las demás `'none'`/`DENY` ✓. **Pero** `/preview/{hotelId}/pantallas` sin sesión responde **500** (página de error, sin contenido) en lugar de mandar al login ✗ — el mismo comportamiento preexistente de la ruta de vista previa del sitio (`requireSession` lanza `UNAUTHORIZED` y el boundary lo vuelve 500).
+- **Rollback:** ante la falla, se volvió al Worker anterior con `wrangler rollback c56ada4f…` (exit 0, 100 % confirmado) y se verificó que Reservar vuelve a cargar 200 en ambos dominios. **El sitio quedó en `c56ada4f…`, sin la Etapa 2 publicada.**
+- **Borrador del demo:** quedó con residuo de la prueba E2E (estilo Galería elegido y título «Elegí tu habitación» en `elegir/categorias`): la restauración del `finally` de la E2E compite con el guardado automático del editor abierto, que vuelve a escribir el borrador después de restaurar. No se corrigió en este mensaje porque no se autorizaban escrituras en la base remota; queda para limpiar con autorización (o se resuelve cerrando la página antes de restaurar, como hace el arreglo siguiente).
+
+**Arreglo en rama `fix-preview-login` (sin mergear ni publicar):** la ruta interna captura el `UNAUTHENTICATED` de `requirePermission` y redirige a `/login` (con sesión pero sin permiso sigue el error de siempre); la E2E cierra la página del editor y espera antes de restaurar el borrador. Verificado en local: sin sesión responde 307 a `/login`; typecheck/lint 0 y `npm test` 684+497. No se re-corrió la E2E de edición en este mensaje (escribe el borrador del demo y restaurarlo requería la excepción de autorización del mensaje anterior).
+
+**Pendiente:** autorización para mergear/publicar el arreglo (y para limpiar el residuo del borrador del demo). El PR #282 (0155) sigue abierto sin mergear ni aplicar.
