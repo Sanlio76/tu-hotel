@@ -48,7 +48,20 @@ const nextConfig: NextConfig = {
     proxyClientMaxBodySize: "25mb",
   },
   headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    // La vista previa de pantallas del huésped (Etapa 2) se embebe en un iframe
+    // desde el editor (mismo origen, con permiso de edición): solo esa ruta
+    // admite ser enmarcada por el propio origen; el resto sigue con 'none'.
+    const guestPreviewHeaders = securityHeaders.map((h) =>
+      h.key === "Content-Security-Policy"
+        ? { ...h, value: h.value.replace("frame-ancestors 'none'", "frame-ancestors 'self'") }
+        : h.key === "X-Frame-Options"
+          ? { ...h, value: "SAMEORIGIN" }
+          : h,
+    );
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/preview/:hotelId/pantallas", headers: guestPreviewHeaders },
+    ];
   },
   // Cache Components y Partial Prefetching no corren aún en Cloudflare Workers
   // (OpenNext PR #1318): provocan que las páginas SSR se cuelguen. Se desactivan

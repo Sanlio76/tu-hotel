@@ -645,7 +645,7 @@ export default async function GuestPortalPage({
     <div
       className={
         galeria
-          ? `guest-galeria${guestScreens?.options?.borders === "rectos" ? " guest-borders-rectos" : ""}`
+          ? `guest-galeria${guestScreens?.options?.borders === "rectos" ? " guest-borders-rectos" : guestScreens?.options?.borders === "redondeados" ? " guest-borders-redondeados" : ""}`
           : undefined
       }
       style={guestFontStyle}

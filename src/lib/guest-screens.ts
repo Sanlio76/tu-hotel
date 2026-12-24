@@ -130,10 +130,10 @@ export type GuestScreenConfig = {
   [key: string]: unknown;
 };
 
-/** Opciones globales de la edición básica (Etapa 2, previstas sin usar). */
+/** Opciones globales de la edición básica (Etapa 2). Sin `borders` guardado mandan los del estilo. */
 export type GuestScreensOptions = {
   font?: "sans" | "serif";
-  borders?: "rectos" | "redondeados";
+  borders?: "estilo" | "rectos" | "redondeados";
   [key: string]: unknown;
 };
 
@@ -185,7 +185,7 @@ export const guestScreensSchema = z
     options: z
       .object({
         font: z.enum(["sans", "serif"]).optional(),
-        borders: z.enum(["rectos", "redondeados"]).optional(),
+        borders: z.enum(["estilo", "rectos", "redondeados"]).optional(),
       })
       .passthrough()
       .optional(),
@@ -332,6 +332,55 @@ export function preserveGuestScreens<T extends Record<string, unknown>>(
  * partes no tiene título/botón/foto propios (p. ej. los bloques de Mi
  * estadía se editan en el Portal del huésped).
  */
+/**
+ * Partes que de verdad cambian de lugar en la web al moverlas (corrección del
+ * PR #300): la portada va siempre arriba y el resumen siempre al costado; en
+ * «elegir» el buscador siempre precede a las habitaciones, así que tampoco
+ * hay nada movible ahí. Solo se ofrecen controles de mover para estas.
+ */
+export const GUEST_MOVABLE_PARTS: Record<GuestScreenId, string[]> = {
+  elegir: [],
+  datos: [],
+  pago: ["resumen", "opciones", "acciones"],
+  confirmacion: [],
+  "mi-estadia": ["bloques", "compartir", "llegada", "wifi", "cuenta", "whatsapp"],
+};
+
+/** Nota para las partes fijas (sin flechas ni arrastre en el editor). */
+/** Pantallas que ofrece el selector del editor (Reservar junta elegir+datos+pago, como en la web). */
+export type GuestEditorScreen = "reservar" | "confirmacion" | "mi-estadia";
+
+/** Pantallas de configuración detrás de cada pantalla del editor, en orden de recorrido. */
+export const GUEST_EDITOR_SCREEN_MAP: Record<GuestEditorScreen, GuestScreenId[]> = {
+  reservar: ["elegir", "datos", "pago"],
+  confirmacion: ["confirmacion"],
+  "mi-estadia": ["mi-estadia"],
+};
+
+export type GuestPartRow = { def: ResolvedGuestPart; config: GuestPartConfig };
+
+/** Filas de una pantalla para el editor: definición resuelta + lo guardado por parte. */
+export function guestPartRows(
+  screens: GuestScreens["screens"] | undefined,
+  screen: GuestScreenId,
+): GuestPartRow[] {
+  const stored = screens?.[screen]?.parts ?? [];
+  return resolveGuestParts(screen, screens?.[screen]).map((def) => ({
+    def,
+    config: {
+      id: def.id,
+      visible: def.visible,
+      ...(stored.find((p) => p.id === def.id) ?? {}),
+    } as GuestPartConfig,
+  }));
+}
+
+export const GUEST_FIXED_PART_NOTES: Partial<Record<GuestScreenId, Record<string, string>>> = {
+  elegir: { hero: "Va siempre arriba", resumen: "Va siempre al costado" },
+  confirmacion: { hero: "Va siempre arriba" },
+  "mi-estadia": { hero: "Va siempre arriba" },
+};
+
 export const GUEST_PART_TEXT_TARGETS: Record<
   GuestScreenId,
   Record<string, { title?: boolean; button?: boolean; photo?: boolean }>
@@ -348,7 +397,8 @@ export const GUEST_PART_TEXT_TARGETS: Record<
   pago: {
     resumen: { title: true },
     opciones: { title: true },
-    acciones: { title: true, button: true },
+    // El botón de enviar vive en el formulario (datos): un solo lugar para su texto.
+    acciones: { title: true },
   },
   confirmacion: {
     hero: { title: true, photo: true },

@@ -134,7 +134,6 @@ export function BuscadorPart({
   submitLabel,
   nightsLine,
   preview = false,
-  forceMobile = false,
   selected,
   onSelect,
 }: {
@@ -150,8 +149,6 @@ export function BuscadorPart({
   submitLabel: string;
   nightsLine?: string | null;
   preview?: boolean;
-  /** Vista previa en marco celular: apila sin depender del viewport del navegador. */
-  forceMobile?: boolean;
   selected?: boolean;
   onSelect?: () => void;
 }) {
@@ -172,7 +169,7 @@ export function BuscadorPart({
         method="get"
         action={preview ? undefined : `/h/${slug}/reservar`}
         onSubmit={preview ? stop : undefined}
-        className={forceMobile ? "mt-3 grid gap-3" : "mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto]"}
+        className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto]"
       >
         {categoryId && <input type="hidden" name="category" value={categoryId} />}
         <label className={`text-sm text-stone-700 ${galeria ? "guest-field" : ""}`}>
@@ -195,7 +192,7 @@ export function BuscadorPart({
         </label>
         <button
           type="submit"
-          className={`${forceMobile ? "w-full" : "self-end"} rounded-lg px-5 py-2.5 text-sm font-medium text-white transition-colors ${
+          className={`self-end rounded-lg px-5 py-2.5 text-sm font-medium text-white transition-colors ${
             galeria
               ? "bg-[var(--site-primary)] hover:opacity-90"
               : "bg-brand-800 hover:bg-brand-700"

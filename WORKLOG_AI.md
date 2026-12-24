@@ -10721,3 +10721,24 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, `npm test` **683 + 497**; E2E de lo tocado una vez (`editor` + `public` + `guest-portal-templates`) = **25 passed**.
 
 **Pendiente:** revisión del PR con capturas; merge y publicación a autorización aparte. Etapa 3 (posición libre) queda para **después del rediseño del editor** (E.276). El PR #282 (0155) sigue abierto sin mergear ni aplicar.
+
+## 2026-12-24 17:40 (-03:00) - Correcciones de la vista previa de la Etapa 2 (PR #300): iframe, panel derecho y orden real (8.430)
+
+**Contexto:** correcciones pedidas por el responsable sobre la misma rama (el guardado, permisos y límites ya estaban aprobados; no se aprobaron por la vista previa). Sin escribir en la base remota, sin migraciones y sin publicar.
+
+**Hecho comprobado:**
+- **Vista previa en iframe (como la del sitio):** ruta interna `/preview/[hotelId]/pantallas` con el mismo permiso de edición (`website.edit`); el editor manda el borrador vivo por `postMessage` validando el origen (con handshake de listo del marco) y el marco avisa de vuelta la parte tocada. En computadora el iframe mide 1280 px y se achica con escala; en celular 390 px: responden bien encabezado Galería con barra de pasos, fondo del tema, títulos y pie (mismos componentes y CSS que la web). Datos de ejemplo, sin enviar nada y sin poder navegar afuera (enlaces neutralizados, formularios en preview). Se sacó `forceMobile` de las partes compartidas. Para que el iframe cargue, solo esa ruta abre `frame-ancestors 'self'`/`SAMEORIGIN` en `next.config.ts` (el resto sigue `'none'`/`DENY`); prueba de cabeceras actualizada. La primera corrida de la E2E reveló el bloqueo CSP y la carrera de mensajes: corregidos con la excepción acotada y el handshake.
+- **Solo se mueve lo que cambia en la web:** Portada siempre arriba y Resumen siempre al costado, sin flechas ni arrastre, con «Va siempre arriba» / «Va siempre al costado»; sin controles de mover donde no hay nada movible (Elegir/Datos/Confirmación). Movibles: las tres partes de Pago y las de Mi estadía salvo la portada.
+- **Reservar en una sola vista:** portada, buscador, habitaciones, datos y pago juntos, como en la web; sin pestañas Elegir/Datos/Pago. Un solo lugar para el texto del botón de enviar (el formulario de Datos; en Pago solo queda el título).
+- **Panel derecho:** con una pantalla del huésped abierta muestra las opciones de la parte elegida o, si no hay ninguna, las generales (letra, bordes y volver al original); las propiedades del lienzo y las herramientas de dibujo no aparecen. El izquierdo queda para elegir la pantalla y la lista de partes.
+- **Bordes:** «Los del estilo» (sin nada guardado), «Rectos» y «Redondeados» (con radios forzados de verdad vía `.guest-borders-redondeados`).
+- **Lista de partes con teclado:** Tab hasta la fila, Enter/Espacio para elegir y ↑/↓ para recorrer (selecciona y enfoca).
+- **Sin habitaciones:** la previa igual muestra ejemplos, con aviso «Este hotel todavía no tiene habitaciones publicadas: la vista previa muestra ejemplos» cuando el conteo de categorías activas es 0 (si la consulta falla, sin aviso).
+
+**Prueba E2E nueva** (`e2e/guest-screens-editor.spec.ts`): elegir Reservar, cambiar el título de Habitaciones y la zona de la foto, ver ambos cambios en el iframe, deshacer dos veces (zona y título vuelven) y dejar el borrador del demo como estaba (restaura el `draft` original en el `finally`; guardado, permisos y límites ya aprobados quedaron intactos).
+
+**Capturas nuevas** (`p6-*`, con el tema de La Giraldilla solo en local): editor y web lado a lado por pantalla (Reservar y Confirmación; montajes `p6-lado-*`), Mi estadía en el editor, y antes/después en computadora y celular. Comparación por hash: editor≠web y antes≠después en todos los pares chequeados (tras rehacer Confirmación, que en la primera tanda había quedado idéntica entre estados y entre vistas por una falla de alternancia en la captura). Mi estadía no tiene lado web por ser pantalla con token (sin crear accesos, prohibido).
+
+**Verificación:** typecheck 0, lint 0, `npm test` **684 + 497**; E2E `guest-screens-editor` + `panel` + `onboarding` = **5 passed + 1 skipped** local (recepción sin credencial). En la primera pasada de la E2E nueva el iframe quedó vacío por el CSP global: se corrigió la excepción acotada y la carrera de mensajes, y la segunda pasada quedó verde.
+
+**Pendiente:** revisión del PR #300; merge y publicación a autorización aparte. Etapa 3 después del rediseño del editor (E.276). El PR #282 (0155) sigue abierto sin mergear ni aplicar.

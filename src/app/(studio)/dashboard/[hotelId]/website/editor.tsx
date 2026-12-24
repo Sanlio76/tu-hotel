@@ -59,9 +59,10 @@ import { buildStartContent, isBlankSite } from "@/lib/site-onboarding";
 import {
   preserveGuestScreens,
   withGuestStyle,
-  type GuestScreenId,
+  type GuestEditorScreen,
 } from "@/lib/guest-screens";
 import { GuestScreensRail } from "./guest-screens-rail";
+import { GuestScreensOptions } from "./guest-screens-options";
 import { GuestScreenPreview } from "./guest-screen-preview";
 import {
   applyMobileOrder,
@@ -616,7 +617,7 @@ export function WebsiteEditor({
   const phoneFileRef = useRef<HTMLInputElement>(null);
   const [viewMode, setViewMode] = useState<"desktop" | "mobile">("desktop");
   /** Pantalla del huésped en edición (Etapa 2); null = lienzo del sitio como siempre. */
-  const [guestScreen, setGuestScreen] = useState<GuestScreenId | null>(null);
+  const [guestScreen, setGuestScreen] = useState<GuestEditorScreen | null>(null);
   const [guestPart, setGuestPart] = useState<string | null>(null);
   const [railPanel, setRailPanel] = useState<RailPanel | null>("add");
   const [zoomMenuOpen, setZoomMenuOpen] = useState(false);
@@ -2966,7 +2967,6 @@ export function WebsiteEditor({
                   />
                 )}
                 <GuestScreensRail
-                  hotelId={hotelId}
                   content={draft}
                   activeScreen={guestScreen}
                   selectedPart={guestPart}
@@ -2976,7 +2976,6 @@ export function WebsiteEditor({
                   }}
                   onSelectPart={setGuestPart}
                   onChangeContent={(next) => applyDraft(next, false)}
-                  onUpload={uploadFile}
                   onChooseStyle={() => setTemplatesOpen(true)}
                 />
               </div>
@@ -3047,9 +3046,7 @@ export function WebsiteEditor({
               screen={guestScreen}
               content={draft}
               hotelId={hotelId}
-              siteSlug={siteSlug}
               viewMode={viewMode}
-              selectedPart={guestPart}
               onSelectPart={setGuestPart}
             />
           ) : boardMode ? (
@@ -3112,7 +3109,22 @@ export function WebsiteEditor({
         </main>
 
         {/* Propiedades / asistente (derecha) */}
-        {boardMode ? (
+        {guestScreen ? (
+          <aside className="flex w-72 shrink-0 flex-col overflow-y-auto border-l border-[var(--sit-line,#E4E4DF)]">
+            <p className="sticky top-0 z-10 border-b border-[var(--sit-line,#E4E4DF)] bg-white px-3 py-2 text-[11px] font-semibold tracking-wider text-stone-500 uppercase">
+              Pantalla del huésped
+            </p>
+            <GuestScreensOptions
+              hotelId={hotelId}
+              content={draft}
+              editorScreen={guestScreen}
+              selectedPartKey={guestPart}
+              onChangeContent={(next) => applyDraft(next, false)}
+              onUpload={uploadFile}
+              onSelectPart={setGuestPart}
+            />
+          </aside>
+        ) : boardMode ? (
           <aside className="flex w-72 shrink-0 flex-col overflow-y-auto border-l border-[var(--sit-line,#E4E4DF)]">
             <p className="border-b border-[var(--sit-line,#E4E4DF)] bg-white px-3 py-2 text-[11px] font-semibold uppercase text-stone-500">
               Vista general

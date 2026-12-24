@@ -361,9 +361,8 @@ export default async function ReservarPage({
         pagoParts={pagoParts}
         galeria={galeria}
         partTexts={{
-          submitLabel:
-            partText("pago", "acciones").buttonLabel ??
-            partText("datos", "formulario").buttonLabel,
+          // Un solo lugar para el texto del botón de enviar: el formulario.
+          submitLabel: partText("datos", "formulario").buttonLabel,
           pagoResumenTitle: partText("pago", "resumen").title,
           pagoOpcionesTitle: partText("pago", "opciones").title,
           pagoAccionesTitle: partText("pago", "acciones").title,
@@ -413,7 +412,7 @@ export default async function ReservarPage({
     <div
       className={
         galeria
-          ? `guest-galeria${guestScreens?.options?.borders === "rectos" ? " guest-borders-rectos" : ""}`
+          ? `guest-galeria${guestScreens?.options?.borders === "rectos" ? " guest-borders-rectos" : guestScreens?.options?.borders === "redondeados" ? " guest-borders-redondeados" : ""}`
           : undefined
       }
       style={guestFontStyle}
