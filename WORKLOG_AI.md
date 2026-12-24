@@ -10634,3 +10634,18 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, `npm test` **654 + 497**; E2E `public` + Reservas (`bookings-tabs`) una vez = **9 passed**.
 
 **Pendiente:** secuencia autorizada — respaldo nuevo, confirmar pendiente única 0159 con el SQL del PR más el grant del punto 5, aplicar solo la 0159, mergear el PR #296, confirmar Worker `18f259c5…` y publicar; comprobar el botón (computadora y celular) y un único pedido de prueba demo (`QA-PRUEBA`), marcado «Resuelto» con nota «Prueba». Si algo falla tras publicar, rollback al Worker anterior.
+
+## 2026-12-24 15:48 (-03:00) - Publicación Parte B: Botón de arrepentimiento (Worker `83f302e1…`) y pedido de prueba demo (8.425)
+
+**Contexto:** secuencia autorizada por el responsable en el mismo mensaje (a–g), frenando si algo no coincidía; si fallaba tras publicar, rollback al Worker anterior. Sin pedidos en La Giraldilla.
+
+**Hecho comprobado:**
+- **Respaldo (a):** `npm run db:backup` (exit 0), `tuhotel-20261224-154343.dump`.
+- **Pendiente y SQL (b):** 156 registradas, última `0158`; **única pendiente `0159_boton_arrepentimiento.sql`**. Diff del archivo contra el commit original del PR (`ee25a7d`): un solo hunk, el `grant select` por columnas sin `ip_key` del punto 5. Sin otras diferencias.
+- **Aplicación (c):** `npm run db:migrate` aplicó **solo la 0159**. Ninguna otra migración en esta secuencia (la 0155 sigue solo en el PR #282 abierto).
+- **Merge (d):** PR #296 mergeado (`7074dfb`) con CI verde sobre `db690cf`; puertas en la rama ya verificadas en 8.424.
+- **Worker previo y deploy (e):** vigente reconfirmado `18f259c5-7aee-4610-91bc-cdd723454a88` (100 %) justo antes de publicar, sin deploys ajenos. `npm run deploy:cloudflare` al primer intento (exit 0) desde `7074dfb`. **Worker nuevo: `83f302e1-de19-42a0-ad95-3b0bdf892a73`** (Upload 14.965,33 KiB / gzip 3.102,16 KiB; Startup 426 ms). Punto de vuelta: `18f259c5-7aee-4610-91bc-cdd723454a88`.
+- **Comprobación en lagiraldilla.tuhotel.app (f, solo lectura):** en computadora (1366) y celular (390) la línea fina superior muestra «Botón de arrepentimiento» (y=4, visible al entrar), hay 2 enlaces en la página (barra + pie) y al hacer clic abre `/arrepentimiento` con el formulario. Capturas `p3-inicio-barra-*`, `p3-pie-*`, `p3-arrepentimiento-*`. Salud: raíz 307, health 200. Sin necesidad de rollback.
+- **Pedido de prueba único (g):** en el hotel demo, código inventado `QA-PRUEBA` + `qa@demo.local`, **un solo envío**: devolvió `ARR-B749F008D7`; en el panel apareció como «Código escrito: QA-PRUEBA — No encontramos la reserva: revisalo» (estado Recibido, plazo de 24 h visible) y se marcó **Resuelto** con nota «Prueba» (el plazo dejó de mostrarse al resolverse). Capturas `p3-prueba-confirmacion.png` y `p3-panel-prueba.png`. Ningún pedido en La Giraldilla.
+
+**Pendiente:** merge de este registro. El PR #282 (0155) sigue abierto sin mergear ni aplicar; la Etapa 2 de plantillas sigue a la espera de OK (E.276).
