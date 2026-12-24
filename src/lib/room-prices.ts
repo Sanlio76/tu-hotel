@@ -47,7 +47,22 @@ export async function getRoomPrices(
   supabase: SupabaseClient,
   hotelId: string,
 ): Promise<Map<string, RoomPrice>> {
-  const { data } = await supabase.rpc("hotel_room_prices", { p_hotel_id: hotelId });
+  // Comportamiento histórico: ante un error devuelve un mapa vacío (el resto
+  // de las pantallas no debe cambiar).
+  return (await getRoomPricesOrNull(supabase, hotelId)) ?? new Map();
+}
+
+/**
+ * Variante estricta para la pantalla Inicio: si la consulta de precios
+ * falla devuelve `null` (el punto del checklist no se muestra ni como listo
+ * ni como faltante), en vez de un mapa vacío indistinguible de «sin precios».
+ */
+export async function getRoomPricesOrNull(
+  supabase: SupabaseClient,
+  hotelId: string,
+): Promise<Map<string, RoomPrice> | null> {
+  const { data, error } = await supabase.rpc("hotel_room_prices", { p_hotel_id: hotelId });
+  if (error) return null;
   return new Map(((data ?? []) as RoomPrice[]).map((p) => [p.room_id, p]));
 }
 

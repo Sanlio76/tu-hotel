@@ -13,7 +13,8 @@ import { legalDataComplete } from "@/lib/legal-privacy-template";
 import { legalTermsComplete } from "@/lib/legal-terms-template";
 import { can } from "@/lib/permissions";
 import { classifyReceptionBooking } from "@/lib/reception-lists";
-import { getRoomPrices } from "@/lib/room-prices";
+import { getRoomPricesOrNull } from "@/lib/room-prices";
+import { groupMovements } from "@/lib/inicio-movements";
 import { createClient } from "@/lib/supabase/server";
 
 import { bricolage, inter } from "../reception/fonts";
@@ -106,9 +107,21 @@ export async function HomeInicio({
           .limit(500),
       )
     : Promise.resolve(null);
+  // Variante estricta: si la consulta de precios falla, el punto de
+  // habitaciones con precio queda sin dato (null) y no se muestra; el resto
+  // de las pantallas sigue usando getRoomPrices (mapa vacío ante error).
   const pricesPromise = canRoomsEdit
-    ? settle(getRoomPrices(supabase, hotelId))
+    ? settle(getRoomPricesOrNull(supabase, hotelId))
     : Promise.resolve(null);
+  const domainPromise = settle(
+    supabase
+      .from("hotel_domains")
+      .select("domain")
+      .eq("hotel_id", hotelId)
+      .eq("kind", "custom")
+      .eq("verified", true)
+      .limit(1),
+  );
   const receptionBookingsPromise = canReception
     ? settle(
         supabase
@@ -147,7 +160,7 @@ export async function HomeInicio({
       .eq("hotel_id", hotelId)
       .is("deleted_at", null)
       .order("created_at", { ascending: false })
-      .limit(8),
+      .limit(24),
   );
 
   const [
@@ -159,6 +172,7 @@ export async function HomeInicio({
     activeRoomsCountRes,
     pendingRes,
     movementsRes,
+    domainRes,
   ] = await Promise.all([
     basePromise,
     mpPromise,
@@ -168,6 +182,7 @@ export async function HomeInicio({
     activeRoomsCountPromise,
     pendingPromise,
     movementsPromise,
+    domainPromise,
   ]);
 
   const base: HotelRow | null =
@@ -239,7 +254,9 @@ export async function HomeInicio({
     }
   }
 
-  const checklist = buildChecklist(flags, perms, hotelId);
+  const checklist = buildChecklist(flags, perms, hotelId, {
+    whatsappEmpty: base ? !base.contact?.whatsapp?.trim() : null,
+  });
 
   // Números de hoy: mismos cálculos que Recepción (clasificación por
   // `classifyReceptionBooking` y líneas vigentes) y Reservas (pendientes).
@@ -324,16 +341,33 @@ export async function HomeInicio({
       href: `/dashboard/${hotelId}/reception?tab=en-casa`,
     });
 
-  const quickAccess: Array<{ label: string; href: string; external?: boolean }> = [];
+  const customDomain =
+    domainRes && !(domainRes as { error?: unknown }).error
+      ? (((domainRes as { data: Array<{ domain: string }> | null }).data ?? [])[0]?.domain ?? null)
+      : null;
+  const movementGroups = groupMovements(movements, today, access.timezone);
+
+  const quickAccess: Array<{
+    label: string;
+    href: string;
+    external?: boolean;
+    primary?: boolean;
+  }> = [];
   if (can(perms, "bookings", "create"))
-    quickAccess.push({ label: "Nueva reserva", href: `/dashboard/${hotelId}/bookings/new` });
+    quickAccess.push({
+      label: "Nueva reserva",
+      href: `/dashboard/${hotelId}/bookings/new`,
+      primary: true,
+    });
   if (canBookings)
     quickAccess.push({ label: "Calendario", href: `/dashboard/${hotelId}/calendar` });
-  quickAccess.push({
-    label: "Ver mi sitio",
-    href: `https://${access.hotelSlug}.tuhotel.app`,
-    external: true,
-  });
+  if (base?.published === true) {
+    quickAccess.push({
+      label: "Ver mi sitio",
+      href: `https://${customDomain ?? `${access.hotelSlug}.tuhotel.app`}`,
+      external: true,
+    });
+  }
   if (can(perms, "website", "edit"))
     quickAccess.push({ label: "Editar mi sitio", href: `/dashboard/${hotelId}/website` });
 
@@ -361,6 +395,7 @@ export async function HomeInicio({
         {ok && <Alert tone="ok">{ok}</Alert>}
 
         <ChecklistSection
+          hotelId={hotelId}
           items={checklist.items}
           doneCount={checklist.doneCount}
           total={checklist.total}
@@ -388,42 +423,6 @@ export async function HomeInicio({
           </section>
         )}
 
-        <section className={cardClass} aria-label="Últimos movimientos">
-          <h2 className={cardTitle}>Últimos movimientos</h2>
-          {movements.length === 0 ? (
-            <p className="mt-2 text-sm text-[var(--ini-muted,#5C6663)]">
-              Todavía no hay movimientos para mostrar.
-            </p>
-          ) : (
-            <ul className="mt-3 divide-y divide-[var(--ini-line,#E4E4DF)]">
-              {movements.map((m) => (
-                <li key={m.id}>
-                  <Link
-                    href={movementHref(hotelId, m.type)}
-                    className="flex min-h-11 items-center justify-between gap-3 py-2 outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"
-                  >
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-semibold text-[var(--ini-ink,#1C2624)]">
-                        {m.title}
-                      </span>
-                      {m.body && (
-                        <span className="block truncate text-[13px] text-[var(--ini-muted,#5C6663)]">
-                          {m.body}
-                        </span>
-                      )}
-                    </span>
-                    <span className="shrink-0 text-xs text-[var(--ini-muted,#5C6663)]">
-                      {new Date(m.created_at).toLocaleDateString("es-AR", {
-                        timeZone: access.timezone,
-                      })}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
         <section className={cardClass} aria-label="Accesos rápidos">
           <h2 className={cardTitle}>Accesos rápidos</h2>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -432,12 +431,50 @@ export async function HomeInicio({
                 key={a.label}
                 href={a.href}
                 {...(a.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                className="inline-flex min-h-11 items-center rounded-[var(--ini-radius-btn,12px)] bg-[var(--ini-accent,#134E48)] px-4 text-sm font-bold text-white outline-none transition-colors hover:bg-brand-700 focus-visible:ring-2 focus-visible:ring-brand-600/40"
+                className={
+                  a.primary
+                    ? "inline-flex min-h-11 items-center rounded-[var(--ini-radius-btn,12px)] bg-[var(--ini-accent,#134E48)] px-4 text-sm font-bold text-white outline-none transition-colors hover:bg-brand-700 focus-visible:ring-2 focus-visible:ring-brand-600/40"
+                    : "inline-flex min-h-11 items-center rounded-[var(--ini-radius-btn,12px)] border border-[var(--ini-line,#E4E4DF)] bg-[var(--ini-surface,#FFFFFF)] px-4 text-sm font-bold text-[var(--ini-ink,#1C2624)] outline-none transition-colors hover:bg-stone-50 focus-visible:ring-2 focus-visible:ring-brand-600/40"
+                }
               >
                 {a.label}
               </Link>
             ))}
           </div>
+        </section>
+
+        <section className={cardClass} aria-label="Últimos movimientos">
+          <h2 className={cardTitle}>Últimos movimientos</h2>
+          {movementGroups.length === 0 ? (
+            <p className="mt-2 text-sm text-[var(--ini-muted,#5C6663)]">
+              Todavía no hay movimientos para mostrar.
+            </p>
+          ) : (
+            <ul className="mt-3 divide-y divide-[var(--ini-line,#E4E4DF)]">
+              {movementGroups.map((m) => (
+                <li key={m.id}>
+                  <Link
+                    href={movementHref(hotelId, m.type)}
+                    className="flex min-h-11 items-center justify-between gap-3 py-2 outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"
+                  >
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold break-words text-[var(--ini-ink,#1C2624)]">
+                        {m.title}
+                      </span>
+                      {m.body && (
+                        <span className="block text-[13px] break-words text-[var(--ini-muted,#5C6663)]">
+                          {m.body}
+                        </span>
+                      )}
+                    </span>
+                    <span className="shrink-0 text-xs text-[var(--ini-muted,#5C6663)]">
+                      {m.timeLabel}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       </div>
     </div>

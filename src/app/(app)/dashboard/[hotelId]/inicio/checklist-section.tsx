@@ -5,29 +5,30 @@ import { useState, useSyncExternalStore } from "react";
 
 import type { ChecklistItem } from "@/lib/inicio-checklist";
 
-const STORAGE_KEY = "tuhotel-inicio-checklist-oculta";
-
 /**
- * «Dejá tu hotel listo»: se puede ocultar y el navegador lo recuerda
- * (localStorage de este navegador, no del hotel). Con todo listo, el bloque
- * se reemplaza por la línea «Tu hotel está listo».
+ * «Dejá tu hotel listo»: se puede ocultar y el navegador lo recuerda por
+ * hotel (localStorage de este navegador). Con todo listo, el bloque se
+ * reemplaza por la línea «Tu hotel está listo».
  */
 export function ChecklistSection({
+  hotelId,
   items,
   doneCount,
   total,
   allDone,
 }: {
+  hotelId: string;
   items: ChecklistItem[];
   doneCount: number;
   total: number;
   allDone: boolean;
 }) {
+  const storageKey = `tuhotel-inicio-checklist-oculta-${hotelId}`;
   const storedHidden = useSyncExternalStore(
     () => () => {},
     () => {
       try {
-        return window.localStorage.getItem(STORAGE_KEY) === "1";
+        return window.localStorage.getItem(storageKey) === "1";
       } catch {
         return false;
       }
@@ -40,8 +41,8 @@ export function ChecklistSection({
   const setStoredHidden = (value: boolean) => {
     setOverride(value);
     try {
-      if (value) window.localStorage.setItem(STORAGE_KEY, "1");
-      else window.localStorage.removeItem(STORAGE_KEY);
+      if (value) window.localStorage.setItem(storageKey, "1");
+      else window.localStorage.removeItem(storageKey);
     } catch {
       // Sin almacenamiento disponible: solo vale para esta visita.
     }
@@ -133,7 +134,7 @@ export function ChecklistSection({
                 href={item.href}
                 className="inline-flex min-h-11 shrink-0 items-center rounded-[var(--ini-radius-btn,12px)] bg-[var(--ini-accent-soft,#E7EFED)] px-3 text-sm font-bold text-[var(--ini-accent,#134E48)] outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"
               >
-                Ir ›
+                {item.buttonLabel} ›
               </Link>
             )}
           </li>

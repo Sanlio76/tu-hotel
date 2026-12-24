@@ -25,15 +25,49 @@ const MANAGER: PermissionGrant[] = [
 ];
 
 describe("isInternationalWhatsapp", () => {
-  it("acepta +54 9 con y sin formato, y rechaza otros formatos", () => {
+  it("argentinos: exige +54 9 y 10 dígitos", () => {
     expect(isInternationalWhatsapp("+54 9 2241 52-6427")).toBe(true);
-    expect(isInternationalWhatsapp("5492241526427")).toBe(true);
+    expect(isInternationalWhatsapp("+5492241526427")).toBe(true);
+    expect(isInternationalWhatsapp("5492241526427")).toBe(false); // sin el +
     expect(isInternationalWhatsapp("+54 2241 526427")).toBe(false); // sin el 9
+    expect(isInternationalWhatsapp("+54 9 2241 52642")).toBe(false); // 9 dígitos
     expect(isInternationalWhatsapp("2241526427")).toBe(false); // local pelado
-    expect(isInternationalWhatsapp("+1 555 010 2030")).toBe(false);
+  });
+
+  it("otros países: acepta formato internacional con +", () => {
+    expect(isInternationalWhatsapp("+1 555 010 2030")).toBe(true);
+    expect(isInternationalWhatsapp("+598 99 123 456")).toBe(true);
+    expect(isInternationalWhatsapp("15550102030")).toBe(false); // sin +
+    expect(isInternationalWhatsapp("+54 1 555")).toBe(false); // AR mal formado no pasa por «otro país»
     expect(isInternationalWhatsapp("")).toBe(false);
     expect(isInternationalWhatsapp(null)).toBe(false);
     expect(isInternationalWhatsapp(undefined)).toBe(false);
+  });
+});
+
+describe("buildChecklist: textos directos y botón con verbo", () => {
+  it("cada faltante lleva su texto y su verbo", () => {
+    const view = buildChecklist(FLAGS, MANAGER, "h1", { whatsappEmpty: false });
+    const byKey = Object.fromEntries(view.items.map((i) => [i.key, i]));
+    expect(byKey.contacto.label).toBe("Corregí el WhatsApp: tiene que empezar con +54 9");
+    expect(byKey.contacto.buttonLabel).toBe("Corregir");
+    expect(byKey.legales.done).toBe(true);
+    expect(byKey.habitacionesPrecio.label).toBe("Cargá habitaciones con precio");
+    expect(byKey.habitacionesPrecio.buttonLabel).toBe("Cargar");
+    expect(byKey.habitacionesFoto.buttonLabel).toBe("Sumar");
+    expect(byKey.terminos.label).toBe("Escribí la política de cancelación");
+    expect(byKey.terminos.buttonLabel).toBe("Escribir");
+    expect(byKey.mercadoPago.label).toBe("Conectá Mercado Pago");
+    expect(byKey.mercadoPago.buttonLabel).toBe("Conectar");
+    expect(byKey.sitioPublicado.label).toBe("Publicá tu sitio");
+    expect(byKey.sitioPublicado.buttonLabel).toBe("Publicar");
+  });
+
+  it("con el WhatsApp vacío el texto es «Cargá…» con botón Cargar", () => {
+    const view = buildChecklist(FLAGS, MANAGER, "h1", { whatsappEmpty: true });
+    const contacto = view.items.find((i) => i.key === "contacto");
+    expect(contacto?.label).toBe("Cargá el WhatsApp del hotel");
+    expect(contacto?.buttonLabel).toBe("Cargar");
   });
 });
 

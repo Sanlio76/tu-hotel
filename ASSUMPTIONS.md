@@ -723,6 +723,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** «habitaciones activas con precio» y «con foto» se consideran listos solo si **todas** las habitaciones activas tienen precio (y foto en su categoría): es el criterio más útil como lista de pendientes, alineado con el paso 2 del asistente («al menos una» era su mínimo para avanzar, no para estar listo). La ocupación reutiliza el método de Recepción (líneas vigentes de reservas en casa sobre habitaciones activas) en vez del reporte histórico.
 - **Impacto si cambia:** si basta una habitación lista para dar el punto por hecho, el checklist mostraría listo antes de tiempo; si Reportes midiera ocupación con otro criterio (p. ej. por noches vendidas), Inicio y Reportes podrían diferir en % y habría que unificar la fuente.
 
+## A-207 - El fondo parejo de Inicio se logra pintando el `body` solo en páginas con `.inicio-scope` (D-391)
+
+- **Supuesto:** la franja lateral venía del contenedor `max-w-6xl` centrado del layout del panel; en vez de forzar anchos de viewport (con riesgo de scroll horizontal), las pantallas con `.inicio-scope` pintan el `body` con el mismo crema (`body:has(.inicio-scope)`), así el fondo se ve parejo sin tocar el layout ni otras pantallas.
+- **Impacto si cambia:** un navegador sin `:has()` vería la franja anterior (solo cosmético); si otra pantalla del panel adoptara `.inicio-scope` sin querer el fondo crema, heredaría también el fondo parejo.
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.
