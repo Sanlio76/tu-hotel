@@ -663,6 +663,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** una portada a todo el ancho se logra sacándola del contenedor `max-w-*` (hermana anterior, `w-full`) y alineando su título con un contenedor interno del mismo ancho que el contenido; el truco de `left-1/2 w-screen -translate-x-1/2` dentro de un ancestro con `overflow-x-clip` recorta el título contra el borde de la ventana (visto en las capturas de escritorio: «u lugar», saludo invisible).
 - **Impacto si cambia:** si en el futuro el layout ganara un ancestro con transform/filter que cree containing block, el bleed centrado fallaría de nuevo; la estructura fuera-del-contenedor es inmune a eso y debe conservarse al mover portadas entre pantallas.
 
+## A-195 - La Wi-Fi heredada de Mi estadía es una parte propia entre llegada y cuenta (D-378)
+
+- **Supuesto:** la sección Wi-Fi legacy (siempre presente fuera de los bloques configurables) se modela como parte `wifi` del catálogo de Mi estadía, ubicada entre `llegada` y `cuenta` por defecto: así el orden sin estilo vuelve a ser exactamente el de master y la edición básica (Etapa 2) podrá mostrarla/ocultarla o moverla como cualquier parte opcional, sin confundirla con el bloque `wifi` configurable por el hotel (conviven como hoy).
+- **Impacto si cambia:** si en el futuro la Wi-Fi heredada se retirara en favor del bloque configurable, la parte `wifi` sale del catálogo y el orden de las demás partes queda igual.
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.

@@ -60,10 +60,24 @@ export const GUEST_PARTS: Record<GuestScreenId, GuestPartDef[]> = {
     { id: "bloques", required: true },
     { id: "compartir", required: false },
     { id: "llegada", required: false },
+    { id: "wifi", required: false },
     { id: "cuenta", required: true },
     { id: "whatsapp", required: false },
   ],
 };
+
+/**
+ * En Galería, el aviso `ok` «Solicitud recibida.» sobra cuando ya se ve la
+ * tarjeta de confirmación (con `code`): recién ahí se oculta. Cualquier otro
+ * mensaje (p. ej. «Pago recibido») se muestra siempre.
+ */
+export function hideReservarOkAlert(
+  galeria: boolean,
+  code: string | undefined,
+  ok: string | undefined,
+): boolean {
+  return galeria && Boolean(code) && ok === "Solicitud recibida.";
+}
 
 /** Verde de WhatsApp en las pantallas del huésped: siempre este, con o sin estilo. */
 export const GUEST_WHATSAPP_GREEN = "#178a4a";

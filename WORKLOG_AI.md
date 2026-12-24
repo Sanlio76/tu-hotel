@@ -10478,3 +10478,18 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, `npm test` **624+479**; E2E de lo tocado una corrida sobre el código final: las mismas 10 specs = **36 passed**. Capturas escritorio revisadas una por una (1366 y 1920 px, títulos completos y alineados): `v4-reservar-computadora{,1920}-{elegir,datos}.png`, `v4-confirmacion-{computadora,computadora1920,celular}.png`, `v4-mi-estadia-{computadora,computadora1920,celular}.png` en `D:\Desktop\diseno-illustrator\capturas\` (sin pantalla de Pago aparte, como se pidió: la zona de pago se ve dentro de Datos). Celular sin cambios visuales respecto de lo aprobado (mismas capturas v4 celular).
 
 **Pendiente:** revisión del PR #289 actualizado (sin mergear ni publicar) y OK del responsable antes de la Etapa 2.
+
+## 2026-12-24 13:04 (-03:00) - Etapa 1 últimos ajustes: ok acotado, Wi-Fi en su orden y portada alineada/recta (8.414)
+
+**Contexto:** últimos ajustes pedidos por el responsable sobre la Etapa 1 todavía no aprobada, en la misma rama (PR #289) y solo con estilo Galería salvo el orden Wi-Fi; el guardado no cambia. Con todo en verde y CI en verde, este mensaje autoriza mergear el PR #289 (sin publicar).
+
+**Hecho comprobado:**
+- **Aviso `ok` acotado:** con Galería solo se oculta «Solicitud recibida.» **cuando ya se ve la tarjeta de confirmación** (`code` presente); «Pago recibido» y cualquier otro aviso se muestran siempre (`hideReservarOkAlert` en `guest-screens.ts`, con 3 pruebas unitarias nuevas).
+- **Wi-Fi en su orden para todos:** la sección Wi-Fi heredada salió de `bloquesPart` a una parte propia `wifi` del catálogo, entre llegada y cuenta; sin estilo el orden vuelve a ser el de master (bloques → compartir → cómo llegar → Wi-Fi → consumos → WhatsApp), fijado por prueba del resolver.
+- **Mi estadía escritorio alineada:** el título de la portada quedó alineado con el contenido (la franja Galería ya no suma su propio padding lateral al del contenedor interno); verificado en capturas 1366/1920 abriendo cada imagen (título y fechas completos).
+- **Mi estadía celular recta:** la portada Galería perdió el `rounded-b-3xl` también en móvil (sin esquinas en ninguna vista, solo con Galería; sin estilo conserva su redondeo de hoy).
+- **Solicitudes de prueba de las capturas en el hotel demo (sin borrar ni cancelar; quedan `pending` y vencen por su TTL de 24 h):** RG-001084, RG-001085, RG-001086, RG-001087 (ronda Pago real) y RG-001098, RG-001099, RG-001100 (última ronda), todas con email `qa-galeria-*@demo.local` y nombre «QA Galeria Captura», listadas por consulta de solo lectura.
+
+**Verificación:** typecheck 0, lint 0, `npm test` **628+479**; E2E de Reservar y Mi estadía una corrida sobre el código final (public, room-price-web, rates-occupancy, promos, guest-checkin-portal, checkin-pass, guest-pin, guest-portal-content, guest-portal-pages) = **20 passed**. Capturas v5 locales (inyección temporaria revertida): confirmación computadora/celular y Mi estadía arriba/Wi-Fi.
+
+**Pendiente:** merge del PR #289 a master con esta autorización condicionada a verde total (sin publicar); la Etapa 2 sigue a la espera de OK.

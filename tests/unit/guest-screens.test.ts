@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   guestScreensSaveError,
+  hideReservarOkAlert,
   preserveGuestScreens,
   resolveGuestParts,
   sanitizeGuestScreens,
@@ -152,5 +153,28 @@ describe("withGuestStyle: un solo estilo para todas las pantallas", () => {
   it("sin estilo ni partes no queda clave", () => {
     const next = withGuestStyle({ theme: {} }, undefined);
     expect("guestScreens" in next).toBe(false);
+  });
+});
+
+describe("hideReservarOkAlert: solo «Solicitud recibida.» con tarjeta visible", () => {
+  it("oculta solo ese texto cuando hay código (tarjeta de confirmación)", () => {
+    expect(hideReservarOkAlert(true, "RG-001", "Solicitud recibida.")).toBe(true);
+  });
+
+  it("«Pago recibido» y cualquier otro aviso se ven siempre", () => {
+    expect(hideReservarOkAlert(true, "RG-001", "Pago recibido")).toBe(false);
+    expect(hideReservarOkAlert(true, "RG-001", "Otro aviso")).toBe(false);
+  });
+
+  it("sin código (sin tarjeta) o sin Galería no se oculta nada", () => {
+    expect(hideReservarOkAlert(true, undefined, "Solicitud recibida.")).toBe(false);
+    expect(hideReservarOkAlert(false, "RG-001", "Solicitud recibida.")).toBe(false);
+  });
+});
+
+describe("mi-estadia: orden sin estilo (el de master)", () => {
+  it("bloques, compartir, llegada, Wi-Fi, cuenta, WhatsApp", () => {
+    const ids = resolveGuestParts("mi-estadia", undefined).map((p) => p.id);
+    expect(ids).toEqual(["hero", "bloques", "compartir", "llegada", "wifi", "cuenta", "whatsapp"]);
   });
 });

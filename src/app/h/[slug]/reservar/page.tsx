@@ -6,7 +6,12 @@ import Link from "next/link";
 
 import { formatPortalDate } from "@/components/guest-portal/portal-block-view";
 import { hotelToday } from "@/lib/hotel-today";
-import { guestScreensOf, resolveGuestParts, type ResolvedGuestPart } from "@/lib/guest-screens";
+import {
+  guestScreensOf,
+  hideReservarOkAlert,
+  resolveGuestParts,
+  type ResolvedGuestPart,
+} from "@/lib/guest-screens";
 import { legalDataComplete } from "@/lib/legal-privacy-template";
 import { parseLang, T } from "@/lib/translations";
 import { categoryPhotoUrl } from "@/lib/room-category";
@@ -497,7 +502,7 @@ export default async function ReservarPage({
         {error ? (
           <p className="mt-4 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">{error}</p>
         ) : null}
-        {ok && !galeria ? (
+        {ok && !hideReservarOkAlert(galeria, code, ok) ? (
           <p className="mt-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800">{ok}</p>
         ) : null}
 

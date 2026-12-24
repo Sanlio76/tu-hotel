@@ -512,6 +512,10 @@ export default async function GuestPortalPage({
         />
       ))}
 
+    </div>
+  );
+
+  const wifiPart = (
       <section className={cardClass}>
         <h2 className={headingClass}>{t.wifi}</h2>
         {hotel.wifi_ssid ? (
@@ -542,7 +546,6 @@ export default async function GuestPortalPage({
           <p className="mt-2 text-sm text-stone-500">{t.wifiSoloEstadia}</p>
         )}
       </section>
-    </div>
   );
 
   const compartirPart = (
@@ -651,6 +654,7 @@ export default async function GuestPortalPage({
     bloques: bloquesPart,
     compartir: compartirPart,
     llegada: llegadaPart,
+    wifi: wifiPart,
     cuenta: cuentaPart,
     whatsapp: whatsappPart,
   };
@@ -684,9 +688,9 @@ export default async function GuestPortalPage({
                 }
               : undefined
           }
-          className="w-full rounded-b-3xl bg-[var(--site-primary)] px-5 pt-6 pb-6 text-white lg:rounded-none sm:px-6"
+          className="w-full bg-[var(--site-primary)] pt-6 pb-6 text-white"
         >
-          <div className="mx-auto w-full max-w-2xl">
+          <div className="mx-auto w-full max-w-2xl px-4 sm:px-6">
             <h1 className="text-3xl font-bold tracking-tight">{heroTitle}</h1>
             <p className="mt-1 text-sm text-white/85">{heroSub}</p>
           </div>
