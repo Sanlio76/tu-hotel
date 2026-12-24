@@ -688,6 +688,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** lo ficticio de un sitio se reconoce por ser el hotel demo (`demo-giraldilla`: datos inventados para mostrar el producto en cualquier entorno), mientras que `APP_ENV` sigue decidiendo pagos y otros chequeos — por eso el pie ya no lo consulta. Los textos de contenido que un hotel haya elegido en su lienzo (p. ej. pies armados como objetos de plantilla) no se tocan: esto gobierna solo el pie del sistema.
 - **Impacto si cambia:** si apareciera otro hotel de demostración con datos inventados, habría que sumarlo a la regla por slug (o pasar la decisión al contenido); con el criterio actual quedaría sin aviso.
 
+## A-200 - La evidencia de esta publicación es la verificación de la rama más los chequeos previos en verde (D-383)
+
+- **Supuesto:** el árbol publicado (`a2fa49b`) es el del PR #292 ya verificado en su rama (puertas y E2E `public` en verde, CI verde), sin cambios de código entre el merge y el deploy; por eso no correspondía re-correr la suite ni aplicar migración alguna (0 pendientes confirmado por lectura del registro antes de publicar).
+- **Impacto si cambia:** si entre el merge y el deploy apareciera un commit de código ajeno en master, la evidencia deja de cubrir lo publicado y habría que frenar y re-verificar antes de desplegar.
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.

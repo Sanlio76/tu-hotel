@@ -10546,3 +10546,15 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, `npm test` **643+479**; E2E `public` una corrida = **8 passed**.
 
 **Pendiente:** merge de este PR si CI queda verde (autorizado en el pedido) y publicación con chequeos previos (0 migraciones pendientes y Worker `1a1f4ddf…` vigente como punto de vuelta; si es otro, frenar).
+
+## 2026-12-24 14:48 (-03:00) - Publicación pie sin datos ficticios y sin habitaciones en Reservar (Worker `58dd76dc…`) (8.419)
+
+**Contexto:** merge y publicación autorizados por el responsable en el mismo mensaje, condicionados a verde total y CI en verde; sin escrituras en la base ni migraciones aplicadas en esta secuencia.
+
+**Hecho comprobado:**
+- **Merge:** PR #292 mergeado (`a2fa49b`) con CI verde; puertas en la rama ya verificadas en 8.418 (typecheck/lint 0, `npm test` 643+479, E2E `public` 8 passed).
+- **Chequeos previos a publicar:** migraciones — 155 registradas, última `0157`, **0 pendientes** (consulta de solo lectura); Worker vigente reconfirmado `1a1f4ddf-d284-4141-a396-2d65ff4dc62b` sin deploys ajenos.
+- **Deploy:** `npm run deploy:cloudflare` al primer intento (exit 0) desde master `a2fa49b`. **Worker nuevo: `58dd76dc-7b97-4932-b5d4-f26299b7be81`** (Total Upload 14.886,25 KiB / gzip 3.088,12 KiB; Startup 235 ms). Punto de vuelta: `1a1f4ddf-d284-4141-a396-2d65ff4dc62b`.
+- **Comprobación posterior (solo lectura):** en `lagiraldilla.tuhotel.app` y en su pantalla de Reservar el pie dice «© 2026» **sin** «datos ficticios» (0 coincidencias); en el demo el aviso sigue presente. Salud del sitio: raíz 307, health 200.
+
+**Pendiente:** merge de este registro. El PR #282 (0155) sigue abierto sin mergear ni aplicar; la Etapa 2 de plantillas sigue a la espera de OK (E.276).
