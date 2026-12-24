@@ -645,6 +645,36 @@ export async function saveHotelLegalData(formData: FormData) {
   ok(hotelId, "web", "Datos legales guardados");
 }
 
+/** Guarda los textos de términos y condiciones del hotel (misma idea que los datos legales). */
+export async function saveHotelTermsTexts(formData: FormData) {
+  const hotelId = String(formData.get("hotelId") ?? "");
+  await requirePermission(hotelId, "settings", "manage");
+
+  const field = (name: string) => String(formData.get(name) ?? "").trim();
+  const fields = {
+    p_cancellation_es: field("termsCancellationEs"),
+    p_cancellation_en: field("termsCancellationEn"),
+    p_minors_es: field("termsMinorsEs"),
+    p_minors_en: field("termsMinorsEn"),
+    p_pets_es: field("termsPetsEs"),
+    p_pets_en: field("termsPetsEn"),
+    p_rules_es: field("termsRulesEs"),
+    p_rules_en: field("termsRulesEn"),
+  };
+  if (Object.values(fields).some((v) => v.length > 4000)) {
+    fail(hotelId, "web", "Los textos de términos son demasiado largos.");
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_hotel_terms_texts", {
+    p_hotel_id: hotelId,
+    ...fields,
+  });
+
+  if (error) fail(hotelId, "web", error.message);
+  ok(hotelId, "web", "Términos guardados");
+}
+
 /** Guarda la cuenta de Mercado Pago del hotel (secretos cifrados en Vault vía RPC). */
 export async function savePaymentAccount(formData: FormData) {
   const hotelId = String(formData.get("hotelId") ?? "");

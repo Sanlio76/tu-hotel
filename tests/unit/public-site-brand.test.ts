@@ -125,6 +125,31 @@ describe("pie del sitio público (hotelFooterLine)", () => {
   });
 });
 
+describe("legalTermsComplete y secciones de términos", () => {
+  const legal = { name: "Hotel Ejemplo SRL", cuit: "30-12345678-9", address: "Calle 1", email: "hola@hotel.example" };
+
+  it("exige datos legales completos y cancelación cargada", async () => {
+    const { legalTermsComplete, legalTermsTexts } = await import("../../src/lib/legal-terms-template");
+    expect(legalTermsComplete({ terms_cancellation_es: "Hasta 72 h antes." }, legal)).toBe(true);
+    expect(legalTermsComplete({ terms_cancellation_en: "Up to 72h before." }, legal)).toBe(true);
+    expect(legalTermsComplete({}, legal)).toBe(false);
+    expect(legalTermsComplete({ terms_cancellation_es: "X" }, { ...legal, cuit: "" })).toBe(false);
+    expect(legalTermsTexts({ terms_pets_es: "  No.  " }).petsEs).toBe("No.");
+  });
+
+  it("las secciones omiten lo no cargado y caen al otro idioma", async () => {
+    const { termsSections } = await import("../../src/lib/legal-terms-template");
+    const base = { depositPercent: 30, depositMinLabel: "$ 10.000", checkinTime: "15:00", texts: { cancellationEs: "Cancelación hasta 72 h antes." } };
+    const es = termsSections("es", legal, base);
+    expect(es.map((s) => s.heading)).toEqual(["Datos del hotel", "Reservas y pago", "Cancelación"]);
+    expect(es[1].paragraphs.join(" ")).toContain("Seña: 30%");
+    expect(es[1].paragraphs.join(" ")).toContain("Ingreso desde las 15:00");
+    const en = termsSections("en", legal, base);
+    expect(en.map((s) => s.heading)).toEqual(["Hotel details", "Bookings and payment", "Cancellation"]);
+    expect(en[2].paragraphs[0]).toBe("Cancelación hasta 72 h antes.");
+  });
+});
+
 describe("SinHabitaciones: mensaje y contactos cargados", () => {
   const labels = { whatsapp: "WhatsApp", telefono: "Teléfono", email: "Email" };
   const message = "Todavía no hay habitaciones para reservar online. Escribinos y te ayudamos.";

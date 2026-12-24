@@ -10558,3 +10558,34 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Comprobación posterior (solo lectura):** en `lagiraldilla.tuhotel.app` y en su pantalla de Reservar el pie dice «© 2026» **sin** «datos ficticios» (0 coincidencias); en el demo el aviso sigue presente. Salud del sitio: raíz 307, health 200.
 
 **Pendiente:** merge de este registro. El PR #282 (0155) sigue abierto sin mergear ni aplicar; la Etapa 2 de plantillas sigue a la espera de OK (E.276).
+
+## 2026-12-24 15:08 (-03:00) - Pie unificado, página de Términos y textos de aceptación en Reservar; Botón de arrepentimiento solo propuesto (8.420)
+
+**Contexto:** pedido del responsable en dos partes, en rama nueva desde master `49be709`: Parte A programada y verificada; Parte B (Botón de arrepentimiento) solo propuesta, sin implementar. Sin escribir en la base remota, sin aplicar migraciones (la 0158 queda solo como archivo en la rama) y sin publicar. Capturas locales con inyección temporaria revertida antes del commit (pie y estado sin habitaciones en computadora/celular + Términos + apartado en Configuración).
+
+**Hecho comprobado (Parte A):**
+- **Pie único** en el layout del sitio (con y sin Galería, mismo `footerInfo`): `{hotel} · © {año}` (aviso de demo solo en `demo-giraldilla`), dirección legal si está cargada, «Consultas y reclamos» con el email legal o de contacto cargado, y enlaces a **Política de privacidad** y **Términos y condiciones** solo cuando la página correspondiente está completa. Sin enlace al Botón de arrepentimiento (Parte B sin implementar: no se muestra un enlace que no funciona).
+- **Página `/terminos`** ES/EN (`legal-terms-template.ts`, misma idea que la plantilla de privacidad): datos del hotel (legales), reservas y pago según configuración cargada (solicitud pendiente hasta confirmar, seña %/mínimo si está configurada, horarios de ingreso/salida si están cargados) y los textos del hotel (cancelación, menores, mascotas, normas; cada uno en el idioma pedido o en el otro si falta). **404** si faltan los datos legales completos o la cancelación; lo no cargado no se muestra ni se inventa.
+- **Configuración:** apartado «Términos y condiciones» junto a Datos legales, con aviso de qué falta (datos legales + cancelación) y resumen en el índice; guarda vía RPC nueva `set_hotel_terms_texts` (migración **0158 escrita, sin aplicar**), revisada con el mismo permiso que los datos legales (`settings.manage` o admin global, auditada, tope de 4.000 caracteres por texto).
+- **Reservar:** el texto de aceptación va antes de enviar (dentro del formulario, con y sin Galería) enlazando a Términos y/o Privacidad solo si esas páginas existen.
+- **Pruebas:** unitarias del mínimo de publicación y de las secciones (ES/EN, omisión de lo no cargado, seña/horarios) y de base de la RPC 0158 (guarda + audita, permiso `settings.manage`, largo máximo).
+
+**Parte B (solo propuesta):** `docs/31_PROPUESTA_BOTON_ARREPENTIMIENTO.md` con el marco verificado en el Boletín Oficial (Disposición 954/2025 arts. 1, 2 inc. c, 3 y 5; Disposición 3/2026 art. 1: verificación de identidad razonable permitida), el diseño (sin cuenta, código de reserva + un contacto, respuesta siempre igual sin confirmar existencia, registro con código `ARR-…`, límite de intentos, aviso al hotel, resolución humana sin cancelación ni devolución automáticas) y el **borrador SQL** de la futura 0159. **Sí hace falta migración.** Nada aplicado.
+
+**Verificación:** typecheck 0, lint 0, `npm test` **645 + 482**; E2E de lo tocado una vez (`public` + `settings`) = **9 passed**. Sin solicitudes demo creadas por capturas.
+
+**Pendiente:** revisión del PR con capturas; merge, aplicación de la 0158 y publicación quedan a autorización aparte. El PR #282 (0155) sigue abierto sin mergear ni aplicar; la Etapa 2 de plantillas sigue a la espera de OK (E.276).
+
+## 2026-12-24 15:30 (-03:00) - Correcciones de la Parte A en el PR #294 y capturas de Términos reconfirmadas (8.421)
+
+**Contexto:** correcciones pedidas por el responsable sobre la misma rama, antes de la secuencia autorizada de publicación (respaldo, 0158, merge, deploy).
+
+**Hecho comprobado:**
+- **Saltos de línea en Términos:** los párrafos cargados por el hotel se renderizan con `whitespace-pre-line` (se respetan los saltos del textarea sin convertirlos en párrafos nuevos).
+- **Enlaces legales en Reservar:** Términos y Privacidad abren en otra pestaña (`target=_blank` + `rel=noopener noreferrer`) para no perder lo escrito en el formulario.
+- **Pie:** «Consultas y reclamos · Administración: …» con el email legal/de contacto; sin email, el teléfono cargado (`tel:`) o el WhatsApp cargado (`wa.me`).
+- **Capturas nuevas:** las anteriores de `/terminos` daban 404 porque al demo le faltaban los datos legales que exige la página; se recapturó con datos inventados **solo en local** e inyección temporaria ya revertida. Confirmado visualmente: página completa en ES (computadora) y EN (celular), con la cancelación y las normas en líneas separadas y el pie nuevo («Administración» + ambos enlaces legales). Archivos: `p1-terminos-{computadora,celular}.png`, `p1-terminos-en-{computadora,celular}.png`, `p1-pie-{computadora,celular}.png`.
+
+**Verificación:** typecheck 0, lint 0, `npm test` 645+482; E2E `public` + `settings` una vez = 9 passed. Sin textos cargados en ningún hotel y sin reservas demo creadas por capturas.
+
+**Pendiente:** secuencia autorizada en este orden — respaldo nuevo, confirmar que la única pendiente es la 0158, aplicarla, mergear el PR #294, confirmar el Worker `58dd76dc…` vigente y publicar; si algo no coincide, frenar.

@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { guestScreensOf } from "@/lib/guest-screens";
 import { isValidPhotoUrl } from "@/lib/room-category";
 import { legalDataComplete } from "@/lib/legal-privacy-template";
+import { legalTermsComplete } from "@/lib/legal-terms-template";
 import { SITE_FONT_VARIABLES } from "@/lib/site-font-google";
 import { publicBasePath } from "@/lib/site-domain";
 import { parseLang, T } from "@/lib/translations";
@@ -112,6 +113,62 @@ export default async function HotelLayout({
 
   const basePath = await publicBasePath(slug);
   const galeriaStyle = guestScreensOf(hotel.content)?.style === "galeria";
+  const legalComplete = legalDataComplete(hotel.legal);
+  const termsComplete = legalTermsComplete(hotel.settings, hotel.legal);
+  const footerAddress =
+    typeof hotel.settings.legal_address === "string" && hotel.settings.legal_address.trim()
+      ? hotel.settings.legal_address.trim()
+      : null;
+  const footerEmail =
+    (typeof hotel.settings.legal_email === "string" && hotel.settings.legal_email.trim()) ||
+    hotel.contact?.email ||
+    null;
+  const footerPhone = hotel.contact?.phone?.trim() || null;
+  const footerWhatsapp = hotel.contact?.whatsapp?.trim() || null;
+  const footerArea = lang === "en" ? "Administration" : "Administración";
+  const footerInfo = (
+    <>
+      <p>{hotelFooterLine(hotel.name, new Date().getFullYear(), slug)}</p>
+      {footerAddress && <p className="mt-1">{footerAddress}</p>}
+      {(footerEmail || footerPhone || footerWhatsapp) && (
+        <p className="mt-1">
+          {lang === "en" ? "Questions and complaints" : "Consultas y reclamos"} · {footerArea}:{" "}
+          {footerEmail ? (
+            <a href={`mailto:${footerEmail}`} className="underline">
+              {footerEmail}
+            </a>
+          ) : footerPhone ? (
+            <a href={`tel:${footerPhone.replace(/[^\d+]/g, "")}`} className="underline">
+              {footerPhone}
+            </a>
+          ) : (
+            <a
+              href={`https://wa.me/${(footerWhatsapp ?? "").replace(/\D/g, "")}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline"
+            >
+              {footerWhatsapp}
+            </a>
+          )}
+        </p>
+      )}
+      {(legalComplete || termsComplete) && (
+        <p className="mt-1 flex flex-wrap justify-center gap-x-3 gap-y-1">
+          {legalComplete && (
+            <Link href={`${basePath}/privacidad`} className="underline hover:opacity-80">
+              {lang === "en" ? "Privacy policy" : "Política de privacidad"}
+            </Link>
+          )}
+          {termsComplete && (
+            <Link href={`${basePath}/terminos`} className="underline hover:opacity-80">
+              {lang === "en" ? "Terms and conditions" : "Términos y condiciones"}
+            </Link>
+          )}
+        </p>
+      )}
+    </>
+  );
 
   const hotelNameLink = (
     <Link
@@ -169,33 +226,11 @@ export default async function HotelLayout({
           >
             WhatsApp {hotel.contact.whatsapp}
           </a>
-          <p className="mt-2 text-xs text-white/70">
-            {hotelFooterLine(hotel.name, new Date().getFullYear(), slug)}
-            {legalDataComplete(hotel.legal) && (
-              <>
-                {" · "}
-                <Link href={`${basePath}/privacidad`} className="underline hover:text-white">
-                  {lang === "en" ? "Privacy policy" : "Política de privacidad"}
-                </Link>
-              </>
-            )}
-          </p>
+          <div className="mt-2 text-xs text-white/70">{footerInfo}</div>
         </footer>
       ) : (
         <footer className="border-t border-stone-200/70 bg-[var(--site-background)] px-6 py-6 text-center text-xs text-stone-500">
-          <p>
-            {hotelFooterLine(hotel.name, new Date().getFullYear(), slug)}
-          </p>
-          {legalDataComplete(hotel.legal) && (
-            <p className="mt-1">
-              <Link
-                href={`${basePath}/privacidad`}
-                className="underline hover:text-stone-800"
-              >
-                {lang === "en" ? "Privacy policy" : "Política de privacidad"}
-              </Link>
-            </p>
-          )}
+          {footerInfo}
         </footer>
       )}
     </div>

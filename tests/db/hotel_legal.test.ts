@@ -99,3 +99,65 @@ describe("set_hotel_legal_data (0064)", () => {
     expect(code).toBe("23514");
   });
 });
+
+describe("set_hotel_terms_texts (0158)", () => {
+  it("settings.manage guarda los textos en settings y audita", async () => {
+    await asUserCommitting(ADMIN, (c) =>
+      c.query(
+        `select public.set_hotel_terms_texts($1::uuid, 'Cancelación hasta 72 h antes.', 'Cancellation up to 72h before.', '', '', 'No aceptamos mascotas.', '', 'Silencio desde las 23 h.', '')`,
+        [hotelId],
+      ),
+    );
+
+    const { rows } = await client.query<{
+      cancellation_es: string;
+      cancellation_en: string;
+      minors_es: string | null;
+      pets_es: string;
+      rules_es: string;
+    }>(
+      `select settings->>'terms_cancellation_es' as cancellation_es,
+              settings->>'terms_cancellation_en' as cancellation_en,
+              settings->>'terms_minors_es' as minors_es,
+              settings->>'terms_pets_es' as pets_es,
+              settings->>'terms_rules_es' as rules_es
+       from public.hotels where id = $1`,
+      [hotelId],
+    );
+    expect(rows[0].cancellation_es).toBe("Cancelación hasta 72 h antes.");
+    expect(rows[0].cancellation_en).toBe("Cancellation up to 72h before.");
+    expect(rows[0].minors_es).toBeNull();
+    expect(rows[0].pets_es).toBe("No aceptamos mascotas.");
+    expect(rows[0].rules_es).toBe("Silencio desde las 23 h.");
+
+    const audit = await client.query<{ count: string }>(
+      "select count(*)::text as count from public.audit_log where entity = 'terms_texts' and hotel_id = $1",
+      [hotelId],
+    );
+    expect(Number(audit.rows[0].count)).toBeGreaterThanOrEqual(1);
+  });
+
+  it("un rol sin settings.manage no puede guardarlos", async () => {
+    const code = await expectSqlError(() =>
+      asUserCommitting(RECEP, (c) =>
+        c.query(
+          "select public.set_hotel_terms_texts($1::uuid, 'X', '', '', '', '', '', '', '')",
+          [hotelId],
+        ),
+      ),
+    );
+    expect(code).toBe("42501");
+  });
+
+  it("un texto demasiado largo se rechaza", async () => {
+    const code = await expectSqlError(() =>
+      asUserCommitting(ADMIN, (c) =>
+        c.query("select public.set_hotel_terms_texts($1::uuid, $2, '', '', '', '', '', '', '')", [
+          hotelId,
+          "x".repeat(4001),
+        ]),
+      ),
+    );
+    expect(code).toBe("23514");
+  });
+});

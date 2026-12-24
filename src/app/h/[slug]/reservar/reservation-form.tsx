@@ -34,6 +34,8 @@ export function ReservationForm({
   quotes = [],
   pagoParts,
   galeria = false,
+  privacyHref,
+  termsHref,
 }: {
   slug: string;
   hotelId: string;
@@ -61,6 +63,9 @@ export function ReservationForm({
   pagoParts?: ResolvedGuestPart[];
   /** Piel Galería: etiquetas adentro de los campos (Etapa 1, correcciones). */
   galeria?: boolean;
+  /** Enlaces legales del texto antes de enviar (solo si la página existe). */
+  privacyHref?: string;
+  termsHref?: string;
 }) {
   const [adults, setAdults] = useState(1);
   const [ages, setAges] = useState<string[]>([]);
@@ -285,6 +290,29 @@ export function ReservationForm({
 
   const pagoAcciones = (
     <>
+      {(termsHref || privacyHref) && (
+        <p className="text-xs text-stone-600">
+          {t.aceptaAlEnviar}{" "}
+          {termsHref && (
+            <>
+              {t.aceptaLos}{" "}
+              <a href={termsHref} target="_blank" rel="noopener noreferrer" className="underline">
+                {t.terminosYCondiciones}
+              </a>
+            </>
+          )}
+          {termsHref && privacyHref ? <> {t.aceptaYLa} </> : null}
+          {privacyHref && (
+            <>
+              {!termsHref ? <>{t.aceptaLa} </> : null}
+              <a href={privacyHref} target="_blank" rel="noopener noreferrer" className="underline">
+                {t.politicaPrivacidad}
+              </a>
+            </>
+          )}
+          .
+        </p>
+      )}
       {noPrice && (
         <p role="alert" className="text-sm text-red-700">
           {t.sinPrecioPersonas}
