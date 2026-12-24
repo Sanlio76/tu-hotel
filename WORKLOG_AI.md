@@ -10449,3 +10449,18 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, `npm test` **624+479**; E2E de lo tocado una corrida sobre el código final: `public`, `room-price-web`, `rates-occupancy`, `promos`, `guest-checkin-portal`, `checkin-pass`, `guest-pin`, `guest-portal-content`, `guest-portal-pages`, `editor` = **36 passed**. Capturas nuevas con tema La Giraldilla (inyección local revertida): `v2-reservar-{celular,computadora}-{elegir,datos,pago}.png`, `v2-confirmacion-{celular,computadora}.png`, `v2-mi-estadia-{celular,computadora}.png` en `D:\Desktop\diseno-illustrator\capturas\`.
 
 **Pendiente:** revisión del PR #289 actualizado (sin mergear ni publicar) y OK del responsable con las capturas antes de la Etapa 2.
+
+## 2026-12-24 12:20 (-03:00) - Etapa 1 ajustes visuales finos contra las láminas (misma rama, sin publicar) (8.412)
+
+**Contexto:** ajustes pedidos por el responsable sobre la Etapa 1 todavía no aprobada (guardado intacto): paso real en la barra, Confirmación sin título/buscador con tarjeta de la lámina, portadas a todo el ancho pegadas al encabezado sin nombre repetido ni redondeos, Mi estadía sin barra de pasos, esquinas rectas parejas en botones de acción, y captura de Pago real al tocar «Pagar online» sin pagar. Sin mergear ni publicar; sin escrituras manuales en la remota (solo las acciones de la propia UI pedidas para la captura).
+
+**Hecho comprobado:**
+- **Barra de pasos:** el paso ya no retrocede (piso por URL: `code`→4, `category`→2) y el scroll-spy ahora re-observa los nodos nuevos tras cada navegación suave (`MutationObserver` en `GuestGaleriaHeader`): Datos marca 2, Pago 3 y Confirmación 4 en las capturas. En Mi estadía la barra ya no se dibuja.
+- **Confirmación (solo Galería):** sin título «Reservar» ni buscador de fechas debajo; queda el enlace «Hacer otra reserva» y la tarjeta de la lámina (título «Solicitud enviada», resumen oscuro con total en accent, botones a todo el ancho: Pagar online, Consultar al hotel, Completar datos…). Sin Galería, la caja verde y el buscador quedan como hoy.
+- **Portadas:** hero de Reservar y franja de Mi estadía a todo el ancho de pantalla (bleed `w-screen`) pegados al encabezado Galería, sin breadcrumb/nombre repetido arriba y sin esquinas redondeadas en Galería. Sin Galería, franja y hero como hoy.
+- **Esquinas rectas parejas:** regla CSS acotada a `.guest-galeria` para `button`/`summary` (Elegir, Renovar mi código, Consultar al hotel y similares) sumada a las tarjetas ya rectas.
+- **Pago real:** con el servidor local y los pagos activos solo en ese proceso, se envió una solicitud demo, se tocó «Pagar online» y Mercado Pago sandbox creó la preferencia y redirigió a su checkout (`sandbox.mercadopago.com.ar`), que respondió su página de error de acceso visible en la captura — no se pagó nada ni se cargaron datos de pago. Las capturas de datos/pago ahora son distintas (Datos muestra 2 pasos; Pago se capturó centrando la zona de pago del formulario).
+
+**Verificación:** typecheck 0, lint 0, `npm test` **624+479**; E2E de lo tocado una corrida sobre el código final: las mismas 10 specs = **36 passed**. Capturas nuevas con tema La Giraldilla (inyección temporaria revertida): `v3-reservar-{celular,computadora}-{elegir,datos,pago}.png`, `v3-confirmacion-{celular,computadora}.png`, `v3-pagar-online-{celular,computadora}.png` y `v3-mi-estadia-{celular,computadora}.png`.
+
+**Pendiente:** revisión del PR #289 actualizado (sin mergear ni publicar) y OK del responsable antes de la Etapa 2.

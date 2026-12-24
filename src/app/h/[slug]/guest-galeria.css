@@ -15,6 +15,12 @@
   letter-spacing: -0.01em;
 }
 
+/* Esquinas rectas parejas para botones y summaries de las pantallas. */
+.guest-galeria button,
+.guest-galeria summary {
+  border-radius: 4px;
+}
+
 .guest-galeria .guest-card {
   border-radius: 4px;
   border-color: transparent;

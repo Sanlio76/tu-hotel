@@ -51,16 +51,35 @@ export function GuestGaleriaHeader({
           if (!entry.isIntersecting) continue;
           const screen = (entry.target as HTMLElement).dataset.guestScreen;
           const next = screen ? STEP_BY_SCREEN[screen] : undefined;
-          if (next) setStep(next);
+          // El paso nunca retrocede: la URL ya puede traer un paso avanzado
+          // (categoría/datos, código/confirmación) y eso es el piso.
+          if (next) setStep((prev) => Math.max(prev, next));
         }
       },
       { rootMargin: "-30% 0px -40% 0px", threshold: 0 },
     );
-    document
-      .querySelectorAll<HTMLElement>("[data-guest-screen]")
-      .forEach((el) => observer.observe(el));
+    // La navegación suave cambia el DOM de la página sin remontar el layout:
+    // se re-observan los nodos nuevos cada vez que el árbol cambia.
+    let observed = new Set<Element>();
+    const syncObserved = () => {
+      const els = document.querySelectorAll<HTMLElement>("[data-guest-screen]");
+      const next = new Set<Element>(els);
+      observed.forEach((el) => {
+        if (!next.has(el)) observer.unobserve(el);
+      });
+      els.forEach((el) => {
+        if (!observed.has(el)) observer.observe(el);
+      });
+      observed = next;
+    };
+    syncObserved();
+    const mutation = new MutationObserver(() => {
+      requestAnimationFrame(syncObserved);
+    });
+    mutation.observe(document.body, { childList: true, subtree: true });
     return () => {
       cancelAnimationFrame(raf);
+      mutation.disconnect();
       observer.disconnect();
     };
   }, [isGuestArea, pathname]);
@@ -74,11 +93,13 @@ export function GuestGaleriaHeader({
           </Link>
           <LanguageSwitcher lang={lang} tone="light" />
         </div>
-        <div className="guest-galeria-steps mt-2.5" aria-hidden="true">
-          {[1, 2, 3, 4].map((i) => (
-            <span key={i} data-active={(isGuestArea ? 0 : step) >= i || undefined} />
-          ))}
-        </div>
+        {!isGuestArea && (
+          <div className="guest-galeria-steps mt-2.5" aria-hidden="true">
+            {[1, 2, 3, 4].map((i) => (
+              <span key={i} data-active={step >= i || undefined} />
+            ))}
+          </div>
+        )}
       </div>
     </header>
   );

@@ -653,6 +653,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** como Reservar es hoy una sola página (sin wizard), el paso activo se deriva de la sección en pantalla (`data-guest-screen` + parámetros `code`/`category` de la URL) con un scroll-spy de solo presentación; en Mi estadía la barra va sin pasos activos (como en la lámina). Cambiar el paso nunca navega, filtra ni guarda nada.
 - **Impacto si cambia:** si algún día Reservar pasara a wizard por pasos con URL propia, la barra debería leer el paso de la ruta en vez de la intersección; el dato guardado (estilo/partes) no se ve afectado.
 
+## A-193 - En Confirmación Galería el buscador se oculta y queda «Hacer otra reserva» (D-376)
+
+- **Supuesto:** con `code` presente (post-envío) y estilo Galería, la pantalla ya cumplió su cometido: se ocultan el título «Reservar» y el buscador de fechas, y queda solo el enlace para hacer otra reserva. Sin Galería, la página conserva título y buscador como hoy (la solicitud recién creada convive con la búsqueda), porque el cambio es de piel, no de flujo.
+- **Impacto si cambia:** si en el futuro la confirmación pasara a pantalla propia con ruta separada, este ocultamiento debería moverse a esa ruta y la barra de pasos leería el paso de la URL, sin tocar el guardado.
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.

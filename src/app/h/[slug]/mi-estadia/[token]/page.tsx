@@ -657,7 +657,11 @@ export default async function GuestPortalPage({
 
   return (
     <div
-      className={`${galeria ? "guest-galeria " : ""}mx-auto w-full max-w-2xl space-y-4 px-4 pb-6 sm:px-6 sm:py-10`}
+      className={
+        galeria
+          ? "guest-galeria mx-auto w-full max-w-2xl space-y-4 overflow-x-clip px-4 pb-6"
+          : "mx-auto w-full max-w-2xl space-y-4 px-4 pb-6 sm:px-6 sm:py-10"
+      }
     >
       {(!galeria || partVisible("hero")) && (
       <section
@@ -672,7 +676,11 @@ export default async function GuestPortalPage({
               }
             : undefined
         }
-        className="-mx-4 rounded-b-3xl bg-[var(--site-primary)] px-5 pt-6 pb-6 text-white shadow-sm sm:mx-0 sm:rounded-3xl sm:px-6 sm:py-6"
+        className={
+          galeria
+            ? "relative left-1/2 w-screen max-w-none -translate-x-1/2 bg-[var(--site-primary)] px-5 pt-6 pb-6 text-white sm:px-6"
+            : "-mx-4 rounded-b-3xl bg-[var(--site-primary)] px-5 pt-6 pb-6 text-white shadow-sm sm:mx-0 sm:rounded-3xl sm:px-6 sm:py-6"
+        }
       >
         {!galeria && (
           <div className="flex items-start justify-between gap-3">

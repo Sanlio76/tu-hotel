@@ -139,7 +139,7 @@ export default async function ReservarPage({
     <div
       data-guest-part="hero"
       data-guest-screen="elegir"
-      className="relative -mx-4 mb-6 h-52 overflow-hidden sm:-mx-6 sm:h-64"
+      className="relative left-1/2 mb-6 h-52 w-screen max-w-none -translate-x-1/2 overflow-hidden sm:h-64"
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={cover} alt="" className="h-full w-full object-cover" />
@@ -328,7 +328,9 @@ export default async function ReservarPage({
                 {free > 0 ? (
                   <Link
                     href={`/h/${slug}/reservar?checkin=${checkin}&checkout=${checkout}&category=${cat.id}`}
-                    className={`mt-3 block rounded-lg px-4 py-2 text-center text-sm font-medium text-white transition-colors ${
+                    className={`mt-3 block ${
+                      galeria ? "rounded" : "rounded-lg"
+                    } px-4 py-2 text-center text-sm font-medium text-white transition-colors ${
                       galeria
                         ? "bg-[var(--site-primary)] hover:opacity-90"
                         : "bg-brand-800 hover:bg-brand-700"
@@ -453,7 +455,13 @@ export default async function ReservarPage({
   const mainColumn = (
     <>
       {elegirParts
-        .filter((p) => p.visible && (p.id === "buscador" || p.id === "categorias"))
+        .filter(
+          (p) =>
+            p.visible &&
+            (p.id === "buscador" || p.id === "categorias") &&
+            // Confirmación Galería: sin buscador (queda el enlace a otra reserva).
+            !(galeria && code && p.id === "buscador"),
+        )
         .map((p) => (
           <div key={p.id}>{elegirBlocks[p.id]}</div>
         ))}
@@ -465,18 +473,21 @@ export default async function ReservarPage({
     <div
       className={
         galeria
-          ? "guest-galeria mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-10"
+          ? "guest-galeria mx-auto w-full max-w-6xl overflow-x-clip px-4 pb-6 sm:px-6 sm:pb-10"
           : "mx-auto w-full max-w-3xl px-6 py-10"
       }
     >
-      <p className="text-sm text-stone-500">
-        <Link href={`/h/${slug}`} className="hover:text-stone-900">
-          {hotel.name}
-        </Link>
-      </p>
-      {heroElegir ?? (
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight">{t.reservar}</h1>
+      {!galeria && (
+        <p className="text-sm text-stone-500">
+          <Link href={`/h/${slug}`} className="hover:text-stone-900">
+            {hotel.name}
+          </Link>
+        </p>
       )}
+      {heroElegir ??
+        (galeria && code ? null : (
+          <h1 className="mt-1 text-3xl font-semibold tracking-tight">{t.reservar}</h1>
+        ))}
 
       {error ? (
         <p className="mt-4 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">{error}</p>
@@ -491,9 +502,18 @@ export default async function ReservarPage({
           <div
             data-guest-part="resultado"
             data-guest-screen="confirmacion"
-            className="mt-4 rounded-xl border border-emerald-300 bg-emerald-50 p-4"
+            className={
+              galeria
+                ? "guest-card mt-4 rounded border border-transparent bg-white p-5"
+                : "mt-4 rounded-xl border border-emerald-300 bg-emerald-50 p-4"
+            }
           >
-            <p className="text-sm font-semibold">
+            {galeria && (
+              <h2 className="text-2xl font-extrabold tracking-tight text-[var(--site-text)]">
+                {t.solicitudEnviada}
+              </h2>
+            )}
+            <p className={`text-sm font-semibold ${galeria ? "mt-3" : ""}`}>
               {createdBooking?.status === "pending" ? t.numeroSolicitud : t.numeroReserva}:{" "}
               <span className="font-mono">{code}</span>
             </p>
@@ -501,10 +521,12 @@ export default async function ReservarPage({
               <p className="mt-1 text-sm text-stone-700">{t.pendienteConfirmacion}</p>
             ) : null}
             {createdBooking && (
-              <div className="mt-2 space-y-1 text-sm">
+              <div className={galeria ? "guest-dark mt-3 space-y-1 rounded p-4 text-sm" : "mt-2 space-y-1 text-sm"}>
                 <p className="flex justify-between">
                   <span className="text-stone-600">{t.total}</span>
-                  <span className="font-semibold">{pesos(createdBooking.total_cents)}</span>
+                  <span className={`font-semibold ${galeria ? "guest-accent-text" : ""}`}>
+                    {pesos(createdBooking.total_cents)}
+                  </span>
                 </p>
                 {createdBooking.deposit_cents != null &&
                   createdBooking.deposit_cents < createdBooking.total_cents && (
@@ -531,7 +553,9 @@ export default async function ReservarPage({
               {token && <input type="hidden" name="token" value={token} />}
               <button
                 type="submit"
-                className="rounded-lg bg-[var(--site-accent)] px-4 py-2 text-sm font-semibold text-[var(--site-text)] transition-transform hover:-translate-y-0.5"
+                className={`rounded-lg bg-[var(--site-accent)] px-4 py-2 text-sm font-semibold text-[var(--site-text)] transition-transform hover:-translate-y-0.5 ${
+                  galeria ? "w-full" : ""
+                }`}
               >
                 {t.pagarOnline}
               </button>
@@ -539,7 +563,13 @@ export default async function ReservarPage({
             {hotel.contact &&
             (hotel.contact.whatsapp || hotel.contact.phone || hotel.contact.email) ? (
               <details className="mt-3">
-                <summary className="inline-block cursor-pointer rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-800 hover:bg-stone-50">
+                <summary
+                className={
+                  galeria
+                    ? "block w-full cursor-pointer rounded border border-stone-300 bg-white px-4 py-2 text-center text-sm font-semibold text-stone-800 hover:bg-stone-50"
+                    : "inline-block cursor-pointer rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-800 hover:bg-stone-50"
+                }
+              >
                   {t.consultarHotel}
                 </summary>
                 <div className="mt-2 flex flex-wrap gap-2 text-sm">
@@ -579,12 +609,26 @@ export default async function ReservarPage({
             {token && (
               <Link
                 href={`/h/${slug}/checkin/${token}`}
-                className="mt-3 inline-block rounded-lg border border-emerald-400 bg-white px-4 py-2 text-sm font-semibold text-emerald-800 transition-colors hover:bg-emerald-50"
+                className={
+                  galeria
+                    ? "mt-3 block w-full rounded border border-emerald-400 bg-white px-4 py-2 text-center text-sm font-semibold text-emerald-800 transition-colors hover:bg-emerald-50"
+                    : "mt-3 inline-block rounded-lg border border-emerald-400 bg-white px-4 py-2 text-sm font-semibold text-emerald-800 transition-colors hover:bg-emerald-50"
+                }
               >
                 Completar datos de los huéspedes
               </Link>
             )}
           </div>
+          {galeria && (
+            <p className="mt-6 text-center">
+              <Link
+                href={`/h/${slug}/reservar`}
+                className="inline-block rounded bg-[var(--site-primary)] px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+              >
+                {t.otraReserva}
+              </Link>
+            </p>
+          )}
         </>
       )}
 
