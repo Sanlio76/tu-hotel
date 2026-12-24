@@ -742,6 +742,7 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 
 - **Supuesto:** al renderizar la pantalla real dentro de un iframe de 1280/390 px, las media queries responden al ancho del marco, así que la previa coincide con la web sin forzados por prop (`forceMobile` eliminado) y el resumen lateral aparece solo en la vista de computadora, como en el celular real va oculto. La ruta interna exige `website.edit` en el servidor y el canal editor↔marco valida `event.origin` del mismo origen en ambos sentidos, con handshake para no perder el primer borrador.
 - **Impacto si cambia:** si la política de emmarcado volviera a `'none'` en esa ruta, la previa quedaría en blanco (la E2E nueva lo detecta); si el editor rediseñado previsualizara sin iframe, habría que reponer los forzados de marco.
+- **Actualización (D-395):** superado el forzado de marco celular de A-209 —con el iframe de 1280/390 px las media queries responden al marco y no hace falta `forceMobile`; el resumen lateral aparece solo en la vista de computadora, como en la web.
 
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 

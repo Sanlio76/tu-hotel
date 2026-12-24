@@ -590,6 +590,7 @@ export function ResultadoPart({
   payCode,
   payToken,
   payLabel,
+  preview = false,
   children,
   selected,
   onSelect,
@@ -610,6 +611,8 @@ export function ResultadoPart({
   payCode: string;
   payToken?: string;
   payLabel: string;
+  /** Vista previa del editor: el botón se ve con su color real pero no envía nada. */
+  preview?: boolean;
   children?: ReactNode;
   selected?: boolean;
   onSelect?: () => void;
@@ -652,13 +655,17 @@ export function ResultadoPart({
           </p>
         )}
       </div>
-      <form action={payAction} className="mt-3">
+      <form
+        action={payAction}
+        onSubmit={preview ? (e) => e.preventDefault() : undefined}
+        className="mt-3"
+      >
         <input type="hidden" name="slug" value={slug} />
         <input type="hidden" name="code" value={payCode} />
         {payToken && <input type="hidden" name="token" value={payToken} />}
         <button
           type="submit"
-          disabled={!payAction}
+          disabled={!payAction && !preview}
           className={`rounded-lg bg-[var(--site-accent)] px-4 py-2 text-sm font-semibold text-[var(--site-text)] transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50 ${
             galeria ? "w-full" : ""
           }`}
@@ -668,5 +675,73 @@ export function ResultadoPart({
       </form>
       {children}
     </div>
+  );
+}
+
+/** «Consultar al hotel» de la tarjeta de confirmación: mismo bloque en la web y en la previa. */
+export function ResultadoContactDetails({
+  galeria,
+  code,
+  contact,
+  consultarLabel,
+  whatsappLabel,
+  telefonoLabel,
+  emailLabel,
+  consultaText,
+}: {
+  galeria: boolean;
+  code: string;
+  contact: { whatsapp?: string | null; phone?: string | null; email?: string | null } | null;
+  consultarLabel: string;
+  whatsappLabel: string;
+  telefonoLabel: string;
+  emailLabel: string;
+  consultaText: string;
+}) {
+  if (!contact || (!contact.whatsapp && !contact.phone && !contact.email)) return null;
+  return (
+    <details className="mt-3">
+      <summary
+        className={
+          galeria
+            ? "block w-full cursor-pointer rounded border border-stone-300 bg-white px-4 py-2 text-center text-sm font-semibold text-stone-800 hover:bg-stone-50"
+            : "inline-block cursor-pointer rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-800 hover:bg-stone-50"
+        }
+      >
+        {consultarLabel}
+      </summary>
+      <div className="mt-2 flex flex-wrap gap-2 text-sm">
+        {contact.whatsapp ? (
+          <a
+            href={`https://wa.me/${contact.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(consultaText.replace("{code}", code))}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={
+              galeria
+                ? "rounded-lg bg-[var(--guest-wa)] px-3 py-1.5 font-medium text-white hover:brightness-110"
+                : "rounded-lg border border-emerald-400 bg-white px-3 py-1.5 font-medium text-emerald-800 hover:bg-emerald-50"
+            }
+          >
+            {whatsappLabel}: {contact.whatsapp}
+          </a>
+        ) : null}
+        {contact.phone ? (
+          <a
+            href={`tel:${(contact.phone.trim().startsWith("+") ? "+" : "") + contact.phone.replace(/\D/g, "")}`}
+            className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 font-medium text-stone-800 hover:bg-stone-50"
+          >
+            {telefonoLabel}: {contact.phone}
+          </a>
+        ) : null}
+        {contact.email ? (
+          <a
+            href={`mailto:${contact.email}?subject=${encodeURIComponent(consultaText.replace("{code}", code))}`}
+            className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 font-medium text-stone-800 hover:bg-stone-50"
+          >
+            {emailLabel}: {contact.email}
+          </a>
+        ) : null}
+      </div>
+    </details>
   );
 }

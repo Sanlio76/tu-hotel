@@ -29,23 +29,26 @@ export function GuestScreenPreview({
   content,
   hotelId,
   viewMode,
+  selectedPart,
   onSelectPart,
 }: {
   screen: GuestPreviewScreen;
   content: WebsiteContent;
   hotelId: string;
   viewMode: "desktop" | "mobile";
+  selectedPart: string | null;
   onSelectPart: (partId: string | null) => void;
 }) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [scale, setScale] = useState(1);
+  const [containerSize, setContainerSize] = useState({ w: 0, h: 0 });
 
   const postCurrent = () => {
     const win = iframeRef.current?.contentWindow;
     if (!win) return;
     win.postMessage(
-      { type: MESSAGE_TYPE, screen, content },
+      { type: MESSAGE_TYPE, screen, content, selectedPart },
       window.location.origin,
     );
   };
@@ -57,9 +60,9 @@ export function GuestScreenPreview({
 
   useEffect(() => {
     postCurrent();
-    // Solo al cambiar la pantalla o el borrador (el contenido va en el mensaje).
+    // Solo al cambiar la pantalla, el borrador o la parte elegida.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screen, content]);
+  }, [screen, content, selectedPart]);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -81,7 +84,9 @@ export function GuestScreenPreview({
     if (!el || viewMode !== "desktop") return;
     const measure = () => {
       const w = el.clientWidth;
+      const h = el.clientHeight;
       setScale(w > 0 ? Math.min(1, w / DESKTOP_W) : 1);
+      setContainerSize({ w, h });
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -122,7 +127,7 @@ export function GuestScreenPreview({
         <div
           style={{
             width: DESKTOP_W * scale,
-            height: DESKTOP_H * scale,
+            height: (containerSize.h > 0 ? Math.round(containerSize.h / scale) : DESKTOP_H) * scale,
           }}
           className="mx-auto overflow-hidden bg-white shadow-sm"
         >
@@ -131,7 +136,7 @@ export function GuestScreenPreview({
             src={src}
             title="Vista previa de la pantalla del huésped"
             width={DESKTOP_W}
-            height={DESKTOP_H}
+            height={containerSize.h > 0 ? Math.round(containerSize.h / scale) : DESKTOP_H}
             onLoad={postCurrent}
             style={{ transform: `scale(${scale})`, transformOrigin: "top left" }}
             className="block border-0 bg-white"

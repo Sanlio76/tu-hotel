@@ -813,10 +813,13 @@ export function WebsiteEditor({
     setHistoryState({ canUndo: h.past.length > 0, canRedo: h.future.length > 0 });
   }
 
-  function applyDraft(next: WebsiteContent, coalesce = true) {
+  function applyDraft(next: WebsiteContent, coalesce = true, explicitKey?: string | null) {
     const h = history.current;
     const now = nowMs();
-    const key = coalesce ? continuousKey(draftRef.current, next) : null;
+    // Clave explícita (p. ej. tipeo seguido en un campo de las pantallas del
+    // huésped): agrupa con la misma ventana que el resto del editor.
+    const key =
+      explicitKey !== undefined ? explicitKey : coalesce ? continuousKey(draftRef.current, next) : null;
     const merge = key !== null && key === h.lastKey && now - h.lastAt < COALESCE_MS;
     if (!merge) {
       h.past.push(draftRef.current);
@@ -3047,6 +3050,7 @@ export function WebsiteEditor({
               content={draft}
               hotelId={hotelId}
               viewMode={viewMode}
+              selectedPart={guestPart}
               onSelectPart={setGuestPart}
             />
           ) : boardMode ? (
@@ -3119,7 +3123,7 @@ export function WebsiteEditor({
               content={draft}
               editorScreen={guestScreen}
               selectedPartKey={guestPart}
-              onChangeContent={(next) => applyDraft(next, false)}
+              onChangeContent={(next, historyKey) => applyDraft(next, false, historyKey)}
               onUpload={uploadFile}
               onSelectPart={setGuestPart}
             />

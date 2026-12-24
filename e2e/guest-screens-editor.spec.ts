@@ -61,10 +61,15 @@ test.describe("editor: pantallas del huésped (Etapa 2)", () => {
 
       const frame = page.frameLocator('iframe[title="Vista previa de la pantalla del huésped"]');
       await expect(frame.locator("body")).toContainText("Habitación ejemplo", { timeout: 30_000 });
+      // Barra de pasos: Reservar empieza en el paso 1.
+      await expect(frame.locator(".guest-galeria-steps span[data-active]")).toHaveCount(1, {
+        timeout: 15_000,
+      });
 
-      // Parte Habitaciones → título nuevo, visible en la previa (iframe).
+      // Parte Habitaciones → título nuevo letra por letra (un solo paso de
+      // deshacer para todo el tipeo), visible en la previa (iframe).
       await railSection.locator('li[aria-label^="Habitaciones"]').click();
-      await page.getByLabel("Título (español)").fill("Elegí tu habitación");
+      await page.getByLabel("Título (español)").pressSequentially("Elegí tu habitación");
       await expect(frame.locator("body")).toContainText("Elegí tu habitación", { timeout: 15_000 });
 
       // Parte Portada → zona abajo, visible en la previa.
@@ -75,16 +80,24 @@ test.describe("editor: pantallas del huésped (Etapa 2)", () => {
         .evaluate((el) => getComputedStyle(el).objectPosition);
       expect(heroPosition).toBe("50% 100%");
 
-      // Deshacer dos veces: primero la zona, después el título.
+      // Deshacer dos veces: primero la zona (el título sigue), después el
+      // tipeo completo (un solo paso para todas las letras).
       await page.getByRole("button", { name: "Deshacer" }).click();
       await page.waitForTimeout(1500);
       const heroPositionAfterUndo = await frame
         .locator('[data-guest-part="hero"] img')
         .evaluate((el) => getComputedStyle(el).objectPosition);
       expect(heroPositionAfterUndo).toBe("50% 50%");
+      await expect(frame.locator("body")).toContainText("Elegí tu habitación");
 
       await page.getByRole("button", { name: "Deshacer" }).click();
       await expect(frame.locator("body")).not.toContainText("Elegí tu habitación", {
+        timeout: 15_000,
+      });
+
+      // Confirmación: la barra de pasos se reinicia y muestra el paso 4.
+      await railSection.getByRole("tab", { name: "Confirmación" }).click();
+      await expect(frame.locator(".guest-galeria-steps span[data-active]")).toHaveCount(4, {
         timeout: 15_000,
       });
     } finally {

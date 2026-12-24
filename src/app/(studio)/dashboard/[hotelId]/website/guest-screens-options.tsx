@@ -62,7 +62,7 @@ export function GuestScreensOptions({
   content: WebsiteContent;
   editorScreen: GuestEditorScreen;
   selectedPartKey: string | null;
-  onChangeContent: (next: WebsiteContent) => void;
+  onChangeContent: (next: WebsiteContent, historyKey?: string | null) => void;
   onUpload: (file: File) => Promise<string | null>;
   onSelectPart: (partKey: string | null) => void;
 }) {
@@ -92,19 +92,25 @@ export function GuestScreensOptions({
     parsed && GUEST_MOVABLE_PARTS[parsed.screen].includes(parsed.partId),
   );
 
-  function commitParts(parts: GuestPartConfig[]) {
+  function commitParts(parts: GuestPartConfig[], historyKey?: string | null) {
     if (!parsed) return;
-    onChangeContent(withGuestScreenParts(content, parsed.screen, parts));
+    onChangeContent(withGuestScreenParts(content, parsed.screen, parts), historyKey);
   }
 
-  function updatePart(patch: Partial<GuestPartConfig>) {
+  function updatePart(patch: Partial<GuestPartConfig>, historyKey?: string | null) {
     if (!parsed || !row) return;
     commitParts(
       rows.map((r) =>
         r.def.id === parsed.partId ? { ...r.config, ...patch, id: parsed.partId } : r.config,
       ),
+      historyKey,
     );
   }
+
+  // Tipear seguido en un mismo campo cuenta como un solo paso de deshacer
+  // (misma ventana que el resto del editor); el resto son pasos sueltos.
+  const typingKey = (field: string) =>
+    parsed ? `guest:${parsed.screen}:${parsed.partId}:${field}` : null;
 
   function move(delta: number) {
     if (!parsed || !row) return;
@@ -148,7 +154,9 @@ export function GuestScreensOptions({
         <div className="space-y-3">
           {row.def.required ? (
             <p className="rounded-lg bg-stone-50 px-2.5 py-2 text-[11px] text-stone-600">
-              Viene con la pantalla: se puede mover y personalizar, pero no borrar
+              {isMovable
+                ? "Se puede mover y personalizar, pero no borrar"
+                : "Se puede personalizar, pero no borrar"}
             </p>
           ) : (
             <button
@@ -203,7 +211,9 @@ export function GuestScreensOptions({
                 <input
                   value={row.config.title ?? ""}
                   maxLength={200}
-                  onChange={(e) => updatePart({ title: e.target.value || undefined })}
+                  onChange={(e) =>
+                    updatePart({ title: e.target.value || undefined }, typingKey("title"))
+                  }
                   placeholder="El de siempre"
                   className={inputClass}
                 />
@@ -213,7 +223,9 @@ export function GuestScreensOptions({
                 <input
                   value={row.config.titleEn ?? ""}
                   maxLength={200}
-                  onChange={(e) => updatePart({ titleEn: e.target.value || undefined })}
+                  onChange={(e) =>
+                    updatePart({ titleEn: e.target.value || undefined }, typingKey("titleEn"))
+                  }
                   placeholder="El de siempre"
                   className={inputClass}
                 />
@@ -228,7 +240,12 @@ export function GuestScreensOptions({
                 <input
                   value={row.config.buttonLabel ?? ""}
                   maxLength={80}
-                  onChange={(e) => updatePart({ buttonLabel: e.target.value || undefined })}
+                  onChange={(e) =>
+                    updatePart(
+                      { buttonLabel: e.target.value || undefined },
+                      typingKey("buttonLabel"),
+                    )
+                  }
                   placeholder="El de siempre"
                   className={inputClass}
                 />
@@ -238,7 +255,12 @@ export function GuestScreensOptions({
                 <input
                   value={row.config.buttonLabelEn ?? ""}
                   maxLength={80}
-                  onChange={(e) => updatePart({ buttonLabelEn: e.target.value || undefined })}
+                  onChange={(e) =>
+                    updatePart(
+                      { buttonLabelEn: e.target.value || undefined },
+                      typingKey("buttonLabelEn"),
+                    )
+                  }
                   placeholder="El de siempre"
                   className={inputClass}
                 />

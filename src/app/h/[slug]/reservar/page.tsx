@@ -19,6 +19,7 @@ import {
   BuscadorPart,
   CategoriaCardPart,
   GuestHeroPart,
+  ResultadoContactDetails,
   ResultadoPart,
   ResumenPart,
 } from "@/components/guest-screens/parts";
@@ -486,52 +487,16 @@ export default async function ReservarPage({
             payToken={token}
             payLabel={t.pagarOnline}
           >
-            {hotel.contact &&
-            (hotel.contact.whatsapp || hotel.contact.phone || hotel.contact.email) ? (
-              <details className="mt-3">
-                <summary
-                className={
-                  galeria
-                    ? "block w-full cursor-pointer rounded border border-stone-300 bg-white px-4 py-2 text-center text-sm font-semibold text-stone-800 hover:bg-stone-50"
-                    : "inline-block cursor-pointer rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-800 hover:bg-stone-50"
-                }
-              >
-                  {t.consultarHotel}
-                </summary>
-                <div className="mt-2 flex flex-wrap gap-2 text-sm">
-                  {hotel.contact.whatsapp ? (
-                    <a
-                      href={`https://wa.me/${hotel.contact.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(t.consultaPorSolicitud.replace("{code}", code))}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={
-                        galeria
-                          ? "rounded-lg bg-[var(--guest-wa)] px-3 py-1.5 font-medium text-white hover:brightness-110"
-                          : "rounded-lg border border-emerald-400 bg-white px-3 py-1.5 font-medium text-emerald-800 hover:bg-emerald-50"
-                      }
-                    >
-                      {t.porWhatsApp}: {hotel.contact.whatsapp}
-                    </a>
-                  ) : null}
-                  {hotel.contact.phone ? (
-                    <a
-                      href={`tel:${(hotel.contact.phone.trim().startsWith("+") ? "+" : "") + hotel.contact.phone.replace(/\D/g, "")}`}
-                      className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 font-medium text-stone-800 hover:bg-stone-50"
-                    >
-                      {t.telefono}: {hotel.contact.phone}
-                    </a>
-                  ) : null}
-                  {hotel.contact.email ? (
-                    <a
-                      href={`mailto:${hotel.contact.email}?subject=${encodeURIComponent(t.consultaPorSolicitud.replace("{code}", code))}`}
-                      className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 font-medium text-stone-800 hover:bg-stone-50"
-                    >
-                      {t.porEmail}: {hotel.contact.email}
-                    </a>
-                  ) : null}
-                </div>
-              </details>
-            ) : null}
+            <ResultadoContactDetails
+              galeria={galeria}
+              code={code}
+              contact={hotel.contact ?? null}
+              consultarLabel={t.consultarHotel}
+              whatsappLabel={t.porWhatsApp}
+              telefonoLabel={t.telefono}
+              emailLabel={t.porEmail}
+              consultaText={t.consultaPorSolicitud}
+            />
             {token && (
               <Link
                 href={`/h/${slug}/checkin/${token}`}

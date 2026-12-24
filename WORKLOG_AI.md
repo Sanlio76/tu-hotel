@@ -10742,3 +10742,23 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, `npm test` **684 + 497**; E2E `guest-screens-editor` + `panel` + `onboarding` = **5 passed + 1 skipped** local (recepción sin credencial). En la primera pasada de la E2E nueva el iframe quedó vacío por el CSP global: se corrigió la excepción acotada y la carrera de mensajes, y la segunda pasada quedó verde.
 
 **Pendiente:** revisión del PR #300; merge y publicación a autorización aparte. Etapa 3 después del rediseño del editor (E.276). El PR #282 (0155) sigue abierto sin mergear ni aplicar.
+
+## 2026-12-24 17:45 (-03:00) - Correcciones de la vista previa (PR #300): iframe real, deshacer agrupado y ejemplos coherentes (8.431)
+
+**Contexto:** correcciones pedidas por el responsable sobre la misma rama (iframe, permiso, cabeceras y panel derecho aprobados). Sin escribir en la base remota salvo el borrador del demo dentro de la E2E nueva, que se restaura al terminar; sin migraciones ni publicación.
+
+**Hecho comprobado:**
+- **Deshacer agrupado:** escribir seguido en un mismo campo de texto cuenta como un solo paso. `applyDraft` acepta una clave explícita de historial y agrupa con la misma ventana del editor (`COALESCE_MS`, 400 ms) por pantalla + parte + campo; mover, ocultar, foto, zona, letra y bordes siguen siendo un paso cada uno. La E2E nueva tipea el título con `pressSequentially` y comprueba que un solo Deshacer lo quita (tras deshacer la zona, que es otro paso).
+- **Barra de pasos que se reinicia:** el encabezado se remonta al cambiar de pantalla dentro del marco (Reservar empieza en 1 y avanza al bajar; Confirmación muestra 4; Mi estadía no muestra la barra, vía prop opcional `guestArea` solo para la previa). El encabezado público no cambia de comportamiento.
+- **Ejemplos coherentes:** 2 noches a $ 100.000 = $ 200.000 y Suite $ 180.000 × 2 = $ 360.000, iguales en tarjeta, resumen y formulario (el fin de semana de ejemplo cobra igual que entre semana); fechas con el mismo formato de la web (`formatPortalDate`).
+- **Confirmación como la web:** «Pagar online» con su color real pero sin enviar nada en la previa (modo preview), «Consultar al hotel» con los mismos enlaces de contacto (`ResultadoContactDetails` compartido con la página real) y «Hacer otra reserva» en las mismas condiciones; el enlace «Botón de arrepentimiento» arriba del encabezado, como en el layout público.
+- **Parte elegida marcada:** contorno magenta en la previa; al elegirla desde la lista, la previa se desplaza hasta ella si no se ve (y al tocarla en la previa se abre su opción en el panel derecho).
+- **ES/EN de la previa:** conmutador local del marco (ES/EN) que cambia solo la vista previa —muestra los textos en inglés cargados— sin navegar ni guardar el idioma (el selector del encabezado se oculta en la previa para no tocar la cookie).
+- **Alto completo en computadora:** el iframe se ajusta a la altura del contenedor (sin el espacio vacío de abajo).
+- **Nota de obligatorias:** «Se puede mover y personalizar, pero no borrar» solo en las partes que se mueven; en las demás obligatorias, «Se puede personalizar, pero no borrar».
+
+**Capturas (`p7-*`, tema de La Giraldilla solo en local):** Reservar con Habitaciones marcada (contorno + panel derecho con título/botón cargados), Confirmación y Mi estadía, en computadora y celular, antes/después. Comparación por hash: todos los pares que deben diferir, difieren (Confirmación incluida tras rehacerla con cambio visible). Inyecciones temporarias de captura revertidas; sin reservas creadas.
+
+**Verificación:** typecheck 0, lint 0, `npm test` **684 + 497**; E2E `guest-screens-editor` (tipeo + deshacer + barra en 4 al pasar a Confirmación) + `panel` + `onboarding` = **5 passed + 1 skipped** local.
+
+**Pendiente:** revisión del PR #300; merge y publicación a autorización aparte. Etapa 3 después del rediseño del editor (E.276). El PR #282 (0155) sigue abierto sin mergear ni aplicar.

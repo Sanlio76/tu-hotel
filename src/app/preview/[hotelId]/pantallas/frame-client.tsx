@@ -10,11 +10,17 @@ import {
   LlegadaPart,
   MiEstadiaHeroPart,
   ResultadoPart,
+  ResultadoContactDetails,
   ResumenPart,
   WhatsappPart,
   WifiPart,
 } from "@/components/guest-screens/parts";
-import { PortalBlockView, type PortalBlockContext } from "@/components/guest-portal/portal-block-view";
+import {
+  PortalBlockView,
+  formatPortalDate,
+  type PortalBlockContext,
+} from "@/components/guest-portal/portal-block-view";
+import { formatMoney } from "@/lib/format";
 import { GuestGaleriaHeader } from "@/app/h/[slug]/guest-galeria-header";
 import { ReservationForm } from "@/app/h/[slug]/reservar/reservation-form";
 import {
@@ -50,6 +56,7 @@ export type GuestPreviewScreen = "reservar" | "confirmacion" | "mi-estadia";
 type PreviewPayload = {
   screen: GuestPreviewScreen;
   content: WebsiteContent;
+  selectedPart?: string | null;
 };
 
 const MESSAGE_TYPE = "tuhotel-guest-preview";
@@ -88,13 +95,18 @@ export function GuestScreenFrame({
   hasRooms: boolean | null;
 }) {
   const [payload, setPayload] = useState<PreviewPayload | null>(null);
+  const [lang, setLang] = useState<"es" | "en">("es");
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== window.location.origin) return;
       const data = event.data as PreviewPayload & { type?: string };
       if (data?.type !== MESSAGE_TYPE || !data.content) return;
-      setPayload({ screen: data.screen, content: data.content });
+      setPayload({
+        screen: data.screen,
+        content: data.content,
+        selectedPart: data.selectedPart ?? null,
+      });
     };
     window.addEventListener("message", onMessage);
     // Handshake: el primer envío del editor puede llegar antes de que este
@@ -105,6 +117,30 @@ export function GuestScreenFrame({
     return () => window.removeEventListener("message", onMessage);
   }, []);
 
+  // Parte elegida: contorno en la previa y desplazamiento hasta ella si no se ve.
+  useEffect(() => {
+    const els = document.querySelectorAll<HTMLElement>("[data-guest-part]");
+    els.forEach((el) => {
+      el.style.outline = "";
+      el.style.outlineOffset = "";
+    });
+    const selectedPart = payload?.selectedPart;
+    if (!selectedPart) return;
+    const sep = selectedPart.indexOf(":");
+    const targetScreen = sep > 0 ? selectedPart.slice(0, sep) : payload.screen;
+    const targetPart = sep > 0 ? selectedPart.slice(sep + 1) : selectedPart;
+    const el = document.querySelector<HTMLElement>(
+      `[data-guest-part="${targetPart}"][data-guest-screen="${targetScreen}"]`,
+    );
+    if (!el) return;
+    el.style.outline = "2px solid #d946ef";
+    el.style.outlineOffset = "2px";
+    const rect = el.getBoundingClientRect();
+    if (rect.top < 0 || rect.bottom > window.innerHeight) {
+      el.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+  }, [payload]);
+
   if (!payload) {
     return (
       <div className="grid min-h-[50dvh] place-items-center p-6 text-center text-sm text-stone-500">
@@ -114,12 +150,12 @@ export function GuestScreenFrame({
   }
 
   const { screen, content } = payload;
-  const t = T.es as unknown as Record<string, string>;
-  const tt = T.es;
+  const t = T[lang] as unknown as Record<string, string>;
+  const tt = T[lang];
   const gs = guestScreensOf(content);
   const screens = gs?.screens;
   const text = (targetScreen: GuestScreenId, partId: string) =>
-    guestPartText(screens, targetScreen, partId, "es");
+    guestPartText(screens, targetScreen, partId, lang);
 
   const siteCover = homeCoverPhoto(content);
   const checkin = isoPlus(30);
@@ -144,11 +180,11 @@ export function GuestScreenFrame({
 
   const exampleCategory = {
     id: "ejemplo",
-    name: "Habitación ejemplo",
+    name: lang === "en" ? "Example room" : "Habitación ejemplo",
     base_price_cents: 10000000,
     extra_guest_cents: 2000000,
-    weekend_price_cents: 12000000,
-    weekend_extra_guest_cents: 2500000,
+    weekend_price_cents: 10000000,
+    weekend_extra_guest_cents: 2000000,
     weekend: { weekendNights: [5, 6], rule: asMixedStayRule(undefined) },
     max_occupancy: 4,
     occupancy: [],
@@ -239,8 +275,16 @@ export function GuestScreenFrame({
       elegirParts.find((p) => p.id === id)?.visible ?? true;
     const heroFoto = guestPartPhoto(screens, "elegir", "hero", siteCover);
     const exampleCards = [
-      { name: "Habitación ejemplo", price: "$ 100.000", badge: "Hasta 4" },
-      { name: "Suite ejemplo", price: "$ 180.000", badge: "Hasta 3" },
+      {
+        name: lang === "en" ? "Example room" : "Habitación ejemplo",
+        nightCents: 10000000,
+        badge: lang === "en" ? "Sleeps 4" : "Hasta 4",
+      },
+      {
+        name: lang === "en" ? "Example suite" : "Suite ejemplo",
+        nightCents: 18000000,
+        badge: lang === "en" ? "Sleeps 3" : "Hasta 3",
+      },
     ];
     body = (
       <>
@@ -300,13 +344,13 @@ export function GuestScreenFrame({
                               unavailableLabel: tt.sinDisponibilidad,
                               isFromPrice: false,
                               desdeLabel: tt.desde,
-                              fromPriceLabel: c.price,
+                              fromPriceLabel: formatMoney(c.nightCents),
                               perNightLabel: tt.porNoche,
                               nightsLine: (
                                 <p className="mt-2 border-t border-stone-100 pt-2 text-sm">
                                   {nights} {tt.noches} ·{" "}
                                   <span className="font-semibold">
-                                    {tt.desde} {c.price}
+                                    {tt.desde} {formatMoney(c.nightCents * nights)}
                                   </span>
                                 </p>
                               ),
@@ -355,10 +399,10 @@ export function GuestScreenFrame({
             {visiblePart("resumen") && (
               <ResumenPart
                 title={text("elegir", "resumen").title}
-                name="Habitación ejemplo"
-                datesLine={`${checkin} → ${checkout} · ${nights} ${tt.noches}`}
+                name={exampleCategory.name}
+                datesLine={`${formatPortalDate(checkin, lang)} → ${formatPortalDate(checkout, lang)} · ${nights} ${tt.noches}`}
                 totalLabel={tt.total}
-                totalText={`${tt.desde} $ 200.000`}
+                totalText={`${tt.desde} ${formatMoney(exampleCategory.base_price_cents * nights)}`}
               />
             )}
           </div>
@@ -397,8 +441,28 @@ export function GuestScreenFrame({
               slug={slug}
               payCode="RG-000000"
               payLabel={tt.pagarOnline}
-            />
+              preview
+            >
+              <ResultadoContactDetails
+                galeria
+                code="RG-000000"
+                contact={contact}
+                consultarLabel={tt.consultarHotel}
+                whatsappLabel={tt.porWhatsApp}
+                telefonoLabel={tt.telefono}
+                emailLabel={tt.porEmail}
+                consultaText={tt.consultaPorSolicitud}
+              />
+            </ResultadoPart>
           )}
+          <p className="mt-6 text-center">
+            <a
+              href="#"
+              className="inline-block rounded bg-[var(--site-primary)] px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+            >
+              {tt.otraReserva}
+            </a>
+          </p>
         </div>
       </>
     );
@@ -408,7 +472,7 @@ export function GuestScreenFrame({
     const visiblePart = (id: string) =>
       miParts.find((p) => p.id === id)?.visible ?? true;
     const blockCtx: PortalBlockContext = {
-      lang: "es",
+      lang,
       slug,
       timezone: "America/Argentina/Buenos_Aires",
       checkIn: checkin,
@@ -492,7 +556,10 @@ export function GuestScreenFrame({
       <>
         {visiblePart("hero") && (
           <MiEstadiaHeroPart
-            title={text("mi-estadia", "hero").title ?? "Hola, Huésped"}
+            title={
+              text("mi-estadia", "hero").title ??
+              (lang === "en" ? "Hello, Guest" : "Hola, Huésped")
+            }
             subtitle="Habitación 101"
             image={heroFoto.src}
             photoPosition={heroFoto.objectPosition}
@@ -517,7 +584,37 @@ export function GuestScreenFrame({
 
   return (
     <div className={galeriaClass} style={themeStyle} onClickCapture={onClickCapture}>
-      <GuestGaleriaHeader hotelName={hotelName} lang="es" homeHref="#" />
+      <div className="bg-[var(--site-text)] px-4 py-1 text-center text-xs">
+        <a href="#" className="text-white underline hover:opacity-85">
+          {lang === "en" ? "Withdrawal button" : "Botón de arrepentimiento"}
+        </a>
+      </div>
+      <div className="flex items-center justify-end gap-1 border-b border-stone-200 bg-white px-4 py-1 text-[11px]">
+        <span className="mr-1 text-stone-500">
+          {lang === "en" ? "Preview language:" : "Idioma de la vista previa:"}
+        </span>
+        {(["es", "en"] as const).map((l) => (
+          <button
+            key={l}
+            type="button"
+            aria-pressed={lang === l}
+            onClick={() => setLang(l)}
+            className={`min-h-8 rounded px-2 font-bold uppercase outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 ${
+              lang === l ? "bg-[var(--site-primary)] text-white" : "text-stone-600 hover:bg-stone-100"
+            }`}
+          >
+            {l}
+          </button>
+        ))}
+      </div>
+      <GuestGaleriaHeader
+        key={`${screen}-${lang}`}
+        hotelName={hotelName}
+        lang={lang}
+        homeHref="#"
+        guestArea={screen === "mi-estadia"}
+        hideLanguageSwitcher
+      />
       {body}
       {footer}
     </div>
