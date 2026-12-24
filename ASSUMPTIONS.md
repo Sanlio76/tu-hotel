@@ -648,6 +648,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** «pantallas» (Elegir, Datos, Pago, Confirmación) son las secciones lógicas del flujo actual de una sola página en `/reservar` (buscador → categorías → formulario con su tramo de pago → caja post-envío), no pasos navegables nuevos: reordenarlas a wizard rompería el flujo y los E2E que llenan el formulario apenas carga. Las partes se resuelven por pantalla y se renderizan en el orden guardado dentro de ese flujo; en Mi estadía las partes son el chrome alrededor de los bloques configurados (cuyo orden/páginas/configuración no cambian).
 - **Impacto si cambia:** si en etapas siguientes se quisiera un wizard real por pasos, es un cambio de experiencia/flujo aparte (URL, estados, E2E) y no sale de esta clave de datos: la clave ya guarda estilo y partes por pantalla, así que el trabajo sería de presentación/navegación, no de guardado.
 
+## A-192 - La barra de 4 pasos de Galería refleja la sección visible, no un estado del flujo (D-375)
+
+- **Supuesto:** como Reservar es hoy una sola página (sin wizard), el paso activo se deriva de la sección en pantalla (`data-guest-screen` + parámetros `code`/`category` de la URL) con un scroll-spy de solo presentación; en Mi estadía la barra va sin pasos activos (como en la lámina). Cambiar el paso nunca navega, filtra ni guarda nada.
+- **Impacto si cambia:** si algún día Reservar pasara a wizard por pasos con URL propia, la barra debería leer el paso de la ruta en vez de la intersección; el dato guardado (estilo/partes) no se ve afectado.
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.

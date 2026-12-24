@@ -32,9 +32,12 @@ const GUEST_SEGMENTS = ["mi-estadia", "checkin"] as const;
  */
 export function SiteHeaderGate({
   enabled,
+  galeriaHeader,
   children,
 }: {
   enabled: boolean;
+  /** Encabezado Galería (Etapa 1): reemplaza al común en Reservar/Mi estadía. */
+  galeriaHeader?: ReactNode;
   children: ReactNode;
 }) {
   const pathname = usePathname() ?? "";
@@ -42,6 +45,7 @@ export function SiteHeaderGate({
   // En la app compartida la ruta es /h/{slug}/…; en dominio propio, /… directo.
   const segment = segments[0] === "h" ? segments[2] : segments[0];
   const isGuestPage = segment ? (GUEST_SEGMENTS as readonly string[]).includes(segment) : false;
+  if (galeriaHeader && (isGuestPage || segment === "reservar")) return <>{galeriaHeader}</>;
   if (isGuestPage) return null;
   const isSystemPage = segment ? (SYSTEM_SEGMENTS as readonly string[]).includes(segment) : false;
 

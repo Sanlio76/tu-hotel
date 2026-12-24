@@ -33,6 +33,7 @@ export function ReservationForm({
   depositMinCents = null,
   quotes = [],
   pagoParts,
+  galeria = false,
 }: {
   slug: string;
   hotelId: string;
@@ -58,6 +59,8 @@ export function ReservationForm({
   quotes?: StayQuote[];
   /** Partes de la pantalla de pago ya resueltas (Etapa 1); sin prop, orden de hoy. */
   pagoParts?: ResolvedGuestPart[];
+  /** Piel Galería: etiquetas adentro de los campos (Etapa 1, correcciones). */
+  galeria?: boolean;
 }) {
   const [adults, setAdults] = useState(1);
   const [ages, setAges] = useState<string[]>([]);
@@ -318,56 +321,125 @@ export function ReservationForm({
       <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <input
-          name="guestName"
-          required
-          placeholder={t.nombreCompleto}
-          className="rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
-        />
-        <input
-          name="guestEmail"
-          type="email"
-          required
-          placeholder={t.email}
-          className="rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
-        />
+        {galeria ? (
+          <label className="guest-field">
+            <span>{t.nombreCompleto}</span>
+            <input
+              name="guestName"
+              required
+              placeholder={t.nombreCompleto}
+              className="w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
+            />
+          </label>
+        ) : (
+          <input
+            name="guestName"
+            required
+            placeholder={t.nombreCompleto}
+            className="rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
+          />
+        )}
+        {galeria ? (
+          <label className="guest-field">
+            <span>{t.email}</span>
+            <input
+              name="guestEmail"
+              type="email"
+              required
+              placeholder={t.email}
+              className="w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
+            />
+          </label>
+        ) : (
+          <input
+            name="guestEmail"
+            type="email"
+            required
+            placeholder={t.email}
+            className="rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
+          />
+        )}
       </div>
-      <input
-        name="guestPhone"
-        placeholder={t.telefono}
-        className="w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
-      />
-
-      <label className="flex items-center justify-between gap-3 rounded-lg border border-stone-300 px-3 py-2.5">
-        <span className="text-sm text-stone-700">{t.cuantasPersonas}</span>
+      {galeria ? (
+        <label className="guest-field">
+          <span>{t.telefono}</span>
+          <input
+            name="guestPhone"
+            placeholder={t.telefono}
+            className="w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
+          />
+        </label>
+      ) : (
         <input
-          type="number"
-          name="adults"
-          min={1}
-          max={maxPeople}
-          value={adults}
-          onChange={(e) => {
-            const next = Math.min(maxPeople, Math.max(1, Number(e.target.value) || 1));
-            setAdults(next);
-            if (next + ages.length > maxPeople) setChildren(maxPeople - next);
-          }}
-          className="w-16 rounded-lg border border-stone-300 px-2 py-1 text-center text-sm outline-none focus:border-stone-900"
+          name="guestPhone"
+          placeholder={t.telefono}
+          className="w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
         />
-      </label>
-      {maxPeople > 1 && (
-        <label className="flex items-center justify-between gap-3 rounded-lg border border-stone-300 px-3 py-2.5">
-          <span className="text-sm text-stone-700">{t.menores}</span>
+      )}
+
+      {galeria ? (
+        <label className="guest-field rounded-lg border border-stone-300 px-3 pb-2">
+          <span>{t.cuantasPersonas}</span>
           <input
             type="number"
-            min={0}
-            max={Math.max(0, maxPeople - adults)}
-            value={ages.length}
-            onChange={(e) => setChildren(Math.min(maxPeople - adults, Math.max(0, Number(e.target.value) || 0)))}
-            aria-label={t.menores}
+            name="adults"
+            min={1}
+            max={maxPeople}
+            value={adults}
+            onChange={(e) => {
+              const next = Math.min(maxPeople, Math.max(1, Number(e.target.value) || 1));
+              setAdults(next);
+              if (next + ages.length > maxPeople) setChildren(maxPeople - next);
+            }}
+            className="w-full bg-transparent text-sm outline-none"
+          />
+        </label>
+      ) : (
+        <label className="flex items-center justify-between gap-3 rounded-lg border border-stone-300 px-3 py-2.5">
+          <span className="text-sm text-stone-700">{t.cuantasPersonas}</span>
+          <input
+            type="number"
+            name="adults"
+            min={1}
+            max={maxPeople}
+            value={adults}
+            onChange={(e) => {
+              const next = Math.min(maxPeople, Math.max(1, Number(e.target.value) || 1));
+              setAdults(next);
+              if (next + ages.length > maxPeople) setChildren(maxPeople - next);
+            }}
             className="w-16 rounded-lg border border-stone-300 px-2 py-1 text-center text-sm outline-none focus:border-stone-900"
           />
         </label>
       )}
+      {maxPeople > 1 &&
+        (galeria ? (
+          <label className="guest-field rounded-lg border border-stone-300 px-3 pb-2">
+            <span>{t.menores}</span>
+            <input
+              type="number"
+              min={0}
+              max={Math.max(0, maxPeople - adults)}
+              value={ages.length}
+              onChange={(e) => setChildren(Math.min(maxPeople - adults, Math.max(0, Number(e.target.value) || 0)))}
+              aria-label={t.menores}
+              className="w-full bg-transparent text-sm outline-none"
+            />
+          </label>
+        ) : (
+          <label className="flex items-center justify-between gap-3 rounded-lg border border-stone-300 px-3 py-2.5">
+            <span className="text-sm text-stone-700">{t.menores}</span>
+            <input
+              type="number"
+              min={0}
+              max={Math.max(0, maxPeople - adults)}
+              value={ages.length}
+              onChange={(e) => setChildren(Math.min(maxPeople - adults, Math.max(0, Number(e.target.value) || 0)))}
+              aria-label={t.menores}
+              className="w-16 rounded-lg border border-stone-300 px-2 py-1 text-center text-sm outline-none focus:border-stone-900"
+            />
+          </label>
+        ))}
       {ages.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {ages.map((age, i) => (

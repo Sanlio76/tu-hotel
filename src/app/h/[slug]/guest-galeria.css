@@ -1,8 +1,10 @@
-/* Piel Galería para las pantallas del huésped (Etapa 1).
- * Solo aplica bajo .guest-galeria (cuando el hotel eligió el estilo en el
- * editor); sin esa clase, las pantallas se ven exactamente como hoy.
- * Los colores salen del tema de cada hotel (--site-* del layout);
- * WhatsApp va siempre verde. No altera textos, campos ni lógica. */
+/* Piel Galería para las pantallas del huésped (Etapa 1 + correcciones visuales).
+ * Solo aplica bajo .guest-galeria (Reservar/Mi estadía con el estilo elegido)
+ * o en el encabezado/pie Galería propios. Corrección de colores (23/12/2026):
+ * botones principales con --site-primary; bloques oscuros (encabezado,
+ * resumen, PIN, cuenta, pie) con --site-text; accent solo en totales y
+ * etiquetas sobre fondo oscuro. WhatsApp siempre verde.
+ * Sin estilo elegido, las pantallas se ven exactamente como hoy. */
 
 .guest-galeria {
   --guest-wa: #178a4a;
@@ -27,6 +29,29 @@
   font-weight: 800;
 }
 
+/* Campos con la etiqueta adentro (buscador y formulario de reserva). */
+.guest-galeria .guest-field {
+  position: relative;
+  display: block;
+}
+
+.guest-galeria .guest-field > span {
+  position: absolute;
+  top: 6px;
+  left: 12px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--site-primary);
+  pointer-events: none;
+}
+
+.guest-galeria .guest-field > input {
+  padding-top: 1.55rem;
+  border-radius: 4px;
+}
+
 .guest-galeria .guest-card input,
 .guest-galeria .guest-card select {
   border-radius: 4px;
@@ -37,20 +62,126 @@
   border-color: var(--site-primary);
 }
 
+/* Botones principales: color primario del hotel (nunca accent). */
 .guest-galeria form button[type="submit"] {
-  background-color: var(--site-accent);
+  background-color: var(--site-primary);
   color: #fff;
   border-radius: 4px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
 
+/* Resumen lateral (solo computadora): bloque oscuro con --site-text. */
 .guest-galeria .guest-resumen {
-  background-color: var(--site-primary);
+  background-color: var(--site-text);
   color: #fff;
   border-radius: 4px;
 }
 
 .guest-galeria .guest-resumen .guest-resumen-total {
   color: var(--site-accent);
+}
+
+/* Bloques oscuros de Mi estadía (PIN y cuenta): fondo --site-text. */
+.guest-galeria .guest-dark {
+  background-color: var(--site-text);
+  color: #fff;
+  border-color: transparent;
+}
+
+.guest-galeria .guest-dark h2 {
+  color: #fff;
+}
+
+.guest-galeria .guest-dark .text-stone-500,
+.guest-galeria .guest-dark .text-stone-600,
+.guest-galeria .guest-dark .text-stone-700,
+.guest-galeria .guest-dark .text-stone-900 {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.guest-galeria .guest-dark .text-red-700 {
+  color: #fecaca;
+}
+
+.guest-galeria .guest-dark dl {
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.guest-galeria .guest-accent-text {
+  color: var(--site-accent);
+}
+
+/* PIN pendiente de ver (StayPin): tarjeta oscura con el código en accent. */
+.guest-galeria [data-testid="stay-pin"] {
+  background-color: var(--site-text);
+  color: #fff;
+  border-color: transparent;
+  border-radius: 4px;
+  box-shadow: none;
+}
+
+.guest-galeria [data-testid="stay-pin"] h2 {
+  color: #fff;
+}
+
+.guest-galeria [data-testid="stay-pin"] .text-stone-700 {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.guest-galeria [data-testid="stay-pin"] .text-stone-500 {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.guest-galeria [data-testid="stay-pin-value"] {
+  color: var(--site-accent);
+}
+
+.guest-galeria [data-testid="stay-pin"] .text-red-700 {
+  color: #fecaca;
+}
+
+.guest-galeria [data-testid="stay-pin"] button:not([type="submit"]),
+.guest-galeria .guest-dark button:not([type="submit"]) {
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #fff;
+}
+
+/* Check-in: misma tarjeta recta y título fuerte que el resto. */
+.guest-galeria #checkin {
+  border-radius: 4px;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.guest-galeria #checkin h2 {
+  font-weight: 800;
+}
+
+.guest-galeria #checkin input,
+.guest-galeria #checkin select {
+  border-radius: 4px;
+}
+
+/* Encabezado y pie Galería (layout): bloques oscuros con --site-text. */
+.guest-galeria-header,
+.guest-galeria-footer {
+  background-color: var(--site-text);
+  color: #fff;
+}
+
+.guest-galeria-steps {
+  display: flex;
+  gap: 6px;
+}
+
+.guest-galeria-steps > span {
+  height: 4px;
+  flex: 1;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.28);
+}
+
+.guest-galeria-steps > span[data-active="true"] {
+  background-color: var(--site-accent);
 }

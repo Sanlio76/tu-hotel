@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
 
+import { guestScreensOf } from "@/lib/guest-screens";
 import { isValidPhotoUrl } from "@/lib/room-category";
 import { legalDataComplete } from "@/lib/legal-privacy-template";
 import { SITE_FONT_VARIABLES } from "@/lib/site-font-google";
@@ -10,6 +11,7 @@ import { parseLang, T } from "@/lib/translations";
 import { contentPages, getPublicHotel, navItems, siteHeaderEnabled } from "@/lib/website";
 import type { WebsiteContent } from "@/lib/website";
 
+import { GuestGaleriaHeader } from "./guest-galeria-header";
 import { LanguageSwitcher } from "./language-switcher";
 import { SiteHeaderGate } from "./site-header-gate";
 import { SiteNav } from "./site-nav";
@@ -103,6 +105,7 @@ export default async function HotelLayout({
   const homeSlug = contentPages(hotel.content)[0]?.slug;
 
   const basePath = await publicBasePath(slug);
+  const galeriaStyle = guestScreensOf(hotel.content)?.style === "galeria";
 
   const hotelNameLink = (
     <Link
@@ -137,27 +140,62 @@ export default async function HotelLayout({
 
   return (
     <div className={`${SITE_FONT_VARIABLES} flex min-h-dvh flex-col`} style={themeStyle}>
-      <SiteHeaderGate enabled={siteHeaderEnabled(hotel.content)}>{header}</SiteHeaderGate>
+      <SiteHeaderGate
+        enabled={siteHeaderEnabled(hotel.content)}
+        galeriaHeader={
+          galeriaStyle ? (
+            <GuestGaleriaHeader hotelName={hotel.name} lang={lang} homeHref={basePath || "/"} />
+          ) : undefined
+        }
+      >
+        {header}
+      </SiteHeaderGate>
 
       <main className="flex-1">{children}</main>
 
-      <footer className="border-t border-stone-200/70 bg-[var(--site-background)] px-6 py-6 text-center text-xs text-stone-500">
-        <p>
-          {process.env.APP_ENV === "production"
-            ? `${hotel.name} · © ${new Date().getFullYear()}`
-            : `${hotel.name} · datos ficticios de demostración`}
-        </p>
-        {legalDataComplete(hotel.legal) && (
-          <p className="mt-1">
-            <Link
-              href={`${basePath}/privacidad`}
-              className="underline hover:text-stone-800"
-            >
-              {lang === "en" ? "Privacy policy" : "Política de privacidad"}
-            </Link>
+      {galeriaStyle && hotel.contact?.whatsapp ? (
+        <footer className="guest-galeria-footer px-6 py-5 text-center">
+          <a
+            href={`https://wa.me/${hotel.contact.whatsapp.replace(/\D/g, "")}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-sm font-semibold text-white hover:underline"
+          >
+            WhatsApp {hotel.contact.whatsapp}
+          </a>
+          <p className="mt-2 text-xs text-white/70">
+            {process.env.APP_ENV === "production"
+              ? `${hotel.name} · © ${new Date().getFullYear()}`
+              : `${hotel.name} · datos ficticios de demostración`}
+            {legalDataComplete(hotel.legal) && (
+              <>
+                {" · "}
+                <Link href={`${basePath}/privacidad`} className="underline hover:text-white">
+                  {lang === "en" ? "Privacy policy" : "Política de privacidad"}
+                </Link>
+              </>
+            )}
           </p>
-        )}
-      </footer>
+        </footer>
+      ) : (
+        <footer className="border-t border-stone-200/70 bg-[var(--site-background)] px-6 py-6 text-center text-xs text-stone-500">
+          <p>
+            {process.env.APP_ENV === "production"
+              ? `${hotel.name} · © ${new Date().getFullYear()}`
+              : `${hotel.name} · datos ficticios de demostración`}
+          </p>
+          {legalDataComplete(hotel.legal) && (
+            <p className="mt-1">
+              <Link
+                href={`${basePath}/privacidad`}
+                className="underline hover:text-stone-800"
+              >
+                {lang === "en" ? "Privacy policy" : "Política de privacidad"}
+              </Link>
+            </p>
+          )}
+        </footer>
+      )}
     </div>
   );
 }

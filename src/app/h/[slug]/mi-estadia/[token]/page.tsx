@@ -399,7 +399,10 @@ export default async function GuestPortalPage({
     role === "companion" ? null : pinPending === true ? (
       <StayPin token={token} lang={lang === "en" ? "en" : "es"} />
     ) : !hasPin ? null : (
-      <section data-testid="stay-pin-gone" className={cardClass}>
+      <section
+        data-testid="stay-pin-gone"
+        className={`${galeria ? "guest-dark " : ""}${cardClass}`}
+      >
         <h2 className={headingClass}>
           {lang === "en" ? "Your room charge PIN" : "Tu PIN de consumos"}
         </h2>
@@ -582,7 +585,7 @@ export default async function GuestPortalPage({
   );
 
   const cuentaPart = role === "titular" && (
-    <section className={cardClass}>
+    <section className={`${galeria ? "guest-dark " : ""}${cardClass}`}>
       <h2 className={headingClass}>{t.consumos}</h2>
       {charges.length === 0 ? (
         <p className="mt-2 text-sm text-stone-500">{t.sinConsumos}</p>
@@ -614,7 +617,9 @@ export default async function GuestPortalPage({
         </p>
         <p className="flex justify-between text-base font-semibold">
           <span>{t.saldo}</span>
-          <span>{pesos(booking.balance_cents, lang)}</span>
+          <span className={galeria ? "guest-accent-text" : undefined}>
+            {pesos(booking.balance_cents, lang)}
+          </span>
         </p>
         {booking.deposit_cents != null && booking.deposit_cents < booking.total_cents && (
           <p className="text-xs text-stone-500">
@@ -669,10 +674,12 @@ export default async function GuestPortalPage({
         }
         className="-mx-4 rounded-b-3xl bg-[var(--site-primary)] px-5 pt-6 pb-6 text-white shadow-sm sm:mx-0 sm:rounded-3xl sm:px-6 sm:py-6"
       >
-        <div className="flex items-start justify-between gap-3">
-          <p className="pt-3 text-sm text-white/80">{hotel.name}</p>
-          <LanguageSwitcher lang={lang} tone="light" />
-        </div>
+        {!galeria && (
+          <div className="flex items-start justify-between gap-3">
+            <p className="pt-3 text-sm text-white/80">{hotel.name}</p>
+            <LanguageSwitcher lang={lang} tone="light" />
+          </div>
+        )}
         <h1 className="mt-1 text-3xl font-bold tracking-tight">
           {firstName
             ? lang === "en"

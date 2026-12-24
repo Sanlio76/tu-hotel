@@ -135,7 +135,7 @@ export default async function ReservarPage({
 
   const cardClass = galeria ? "guest-card " : "";
 
-  const heroElegir = galeria && cover && partVisible(elegirParts, "hero") ? (
+  const heroElegir = galeria && cover && !code && partVisible(elegirParts, "hero") ? (
     <div
       data-guest-part="hero"
       data-guest-screen="elegir"
@@ -145,7 +145,7 @@ export default async function ReservarPage({
       <img src={cover} alt="" className="h-full w-full object-cover" />
       <div className="absolute inset-0 bg-gradient-to-t from-black/55 to-transparent" />
       <h1 className="absolute bottom-4 left-4 text-4xl font-extrabold tracking-tight text-white sm:left-6">
-        {t.reservar}
+        {t.heroElegir}
       </h1>
     </div>
   ) : null;
@@ -155,10 +155,13 @@ export default async function ReservarPage({
       <div
         data-guest-part="hero"
         data-guest-screen="confirmacion"
-        className="mt-4 h-40 overflow-hidden"
+        className="relative mt-4 h-40 overflow-hidden"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={cover} alt="" className="h-full w-full object-cover" />
+        <p className="absolute bottom-3 left-4 text-3xl font-extrabold tracking-tight text-white sm:left-6">
+          {t.heroConfirmacion}
+        </p>
       </div>
     ) : null;
 
@@ -171,8 +174,8 @@ export default async function ReservarPage({
       <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">1 · {t.elegirFechas}</h2>
       <form method="get" action={`/h/${slug}/reservar`} className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
         {category && <input type="hidden" name="category" value={category} />}
-        <label className="text-sm text-stone-700">
-          {t.ingreso}
+        <label className={`text-sm text-stone-700 ${galeria ? "guest-field" : ""}`}>
+          {galeria ? <span>{t.ingreso}</span> : t.ingreso}
           <input
             type="date"
             name="checkin"
@@ -180,8 +183,8 @@ export default async function ReservarPage({
             className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm outline-none focus:border-stone-900"
           />
         </label>
-        <label className="text-sm text-stone-700">
-          {t.salida}
+        <label className={`text-sm text-stone-700 ${galeria ? "guest-field" : ""}`}>
+          {galeria ? <span>{t.salida}</span> : t.salida}
           <input
             type="date"
             name="checkout"
@@ -252,38 +255,59 @@ export default async function ReservarPage({
               key={cat.id}
               className={`${cardClass}overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm`}
             >
-              {cat.room_photos.length === 0 ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={categoryPhotoUrl(cat)}
-                  alt={cat.name}
-                  className="h-40 w-full object-cover"
-                />
-              ) : (
-                <RoomGallery
-                  name={cat.name}
-                  photos={[categoryPhotoUrl(cat), ...cat.room_photos]}
-                  photoLabel={t.fotoDe}
-                  caption={t.fotosDelTipo}
-                />
-              )}
+              <div className="relative">
+                {cat.room_photos.length === 0 ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={categoryPhotoUrl(cat)}
+                    alt={cat.name}
+                    className="h-40 w-full object-cover"
+                  />
+                ) : (
+                  <RoomGallery
+                    name={cat.name}
+                    photos={[categoryPhotoUrl(cat), ...cat.room_photos]}
+                    photoLabel={t.fotoDe}
+                    caption={t.fotosDelTipo}
+                  />
+                )}
+                {galeria && (
+                  <span className="absolute bottom-2 left-2 bg-[var(--site-accent)] px-2 py-0.5 text-[11px] font-bold tracking-wide text-[var(--site-text)] uppercase">
+                    {t.hasta} {cat.max_occupancy}
+                  </span>
+                )}
+              </div>
               <div className="p-4">
                 <div className="flex items-start justify-between gap-2">
                   <h3 className="font-semibold">{cat.name}</h3>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                      free > 0 ? "bg-emerald-100 text-emerald-800" : "bg-stone-200 text-stone-600"
-                    }`}
-                  >
-                    {free > 0 ? `${free} ${t.libres}` : t.sinDisponibilidad}
-                  </span>
+                  {!galeria && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                        free > 0 ? "bg-emerald-100 text-emerald-800" : "bg-stone-200 text-stone-600"
+                      }`}
+                    >
+                      {free > 0 ? `${free} ${t.libres}` : t.sinDisponibilidad}
+                    </span>
+                  )}
                 </div>
-                <p className="mt-1 text-sm text-stone-500">
-                  {cat.from_price_cents !== cat.base_price_cents
-                    ? `${t.desde} `
-                    : ""}
-                  {pesos(cat.from_price_cents)} {t.porNoche}
-                </p>
+                {galeria ? (
+                  <p className="mt-1">
+                    {cat.from_price_cents !== cat.base_price_cents && (
+                      <span className="mr-1 text-sm text-stone-500">{t.desde}</span>
+                    )}
+                    <span className="text-2xl font-extrabold text-[var(--site-text)]">
+                      {pesos(cat.from_price_cents)}
+                    </span>{" "}
+                    <span className="text-sm text-stone-500">{t.porNoche}</span>
+                  </p>
+                ) : (
+                  <p className="mt-1 text-sm text-stone-500">
+                    {cat.from_price_cents !== cat.base_price_cents
+                      ? `${t.desde} `
+                      : ""}
+                    {pesos(cat.from_price_cents)} {t.porNoche}
+                  </p>
+                )}
                 {nights > 0 && (
                   <p className="mt-2 border-t border-stone-100 pt-2 text-sm">
                     {nights} {nights === 1 ? t.noche : t.noches} ·{" "}
@@ -310,7 +334,7 @@ export default async function ReservarPage({
                         : "bg-brand-800 hover:bg-brand-700"
                     }`}
                   >
-                    {t.seleccionar}
+                    {galeria ? t.elegirAhora : t.seleccionar}
                   </Link>
                 ) : (
                   <span className="mt-3 block rounded-lg bg-stone-100 px-4 py-2 text-center text-sm text-stone-400">
@@ -370,6 +394,7 @@ export default async function ReservarPage({
             : null
         }
         pagoParts={pagoParts}
+        galeria={galeria}
       />
       {legalDataComplete(hotel.legal) && (
         <p className="mt-3 text-xs text-stone-500">
