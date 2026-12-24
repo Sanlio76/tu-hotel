@@ -467,7 +467,7 @@ export function Sidebar({
 
   function changeHotel(id: string) {
     setMenuOpen(false);
-    router.push(`/dashboard/${id}/calendar`);
+    router.push(`/dashboard/${id}/inicio`);
   }
 
   // Menú a pantalla completa (celular): Escape y scroll del fondo bloqueado.
@@ -552,6 +552,50 @@ export function Sidebar({
           </div>
         </div>
         <nav aria-label="Módulos" className="min-h-0 flex-1 overflow-y-auto px-3 pb-2">
+          {hotel && (
+            <ul className="mb-1 space-y-0.5">
+              <li>
+                <Link
+                  href={`/dashboard/${hotelId}/inicio`}
+                  title="Inicio"
+                  aria-current={moduleKey === "inicio" ? "page" : undefined}
+                  className={`flex items-center rounded-lg text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-600/40 ${
+                    expanded
+                      ? `gap-3 px-2.5 py-0 ${
+                          moduleKey === "inicio"
+                            ? "bg-[#E7EFED] font-semibold text-[#134E48]"
+                            : "text-stone-700 hover:bg-stone-50 hover:text-stone-900"
+                        }`
+                      : `justify-center px-0 py-0 group-hover:bg-[#E7EFED] group-focus-within:bg-[#E7EFED] ${
+                          moduleKey === "inicio"
+                            ? "font-semibold text-[#134E48]"
+                            : "text-stone-600 group-hover:hover:bg-stone-50 hover:text-stone-900"
+                        }`
+                  }`}
+                >
+                  <span
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                      moduleKey === "inicio"
+                        ? "bg-[#134E48] text-white"
+                        : "bg-[#E7EFED] text-[#134E48]"
+                    }`}
+                  >
+                    <SvgIcon className="h-5 w-5">
+                      <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                      <path d="M9 22V12h6v10" />
+                    </SvgIcon>
+                  </span>
+                  <span
+                    className={
+                      expanded ? "whitespace-nowrap" : "hidden whitespace-nowrap group-hover:inline group-focus-within:inline"
+                    }
+                  >
+                    Inicio
+                  </span>
+                </Link>
+              </li>
+            </ul>
+          )}
           {hotel ? (
             visibleGroups.map((group) => {
               const groupCollapsed = collapsedGroups.has(group.label);
@@ -779,6 +823,28 @@ export function Sidebar({
             />
           </div>
           <nav aria-label="Módulos" className="flex-1 overflow-y-auto px-4 py-4">
+            {hotel && (
+              <div className="mb-4">
+                <Link
+                  href={`/dashboard/${hotelId}/inicio`}
+                  onClick={() => setMenuOpen(false)}
+                  aria-current={moduleKey === "inicio" ? "page" : undefined}
+                  className={`flex min-h-14 items-center gap-3 rounded-[18px] border px-4 py-2 text-[15px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-600/40 ${
+                    moduleKey === "inicio"
+                      ? "border-transparent bg-[#134E48] text-white"
+                      : "border-[#E4E4DF] bg-white text-[#1C2624] hover:bg-stone-50"
+                  }`}
+                >
+                  <SvgIcon
+                    className={`h-6 w-6 shrink-0 ${moduleKey === "inicio" ? "text-white" : "text-[#134E48]"}`}
+                  >
+                    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                    <path d="M9 22V12h6v10" />
+                  </SvgIcon>
+                  <span className="min-w-0">Inicio</span>
+                </Link>
+              </div>
+            )}
             {hotel ? (
               visibleGroups.map((group) => (
                 <div key={group.label} className="mb-4">

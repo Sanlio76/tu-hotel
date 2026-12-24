@@ -12,8 +12,8 @@ test.describe("panel", () => {
     // D-080: el requerimiento está desactivado; la dueña entra sin activar 2FA.
     expect(enrolledMfa).toBe(false);
 
-    // Con un solo hotel, entramos directo al calendario.
-    await expect(page.getByRole("heading", { name: "Calendario" })).toBeVisible();
+    // Con un solo hotel, entramos directo a Inicio.
+    await expect(page.getByRole("heading", { name: /^Hola,/ })).toBeVisible();
 
     await page.getByRole("link", { name: "Reservas" }).click();
     await expect(page.getByRole("heading", { name: "Reservas" })).toBeVisible();
@@ -99,7 +99,7 @@ test.describe("panel", () => {
     );
     // La recepción no es administradora: no se le exige 2FA.
     expect(enrolledMfa).toBe(false);
-    await expect(page.getByRole("heading", { name: "Calendario" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Hola,/ })).toBeVisible();
 
     // La recepción no tiene settings.view: no aparece en la barra lateral.
     await expect(page.getByRole("link", { name: "Configuración" })).toHaveCount(0);

@@ -23,3 +23,9 @@
 .inicio-scope .ini-display {
   font-family: var(--font-bricolage), system-ui, sans-serif;
 }
+
+/* Fondo parejo en toda la ventana: el contenedor del panel es max-w-6xl
+   centrado, así que sin esto se ven franjas del fondo general a los costados. */
+body:has(.inicio-scope) {
+  background-color: #f7f7f5;
+}

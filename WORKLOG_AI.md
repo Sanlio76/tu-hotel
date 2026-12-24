@@ -10649,3 +10649,44 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Pedido de prueba único (g):** en el hotel demo, código inventado `QA-PRUEBA` + `qa@demo.local`, **un solo envío**: devolvió `ARR-B749F008D7`; en el panel apareció como «Código escrito: QA-PRUEBA — No encontramos la reserva: revisalo» (estado Recibido, plazo de 24 h visible) y se marcó **Resuelto** con nota «Prueba» (el plazo dejó de mostrarse al resolverse). Capturas `p3-prueba-confirmacion.png` y `p3-panel-prueba.png`. Ningún pedido en La Giraldilla.
 
 **Pendiente:** merge de este registro. El PR #282 (0155) sigue abierto sin mergear ni aplicar; la Etapa 2 de plantillas sigue a la espera de OK (E.276).
+
+## 2026-12-24 16:05 (-03:00) - Pantalla Inicio del panel en la rama (asistente conservado en ?paso=) (8.426)
+
+**Contexto:** pedido del responsable en rama nueva desde master `45bd228`, sin escribir en la base remota, sin migraciones y sin publicar (la tarea no la autoriza). Sin migración: no hizo falta.
+
+**Hecho comprobado:**
+- **Destino e Inicio:** `/dashboard/[hotelId]/inicio` ahora es la pantalla principal; el asistente de 4 pasos se conserva en la misma dirección (`?paso=1..4`, o solo si está pendiente y la persona administra la configuración) y sigue bloqueando publicar/reservar igual que hoy (lo garantiza la base). `inicioDestination` está probado en unitarias. Al entrar (un hotel o eligiendo en la lista) se llega a Inicio en lugar de Calendario, salvo asistente pendiente que sigue como hoy. El cierre del asistente ahora vuelve a Inicio (antes Calendario).
+- **Menú:** «Inicio» primero, arriba de los grupos, con icono de casa, en escritorio y en el menú móvil; lo ven todas las personas con acceso al hotel (sin chequeo de módulo). Cambiar de hotel también aterriza en Inicio.
+- **Arriba:** «Hola, {nombre}», nombre del hotel y «Sitio publicado/sin publicar».
+- **«Dejá tu hotel listo»:** barra y «X de Y» calculados con datos reales, faltantes primero, botón «Ir ›» al lugar exacto —contacto con WhatsApp `+54 9…`, datos legales, habitaciones activas con precio, fotos, términos + cancelación, Mercado Pago conectado (`payment_account_status.has_token`), sitio publicado—. Cada persona ve solo los puntos que su permiso le deja resolver (`settings.manage`, `rooms.edit`, `website.publish`); lo que no se pudo consultar no se muestra ni como listo ni como faltante. Con todo listo, «Tu hotel está listo». «Ocultar» pliega y se recuerda en el navegador (localStorage), con botón para volver a mostrar.
+- **Números de hoy** (zona del hotel): llegan/salen/ocupación con los mismos cálculos que Recepción (`classifyReceptionBooking` + `currentLines` + habitaciones activas) y solicitudes pendientes como Reservas (conteo `pending`), cada uno con enlace a su lista filtrada. Sin permiso del bloque, no se consulta ni se muestra; sin importes nuevos.
+- **Últimos movimientos:** 8 avisos más recientes del hotel con enlace (solicitud web → Reservas pendientes; arrepentimiento → su panel; limpieza → Limpieza; resto → Avisos); sin movimientos, texto corto.
+- **Accesos rápidos por permiso:** nueva reserva (`bookings.create`), calendario (`bookings.view`), ver mi sitio (subdominio del hotel) y editar mi sitio (`website.edit`).
+- **Rendimiento/aislamiento:** consultas acotadas y en paralelo (`Promise.all` + límites); cada bloque captura su error y se omite sin afectar al resto. Estilo del panel actual (tokens de Inicio), botones de 44 px en celular.
+- **Pruebas:** unitarias del cálculo (orden faltantes-primero, `null` omitido, filtro por permiso, WhatsApp internacional) y del destino conversor/asistente. E2E actualizadas las que esperaban Calendario al entrar (`panel`, `sidebar` —umbrales al desplazamiento real de la columna centrada—, `admin`, `iphone-filas`, `onboarding`).
+
+**Capturas (computadora/celular):** `inicio-faltan-*` (demo real: 3 de 7), `inicio-listo-*` (checklist forzado en local solo para la captura, inyección revertida: «Tu hotel está listo») e `inicio-recepcion-*` (permisos acotados en local solo para la captura, revertido: sin checklist ni accesos de administración; en este entorno no están las credenciales `E2E_RECEPTION_*`, el login real de recepción lo cubre `panel.spec` en CI). Sin reservas ni solicitudes creadas.
+
+**Verificación:** typecheck 0, lint 0, `npm test` **663 + 497**; E2E de lo tocado una vez (`panel`, `sidebar`, `onboarding`, `admin`, `iphone-filas`): **8 passed + 1 skipped** en la primera corrida y, tras ajustar los umbrales del marcador de `sidebar`, **2 passed** en su re-corrida. Suite completa no corrida (no hizo falta).
+
+**Pendiente:** revisión del PR con capturas; merge y publicación a autorización aparte. Anotado para después del editor nuevo (E.282, sin programar). El PR #282 (0155) sigue abierto sin mergear ni aplicar; la Etapa 2 de plantillas sigue a la espera de OK (E.276).
+
+## 2026-12-24 16:34 (-03:00) - Ajustes de Inicio antes de publicar (8.427)
+
+**Contexto:** ajustes pedidos por el responsable sobre la misma rama del PR #298, con merge y publicación autorizados en el mismo mensaje si todo queda en verde y se confirman 0 migraciones pendientes y Worker `83f302e1…` vigente.
+
+**Hecho comprobado:**
+- **Precios con error explícito:** nueva `getRoomPricesOrNull` (devuelve `null` si la RPC falla); Inicio la usa y, ante error, el punto de habitaciones con precio no se muestra. `getRoomPrices` conserva su comportamiento histórico (mapa vacío) para las demás pantallas. Prueba: error → `null` en la estricta y mapa vacío en la histórica.
+- **«Ocultar» por hotel:** la clave de localStorage incluye el `hotelId` (`tuhotel-inicio-checklist-oculta-{hotelId}`); verificado en capturas (ocultar + recargar sigue oculto en desktop y celular).
+- **WhatsApp:** argentinos exigen `+54 9` + 10 dígitos (el `+` es obligatorio); otros países se aceptan en formato internacional (`+` y 8–15 dígitos). Pruebas de ambos casos y rechazos.
+- **Textos y verbos:** «Corregí el WhatsApp: tiene que empezar con +54 9» → Corregir (vacío: «Cargá el WhatsApp del hotel» → Cargar); «Completá los datos legales» → Completar; «Cargá habitaciones con precio» → Cargar; «Sumá fotos a las habitaciones» → Sumar; «Escribí la política de cancelación» → Escribir; «Conectá Mercado Pago» → Conectar; «Publicá tu sitio» → Publicar.
+- **Orden:** saludo → checklist → números de hoy → accesos rápidos → últimos movimientos. En accesos, solo «Nueva reserva» con fondo lleno; el resto con borde.
+- **Movimientos agrupados:** consecutivos del mismo tipo y día en una fila («23 solicitudes de reserva nuevas»), hora «hoy 15:20»/«ayer 18:05»/fecha, máximo 6 filas, sin truncar el texto en celular. Pruebas de agrupación, corte por tipo/día y hora por zona del hotel.
+- **«Ver mi sitio»:** solo si el sitio está publicado, con el dominio propio verificado si el hotel lo tiene (`hotel_domains kind=custom`); si no, el subdominio `{slug}.tuhotel.app`.
+- **Fondo parejo:** `body:has(.inicio-scope)` pinta el fondo crema en toda la ventana (antes se veía la franja general a los costados del contenedor `max-w-6xl`).
+
+**Capturas:** `inicio2-{computadora,celular}.png` e `inicio2-oculta-*.png` locales revisadas (orden, verbos, agrupación, fondo parejo).
+
+**Verificación:** typecheck 0, lint 0, `npm test` **674 + 497**; E2E `panel` + `onboarding` una vez = **4 passed + 1 skipped** (recepción sin credencial local).
+
+**Pendiente:** confirmar 0 migraciones pendientes y Worker `83f302e1…` vigente; recién entonces mergear el PR #298 y publicar. Si alguna confirmación no coincide, frenar sin mergear.

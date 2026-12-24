@@ -17,12 +17,12 @@ function back(hotelId: string, paso: number, error?: string): never {
   redirect(`/dashboard/${hotelId}/inicio${query ? `?${query}` : ""}`);
 }
 
-/** Después de cada paso: al terminar los 4, al panel; si no, al paso siguiente. */
+/** Después de cada paso: al terminar los 4, a Inicio; si no, al paso siguiente. */
 function next(hotelId: string, onboarding: Onboarding, paso: number): never {
   revalidatePath(`/dashboard/${hotelId}`, "layout");
   if (onboarding?.completed_at) {
     redirect(
-      `/dashboard/${hotelId}/calendar?ok=${encodeURIComponent("Configuración inicial terminada: ya podés publicar el sitio y recibir reservas web.")}`,
+      `/dashboard/${hotelId}/inicio?ok=${encodeURIComponent("Configuración inicial terminada: ya podés publicar el sitio y recibir reservas web.")}`,
     );
   }
   back(hotelId, paso);

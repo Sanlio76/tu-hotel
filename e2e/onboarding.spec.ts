@@ -82,7 +82,7 @@ test.describe("asistente de primer ingreso (D-191)", () => {
       await expect(page.locator('input[name="requiresPin"]')).toBeChecked();
       await page.getByRole("button", { name: "Guardar y terminar" }).click();
 
-      await expect(page).toHaveURL(new RegExp(`/dashboard/${hotelId}/calendar`), { timeout: 30_000 });
+      await expect(page).toHaveURL(new RegExp(`/dashboard/${hotelId}/inicio`), { timeout: 30_000 });
       await expect(page.getByTestId("onboarding-banner")).toHaveCount(0);
 
       const { data: after } = await admin.from("hotels").select("settings").eq("id", hotelId).single();
