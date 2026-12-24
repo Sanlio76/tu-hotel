@@ -21,6 +21,21 @@
   border-radius: 4px;
 }
 
+/* Etapa 2: bordes rectos (opción del editor) — anula los radios de la piel. */
+.guest-galeria.guest-borders-rectos *,
+.guest-galeria.guest-borders-rectos {
+  border-radius: 0 !important;
+}
+
+/* Etapa 2: bordes redondeados de verdad (opción del editor). */
+.guest-galeria.guest-borders-redondeados .guest-card,
+.guest-galeria.guest-borders-redondeados input,
+.guest-galeria.guest-borders-redondeados select,
+.guest-galeria.guest-borders-redondeados button,
+.guest-galeria.guest-borders-redondeados a {
+  border-radius: 18px !important;
+}
+
 .guest-galeria .guest-card {
   border-radius: 4px;
   border-color: transparent;

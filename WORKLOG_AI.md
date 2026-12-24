@@ -10702,3 +10702,63 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 - **Comprobación posterior (solo mirando, con la cuenta de pruebas):** el login entra directo a `/dashboard/{hotel}/inicio` («Hola, Dueña», checklist con los textos y verbos nuevos, números, accesos con «Nueva reserva» lleno y movimientos agrupados «23 solicitudes de reserva nuevas · hoy 13:05»); Calendario, Reservas y Recepción abren bien con sus títulos. Capturas `p4-inicio.png`, `p4-calendar.png`, `p4-bookings.png`, `p4-reception.png`. Salud: raíz 307, health 200. Sin necesidad de rollback. Sin reservas creadas.
 
 **Pendiente:** merge de este registro. El PR #282 (0155) sigue abierto sin mergear ni aplicar; la Etapa 2 de plantillas sigue a la espera de OK (E.276); E.282 (post editor nuevo) anotado sin programar.
+
+## 2026-12-24 17:18 (-03:00) - Etapa 2 en rama: edición básica de las pantallas del huésped desde el editor (8.429)
+
+**Contexto:** pedido del responsable en rama nueva desde master `8b67e16`, sin migración, sin escribir en la base remota y sin publicar. La posición libre es la Etapa 3 y va **después del rediseño del editor** (anotado en E.276); acá no se programó.
+
+**Hecho comprobado:**
+- **Selector:** el riel «Páginas» del editor suma «Pantallas del huésped», separado de las páginas del sitio: **Reservar** (Elegir/Datos/Pago), **Confirmación** y **Mi estadía**. Solo aparecen con un estilo elegido; sin estilo se ofrece elegirlo ahí mismo (abre el selector de plantillas existente). Cambiar de página del sitio vuelve al lienzo.
+- **Vista previa con los mismos componentes:** las partes presentacionales se extrajeron a `components/guest-screens/parts.tsx` y las usan tanto Reservar/Mi estadía reales como la previa del editor (con datos de ejemplo): portadas, buscador, tarjetas de habitación, resumen, resultado, Wi-Fi, llegada, cuenta y WhatsApp, más `ReservationForm` (datos/pago, con modo preview que no envía) y `PortalBlockView` (bloques). En la previa no se envía, reserva ni paga nada; toca una parte y se abre su opción. En el marco celular la previa apila como el celular real y omite el resumen (solo escritorio), porque las media queries responden al navegador y no al marco.
+- **Lista «Lo que viene en la pantalla»:** mover con arrastre y botones ↑/↓ (el buscador no puede pasar a las habitaciones: lo frenan la UI, `moveGuestPart`, la resolución al mostrar y la validación al guardar en servidor: «se puede mover y personalizar, pero no borrar»); mostrar/ocultar solo opcionales, con la nota exacta en las obligatorias: «Viene con la pantalla: se puede mover y personalizar, pero no borrar». El pie y los enlaces legales no son partes: no se pueden ocultar.
+- **Textos:** título y texto del botón por parte donde aplica (ES siempre; EN solo si se cargó en inglés; vacío = el de siempre), aplicados en las páginas reales vía `guestPartText`. **Foto de portada:** usar la del sitio, elegir otra o subir una (mismo endpoint del editor), y zona arriba/centro/abajo (`guestPartPhoto`, `objectPosition`).
+- **Generales:** letra (plantilla/sin serifa/con serifa) y bordes (redondeados/rectos vía `.guest-borders-rectos`); los colores salen del tema del sitio. **«Volver al original»** por pantalla con confirmación en dos pasos (`resetGuestScreen`).
+- **Integración:** todo cambio pasa por el borrador del editor (`applyDraft`: deshacer, guardado automático, borrador/publicar y propuestas igual que el resto); permisos sin cambios. Los bloques de Mi estadía se siguen editando en el **Portal del huésped** (enlace en la parte «bloques», sin duplicar). Sin tocar precios, disponibilidad, seña, cobros ni permisos; un dato guardado inválido no deja la pantalla en blanco (saneado de la Etapa 1 intacto) y sin cambios guardados todo se ve igual. Código nuevo en archivos propios (`guest-screens-rail.tsx`, `guest-screen-preview.tsx`, `components/guest-screens/parts.tsx`); en `editor.tsx` solo cableado mínimo de estado/monTAJE.
+- **Pruebas:** unitarias nuevas de la librería (restricción buscador→habitaciones en resolución/guardado/movimiento, textos ES/EN, foto y zona, reseteo y opciones). La aserción de la Etapa 1 que esperaba el orden guardado exacto se actualizó a la restricción nueva.
+
+**Capturas (`p5-*`, computadora y celular, antes/después):** editor con selector y opciones (`p5-editor-selector-*`), Elegir, Confirmación, Mi estadía y Datos (`p5-{elegir,confirmacion,mi-estadia,datos}-antes|despues-*`). «Antes» = Galería por defecto; «después» = cambios forzados solo en local (botón «Ver disponibilidad», título «Elegí tu habitación», zona abajo, Wi-Fi «Internet del hotel»), con la inyección temporaria revertida antes del commit. No se guardó nada en la base remota ni se crearon reservas/solicitudes.
+
+**Verificación:** typecheck 0, lint 0, `npm test` **683 + 497**; E2E de lo tocado una vez (`editor` + `public` + `guest-portal-templates`) = **25 passed**.
+
+**Pendiente:** revisión del PR con capturas; merge y publicación a autorización aparte. Etapa 3 (posición libre) queda para **después del rediseño del editor** (E.276). El PR #282 (0155) sigue abierto sin mergear ni aplicar.
+
+## 2026-12-24 17:40 (-03:00) - Correcciones de la vista previa de la Etapa 2 (PR #300): iframe, panel derecho y orden real (8.430)
+
+**Contexto:** correcciones pedidas por el responsable sobre la misma rama (el guardado, permisos y límites ya estaban aprobados; no se aprobaron por la vista previa). Sin escribir en la base remota, sin migraciones y sin publicar.
+
+**Hecho comprobado:**
+- **Vista previa en iframe (como la del sitio):** ruta interna `/preview/[hotelId]/pantallas` con el mismo permiso de edición (`website.edit`); el editor manda el borrador vivo por `postMessage` validando el origen (con handshake de listo del marco) y el marco avisa de vuelta la parte tocada. En computadora el iframe mide 1280 px y se achica con escala; en celular 390 px: responden bien encabezado Galería con barra de pasos, fondo del tema, títulos y pie (mismos componentes y CSS que la web). Datos de ejemplo, sin enviar nada y sin poder navegar afuera (enlaces neutralizados, formularios en preview). Se sacó `forceMobile` de las partes compartidas. Para que el iframe cargue, solo esa ruta abre `frame-ancestors 'self'`/`SAMEORIGIN` en `next.config.ts` (el resto sigue `'none'`/`DENY`); prueba de cabeceras actualizada. La primera corrida de la E2E reveló el bloqueo CSP y la carrera de mensajes: corregidos con la excepción acotada y el handshake.
+- **Solo se mueve lo que cambia en la web:** Portada siempre arriba y Resumen siempre al costado, sin flechas ni arrastre, con «Va siempre arriba» / «Va siempre al costado»; sin controles de mover donde no hay nada movible (Elegir/Datos/Confirmación). Movibles: las tres partes de Pago y las de Mi estadía salvo la portada.
+- **Reservar en una sola vista:** portada, buscador, habitaciones, datos y pago juntos, como en la web; sin pestañas Elegir/Datos/Pago. Un solo lugar para el texto del botón de enviar (el formulario de Datos; en Pago solo queda el título).
+- **Panel derecho:** con una pantalla del huésped abierta muestra las opciones de la parte elegida o, si no hay ninguna, las generales (letra, bordes y volver al original); las propiedades del lienzo y las herramientas de dibujo no aparecen. El izquierdo queda para elegir la pantalla y la lista de partes.
+- **Bordes:** «Los del estilo» (sin nada guardado), «Rectos» y «Redondeados» (con radios forzados de verdad vía `.guest-borders-redondeados`).
+- **Lista de partes con teclado:** Tab hasta la fila, Enter/Espacio para elegir y ↑/↓ para recorrer (selecciona y enfoca).
+- **Sin habitaciones:** la previa igual muestra ejemplos, con aviso «Este hotel todavía no tiene habitaciones publicadas: la vista previa muestra ejemplos» cuando el conteo de categorías activas es 0 (si la consulta falla, sin aviso).
+
+**Prueba E2E nueva** (`e2e/guest-screens-editor.spec.ts`): elegir Reservar, cambiar el título de Habitaciones y la zona de la foto, ver ambos cambios en el iframe, deshacer dos veces (zona y título vuelven) y dejar el borrador del demo como estaba (restaura el `draft` original en el `finally`; guardado, permisos y límites ya aprobados quedaron intactos).
+
+**Capturas nuevas** (`p6-*`, con el tema de La Giraldilla solo en local): editor y web lado a lado por pantalla (Reservar y Confirmación; montajes `p6-lado-*`), Mi estadía en el editor, y antes/después en computadora y celular. Comparación por hash: editor≠web y antes≠después en todos los pares chequeados (tras rehacer Confirmación, que en la primera tanda había quedado idéntica entre estados y entre vistas por una falla de alternancia en la captura). Mi estadía no tiene lado web por ser pantalla con token (sin crear accesos, prohibido).
+
+**Verificación:** typecheck 0, lint 0, `npm test` **684 + 497**; E2E `guest-screens-editor` + `panel` + `onboarding` = **5 passed + 1 skipped** local (recepción sin credencial). En la primera pasada de la E2E nueva el iframe quedó vacío por el CSP global: se corrigió la excepción acotada y la carrera de mensajes, y la segunda pasada quedó verde.
+
+**Pendiente:** revisión del PR #300; merge y publicación a autorización aparte. Etapa 3 después del rediseño del editor (E.276). El PR #282 (0155) sigue abierto sin mergear ni aplicar.
+
+## 2026-12-24 17:45 (-03:00) - Correcciones de la vista previa (PR #300): iframe real, deshacer agrupado y ejemplos coherentes (8.431)
+
+**Contexto:** correcciones pedidas por el responsable sobre la misma rama (iframe, permiso, cabeceras y panel derecho aprobados). Sin escribir en la base remota salvo el borrador del demo dentro de la E2E nueva, que se restaura al terminar; sin migraciones ni publicación.
+
+**Hecho comprobado:**
+- **Deshacer agrupado:** escribir seguido en un mismo campo de texto cuenta como un solo paso. `applyDraft` acepta una clave explícita de historial y agrupa con la misma ventana del editor (`COALESCE_MS`, 400 ms) por pantalla + parte + campo; mover, ocultar, foto, zona, letra y bordes siguen siendo un paso cada uno. La E2E nueva tipea el título con `pressSequentially` y comprueba que un solo Deshacer lo quita (tras deshacer la zona, que es otro paso).
+- **Barra de pasos que se reinicia:** el encabezado se remonta al cambiar de pantalla dentro del marco (Reservar empieza en 1 y avanza al bajar; Confirmación muestra 4; Mi estadía no muestra la barra, vía prop opcional `guestArea` solo para la previa). El encabezado público no cambia de comportamiento.
+- **Ejemplos coherentes:** 2 noches a $ 100.000 = $ 200.000 y Suite $ 180.000 × 2 = $ 360.000, iguales en tarjeta, resumen y formulario (el fin de semana de ejemplo cobra igual que entre semana); fechas con el mismo formato de la web (`formatPortalDate`).
+- **Confirmación como la web:** «Pagar online» con su color real pero sin enviar nada en la previa (modo preview), «Consultar al hotel» con los mismos enlaces de contacto (`ResultadoContactDetails` compartido con la página real) y «Hacer otra reserva» en las mismas condiciones; el enlace «Botón de arrepentimiento» arriba del encabezado, como en el layout público.
+- **Parte elegida marcada:** contorno magenta en la previa; al elegirla desde la lista, la previa se desplaza hasta ella si no se ve (y al tocarla en la previa se abre su opción en el panel derecho).
+- **ES/EN de la previa:** conmutador local del marco (ES/EN) que cambia solo la vista previa —muestra los textos en inglés cargados— sin navegar ni guardar el idioma (el selector del encabezado se oculta en la previa para no tocar la cookie).
+- **Alto completo en computadora:** el iframe se ajusta a la altura del contenedor (sin el espacio vacío de abajo).
+- **Nota de obligatorias:** «Se puede mover y personalizar, pero no borrar» solo en las partes que se mueven; en las demás obligatorias, «Se puede personalizar, pero no borrar».
+
+**Capturas (`p7-*`, tema de La Giraldilla solo en local):** Reservar con Habitaciones marcada (contorno + panel derecho con título/botón cargados), Confirmación y Mi estadía, en computadora y celular, antes/después. Comparación por hash: todos los pares que deben diferir, difieren (Confirmación incluida tras rehacerla con cambio visible). Inyecciones temporarias de captura revertidas; sin reservas creadas.
+
+**Verificación:** typecheck 0, lint 0, `npm test` **684 + 497**; E2E `guest-screens-editor` (tipeo + deshacer + barra en 4 al pasar a Confirmación) + `panel` + `onboarding` = **5 passed + 1 skipped** local.
+
+**Pendiente:** revisión del PR #300; merge y publicación a autorización aparte. Etapa 3 después del rediseño del editor (E.276). El PR #282 (0155) sigue abierto sin mergear ni aplicar.

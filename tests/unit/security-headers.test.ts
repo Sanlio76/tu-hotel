@@ -13,8 +13,19 @@ async function reglas(): Promise<HeaderRule[]> {
 describe("cabeceras de seguridad", () => {
   it("se aplican a todas las rutas", async () => {
     const reglasObtenidas = await reglas();
-    expect(reglasObtenidas).toHaveLength(1);
     expect(reglasObtenidas[0]?.source).toBe("/:path*");
+    expect(reglasObtenidas).toHaveLength(2);
+  });
+
+  it("la ruta interna de pantallas del huésped solo se puede enmarcar desde el propio origen", async () => {
+    const reglasObtenidas = await reglas();
+    const pantallas = reglasObtenidas.find((r) => r.source === "/preview/:hotelId/pantallas");
+    expect(pantallas).toBeTruthy();
+    const csp = pantallas?.headers.find((h) => h.key === "Content-Security-Policy")?.value ?? "";
+    expect(csp).toContain("frame-ancestors 'self'");
+    expect(csp).not.toContain("frame-ancestors 'none'");
+    const xfo = pantallas?.headers.find((h) => h.key === "X-Frame-Options")?.value ?? "";
+    expect(xfo).toBe("SAMEORIGIN");
   });
 
   it("incluyen CSP y protecciones básicas", async () => {

@@ -27,15 +27,21 @@ export function GuestGaleriaHeader({
   hotelName,
   lang,
   homeHref,
+  guestArea,
+  hideLanguageSwitcher = false,
 }: {
   hotelName: string;
   lang: Lang;
   homeHref: string;
+  /** Solo vista previa del editor: fuerza el modo sin barra de pasos (Mi estadía) sin depender de la ruta. */
+  guestArea?: boolean;
+  /** Solo vista previa del editor: el idioma se cambia desde el marco, sin tocar la cookie. */
+  hideLanguageSwitcher?: boolean;
 }) {
   const pathname = usePathname() ?? "";
   const segments = pathname.split("/").filter(Boolean);
   const segment = segments[0] === "h" ? segments[2] : segments[0];
-  const isGuestArea = segment === "mi-estadia" || segment === "checkin";
+  const isGuestArea = guestArea ?? (segment === "mi-estadia" || segment === "checkin");
   const [step, setStep] = useState(() => (isGuestArea ? 0 : 1));
 
   useEffect(() => {
@@ -91,7 +97,7 @@ export function GuestGaleriaHeader({
           <Link href={homeHref} className="text-base font-bold tracking-tight text-white">
             {hotelName}
           </Link>
-          <LanguageSwitcher lang={lang} tone="light" />
+          {!hideLanguageSwitcher && <LanguageSwitcher lang={lang} tone="light" />}
         </div>
         {!isGuestArea && (
           <div className="guest-galeria-steps mt-2.5" aria-hidden="true">

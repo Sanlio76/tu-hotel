@@ -56,7 +56,14 @@ import {
   unreachablePages,
 } from "@/lib/website-links";
 import { buildStartContent, isBlankSite } from "@/lib/site-onboarding";
-import { preserveGuestScreens, withGuestStyle } from "@/lib/guest-screens";
+import {
+  preserveGuestScreens,
+  withGuestStyle,
+  type GuestEditorScreen,
+} from "@/lib/guest-screens";
+import { GuestScreensRail } from "./guest-screens-rail";
+import { GuestScreensOptions } from "./guest-screens-options";
+import { GuestScreenPreview } from "./guest-screen-preview";
 import {
   applyMobileOrder,
   buildMobileStack,
@@ -609,6 +616,9 @@ export function WebsiteEditor({
   const [phoneEditId, setPhoneEditId] = useState<string | null>(null);
   const phoneFileRef = useRef<HTMLInputElement>(null);
   const [viewMode, setViewMode] = useState<"desktop" | "mobile">("desktop");
+  /** Pantalla del huésped en edición (Etapa 2); null = lienzo del sitio como siempre. */
+  const [guestScreen, setGuestScreen] = useState<GuestEditorScreen | null>(null);
+  const [guestPart, setGuestPart] = useState<string | null>(null);
   const [railPanel, setRailPanel] = useState<RailPanel | null>("add");
   const [zoomMenuOpen, setZoomMenuOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
@@ -803,10 +813,13 @@ export function WebsiteEditor({
     setHistoryState({ canUndo: h.past.length > 0, canRedo: h.future.length > 0 });
   }
 
-  function applyDraft(next: WebsiteContent, coalesce = true) {
+  function applyDraft(next: WebsiteContent, coalesce = true, explicitKey?: string | null) {
     const h = history.current;
     const now = nowMs();
-    const key = coalesce ? continuousKey(draftRef.current, next) : null;
+    // Clave explícita (p. ej. tipeo seguido en un campo de las pantallas del
+    // huésped): agrupa con la misma ventana que el resto del editor.
+    const key =
+      explicitKey !== undefined ? explicitKey : coalesce ? continuousKey(draftRef.current, next) : null;
     const merge = key !== null && key === h.lastKey && now - h.lastAt < COALESCE_MS;
     if (!merge) {
       h.past.push(draftRef.current);
@@ -2920,7 +2933,11 @@ export function WebsiteEditor({
                     pages={pages}
                     activeIndex={activePage}
                     nav={draft.nav}
-                    onSwitch={switchPage}
+                    onSwitch={(index) => {
+                      switchPage(index);
+                      setGuestScreen(null);
+                      setGuestPart(null);
+                    }}
                     onAdd={addPage}
                     onDuplicate={duplicatePage}
                     onRename={renamePage}
@@ -2952,6 +2969,18 @@ export function WebsiteEditor({
                     ]}
                   />
                 )}
+                <GuestScreensRail
+                  content={draft}
+                  activeScreen={guestScreen}
+                  selectedPart={guestPart}
+                  onSelectScreen={(next) => {
+                    setGuestScreen(next);
+                    setGuestPart(null);
+                  }}
+                  onSelectPart={setGuestPart}
+                  onChangeContent={(next) => applyDraft(next, false)}
+                  onChooseStyle={() => setTemplatesOpen(true)}
+                />
               </div>
             )}
 
@@ -3015,7 +3044,16 @@ export function WebsiteEditor({
             addSection(kind, point ? point.y : undefined);
           }}
         >
-          {boardMode ? (
+          {guestScreen ? (
+            <GuestScreenPreview
+              screen={guestScreen}
+              content={draft}
+              hotelId={hotelId}
+              viewMode={viewMode}
+              selectedPart={guestPart}
+              onSelectPart={setGuestPart}
+            />
+          ) : boardMode ? (
             <PagesBoard
               pages={pages}
               activeIndex={activePage}
@@ -3075,7 +3113,22 @@ export function WebsiteEditor({
         </main>
 
         {/* Propiedades / asistente (derecha) */}
-        {boardMode ? (
+        {guestScreen ? (
+          <aside className="flex w-72 shrink-0 flex-col overflow-y-auto border-l border-[var(--sit-line,#E4E4DF)]">
+            <p className="sticky top-0 z-10 border-b border-[var(--sit-line,#E4E4DF)] bg-white px-3 py-2 text-[11px] font-semibold tracking-wider text-stone-500 uppercase">
+              Pantalla del huésped
+            </p>
+            <GuestScreensOptions
+              hotelId={hotelId}
+              content={draft}
+              editorScreen={guestScreen}
+              selectedPartKey={guestPart}
+              onChangeContent={(next, historyKey) => applyDraft(next, false, historyKey)}
+              onUpload={uploadFile}
+              onSelectPart={setGuestPart}
+            />
+          </aside>
+        ) : boardMode ? (
           <aside className="flex w-72 shrink-0 flex-col overflow-y-auto border-l border-[var(--sit-line,#E4E4DF)]">
             <p className="border-b border-[var(--sit-line,#E4E4DF)] bg-white px-3 py-2 text-[11px] font-semibold uppercase text-stone-500">
               Vista general

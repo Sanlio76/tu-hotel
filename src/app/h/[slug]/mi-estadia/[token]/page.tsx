@@ -16,12 +16,20 @@ import {
   visibleBlocks,
 } from "@/lib/guest-portal-layout";
 import {
-  GUEST_WHATSAPP_GREEN,
+  guestPartPhoto,
+  guestPartText,
   guestScreensOf,
   resolveGuestParts,
   stripInvalidGuestScreens,
   type GuestScreens,
 } from "@/lib/guest-screens";
+import {
+  CuentaPart,
+  LlegadaPart,
+  MiEstadiaHeroPart,
+  WhatsappPart,
+  WifiPart,
+} from "@/components/guest-screens/parts";
 import { isModuleEnabled } from "@/lib/hotel-modules";
 import { homeCoverPhoto } from "@/lib/website";
 import { websiteContentSchema } from "@/lib/website-schema";
@@ -43,7 +51,6 @@ import { InstallStayPrompt } from "./install-prompt";
 import { CheckinSection } from "./checkin-section";
 import { CompanionShare } from "./companions-share";
 import { OneTimeCodeShare } from "./one-time-code-share";
-import { CopyButton } from "./copy-button";
 import { RenewPinButton, StayPin } from "./stay-pin";
 
 const UUID_RE =
@@ -263,6 +270,18 @@ export default async function GuestPortalPage({
   const miEstadiaParts = resolveGuestParts("mi-estadia", guestScreens?.screens?.["mi-estadia"]);
   const partVisible = (id: string) => miEstadiaParts.find((p) => p.id === id)?.visible ?? true;
   const cover = galeria && siteContent ? homeCoverPhoto(siteContent) : null;
+  const partText = (partId: string) =>
+    galeria ? guestPartText(guestScreens?.screens, "mi-estadia", partId, lang) : {};
+  const heroFoto = guestPartPhoto(guestScreens?.screens, "mi-estadia", "hero", cover);
+  const guestFontStyle =
+    galeria && guestScreens?.options?.font
+      ? {
+          fontFamily:
+            guestScreens.options.font === "serif"
+              ? "Georgia, 'Times New Roman', serif"
+              : "var(--font-inter), system-ui, sans-serif",
+        }
+      : undefined;
 
   // Agenda de actividades (Paquete 24, Paso 3): mismos datos y mismo criterio
   // que la agenda pública del hotel. Sin módulo Agenda activo (o sin ciudad,
@@ -516,36 +535,18 @@ export default async function GuestPortalPage({
   );
 
   const wifiPart = (
-      <section className={cardClass}>
-        <h2 className={headingClass}>{t.wifi}</h2>
-        {hotel.wifi_ssid ? (
-          <div className="mt-3 flex items-start justify-between gap-3 text-sm">
-            <div className="min-w-0 space-y-3">
-              <p>
-                <span className="block text-xs text-stone-500">{t.redWifi}</span>
-                <span className="font-semibold text-stone-900">{hotel.wifi_ssid}</span>
-              </p>
-              {hotel.wifi_password && (
-                <p>
-                  <span className="block text-xs text-stone-500">{t.claveWifi}</span>
-                  <span className="font-semibold break-all text-stone-900">
-                    {hotel.wifi_password}
-                  </span>
-                </p>
-              )}
-            </div>
-            {hotel.wifi_password && (
-              <CopyButton
-                text={hotel.wifi_password}
-                label={lang === "en" ? "Copy password" : "Copiar clave"}
-                copiedLabel={lang === "en" ? "Copied!" : "¡Copiada!"}
-              />
-            )}
-          </div>
-        ) : (
-          <p className="mt-2 text-sm text-stone-500">{t.wifiSoloEstadia}</p>
-        )}
-      </section>
+    <WifiPart
+      cardClass={cardClass}
+      headingClass={headingClass}
+      title={partText("wifi").title ?? t.wifi}
+      ssidLabel={t.redWifi}
+      claveLabel={t.claveWifi}
+      ssid={hotel.wifi_ssid ?? null}
+      password={hotel.wifi_password ?? null}
+      copyLabel={lang === "en" ? "Copy password" : "Copiar clave"}
+      copiedLabel={lang === "en" ? "Copied!" : "¡Copiada!"}
+      emptyText={t.wifiSoloEstadia}
+    />
   );
 
   const compartirPart = (
@@ -568,86 +569,53 @@ export default async function GuestPortalPage({
   );
 
   const llegadaPart = (hotel.address || hotel.arrival_instructions) && (
-    <section className={cardClass}>
-      <h2 className={headingClass}>{t.comoLlegar}</h2>
-      {hotel.address && <p className="mt-2 text-sm text-stone-700">{hotel.address}</p>}
-      {hotel.arrival_instructions && (
-        <p className="mt-2 whitespace-pre-wrap text-sm text-stone-700">
-          {hotel.arrival_instructions}
-        </p>
-      )}
-      <a
-        href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="mt-3 inline-block rounded-lg bg-[var(--site-primary)] px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
-      >
-        {t.verMapa}
-      </a>
-    </section>
+    <LlegadaPart
+      cardClass={cardClass}
+      headingClass={headingClass}
+      title={partText("llegada").title ?? t.comoLlegar}
+      address={hotel.address ?? null}
+      instructions={hotel.arrival_instructions ?? null}
+      mapHref={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`}
+      mapLabel={t.verMapa}
+    />
   );
 
   const cuentaPart = role === "titular" && (
-    <section className={`${galeria ? "guest-dark " : ""}${cardClass}`}>
-      <h2 className={headingClass}>{t.consumos}</h2>
-      {charges.length === 0 ? (
-        <p className="mt-2 text-sm text-stone-500">{t.sinConsumos}</p>
-      ) : (
-        <ul className="mt-3 divide-y divide-stone-100 text-sm">
-          {charges.map((c, i) => (
-            <li key={i} className="flex items-center justify-between gap-3 py-2">
-              <span>
-                {c.description}
-                {c.one_time_code_id && (
-                  <span className="block text-xs text-stone-500">
-                    {lang === "en" ? "Authorized by you · one-time code" : "Autorizado por vos · código de un solo uso"}
-                  </span>
-                )}
-              </span>
-              <span className="font-medium">{pesos(c.amount_cents, lang)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <dl className="mt-4 space-y-1 border-t border-stone-200 pt-3 text-sm">
-        <p className="flex justify-between">
-          <span className="text-stone-500">{t.total}</span>
-          <span>{pesos(booking.total_cents, lang)}</span>
-        </p>
-        <p className="flex justify-between">
-          <span className="text-stone-500">{t.pagado}</span>
-          <span>{pesos(booking.paid_cents, lang)}</span>
-        </p>
-        <p className="flex justify-between text-base font-semibold">
-          <span>{t.saldo}</span>
-          <span className={galeria ? "guest-accent-text" : undefined}>
-            {pesos(booking.balance_cents, lang)}
-          </span>
-        </p>
-        {booking.deposit_cents != null && booking.deposit_cents < booking.total_cents && (
-          <p className="text-xs text-stone-500">
-            {t.pagasAhora}: {pesos(booking.deposit_cents, lang)} · {t.restoEnHotel}:{" "}
-            {pesos(booking.total_cents - booking.deposit_cents, lang)}
-          </p>
-        )}
-      </dl>
-    </section>
+    <CuentaPart
+      galeria={galeria}
+      cardClass={cardClass}
+      headingClass={headingClass}
+      title={partText("cuenta").title ?? t.consumos}
+      emptyText={t.sinConsumos}
+      rows={charges.map((c) => ({
+        description: c.description,
+        sub: c.one_time_code_id
+          ? lang === "en"
+            ? "Authorized by you · one-time code"
+            : "Autorizado por vos · código de un solo uso"
+          : undefined,
+        amountLabel: pesos(c.amount_cents, lang),
+      }))}
+      totalLabel={t.total}
+      totalText={pesos(booking.total_cents, lang)}
+      pagadoLabel={t.pagado}
+      pagadoText={pesos(booking.paid_cents, lang)}
+      saldoLabel={t.saldo}
+      saldoText={pesos(booking.balance_cents, lang)}
+      depositNote={
+        booking.deposit_cents != null && booking.deposit_cents < booking.total_cents
+          ? `${t.pagasAhora}: ${pesos(booking.deposit_cents, lang)} · ${t.restoEnHotel}: ${pesos(booking.total_cents - booking.deposit_cents, lang)}`
+          : undefined
+      }
+    />
   );
 
   const whatsappPart = whatsappDigits && (
-    <a
+    <WhatsappPart
+      galeria={galeria}
       href={`https://wa.me/${whatsappDigits}?text=${whatsappText}`}
-      target="_blank"
-      rel="noopener noreferrer"
-      style={galeria ? { backgroundColor: GUEST_WHATSAPP_GREEN } : undefined}
-      className={
-        galeria
-          ? "block rounded px-4 py-3 text-center text-sm font-semibold uppercase tracking-wide text-white transition-transform hover:-translate-y-0.5"
-          : "block rounded-xl bg-[var(--site-accent)] px-4 py-3 text-center text-sm font-semibold text-[var(--site-text)] transition-transform hover:-translate-y-0.5"
-      }
-    >
-      {t.escribirHotel}
-    </a>
+      label={partText("whatsapp").buttonLabel ?? t.escribirHotel}
+    />
   );
 
   const miEstadiaBlocks: Record<string, ReactNode> = {
@@ -674,27 +642,21 @@ export default async function GuestPortalPage({
     .join(" · ");
 
   return (
-    <div className={galeria ? "guest-galeria" : undefined}>
+    <div
+      className={
+        galeria
+          ? `guest-galeria${guestScreens?.options?.borders === "rectos" ? " guest-borders-rectos" : guestScreens?.options?.borders === "redondeados" ? " guest-borders-redondeados" : ""}`
+          : undefined
+      }
+      style={guestFontStyle}
+    >
       {galeria && partVisible("hero") && (
-        <section
-          data-guest-part="hero"
-          data-guest-screen="mi-estadia"
-          style={
-            cover
-              ? {
-                  backgroundImage: `linear-gradient(to top, rgba(0,0,0,.55), rgba(0,0,0,.12)), url(${JSON.stringify(cover)})`,
-                  backgroundSize: "cover",
-                  backgroundPosition: "center",
-                }
-              : undefined
-          }
-          className="w-full bg-[var(--site-primary)] pt-6 pb-6 text-white"
-        >
-          <div className="mx-auto w-full max-w-2xl px-4 sm:px-6">
-            <h1 className="text-3xl font-bold tracking-tight">{heroTitle}</h1>
-            <p className="mt-1 text-sm text-white/85">{heroSub}</p>
-          </div>
-        </section>
+        <MiEstadiaHeroPart
+          title={partText("hero").title ?? heroTitle}
+          subtitle={heroSub || undefined}
+          image={heroFoto.src}
+          photoPosition={heroFoto.objectPosition}
+        />
       )}
       <div
         className={

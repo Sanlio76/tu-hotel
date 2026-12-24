@@ -6,6 +6,7 @@
  */
 
 import type { GuestScreens } from "./guest-screens";
+import { isValidPhotoUrl } from "./room-category";
 
 export type Theme = {
   primary: string;
@@ -273,6 +274,19 @@ export function contentPages(content: WebsiteContent): WebsitePage[] {
     return content.pages;
   }
   return [{ slug: HOME_PAGE_SLUG, title: "Inicio", canvas: content.canvas }];
+}
+
+/** Primera foto usable de la página de inicio (hero de las pantallas del huésped). */
+export function homeCoverPhoto(content: WebsiteContent): string | null {
+  const home = contentPages(content)[0];
+  for (const obj of home?.canvas.objects ?? []) {
+    if (obj.type === "image" && obj.url && isValidPhotoUrl(obj.url)) return obj.url;
+    if (obj.type === "carousel") {
+      const first = obj.images?.find((img) => isValidPhotoUrl(img.url));
+      if (first) return first.url;
+    }
+  }
+  return null;
 }
 
 /** Busca una página por slug; `undefined` si no existe. */
