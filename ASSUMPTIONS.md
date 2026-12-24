@@ -698,6 +698,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** el mínimo publicable es datos legales completos (mismo criterio que Privacidad) más la política de cancelación cargada en algún idioma; menores/mascotas/normas son opcionales y, si un apartado tiene texto en un solo idioma, la página en el otro lo muestra en ese idioma en vez de ocultarlo. La sección «Reservas y pago» describe la mecánica ya vigente (solicitud pendiente hasta confirmar, seña configurada, horarios cargados) sin prometer reembolsos: las devoluciones las fija el texto de cancelación de cada hotel y la normativa.
 - **Impacto si cambia:** si un hotel solo quiere términos en un idioma, habría que endurecer el mínimo por idioma (404 en el otro); si la seña cambiara de mecánica (p. ej. sin anticipo), el párrafo fijo debería ajustarse para no afirmar algo que el flujo no hace.
 
+## A-202 - La 0158 se aplicó antes del merge/publicación sin efecto visible hasta el deploy (D-386)
+
+- **Supuesto:** aplicar la 0158 antes de mergear y publicar es seguro porque la RPC nueva no es invocada por el código vigente (el Worker `58dd76dc…` no la conoce) y el árbol publicado (`e87e24f`) es el del PR #294 ya verificado; la evidencia de la rama (8.421) cubre lo desplegado sin re-correr puertas entre el merge y el deploy, como en publicaciones anteriores.
+- **Impacto si cambia:** si entre la aplicación y el deploy hubiera un rollback de código, la RPC quedaría instalada sin uso (inofensiva: solo `authenticated` con permiso `settings.manage` la ejecuta); si apareciera un deploy ajeno, el punto de vuelta confirmado dejaría de valer y habría que frenar antes de publicar.
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.
