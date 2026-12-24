@@ -1,10 +1,12 @@
 # Propuesta — Botón de arrepentimiento (Parte B)
 
-> **Estado: solo propuesta. Nada de esto está programado ni aplicado.** El pie de la
-> Parte A no enlaza al botón a propósito: recién se mostrará cuando esta etapa se
-> implemente y se publique. El SQL de abajo es un **borrador** (futura migración
-> 0159 si la 0158 de la rama de la Parte A conserva su número) pensado para
-> revisarlo antes de escribir la migración real.
+> **Estado: implementado en la rama `feat-boton-arrepentimiento`, con la migración
+> 0159 escrita y SIN aplicar, sin mergear y sin publicar.** El SQL de abajo fue el
+> borrador de la propuesta; el texto final vive en
+> `supabase/migrations/0159_boton_arrepentimiento.sql` de esa rama (RPC solo
+> `service_role`, límite atómico por IP+hotel sin bloquear el código, avisos
+> agrupados y resolución por RPC con permiso y auditoría, según lo pedido al
+> programarla).
 
 ## Marco citado (verificado contra el Boletín Oficial)
 

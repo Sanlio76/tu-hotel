@@ -703,6 +703,16 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** aplicar la 0158 antes de mergear y publicar es seguro porque la RPC nueva no es invocada por el código vigente (el Worker `58dd76dc…` no la conoce) y el árbol publicado (`e87e24f`) es el del PR #294 ya verificado; la evidencia de la rama (8.421) cubre lo desplegado sin re-correr puertas entre el merge y el deploy, como en publicaciones anteriores.
 - **Impacto si cambia:** si entre la aplicación y el deploy hubiera un rollback de código, la RPC quedaría instalada sin uso (inofensiva: solo `authenticated` con permiso `settings.manage` la ejecuta); si apareciera un deploy ajeno, el punto de vuelta confirmado dejaría de valer y habría que frenar antes de publicar.
 
+## A-203 - Sin IP confiable el límite por IP cae a un balde compartido por hotel (D-387)
+
+- **Supuesto:** en producción la IP del borde llega firmada (`getClientIp`) y la clave del límite es `hotel:HMAC(IP)` como en 0154; si no hay IP ni secreto y el entorno no exige IP confiable, la acción usa la clave `hotel:sin-ip` (10/h compartidos por hotel), aceptando ese degradado solo fuera de producción estricta. Si `TRUSTED_IP_REQUIRED` está activo, sin IP se responde el error genérico sin registrar (fail-closed, igual que el pago web).
+- **Impacto si cambia:** si en producción dejara de llegar la IP confiable, el balde compartido podría frenar a huéspedes legítimos de un hotel (10/h entre todos los sin-IP); habría que declarar el entorno fail-closed o firmar la IP en el borde antes de publicar.
+
+## A-204 - La anticipación se mide contra el ingreso local (hora configurada o 00:00), sin cama temporal entre zonas (D-388)
+
+- **Supuesto:** el «ingreso» del art. 2 inc. c es el momento en que empieza el servicio en la zona del hotel: su `guest_checkin_time` si está cargado y, en su defecto, el inicio local del día de check-in. `zonedWallTimeToUtcMs` resuelve el desvío con `Intl` en dos pasadas (borde de horario de verano incluido en la segunda); una zona inválida cae a UTC.
+- **Impacto si cambia:** si un hotel carga una hora de ingreso pero en la práctica recibe antes, la marca «más/menos de 24 h» puede correrse en esas horas; es solo informativa para el hotel y nunca rechaza el pedido, así que el impacto es de lectura, no de derecho.
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.

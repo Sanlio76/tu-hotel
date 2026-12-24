@@ -153,6 +153,11 @@ export default async function HotelLayout({
           )}
         </p>
       )}
+      <p className="mt-1">
+        <Link href={`${basePath}/arrepentimiento`} className="underline hover:opacity-80">
+          {lang === "en" ? "Withdrawal button" : "Botón de arrepentimiento"}
+        </Link>
+      </p>
       {(legalComplete || termsComplete) && (
         <p className="mt-1 flex flex-wrap justify-center gap-x-3 gap-y-1">
           {legalComplete && (
@@ -203,6 +208,14 @@ export default async function HotelLayout({
 
   return (
     <div className={`${SITE_FONT_VARIABLES} flex min-h-dvh flex-col`} style={themeStyle}>
+      {/* Botón de arrepentimiento (Disp. 954/2025 art. 1): línea fina arriba
+          del encabezado, visible al entrar también en celular y aunque el
+          hotel no tenga datos legales cargados. */}
+      <div className="bg-[var(--site-text)] px-4 py-1 text-center text-xs">
+        <Link href={`${basePath}/arrepentimiento`} className="text-white underline hover:opacity-85">
+          {lang === "en" ? "Withdrawal button" : "Botón de arrepentimiento"}
+        </Link>
+      </div>
       <SiteHeaderGate
         enabled={siteHeaderEnabled(hotel.content)}
         galeriaHeader={

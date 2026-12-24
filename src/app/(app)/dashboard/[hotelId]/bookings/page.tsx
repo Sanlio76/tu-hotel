@@ -149,6 +149,15 @@ export default async function BookingsPage({
   // (respaldo bajo demanda; pg_cron lo automatiza cuando esté habilitado).
   await supabase.rpc("expire_pending_bookings_for_hotel", { p_hotel_id: hotelId });
 
+  // Botón de arrepentimiento (0159): enlace con la cantidad sin resolver. Si la
+  // tabla todavía no existe (pre-0159), la consulta falla y el enlace se muestra
+  // sin conteo: esta pantalla tiene que seguir funcionando igual.
+  const { count: withdrawalsOpen } = await supabase
+    .from("withdrawal_requests")
+    .select("id", { count: "exact", head: true })
+    .eq("hotel_id", hotelId)
+    .in("status", ["received", "in_review"]);
+
   // Filtros del servidor: texto (código, huésped o habitación) y estado, con paginación.
   let guestIdsForQuery: string[] = [];
   let bookingIdsByRoomForQuery: string[] = [];
@@ -304,6 +313,17 @@ export default async function BookingsPage({
 
       {error && <Alert tone="error">{error}</Alert>}
       {ok && <Alert tone="ok">{ok}</Alert>}
+
+      <p className="text-[13px]">
+        <Link
+          href={`/dashboard/${hotelId}/withdrawals`}
+          className="font-semibold text-[var(--res-accent,#134E48)] underline underline-offset-2"
+        >
+          Botón de arrepentimiento
+          {withdrawalsOpen != null &&
+            ` (${withdrawalsOpen} sin resolver)`}
+        </Link>
+      </p>
 
       <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0 [&>nav>a]:flex-none">
         <Tabs

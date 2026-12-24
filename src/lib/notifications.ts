@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export type Notification = {
   id: string;
+  hotel_id: string;
   type: string;
   title: string;
   body: string | null;
@@ -63,7 +64,7 @@ export async function getNotifications(): Promise<Notification[]> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("notifications")
-    .select("id, type, title, body, read, created_at, hotels(name)")
+    .select("id, hotel_id, type, title, body, read, created_at, hotels(name)")
     .is("deleted_at", null)
     .order("created_at", { ascending: false })
     .limit(50);
