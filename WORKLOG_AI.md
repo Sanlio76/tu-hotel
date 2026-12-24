@@ -10507,3 +10507,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, `npm test` **632+479**; E2E de lo tocado una corrida (D-336): `public`, `editor`, `guest-portal-pages`, `guest-checkin-portal` = **27 passed**. Capturas locales a 1366/1920 (contenido a 1200 centrado con fondo a todo el ancho) y celular + vista Celular del editor, en `D:\Desktop\diseno-illustrator\capturas\s1-*.png`, abiertas y revisadas antes de entregar. Sin solicitudes nuevas creadas para las capturas (solo GET y editor con sesión demo).
 
 **Pendiente:** revisión de este PR (sin mergear ni publicar por pedido expreso). La Etapa 2 de plantillas sigue a la espera de OK (E.276).
+
+## 2026-12-24 13:35 (-03:00) - Escritorio: imágenes y formas que tocan un borde se extienden a la ventana (8.416)
+
+**Contexto:** complemento del punto 2 de la rama (PR #290) pedido por el responsable: en computadora, las formas rectangulares y las imágenes sin giro que tocan un borde del lienzo se extienden hasta el borde de la ventana de ese lado (ambos si tocan los dos), sin cambiar posición ni alto y sin deformar imágenes (`fit` intacto). Solo con el ancho máximo de escritorio ya aplicado; el celular y el lienzo del editor no cambian, y la vista previa se ve igual que el sitio (mismo componente). Sin mergear ni publicar.
+
+**Hecho comprobado:**
+- **Cálculo puro y medido:** `desktopEdgeBleed` en `website-model.ts` recibe el ancho **medido** del contenedor (`boxWidth`, que excluye la barra de desplazamiento; nada de `100vw`), el ancho del lienzo y la geometría del objeto. Devuelve la extensión en px hacia cada lado: `max(0, (contenedor − min(1200, lienzo)) / 2)` solo hacia el/los borde(s) tocado(s) (tolerancia de medio píxel de lienzo), 0 si hay giro o si el contenedor aún no se midió.
+- **Aplicación acotada:** en `site-visual.tsx` el bleed se calcula solo para `image` y `shape` rectangulares sin giro; textos, botones, widget de reserva, carruseles, videos y todo objeto que no toca el borde quedan dentro de los 1200 px como hasta ahora, conservando el orden de capas (mismo wrapper absoluto, solo cambian `left`/`width` en px cuando hay extensión; `top`/`height` intactos). El recorte anti-desborde pasa al contenedor externo de ancho completo, así que no aparece barra horizontal (verificado en captura: `scrollWidth == innerWidth` en 1366, 1920 y celular).
+- **Pruebas:** 6 casos nuevos de la función pura (ambos bordes, solo izquierdo, solo derecho, ninguno, girado, ventana menor que 1200 y sin medición) en `public-site-brand.test.ts`.
+
+**Verificación:** typecheck 0, lint 0, `npm test` **638+479**; E2E pedidas una corrida (`public` + `editor`) = **24 passed**. Capturas escritorio 1366/1920 y celular revisadas una por una (`s2-home-*.png`): la franja oscura de portada llega de borde a borde y su texto queda dentro de los 1200 alineado con el contenido; las fotos interiores no se estiraron.
+
+**Pendiente:** revisión del PR #290 actualizado (sin mergear ni publicar).

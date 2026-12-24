@@ -205,6 +205,46 @@ export function desktopCanvasWidth(canvasWidth: number): number {
   return Math.min(SITE_DESKTOP_MAX_WIDTH, canvasWidth);
 }
 
+export type DesktopEdgeBleed = {
+  /** Cuánto se extiende el objeto hacia la izquierda más allá del contenido acotado (px de pantalla). */
+  leftPx: number;
+  /** Cuánto se extiende hacia la derecha (px de pantalla). */
+  rightPx: number;
+};
+
+/**
+ * Extensión a los bordes de la ventana para un objeto del lienzo (solo
+ * escritorio): una forma rectangular o imagen sin giro que toca un borde
+ * del lienzo se extiende hasta el borde de la ventana de ese lado; si toca
+ * los dos, de lado a lado. La posición y el alto no cambian.
+ *
+ * `containerWidth` es el ancho **medido** del contenedor en pantalla (sin la
+ * barra de desplazamiento: nunca `100vw`), y el contenido acotado mide
+ * `min(containerWidth, desktopCanvasWidth(canvasWidth))`. Con el contenedor
+ * aún sin medir (0) o con giro, no hay extensión.
+ */
+export function desktopEdgeBleed(input: {
+  canvasWidth: number;
+  x: number;
+  objectWidth: number;
+  rotationDegrees?: number;
+  containerWidth: number;
+}): DesktopEdgeBleed {
+  const none = { leftPx: 0, rightPx: 0 };
+  if (input.rotationDegrees) return none;
+  if (input.containerWidth <= 0 || input.canvasWidth <= 0) return none;
+  const limited = Math.min(input.containerWidth, desktopCanvasWidth(input.canvasWidth));
+  const side = Math.max(0, (input.containerWidth - limited) / 2);
+  if (side <= 0) return none;
+  const eps = 0.5;
+  const touchesLeft = input.x <= eps;
+  const touchesRight = input.x + input.objectWidth >= input.canvasWidth - eps;
+  return {
+    leftPx: touchesLeft ? side : 0,
+    rightPx: touchesRight ? side : 0,
+  };
+}
+
 /** ¿Se muestra el encabezado fijo en las páginas del hotel? Por defecto, sí. */
 export function siteHeaderEnabled(content: WebsiteContent): boolean {
   return content.showHeader !== false;

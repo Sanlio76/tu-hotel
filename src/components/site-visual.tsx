@@ -11,7 +11,12 @@ import {
 } from "@/lib/site-button";
 import { buildMobileStack, mobileRotation } from "@/lib/site-mobile";
 import { videoEmbedUrl, videoRefOf, videoThumbnailUrl } from "@/lib/video-embed";
-import { desktopCanvasWidth, rotationOf, type CanvasObject } from "@/lib/website-model";
+import {
+  desktopCanvasWidth,
+  desktopEdgeBleed,
+  rotationOf,
+  type CanvasObject,
+} from "@/lib/website-model";
 
 import { SiteCarousel } from "./site-carousel";
 import { SiteReserveButton, scrollToVisibleBooking } from "./site-reserve-button";
@@ -492,7 +497,7 @@ export function SiteVisual({
   }
 
   const desktopContent = (
-    <div style={{ width: "100%", backgroundColor: background }}>
+    <div style={{ width: "100%", backgroundColor: background, overflow: "hidden" }}>
       <div
         style={{
           containerType: "inline-size",
@@ -502,18 +507,37 @@ export function SiteVisual({
           marginInline: "auto",
           aspectRatio: `${w} / ${h}`,
           backgroundColor: background,
-          overflow: "hidden",
         }}
       >
-      {objects.map((obj) => (
+      {objects.map((obj) => {
+        // Se extienden solo imágenes y formas rectangulares sin giro que tocan
+        // un borde del lienzo (el resto queda dentro del ancho acotado).
+        const bleed =
+          obj.type === "image" || (obj.type === "shape" && obj.shape === "rect")
+            ? desktopEdgeBleed({
+                canvasWidth: w,
+                x: obj.x,
+                objectWidth: obj.w,
+                rotationDegrees: rotationOf(obj),
+                containerWidth: boxWidth,
+              })
+            : { leftPx: 0, rightPx: 0 };
+        const bleedExtra = bleed.leftPx + bleed.rightPx;
+        return (
         <div
           key={obj.id}
           id={obj.type === "booking" ? "site-booking-desktop" : undefined}
           style={{
             position: "absolute",
-            left: `${(obj.x / w) * 100}%`,
+            left:
+              bleed.leftPx > 0
+                ? `calc(${(obj.x / w) * 100}% - ${bleed.leftPx}px)`
+                : `${(obj.x / w) * 100}%`,
             top: `${(obj.y / h) * 100}%`,
-            width: `${(obj.w / w) * 100}%`,
+            width:
+              bleedExtra > 0
+                ? `calc(${(obj.w / w) * 100}% + ${bleedExtra}px)`
+                : `${(obj.w / w) * 100}%`,
             height: `${(obj.h / h) * 100}%`,
             transform: rotationOf(obj) ? `rotate(${rotationOf(obj)}deg)` : undefined,
             transformOrigin: "center",
@@ -674,7 +698,8 @@ export function SiteVisual({
           )}
           {linkOverlay(obj)}
         </div>
-      ))}
+        );
+      })}
       </div>
     </div>
   );

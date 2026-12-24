@@ -673,6 +673,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** sin marca al cargar aplica a todo lo servido como sitio de hotel: ruta `/h/…` en cualquier host, o host que no es plataforma (ni raíz, ni `plataforma.*`, ni `*.workers.dev`, ni localhost) — subdominio propio y dominio personalizado incluidos. El ancho de escritorio es `min(1200, ancho del lienzo)`: un lienzo de 1000 px se ve a 1000 (como en el editor) y uno de 1600 se ve a 1200 centrado con el fondo del lienzo extendido a todo el ancho, con las letras `cqw` del contenedor acotado.
 - **Impacto si cambia:** si un hotel sirviera su sitio desde un host de plataforma nuevo no contemplado, la detección por host habría que ampliarla (la de ruta `/h` seguiría cubriendo); si el ancho máximo cambiara, es una sola constante (`SITE_DESKTOP_MAX_WIDTH`) compartida por sitio y preview.
 
+## A-197 - El bleed de escritorio se mide desde el contenedor real, no desde la ventana CSS (D-380)
+
+- **Supuesto:** la extensión a los bordes se calcula en píxeles de pantalla desde el ancho medido del contenedor (`boxWidth` vía `ResizeObserver`, que excluye la barra vertical) y se aplica sobre el wrapper absoluto del objeto (`left`/`width` en `calc()` px), con el recorte anti-desborde en el contenedor externo de ancho completo. Así no aparece barra horizontal ni se deforma el `fit` de las imágenes, y antes de la primera medición (ancho 0) simplemente no hay extensión.
+- **Impacto si cambia:** si el contenedor externo dejara de ser de ancho completo (p. ej. con márgenes de página), la extensión llegaría al borde de ese contenedor y no al de la ventana; habría que recalcular contra el ancho del ancestro recortado, no contra `boxWidth`.
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.
