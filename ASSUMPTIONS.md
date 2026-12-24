@@ -633,6 +633,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** el árbol publicado (`edbc07b`) difiere del árbol de la suite completa (`c2ed542`) solo en los 4 archivos de registro, verificado por diff antes de publicar; por eso la evidencia de la suite (119 passed, 1 falla aceptada por dato del día ajeno al cambio, 3 skipped condicionales) cubre el código publicado sin re-correrla. La aceptación fue explícita del responsable conociendo la causa (cargo propio de $ 20.250 sumando al cierre).
 - **Impacto si cambia:** si entre una suite y su publicación hubiera cualquier cambio de código, esta equivalencia ya no vale y corresponde re-correr lo de las pantallas tocadas (o la completa si fue migración, D-336); nunca publicar «con la suite de otro árbol» sin el diff verificado.
 
+## A-189 - Las rutas /h/{slug}/… son válidas también dentro del subdominio propio (D-372)
+
+- **Supuesto:** la app genera enlaces y redirecciones siempre con el prefijo completo `/h/{slug}/…` (encabezado, post-envío de solicitud, links de pago) y eso es válido tanto en el apex como dentro del subdominio del hotel: el Worker solo debe anteponer el prefijo cuando la ruta entrante todavía no lo trae para ese slug. Un slug distinto en la ruta no se trata como propio (se antepone igual, comportamiento histórico).
+- **Impacto si cambia:** si algún día los enlaces del sitio pasaran a emitirse relativos a la raíz del dominio (`/reservar`), esta guarda sigue siendo correcta (antepone cuando falta); si una ruta legítima del sitio empezara con el segmento `/h/{slug}` sin ser del slug del dominio, habría que revisar el criterio.
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.

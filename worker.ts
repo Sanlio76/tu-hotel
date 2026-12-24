@@ -1,6 +1,7 @@
 import { withSentry } from "@sentry/cloudflare";
 
 import { default as handler } from "./.open-next/worker.js";
+import { sitePathForSlug } from "./worker-routing";
 
 /**
  * Entrypoint del Worker (Cloudflare).
@@ -86,7 +87,9 @@ const worker = {
       const slug = await resolveSlug(host, env);
       if (slug) {
         const rewritten = new URL(request.url);
-        rewritten.pathname = `/h/${slug}${rewritten.pathname === "/" ? "" : rewritten.pathname}`;
+        // Sin duplicar: el encabezado y las redirecciones ya emiten
+        // `/h/{slug}/…` también en el subdominio (Etapa 0 plantillas huésped).
+        rewritten.pathname = sitePathForSlug(rewritten.pathname, slug);
         const headers = new Headers(request.headers);
         headers.set("x-site-base-path", "/");
         const newRequest = new Request(rewritten.toString(), {
