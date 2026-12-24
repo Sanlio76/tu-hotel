@@ -628,6 +628,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** el cierre del día (`#cierre-imprimible`) suma **todas** las ventas del día del hotel demo, así que una aserción de total exacto como la de `comercio.spec.ts:305` ($ 1.400) solo vale si ninguna otra prueba ni uso manual dejó ventas ese día en el mismo hotel. El 23/12 una venta N.º 18 de $ 20.250 (18:43, ajena a la corrida de la noche) hizo imposible la aserción exacta tanto en la suite como en la re-corrida sola, sin que el código del cierre hubiera cambiado.
 - **Impacto si cambia:** si en el futuro el cierre se acota por contexto (periodo/sucursal de la prueba) o la aserción pasa a ser sobre la línea propia y no el total del día, este supuesto cae; mientras tanto, una falla de ese tipo debe leerse primero como contaminación del día antes que como regresión, verificando el detalle de ventas en la captura de la propia prueba.
 
+## A-188 - La evidencia E2E de la publicación 0157 es la suite sobre c2ed542 mas el diff solo-docs verificado (D-371)
+
+- **Supuesto:** el árbol publicado (`edbc07b`) difiere del árbol de la suite completa (`c2ed542`) solo en los 4 archivos de registro, verificado por diff antes de publicar; por eso la evidencia de la suite (119 passed, 1 falla aceptada por dato del día ajeno al cambio, 3 skipped condicionales) cubre el código publicado sin re-correrla. La aceptación fue explícita del responsable conociendo la causa (cargo propio de $ 20.250 sumando al cierre).
+- **Impacto si cambia:** si entre una suite y su publicación hubiera cualquier cambio de código, esta equivalencia ya no vale y corresponde re-correr lo de las pantallas tocadas (o la completa si fue migración, D-336); nunca publicar «con la suite de otro árbol» sin el diff verificado.
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.
