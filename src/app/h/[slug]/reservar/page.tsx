@@ -139,14 +139,16 @@ export default async function ReservarPage({
     <div
       data-guest-part="hero"
       data-guest-screen="elegir"
-      className="relative left-1/2 mb-6 h-52 w-screen max-w-none -translate-x-1/2 overflow-hidden sm:h-64"
+      className="relative h-52 w-full overflow-hidden sm:h-64"
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={cover} alt="" className="h-full w-full object-cover" />
+      <img src={cover} alt="" className="absolute inset-0 h-full w-full object-cover" />
       <div className="absolute inset-0 bg-gradient-to-t from-black/55 to-transparent" />
-      <h1 className="absolute bottom-4 left-4 text-4xl font-extrabold tracking-tight text-white sm:left-6">
-        {t.heroElegir}
-      </h1>
+      <div className="absolute inset-x-0 bottom-0">
+        <div className="mx-auto w-full max-w-6xl px-4 pb-5 sm:px-6">
+          <h1 className="text-4xl font-extrabold tracking-tight text-white">{t.heroElegir}</h1>
+        </div>
+      </div>
     </div>
   ) : null;
 
@@ -155,13 +157,15 @@ export default async function ReservarPage({
       <div
         data-guest-part="hero"
         data-guest-screen="confirmacion"
-        className="relative mt-4 h-40 overflow-hidden"
+        className="relative h-40 w-full overflow-hidden sm:h-52"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={cover} alt="" className="h-full w-full object-cover" />
-        <p className="absolute bottom-3 left-4 text-3xl font-extrabold tracking-tight text-white sm:left-6">
-          {t.heroConfirmacion}
-        </p>
+        <img src={cover} alt="" className="absolute inset-0 h-full w-full object-cover" />
+        <div className="absolute inset-x-0 bottom-0">
+          <div className="mx-auto w-full max-w-6xl px-4 pb-4 sm:px-6">
+            <p className="text-3xl font-extrabold tracking-tight text-white">{t.heroConfirmacion}</p>
+          </div>
+        </div>
       </div>
     ) : null;
 
@@ -470,35 +474,35 @@ export default async function ReservarPage({
   );
 
   return (
-    <div
-      className={
-        galeria
-          ? "guest-galeria mx-auto w-full max-w-6xl overflow-x-clip px-4 pb-6 sm:px-6 sm:pb-10"
-          : "mx-auto w-full max-w-3xl px-6 py-10"
-      }
-    >
-      {!galeria && (
-        <p className="text-sm text-stone-500">
-          <Link href={`/h/${slug}`} className="hover:text-stone-900">
-            {hotel.name}
-          </Link>
-        </p>
-      )}
-      {heroElegir ??
-        (galeria && code ? null : (
+    <div className={galeria ? "guest-galeria" : undefined}>
+      {galeria ? (code ? heroConfirmacion : heroElegir) : null}
+      <div
+        className={
+          galeria
+            ? "mx-auto w-full max-w-6xl px-4 pb-6 sm:px-6 sm:pb-10"
+            : "mx-auto w-full max-w-3xl px-6 py-10"
+        }
+      >
+        {!galeria && (
+          <p className="text-sm text-stone-500">
+            <Link href={`/h/${slug}`} className="hover:text-stone-900">
+              {hotel.name}
+            </Link>
+          </p>
+        )}
+        {!heroElegir && !(galeria && code) && (
           <h1 className="mt-1 text-3xl font-semibold tracking-tight">{t.reservar}</h1>
-        ))}
+        )}
 
-      {error ? (
-        <p className="mt-4 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">{error}</p>
-      ) : null}
-      {ok ? (
-        <p className="mt-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800">{ok}</p>
-      ) : null}
+        {error ? (
+          <p className="mt-4 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">{error}</p>
+        ) : null}
+        {ok && !galeria ? (
+          <p className="mt-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800">{ok}</p>
+        ) : null}
 
       {code && (
         <>
-          {heroConfirmacion}
           <div
             data-guest-part="resultado"
             data-guest-screen="confirmacion"
@@ -640,6 +644,7 @@ export default async function ReservarPage({
       ) : (
         mainColumn
       )}
+      </div>
     </div>
   );
 }

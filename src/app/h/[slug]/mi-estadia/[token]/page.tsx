@@ -655,66 +655,69 @@ export default async function GuestPortalPage({
     whatsapp: whatsappPart,
   };
 
+  const heroTitle = firstName
+    ? lang === "en"
+      ? `Hello, ${firstName}`
+      : `Hola, ${firstName}`
+    : t.miEstadia;
+  const heroSub = [
+    (booking.room_codes ?? []).length
+      ? `${lang === "en" ? "Room" : "Habitación"} ${(booking.room_codes ?? []).join(", ")}`
+      : null,
+    shortStayRange(booking.check_in, booking.check_out, lang),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
-    <div
-      className={
-        galeria
-          ? "guest-galeria mx-auto w-full max-w-2xl space-y-4 overflow-x-clip px-4 pb-6"
-          : "mx-auto w-full max-w-2xl space-y-4 px-4 pb-6 sm:px-6 sm:py-10"
-      }
-    >
-      {(!galeria || partVisible("hero")) && (
-      <section
-        data-guest-part="hero"
-        data-guest-screen="mi-estadia"
-        style={
-          galeria && cover
-            ? {
-                backgroundImage: `linear-gradient(to top, rgba(0,0,0,.55), rgba(0,0,0,.12)), url(${JSON.stringify(cover)})`,
-                backgroundSize: "cover",
-                backgroundPosition: "center",
-              }
-            : undefined
-        }
+    <div className={galeria ? "guest-galeria" : undefined}>
+      {galeria && partVisible("hero") && (
+        <section
+          data-guest-part="hero"
+          data-guest-screen="mi-estadia"
+          style={
+            cover
+              ? {
+                  backgroundImage: `linear-gradient(to top, rgba(0,0,0,.55), rgba(0,0,0,.12)), url(${JSON.stringify(cover)})`,
+                  backgroundSize: "cover",
+                  backgroundPosition: "center",
+                }
+              : undefined
+          }
+          className="w-full rounded-b-3xl bg-[var(--site-primary)] px-5 pt-6 pb-6 text-white lg:rounded-none sm:px-6"
+        >
+          <div className="mx-auto w-full max-w-2xl">
+            <h1 className="text-3xl font-bold tracking-tight">{heroTitle}</h1>
+            <p className="mt-1 text-sm text-white/85">{heroSub}</p>
+          </div>
+        </section>
+      )}
+      <div
         className={
           galeria
-            ? "relative left-1/2 w-screen max-w-none -translate-x-1/2 bg-[var(--site-primary)] px-5 pt-6 pb-6 text-white sm:px-6"
-            : "-mx-4 rounded-b-3xl bg-[var(--site-primary)] px-5 pt-6 pb-6 text-white shadow-sm sm:mx-0 sm:rounded-3xl sm:px-6 sm:py-6"
+            ? "mx-auto w-full max-w-2xl space-y-4 px-4 pb-6"
+            : "mx-auto w-full max-w-2xl space-y-4 px-4 pb-6 sm:px-6 sm:py-10"
         }
       >
         {!galeria && (
-          <div className="flex items-start justify-between gap-3">
-            <p className="pt-3 text-sm text-white/80">{hotel.name}</p>
-            <LanguageSwitcher lang={lang} tone="light" />
-          </div>
+          <section className="-mx-4 rounded-b-3xl bg-[var(--site-primary)] px-5 pt-6 pb-6 text-white shadow-sm sm:mx-0 sm:rounded-3xl sm:px-6 sm:py-6">
+            <div className="flex items-start justify-between gap-3">
+              <p className="pt-3 text-sm text-white/80">{hotel.name}</p>
+              <LanguageSwitcher lang={lang} tone="light" />
+            </div>
+            <h1 className="mt-1 text-3xl font-bold tracking-tight">{heroTitle}</h1>
+            <p className="mt-1 text-sm text-white/85">{heroSub}</p>
+          </section>
         )}
-        <h1 className="mt-1 text-3xl font-bold tracking-tight">
-          {firstName
-            ? lang === "en"
-              ? `Hello, ${firstName}`
-              : `Hola, ${firstName}`
-            : t.miEstadia}
-        </h1>
-        <p className="mt-1 text-sm text-white/85">
-          {[
-            (booking.room_codes ?? []).length
-              ? `${lang === "en" ? "Room" : "Habitación"} ${(booking.room_codes ?? []).join(", ")}`
-              : null,
-            shortStayRange(booking.check_in, booking.check_out, lang),
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
-      </section>
-      )}
 
-      {miEstadiaParts
-        .filter((part) => part.visible)
-        .map((part) => (
-          <div key={part.id} data-guest-part={part.id} data-guest-screen="mi-estadia">
-            {miEstadiaBlocks[part.id]}
-          </div>
-        ))}
+        {miEstadiaParts
+          .filter((part) => part.visible)
+          .map((part) => (
+            <div key={part.id} data-guest-part={part.id} data-guest-screen="mi-estadia">
+              {miEstadiaBlocks[part.id]}
+            </div>
+          ))}
+      </div>
     </div>
   );
 }

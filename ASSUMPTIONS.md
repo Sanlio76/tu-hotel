@@ -658,6 +658,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** con `code` presente (post-envío) y estilo Galería, la pantalla ya cumplió su cometido: se ocultan el título «Reservar» y el buscador de fechas, y queda solo el enlace para hacer otra reserva. Sin Galería, la página conserva título y buscador como hoy (la solicitud recién creada convive con la búsqueda), porque el cambio es de piel, no de flujo.
 - **Impacto si cambia:** si en el futuro la confirmación pasara a pantalla propia con ruta separada, este ocultamiento debería moverse a esa ruta y la barra de pasos leería el paso de la URL, sin tocar el guardado.
 
+## A-194 - Las portadas Galería van fuera del contenedor acotado, no con bleed por translate (D-377)
+
+- **Supuesto:** una portada a todo el ancho se logra sacándola del contenedor `max-w-*` (hermana anterior, `w-full`) y alineando su título con un contenedor interno del mismo ancho que el contenido; el truco de `left-1/2 w-screen -translate-x-1/2` dentro de un ancestro con `overflow-x-clip` recorta el título contra el borde de la ventana (visto en las capturas de escritorio: «u lugar», saludo invisible).
+- **Impacto si cambia:** si en el futuro el layout ganara un ancestro con transform/filter que cree containing block, el bleed centrado fallaría de nuevo; la estructura fuera-del-contenedor es inmune a eso y debe conservarse al mover portadas entre pantallas.
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.
