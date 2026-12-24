@@ -10520,3 +10520,16 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 **Verificación:** typecheck 0, lint 0, `npm test` **638+479**; E2E pedidas una corrida (`public` + `editor`) = **24 passed**. Capturas escritorio 1366/1920 y celular revisadas una por una (`s2-home-*.png`): la franja oscura de portada llega de borde a borde y su texto queda dentro de los 1200 alineado con el contenido; las fotos interiores no se estiraron.
 
 **Pendiente:** revisión del PR #290 actualizado (sin mergear ni publicar).
+
+## 2026-12-24 14:16 (-03:00) - Publicación del sitio público sin marca, ancho 1200 y escala Celular (Worker `1a1f4ddf…`) (8.417)
+
+**Contexto:** autorización expresa del responsable en el mismo mensaje para mergear el PR #290 y publicar desde master actualizado, sin migraciones ni escrituras en la base, confirmando antes el Worker vigente y sin correr la suite completa (sin migraciones ni cambios de lógica de login/permisos/cobros/reservas). Solo se verificó mirando, sin enviar solicitudes.
+
+**Hecho comprobado:**
+- **Merge:** PR #290 mergeado (`f0c7b29`, CI verde sobre `bc9bf4d`).
+- **Puertas sobre master:** typecheck 0, lint 0, `npm test` **638+479**.
+- **Pre-chequeos justo antes de publicar:** migraciones — 155 registradas, última `0157`, **0 pendientes** (consulta de solo lectura contra `schema_migrations`; la 0155 sigue solo en el PR #282 y la 0156 en borrador); Worker vigente reconfirmado `bb5f7fd1-fa8e-4155-9f57-35d863d06991` (el último publicado en la Etapa 0), sin deploys ajenos.
+- **Deploy:** `npm run deploy:cloudflare` al primer intento (exit 0) desde `f0c7b29`. **Worker nuevo: `1a1f4ddf-d284-4141-a396-2d65ff4dc62b`** (Total Upload 14.883,85 KiB / gzip 3.087,54 KiB; Startup 262 ms). Punto de vuelta: `bb5f7fd1-fa8e-4155-9f57-35d863d06991`.
+- **Comprobación posterior (solo lectura, sin enviar solicitudes):** `tuhotel.app/login` carga bien (200, formulario); `lagiraldilla.tuhotel.app` abre (200), **sin pedidos del logo tuhotel** al cargar (0 requests a `tuhotel-carga`) y **sin desplazamiento horizontal** (`scrollWidth == innerWidth`); `lagiraldilla.tuhotel.app/h/lagiraldilla/reservar` abre (200, con el paso de la Etapa 0 intacto); el demo en Reservar se ve como antes (encabezado común, botones «Seleccionar», sin pasos de Galería: no tiene Galería elegida). Capturas `pub-{login,subdominio,subdominio-reservar,demo-reservar}.png` revisadas.
+
+**Pendiente:** merge de este registro. La Etapa 2 de plantillas sigue a la espera de OK (E.276); el PR #282 (0155) sigue abierto sin mergear ni aplicar.

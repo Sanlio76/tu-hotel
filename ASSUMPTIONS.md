@@ -678,6 +678,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** la extensión a los bordes se calcula en píxeles de pantalla desde el ancho medido del contenedor (`boxWidth` vía `ResizeObserver`, que excluye la barra vertical) y se aplica sobre el wrapper absoluto del objeto (`left`/`width` en `calc()` px), con el recorte anti-desborde en el contenedor externo de ancho completo. Así no aparece barra horizontal ni se deforma el `fit` de las imágenes, y antes de la primera medición (ancho 0) simplemente no hay extensión.
 - **Impacto si cambia:** si el contenedor externo dejara de ser de ancho completo (p. ej. con márgenes de página), la extensión llegaría al borde de ese contenedor y no al de la ventana; habría que recalcular contra el ancho del ancestro recortado, no contra `boxWidth`.
 
+## A-198 - La evidencia de esta publicación es la suite previa del PR más el diff solo-docs y las puertas en master (D-381)
+
+- **Supuesto:** el árbol publicado (`f0c7b29`) es el del PR #290 ya verificado (suite `public`+`editor` 24 passed y `npm test` completos en su rama, más typecheck/lint/`npm test` re-corridos en master tras el merge); entre la suite de la rama y el deploy solo median commits de registro. Por eso no correspondía suite completa nueva según D-336 (sin migraciones ni lógica de login/permisos/cobros/reservas).
+- **Impacto si cambia:** si el merge trajera código no cubierto por la suite de la rama, la evidencia ya no alcanza y habría que re-correr al menos las E2E de las pantallas tocadas antes de publicar.
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.
