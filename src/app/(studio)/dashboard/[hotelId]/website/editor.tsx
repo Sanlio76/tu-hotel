@@ -64,7 +64,7 @@ import {
 import { GuestScreensRail } from "./guest-screens-rail";
 import { SiteIcon, type SiteIconName } from "./site-icons";
 import { PosiGrid } from "./properties-posi-grid";
-import { objectDisplayName, withObjectName, withObjectsHidden } from "@/lib/canvas-layers";
+import { groupObjects, objectDisplayName, withObjectName, withObjectsHidden } from "@/lib/canvas-layers";
 
 import { LayersPanel } from "./layers-panel";
 import { GuestScreensOptions } from "./guest-screens-options";
@@ -459,7 +459,7 @@ function TemplatePreview({ tpl }: { tpl: SiteTemplate }) {
         backgroundColor: canvas.background,
       }}
     >
-      {canvas.objects.map((o) => (
+      {canvas.objects.filter((o) => !o.hidden).map((o) => (
         <div
           key={o.id}
           style={{
@@ -1325,9 +1325,7 @@ export function WebsiteEditor({
     const d = draftRef.current;
     applyDraft(
       commitActive({
-        objects: d.canvas.objects.map((o) =>
-          selectedIds.includes(o.id) ? { ...o, groupId: gid } : o,
-        ),
+        objects: groupObjects(d.canvas.objects, selectedIds, gid),
       }),
       false,
     );
@@ -2854,7 +2852,6 @@ export function WebsiteEditor({
             </div>
             {railPanel === "add" && (
               <div className="space-y-5 p-5">
-                <h2 className="text-lg font-bold text-[var(--sit-ink,#16181D)]">Agregar a la página</h2>
                 {(
                   [
                     {
@@ -2940,9 +2937,6 @@ export function WebsiteEditor({
 
             {railPanel === "layers" && (
               <div className="flex min-h-0 flex-1 flex-col">
-                <h2 className="border-b border-[var(--sit-line,#E4E4DF)] px-3 py-2 text-xs font-semibold uppercase text-stone-500">
-                  Capas de «{pages[activePage]?.title}»
-                </h2>
               <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
                 <LayersPanel
                   objects={activeCanvas.objects}
@@ -4137,7 +4131,7 @@ export function WebsiteEditor({
                 {(() => {
                   const tpl = SITE_TEMPLATES.find((t) => t.id === startTemplate);
                   const fotos = tpl?.canvas.objects.filter(
-                    (o) => o.type === "image" && o.placeholder,
+                    (o) => o.type === "image" && o.placeholder && !o.hidden,
                   ).length ?? 0;
                   return fotos > 0 ? (
                     <p className="mt-3 max-w-xl rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">

@@ -460,7 +460,10 @@ function hierarchyPlan(content: WebsiteContent): {
     .map((object, index) => ({ object, index }))
     .filter(
       ({ object }) =>
-        object.type === "text" && !object.locked && (object.text ?? "").trim().length > 0,
+        object.type === "text" &&
+        !object.locked &&
+        !object.hidden &&
+        (object.text ?? "").trim().length > 0,
     )
     .sort((a, b) => {
       const sizeA = a.object.fontSize ?? 24;
@@ -510,7 +513,7 @@ function marginsPlan(content: WebsiteContent): {
   const changes: AssistantChange[] = [];
 
   content.canvas.objects.forEach((object, index) => {
-    if (object.type !== "text" || object.locked) return;
+    if (object.type !== "text" || object.locked || object.hidden) return;
     const x = margin;
     const w = Math.min(object.w, available);
     if (object.x === x && object.w === w) return;
@@ -534,7 +537,7 @@ function backdropColor(
   const cy = object.y + object.h / 2;
   for (let i = objectIndex - 1; i >= 0; i--) {
     const behind = content.canvas.objects[i];
-    if (behind.type !== "shape" || behind.shape === "line") continue;
+    if (behind.hidden || behind.type !== "shape" || behind.shape === "line") continue;
     if (!behind.fill || behind.fill.trim().toLowerCase() === "none") continue;
     if (cx < behind.x || cx > behind.x + behind.w || cy < behind.y || cy > behind.y + behind.h) {
       continue;
@@ -553,7 +556,7 @@ function contrastPlan(content: WebsiteContent): {
   const candidates = [content.theme.text, "#111111", "#ffffff"];
 
   content.canvas.objects.forEach((object, index) => {
-    if (object.type !== "text" || object.locked) return;
+    if (object.type !== "text" || object.locked || object.hidden) return;
     if ((object.text ?? "").trim().length === 0) return;
     const backdrop = backdropColor(content, index, object);
     if (!backdrop) return;
@@ -619,6 +622,9 @@ export function buildTextProposal(
   if (object.locked) {
     return { ok: false, error: "El texto está bloqueado. Desbloquealo para editarlo." };
   }
+  if (object.hidden) {
+    return { ok: false, error: "El texto está oculto: mostralo desde Capas para usar el asistente." };
+  }
   const current = object.text ?? "";
   if (current.trim().length === 0) {
     return { ok: false, error: "El texto está vacío: escribí algo antes de usar el asistente." };
@@ -671,6 +677,9 @@ export function proposeAssist(
     if (object.locked) {
       return { ok: false, error: "El texto está bloqueado. Desbloquealo para editarlo." };
     }
+    if (object.hidden) {
+      return { ok: false, error: "El texto está oculto: mostralo desde Capas para usar el asistente." };
+    }
     const current = object.text ?? "";
     if (current.trim().length === 0) {
       return { ok: false, error: "El texto está vacío: escribí algo antes de usar el asistente." };
@@ -687,7 +696,8 @@ export function proposeAssist(
 
   const plan = designPlan(content, request.action);
   if (!plan) {
-    const empty = content.canvas.objects.filter((object) => object.type === "text").length === 0;
+    const empty =
+      content.canvas.objects.filter((object) => object.type === "text" && !object.hidden).length === 0;
     if (empty && request.action !== "palette") {
       return { ok: false, error: "Todavía no hay textos en el lienzo para esta acción." };
     }

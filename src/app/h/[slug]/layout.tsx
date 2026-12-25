@@ -3,7 +3,6 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 
 import { guestScreensOf } from "@/lib/guest-screens";
-import { isValidPhotoUrl } from "@/lib/room-category";
 import { legalDataComplete } from "@/lib/legal-privacy-template";
 import { legalTermsComplete } from "@/lib/legal-terms-template";
 import { SITE_FONT_VARIABLES } from "@/lib/site-font-google";
@@ -16,7 +15,7 @@ import {
   navItems,
   siteHeaderEnabled,
 } from "@/lib/website";
-import type { WebsiteContent } from "@/lib/website";
+import { shareCoverImage, shareDescription } from "@/lib/site-share";
 
 import { GuestGaleriaHeader } from "./guest-galeria-header";
 import { LanguageSwitcher } from "./language-switcher";
@@ -26,30 +25,6 @@ import { SiteNav } from "./site-nav";
 // Las fuentes self-hosted (Fraunces, Inter, …) se cargan en
 // src/lib/site-font-google.ts y se aplican con SITE_FONT_VARIABLES abajo.
 // El panel administrativo sigue con Geist (layout raíz), no se toca.
-
-/** Primera imagen usable de la página de inicio (objeto imagen o carrusel). */
-function coverImage(content: WebsiteContent): string | undefined {
-  const home = contentPages(content)[0];
-  for (const obj of home?.canvas.objects ?? []) {
-    if (obj.type === "image" && obj.url && isValidPhotoUrl(obj.url)) return obj.url;
-    if (obj.type === "carousel") {
-      const first = obj.images?.find((img) => isValidPhotoUrl(img.url));
-      if (first) return first.url;
-    }
-  }
-  return undefined;
-}
-
-/** Primer texto visible de la página de inicio, limpio y recortado para SEO/OG. */
-function siteDescription(content: WebsiteContent): string | undefined {
-  const home = contentPages(content)[0];
-  const obj = (home?.canvas.objects ?? []).find(
-    (o) => o.type === "text" && o.text?.trim(),
-  );
-  const raw = obj?.text?.replace(/[#>*`_]/g, " ").replace(/\s+/g, " ").trim();
-  if (!raw) return undefined;
-  return raw.length > 160 ? `${raw.slice(0, 157).trimEnd()}…` : raw;
-}
 
 export async function generateMetadata({
   params,
@@ -65,9 +40,9 @@ export async function generateMetadata({
   }
 
   const description =
-    siteDescription(hotel.content) ??
+    shareDescription(hotel.content) ??
     `${hotel.name}: sitio web oficial y reservas online.`;
-  const cover = coverImage(hotel.content);
+  const cover = shareCoverImage(hotel.content);
 
   return {
     title: hotel.name,
