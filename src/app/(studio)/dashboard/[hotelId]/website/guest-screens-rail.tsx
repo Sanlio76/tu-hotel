@@ -111,7 +111,7 @@ export function GuestScreensRail({
 
   return (
     <section className="space-y-3 border-b border-[var(--sit-line,#E4E4DF)] p-3" aria-label="Pantallas del huésped">
-      <h3 className="text-[11px] font-semibold tracking-wider text-stone-400 uppercase">
+      <h3 className="text-xs font-semibold tracking-wider text-stone-400 uppercase">
         Pantallas del huésped
       </h3>
 
@@ -144,7 +144,7 @@ export function GuestScreensRail({
                 role="tab"
                 aria-selected={activeScreen === id}
                 onClick={() => selectScreen(activeScreen === id ? null : id)}
-                className={`min-h-11 rounded-lg px-1 text-[11px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 ${
+                className={`min-h-11 rounded-lg px-1 text-xs font-semibold outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 ${
                   activeScreen === id
                     ? "bg-[var(--sit-accent,#134E48)] text-white"
                     : "border border-stone-300 bg-white text-stone-700 hover:bg-stone-100"
@@ -157,7 +157,7 @@ export function GuestScreensRail({
 
           {activeScreen && (
             <>
-              <p className="text-[11px] font-semibold tracking-wider text-stone-400 uppercase">
+              <p className="text-xs font-semibold tracking-wider text-stone-400 uppercase">
                 Lo que viene en la pantalla
               </p>
               {GUEST_EDITOR_SCREEN_MAP[activeScreen].map((sub) => {
@@ -166,7 +166,7 @@ export function GuestScreensRail({
                 return (
                   <div key={sub} className="space-y-1">
                     {GUEST_EDITOR_SCREEN_MAP[activeScreen].length > 1 && (
-                      <p className="pt-1 text-[10px] font-bold tracking-wider text-stone-400 uppercase">
+                      <p className="pt-1 text-xs font-bold tracking-wider text-stone-400 uppercase">
                         {SUB_SCREEN_LABELS[sub]}
                       </p>
                     )}
@@ -231,7 +231,7 @@ export function GuestScreensRail({
                                 {!row.def.required && row.config.visible === false ? " (oculta)" : ""}
                               </span>
                               {fixedNote && (
-                                <span className="block text-[10px] font-normal text-stone-400">
+                                <span className="block text-xs font-normal text-stone-400">
                                   {fixedNote}
                                 </span>
                               )}
@@ -271,7 +271,7 @@ export function GuestScreensRail({
                   </div>
                 );
               })}
-              <p className="text-[11px] text-stone-400">
+              <p className="text-xs text-stone-400">
                 Tocá una parte en la lista o en la vista previa para ver sus opciones a la derecha.
               </p>
             </>

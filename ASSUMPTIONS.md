@@ -754,6 +754,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** al entrar con la cuenta de pruebas a producción quedó enrolado un factor TOTP (la pantalla de seguridad lo activó en ese ingreso) y el helper de la suite no conserva su secreto, así que un login fresco en producción se frena en el desafío `/mfa`; en local/staging la exigencia sigue desactivada (D-080) y el editor funciona igual contra la misma base. La limpieza del borrador del demo y la E2E se corrieron por eso desde el editor en local.
 - **Impacto si cambia:** si se exige MFA también en staging, esas verificaciones con la cuenta de pruebas van a necesitar el secreto guardado por la suite (o un ingreso por sesión ya enrolada) en vez de asumir el bypass local.
 
+## A-213 - Las pestañas de propiedades solo existen con una sola selección; en múltiple el panel queda como estaba (D-398)
+
+- **Supuesto:** Contenido/Diseño/Posición + la grilla X/Y/Giro/Ancho/Alto aplican al panel de **una** selección; con varios elegidos el panel conserva su estructura actual (alinear, selección, acciones). La pestaña Diseño solo aparece en texto/imagen/botón, que son los tipos con secciones de diseño propias; la barra flotante de alineación con selector Entre ellos/Al lienzo llega en la Fase 2B, no ahora.
+- **Impacto si cambia:** si con selección múltiple también se pidieran pestañas, habría que repartir sus secciones (alinear/selección) entre Diseño y Posición sin perder funciones, y la grilla permanente no tendría un solo X/Y para mostrar.
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.

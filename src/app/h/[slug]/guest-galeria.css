@@ -21,6 +21,12 @@
   border-radius: 4px;
 }
 
+/* E.283: al desplazarse hasta una parte (vista previa del editor), el
+   encabezado fijo no tapa su título. */
+[data-guest-part] {
+  scroll-margin-top: 120px;
+}
+
 /* Etapa 2: bordes rectos (opción del editor) — anula los radios de la piel. */
 .guest-galeria.guest-borders-rectos *,
 .guest-galeria.guest-borders-rectos {

@@ -19,6 +19,8 @@ import { rotationOf } from "@/lib/website-model";
 import { videoRefOf, videoThumbnailUrl } from "@/lib/video-embed";
 import type { CanvasObject, PathPoint, ShapeKind } from "@/lib/website";
 
+import { SiteIcon, type SiteIconName } from "./site-icons";
+
 type Guide = { axis: "x" | "y"; pos: number };
 type Tool =
   | "select"
@@ -1307,7 +1309,7 @@ export function CanvasEditor({
     const cur = pts && selectedNode != null ? pts[selectedNode] : null;
     const curva = cur ? isCurveNode(cur) : false;
     return (
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-900">
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">
         <span>
           Editando nodos: arrastrá un punto para moverlo, clic sobre el trazo agrega uno, Supr borra el
           punto elegido y Esc o clic fuera sale.
@@ -1338,7 +1340,7 @@ export function CanvasEditor({
         <button
           type="button"
           onClick={exitNodeEdit}
-          className="ml-auto rounded border border-amber-300 px-2 py-0.5 text-[11px] hover:bg-amber-100"
+          className="ml-auto rounded border border-amber-300 px-2 py-0.5 text-xs hover:bg-amber-100"
         >
           Listo
         </button>
@@ -1881,11 +1883,12 @@ export function CanvasEditor({
                           background: "rgba(0,0,0,0.65)",
                           color: "#ffffff",
                           padding: "2px 8px",
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: 600,
                         }}
                       >
-                        ▥ Carrusel · {obj.images?.length ?? 0} fotos ·{" "}
+                        <SiteIcon name="carousel" className="mr-1 inline h-4 w-4 align-[-3px]" />
+                        Carrusel · {obj.images?.length ?? 0} fotos ·{" "}
                         {carouselStyleLabel(obj.carouselStyle)}
                       </span>
                     </div>
@@ -2010,7 +2013,7 @@ export function CanvasEditor({
                               fontSize: 16,
                             }}
                           >
-                            ▶
+                            <SiteIcon name="video" className="h-6 w-6" />
                           </span>
                           <span
                             style={{
@@ -2018,7 +2021,7 @@ export function CanvasEditor({
                               left: 10,
                               bottom: 8,
                               color: "#fff",
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: 600,
                               textShadow: "0 1px 4px rgba(0,0,0,0.7)",
                             }}
@@ -2098,13 +2101,13 @@ export function CanvasEditor({
                         boxSizing: "border-box",
                       }}
                     >
-                      <span aria-hidden="true" style={{ fontSize: 22, lineHeight: 1 }}>
-                        🖼
+                      <span aria-hidden="true" style={{ lineHeight: 1, display: "inline-flex" }}>
+                        <SiteIcon name="image" className="h-7 w-7" />
                       </span>
                       <span style={{ fontSize: 13, fontWeight: 600 }}>
                         {obj.alt?.trim() || "Foto por cargar"}
                       </span>
-                      <span style={{ fontSize: 11, opacity: 0.75 }}>Falta tu foto</span>
+                      <span style={{ fontSize: 12, opacity: 0.75 }}>Falta tu foto</span>
                     </div>
                   ) : obj.url ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -2478,7 +2481,7 @@ export function CanvasEditor({
       {/* Barra flotante de herramientas (abajo al centro) */}
       <div className="pointer-events-none absolute inset-x-0 bottom-3 flex flex-col items-center gap-2">
       {tool !== "select" && tool !== "hand" && (
-          <div className="pointer-events-auto flex max-w-[560px] flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-900 shadow">
+          <div className="pointer-events-auto flex max-w-[560px] flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900 shadow">
             {tool === "text" && <span>Hacé clic o arrastrá en el lienzo para ubicar la caja de texto.</span>}
             {tool === "shape" && <span>Hacé clic o arrastrá en el lienzo para dibujar la forma.</span>}
             {tool === "pen" && (
@@ -2488,12 +2491,12 @@ export function CanvasEditor({
               <button
                 type="button"
                 onClick={() => finishPen(false)}
-                className="rounded bg-brand-800 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-brand-700"
+                className="rounded bg-brand-800 px-2 py-0.5 text-xs font-medium text-white hover:bg-brand-700"
               >
                 Terminar trazo
               </button>
             )}
-            <button type="button" onClick={cancelTool} className="ml-auto rounded border border-amber-300 px-2 py-0.5 text-[11px] hover:bg-amber-100">
+            <button type="button" onClick={cancelTool} className="ml-auto rounded border border-amber-300 px-2 py-0.5 text-xs hover:bg-amber-100">
               Cancelar
             </button>
           </div>
@@ -2502,14 +2505,14 @@ export function CanvasEditor({
         <div
           role="toolbar"
           aria-label="Herramientas del lienzo"
-          className="pointer-events-auto flex items-center gap-0.5 rounded-xl border border-stone-300 bg-white p-1 shadow-lg"
+          className="pointer-events-auto flex items-center gap-0.5 rounded-[14px] border border-transparent bg-[#16181D] p-1 shadow-lg"
         >
           {(
             [
-              ["select", "↖", "Mover", "V"],
-              ["hand", "✋", "Mano", "H"],
-              ["text", "T", "Texto", "T"],
-            ] as Array<[Tool, string, string, string]>
+              ["select", "select", "Mover", "V"],
+              ["hand", "hand", "Mano", "H"],
+              ["text", "text", "Texto", "T"],
+            ] as Array<[Tool, SiteIconName, string, string]>
           ).map(([value, icon, label, key]) => (
             <button
               key={value}
@@ -2518,11 +2521,13 @@ export function CanvasEditor({
               aria-label={label}
               aria-pressed={tool === value}
               title={`${label} (${key})`}
-              className={`h-8 min-w-8 rounded-lg px-2 text-sm font-medium ${
-                tool === value ? "bg-brand-800 text-white" : "text-stone-700 hover:bg-stone-100"
+              className={`grid h-9 min-w-9 place-items-center rounded-lg px-2 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
+                tool === value
+                  ? "bg-[var(--sit-accent,#134E48)] text-white"
+                  : "text-white hover:bg-white/10"
               }`}
             >
-              {icon}
+              <SiteIcon name={icon} className="h-5 w-5" />
             </button>
           ))}
           <button
@@ -2530,11 +2535,13 @@ export function CanvasEditor({
             onClick={() => fileRef.current?.click()}
             aria-label="Imagen"
             title="Imagen: elegí un archivo (I para ubicarla con un clic)"
-            className={`h-8 min-w-8 rounded-lg px-2 text-sm ${
-              tool === "image" ? "bg-brand-800 text-white" : "text-stone-700 hover:bg-stone-100"
+            className={`grid h-9 min-w-9 place-items-center rounded-lg px-2 outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
+              tool === "image"
+                ? "bg-[var(--sit-accent,#134E48)] text-white"
+                : "text-white hover:bg-white/10"
             }`}
           >
-            🖼
+            <SiteIcon name="image" className="h-5 w-5" />
           </button>
           <div className="relative flex items-center">
             <button
@@ -2543,22 +2550,27 @@ export function CanvasEditor({
               aria-label="Forma"
               aria-pressed={tool === "shape"}
               title="Forma (R)"
-              className={`h-8 min-w-8 rounded-l-lg px-2 text-sm ${
-                tool === "shape" ? "bg-brand-800 text-white" : "text-stone-700 hover:bg-stone-100"
+              className={`grid h-9 min-w-9 place-items-center rounded-l-lg px-2 outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
+                tool === "shape"
+                  ? "bg-[var(--sit-accent,#134E48)] text-white"
+                  : "text-white hover:bg-white/10"
               }`}
             >
-              {shapeKind === "ellipse" ? "◯" : shapeKind === "line" ? "╱" : "▭"}
+              <SiteIcon
+                name={shapeKind === "ellipse" ? "ellipse" : shapeKind === "line" ? "line" : "rect"}
+                className="h-5 w-5"
+              />
             </button>
             <select
               aria-label="Tipo de forma"
               value={shapeKind}
               onChange={(e) => chooseTool("shape", e.target.value as ShapeKind)}
-              className="h-8 w-5 cursor-pointer appearance-none rounded-r-lg bg-transparent text-center text-[10px] text-stone-500 hover:bg-stone-100"
+              className="h-9 w-5 cursor-pointer appearance-none rounded-r-lg bg-transparent text-center text-xs text-white/70 outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70"
               title="Elegir forma"
             >
-              <option value="rect">▭ Rectángulo</option>
-              <option value="ellipse">◯ Elipse</option>
-              <option value="line">╱ Línea</option>
+              <option value="rect">Rectángulo</option>
+              <option value="ellipse">Elipse</option>
+              <option value="line">Línea</option>
             </select>
           </div>
           <button
@@ -2567,31 +2579,35 @@ export function CanvasEditor({
             aria-label="Pluma"
             aria-pressed={tool === "pen"}
             title="Pluma: dibujá un trazo (P)"
-            className={`h-8 min-w-8 rounded-lg px-2 text-sm ${
-              tool === "pen" ? "bg-brand-800 text-white" : "text-stone-700 hover:bg-stone-100"
+            className={`grid h-9 min-w-9 place-items-center rounded-lg px-2 outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
+              tool === "pen"
+                ? "bg-[var(--sit-accent,#134E48)] text-white"
+                : "text-white hover:bg-white/10"
             }`}
           >
-            ✒
+            <SiteIcon name="pen" className="h-5 w-5" />
           </button>
-          <span className="mx-1 h-5 w-px bg-stone-200" />
+          <span className="mx-1 h-5 w-px bg-white/20" />
           <button
             type="button"
             onClick={() => setSnapGrid((v) => !v)}
             aria-label="Rejilla"
             aria-pressed={snapGrid}
             title="Ajustar a la rejilla de 20 px"
-            className={`h-8 min-w-8 rounded-lg px-2 text-sm ${
-              snapGrid ? "bg-brand-800 text-white" : "text-stone-700 hover:bg-stone-100"
+            className={`grid h-9 min-w-9 place-items-center rounded-lg px-2 outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
+              snapGrid
+                ? "bg-[var(--sit-accent,#134E48)] text-white"
+                : "text-white hover:bg-white/10"
             }`}
           >
-            #
+            <SiteIcon name="grid" className="h-5 w-5" />
           </button>
           <button
             type="button"
             onClick={() => setUnit((u) => (u === "px" ? "cm" : "px"))}
             aria-label={`Unidad de las reglas: ${unit}`}
             title="Unidad de las reglas y de las guías (el lienzo se guarda en px)"
-            className="h-8 rounded-lg px-2 text-[11px] text-stone-600 hover:bg-stone-100"
+            className="h-9 rounded-lg px-2 text-xs text-white/80 outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70"
           >
             {unit}
           </button>
@@ -2602,7 +2618,7 @@ export function CanvasEditor({
                 setGuidesV([]);
                 setGuidesH([]);
               }}
-              className="h-8 rounded-lg px-2 text-[11px] text-sky-800 hover:bg-sky-50"
+              className="h-9 rounded-lg px-2 text-xs text-amber-200 outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70"
               title="Quitar todas las guías manuales"
             >
               Guías ({guidesV.length + guidesH.length}) ✕

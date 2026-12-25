@@ -593,7 +593,7 @@ export function PagesBoard({
       </div>
 
       {/* Ayuda y zoom */}
-      <div className="flex items-center gap-2 border-t border-stone-300 bg-white px-3 py-1.5 text-[11px] text-stone-500">
+      <div className="flex items-center gap-2 border-t border-stone-300 bg-white px-3 py-1.5 text-xs text-stone-500">
         <span className="min-w-0 truncate">
           Doble clic o Enter para editar una página · arrastrá su nombre para moverla · arrastrá
           el punto azul de un botón hasta otra página para vincularlos · Espacio + arrastrar o la

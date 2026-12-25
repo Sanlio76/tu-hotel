@@ -146,10 +146,10 @@ export function AssistantPanel({
   return (
     <div className="space-y-4 p-3">
       <div className="rounded-lg border border-stone-200 bg-stone-50 p-2.5">
-        <p className="text-[11px] font-semibold text-stone-700">
+        <p className="text-xs font-semibold text-stone-700">
           {aiMode === "openai" ? "IA real · OpenAI" : "Asistente local · sin conexión"}
         </p>
-        <p className="mt-1 text-[11px] leading-relaxed text-stone-500">
+        <p className="mt-1 text-xs leading-relaxed text-stone-500">
           {aiMode === "openai"
             ? "Los textos se redactan con IA y el diseño se calcula en el navegador. Revisá la propuesta antes de aplicarla; si la IA falla, se usa el motor local."
             : "Reglas deterministas sobre el borrador: no usa API, claves ni costos. Siempre podés revisar la propuesta antes de aplicarla y deshacerla después."}
@@ -157,13 +157,13 @@ export function AssistantPanel({
       </div>
 
       <section>
-        <h3 className="mb-1 text-[11px] font-semibold uppercase text-stone-500">Texto</h3>
+        <h3 className="mb-1 text-xs font-semibold uppercase text-stone-500">Texto</h3>
         {textObject ? (
-          <p className="mb-2 truncate text-[11px] text-stone-600" title={textObject.text ?? ""}>
+          <p className="mb-2 truncate text-xs text-stone-600" title={textObject.text ?? ""}>
             «{textObject.text?.replace(/\s+/g, " ").trim() || "(vacío)"}»
           </p>
         ) : (
-          <p className="mb-2 rounded border border-dashed border-stone-300 bg-stone-50 px-2 py-1.5 text-[11px] leading-snug text-stone-500">
+          <p className="mb-2 rounded border border-dashed border-stone-300 bg-stone-50 px-2 py-1.5 text-xs leading-snug text-stone-500">
             Seleccioná un objeto de texto en el lienzo o en Capas para las acciones de
             redacción.
           </p>
@@ -178,7 +178,7 @@ export function AssistantPanel({
               onClick={() => {
                 if (textObject) void propose({ kind: "text", action: action.value, objectId: textObject.id });
               }}
-              className="rounded border border-stone-300 px-2 py-1 text-left text-[11px] leading-snug hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded border border-stone-300 px-2 py-1 text-left text-xs leading-snug hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {action.label}
             </button>
@@ -187,7 +187,7 @@ export function AssistantPanel({
       </section>
 
       <section className="border-t border-stone-200 pt-3">
-        <h3 className="mb-1 text-[11px] font-semibold uppercase text-stone-500">Diseño</h3>
+        <h3 className="mb-1 text-xs font-semibold uppercase text-stone-500">Diseño</h3>
         <div className="grid grid-cols-2 gap-1.5">
           {DESIGN_ASSIST_ACTIONS.map((action) => (
             <button
@@ -198,7 +198,7 @@ export function AssistantPanel({
               onClick={() => {
                 void propose({ kind: "design", action: action.value });
               }}
-              className="rounded border border-stone-300 px-2 py-1 text-left text-[11px] leading-snug hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded border border-stone-300 px-2 py-1 text-left text-xs leading-snug hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {action.label}
             </button>
@@ -207,7 +207,7 @@ export function AssistantPanel({
       </section>
 
       {busy && (
-        <p role="status" className="rounded border border-stone-200 bg-white px-2 py-1.5 text-[11px] text-stone-600">
+        <p role="status" className="rounded border border-stone-200 bg-white px-2 py-1.5 text-xs text-stone-600">
           Redactando con IA…
         </p>
       )}
@@ -218,12 +218,12 @@ export function AssistantPanel({
           className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-2.5"
         >
           <p className="text-xs font-semibold text-emerald-900">{proposal.title}</p>
-          <p className="mt-0.5 text-[11px] leading-relaxed text-emerald-900/80">
+          <p className="mt-0.5 text-xs leading-relaxed text-emerald-900/80">
             {proposal.summary}
           </p>
           <ul className="mt-2 space-y-1.5">
             {proposal.changes.map((change, index) => (
-              <li key={`${change.label}-${index}`} className="text-[11px] text-stone-700">
+              <li key={`${change.label}-${index}`} className="text-xs text-stone-700">
                 <p className="font-medium">{change.label}</p>
                 <p className="truncate text-stone-500" title={change.before}>
                   Antes: {change.before}
@@ -235,7 +235,7 @@ export function AssistantPanel({
             ))}
           </ul>
           {stale && (
-            <p className="mt-2 rounded bg-amber-100 px-2 py-1 text-[11px] text-amber-900">
+            <p className="mt-2 rounded bg-amber-100 px-2 py-1 text-xs text-amber-900">
               El borrador cambió: esta propuesta quedó vieja.
             </p>
           )}
@@ -243,7 +243,7 @@ export function AssistantPanel({
             <button
               type="button"
               onClick={apply}
-              className="flex-1 rounded bg-brand-800 px-2 py-1 text-[11px] font-medium text-white hover:bg-brand-700"
+              className="flex-1 rounded bg-brand-800 px-2 py-1 text-xs font-medium text-white hover:bg-brand-700"
             >
               Aplicar propuesta
             </button>
@@ -254,7 +254,7 @@ export function AssistantPanel({
                 setSnapshot(null);
                 setNotice("Propuesta descartada.");
               }}
-              className="rounded border border-stone-300 bg-white px-2 py-1 text-[11px] hover:bg-stone-100"
+              className="rounded border border-stone-300 bg-white px-2 py-1 text-xs hover:bg-stone-100"
             >
               Descartar
             </button>
@@ -263,7 +263,7 @@ export function AssistantPanel({
       )}
 
       {notice && (
-        <p className="rounded border border-stone-200 bg-white px-2 py-1.5 text-[11px] leading-snug text-stone-600">
+        <p className="rounded border border-stone-200 bg-white px-2 py-1.5 text-xs leading-snug text-stone-600">
           {notice}
         </p>
       )}
