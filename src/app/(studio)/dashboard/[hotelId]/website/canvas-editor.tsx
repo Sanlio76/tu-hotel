@@ -149,6 +149,7 @@ function computeGuides(
   }
 
   for (const o of others) {
+    if (o.hidden) continue;
     checkX(o.x);
     checkX(o.x + o.w / 2);
     checkX(o.x + o.w);
@@ -1466,6 +1467,7 @@ export function CanvasEditor({
         .filter(
           (o) =>
             !o.locked &&
+            !o.hidden &&
             o.x < right &&
             o.x + o.w > left &&
             o.y < bottom &&
@@ -1790,6 +1792,7 @@ export function CanvasEditor({
               }}
             >
               {objects.map((obj) => {
+                if (obj.hidden) return null;
                 const pts = pathPoints(obj);
                 const showPoints =
                   !obj.locked &&

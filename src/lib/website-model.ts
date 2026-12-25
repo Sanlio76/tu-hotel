@@ -106,6 +106,14 @@ export type CanvasObject = {
   mobileOrder?: number;
   /** Grupo: los objetos con el mismo valor se seleccionan y mueven juntos. */
   groupId?: string;
+  /** Nombre puesto a mano en Capas (Fase 2A); si falta, se deriva del contenido como siempre. */
+  name?: string;
+  /**
+   * Oculto desde Capas (Fase 2A): no se dibuja en el lienzo ni en el sitio y
+   * no cuenta para el alto, la pila celular, los enlaces ni los avisos de
+   * publicación. Si falta, el objeto se ve como siempre.
+   */
+  hidden?: boolean;
   /**
    * Giro del objeto en grados (−180 a 180), sobre su centro.
    * Si falta o es 0, no gira: los objetos existentes no cambian.

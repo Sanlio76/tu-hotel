@@ -64,6 +64,9 @@ import {
 import { GuestScreensRail } from "./guest-screens-rail";
 import { SiteIcon, type SiteIconName } from "./site-icons";
 import { PosiGrid } from "./properties-posi-grid";
+import { objectDisplayName, withObjectName, withObjectsHidden } from "@/lib/canvas-layers";
+
+import { LayersPanel } from "./layers-panel";
 import { GuestScreensOptions } from "./guest-screens-options";
 import { GuestScreenPreview } from "./guest-screen-preview";
 import {
@@ -308,16 +311,7 @@ function ColorField({
 }
 
 function layerLabel(o: CanvasObject): string {
-  if (o.type === "text") return (o.text ?? "").split("\n")[0].trim() || "Texto";
-  if (o.type === "image") return o.alt?.trim() || "Imagen";
-  if (o.type === "carousel") return `Carrusel · ${o.images?.length ?? 0} fotos`;
-  if (o.type === "button") return `Botón · ${o.label?.trim() || "Reservar"}`;
-  if (o.type === "shape") {
-    return o.shape === "ellipse" ? "Elipse" : o.shape === "line" ? "Línea" : "Rectángulo";
-  }
-  if (o.type === "path") return "Trazo libre";
-  if (o.type === "video") return o.alt?.trim() || "Video";
-  return "Widget de reservas";
+  return objectDisplayName(o);
 }
 
 /** ¿El color de texto es demasiado claro sobre la tarjeta blanca de la lista del teléfono? */
@@ -1285,6 +1279,43 @@ export function WebsiteEditor({
       }),
       false,
     );
+  }
+
+  /** Capas (Fase 2A): mostrar/ocultar en un solo paso de deshacer. */
+  function setObjectsHidden(ids: string[], hidden: boolean) {
+    applyDraft(
+      commitActive({ objects: withObjectsHidden(activeCanvas.objects, ids, hidden) }),
+      false,
+    );
+  }
+
+  /** Capas (Fase 2A): renombrar en un solo paso (sin cambio, sin paso). */
+  function renameLayerObject(id: string, name: string) {
+    const next = withObjectName(activeCanvas.objects, id, name);
+    if (next === activeCanvas.objects) return;
+    applyDraft(commitActive({ objects: next }), false);
+  }
+
+  /** Capas (Fase 2A): reordenar la pila en un solo paso. */
+  function reorderLayers(nextObjects: CanvasObject[]) {
+    if (nextObjects === activeCanvas.objects) return;
+    applyDraft(commitActive({ objects: nextObjects }), false);
+  }
+
+  /** Capas (Fase 2A): clic selecciona el objeto o su grupo; Shift suma o quita el grupo. */
+  function toggleLayerSelect(id: string, additive: boolean) {
+    const obj = activeCanvas.objects.find((o) => o.id === id);
+    if (!obj) return;
+    setSelectedIds((ids) => {
+      const grupo = obj.groupId
+        ? activeCanvas.objects.filter((x) => x.groupId === obj.groupId).map((x) => x.id)
+        : [obj.id];
+      if (!additive) return grupo;
+      const yaEstaba = grupo.every((x) => ids.includes(x));
+      return yaEstaba
+        ? ids.filter((x) => !grupo.includes(x))
+        : [...ids, ...grupo.filter((x) => !ids.includes(x))];
+    });
   }
 
   /** Agrupa la selección: al tocar uno se seleccionan y mueven todos. */
@@ -2913,63 +2944,17 @@ export function WebsiteEditor({
                   Capas de «{pages[activePage]?.title}»
                 </h2>
               <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
-                <button
-                  type="button"
-                  onClick={() => setSelectedIds([])}
-                  className={`mb-1 flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-xs ${
-                    selectedIds.length === 0 ? "bg-[var(--sit-accent,#134E48)] text-white" : "text-stone-600 hover:bg-stone-200/70"
-                  }`}
-                >
-                  <SiteIcon name="rect" className="h-4 w-4 shrink-0" />
-                  <span className="truncate">Lienzo / fondo</span>
-                </button>
-                {[...activeCanvas.objects].reverse().map((o) => (
-                  <div key={o.id} className="mb-1 flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={(e) =>
-                        setSelectedIds((ids) => {
-                          const grupo = o.groupId
-                            ? activeCanvas.objects.filter((x) => x.groupId === o.groupId).map((x) => x.id)
-                            : [o.id];
-                          if (!e.shiftKey) return grupo;
-                          const yaEstaba = grupo.every((id) => ids.includes(id));
-                          return yaEstaba
-                            ? ids.filter((id) => !grupo.includes(id))
-                            : [...ids, ...grupo.filter((id) => !ids.includes(id))];
-                        })
-                      }
-                      title="Clic para seleccionar · Shift+clic para sumar a la selección"
-                      className={`flex min-w-0 flex-1 items-center gap-1.5 rounded px-2 py-1 text-left text-xs ${
-                        selectedIds.includes(o.id) ? "bg-[var(--sit-accent,#134E48)] text-white" : "text-stone-600 hover:bg-stone-200/70"
-                      }`}
-                    >
-                      <SiteIcon name={layerIcon(o)} className="h-4 w-4 shrink-0 opacity-70" />
-                      <span className={`truncate ${o.locked ? "italic opacity-60" : ""}`}>{layerLabel(o)}</span>
-                      {o.groupId && (
-                        <span className="ml-auto shrink-0 text-xs opacity-70" title="Agrupado con otros objetos">
-                          <SiteIcon name="chain" className="h-4 w-4" />
-                        </span>
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => toggleLock([o.id], !o.locked)}
-                      title={o.locked ? "Desbloquear" : "Bloquear"}
-                      aria-label={o.locked ? `Desbloquear ${layerLabel(o)}` : `Bloquear ${layerLabel(o)}`}
-                      className={`shrink-0 rounded px-1 py-1 text-xs leading-none hover:bg-stone-200/70 ${
-                        o.locked ? "opacity-100" : "opacity-40"
-                      }`}
-                    >
-                      <SiteIcon name={o.locked ? "lock" : "unlock"} className="h-4 w-4" />
-                    </button>
-                  </div>
-                ))}
-                {activeCanvas.objects.length === 0 && (
-                  <p className="px-2 py-3 text-xs text-stone-400">
-                    Todavía no hay objetos. Usá las herramientas del lienzo.
-                  </p>
-                )}
+                <LayersPanel
+                  objects={activeCanvas.objects}
+                  selectedIds={selectedIds}
+                  canvasSelected={selectedIds.length === 0}
+                  onSelectCanvas={() => setSelectedIds([])}
+                  onToggleSelect={toggleLayerSelect}
+                  onToggleLock={toggleLock}
+                  onSetHidden={setObjectsHidden}
+                  onRename={renameLayerObject}
+                  onReorder={reorderLayers}
+                />
               </div>
               </div>
             )}

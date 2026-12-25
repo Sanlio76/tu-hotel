@@ -10828,6 +10828,19 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente:** Fase 2A (Capas) en rama nueva desde `master`, sin mergear ni publicar; la 2B recién después. Punto de vuelta inmediato: `c28c6d06…`. El PR #282 (0155) sigue abierto sin mergear ni aplicar.
 
+## 2026-12-25 02:57 (-03:00) - Fase 2A del editor: Capas con grupos, renombrar, ocultar y reordenar (rama feat-editor-fase2a, sin mergear) (8.437)
+
+**Contexto:** Parte 3 de la autorización del 25/12, solo tras publicar la Fase 1 en verde. Rama nueva `feat-editor-fase2a` desde `master` publicado (`60b894f`). Sin migraciones, sin escribir en la base remota de forma permanente (las capturas locales restauran la demo), sin login en producción y sin mergear ni publicar esta fase. La 2B no empezó.
+
+**Hecho comprobado:**
+- **Panel Capas nuevo** (`layers-panel.tsx`, cableado mínimo en `editor.tsx`): la lista va de encima hacia abajo; cada grupo se muestra junto con cabecera «Grupo · N objetos» plegable (abierto/cerrado solo en la vista) y se selecciona, bloquea, oculta y reordena entero. Por objeto: ojo mostrar/ocultar, candado como siempre, lápiz para renombrar (doble clic en la fila también; vacío vuelve al nombre de siempre) y Subir/Bajar. Reordenar también con teclado (botones y Alt+Flecha arriba/abajo sobre la fila) y arrastrando la fila o la cabecera del grupo. Cada cambio de orden, nombre o visibilidad entra en **un solo paso de deshacer** (confirmación única al soltar/Enter/salida; sin cambio no hay paso), con pruebas del cálculo puro.
+- **Campos nuevos opcionales** en el objeto: `name` (a mano, recortado, máx. 60) y `hidden`; validados en `website-schema.ts`. El nombre visible (`objectDisplayName` en `canvas-layers.ts`) manda si está puesto y si no deriva del contenido como hoy: un sitio sin `name` ni `hidden` se ve y se publica igual.
+- **Lo oculto no cuenta:** no se dibuja en el lienzo del editor ni en el sitio (versión computadora y pila celular, vía filtro único en `site-visual` y en `buildMobileStack`), no cuenta para el alto del contenido (`contentBottom`), no va a la pila ni al panel «Orden en celular», sus enlaces no suman en los conteos del panel Páginas ni en el tablero, y no frena ni avisa al publicar (fotos sin descripción y botones sin destino los ignoran). Se vuelve a mostrar desde Capas (también el grupo entero). En el lienzo tampoco lo agarran el marco de selección, las guías de ajuste ni el clic.
+- **Verificación:** typecheck 0, lint 0, `npm test` **709 + 497** (16 pruebas nuevas de capas y de lo oculto); E2E `editor.spec.ts` una corrida completa con 15 passed y 1 falla de localizador por los botones nuevos de la fila (regex de la spec anclada al nombre exacto), re-corrida dirigida en verde: **16 passed** entre corridas. Suite completa no corrida.
+- **Capturas locales `p12-*` miradas** (la demo quedó restaurada e igual a la copia, verificado leyendo): lista de Capas, título oculto que desaparece del lienzo, renombre aplicado, grupo abierto y cerrado y arrastre que reordena la lista.
+
+**Pendiente:** revisión del PR de la 2A y **freno**: sin mergear ni publicar; la Fase 2B (Selección) arranca recién con tu OK. Worker en vivo: `d10dda2e…` (Fase 1). El PR #282 (0155) sigue abierto sin mergear ni aplicar.
+
 ## 2026-12-24 20:50 (-03:00) - Correcciones de la Fase 1 del editor (PR #303): grilla de posición, panel superpuesto, símbolos y contraste (8.435)
 
 **Contexto:** correcciones pedidas por el responsable sobre la misma rama de la Fase 1, sin aprobarla todavía. Sin escribir en la base remota, sin migraciones y sin publicar; capturas solo en local.

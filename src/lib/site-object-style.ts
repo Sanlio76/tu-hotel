@@ -76,6 +76,7 @@ export function imagesMissingAlt(content: WebsiteContent): MissingAlt[] {
   const missing: MissingAlt[] = [];
   contentPages(content).forEach((page, pageIndex) => {
     for (const obj of page.canvas.objects) {
+      if (obj.hidden) continue;
       if (obj.type === "image" && obj.url && !obj.alt?.trim()) {
         missing.push({ pageIndex, pageTitle: page.title, id: obj.id });
       }

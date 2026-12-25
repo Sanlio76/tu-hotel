@@ -42,7 +42,9 @@ export type SiteIconName =
   | "arrowDown"
   | "arrowUpRight"
   | "close"
-  | "rotate";
+  | "rotate"
+  | "pencil"
+  | "grip";
 
 const PATHS: Record<SiteIconName, React.ReactNode> = {
   select: <path d="M5 3l14 6.5-6 1.8L11.5 17z" />,
@@ -198,6 +200,22 @@ const PATHS: Record<SiteIconName, React.ReactNode> = {
     <>
       <path d="M20 12a8 8 0 1 1-2.3-5.6" />
       <path d="M20 3v5h-5" />
+    </>
+  ),
+  pencil: (
+    <>
+      <path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z" />
+      <path d="M14.5 6.5l3 3" />
+    </>
+  ),
+  grip: (
+    <>
+      <circle cx="9" cy="6" r="1.4" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="6" r="1.4" fill="currentColor" stroke="none" />
+      <circle cx="9" cy="12" r="1.4" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="12" r="1.4" fill="currentColor" stroke="none" />
+      <circle cx="9" cy="18" r="1.4" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="18" r="1.4" fill="currentColor" stroke="none" />
     </>
   ),
 };

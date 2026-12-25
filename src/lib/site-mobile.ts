@@ -55,7 +55,7 @@ function isDecorativeShapeAlone(obj: CanvasObject): boolean {
 
 export function buildMobileStack(objects: CanvasObject[]): MobileGroup[] {
   const indexed = objects.map((obj, index) => ({ obj, index }));
-  const visible = indexed.filter(({ obj }) => obj.mobileHidden !== true);
+  const visible = indexed.filter(({ obj }) => obj.mobileHidden !== true && obj.hidden !== true);
 
   const backgrounds = visible.filter(({ obj }) => isBackgroundCandidate(obj));
   const texts = visible.filter(({ obj }) => obj.type === "text");
@@ -143,7 +143,8 @@ export function mobileOrderEntries(objects: CanvasObject[]): MobileOrderEntry[] 
     return { object: group.object, texts: [], hidden: false };
   });
   for (const obj of objects) {
-    if (!shown.has(obj.id)) entries.push({ object: obj, texts: [], hidden: true });
+    // Los ocultos en Capas no van a la pila ni al panel: se manejan desde Capas.
+    if (!shown.has(obj.id) && !obj.hidden) entries.push({ object: obj, texts: [], hidden: true });
   }
   return entries;
 }
