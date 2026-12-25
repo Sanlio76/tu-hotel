@@ -759,6 +759,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** Contenido/Diseño/Posición + la grilla X/Y/Giro/Ancho/Alto aplican al panel de **una** selección; con varios elegidos el panel conserva su estructura actual (alinear, selección, acciones). La pestaña Diseño solo aparece en texto/imagen/botón, que son los tipos con secciones de diseño propias; la barra flotante de alineación con selector Entre ellos/Al lienzo llega en la Fase 2B, no ahora.
 - **Impacto si cambia:** si con selección múltiple también se pidieran pestañas, habría que repartir sus secciones (alinear/selección) entre Diseño y Posición sin perder funciones, y la grilla permanente no tendría un solo X/Y para mostrar.
 
+## A-214 - El panel del riel se superpone por debajo de 1280 px y la grilla de posición confirma al salir (D-399)
+
+- **Supuesto:** abrir el panel del riel superpuesto (desde los 88 px, con X para cerrar) por debajo de 1280 px no achica el lienzo y alcanza para que a 640–1200 px no se pierda ancho de trabajo; la grilla X/Y/Giro/Ancho/Alto aplica con Enter o al salir del campo (vacío/inválido vuelve al anterior, Esc cancela) en vez de en cada tecla, con remontaje por campo solo cuando cambia su propio valor para no perder el foco al tabular.
+- **Impacto si cambia:** si en vez de superponer se pidiera achicar el lienzo también en ese rango, la zona de trabajo volvería a perder ancho; si la grilla aplicara en cada tecla, un solo deshacer podría no revertir un número tipeado completo.
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.

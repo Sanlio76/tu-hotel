@@ -30,7 +30,19 @@ export type SiteIconName =
   | "button"
   | "chevronDown"
   | "chevronUp"
-  | "copy";
+  | "copy"
+  | "eye"
+  | "eyeOff"
+  | "home"
+  | "swapH"
+  | "swapV"
+  | "arrowLeft"
+  | "arrowRight"
+  | "arrowUp"
+  | "arrowDown"
+  | "arrowUpRight"
+  | "close"
+  | "rotate";
 
 const PATHS: Record<SiteIconName, React.ReactNode> = {
   select: <path d="M5 3l14 6.5-6 1.8L11.5 17z" />,
@@ -145,6 +157,47 @@ const PATHS: Record<SiteIconName, React.ReactNode> = {
     <>
       <rect x="9" y="9" width="12" height="12" rx="2" />
       <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+    </>
+  ),
+  eye: (
+    <>
+      <path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  eyeOff: (
+    <>
+      <path d="M10.7 6.1A9.8 9.8 0 0 1 12 6c6.5 0 10 6 10 6a17.6 17.6 0 0 1-2.5 2.9M6.6 6.9A16.9 16.9 0 0 0 2 12s3.5 6 10 6c1.5 0 2.9-.4 4.1-1" />
+      <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+      <path d="M3 3l18 18" />
+    </>
+  ),
+  home: (
+    <>
+      <path d="M3 10.5L12 3l9 7.5" />
+      <path d="M5 9.5V21h14V9.5" />
+    </>
+  ),
+  swapH: (
+    <>
+      <path d="M4 7h13M13 3l4 4-4 4M20 17H7M11 13l-4 4 4 4" />
+    </>
+  ),
+  swapV: (
+    <>
+      <path d="M7 4v13M4 13l3 3 3-3M17 20V7M14 11l3-3 3 3" />
+    </>
+  ),
+  arrowLeft: <path d="M19 12H5M11 6l-6 6 6 6" />,
+  arrowRight: <path d="M5 12h14M13 6l6 6-6 6" />,
+  arrowUp: <path d="M12 19V5M6 11l6-6 6 6" />,
+  arrowDown: <path d="M12 5v14M6 13l6 6 6-6" />,
+  arrowUpRight: <path d="M7 17L17 7M8 7h9v9" />,
+  close: <path d="M6 6l12 12M18 6L6 18" />,
+  rotate: (
+    <>
+      <path d="M20 12a8 8 0 1 1-2.3-5.6" />
+      <path d="M20 3v5h-5" />
     </>
   ),
 };

@@ -19,6 +19,7 @@ import {
   type GuestScreenId,
   type GuestScreensOptions,
 } from "@/lib/guest-screens";
+import { SiteIcon } from "./site-icons";
 import type { WebsiteContent } from "@/lib/website-model";
 import { homeCoverPhoto } from "@/lib/website-model";
 
@@ -179,7 +180,8 @@ export function GuestScreensOptions({
                 disabled={rows.findIndex((r) => r.def.id === parsed.partId) === 0}
                 className="min-h-11 flex-1 rounded-lg border border-stone-300 bg-white px-2 text-xs font-semibold text-stone-700 outline-none hover:bg-stone-100 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-brand-600/40"
               >
-                ← Subir
+                <SiteIcon name="arrowLeft" className="mr-1 inline h-4 w-4 align-[-3px]" />
+                Subir
               </button>
               <button
                 type="button"
@@ -189,7 +191,8 @@ export function GuestScreensOptions({
                 }
                 className="min-h-11 flex-1 rounded-lg border border-stone-300 bg-white px-2 text-xs font-semibold text-stone-700 outline-none hover:bg-stone-100 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-brand-600/40"
               >
-                Bajar →
+                Bajar{" "}
+                <SiteIcon name="arrowRight" className="inline h-4 w-4 align-[-3px]" />
               </button>
             </div>
           )}

@@ -15,11 +15,13 @@ import {
 } from "@/lib/guest-screens";
 import type { WebsiteContent } from "@/lib/website-model";
 
+import { SiteIcon } from "./site-icons";
+
 /**
  * Riel izquierdo de las pantallas del huésped (Etapa 2): selector de pantalla
  * (Reservar en una sola vista, como en la web) y la lista «Lo que viene en la
  * pantalla». La lista se elige también con teclado (Tab + Enter/Espacio,
- * ↑/↓ para recorrer). Solo se puede mover lo que de verdad cambia en la web
+ * flechas para recorrer). Solo se puede mover lo que de verdad cambia en la web
  * (`GUEST_MOVABLE_PARTS`): la portada va siempre arriba y el resumen siempre
  * al costado, sin flechas ni arrastre. Las opciones de la parte elegida y las
  * generales viven en el panel derecho.
@@ -248,7 +250,7 @@ export function GuestScreensRail({
                                   }}
                                   className="grid h-11 w-8 place-items-center rounded text-stone-600 outline-none hover:bg-stone-100 disabled:opacity-30 focus-visible:ring-2 focus-visible:ring-brand-600/40"
                                 >
-                                  ↑
+                                  <SiteIcon name="arrowUp" className="h-4 w-4" />
                                 </button>
                                 <button
                                   type="button"
@@ -260,7 +262,7 @@ export function GuestScreensRail({
                                   }}
                                   className="grid h-11 w-8 place-items-center rounded text-stone-600 outline-none hover:bg-stone-100 disabled:opacity-30 focus-visible:ring-2 focus-visible:ring-brand-600/40"
                                 >
-                                  ↓
+                                  <SiteIcon name="arrowDown" className="h-4 w-4" />
                                 </button>
                               </>
                             )}

@@ -291,7 +291,7 @@ test.describe("editor del sitio", () => {
         page.getByRole("button", { name: "Nuestras habitaciones, con vista.", exact: true }),
       ).toHaveCount(0);
       await expect(
-        page.getByRole("button", { name: "Nuestras habitaciones, con vista.", exact: true }),
+        page.getByRole("button", { name: /nuestras\s+habitaciones\s+,\s+con vista/ }),
       ).toBeVisible();
     } finally {
       await restoreWebsite(snapshot);
@@ -818,7 +818,7 @@ test.describe("editor del sitio", () => {
     await login(page, DEMO.owner.email, DEMO.owner.password);
     await page.goto(`/dashboard/${DEMO_HOTEL_ID}/website`);
 
-    const back = page.getByRole("link", { name: "← Panel" });
+    const back = page.getByRole("link", { name: "Panel", exact: true });
     await expect(back).toBeVisible();
     const desktopBox = await back.boundingBox();
     expect(desktopBox).toBeTruthy();
@@ -1134,7 +1134,7 @@ test.describe("editor del sitio", () => {
       // Avisos: el botón roto y la página a la que no se llega; conteo «2 →» en Inicio.
       await expect(revisar.getByText("«Botón · QA Roto» en «Inicio» lleva a «vieja», que ya no existe.")).toBeVisible();
       await expect(revisar.getByText("«Contacto» no está en el menú y ningún botón lleva a ella.")).toBeVisible();
-      await expect(panel.getByTestId("outgoing-count")).toHaveText("2 →");
+      await expect(panel.getByTestId("outgoing-count")).toContainText("2");
 
       // «Ir al botón» lleva a editar Inicio con el botón seleccionado.
       await revisar.getByRole("button", { name: "Ir al botón" }).click();

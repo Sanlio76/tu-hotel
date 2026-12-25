@@ -148,8 +148,8 @@ function Section({
     >
       <summary className="flex cursor-pointer list-none items-center justify-between py-0.5 text-xs font-semibold uppercase text-stone-500 [&::-webkit-details-marker]:hidden">
         {title}
-        <span className="text-xs text-stone-400 transition-transform group-open:rotate-180">
-          ▾
+        <span className="inline-flex text-stone-400 transition-transform group-open:rotate-180">
+          <SiteIcon name="chevronDown" className="h-3.5 w-3.5" />
         </span>
       </summary>
       <div className="mt-1.5 space-y-2">{children}</div>
@@ -318,6 +318,19 @@ function layerLabel(o: CanvasObject): string {
   if (o.type === "path") return "Trazo libre";
   if (o.type === "video") return o.alt?.trim() || "Video";
   return "Widget de reservas";
+}
+
+/** ¿El color de texto es demasiado claro sobre la tarjeta blanca de la lista del teléfono? */
+function textColorIsLight(hex: string | undefined): boolean {
+  if (!hex) return false;
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return false;
+  let h = m[1];
+  if (h.length === 3) h = h.split("").map((c) => c + c).join("");
+  const r = parseInt(h.slice(0, 2), 16) / 255;
+  const g = parseInt(h.slice(2, 4), 16) / 255;
+  const b = parseInt(h.slice(4, 6), 16) / 255;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.6;
 }
 
 function layerIcon(o: CanvasObject): SiteIconName {
@@ -1085,7 +1098,7 @@ export function WebsiteEditor({
       "h-7 rounded bg-stone-800 px-1.5 text-xs text-white outline-none focus:ring-1 focus:ring-white/60";
     const barButton = "h-7 rounded px-2 text-xs hover:bg-white/15";
     const linkOpen = linkPopoverFor === obj.id;
-    const linkButton = (label: string) => (
+    const linkButton = (label: React.ReactNode) => (
       <div className="relative">
         <button
           type="button"
@@ -1163,7 +1176,12 @@ export function WebsiteEditor({
             />
           </label>
           <span className="mx-0.5 h-5 w-px bg-white/20" />
-          {linkButton("🔗 Enlace")}
+          {linkButton(
+            <>
+              <SiteIcon name="chain" className="mr-1 inline h-4 w-4 align-[-3px]" />
+              Enlace
+            </>,
+          )}
         </>
       );
     }
@@ -1188,7 +1206,12 @@ export function WebsiteEditor({
             }}
           />
           <span className="mx-0.5 h-5 w-px bg-white/20" />
-          {linkButton("🔗 Enlace")}
+          {linkButton(
+            <>
+              <SiteIcon name="chain" className="mr-1 inline h-4 w-4 align-[-3px]" />
+              Enlace
+            </>,
+          )}
         </>
       );
     }
@@ -1203,7 +1226,11 @@ export function WebsiteEditor({
             onChange={(e) => updateObject(obj.id, { label: e.target.value })}
             className={`${barInput} w-36`}
           />
-          {linkButton("Acción ▾")}
+          {linkButton(
+            <>
+              Acción <SiteIcon name="chevronDown" className="inline h-4 w-4 align-[-3px]" />
+            </>,
+          )}
         </>
       );
     }
@@ -1459,7 +1486,8 @@ export function WebsiteEditor({
             title="Distribuir horizontalmente (centros equidistantes)"
             className="flex-1 rounded border border-stone-300 px-1 py-0.5 text-xs hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            ⇔ Distribuir
+            <SiteIcon name="swapH" className="mr-1 inline h-4 w-4 align-[-3px]" />
+            Distribuir
           </button>
           <button
             type="button"
@@ -1468,7 +1496,8 @@ export function WebsiteEditor({
             title="Distribuir verticalmente (centros equidistantes)"
             className="flex-1 rounded border border-stone-300 px-1 py-0.5 text-xs hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            ⇕ Distribuir
+            <SiteIcon name="swapV" className="mr-1 inline h-4 w-4 align-[-3px]" />
+            Distribuir
           </button>
         </div>
       </section>
@@ -1576,7 +1605,7 @@ export function WebsiteEditor({
                 aria-label={`Subir ${layerLabel(entry.object)}`}
                 className="rounded px-1 hover:bg-stone-100 disabled:opacity-30"
               >
-                ↑
+                <SiteIcon name="arrowUp" className="h-4 w-4" />
               </button>
               <button
                 type="button"
@@ -1585,7 +1614,7 @@ export function WebsiteEditor({
                 aria-label={`Bajar ${layerLabel(entry.object)}`}
                 className="rounded px-1 hover:bg-stone-100 disabled:opacity-30"
               >
-                ↓
+                <SiteIcon name="arrowDown" className="h-4 w-4" />
               </button>
               <button
                 type="button"
@@ -1594,7 +1623,7 @@ export function WebsiteEditor({
                 title="Ocultar solo en celular"
                 className="rounded px-1 hover:bg-stone-100"
               >
-                👁
+                <SiteIcon name="eye" className="h-4 w-4" />
               </button>
             </li>
           ))}
@@ -1616,7 +1645,7 @@ export function WebsiteEditor({
                     title="Mostrar en celular"
                     className="rounded px-1 text-stone-600 hover:bg-stone-100"
                   >
-                    🙈
+                    <SiteIcon name="eyeOff" className="h-4 w-4" />
                   </button>
                 </li>
               ))}
@@ -1649,7 +1678,7 @@ export function WebsiteEditor({
             aria-label="Volver al panel"
             className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-[var(--sit-radius-btn,12px)] border border-[var(--sit-line,#E4E4DF)] bg-white px-2.5 text-sm font-bold text-[var(--sit-ink,#1C2624)] hover:bg-stone-100"
           >
-            ←
+            <SiteIcon name="arrowLeft" className="h-5 w-5" />
           </Link>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-base leading-tight font-extrabold text-[var(--sit-ink,#1C2624)]">
@@ -1725,7 +1754,7 @@ export function WebsiteEditor({
             >
               {pages.map((page, index) => (
                 <option key={page.slug} value={index}>
-                  {index === 0 ? "⌂ " : ""}
+                  {""}
                   {page.title}
                 </option>
               ))}
@@ -1746,6 +1775,12 @@ export function WebsiteEditor({
                   type="button"
                   onClick={() => setPhoneEditId(obj.id)}
                   aria-label={`Editar ${layerLabel(obj)}`}
+                  style={
+                    obj.type === "text" &&
+                    textColorIsLight(obj.color ?? draft.theme.text)
+                      ? { backgroundColor: "#16181D" }
+                      : undefined
+                  }
                   className="block w-full overflow-hidden rounded-[var(--sit-radius-card,18px)] border border-[var(--sit-line,#E4E4DF)] bg-[var(--sit-surface,#FFFFFF)] p-4 text-left shadow-sm active:bg-stone-50"
                 >
                   {obj.type === "text" && (
@@ -2490,11 +2525,22 @@ export function WebsiteEditor({
           onClick={leaveToPanel}
           className="inline-flex h-8 items-center rounded-lg border border-stone-300 bg-white px-2.5 text-xs font-medium text-stone-700 hover:bg-stone-100"
         >
-          ← Panel
+          <SiteIcon name="arrowLeft" className="mr-1 h-4 w-4" />
+          Panel
         </Link>
         <span className="flex min-w-0 items-center gap-2 border-l border-[var(--sit-line,#E4E4DF)] pl-3">
           <BrandLogo size="sm" showText={false} />
           <span className="max-w-[180px] truncate text-sm font-semibold text-stone-800">{hotelName}</span>
+          <span
+            role="status"
+            aria-live="polite"
+            data-testid="save-status"
+            className={`max-w-[220px] truncate text-xs ${
+              saveStatus.kind === "offline" || saveStatus.kind === "error" ? "text-red-700" : "text-stone-500"
+            }`}
+          >
+            {autosaveLabel(saveStatus, nowTick)}
+          </span>
         </span>
 
         {isMulti && (
@@ -2507,7 +2553,7 @@ export function WebsiteEditor({
             >
               {pages.map((page, index) => (
                 <option key={page.slug} value={index}>
-                  {index === 0 ? "⌂ " : ""}
+                  {""}
                   {page.title}
                 </option>
               ))}
@@ -2585,16 +2631,6 @@ export function WebsiteEditor({
         </div>
 
         <div className="ml-auto flex items-center gap-1.5">
-          <span
-            role="status"
-            aria-live="polite"
-            data-testid="save-status"
-            className={`max-w-[220px] truncate text-xs ${
-              saveStatus.kind === "offline" || saveStatus.kind === "error" ? "text-red-700" : "text-stone-500"
-            }`}
-          >
-            {autosaveLabel(saveStatus, nowTick)}
-          </span>
           <span
             className={`rounded-full px-2 py-0.5 text-xs font-medium ${
               hasChanges ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"
@@ -2719,7 +2755,8 @@ export function WebsiteEditor({
                     onClick={() => setMoreMenuOpen(false)}
                     className="block w-full rounded px-2 py-1.5 text-left hover:bg-stone-100"
                   >
-                    Ir a la web ↗
+                    Ir a la web{" "}
+                    <SiteIcon name="arrowUpRight" className="inline h-4 w-4 align-[-3px]" />
                   </a>
                 ) : null}
                 <button
@@ -2743,7 +2780,7 @@ export function WebsiteEditor({
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1 overflow-hidden">
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {/* Riel izquierdo (88 px) */}
         <nav aria-label="Paneles del editor" className="flex w-[88px] shrink-0 flex-col items-center gap-1 border-r border-[var(--sit-line,#E6E8EE)] bg-white py-2">
           {railItems.map((item) => (
@@ -2769,8 +2806,21 @@ export function WebsiteEditor({
         {railPanel && (
           <aside
             aria-label={railItems.find((item) => item.id === railPanel)?.label}
-            className="flex w-[300px] shrink-0 flex-col overflow-y-auto border-r border-[var(--sit-line,#E6E8EE)] bg-white"
+            className="absolute inset-y-0 left-[88px] z-30 flex w-[300px] max-w-[80vw] shrink-0 flex-col overflow-y-auto border-r border-[var(--sit-line,#E6E8EE)] bg-white shadow-xl min-[1280px]:static min-[1280px]:shadow-none"
           >
+            <div className="flex items-center justify-between px-5 pt-3">
+              <span className="text-xs font-semibold tracking-wider text-stone-500 uppercase">
+                {railItems.find((item) => item.id === railPanel)?.label}
+              </span>
+              <button
+                type="button"
+                onClick={() => setRailPanel(null)}
+                aria-label="Cerrar panel"
+                className="grid h-11 w-11 place-items-center rounded-lg text-stone-600 outline-none hover:bg-stone-100 focus-visible:ring-2 focus-visible:ring-brand-600/40"
+              >
+                <SiteIcon name="close" className="h-5 w-5" />
+              </button>
+            </div>
             {railPanel === "add" && (
               <div className="space-y-5 p-5">
                 <h2 className="text-lg font-bold text-[var(--sit-ink,#16181D)]">Agregar a la página</h2>
@@ -2870,7 +2920,7 @@ export function WebsiteEditor({
                     selectedIds.length === 0 ? "bg-[var(--sit-accent,#134E48)] text-white" : "text-stone-600 hover:bg-stone-200/70"
                   }`}
                 >
-                  <span className="text-xs">▢</span>
+                  <SiteIcon name="rect" className="h-4 w-4 shrink-0" />
                   <span className="truncate">Lienzo / fondo</span>
                 </button>
                 {[...activeCanvas.objects].reverse().map((o) => (
@@ -3138,7 +3188,7 @@ export function WebsiteEditor({
             />
           )}
           {!guestScreen && canvasMounted && (
-            <div className="absolute right-3 bottom-3 z-20" data-menu-root>
+            <div className="absolute right-3 bottom-3 z-20 max-[900px]:bottom-20" data-menu-root>
               <button
                 type="button"
                 onClick={() => setZoomMenuOpen((v) => !v)}
@@ -3336,7 +3386,7 @@ export function WebsiteEditor({
               )}
 
               <PosiGrid
-                key={`${selected.id}:${selected.x}:${selected.y}:${selected.w}:${selected.h}:${rotationOf(selected)}`}
+                key={selected.id}
                 x={selected.x}
                 y={selected.y}
                 w={selected.w}
@@ -3964,14 +4014,16 @@ export function WebsiteEditor({
                     onClick={() => moveLayer(1)}
                     className="flex-1 rounded border border-stone-300 px-2 py-1 text-xs hover:bg-stone-100"
                   >
-                    ▲ Subir
+                    <SiteIcon name="chevronUp" className="mr-1 inline h-4 w-4 align-[-3px]" />
+                    Subir
                   </button>
                   <button
                     type="button"
                     onClick={() => moveLayer(-1)}
                     className="flex-1 rounded border border-stone-300 px-2 py-1 text-xs hover:bg-stone-100"
                   >
-                    ▼ Bajar
+                    <SiteIcon name="chevronDown" className="mr-1 inline h-4 w-4 align-[-3px]" />
+                    Bajar
                   </button>
                 </div>
                 <button

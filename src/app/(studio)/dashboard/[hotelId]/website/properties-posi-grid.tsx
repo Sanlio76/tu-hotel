@@ -5,29 +5,52 @@ import { useState } from "react";
 import type { CanvasObject } from "@/lib/website";
 
 /**
- * Grilla permanente de posición y tamaño del panel de propiedades (Fase 1):
- * X, Y, Giro, Ancho y Alto siempre a la vista, arriba de las pestañas. El
- * número se aplica con Enter o al salir del campo (no en cada tecla), a
- * diferencia de los campos de la pestaña Posición.
+ * Grilla permanente de posición y tamaño del panel de propiedades (Fase 1,
+ * correcciones): X, Y, Giro en la primera fila y Ancho, Alto en la segunda,
+ * sin flechitas de número. El valor se aplica con Enter o al salir del campo;
+ * un campo vacío o inválido vuelve al anterior, Esc cancela y, si el número
+ * se ajusta a un límite, el campo muestra el valor aplicado. Tabular entre
+ * campos no desmonta la grilla: cada campo se remonta solo cuando cambia su
+ * propio valor (después de aplicar), nunca mientras se tipea.
  */
 
 type PosiPatch = Partial<Pick<CanvasObject, "x" | "y" | "w" | "h" | "rotation">>;
+
+/** Resuelve lo tipeado contra el valor anterior: vacío/inválido vuelve al anterior; si no, aplica con límites. */
+export function resolvePosiCommit(
+  text: string,
+  previous: number,
+  opts?: { min?: number; max?: number },
+): number {
+  const trimmed = text.trim();
+  if (trimmed === "") return previous;
+  const parsed = Number(trimmed);
+  if (!Number.isFinite(parsed)) return previous;
+  let value = parsed;
+  if (opts?.min !== undefined) value = Math.max(opts.min, value);
+  if (opts?.max !== undefined) value = Math.min(opts.max, value);
+  return value;
+}
 
 function PosiField({
   label,
   value,
   disabled,
+  min,
+  max,
   onCommit,
 }: {
   label: string;
   value: number;
   disabled?: boolean;
+  min?: number;
+  max?: number;
   onCommit: (v: number) => void;
 }) {
   const [draft, setDraft] = useState(() => String(Math.round(value)));
   const commit = () => {
-    const parsed = Number(draft);
-    if (Number.isFinite(parsed) && parsed !== value) onCommit(parsed);
+    const next = resolvePosiCommit(draft, value, { min, max });
+    if (next !== value) onCommit(next);
     else setDraft(String(Math.round(value)));
   };
   return (
@@ -42,8 +65,12 @@ function PosiField({
         onBlur={commit}
         onKeyDown={(e) => {
           if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+          else if (e.key === "Escape") {
+            setDraft(String(Math.round(value)));
+            (e.target as HTMLInputElement).blur();
+          }
         }}
-        className="h-9 w-full min-w-0 rounded-lg border border-stone-300 px-1.5 text-xs tabular-nums outline-none focus:border-brand-800 disabled:bg-stone-100 disabled:text-stone-400"
+        className="h-9 w-full min-w-0 rounded-lg border border-stone-300 px-1.5 text-xs tabular-nums outline-none focus:border-brand-800 disabled:bg-stone-100 disabled:text-stone-400 [appearance:textfield] [&::-webkit-inner-spin-button]:m-0 [&::-webkit-outer-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
       />
     </label>
   );
@@ -66,28 +93,38 @@ export function PosiGrid({
   disabled?: boolean;
   onCommit: (patch: PosiPatch) => void;
 }) {
+  const fields: Array<{
+    label: string;
+    value: number;
+    min?: number;
+    max?: number;
+    apply: (v: number) => void;
+  }> = [
+    { label: "X", value: x, apply: (v) => onCommit({ x: v }) },
+    { label: "Y", value: y, apply: (v) => onCommit({ y: v }) },
+    {
+      label: "Giro",
+      value: rotation,
+      min: -180,
+      max: 180,
+      apply: (v) => onCommit({ rotation: v }),
+    },
+    { label: "Ancho", value: w, min: 24, apply: (v) => onCommit({ w: v }) },
+    { label: "Alto", value: h, min: 24, apply: (v) => onCommit({ h: v }) },
+  ];
   return (
     <div className="grid grid-cols-3 gap-1.5" aria-label="Posición y tamaño">
-      <PosiField label="X" value={x} disabled={disabled} onCommit={(v) => onCommit({ x: v })} />
-      <PosiField label="Y" value={y} disabled={disabled} onCommit={(v) => onCommit({ y: v })} />
-      <PosiField
-        label="Giro"
-        value={rotation}
-        disabled={disabled}
-        onCommit={(v) => onCommit({ rotation: Math.max(-180, Math.min(180, v)) })}
-      />
-      <PosiField
-        label="Ancho"
-        value={w}
-        disabled={disabled}
-        onCommit={(v) => onCommit({ w: Math.max(24, v) })}
-      />
-      <PosiField
-        label="Alto"
-        value={h}
-        disabled={disabled}
-        onCommit={(v) => onCommit({ h: Math.max(24, v) })}
-      />
+      {fields.map((f) => (
+        <PosiField
+          key={`${f.label}:${f.value}`}
+          label={f.label}
+          value={f.value}
+          min={f.min}
+          max={f.max}
+          disabled={disabled}
+          onCommit={f.apply}
+        />
+      ))}
     </div>
   );
 }

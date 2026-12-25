@@ -176,13 +176,14 @@ export function PagesPanel({
                     title={`${outgoing.get(page.slug)} vínculo${outgoing.get(page.slug) === 1 ? "" : "s"} a otras páginas`}
                     className={`shrink-0 text-xs tabular-nums ${active ? "text-white/80" : "text-stone-400"}`}
                   >
-                    {outgoing.get(page.slug)} →
+                    {outgoing.get(page.slug)}{" "}
+                    <SiteIcon name="arrowRight" className="inline h-3.5 w-3.5 align-[-2px]" />
                   </span>
                 )}
                 {index === 0 && (
                   <span
                     title="Página de inicio"
-                    className={`shrink-0 rounded px-1 text-[9px] font-semibold uppercase ${
+                    className={`shrink-0 rounded px-1 text-xs font-semibold uppercase ${
                       active ? "bg-white/20 text-white" : "bg-stone-200 text-stone-600"
                     }`}
                   >
@@ -220,7 +221,7 @@ export function PagesPanel({
                     active ? "text-white" : "text-red-600"
                   }`}
                 >
-                  ✕
+                  <SiteIcon name="close" className="h-4 w-4" />
                 </button>
               </div>
 
