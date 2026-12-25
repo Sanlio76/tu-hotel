@@ -87,9 +87,8 @@ test.describe("giro de objetos en el editor", () => {
       const handle = page.getByTestId("rotation-handle");
       await expect(handle).toBeVisible();
 
-      // Panel: Posición y tamaño (plegado por defecto para textos) y campo Giro.
-      await page.getByText("Posición y tamaño").click();
-      const giro = page.getByLabel(/Giro \(°\)/);
+      // Panel: la grilla permanente de arriba tiene el campo Giro.
+      const giro = page.getByLabel("Giro", { exact: true });
       await expect(giro).toBeVisible();
       await expect(giro).toHaveValue("0");
 

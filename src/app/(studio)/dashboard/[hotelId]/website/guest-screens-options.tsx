@@ -19,6 +19,7 @@ import {
   type GuestScreenId,
   type GuestScreensOptions,
 } from "@/lib/guest-screens";
+import { SiteIcon } from "./site-icons";
 import type { WebsiteContent } from "@/lib/website-model";
 import { homeCoverPhoto } from "@/lib/website-model";
 
@@ -144,7 +145,7 @@ export function GuestScreensOptions({
 
   return (
     <div className="space-y-4 p-3">
-      <h3 className="text-[11px] font-semibold tracking-wider text-stone-500 uppercase">
+      <h3 className="text-xs font-semibold tracking-wider text-stone-500 uppercase">
         {row && parsed
           ? `${PART_LABELS[parsed.partId] ?? parsed.partId}`
           : "Opciones de la pantalla"}
@@ -153,7 +154,7 @@ export function GuestScreensOptions({
       {row && parsed ? (
         <div className="space-y-3">
           {row.def.required ? (
-            <p className="rounded-lg bg-stone-50 px-2.5 py-2 text-[11px] text-stone-600">
+            <p className="rounded-lg bg-stone-50 px-2.5 py-2 text-xs text-stone-600">
               {isMovable
                 ? "Se puede mover y personalizar, pero no borrar"
                 : "Se puede personalizar, pero no borrar"}
@@ -169,7 +170,7 @@ export function GuestScreensOptions({
             </button>
           )}
 
-          {fixedNote && <p className="text-[11px] text-stone-500">{fixedNote}</p>}
+          {fixedNote && <p className="text-xs text-stone-500">{fixedNote}</p>}
 
           {isMovable && (
             <div className="flex gap-1.5">
@@ -179,7 +180,8 @@ export function GuestScreensOptions({
                 disabled={rows.findIndex((r) => r.def.id === parsed.partId) === 0}
                 className="min-h-11 flex-1 rounded-lg border border-stone-300 bg-white px-2 text-xs font-semibold text-stone-700 outline-none hover:bg-stone-100 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-brand-600/40"
               >
-                ← Subir
+                <SiteIcon name="arrowLeft" className="mr-1 inline h-4 w-4 align-[-3px]" />
+                Subir
               </button>
               <button
                 type="button"
@@ -189,7 +191,8 @@ export function GuestScreensOptions({
                 }
                 className="min-h-11 flex-1 rounded-lg border border-stone-300 bg-white px-2 text-xs font-semibold text-stone-700 outline-none hover:bg-stone-100 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-brand-600/40"
               >
-                Bajar →
+                Bajar{" "}
+                <SiteIcon name="arrowRight" className="inline h-4 w-4 align-[-3px]" />
               </button>
             </div>
           )}
@@ -291,7 +294,7 @@ export function GuestScreensOptions({
                 <button
                   type="button"
                   onClick={() => updatePart({ photoUrl: null })}
-                  className={`min-h-11 rounded-lg px-2.5 text-[11px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 ${
+                  className={`min-h-11 rounded-lg px-2.5 text-xs font-semibold outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 ${
                     !row.config.photoUrl
                       ? "bg-[var(--sit-accent,#134E48)] text-white"
                       : "border border-stone-300 bg-white text-stone-700 hover:bg-stone-100"
@@ -303,7 +306,7 @@ export function GuestScreensOptions({
                   type="button"
                   disabled={uploading}
                   onClick={() => photoInputRef.current?.click()}
-                  className="min-h-11 rounded-lg border border-stone-300 bg-white px-2.5 text-[11px] font-semibold text-stone-700 outline-none hover:bg-stone-100 disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-brand-600/40"
+                  className="min-h-11 rounded-lg border border-stone-300 bg-white px-2.5 text-xs font-semibold text-stone-700 outline-none hover:bg-stone-100 disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-brand-600/40"
                 >
                   {uploading ? "Subiendo…" : "Elegir otra / subir una"}
                 </button>
@@ -395,21 +398,21 @@ export function GuestScreensOptions({
           <div className="border-t border-stone-200 pt-3">
             {confirmReset ? (
               <div className="space-y-1.5">
-                <p className="text-[11px] text-stone-600">
+                <p className="text-xs text-stone-600">
                   ¿Volver al original? Se pierden los cambios de esta pantalla.
                 </p>
                 <div className="flex gap-1.5">
                   <button
                     type="button"
                     onClick={resetAll}
-                    className="min-h-11 flex-1 rounded-lg bg-red-700 px-2 text-[11px] font-semibold text-white outline-none hover:bg-red-800 focus-visible:ring-2 focus-visible:ring-brand-600/40"
+                    className="min-h-11 flex-1 rounded-lg bg-red-700 px-2 text-xs font-semibold text-white outline-none hover:bg-red-800 focus-visible:ring-2 focus-visible:ring-brand-600/40"
                   >
                     Sí, volver al original
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmReset(false)}
-                    className="min-h-11 flex-1 rounded-lg border border-stone-300 bg-white px-2 text-[11px] font-semibold text-stone-700 outline-none hover:bg-stone-100 focus-visible:ring-2 focus-visible:ring-brand-600/40"
+                    className="min-h-11 flex-1 rounded-lg border border-stone-300 bg-white px-2 text-xs font-semibold text-stone-700 outline-none hover:bg-stone-100 focus-visible:ring-2 focus-visible:ring-brand-600/40"
                   >
                     Cancelar
                   </button>

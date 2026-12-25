@@ -7,9 +7,11 @@ import type {
   WebsitePage,
 } from "@/lib/website-model";
 
+import { SiteIcon } from "./site-icons";
+
 /**
  * Panel izquierdo del editor: páginas del sitio y menú de navegación.
- * Lista, inicio marcado, crear, duplicar, renombrar (doble clic o ✎; el slug
+ * Lista, inicio marcado, crear, duplicar, renombrar (doble clic o botón; el slug
  * no cambia, para no romper vínculos), reordenar arrastrando y eliminar con
  * confirmación en dos pasos. Muestra cuántos vínculos salen de cada página y el
  * bloque «Revisar vínculos» (Paquete 17, A5–A6). No guarda: todo pasa por los `on…`.
@@ -96,13 +98,13 @@ export function PagesPanel({
   return (
     <div className="flex min-h-0 flex-col">
       <div className="flex items-center justify-between border-b border-stone-200 px-3 py-2">
-        <p className="text-[11px] font-semibold uppercase text-stone-400">Páginas</p>
+        <p className="text-xs font-semibold uppercase text-stone-400">Páginas</p>
         <button
           type="button"
           onClick={onAdd}
           disabled={pages.length >= 20}
           title="Crear una página nueva"
-          className="rounded border border-dashed border-stone-300 px-1.5 py-0.5 text-[11px] font-medium text-stone-600 hover:bg-stone-100 disabled:opacity-40"
+          className="rounded border border-dashed border-stone-300 px-1.5 py-0.5 text-xs font-medium text-stone-600 hover:bg-stone-100 disabled:opacity-40"
         >
           + Página
         </button>
@@ -131,7 +133,7 @@ export function PagesPanel({
               <div className="flex items-center gap-1">
                 <span
                   title="Arrastrá para reordenar"
-                  className="cursor-grab select-none text-[11px] opacity-50"
+                  className="cursor-grab select-none text-xs opacity-50"
                 >
                   ⋮⋮
                 </span>
@@ -150,7 +152,7 @@ export function PagesPanel({
                       if (e.key === "Enter") e.currentTarget.blur();
                       if (e.key === "Escape") setEditingSlug(null);
                     }}
-                    className="min-w-0 flex-1 rounded border border-stone-300 px-1 py-0.5 text-[11px] text-stone-800 outline-none"
+                    className="min-w-0 flex-1 rounded border border-stone-300 px-1 py-0.5 text-xs text-stone-800 outline-none"
                   />
                 ) : (
                   <button
@@ -172,15 +174,16 @@ export function PagesPanel({
                   <span
                     data-testid="outgoing-count"
                     title={`${outgoing.get(page.slug)} vínculo${outgoing.get(page.slug) === 1 ? "" : "s"} a otras páginas`}
-                    className={`shrink-0 text-[10px] tabular-nums ${active ? "text-white/80" : "text-stone-400"}`}
+                    className={`shrink-0 text-xs tabular-nums ${active ? "text-white/80" : "text-stone-400"}`}
                   >
-                    {outgoing.get(page.slug)} →
+                    {outgoing.get(page.slug)}{" "}
+                    <SiteIcon name="arrowRight" className="inline h-3.5 w-3.5 align-[-2px]" />
                   </span>
                 )}
                 {index === 0 && (
                   <span
                     title="Página de inicio"
-                    className={`shrink-0 rounded px-1 text-[9px] font-semibold uppercase ${
+                    className={`shrink-0 rounded px-1 text-xs font-semibold uppercase ${
                       active ? "bg-white/20 text-white" : "bg-stone-200 text-stone-600"
                     }`}
                   >
@@ -195,18 +198,18 @@ export function PagesPanel({
                   }}
                   title="Renombrar página"
                   aria-label={`Renombrar ${page.title}`}
-                  className="shrink-0 text-[11px] leading-none opacity-60 hover:opacity-100"
+                  className="shrink-0 text-xs leading-none opacity-60 hover:opacity-100"
                 >
-                  ✎
+                  <SiteIcon name="pen" className="h-4 w-4" />
                 </button>
                 <button
                   type="button"
                   onClick={() => onDuplicate(index)}
                   title="Duplicar página"
                   aria-label={`Duplicar ${page.title}`}
-                  className="shrink-0 text-[11px] leading-none opacity-60 hover:opacity-100"
+                  className="shrink-0 text-xs leading-none opacity-60 hover:opacity-100"
                 >
-                  ⧉
+                  <SiteIcon name="copy" className="h-4 w-4" />
                 </button>
                 <button
                   type="button"
@@ -214,11 +217,11 @@ export function PagesPanel({
                   disabled={pages.length <= 1}
                   title="Eliminar página"
                   aria-label={`Eliminar ${page.title}`}
-                  className={`shrink-0 text-[11px] leading-none opacity-60 hover:opacity-100 disabled:opacity-25 ${
+                  className={`shrink-0 text-xs leading-none opacity-60 hover:opacity-100 disabled:opacity-25 ${
                     active ? "text-white" : "text-red-600"
                   }`}
                 >
-                  ✕
+                  <SiteIcon name="close" className="h-4 w-4" />
                 </button>
               </div>
 
@@ -229,7 +232,7 @@ export function PagesPanel({
                   <div
                     role="group"
                     aria-label={`Confirmar eliminar ${page.title}`}
-                    className="mt-1 rounded bg-red-50 px-1.5 py-1 text-[10px] text-red-800"
+                    className="mt-1 rounded bg-red-50 px-1.5 py-1 text-xs text-red-800"
                   >
                     <p>
                       ¿Eliminar «{page.title}»?
@@ -280,9 +283,9 @@ export function PagesPanel({
       </div>
 
       <section aria-label="Revisar vínculos" className="border-t border-stone-200 px-3 py-2">
-        <p className="text-[11px] font-semibold uppercase text-stone-400">Revisar vínculos</p>
+        <p className="text-xs font-semibold uppercase text-stone-400">Revisar vínculos</p>
         {issues.length === 0 ? (
-          <p className="mt-0.5 text-[10px] leading-snug text-stone-400">
+          <p className="mt-0.5 text-xs leading-snug text-stone-400">
             Todo en orden: cada botón lleva a una página que existe.
           </p>
         ) : (
@@ -290,7 +293,7 @@ export function PagesPanel({
             {issues.map((issue) => (
               <li
                 key={issue.key}
-                className="rounded border border-amber-200 bg-amber-50 px-1.5 py-1 text-[10px] leading-snug text-amber-900"
+                className="rounded border border-amber-200 bg-amber-50 px-1.5 py-1 text-xs leading-snug text-amber-900"
               >
                 <p>{issue.text}</p>
                 <button
@@ -307,10 +310,10 @@ export function PagesPanel({
       </section>
 
       <div className="border-t border-stone-200 px-3 py-2">
-        <p className="text-[11px] font-semibold uppercase text-stone-400">
+        <p className="text-xs font-semibold uppercase text-stone-400">
           Menú de navegación
         </p>
-        <p className="mt-0.5 text-[10px] leading-snug text-stone-400">
+        <p className="mt-0.5 text-xs leading-snug text-stone-400">
           Elegí qué páginas aparecen, en qué orden y con qué nombre.
         </p>
       </div>
@@ -334,11 +337,11 @@ export function PagesPanel({
               <div className="flex items-center gap-1">
                 <span
                   title="Arrastrá para reordenar el menú"
-                  className="cursor-grab select-none text-[10px] text-stone-400"
+                  className="cursor-grab select-none text-xs text-stone-400"
                 >
                   ⋮⋮
                 </span>
-                <label className="flex shrink-0 items-center gap-1 text-[10px] text-stone-500">
+                <label className="flex shrink-0 items-center gap-1 text-xs text-stone-500">
                   <input
                     type="checkbox"
                     checked
@@ -353,7 +356,7 @@ export function PagesPanel({
                   onChange={(e) => setLabel(item.pageSlug, e.target.value)}
                   placeholder={page.title}
                   aria-label={`Nombre en el menú de ${page.title}`}
-                  className="min-w-0 flex-1 rounded border border-stone-300 px-1 py-0.5 text-[11px] text-stone-800 outline-none focus:border-brand-800"
+                  className="min-w-0 flex-1 rounded border border-stone-300 px-1 py-0.5 text-xs text-stone-800 outline-none focus:border-brand-800"
                 />
               </div>
             </div>
@@ -361,14 +364,14 @@ export function PagesPanel({
         })}
 
         {hiddenPages.length > 0 && (
-          <p className="mt-1 px-1 text-[10px] font-semibold uppercase text-stone-400">
+          <p className="mt-1 px-1 text-xs font-semibold uppercase text-stone-400">
             Fuera del menú
           </p>
         )}
         {hiddenPages.map((page) => (
           <label
             key={page.slug}
-            className="mt-1 flex items-center gap-1.5 rounded px-1.5 py-1 text-[11px] text-stone-600 hover:bg-stone-200/60"
+            className="mt-1 flex items-center gap-1.5 rounded px-1.5 py-1 text-xs text-stone-600 hover:bg-stone-200/60"
           >
             <input
               type="checkbox"

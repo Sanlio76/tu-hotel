@@ -16,6 +16,8 @@ import {
 import type { PageLink } from "@/lib/website-links";
 import type { PageBoardPosition, WebsitePage } from "@/lib/website-model";
 
+import { SiteIcon } from "./site-icons";
+
 /**
  * Vista general de páginas del editor (Paquete 17, A1–A2): todas las páginas
  * del sitio en un lienzo infinito, como en Figma. Cada página es un marco con
@@ -583,7 +585,7 @@ export function PagesBoard({
             >
               {index === 0 && (
                 <span aria-label="Página de inicio" title="Página de inicio">
-                  ⌂
+                  <SiteIcon name="home" className="h-4 w-4" />
                 </span>
               )}
               <span className="truncate">{page.title}</span>
@@ -593,7 +595,7 @@ export function PagesBoard({
       </div>
 
       {/* Ayuda y zoom */}
-      <div className="flex items-center gap-2 border-t border-stone-300 bg-white px-3 py-1.5 text-[11px] text-stone-500">
+      <div className="flex items-center gap-2 border-t border-stone-300 bg-white px-3 py-1.5 text-xs text-stone-500">
         <span className="min-w-0 truncate">
           Doble clic o Enter para editar una página · arrastrá su nombre para moverla · arrastrá
           el punto azul de un botón hasta otra página para vincularlos · Espacio + arrastrar o la

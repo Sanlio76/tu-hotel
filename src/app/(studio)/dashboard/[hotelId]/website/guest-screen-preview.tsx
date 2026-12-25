@@ -99,7 +99,7 @@ export function GuestScreenPreview({
   if (viewMode === "mobile") {
     return (
       <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto py-2">
-        <p className="mb-2 text-[11px] text-stone-500">Vista celular (ejemplo, sin enviar nada)</p>
+        <p className="mb-2 text-xs text-stone-500">Vista celular (ejemplo, sin enviar nada)</p>
         <div
           className="overflow-hidden rounded-[2rem] border-[10px] border-stone-900 bg-white shadow-2xl"
           style={{ width: MOBILE_W + 20, height: MOBILE_H + 20 }}
@@ -120,7 +120,7 @@ export function GuestScreenPreview({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <p className="py-2 text-center text-[11px] text-stone-500">
+      <p className="py-2 text-center text-xs text-stone-500">
         Vista de computadora (ejemplo, sin enviar nada)
       </p>
       <div ref={containerRef} className="min-h-0 flex-1 overflow-hidden">

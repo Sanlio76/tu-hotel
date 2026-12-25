@@ -87,6 +87,11 @@ async function openRail(page: Page, name: string) {
   return page.getByRole("complementary", { name, exact: true });
 }
 
+/** Abre una pestaña del panel de propiedades (Contenido / Diseño / Disposición). */
+async function abrirPestana(page: Page, nombre: "Contenido" | "Diseño" | "Disposición") {
+  await page.getByRole("tab", { name: nombre, exact: true }).click();
+}
+
 /** Agrega un elemento desde el panel «Agregar». */
 async function addFromRail(page: Page, name: string) {
   const panel = await openRail(page, "Agregar");
@@ -142,7 +147,7 @@ test.describe("editor del sitio", () => {
 
       await expect(page.getByText("Sin publicar")).toBeVisible();
       await openRail(page, "Capas");
-      const capa = page.getByRole("button", { name: `T ${QA_TEXT}`, exact: true });
+      const capa = page.getByRole("button", { name: QA_TEXT, exact: true });
       await expect(capa).toBeVisible();
 
       // Deshacer revierte el texto; rehacer lo recupera.
@@ -277,15 +282,17 @@ test.describe("editor del sitio", () => {
       await expect(page.getByText(/Propuesta del asistente aplicada/)).toBeVisible();
       await openRail(page, "Capas");
       await expect(
-        page.getByRole("button", { name: "T Nuestras habitaciones, con vista.", exact: true }),
+        page.getByRole("button", { name: "Nuestras habitaciones, con vista.", exact: true }),
       ).toBeVisible();
 
       // La propuesta entra al historial como un solo paso.
       await page.keyboard.press("Control+z");
       await expect(
-        page.getByRole("button", { name: "T Nuestras habitaciones, con vista.", exact: true }),
+        page.getByRole("button", { name: "Nuestras habitaciones, con vista.", exact: true }),
       ).toHaveCount(0);
-      await expect(page.getByRole("button", { name: /T nuestras\s+habitaciones/ })).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: /nuestras\s+habitaciones\s+,\s+con vista/ }),
+      ).toBeVisible();
     } finally {
       await restoreWebsite(snapshot);
     }
@@ -479,7 +486,7 @@ test.describe("editor del sitio", () => {
       // Sin conexión: avisa y reintenta solo al volver la red.
       await context.setOffline(true);
       await openRail(page, "Capas");
-      await page.getByRole("button", { name: `T ${texto}`, exact: true }).click();
+      await page.getByRole("button", { name: texto, exact: true }).click();
       await page.getByRole("button", { name: "Negrita" }).first().click();
       await expect(estado).toHaveText("Sin conexión: se reintenta", { timeout: 15_000 });
       await context.setOffline(false);
@@ -520,15 +527,17 @@ test.describe("editor del sitio", () => {
       await inlineEditor.fill(`QA Estilos ${stamp}`);
       await page.keyboard.press("Tab");
       await openRail(page, "Capas");
-      await page.getByRole("button", { name: `T QA Estilos ${stamp}`, exact: true }).click();
+      await page.getByRole("button", { name: `QA Estilos ${stamp}`, exact: true }).click();
       const estilo = page.getByRole("group", { name: "Estilo", exact: true });
       await estilo.getByRole("button", { name: "Título", exact: true }).click();
       await expect(estilo.getByRole("button", { name: "Título", exact: true })).toHaveAttribute("aria-pressed", "true");
-      await expect(page.getByLabel("Tamaño", { exact: true })).toHaveValue("48");
       await page.getByRole("button", { name: "Color del texto: Acento" }).click();
       await expect(page.getByRole("button", { name: "Color del texto: Acento" })).toHaveAttribute("aria-pressed", "true");
+      await abrirPestana(page, "Diseño");
+      await expect(page.getByLabel("Tamaño", { exact: true })).toHaveValue("48");
 
       // Botón: aspecto «Borde» y «Al tocarlo…» → WhatsApp.
+      await abrirPestana(page, "Contenido");
       await addFromRail(page, "Botón");
       const aspecto = page.getByRole("group", { name: "Aspecto", exact: true });
       await aspecto.getByRole("button", { name: "Borde" }).click();
@@ -596,7 +605,7 @@ test.describe("editor del sitio", () => {
       const capa = (name: string) => capas.getByRole("button", { name, exact: true });
 
       // Foto: recorte «Entera» y esquinas «Redondas».
-      await capa("▣ QA foto Fase B").click();
+      await capa("QA foto Fase B").click();
       const recorte = page.getByRole("group", { name: "Recorte", exact: true });
       await recorte.getByRole("button", { name: "Entera" }).click();
       await expect(recorte.getByRole("button", { name: "Entera" })).toHaveAttribute("aria-pressed", "true");
@@ -605,34 +614,37 @@ test.describe("editor del sitio", () => {
       await expect(esquinas.getByRole("button", { name: "Redondas" })).toHaveAttribute("aria-pressed", "true");
 
       // Texto: estilo «Subtítulo».
-      await capa("T QA B").click();
+      await capa("QA B").click();
       const estilo = page.getByRole("group", { name: "Estilo", exact: true });
       await estilo.getByRole("button", { name: "Subtítulo", exact: true }).click();
+      await abrirPestana(page, "Diseño");
       await expect(page.getByLabel("Tamaño", { exact: true })).toHaveValue("28");
 
       // Botones: Lleno (el de la plantilla, explícito), Borde y Texto.
+      await abrirPestana(page, "Contenido");
       const aspecto = () => page.getByRole("group", { name: "Aspecto", exact: true });
       // B6: en el lienzo, el botón sin color propio usa el principal del tema (como el sitio público).
       await expect(page.getByTestId("canvas-area").getByText("QA Lleno", { exact: true })).toHaveCSS(
         "background-color",
         "rgb(122, 62, 157)",
       );
-      await capa("▸ Botón · QA Lleno").click();
+      await capa("Botón · QA Lleno").click();
       await aspecto().getByRole("button", { name: "Lleno" }).click();
-      await capa("▸ Botón · QA Borde").click();
+      await capa("Botón · QA Borde").click();
       await aspecto().getByRole("button", { name: "Borde" }).click();
-      await capa("▸ Botón · QA Texto").click();
+      await capa("Botón · QA Texto").click();
       await aspecto().getByRole("button", { name: "Texto" }).click();
       await expect(aspecto().getByRole("button", { name: "Texto" })).toHaveAttribute("aria-pressed", "true");
       // B5: en «Texto» (y «Borde») no hay color de letra propio; se aclara cuál manda.
       const abrirLetra = async () => {
+        await abrirPestana(page, "Diseño");
         const det = page.locator("details", { has: page.locator("summary", { hasText: "Letra y bordes" }) });
         if (!(await det.evaluate((el) => (el as HTMLDetailsElement).open))) await det.locator("summary").click();
       };
       await abrirLetra();
       await expect(page.getByText(/Con el aspecto «Texto», la letra usa el\s+color de arriba/)).toBeVisible();
       await expect(page.getByLabel("Color de la letra")).toHaveCount(0);
-      await capa("▸ Botón · QA Lleno").click();
+      await capa("Botón · QA Lleno").click();
       await abrirLetra();
       await expect(page.getByLabel("Color de la letra")).toBeVisible();
 
@@ -806,7 +818,7 @@ test.describe("editor del sitio", () => {
     await login(page, DEMO.owner.email, DEMO.owner.password);
     await page.goto(`/dashboard/${DEMO_HOTEL_ID}/website`);
 
-    const back = page.getByRole("link", { name: "← Panel" });
+    const back = page.getByRole("link", { name: "Panel", exact: true });
     await expect(back).toBeVisible();
     const desktopBox = await back.boundingBox();
     expect(desktopBox).toBeTruthy();
@@ -902,11 +914,12 @@ test.describe("editor del sitio", () => {
       await inlineEditor.fill("QA barrita");
       await page.keyboard.press("Tab");
       await openRail(page, "Capas");
-      await page.getByRole("button", { name: "T QA barrita", exact: true }).click();
+      await page.getByRole("button", { name: "QA barrita", exact: true }).click();
 
       const barrita = page.getByTestId("selection-toolbar");
       await expect(barrita).toBeVisible();
       await barrita.getByLabel("Tamaño de letra").fill("40");
+      await abrirPestana(page, "Diseño");
       await expect(page.getByLabel("Tamaño", { exact: true })).toHaveValue("40");
       await barrita.getByRole("button", { name: "Negrita" }).click();
       await expect(barrita.getByRole("button", { name: "Negrita" })).toHaveAttribute("aria-pressed", "true");
@@ -1121,7 +1134,7 @@ test.describe("editor del sitio", () => {
       // Avisos: el botón roto y la página a la que no se llega; conteo «2 →» en Inicio.
       await expect(revisar.getByText("«Botón · QA Roto» en «Inicio» lleva a «vieja», que ya no existe.")).toBeVisible();
       await expect(revisar.getByText("«Contacto» no está en el menú y ningún botón lleva a ella.")).toBeVisible();
-      await expect(panel.getByTestId("outgoing-count")).toHaveText("2 →");
+      await expect(panel.getByTestId("outgoing-count")).toContainText("2");
 
       // «Ir al botón» lleva a editar Inicio con el botón seleccionado.
       await revisar.getByRole("button", { name: "Ir al botón" }).click();

@@ -61,7 +61,7 @@ export function LinkEditor({
 
   return (
     <div className="space-y-2">
-      <label className="flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
+      <label className="flex flex-col gap-0.5 text-xs font-medium text-stone-500">
         Acción
         <select
           value={action ?? ""}
@@ -88,7 +88,7 @@ export function LinkEditor({
             inputClassName="w-full rounded border border-stone-300 bg-white px-2 py-1 text-xs text-stone-800 outline-none focus:border-brand-800"
           />
         ) : (
-          <label className="flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
+          <label className="flex flex-col gap-0.5 text-xs font-medium text-stone-500">
             Página destino
             <select
               value={target || pages[0]?.slug || ""}
@@ -104,7 +104,7 @@ export function LinkEditor({
           </label>
         )
       ) : action && action !== "reserve" ? (
-        <label className="flex flex-col gap-0.5 text-[11px] font-medium text-stone-500">
+        <label className="flex flex-col gap-0.5 text-xs font-medium text-stone-500">
           {action === "whatsapp"
             ? "Número de WhatsApp"
             : action === "phone"
@@ -119,13 +119,13 @@ export function LinkEditor({
             }
           />
           {targetHelp(action) && (
-            <span className="text-[10px] font-normal text-stone-400">{targetHelp(action)}</span>
+            <span className="text-xs font-normal text-stone-400">{targetHelp(action)}</span>
           )}
         </label>
       ) : null}
 
       {action && (
-        <p className="text-[10px] leading-snug text-stone-400">
+        <p className="text-xs leading-snug text-stone-400">
           {action === "url"
             ? "Por seguridad solo se aceptan direcciones http(s) o rutas internas."
             : action === "page"
