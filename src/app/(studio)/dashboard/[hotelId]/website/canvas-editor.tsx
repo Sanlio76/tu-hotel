@@ -375,6 +375,30 @@ export function CanvasEditor({
     };
   }, []);
 
+  // Menú de formas: se cierra con Esc (y el foco vuelve a la flecha) o tocando fuera.
+  useEffect(() => {
+    function close() {
+      shapeMenuRef.current?.removeAttribute("open");
+    }
+    function onPointerDown(event: PointerEvent) {
+      const menu = shapeMenuRef.current;
+      if (!menu?.open || !(event.target instanceof Node)) return;
+      if (!menu.contains(event.target)) close();
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      const menu = shapeMenuRef.current;
+      if (!menu?.open || event.key !== "Escape") return;
+      close();
+      menu.querySelector("summary")?.focus();
+    }
+    window.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, []);
+
   function zoomBy(factor: number) {
     setScale((s) => clamp(s * factor));
   }

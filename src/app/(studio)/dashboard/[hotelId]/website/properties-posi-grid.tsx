@@ -1,17 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import type { CanvasObject } from "@/lib/website";
 
 /**
- * Grilla permanente de posición y tamaño del panel de propiedades (Fase 1,
- * correcciones): X, Y, Giro en la primera fila y Ancho, Alto en la segunda,
- * sin flechitas de número. El valor se aplica con Enter o al salir del campo;
- * un campo vacío o inválido vuelve al anterior, Esc cancela y, si el número
- * se ajusta a un límite, el campo muestra el valor aplicado. Tabular entre
- * campos no desmonta la grilla: cada campo se remonta solo cuando cambia su
- * propio valor (después de aplicar), nunca mientras se tipea.
+ * Grilla permanente de posición y tamaño del panel de propiedades: X, Y, Giro
+ * en la primera fila y Ancho, Alto en la segunda, sin flechitas de número.
+ * El valor se aplica con Enter o al salir del campo **solo si se lo escribió**;
+ * un campo vacío o inválido vuelve al anterior, Esc cancela siempre (su blur
+ * no aplica lo tipeado) y, si el número se ajusta a un límite, el campo
+ * muestra el valor aplicado. Tabular entre campos no desmonta la grilla: cada
+ * campo se remonta solo cuando cambia su propio valor (después de aplicar).
  */
 
 type PosiPatch = Partial<Pick<CanvasObject, "x" | "y" | "w" | "h" | "rotation">>;
@@ -47,11 +47,19 @@ function PosiField({
   max?: number;
   onCommit: (v: number) => void;
 }) {
-  const [draft, setDraft] = useState(() => String(Math.round(value)));
+  const [draft, setDraft] = useState(() => String(value));
+  const dirtyRef = useRef(false);
+  const cancelledRef = useRef(false);
   const commit = () => {
+    if (cancelledRef.current) {
+      cancelledRef.current = false;
+      return;
+    }
+    if (!dirtyRef.current) return;
+    dirtyRef.current = false;
     const next = resolvePosiCommit(draft, value, { min, max });
     if (next !== value) onCommit(next);
-    else setDraft(String(Math.round(value)));
+    else setDraft(String(value));
   };
   return (
     <label className="flex min-w-0 flex-col gap-0.5 text-xs font-medium text-stone-500">
@@ -61,12 +69,17 @@ function PosiField({
         aria-label={label}
         value={draft}
         disabled={disabled}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) => {
+          dirtyRef.current = true;
+          setDraft(e.target.value);
+        }}
         onBlur={commit}
         onKeyDown={(e) => {
           if (e.key === "Enter") (e.target as HTMLInputElement).blur();
           else if (e.key === "Escape") {
-            setDraft(String(Math.round(value)));
+            cancelledRef.current = true;
+            dirtyRef.current = false;
+            setDraft(String(value));
             (e.target as HTMLInputElement).blur();
           }
         }}

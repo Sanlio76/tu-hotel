@@ -87,8 +87,8 @@ async function openRail(page: Page, name: string) {
   return page.getByRole("complementary", { name, exact: true });
 }
 
-/** Abre una pestaña del panel de propiedades (Contenido / Diseño / Posición). */
-async function abrirPestana(page: Page, nombre: "Contenido" | "Diseño" | "Posición") {
+/** Abre una pestaña del panel de propiedades (Contenido / Diseño / Disposición). */
+async function abrirPestana(page: Page, nombre: "Contenido" | "Diseño" | "Disposición") {
   await page.getByRole("tab", { name: nombre, exact: true }).click();
 }
 

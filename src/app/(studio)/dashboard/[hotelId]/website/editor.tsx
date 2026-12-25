@@ -3415,7 +3415,7 @@ export function WebsiteEditor({
                           : "font-medium text-stone-500 hover:text-stone-800"
                       }`}
                     >
-                      {tab === "contenido" ? "Contenido" : tab === "diseno" ? "Diseño" : "Posición"}
+                      {tab === "contenido" ? "Contenido" : tab === "diseno" ? "Diseño" : "Disposición"}
                     </button>
                   ))}
                 </div>
@@ -3899,58 +3899,6 @@ export function WebsiteEditor({
                   </Section>
                 </>
               )}
-
-              <Section
-                title="Posición y tamaño"
-                tab="posicion"
-                activeTab={effectiveTab}
-                defaultOpen={!["text", "image", "button"].includes(selected.type)}
-              >
-                <div className="grid grid-cols-2 gap-2">
-                  <NumField
-                    label="X"
-                    value={selected.x}
-                    disabled={selected.locked}
-                    hint={formatCm(selected.x)}
-                    onChange={(v) => updateObject(selected.id, { x: v })}
-                  />
-                  <NumField
-                    label="Y"
-                    value={selected.y}
-                    disabled={selected.locked}
-                    hint={formatCm(selected.y)}
-                    onChange={(v) => updateObject(selected.id, { y: v })}
-                  />
-                  <NumField
-                    label="Ancho"
-                    value={selected.w}
-                    min={24}
-                    disabled={selected.locked}
-                    hint={formatCm(selected.w)}
-                    onChange={(v) => updateObject(selected.id, { w: v })}
-                  />
-                  <NumField
-                    label="Alto"
-                    value={selected.h}
-                    min={24}
-                    disabled={selected.locked}
-                    hint={formatCm(selected.h)}
-                    onChange={(v) => updateObject(selected.id, { h: v })}
-                  />
-                  <NumField
-                    label="Giro (°)"
-                    value={rotationOf(selected)}
-                    min={-180}
-                    disabled={selected.locked}
-                    hint="Sobre el centro · −180 a 180"
-                    onChange={(v) =>
-                      updateObject(selected.id, {
-                        rotation: Math.max(-180, Math.min(180, v)),
-                      })
-                    }
-                  />
-                </div>
-              </Section>
 
               {effectiveTab === "posicion" && alignSection()}
 
