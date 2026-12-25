@@ -10814,6 +10814,20 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente:** revisión del PR de la Fase 1 y **freno**: la Fase 2 (2A Capas y 2B Selección) arranca recién con tu OK. La Etapa 3 de pantallas del huésped (posición libre) sigue yendo después de todo este rediseño (E.276/E.284). El PR #282 (0155) sigue abierto sin mergear ni aplicar.
 
+## 2026-12-25 02:44 (-03:00) - Arreglos finales y publicación de la Fase 1 del editor (PR #303 mergeado, Worker d10dda2e) (8.436)
+
+**Contexto:** autorización expresa del responsable (25/12): corregir en la misma rama, mergear el PR #303 y publicar, sin migraciones y sin escribir en la base remota, sin leer `.env`, sin iniciar sesión en producción con la cuenta de pruebas y sin correr E2E en la puerta previa.
+
+**Hecho comprobado:**
+- **Grilla (Esc y decimales):** Esc descarta siempre (marca de cancelación: el blur que sigue ya no aplica lo tipeado) y, si el texto no cambió, no se aplica nada: un `80,4` intacto se conserva tal cual y ya no se guarda como `80` al salir (el campo guarda el texto exacto y solo confirma lo escrito). Pruebas nuevas **del campo en funcionamiento** (montado con jsdom + Testing Library, solo en desarrollo): Esc, salir sin cambios con decimal y Tab entre campos (el foco queda en el campo siguiente y no se remonta la grilla), además de las ya existentes de `resolvePosiCommit`.
+- **Pestaña Posición:** se sacó la sección «Posición y tamaño», que solo repetía la grilla permanente de arriba (mismos X/Y/Ancho/Alto/Giro). La pestaña conserva lo demás (Alinear al lienzo, Celular y Capa) y pasa a llamarse **«Disposición»**; el identificador interno y el valor recordado en el navegador no cambian. Las specs que usaban esa sección o el nombre viejo quedaron ajustadas (el campo Giro se busca en la grilla permanente), sin correr E2E.
+- **Menú de formas:** se cierra con Esc (el foco vuelve a la flecha) y tocando fuera del menú.
+- **Capturas locales `p11-*` miradas:** Reservar elegido en el editor en computadora (1440), la vista celular dentro del editor de escritorio, la lista del teléfono (390) con la sección Reservar («Widget de reservas · se edita en la compu», como hasta ahora), la pestaña Disposición sin duplicado y el menú de formas. Nada se ve roto.
+- **Puertas y merge:** typecheck 0, lint 0, `npm test` **693 + 497** (sin E2E, por pedido). CI del PR #303 en verde y merge `785c620`; `master` actualizado en remoto.
+- **Publicación:** justo antes de publicar se reconfirmó que la versión en vivo era `c28c6d06-249a-4e41-ace7-e36943fe651d` al 100 % y que el PR no trae migraciones nuevas (diff de `supabase/` vacío; última local 0159). `deploy:cloudflare` al primer intento; Worker nuevo **`d10dda2e-de6c-4243-94ba-1fcdb2edf090`**. Verificado sin iniciar sesión: `/login` 200, `lagiraldilla.tuhotel.app` y su `/reservar` 200 igual que antes, y `/h/demo-giraldilla/reservar` 200. Sin rollback.
+
+**Pendiente:** Fase 2A (Capas) en rama nueva desde `master`, sin mergear ni publicar; la 2B recién después. Punto de vuelta inmediato: `c28c6d06…`. El PR #282 (0155) sigue abierto sin mergear ni aplicar.
+
 ## 2026-12-24 20:50 (-03:00) - Correcciones de la Fase 1 del editor (PR #303): grilla de posición, panel superpuesto, símbolos y contraste (8.435)
 
 **Contexto:** correcciones pedidas por el responsable sobre la misma rama de la Fase 1, sin aprobarla todavía. Sin escribir en la base remota, sin migraciones y sin publicar; capturas solo en local.
