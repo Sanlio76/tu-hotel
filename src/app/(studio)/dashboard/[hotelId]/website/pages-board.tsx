@@ -518,7 +518,7 @@ export function PagesBoard({
             const handleSize = 14 / current.zoom;
             const gap = 6 / current.zoom;
             return page.canvas.objects
-              .filter((obj) => obj.type === "button")
+              .filter((obj) => obj.type === "button" && !obj.hidden)
               .map((obj) => {
                 const isHovered = hovered?.slug === page.slug && hovered.objectId === obj.id;
                 const isDragging = linkDrag?.fromSlug === page.slug && linkDrag.objectId === obj.id;

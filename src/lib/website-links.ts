@@ -45,6 +45,7 @@ export function pageLinks(content: WebsiteContent): PageLink[] {
   const links: PageLink[] = [];
   for (const page of pages) {
     for (const obj of page.canvas.objects) {
+      if (obj.hidden) continue;
       const toSlug = pageLinkTarget(obj, homeSlug);
       if (toSlug === null) continue;
       links.push({

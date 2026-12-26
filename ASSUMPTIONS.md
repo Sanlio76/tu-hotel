@@ -769,6 +769,16 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** solo cambia el nombre visible de la pestaña; el identificador interno `posicion` y el valor recordado en el navegador (`tuhotel.editor.propsTab`) siguen valiendo, porque su contenido restante (Alinear al lienzo, Celular y Capa) ya no es la grilla X/Y —permanente arriba— sino la disposición del objeto en el lienzo, en la pila del teléfono y en las capas. Las pruebas del campo de la grilla corren montadas con jsdom/Testing Library solo en desarrollo (sin peso en producción) y el E2E no corrió en esta publicación por pedido expreso.
 - **Impacto si cambia:** si se pidiera otro nombre, alcanza con el texto del botón; si cambiara el identificador, habría que migrar el valor recordado o quien tuviera esa pestaña guardada volvería a Contenido.
 
+## A-216 - Ocultar en Capas es global (también quita el objeto del editor) y el pliegue de grupo es solo de vista (D-401)
+
+- **Supuesto:** el ojo de Capas aplica a todo lo que se ve del sitio: el objeto oculto tampoco se dibuja en el lienzo del editor (ni lo agarran el clic, el marco ni las guías), porque «oculto» significa fuera de la página; en Capas queda atenuado y se vuelve a mostrar desde ahí. El estado abierto/cerrado de cada grupo vive solo en la pantalla (no se guarda en el contenido): al recargar, todo grupo viene abierto. Un grupo se ancla en su miembro de encima y al moverlo sus objetos quedan juntos en ese orden.
+- **Impacto si cambia:** si en el editor se quisiera ver el objeto oculto como fantasma, habría que dibujarlo atenuado sin contar para alto/enlaces/avisos; si el pliegue debiera recordarse, haría falta guardarlo por navegador o en el contenido.
+
+## A-217 - Arrastrar define el lugar por dirección (abajo = debajo del destino) y sacar del grupo disuelve al que queda solo (D-402)
+
+- **Supuesto:** al soltar, la dirección del arrastre en el panel manda: hacia abajo la capa queda debajo de la fila destino y hacia arriba, encima (con la línea en ese borde); vale también soltando sobre el primer y el último lugar. Arrastrar un miembro sobre otra capa o grupo lo saca de su grupo en el mismo paso, y si el grupo queda con un solo objeto, ese pierde el grupo (no quedan grupos de uno). Los botones de fila van superpuestos a la derecha y la caja clickeable de la fila elegida se achica en ese ancho.
+- **Impacto si cambia:** si la dirección no debiera importar, alcanzaría con fijar siempre «encima del destino»; si un grupo de uno debiera conservarse, habría que dejar de disolverlo al sacar a su compañero.
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.

@@ -64,6 +64,9 @@ import {
 import { GuestScreensRail } from "./guest-screens-rail";
 import { SiteIcon, type SiteIconName } from "./site-icons";
 import { PosiGrid } from "./properties-posi-grid";
+import { dissolveSingletonGroups, groupObjects, objectDisplayName, withObjectName, withObjectsHidden } from "@/lib/canvas-layers";
+
+import { LayersPanel } from "./layers-panel";
 import { GuestScreensOptions } from "./guest-screens-options";
 import { GuestScreenPreview } from "./guest-screen-preview";
 import {
@@ -308,16 +311,7 @@ function ColorField({
 }
 
 function layerLabel(o: CanvasObject): string {
-  if (o.type === "text") return (o.text ?? "").split("\n")[0].trim() || "Texto";
-  if (o.type === "image") return o.alt?.trim() || "Imagen";
-  if (o.type === "carousel") return `Carrusel · ${o.images?.length ?? 0} fotos`;
-  if (o.type === "button") return `Botón · ${o.label?.trim() || "Reservar"}`;
-  if (o.type === "shape") {
-    return o.shape === "ellipse" ? "Elipse" : o.shape === "line" ? "Línea" : "Rectángulo";
-  }
-  if (o.type === "path") return "Trazo libre";
-  if (o.type === "video") return o.alt?.trim() || "Video";
-  return "Widget de reservas";
+  return objectDisplayName(o);
 }
 
 /** ¿El color de texto es demasiado claro sobre la tarjeta blanca de la lista del teléfono? */
@@ -465,7 +459,7 @@ function TemplatePreview({ tpl }: { tpl: SiteTemplate }) {
         backgroundColor: canvas.background,
       }}
     >
-      {canvas.objects.map((o) => (
+      {canvas.objects.filter((o) => !o.hidden).map((o) => (
         <div
           key={o.id}
           style={{
@@ -1272,7 +1266,12 @@ export function WebsiteEditor({
     if (selectedIds.length === 0) return;
     const borrables = activeCanvas.objects.filter((o) => selectedIds.includes(o.id) && !o.locked);
     if (borrables.length === 0) return;
-    setObjects(activeCanvas.objects.filter((o) => !borrables.some((b) => b.id === o.id)));
+    // Si al borrar un grupo queda con un solo objeto, se deshace en el mismo paso.
+    setObjects(
+      dissolveSingletonGroups(
+        activeCanvas.objects.filter((o) => !borrables.some((b) => b.id === o.id)),
+      ),
+    );
     setSelectedIds((ids) => ids.filter((id) => !borrables.some((b) => b.id === id)));
   }
 
@@ -1287,6 +1286,43 @@ export function WebsiteEditor({
     );
   }
 
+  /** Capas (Fase 2A): mostrar/ocultar en un solo paso de deshacer. */
+  function setObjectsHidden(ids: string[], hidden: boolean) {
+    applyDraft(
+      commitActive({ objects: withObjectsHidden(activeCanvas.objects, ids, hidden) }),
+      false,
+    );
+  }
+
+  /** Capas (Fase 2A): renombrar en un solo paso (sin cambio, sin paso). */
+  function renameLayerObject(id: string, name: string) {
+    const next = withObjectName(activeCanvas.objects, id, name);
+    if (next === activeCanvas.objects) return;
+    applyDraft(commitActive({ objects: next }), false);
+  }
+
+  /** Capas (Fase 2A): reordenar la pila en un solo paso. */
+  function reorderLayers(nextObjects: CanvasObject[]) {
+    if (nextObjects === activeCanvas.objects) return;
+    applyDraft(commitActive({ objects: nextObjects }), false);
+  }
+
+  /** Capas (Fase 2A): clic selecciona el objeto o su grupo; Shift suma o quita el grupo. */
+  function toggleLayerSelect(id: string, additive: boolean) {
+    const obj = activeCanvas.objects.find((o) => o.id === id);
+    if (!obj) return;
+    setSelectedIds((ids) => {
+      const grupo = obj.groupId
+        ? activeCanvas.objects.filter((x) => x.groupId === obj.groupId).map((x) => x.id)
+        : [obj.id];
+      if (!additive) return grupo;
+      const yaEstaba = grupo.every((x) => ids.includes(x));
+      return yaEstaba
+        ? ids.filter((x) => !grupo.includes(x))
+        : [...ids, ...grupo.filter((x) => !ids.includes(x))];
+    });
+  }
+
   /** Agrupa la selección: al tocar uno se seleccionan y mueven todos. */
   function groupSelected() {
     if (selectedIds.length < 2) return;
@@ -1294,9 +1330,7 @@ export function WebsiteEditor({
     const d = draftRef.current;
     applyDraft(
       commitActive({
-        objects: d.canvas.objects.map((o) =>
-          selectedIds.includes(o.id) ? { ...o, groupId: gid } : o,
-        ),
+        objects: groupObjects(d.canvas.objects, selectedIds, gid),
       }),
       false,
     );
@@ -2823,7 +2857,6 @@ export function WebsiteEditor({
             </div>
             {railPanel === "add" && (
               <div className="space-y-5 p-5">
-                <h2 className="text-lg font-bold text-[var(--sit-ink,#16181D)]">Agregar a la página</h2>
                 {(
                   [
                     {
@@ -2909,67 +2942,18 @@ export function WebsiteEditor({
 
             {railPanel === "layers" && (
               <div className="flex min-h-0 flex-1 flex-col">
-                <h2 className="border-b border-[var(--sit-line,#E4E4DF)] px-3 py-2 text-xs font-semibold uppercase text-stone-500">
-                  Capas de «{pages[activePage]?.title}»
-                </h2>
               <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
-                <button
-                  type="button"
-                  onClick={() => setSelectedIds([])}
-                  className={`mb-1 flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-xs ${
-                    selectedIds.length === 0 ? "bg-[var(--sit-accent,#134E48)] text-white" : "text-stone-600 hover:bg-stone-200/70"
-                  }`}
-                >
-                  <SiteIcon name="rect" className="h-4 w-4 shrink-0" />
-                  <span className="truncate">Lienzo / fondo</span>
-                </button>
-                {[...activeCanvas.objects].reverse().map((o) => (
-                  <div key={o.id} className="mb-1 flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={(e) =>
-                        setSelectedIds((ids) => {
-                          const grupo = o.groupId
-                            ? activeCanvas.objects.filter((x) => x.groupId === o.groupId).map((x) => x.id)
-                            : [o.id];
-                          if (!e.shiftKey) return grupo;
-                          const yaEstaba = grupo.every((id) => ids.includes(id));
-                          return yaEstaba
-                            ? ids.filter((id) => !grupo.includes(id))
-                            : [...ids, ...grupo.filter((id) => !ids.includes(id))];
-                        })
-                      }
-                      title="Clic para seleccionar · Shift+clic para sumar a la selección"
-                      className={`flex min-w-0 flex-1 items-center gap-1.5 rounded px-2 py-1 text-left text-xs ${
-                        selectedIds.includes(o.id) ? "bg-[var(--sit-accent,#134E48)] text-white" : "text-stone-600 hover:bg-stone-200/70"
-                      }`}
-                    >
-                      <SiteIcon name={layerIcon(o)} className="h-4 w-4 shrink-0 opacity-70" />
-                      <span className={`truncate ${o.locked ? "italic opacity-60" : ""}`}>{layerLabel(o)}</span>
-                      {o.groupId && (
-                        <span className="ml-auto shrink-0 text-xs opacity-70" title="Agrupado con otros objetos">
-                          <SiteIcon name="chain" className="h-4 w-4" />
-                        </span>
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => toggleLock([o.id], !o.locked)}
-                      title={o.locked ? "Desbloquear" : "Bloquear"}
-                      aria-label={o.locked ? `Desbloquear ${layerLabel(o)}` : `Bloquear ${layerLabel(o)}`}
-                      className={`shrink-0 rounded px-1 py-1 text-xs leading-none hover:bg-stone-200/70 ${
-                        o.locked ? "opacity-100" : "opacity-40"
-                      }`}
-                    >
-                      <SiteIcon name={o.locked ? "lock" : "unlock"} className="h-4 w-4" />
-                    </button>
-                  </div>
-                ))}
-                {activeCanvas.objects.length === 0 && (
-                  <p className="px-2 py-3 text-xs text-stone-400">
-                    Todavía no hay objetos. Usá las herramientas del lienzo.
-                  </p>
-                )}
+                <LayersPanel
+                  objects={activeCanvas.objects}
+                  selectedIds={selectedIds}
+                  canvasSelected={selectedIds.length === 0}
+                  onSelectCanvas={() => setSelectedIds([])}
+                  onToggleSelect={toggleLayerSelect}
+                  onToggleLock={toggleLock}
+                  onSetHidden={setObjectsHidden}
+                  onRename={renameLayerObject}
+                  onReorder={reorderLayers}
+                />
               </div>
               </div>
             )}
@@ -4152,7 +4136,7 @@ export function WebsiteEditor({
                 {(() => {
                   const tpl = SITE_TEMPLATES.find((t) => t.id === startTemplate);
                   const fotos = tpl?.canvas.objects.filter(
-                    (o) => o.type === "image" && o.placeholder,
+                    (o) => o.type === "image" && o.placeholder && !o.hidden,
                   ).length ?? 0;
                   return fotos > 0 ? (
                     <p className="mt-3 max-w-xl rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">

@@ -429,7 +429,9 @@ export function SiteVisual({
     return withMobileLink(obj, renderObjectBody(obj));
   }
 
-  const mobileStack = buildMobileStack(objects);
+  // Ocultos en Capas: no se dibujan en ninguna versión (los cuenta el panel de Capas).
+  const visibleObjects = objects.filter((obj) => !obj.hidden);
+  const mobileStack = buildMobileStack(visibleObjects);
 
   const mobileContent = (
     <div
@@ -509,7 +511,7 @@ export function SiteVisual({
           backgroundColor: background,
         }}
       >
-      {objects.map((obj) => {
+      {visibleObjects.map((obj) => {
         // Se extienden solo imágenes y formas rectangulares sin giro que tocan
         // un borde del lienzo (el resto queda dentro del ancho acotado).
         const bleed =

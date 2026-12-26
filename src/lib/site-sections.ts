@@ -198,9 +198,9 @@ export function buildSection(
   };
 }
 
-/** Borde inferior del contenido de la página (0 si está vacía). */
+/** Borde inferior del contenido visible (0 si no hay nada visible; los ocultos en Capas no cuentan). */
 export function contentBottom(objects: CanvasObject[]): number {
-  return objects.reduce((max, o) => Math.max(max, o.y + o.h), 0);
+  return objects.reduce((max, o) => (o.hidden ? max : Math.max(max, o.y + o.h)), 0);
 }
 
 /**

@@ -113,6 +113,9 @@ const objectSchema = z
     mobileHidden: z.boolean().optional(),
     mobileOrder: z.number().finite().int().min(-9999).max(9999).optional(),
     groupId: z.string().max(100).optional(),
+    // Capas (Fase 2A): nombre a mano y oculto; ausentes = como siempre.
+    name: z.string().trim().max(60).optional(),
+    hidden: z.boolean().optional(),
   })
   .passthrough();
 

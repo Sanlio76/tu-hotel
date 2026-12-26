@@ -291,7 +291,7 @@ test.describe("editor del sitio", () => {
         page.getByRole("button", { name: "Nuestras habitaciones, con vista.", exact: true }),
       ).toHaveCount(0);
       await expect(
-        page.getByRole("button", { name: /nuestras\s+habitaciones\s+,\s+con vista/ }),
+        page.getByRole("button", { name: /^nuestras\s+habitaciones\s+,\s+con vista$/i }),
       ).toBeVisible();
     } finally {
       await restoreWebsite(snapshot);
