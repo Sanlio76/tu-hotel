@@ -304,7 +304,9 @@ function BotonPrincipal({
       onDoubleClick={onDobleClic}
       title="Clic para seleccionar · Shift+clic para sumar a la selección · Alt+Flecha arriba/abajo para reordenar · Doble clic para renombrar"
       className={`flex min-w-0 flex-1 items-center gap-1.5 rounded px-2 py-1 text-left text-xs outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 ${
-        elegida ? "bg-[var(--sit-accent,#134E48)] text-white" : "text-stone-600 hover:bg-stone-200/70"
+        elegida
+          ? `bg-[var(--sit-accent,#134E48)] text-white ${comunes.soloUno ? "mr-[128px]" : ""}`
+          : "text-stone-600 hover:bg-stone-200/70"
       }`}
     >
       {contenido}
