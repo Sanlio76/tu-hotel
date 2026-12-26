@@ -10856,6 +10856,21 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente:** revisión del PR #304; sin mergear ni publicar. La Fase 2B (Selección) arranca recién con tu OK. Worker en vivo: `d10dda2e…` (Fase 1).
 
+## 2026-12-26 00:19 (-03:00) - Correcciones finales y publicación de la Fase 2A (PR #304 mergeado, Worker 8e83ff6c) (8.439)
+
+**Contexto:** autorización expresa del responsable (26/12): corregir en la misma rama, mergear el PR #304 y publicar, sin migraciones, sin tocar La Giraldilla, sin leer `.env` y sin iniciar sesión en producción con la cuenta de pruebas.
+
+**Hecho comprobado:**
+- **Debajo de un grupo:** bajar/dejar debajo usa el primer objeto del tramo contiguo que contiene al de más arriba (ejemplos exactos del pedido con prueba: `[fondo, X, g1, g2, g3]` y `[X, g1, g2]`); los intercalados de un grupo no contiguo no cambian de orden.
+- **Título del propio grupo:** soltar un miembro sobre la cabecera de su grupo lo saca del grupo y queda encima, también si el grupo es lo único de la página.
+- **Línea en el borde del grupo:** al soltar sobre un miembro de otro grupo abierto, la línea se dibuja en el borde de ese grupo (arriba si cae encima, abajo del último si cae debajo), que es donde cae de verdad.
+- **Filas:** la caja de botones solo tiene fondo y ocupa lugar cuando algún botón se ve; con ojo/candado activos reserva solo el ancho de esos (verificado en captura `p14-*` antes de seguir: en reposo los nombres llegan hasta el borde).
+- **Al borrar**, si un grupo queda con un solo objeto, se deshace en el mismo paso (`dissolveSingletonGroups` en la misma confirmación).
+- **Puertas:** typecheck 0, lint 0, `npm test` **722 + 497**; E2E `editor.spec.ts` una corrida completa **16 passed**. Comparación solo lectura: el borrador del demo ya estaba igual a lo publicado (las capturas lo habían restaurado), sin cambios desde el editor.
+- **Publicación:** CI del PR en verde; merge `69541f0`; justo antes, Worker en vivo `d10dda2e…` reconfirmado al 100 % y sin migraciones nuevas en el PR. Deploy al primer intento; Worker nuevo **`8e83ff6c-0420-42d1-8641-94e0d59c7800`**. Verificado sin sesión: `/login`, `lagiraldilla.tuhotel.app` y su `/reservar` igual que antes, `/h/demo-giraldilla` igual, y la imagen (`og:image`) y el texto (`description`) para compartir de La Giraldilla idénticos a los de antes de publicar. Sin rollback.
+
+**Pendiente:** Fase 2B (Selección) en rama nueva desde `master`, sin empezar la Fase 3. Punto de vuelta inmediato: `d10dda2e…`.
+
 ## 2026-12-24 20:50 (-03:00) - Correcciones de la Fase 1 del editor (PR #303): grilla de posición, panel superpuesto, símbolos y contraste (8.435)
 
 **Contexto:** correcciones pedidas por el responsable sobre la misma rama de la Fase 1, sin aprobarla todavía. Sin escribir en la base remota, sin migraciones y sin publicar; capturas solo en local.

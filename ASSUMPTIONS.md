@@ -779,6 +779,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** al soltar, la dirección del arrastre en el panel manda: hacia abajo la capa queda debajo de la fila destino y hacia arriba, encima (con la línea en ese borde); vale también soltando sobre el primer y el último lugar. Arrastrar un miembro sobre otra capa o grupo lo saca de su grupo en el mismo paso, y si el grupo queda con un solo objeto, ese pierde el grupo (no quedan grupos de uno). Los botones de fila van superpuestos a la derecha y la caja clickeable de la fila elegida se achica en ese ancho.
 - **Impacto si cambia:** si la dirección no debiera importar, alcanzaría con fijar siempre «encima del destino»; si un grupo de uno debiera conservarse, habría que dejar de disolverlo al sacar a su compañero.
 
+## A-218 - Debajo de un grupo manda el tramo contiguo del de más arriba (D-403)
+
+- **Supuesto:** «debajo del grupo» significa antes del primer objeto del tramo contiguo que contiene al miembro de encima; los objetos sueltos intercalados en un grupo no contiguo conservan su lugar entre miembros. Soltar un miembro sobre la cabecera de su propio grupo lo saca siempre por encima, y la caja de acciones de fila solo ocupa y pinta fondo cuando muestra algún botón.
+- **Impacto si cambia:** si debajo debiera ser antes del miembro de más arriba siempre, el bloque caería adentro del tramo; si la caja debiera reservar siempre su ancho, los nombres largos volverían a cortarse en reposo.
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.
