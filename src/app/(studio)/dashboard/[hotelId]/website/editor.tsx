@@ -884,7 +884,7 @@ function AlignBar({
                     onClick={accionMenu(() =>
                       alignMode === "lienzo" ? onAlignTo(k) : onAlignBetween(k),
                     )}
-                    className={itemMenu}
+                    className={`${itemMenu} @min-[481px]:hidden`}
                   >
                     <AlignIcon kind={k} light className="h-4 w-4" />
                     {alignMode === "lienzo" ? titulosLienzo[k] : titulosEntre[k]}
@@ -894,7 +894,7 @@ function AlignBar({
                   type="button"
                   role="menuitem"
                   onClick={accionMenu(onBringFront)}
-                  className={itemMenu}
+                  className={`${itemMenu} @min-[641px]:hidden`}
                 >
                   <SiteIcon name="bringFront" className="h-4 w-4" /> Traer al frente
                 </button>
@@ -902,7 +902,7 @@ function AlignBar({
                   type="button"
                   role="menuitem"
                   onClick={accionMenu(onSendBack)}
-                  className={itemMenu}
+                  className={`${itemMenu} @min-[641px]:hidden`}
                 >
                   <SiteIcon name="sendBack" className="h-4 w-4" /> Enviar atrás
                 </button>
@@ -911,7 +911,7 @@ function AlignBar({
                     type="button"
                     role="menuitem"
                     onClick={accionMenu(onGroup)}
-                    className={itemMenu}
+                    className={`${itemMenu} @min-[641px]:hidden`}
                   >
                     <SiteIcon name="group" className="h-4 w-4" /> Agrupar
                   </button>
@@ -921,7 +921,7 @@ function AlignBar({
                     type="button"
                     role="menuitem"
                     onClick={accionMenu(onUngroup)}
-                    className={itemMenu}
+                    className={`${itemMenu} @min-[641px]:hidden`}
                   >
                     <SiteIcon name="ungroup" className="h-4 w-4" /> Desagrupar
                   </button>
@@ -930,7 +930,7 @@ function AlignBar({
                   type="button"
                   role="menuitem"
                   onClick={accionMenu(onToggleLock)}
-                  className={itemMenu}
+                  className={`${itemMenu} @min-[641px]:hidden`}
                 >
                   <SiteIcon
                     name={lockLabel === "Desbloquear selección" ? "unlock" : "lock"}
@@ -942,7 +942,7 @@ function AlignBar({
                   type="button"
                   role="menuitem"
                   onClick={accionMenu(onDuplicate)}
-                  className={itemMenu}
+                  className={`${itemMenu} @min-[641px]:hidden`}
                 >
                   <SiteIcon name="copy" className="h-4 w-4" /> Duplicar
                 </button>
@@ -950,7 +950,7 @@ function AlignBar({
                   type="button"
                   role="menuitem"
                   onClick={accionMenu(onDelete)}
-                  className={`${itemMenu} hover:bg-red-500/30`}
+                  className={`${itemMenu} hover:bg-red-500/30 @min-[641px]:hidden`}
                 >
                   <SiteIcon name="trash" className="h-4 w-4" /> Eliminar
                 </button>
@@ -1861,7 +1861,12 @@ export function WebsiteEditor({
 
   /** Reparte los objetos dejando los extremos quietos y los espacios iguales entre sí. */
   function distribute(axis: "x" | "y") {
-    if (selectedMovables().length < 3) return;
+    if (
+      activeCanvas.objects.filter((o) => selectedIds.includes(o.id) && !o.locked && !o.hidden)
+        .length < 3
+    ) {
+      return;
+    }
     const next = distributeSelection(activeCanvas.objects, selectedIds, axis);
     if (next !== activeCanvas.objects) setObjects(next);
   }
@@ -3550,7 +3555,11 @@ export function WebsiteEditor({
             />
           )}
           {!guestScreen && canvasMounted && (
-            <div className="absolute right-3 bottom-3 z-20 max-[900px]:bottom-20" data-menu-root>
+            <div
+              className="absolute right-3 bottom-3 z-20 max-[900px]:bottom-20"
+              data-menu-root
+              style={leftInset ? { bottom: 76 } : undefined}
+            >
               <button
                 type="button"
                 onClick={() => setZoomMenuOpen((v) => !v)}

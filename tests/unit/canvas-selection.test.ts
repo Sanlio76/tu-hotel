@@ -52,18 +52,69 @@ describe("scaleSelection", () => {
   });
 
   it("la letra acompaña la escala respetando el mínimo y el máximo", () => {
-    const chico = scaleSelection(objects, ["a"], frame, { x: 0, y: 0, w: 20, h: 5 });
-    expect(chico.find((o) => o.id === "a")?.fontSize).toBe(8);
-    const enorme = scaleSelection(objects, ["a"], frame, { x: 0, y: 0, w: 200000, h: 50000 });
+    const chico = scaleSelection(objects, ["a"], frame, { x: 0, y: 0, w: 20, h: 5 }, { mode: "corners", handle: "se" });
+    expect(chico.find((o) => o.id === "a")?.fontSize).toBe(10);
+    const enorme = scaleSelection(objects, ["a"], frame, { x: 0, y: 0, w: 200000, h: 50000 }, { mode: "corners", handle: "se" });
     expect(enorme.find((o) => o.id === "a")?.fontSize).toBe(2000);
   });
 
-  it("al llegar a un mínimo, se frena la escala de todo el conjunto", () => {
-    const next = scaleSelection(objects, ["a"], frame, { x: 0, y: 0, w: 20, h: 5 });
+  it("al llegar a un mínimo, se frena la escala de todo el conjunto sin deformar", () => {
+    const next = scaleSelection(objects, ["a", "b"], frame, { x: 0, y: 0, w: 20, h: 5 }, { mode: "corners", handle: "se" });
     const a = next.find((o) => o.id === "a");
     expect(a?.w).toBeGreaterThanOrEqual(24);
     expect(a?.h).toBeGreaterThanOrEqual(24);
-    expect(a?.fontSize).toBe(8);
+    expect(a?.fontSize).toBeGreaterThanOrEqual(8);
+  });
+
+  it("ejemplo pedido: foto 400×300 y texto 400×40 con letra 30, pedir 0,4 frena a 0,6", () => {
+    const conjunto = [
+      objeto("foto", { x: 0, y: 0, w: 400, h: 300, type: "image" }),
+      objeto("texto", { x: 0, y: 260, w: 400, h: 40, fontSize: 30 }),
+    ];
+    const marco = { x: 0, y: 0, w: 400, h: 300 };
+    const next = scaleSelection(conjunto, ["foto", "texto"], marco, { x: 0, y: 0, w: 160, h: 120 }, { mode: "corners", handle: "se" });
+    expect(next.find((o) => o.id === "foto")).toMatchObject({ w: 240, h: 180 });
+    expect(next.find((o) => o.id === "texto")).toMatchObject({ w: 240, h: 24, fontSize: 18 });
+  });
+
+  it("una medida ya menor a 24 no frena ni sube a 24: escala con el resto (mínimo 1 px)", () => {
+    const conjunto = [
+      objeto("foto", { x: 0, y: 0, w: 400, h: 300, type: "image" }),
+      objeto("linea", { x: 0, y: 310, w: 400, h: 4, type: "shape", shape: "line" }),
+    ];
+    const marco = { x: 0, y: 0, w: 400, h: 314 };
+    const next = scaleSelection(conjunto, ["foto", "linea"], marco, { x: 0, y: 0, w: 404, h: 317.14 }, { mode: "corners", handle: "se" });
+    expect(next.find((o) => o.id === "foto")?.w).toBeCloseTo(404);
+    expect(next.find((o) => o.id === "foto")?.h).toBeCloseTo(303);
+    expect(next.find((o) => o.id === "linea")?.w).toBeCloseTo(404);
+    expect(next.find((o) => o.id === "linea")?.h).toBeCloseTo(4.04);
+  });
+
+  it("en los lados frena solo el eje estirado y la letra no cambia", () => {
+    const conjunto = [
+      objeto("foto", { x: 0, y: 0, w: 400, h: 300, type: "image" }),
+      objeto("texto", { x: 0, y: 260, w: 400, h: 40, fontSize: 30 }),
+    ];
+    const marco = { x: 0, y: 0, w: 400, h: 300 };
+    const next = scaleSelection(conjunto, ["foto", "texto"], marco, { x: 0, y: 0, w: 160, h: 300 }, { mode: "x", handle: "e", scaleFont: false });
+    // Solo frena el eje estirado por los anchos (400 → 0,4 no baja de 24); el alto y la letra quedan.
+    expect(next.find((o) => o.id === "foto")).toMatchObject({ w: 160, h: 300 });
+    expect(next.find((o) => o.id === "texto")).toMatchObject({ w: 160, h: 40, fontSize: 30 });
+  });
+
+  it("el borde opuesto queda fijo también cuando frena", () => {
+    const conjunto = [
+      objeto("foto", { x: 0, y: 0, w: 400, h: 300, type: "image" }),
+      objeto("texto", { x: 0, y: 260, w: 400, h: 40, fontSize: 30 }),
+    ];
+    const marco = { x: 0, y: 0, w: 400, h: 300 };
+    // Arrastrar la esquina noroeste: el borde derecho/inferior no se mueve.
+    const next = scaleSelection(conjunto, ["foto", "texto"], marco, { x: 240, y: 180, w: 160, h: 120 }, { mode: "corners", handle: "nw" });
+    const foto = next.find((o) => o.id === "foto");
+    expect(foto?.x).toBe(160);
+    expect(foto?.x).toBeDefined();
+    expect((foto?.x ?? 0) + (foto?.w ?? 0)).toBe(400);
+    expect((foto?.y ?? 0) + (foto?.h ?? 0)).toBe(300);
   });
 
   it("un objeto de 200 × 100 girado 90° tiene marco de 100 × 200 con el mismo centro", () => {
@@ -86,6 +137,18 @@ describe("distributeSelection", () => {
     expect(next.find((o) => o.id === "a")?.x).toBe(0);
     expect(next.find((o) => o.id === "b")?.x).toBe(225);
     expect(next.find((o) => o.id === "c")?.x).toBe(550);
+  });
+
+  it("no cuenta los objetos ocultos", () => {
+    const objects = [
+      objeto("a", { x: 0, w: 100 }),
+      objeto("oculto", { x: 150, w: 100, hidden: true }),
+      objeto("b", { x: 300, w: 200 }),
+      objeto("c", { x: 600, w: 50 }),
+    ];
+    const next = distributeSelection(objects, ["a", "oculto", "b", "c"], "x");
+    expect(next.find((o) => o.id === "b")?.x).toBe(250);
+    expect(next.find((o) => o.id === "oculto")?.x).toBe(150);
   });
 });
 

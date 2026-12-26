@@ -324,6 +324,7 @@ export function CanvasEditor({
     orig: PathPoint;
   } | null>(null);
   const [unit, setUnit] = useState<Unit>("px");
+  const [toolsMasAbierto, setToolsMasAbierto] = useState(false);
   /** Posición del puntero sobre el lienzo (para las marcas de las reglas). */
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
   const [draftGuide, setDraftGuide] = useState<{ axis: "x" | "y"; pos: number } | null>(null);
@@ -1120,16 +1121,8 @@ export function CanvasEditor({
     if (handle.includes("e")) right = orig.x + orig.w + dx;
     if (handle.startsWith("n")) top = orig.y + dy;
     if (handle.startsWith("s")) bottom = orig.y + orig.h + dy;
-    const MIN = 24;
-    if (right - left < MIN) {
-      if (handle.includes("w")) left = right - MIN;
-      else right = left + MIN;
-    }
-    if (bottom - top < MIN) {
-      if (handle.startsWith("n")) top = bottom - MIN;
-      else bottom = top + MIN;
-    }
     // Esquinas: siempre en proporción (sin Shift). Lados: un solo sentido.
+    // El freno por mínimos vive en scaleSelection (un solo lugar).
     if (handle.length === 2) {
       const ratio = orig.w / orig.h;
       const w = right - left;
@@ -1154,45 +1147,6 @@ export function CanvasEditor({
       top = cy - h / 2;
       bottom = cy + h / 2;
     }
-    // Freno del conjunto: si un objeto llega a 24 px o la letra a su límite, para toda la escala.
-    const reanclar = (wantW: number, wantH: number) => {
-      if (e.altKey) {
-        const cx = orig.x + orig.w / 2;
-        const cy = orig.y + orig.h / 2;
-        left = cx - wantW / 2;
-        right = cx + wantW / 2;
-        top = cy - wantH / 2;
-        bottom = cy + wantH / 2;
-      } else {
-        if (handle.includes("w")) left = right - wantW;
-        else if (handle.includes("e")) right = left + wantW;
-        if (handle.startsWith("n")) top = bottom - wantH;
-        else if (handle.startsWith("s")) bottom = top + wantH;
-      }
-    };
-    const minW = Math.max(MIN, ...groupResize.originals.map((o) => orig.w * (MIN / o.w)));
-    const minH = Math.max(MIN, ...groupResize.originals.map((o) => orig.h * (MIN / o.h)));
-    let ancho = right - left;
-    let alto = bottom - top;
-    if (ancho < minW || alto < minH) {
-      ancho = Math.max(ancho, minW);
-      alto = Math.max(alto, minH);
-      reanclar(ancho, alto);
-    }
-    if (handle.length === 2) {
-      const conLetra = groupResize.originals.filter((o) => o.fontSize !== undefined);
-      if (conLetra.length > 0 && orig.w > 0 && orig.h > 0) {
-        const s = Math.sqrt((ancho / orig.w) * (alto / orig.h));
-        const lo = Math.max(...conLetra.map((o) => 8 / (o.fontSize as number)));
-        const hi = Math.min(...conLetra.map((o) => 2000 / (o.fontSize as number)));
-        const sFrenado = Math.min(Math.max(s, lo), hi);
-        if (s > 0 && sFrenado !== s) {
-          ancho *= sFrenado / s;
-          alto *= sFrenado / s;
-          reanclar(ancho, alto);
-        }
-      }
-    }
     const byId = new Map(groupResize.originals.map((o) => [o.id, o]));
     const base = objects.map((o) => {
       const origObj = byId.get(o.id);
@@ -1202,9 +1156,14 @@ export function CanvasEditor({
       scaleSelection(base, groupResize.originals.map((o) => o.id), orig, {
         x: left,
         y: top,
-        w: Math.max(MIN, right - left),
-        h: Math.max(MIN, bottom - top),
-      }, { scaleFont: handle.length === 2 }),
+        w: right - left,
+        h: bottom - top,
+      }, {
+        scaleFont: handle.length === 2,
+        mode: handle.length === 2 ? "corners" : handle.includes("w") || handle.includes("e") ? "x" : "y",
+        handle,
+        alt: e.altKey,
+      }),
     );
   }
 
@@ -1816,6 +1775,9 @@ export function CanvasEditor({
       ? pathFromPoints(penPoints, false) +
         (penCursor && !penDrag ? ` L ${round(penCursor.x)} ${round(penCursor.y)}` : "")
       : "";
+
+  const itemMenuHerr =
+    "flex items-center gap-2 rounded px-2 py-1.5 text-left text-xs text-white outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70";
 
   /** Marco común de la selección múltiple (Fase 2B): solo objetos elegibles. */
   const groupFrame = selectedIds.length > 1 ? selectionFrame(objects, selectedIds) : null;
@@ -2848,7 +2810,7 @@ export function CanvasEditor({
 
       {/* Barra flotante de herramientas (abajo al centro) */}
       <div
-        className="pointer-events-none absolute inset-x-0 bottom-3 flex flex-col items-center gap-2"
+        className="@container pointer-events-none absolute inset-x-0 bottom-3 flex flex-col items-center gap-2"
         style={leftInset ? { paddingLeft: leftInset + 12 } : undefined}
       >
       {tool !== "select" && tool !== "hand" && (
@@ -2892,7 +2854,7 @@ export function CanvasEditor({
               aria-label={label}
               aria-pressed={tool === value}
               title={`${label} (${key})`}
-              className={`grid h-9 min-w-9 place-items-center rounded-lg px-2 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
+              className={`grid h-9 min-w-9 place-items-center @max-[480px]:h-8 @max-[480px]:min-w-8 rounded-lg px-2 @max-[480px]:px-1 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
                 tool === value
                   ? "bg-[var(--sit-accent,#134E48)] text-white"
                   : "text-white hover:bg-white/10"
@@ -2906,7 +2868,7 @@ export function CanvasEditor({
             onClick={() => fileRef.current?.click()}
             aria-label="Imagen"
             title="Imagen: elegí un archivo (I para ubicarla con un clic)"
-            className={`grid h-9 min-w-9 place-items-center rounded-lg px-2 outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
+            className={`grid h-9 min-w-9 place-items-center @max-[480px]:h-8 @max-[480px]:min-w-8 rounded-lg px-2 @max-[480px]:px-1 outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
               tool === "image"
                 ? "bg-[var(--sit-accent,#134E48)] text-white"
                 : "text-white hover:bg-white/10"
@@ -2921,7 +2883,7 @@ export function CanvasEditor({
               aria-label="Forma"
               aria-pressed={tool === "shape"}
               title="Forma (R)"
-              className={`grid h-9 min-w-9 place-items-center rounded-l-lg px-2 outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
+              className={`grid h-9 min-w-9 place-items-center @max-[480px]:h-8 @max-[480px]:min-w-8 rounded-l-lg px-2 outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
                 tool === "shape"
                   ? "bg-[var(--sit-accent,#134E48)] text-white"
                   : "text-white hover:bg-white/10"
@@ -2936,7 +2898,7 @@ export function CanvasEditor({
               <summary
                 aria-label="Tipo de forma"
                 title="Elegir forma"
-                className="grid h-9 w-6 cursor-pointer list-none place-items-center rounded-r-lg text-white/70 outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70 [&::-webkit-details-marker]:hidden"
+                className="grid h-9 w-6 cursor-pointer @max-[480px]:h-8 @max-[480px]:w-5 list-none place-items-center rounded-r-lg text-white/70 outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70 [&::-webkit-details-marker]:hidden"
               >
                 <SiteIcon name="chevronDown" className="h-4 w-4" />
               </summary>
@@ -2976,7 +2938,7 @@ export function CanvasEditor({
             aria-label="Pluma"
             aria-pressed={tool === "pen"}
             title="Pluma: dibujá un trazo (P)"
-            className={`grid h-9 min-w-9 place-items-center rounded-lg px-2 outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
+            className={`grid h-9 min-w-9 place-items-center @max-[480px]:h-8 @max-[480px]:min-w-8 rounded-lg px-2 @max-[480px]:px-1 outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
               tool === "pen"
                 ? "bg-[var(--sit-accent,#134E48)] text-white"
                 : "text-white hover:bg-white/10"
@@ -2984,14 +2946,14 @@ export function CanvasEditor({
           >
             <SiteIcon name="pen" className="h-5 w-5" />
           </button>
-          <span className="mx-1 h-5 w-px bg-white/20" />
+          <span className="mx-1 h-5 w-px bg-white/20 @max-[480px]:hidden" />
           <button
             type="button"
             onClick={() => setSnapGrid((v) => !v)}
             aria-label="Rejilla"
             aria-pressed={snapGrid}
             title="Ajustar a la rejilla de 20 px"
-            className={`grid h-9 min-w-9 place-items-center rounded-lg px-2 outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
+            className={`grid h-9 min-w-9 place-items-center @max-[480px]:h-8 @max-[480px]:min-w-8 rounded-lg px-2 @max-[480px]:px-1 outline-none focus-visible:ring-2 focus-visible:ring-white/70 @max-[480px]:hidden ${
               snapGrid
                 ? "bg-[var(--sit-accent,#134E48)] text-white"
                 : "text-white hover:bg-white/10"
@@ -3004,7 +2966,7 @@ export function CanvasEditor({
             onClick={() => setUnit((u) => (u === "px" ? "cm" : "px"))}
             aria-label={`Unidad de las reglas: ${unit}`}
             title="Unidad de las reglas y de las guías (el lienzo se guarda en px)"
-            className="h-9 rounded-lg px-2 text-xs text-white/80 outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70"
+            className="h-9 rounded-lg px-2 text-xs text-white/80 outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70 @max-[480px]:hidden"
           >
             {unit}
           </button>
@@ -3015,7 +2977,7 @@ export function CanvasEditor({
                 setGuidesV([]);
                 setGuidesH([]);
               }}
-              className="h-9 rounded-lg px-2 text-xs text-amber-200 outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70"
+              className="h-9 rounded-lg px-2 text-xs text-amber-200 outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70 @max-[480px]:hidden"
               title="Quitar todas las guías manuales"
             >
               <span className="inline-flex items-center gap-1">
@@ -3024,6 +2986,73 @@ export function CanvasEditor({
               </span>
             </button>
           )}
+          <div className="relative hidden @max-[480px]:block">
+            <button
+              type="button"
+              aria-expanded={toolsMasAbierto}
+              aria-haspopup="menu"
+              onClick={() => setToolsMasAbierto((v) => !v)}
+              className="flex h-9 items-center gap-0.5 rounded-lg px-2 text-xs font-semibold text-white outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70"
+            >
+              Más
+              <SiteIcon name="chevronDown" className="h-4 w-4" />
+            </button>
+            {toolsMasAbierto && (
+              <>
+                <button
+                  type="button"
+                  aria-hidden="true"
+                  tabIndex={-1}
+                  className="fixed inset-0 z-40 cursor-default"
+                  onClick={() => setToolsMasAbierto(false)}
+                />
+                <div
+                  role="menu"
+                  aria-label="Más herramientas"
+                  className="absolute right-0 bottom-full z-50 mb-1 flex w-52 flex-col gap-0.5 rounded-[12px] bg-[#16181D] p-1 shadow-xl"
+                >
+                  <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={snapGrid}
+                    onClick={() => {
+                      setSnapGrid((v) => !v);
+                      setToolsMasAbierto(false);
+                    }}
+                    className={itemMenuHerr}
+                  >
+                    <SiteIcon name="grid" className="h-4 w-4" /> Rejilla{snapGrid ? " (activada)" : ""}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setUnit((u) => (u === "px" ? "cm" : "px"));
+                      setToolsMasAbierto(false);
+                    }}
+                    className={itemMenuHerr}
+                  >
+                    Unidad: {unit}
+                  </button>
+                  {(guidesV.length > 0 || guidesH.length > 0) && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setGuidesV([]);
+                        setGuidesH([]);
+                        setToolsMasAbierto(false);
+                      }}
+                      className={itemMenuHerr}
+                    >
+                      <SiteIcon name="close" className="h-4 w-4" /> Quitar guías (
+                      {guidesV.length + guidesH.length})
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </div>
       </div>

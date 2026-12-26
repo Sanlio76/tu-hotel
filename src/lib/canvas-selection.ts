@@ -63,21 +63,23 @@ export function selectionFrame(
 
 const MIN_SIZE = 24;
 
+export type ScaleMode = "corners" | "x" | "y";
+
 /**
- * Estira la selección del marco original al nuevo: cada objeto se mueve y
- * escala en proporción al marco y la letra acompaña con la media geométrica
- * de la escala. Cuando un objeto llega a 24 px o la letra a su límite, la
- * escala de **todo el conjunto se frena** ahí (sin deformar ni separar):
- * la escala uniforme se recorta al límite más exigente y las cajas no bajan
- * de 24 px. Con `scaleFont: false` (lados) la letra no cambia. Si el marco
- * no cambió, devuelve el mismo arreglo.
+ * Estira la selección del marco original al nuevo, con **un solo** cálculo de
+ * freno (corrección 2A): en las esquinas hay una sola escala para los dos
+ * ejes y frena el límite más exigente; en los lados frena solo el eje que se
+ * estira. Una medida que ya era menor a 24 px no frena ni sube a 24: escala
+ * con el resto, con un mínimo de 1 px. El borde opuesto queda fijo también
+ * cuando frena. Con `scaleFont: false` (lados) la letra no cambia. Si el
+ * marco no cambió, devuelve el mismo arreglo.
  */
 export function scaleSelection(
   objects: CanvasObject[],
   ids: Iterable<string>,
   origFrame: SelectionFrame,
   newFrame: SelectionFrame,
-  opts?: { scaleFont?: boolean },
+  opts?: { scaleFont?: boolean; mode?: ScaleMode; handle?: string; alt?: boolean },
 ): CanvasObject[] {
   if (
     newFrame.x === origFrame.x &&
@@ -89,38 +91,82 @@ export function scaleSelection(
   }
   const buscados = new Set(ids);
   const elegibles = objects.filter((obj) => esElegible(obj, buscados));
-  let sx = origFrame.w > 0 ? newFrame.w / origFrame.w : 1;
-  let sy = origFrame.h > 0 ? newFrame.h / origFrame.h : 1;
-  // Freno por tamaño mínimo: ninguna escala baja de lo que pide el más chico.
-  if (elegibles.length > 0) {
-    sx = Math.max(sx, Math.max(...elegibles.map((o) => MIN_SIZE / o.w)));
-    sy = Math.max(sy, Math.max(...elegibles.map((o) => MIN_SIZE / o.h)));
-  }
-  let fontScale = Math.sqrt(Math.max(0, sx * sy));
-  if (opts?.scaleFont !== false && elegibles.length > 0) {
-    const conLetra = elegibles.filter((o) => o.fontSize !== undefined);
-    if (conLetra.length > 0 && fontScale > 0) {
-      const lo = Math.max(...conLetra.map((o) => FONT_MIN / (o.fontSize as number)));
-      const hi = Math.min(...conLetra.map((o) => FONT_MAX / (o.fontSize as number)));
-      const frenado = Math.min(Math.max(fontScale, lo), hi);
-      if (frenado !== fontScale) {
-        const k = frenado / fontScale;
-        sx *= k;
-        sy *= k;
-        fontScale = frenado;
-      }
+  const sx0 = origFrame.w > 0 ? newFrame.w / origFrame.w : 1;
+  const sy0 = origFrame.h > 0 ? newFrame.h / origFrame.h : 1;
+  const scaleFont = opts?.scaleFont !== false;
+  const modo: ScaleMode =
+    opts?.mode ?? (sx0 !== 1 && sy0 !== 1 ? "corners" : sx0 !== 1 ? "x" : sy0 !== 1 ? "y" : "corners");
+  const handle = opts?.handle ?? "";
+  const alt = opts?.alt === true;
+
+  const frenoMin = (valores: number[]): number => {
+    let lo = 0;
+    for (const v of valores) {
+      if (v >= MIN_SIZE) lo = Math.max(lo, MIN_SIZE / v);
+      lo = Math.max(lo, 1 / v);
     }
+    return lo;
+  };
+  const frenoLetra = (): { lo: number; hi: number } => {
+    const conLetra = elegibles.filter((o) => o.fontSize !== undefined);
+    if (!scaleFont || conLetra.length === 0) return { lo: 0, hi: Infinity };
+    return {
+      lo: Math.max(...conLetra.map((o) => FONT_MIN / (o.fontSize as number))),
+      hi: Math.min(...conLetra.map((o) => FONT_MAX / (o.fontSize as number))),
+    };
+  };
+
+  let sx = sx0;
+  let sy = sy0;
+  let effX = newFrame.x;
+  let effY = newFrame.y;
+  let effW = newFrame.w;
+  let effH = newFrame.h;
+
+  if (modo === "corners") {
+    const s0 = sx0;
+    const { lo: loLetra, hi: hiLetra } = frenoLetra();
+    const lo = Math.max(
+      frenoMin(elegibles.flatMap((o) => [o.w, o.h])),
+      loLetra,
+    );
+    const s = Math.min(Math.max(s0, lo), hiLetra);
+    sx = s;
+    sy = s;
+    effW = origFrame.w * s;
+    effH = origFrame.h * s;
+    if (alt) {
+      effX = origFrame.x + origFrame.w / 2 - effW / 2;
+      effY = origFrame.y + origFrame.h / 2 - effH / 2;
+    } else {
+      if (handle.includes("w")) effX = origFrame.x + origFrame.w - effW;
+      if (handle.startsWith("n")) effY = origFrame.y + origFrame.h - effH;
+    }
+  } else if (modo === "x") {
+    const lo = frenoMin(elegibles.map((o) => o.w));
+    sx = Math.max(sx0, lo);
+    effW = origFrame.w * sx;
+    if (alt) effX = origFrame.x + origFrame.w / 2 - effW / 2;
+    else if (handle.includes("w")) effX = origFrame.x + origFrame.w - effW;
+  } else {
+    const lo = frenoMin(elegibles.map((o) => o.h));
+    sy = Math.max(sy0, lo);
+    effH = origFrame.h * sy;
+    if (alt) effY = origFrame.y + origFrame.h / 2 - effH / 2;
+    else if (handle.startsWith("n")) effY = origFrame.y + origFrame.h - effH;
   }
+
+  const fontScale = Math.sqrt(Math.max(0, sx * sy));
   return objects.map((obj) => {
     if (!esElegible(obj, buscados)) return obj;
     const next: CanvasObject = {
       ...obj,
-      x: newFrame.x + (obj.x - origFrame.x) * sx,
-      y: newFrame.y + (obj.y - origFrame.y) * sy,
-      w: Math.max(MIN_SIZE, obj.w * sx),
-      h: Math.max(MIN_SIZE, obj.h * sy),
+      x: effX + (obj.x - origFrame.x) * sx,
+      y: effY + (obj.y - origFrame.y) * sy,
+      w: obj.w * sx,
+      h: obj.h * sy,
     };
-    if (opts?.scaleFont !== false && obj.fontSize !== undefined) {
+    if (scaleFont && obj.fontSize !== undefined) {
       next.fontSize = Math.max(FONT_MIN, Math.min(FONT_MAX, Math.round(obj.fontSize * fontScale)));
     }
     return next;
@@ -139,7 +185,7 @@ export function distributeSelection(
 ): CanvasObject[] {
   const buscados = new Set(ids);
   const orden = objects
-    .filter((o) => buscados.has(o.id) && !o.locked)
+    .filter((o) => buscados.has(o.id) && !o.locked && !o.hidden)
     .sort((a, b) => {
       const ca = axis === "x" ? a.x + a.w / 2 : a.y + a.h / 2;
       const cb = axis === "x" ? b.x + b.w / 2 : b.y + b.h / 2;

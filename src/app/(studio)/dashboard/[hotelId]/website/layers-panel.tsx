@@ -94,10 +94,11 @@ function aplanar(blocks: LayerBlock[], cerrados: string[]): FlatItem[] {
 const baseBoton =
   "shrink-0 overflow-hidden rounded py-1 text-xs leading-none outline-none transition-all duration-150 focus-visible:ring-2 focus-visible:ring-brand-600/40 disabled:cursor-not-allowed disabled:pointer-events-none disabled:opacity-30";
 
-function claseAccion(activa: boolean): string {
+function claseAccion(activa: boolean, forzada = false): string {
   // Sin nada que mostrar, el botón no ocupa lugar; aparece al pasar el mouse o con el foco.
-  // (Estar elegido no alcanza: con varios elegidos los nombres se leen completos.)
-  if (activa) return `${baseBoton} w-auto px-1 pointer-events-auto opacity-100`;
+  // Con un solo objeto elegido se quedan a la vista (también en pantallas táctiles, sin hover);
+  // con varios elegidos no: los nombres se leen completos hasta pasar el mouse o dar foco.
+  if (activa || forzada) return `${baseBoton} w-auto px-1 pointer-events-auto opacity-100`;
   return `${baseBoton} w-0 px-0 pointer-events-none opacity-0 group-hover:w-6 group-hover:px-1 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:w-6 group-focus-within:px-1 group-focus-within:pointer-events-auto group-focus-within:opacity-100`;
 }
 
@@ -114,6 +115,7 @@ function BotonesFila({
   oculto,
   bloqueado,
   elegida,
+  soloUno = false,
   onToggleHidden,
   onToggleLock,
   onRenombrar,
@@ -123,11 +125,13 @@ function BotonesFila({
   oculto: boolean;
   bloqueado: boolean;
   elegida: boolean;
+  soloUno?: boolean;
   onToggleHidden: () => void;
   onToggleLock: () => void;
   onRenombrar?: () => void;
   orden?: OrdenProps;
 }) {
+  const forzada = elegida && soloUno;
   const hayActivos = oculto || bloqueado;
   return (
     <div
@@ -144,7 +148,7 @@ function BotonesFila({
         onClick={onToggleHidden}
         title={oculto ? "Mostrar" : "Ocultar"}
         aria-label={`${oculto ? "Mostrar" : "Ocultar"} ${nombre}`}
-        className={claseAccion(oculto)}
+        className={claseAccion(oculto, forzada)}
       >
         <SiteIcon name={oculto ? "eyeOff" : "eye"} className="h-4 w-4" />
       </button>
@@ -153,7 +157,7 @@ function BotonesFila({
         onClick={onToggleLock}
         title={bloqueado ? "Desbloquear" : "Bloquear"}
         aria-label={bloqueado ? `Desbloquear ${nombre}` : `Bloquear ${nombre}`}
-        className={claseAccion(bloqueado)}
+        className={claseAccion(bloqueado, forzada)}
       >
         <SiteIcon name={bloqueado ? "lock" : "unlock"} className="h-4 w-4" />
       </button>
@@ -163,7 +167,7 @@ function BotonesFila({
           onClick={onRenombrar}
           title="Renombrar"
           aria-label={`Renombrar ${nombre}`}
-          className={claseAccion(false)}
+          className={claseAccion(false, forzada)}
         >
           <SiteIcon name="pencil" className="h-4 w-4" />
         </button>
@@ -176,7 +180,7 @@ function BotonesFila({
             disabled={orden.subirDeshabilitado}
             title="Subir (Alt+Flecha arriba)"
             aria-label={`Subir ${orden.nombreOrden}`}
-            className={claseAccion(false)}
+            className={claseAccion(false, forzada)}
           >
             <SiteIcon name="arrowUp" className="h-4 w-4" />
           </button>
@@ -186,7 +190,7 @@ function BotonesFila({
             disabled={orden.bajarDeshabilitado}
             title="Bajar (Alt+Flecha abajo)"
             aria-label={`Bajar ${orden.nombreOrden}`}
-            className={claseAccion(false)}
+            className={claseAccion(false, forzada)}
           >
             <SiteIcon name="arrowDown" className="h-4 w-4" />
           </button>
@@ -198,6 +202,7 @@ function BotonesFila({
 
 type Comunes = {
   selectedIds: string[];
+  soloUno: boolean;
   editingId: string | null;
   onToggleSelect: LayersPanelProps["onToggleSelect"];
   onToggleLock: LayersPanelProps["onToggleLock"];
@@ -344,6 +349,7 @@ function FilaSimple({
             oculto={Boolean(obj.hidden)}
             bloqueado={Boolean(obj.locked)}
             elegida={elegida}
+            soloUno={comunes.soloUno}
             onToggleHidden={() => comunes.onSetHidden([obj.id], !obj.hidden)}
             onToggleLock={() => comunes.onToggleLock([obj.id], !obj.locked)}
             onRenombrar={() => comunes.empezarRenombre(obj)}
@@ -423,6 +429,7 @@ function FilaMiembro({
             oculto={Boolean(obj.hidden)}
             bloqueado={Boolean(obj.locked)}
             elegida={elegida}
+            soloUno={comunes.soloUno}
             onToggleHidden={() => comunes.onSetHidden([obj.id], !obj.hidden)}
             onToggleLock={() => comunes.onToggleLock([obj.id], !obj.locked)}
             onRenombrar={() => comunes.empezarRenombre(obj)}
@@ -498,6 +505,7 @@ function FilaGrupo({
           oculto={todosOcultos}
           bloqueado={todosBloqueados}
           elegida={grupoElegido}
+          soloUno={comunes.soloUno}
           onToggleHidden={() => comunes.onSetHidden(ids, !todosOcultos)}
           onToggleLock={() => comunes.onToggleLock(ids, !todosBloqueados)}
           orden={{
@@ -655,6 +663,7 @@ export function LayersPanel({
 
   const comunes: Comunes = {
     selectedIds,
+    soloUno: selectedIds.length === 1,
     editingId,
     onToggleSelect,
     onToggleLock,
