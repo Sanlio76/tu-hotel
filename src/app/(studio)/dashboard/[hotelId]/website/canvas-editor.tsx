@@ -220,6 +220,9 @@ export function CanvasEditor({
   onScaleChange,
   renderSelectionToolbar,
   primaryColor = DEFAULT_PRIMARY,
+  onGestureStart,
+  onGestureEnd,
+  leftInset = 0,
 }: {
   width: number;
   height: number;
@@ -237,6 +240,11 @@ export function CanvasEditor({
   renderSelectionToolbar?: (obj: CanvasObject) => ReactNode;
   /** Color principal del tema: los botones sin color propio lo usan, igual que el sitio público. */
   primaryColor?: string;
+  /** Agrupa todo un gesto (arrastre/estirar/girar) en un solo paso de deshacer, sin importar pausas. */
+  onGestureStart?: () => void;
+  onGestureEnd?: () => void;
+  /** Desplazamiento izquierdo (panel superpuesto abierto): la barra de herramientas se centra en lo visible. */
+  leftInset?: number;
 }) {
   const [guides, setGuides] = useState<Guide[]>([]);
   const [drag, setDrag] = useState<{
@@ -250,6 +258,10 @@ export function CanvasEditor({
   /** ¿El arrastre actual movió algo? Un clic sin movimiento reduce la selección. */
   const movedRef = useRef(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  /** Objeto aislado por doble clic dentro de su grupo: se mueve solo, sin salir del grupo. */
+  const [isolatedId, setIsolatedId] = useState<string | null>(null);
+  const aisladoVigente =
+    isolatedId && selectedIds.length === 1 && selectedIds[0] === isolatedId ? isolatedId : null;
   const [resize, setResize] = useState<{
     id: string;
     handle: ResizeHandle;
@@ -704,11 +716,11 @@ export function CanvasEditor({
         target?.tagName === "SELECT" ||
         target?.isContentEditable === true;
 
-      // Ctrl+A fuera de un campo de texto elige todo el lienzo (dentro, elige el texto).
+      // Ctrl+A fuera de un campo de texto elige todo menos bloqueados y ocultos (dentro, elige el texto).
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") {
         if (typing) return;
         e.preventDefault();
-        onSelect(objects.map((o) => o.id));
+        onSelect(objects.filter((o) => !o.locked && !o.hidden).map((o) => o.id));
         return;
       }
 
@@ -743,6 +755,14 @@ export function CanvasEditor({
       }
 
       if (e.key === "Escape") {
+        if (aisladoVigente && !editingId && !nodeEditId) {
+          const iso = objects.find((o) => o.id === aisladoVigente);
+          setIsolatedId(null);
+          if (iso?.groupId) {
+            onSelect(objects.filter((o) => o.groupId === iso.groupId).map((o) => o.id));
+          }
+          return;
+        }
         if (nodeEditId) {
           exitNodeEdit();
         } else {
@@ -820,9 +840,12 @@ export function CanvasEditor({
     // Shift+clic agrega o quita de la selección; sin Shift, si ya era parte del
     // grupo se conserva el grupo (para poder arrastrarlo entero).
     // Un objeto agrupado arrastra y selecciona a todo su grupo.
-    const grupo = obj.groupId
-      ? objects.filter((o) => o.groupId === obj.groupId).map((o) => o.id)
-      : [obj.id];
+    const grupo =
+      aisladoVigente === obj.id
+        ? [obj.id]
+        : obj.groupId
+          ? objects.filter((o) => o.groupId === obj.groupId).map((o) => o.id)
+          : [obj.id];
     let ids: string[];
     if (e.shiftKey) {
       const yaEstaba = grupo.every((id) => selectedIds.includes(id));
@@ -835,6 +858,7 @@ export function CanvasEditor({
     onSelect(ids);
     // Al seleccionar de nuevo, ningún nodo queda elegido (sin manijas hasta tocar un punto).
     setSelectedNode(null);
+    onGestureStart?.();
     if (!ids.includes(obj.id)) return;
 
     // Alt+arrastrar: se arrastran copias y el original queda donde estaba.
@@ -915,6 +939,7 @@ export function CanvasEditor({
     movedRef.current = false;
     setDrag(null);
     setGuides([]);
+    onGestureEnd?.();
     // Clic sin arrastre sobre un objeto que ya estaba en una selección múltiple:
     // la selección se reduce a ese objeto (o a su grupo), como en Figma/Illustrator.
     if (d && !movio && d.collapseTo && d.collapseTo.length < selectedIds.length) {
@@ -925,6 +950,7 @@ export function CanvasEditor({
   function startResize(e: React.PointerEvent, obj: CanvasObject, handle: ResizeHandle) {
     e.preventDefault();
     e.stopPropagation();
+    onGestureStart?.();
     onSelect([obj.id]);
     setResize({
       id: obj.id,
@@ -1008,12 +1034,14 @@ export function CanvasEditor({
 
   function endResize() {
     setResize(null);
+    onGestureEnd?.();
   }
 
   function startRotate(e: React.PointerEvent, obj: CanvasObject) {
     if (obj.locked) return;
     e.preventDefault();
     e.stopPropagation();
+    onGestureStart?.();
     onSelect([obj.id]);
     const el = e.currentTarget.closest<HTMLElement>("[data-canvas-object]");
     const rect = el?.getBoundingClientRect();
@@ -1041,6 +1069,7 @@ export function CanvasEditor({
   function endRotate(e: React.PointerEvent) {
     e.stopPropagation();
     setDragRotate(null);
+    onGestureEnd?.();
   }
 
   function resetRotation(e: React.MouseEvent, obj: CanvasObject) {
@@ -1058,6 +1087,7 @@ export function CanvasEditor({
   function startResizeGroup(e: React.PointerEvent, handle: ResizeHandle) {
     const frame = selectionFrame(objects, selectedIds);
     if (!frame) return;
+    onGestureStart?.();
     e.preventDefault();
     e.stopPropagation();
     setGroupResize({
@@ -1099,7 +1129,8 @@ export function CanvasEditor({
       if (handle.startsWith("n")) top = bottom - MIN;
       else bottom = top + MIN;
     }
-    if (e.shiftKey && handle.length === 2) {
+    // Esquinas: siempre en proporción (sin Shift). Lados: un solo sentido.
+    if (handle.length === 2) {
       const ratio = orig.w / orig.h;
       const w = right - left;
       const h = bottom - top;
@@ -1123,6 +1154,45 @@ export function CanvasEditor({
       top = cy - h / 2;
       bottom = cy + h / 2;
     }
+    // Freno del conjunto: si un objeto llega a 24 px o la letra a su límite, para toda la escala.
+    const reanclar = (wantW: number, wantH: number) => {
+      if (e.altKey) {
+        const cx = orig.x + orig.w / 2;
+        const cy = orig.y + orig.h / 2;
+        left = cx - wantW / 2;
+        right = cx + wantW / 2;
+        top = cy - wantH / 2;
+        bottom = cy + wantH / 2;
+      } else {
+        if (handle.includes("w")) left = right - wantW;
+        else if (handle.includes("e")) right = left + wantW;
+        if (handle.startsWith("n")) top = bottom - wantH;
+        else if (handle.startsWith("s")) bottom = top + wantH;
+      }
+    };
+    const minW = Math.max(MIN, ...groupResize.originals.map((o) => orig.w * (MIN / o.w)));
+    const minH = Math.max(MIN, ...groupResize.originals.map((o) => orig.h * (MIN / o.h)));
+    let ancho = right - left;
+    let alto = bottom - top;
+    if (ancho < minW || alto < minH) {
+      ancho = Math.max(ancho, minW);
+      alto = Math.max(alto, minH);
+      reanclar(ancho, alto);
+    }
+    if (handle.length === 2) {
+      const conLetra = groupResize.originals.filter((o) => o.fontSize !== undefined);
+      if (conLetra.length > 0 && orig.w > 0 && orig.h > 0) {
+        const s = Math.sqrt((ancho / orig.w) * (alto / orig.h));
+        const lo = Math.max(...conLetra.map((o) => 8 / (o.fontSize as number)));
+        const hi = Math.min(...conLetra.map((o) => 2000 / (o.fontSize as number)));
+        const sFrenado = Math.min(Math.max(s, lo), hi);
+        if (s > 0 && sFrenado !== s) {
+          ancho *= sFrenado / s;
+          alto *= sFrenado / s;
+          reanclar(ancho, alto);
+        }
+      }
+    }
     const byId = new Map(groupResize.originals.map((o) => [o.id, o]));
     const base = objects.map((o) => {
       const origObj = byId.get(o.id);
@@ -1134,17 +1204,19 @@ export function CanvasEditor({
         y: top,
         w: Math.max(MIN, right - left),
         h: Math.max(MIN, bottom - top),
-      }),
+      }, { scaleFont: handle.length === 2 }),
     );
   }
 
   function endResizeGroup() {
     setGroupResize(null);
+    onGestureEnd?.();
   }
 
   function startRotateGroup(e: React.PointerEvent) {
     const frame = selectionFrame(objects, selectedIds);
     if (!frame) return;
+    onGestureStart?.();
     e.preventDefault();
     e.stopPropagation();
     const el = e.currentTarget.closest<HTMLElement>("[data-selection-frame]");
@@ -1184,12 +1256,7 @@ export function CanvasEditor({
   function endRotateGroup(e: React.PointerEvent) {
     e.stopPropagation();
     setGroupRotate(null);
-  }
-
-  function resetGroupRotation(e: React.MouseEvent) {
-    e.stopPropagation();
-    const ids = new Set(elegiblesSeleccion().map((o) => o.id));
-    onChange(objects.map((o) => (ids.has(o.id) ? { ...o, rotation: 0 } : o)));
+    onGestureEnd?.();
   }
 
   function exitNodeEdit() {
@@ -1270,6 +1337,7 @@ export function CanvasEditor({
     e.preventDefault();
     e.stopPropagation();
     ensurePathPts(obj, pts);
+    onGestureStart?.();
     onSelect([obj.id]);
     setSelectedNode(index);
     setDragNode({
@@ -1305,6 +1373,7 @@ export function CanvasEditor({
   function endNodeDrag(e: React.PointerEvent) {
     e.stopPropagation();
     setDragNode(null);
+    onGestureEnd?.();
   }
 
   /** Clic sobre el trazo: agrega un nodo en el punto más cercano del segmento más cercano. */
@@ -1438,6 +1507,7 @@ export function CanvasEditor({
     e.preventDefault();
     e.stopPropagation();
     ensurePathPts(obj, pts);
+    onGestureStart?.();
     setSelectedNode(index);
     setDragHandle({ id: obj.id, index, side, orig: pts[index] });
     capturePointer(e.currentTarget as Element, e.pointerId);
@@ -1491,6 +1561,7 @@ export function CanvasEditor({
   function endHandleDrag(e: React.PointerEvent) {
     e.stopPropagation();
     setDragHandle(null);
+    onGestureEnd?.();
   }
 
   /** Barra del modo nodos: tipo del nodo elegido y conversión esquina ↔ curva. */
@@ -1748,6 +1819,7 @@ export function CanvasEditor({
 
   /** Marco común de la selección múltiple (Fase 2B): solo objetos elegibles. */
   const groupFrame = selectedIds.length > 1 ? selectionFrame(objects, selectedIds) : null;
+  const hayGirados = elegiblesSeleccion().some((o) => rotationOf(o) !== 0);
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
@@ -1976,10 +2048,16 @@ export function CanvasEditor({
                   onPointerDown={(e) => startDrag(e, obj)}
                   onPointerMove={moveDrag}
                   onPointerUp={endDrag}
+                  onPointerCancel={endDrag}
                   onClick={(e) => {
                     if (nodeEditId === obj.id) addNodeAt(e, obj);
                   }}
                   onDoubleClick={() => {
+                    if (obj.groupId && aisladoVigente !== obj.id) {
+                      setIsolatedId(obj.id);
+                      onSelect([obj.id]);
+                      return;
+                    }
                     if (obj.type === "text") {
                       setEditingId(obj.id);
                     } else if (obj.type === "button") {
@@ -2375,6 +2453,7 @@ export function CanvasEditor({
                               onPointerDown={(e) => startHandleDrag(e, obj, idx, side)}
                               onPointerMove={(e) => moveHandle(e, obj)}
                               onPointerUp={endHandleDrag}
+                              onPointerCancel={endHandleDrag}
                               onClick={(e) => e.stopPropagation()}
                             >
                               <title>Arrastrá la manija (Alt para moverla sola)</title>
@@ -2405,6 +2484,7 @@ export function CanvasEditor({
                             onPointerDown={(e) => startNodeDrag(e, obj, i)}
                             onPointerMove={(e) => moveNode(e, obj)}
                             onPointerUp={endNodeDrag}
+                            onPointerCancel={endNodeDrag}
                             onClick={(e) => e.stopPropagation()}
                             onDoubleClick={(e) => {
                               e.stopPropagation();
@@ -2435,6 +2515,7 @@ export function CanvasEditor({
                         onPointerDown={(e) => startRotate(e, obj)}
                         onPointerMove={(e) => moveRotate(e, obj)}
                         onPointerUp={endRotate}
+                        onPointerCancel={endRotate}
                         onDoubleClick={(e) => resetRotation(e, obj)}
                         style={{
                           position: "absolute",
@@ -2471,6 +2552,7 @@ export function CanvasEditor({
                           onPointerDown={(e) => startResize(e, obj, h.handle)}
                           onPointerMove={moveResize}
                           onPointerUp={endResize}
+                          onPointerCancel={endResize}
                           style={{
                             position: "absolute",
                             left: h.left,
@@ -2545,11 +2627,11 @@ export function CanvasEditor({
                   />
                   <div
                     data-testid="group-rotation-handle"
-                    title="Girar (Mayús = pasos de 15° · doble clic vuelve a 0°)"
+                    title="Girar (Mayús = pasos de 15°)"
                     onPointerDown={(e) => startRotateGroup(e)}
                     onPointerMove={(e) => moveRotateGroup(e)}
                     onPointerUp={endRotateGroup}
-                    onDoubleClick={(e) => resetGroupRotation(e)}
+                    onPointerCancel={endRotateGroup}
                     style={{
                       position: "absolute",
                       left: "50%",
@@ -2571,7 +2653,7 @@ export function CanvasEditor({
                   >
                     <SiteIcon name="rotate" className="h-4 w-4" />
                   </div>
-                  {RESIZE_HANDLES.map((h) => (
+                  {RESIZE_HANDLES.filter((h) => !hayGirados || h.handle.length === 2).map((h) => (
                     <div
                       key={h.handle}
                       data-resize-handle={h.handle}
@@ -2579,6 +2661,7 @@ export function CanvasEditor({
                       onPointerDown={(e) => startResizeGroup(e, h.handle)}
                       onPointerMove={(e) => moveResizeGroup(e)}
                       onPointerUp={endResizeGroup}
+                      onPointerCancel={endResizeGroup}
                       style={{
                         position: "absolute",
                         left: h.left,
@@ -2764,7 +2847,10 @@ export function CanvasEditor({
       </div>
 
       {/* Barra flotante de herramientas (abajo al centro) */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-3 flex flex-col items-center gap-2">
+      <div
+        className="pointer-events-none absolute inset-x-0 bottom-3 flex flex-col items-center gap-2"
+        style={leftInset ? { paddingLeft: leftInset + 12 } : undefined}
+      >
       {tool !== "select" && tool !== "hand" && (
           <div className="pointer-events-auto flex max-w-[560px] flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900 shadow">
             {tool === "text" && <span>Hacé clic o arrastrá en el lienzo para ubicar la caja de texto.</span>}

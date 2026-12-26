@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  distributeSelection,
   rotateSelection,
   scaleSelection,
   selectionFrame,
@@ -57,10 +58,34 @@ describe("scaleSelection", () => {
     expect(enorme.find((o) => o.id === "a")?.fontSize).toBe(2000);
   });
 
-  it("ningún objeto baja de 24 px", () => {
+  it("al llegar a un mínimo, se frena la escala de todo el conjunto", () => {
     const next = scaleSelection(objects, ["a"], frame, { x: 0, y: 0, w: 20, h: 5 });
-    expect(next.find((o) => o.id === "a")?.w).toBe(24);
-    expect(next.find((o) => o.id === "a")?.h).toBe(24);
+    const a = next.find((o) => o.id === "a");
+    expect(a?.w).toBeGreaterThanOrEqual(24);
+    expect(a?.h).toBeGreaterThanOrEqual(24);
+    expect(a?.fontSize).toBe(8);
+  });
+
+  it("un objeto de 200 × 100 girado 90° tiene marco de 100 × 200 con el mismo centro", () => {
+    const girado = [objeto("g", { x: 100, y: 100, w: 200, h: 100, rotation: 90 })];
+    const marco = selectionFrame(girado, ["g"]);
+    expect(marco).toEqual({ x: 150, y: 50, w: 100, h: 200 });
+    expect(marco && marco.x + marco.w / 2).toBe(200);
+    expect(marco && marco.y + marco.h / 2).toBe(150);
+  });
+});
+
+describe("distributeSelection", () => {
+  it("deja el mismo espacio entre objetos y las puntas quietas (ejemplo exacto pedido)", () => {
+    const objects = [
+      objeto("a", { x: 0, w: 100 }),
+      objeto("b", { x: 120, w: 200 }),
+      objeto("c", { x: 550, w: 50 }),
+    ];
+    const next = distributeSelection(objects, ["a", "b", "c"], "x");
+    expect(next.find((o) => o.id === "a")?.x).toBe(0);
+    expect(next.find((o) => o.id === "b")?.x).toBe(225);
+    expect(next.find((o) => o.id === "c")?.x).toBe(550);
   });
 });
 

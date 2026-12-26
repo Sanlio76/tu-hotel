@@ -64,7 +64,8 @@ import {
 import { GuestScreensRail } from "./guest-screens-rail";
 import { SiteIcon, type SiteIconName } from "./site-icons";
 import { PosiGrid } from "./properties-posi-grid";
-import { dissolveSingletonGroups, groupObjects, objectDisplayName, withObjectName, withObjectsHidden } from "@/lib/canvas-layers";
+import { bringToFront, dissolveSingletonGroups, groupObjects, objectDisplayName, sendToBack, withObjectName, withObjectsHidden } from "@/lib/canvas-layers";
+import { distributeSelection } from "@/lib/canvas-selection";
 
 import { LayersPanel } from "./layers-panel";
 import { GuestScreensOptions } from "./guest-screens-options";
@@ -110,6 +111,14 @@ const PHONE_QUERY = "(max-width: 639px)";
 
 function subscribePhone(onChange: () => void) {
   const media = window.matchMedia(PHONE_QUERY);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+
+const NARROW_SHELL_QUERY = "(max-width: 1279px)";
+
+function subscribeNarrowShell(onChange: () => void) {
+  const media = window.matchMedia(NARROW_SHELL_QUERY);
   media.addEventListener("change", onChange);
   return () => media.removeEventListener("change", onChange);
 }
@@ -360,9 +369,17 @@ function uniquePageSlug(d: WebsiteContent, title: string, index: number): string
   return slug;
 }
 
-function AlignIcon({ kind }: { kind: AlignKind }) {
-  const bar = "#1c1917";
-  const obj = "#a8a29e";
+function AlignIcon({
+  kind,
+  light = false,
+  className = "h-4 w-4",
+}: {
+  kind: AlignKind;
+  light?: boolean;
+  className?: string;
+}) {
+  const bar = light ? "#ffffff" : "#1c1917";
+  const obj = light ? "#d6d3d1" : "#a8a29e";
   const shapes: Record<AlignKind, React.ReactNode> = {
     left: (
       <>
@@ -408,7 +425,7 @@ function AlignIcon({ kind }: { kind: AlignKind }) {
     ),
   };
   return (
-    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+    <svg className={className} viewBox="0 0 16 16" aria-hidden="true">
       {shapes[kind]}
     </svg>
   );
@@ -561,8 +578,10 @@ const formatSavedDate = (iso: string) => {
 };
 
 /**
- * Barra flotante de alineación con varios elegidos (Fase 2B): al lienzo o
- * entre objetos, arriba del lienzo sin tapar la barrita de selección ni el zoom.
+ * Barra flotante de alineación con varios elegidos (Fase 2B): «Entre ellos»
+ * o «Al lienzo», arriba del lienzo sin tapar la barrita de selección ni el
+ * zoom. Lo que no entra en el ancho visible del lienzo va en el botón «Más»
+ * (consultas de contenedor del propio envoltorio).
  */
 function AlignBar({
   alignMode,
@@ -573,6 +592,17 @@ function AlignBar({
   onAlignTo,
   onAlignBetween,
   onDistribute,
+  onBringFront,
+  onSendBack,
+  onToggleLock,
+  lockLabel,
+  onDuplicate,
+  onDelete,
+  onGroup,
+  onUngroup,
+  canGroup,
+  canUngroup,
+  leftInset,
 }: {
   alignMode: "lienzo" | "entre";
   onAlignMode: (modo: "lienzo" | "entre") => void;
@@ -582,9 +612,23 @@ function AlignBar({
   onAlignTo: (kind: AlignKind) => void;
   onAlignBetween: (kind: AlignKind) => void;
   onDistribute: (axis: "x" | "y") => void;
+  onBringFront: () => void;
+  onSendBack: () => void;
+  onToggleLock: () => void;
+  lockLabel: string;
+  onDuplicate: () => void;
+  onDelete: () => void;
+  onGroup: () => void;
+  onUngroup: () => void;
+  canGroup: boolean;
+  canUngroup: boolean;
+  leftInset: number;
 }) {
+  const [masAbierto, setMasAbierto] = useState(false);
   const btn =
-    "grid h-7 w-7 shrink-0 place-items-center rounded outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70 disabled:cursor-not-allowed disabled:opacity-40";
+    "pointer-events-auto grid h-8 w-8 shrink-0 place-items-center rounded text-white outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70 disabled:cursor-not-allowed disabled:opacity-40 @max-[480px]:h-7 @max-[480px]:w-7";
+  const itemMenu =
+    "flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs text-white outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70";
   const titulosLienzo: Record<AlignKind, string> = {
     left: "Alinear a la izquierda",
     hcenter: "Centrar horizontal",
@@ -602,101 +646,319 @@ function AlignBar({
     bottom: "Alinear abajo de la referencia",
   };
   const kinds: AlignKind[] = ["left", "hcenter", "right", "top", "vcenter", "bottom"];
+  const cerrar = () => setMasAbierto(false);
+  const accionMenu = (fn: () => void) => () => {
+    fn();
+    cerrar();
+  };
+
+  const referenciaSelect = (
+    <label className="pointer-events-auto flex shrink-0 items-center gap-1 text-xs text-white/70 @max-[820px]:hidden">
+      Referencia
+      <select
+        aria-label="Referencia"
+        value={keyId ?? ""}
+        onChange={(e) => onReferenceChange(e.target.value)}
+        disabled={!keyId}
+        title="Objeto contra el que se alinea; por defecto el último seleccionado"
+        className="h-8 w-28 rounded bg-stone-800 px-1 text-xs text-white outline-none focus:ring-1 focus:ring-white/60"
+      >
+        {movables.map((o) => (
+          <option key={o.id} value={o.id}>
+            {objectDisplayName(o)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+
   return (
     <div
-      role="toolbar"
-      aria-label="Alinear selección"
-      data-testid="align-bar"
-      className="absolute top-3 left-1/2 z-30 flex max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-[12px] bg-[#16181D] px-2 py-1.5 text-white shadow-lg"
+      className="@container pointer-events-none absolute inset-x-0 top-3 z-30 flex justify-center px-3"
+      style={leftInset ? { paddingLeft: leftInset + 12 } : undefined}
     >
-      <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Modo de alineación">
-        {(
-          [
-            ["lienzo", "Al lienzo"],
-            ["entre", "Entre ellos"],
-          ] as const
-        ).map(([modo, etiqueta]) => (
-          <button
-            key={modo}
-            type="button"
-            aria-pressed={alignMode === modo}
-            onClick={() => onAlignMode(modo)}
-            className={`h-7 shrink-0 rounded px-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
-              alignMode === modo ? "bg-white/20 font-bold" : "hover:bg-white/10"
-            }`}
-          >
-            {etiqueta}
-          </button>
-        ))}
-      </div>
-      <span className="mx-0.5 h-5 w-px shrink-0 bg-white/20" />
-      {alignMode === "lienzo" ? (
-        kinds.map((k) => (
+      <div
+        role="toolbar"
+        aria-label="Alinear selección"
+        data-testid="align-bar"
+        className="pointer-events-none relative flex max-w-full items-center gap-1 overflow-visible rounded-[12px] bg-[#16181D] px-2 py-1.5 text-white shadow-lg"
+      >
+        <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Modo de alineación">
+          {(
+            [
+              ["entre", "Entre ellos"],
+              ["lienzo", "Al lienzo"],
+            ] as const
+          ).map(([modo, etiqueta]) => (
+            <button
+              key={modo}
+              type="button"
+              aria-pressed={alignMode === modo}
+              onClick={() => onAlignMode(modo)}
+              className={`pointer-events-auto h-8 shrink-0 rounded px-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-white/70 @max-[480px]:h-7 @max-[480px]:px-1.5 @max-[480px]:text-[11px] ${
+                alignMode === modo ? "bg-white/20 font-bold" : "hover:bg-white/10"
+              }`}
+            >
+              {etiqueta}
+            </button>
+          ))}
+        </div>
+        <span className="mx-0.5 h-5 w-px shrink-0 bg-white/20" />
+        {kinds.map((k) => (
           <button
             key={k}
             type="button"
-            onClick={() => onAlignTo(k)}
-            title={titulosLienzo[k]}
-            aria-label={titulosLienzo[k]}
+            onClick={() => (alignMode === "lienzo" ? onAlignTo(k) : onAlignBetween(k))}
+            title={alignMode === "lienzo" ? titulosLienzo[k] : titulosEntre[k]}
+            aria-label={alignMode === "lienzo" ? titulosLienzo[k] : titulosEntre[k]}
+            className={`${btn} ${k === "right" || k === "vcenter" || k === "bottom" ? "@max-[480px]:hidden" : ""}`}
+          >
+            <AlignIcon kind={k} light className="h-5 w-5" />
+          </button>
+        ))}
+        <span className="mx-0.5 h-5 w-px shrink-0 bg-white/20 @max-[640px]:hidden" />
+        <span className="flex shrink-0 items-center gap-1 @max-[640px]:hidden">
+          <button
+            type="button"
+            onClick={onBringFront}
+            title="Traer al frente"
+            aria-label="Traer al frente"
             className={btn}
           >
-            <AlignIcon kind={k} />
+            <SiteIcon name="bringFront" className="h-5 w-5" />
           </button>
-        ))
-      ) : (
-        <>
-          <label className="flex shrink-0 items-center gap-1 text-xs text-white/70">
-            Referencia
-            <select
-              aria-label="Referencia"
-              value={keyId ?? ""}
-              onChange={(e) => onReferenceChange(e.target.value)}
-              disabled={!keyId}
-              title="Objeto contra el que se alinea; por defecto el último seleccionado"
-              className="h-7 w-28 rounded bg-stone-800 px-1 text-xs text-white outline-none focus:ring-1 focus:ring-white/60"
-            >
-              {movables.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {objectDisplayName(o)}
-                </option>
-              ))}
-            </select>
-          </label>
-          {kinds.map((k) => (
+          <button
+            type="button"
+            onClick={onSendBack}
+            title="Enviar atrás"
+            aria-label="Enviar atrás"
+            className={btn}
+          >
+            <SiteIcon name="sendBack" className="h-5 w-5" />
+          </button>
+        </span>
+        {alignMode === "entre" && referenciaSelect}
+        {alignMode === "entre" && (
+          <span className="flex shrink-0 items-center gap-1 @max-[820px]:hidden">
             <button
-              key={k}
               type="button"
-              onClick={() => onAlignBetween(k)}
-              title={titulosEntre[k]}
-              aria-label={titulosEntre[k]}
+              onClick={() => onDistribute("x")}
+              disabled={movables.length < 3}
+              title="Distribuir horizontalmente (espacios iguales)"
+              aria-label="Distribuir horizontalmente"
               className={btn}
             >
-              <AlignIcon kind={k} />
+              <SiteIcon name="swapH" className="h-5 w-5" />
             </button>
-          ))}
-          <span className="mx-0.5 h-5 w-px shrink-0 bg-white/20" />
+            <button
+              type="button"
+              onClick={() => onDistribute("y")}
+              disabled={movables.length < 3}
+              title="Distribuir verticalmente (espacios iguales)"
+              aria-label="Distribuir verticalmente"
+              className={btn}
+            >
+              <SiteIcon name="swapV" className="h-5 w-5" />
+            </button>
+          </span>
+        )}
+        <span className="flex shrink-0 items-center gap-1 @max-[640px]:hidden">
+          {canGroup && (
+            <button
+              type="button"
+              onClick={onGroup}
+              title="Agrupar (Ctrl+G)"
+              aria-label="Agrupar selección"
+              className={btn}
+            >
+              <SiteIcon name="group" className="h-5 w-5" />
+            </button>
+          )}
+          {canUngroup && (
+            <button
+              type="button"
+              onClick={onUngroup}
+              title="Desagrupar (Ctrl+Shift+G)"
+              aria-label="Desagrupar"
+              className={btn}
+            >
+              <SiteIcon name="ungroup" className="h-5 w-5" />
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => onDistribute("x")}
-            disabled={movables.length < 3}
-            title="Distribuir horizontalmente (centros equidistantes)"
-            aria-label="Distribuir horizontalmente"
+            onClick={onToggleLock}
+            title={lockLabel === "Desbloquear selección" ? "Desbloquear seleccionados" : "Bloquear seleccionados"}
+            aria-label={lockLabel}
             className={btn}
           >
-            <SiteIcon name="swapH" className="h-4 w-4" />
+            <SiteIcon name={lockLabel === "Desbloquear selección" ? "unlock" : "lock"} className="h-5 w-5" />
           </button>
           <button
             type="button"
-            onClick={() => onDistribute("y")}
-            disabled={movables.length < 3}
-            title="Distribuir verticalmente (centros equidistantes)"
-            aria-label="Distribuir verticalmente"
+            onClick={onDuplicate}
+            title="Duplicar (Ctrl+D)"
+            aria-label="Duplicar selección"
             className={btn}
           >
-            <SiteIcon name="swapV" className="h-4 w-4" />
+            <SiteIcon name="copy" className="h-5 w-5" />
           </button>
-        </>
-      )}
+          <button
+            type="button"
+            onClick={onDelete}
+            title="Eliminar seleccionados (Supr)"
+            aria-label="Eliminar selección"
+            className={`${btn} hover:bg-red-500/30`}
+          >
+            <SiteIcon name="trash" className="h-5 w-5" />
+          </button>
+        </span>
+        <div className="relative hidden shrink-0 @max-[820px]:block">
+          <button
+            type="button"
+            aria-expanded={masAbierto}
+            aria-haspopup="menu"
+            onClick={() => setMasAbierto((v) => !v)}
+            className="pointer-events-auto flex h-8 items-center gap-0.5 rounded px-2 text-xs font-semibold outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70 @max-[480px]:h-7 @max-[480px]:px-1.5"
+          >
+            Más
+            <SiteIcon name="chevronDown" className="h-4 w-4" />
+          </button>
+          {masAbierto && (
+            <>
+              <button
+                type="button"
+                aria-hidden="true"
+                tabIndex={-1}
+                className="fixed inset-0 z-40 cursor-default"
+                onClick={cerrar}
+              />
+              <div
+                role="menu"
+                aria-label="Más acciones de la selección"
+                className="pointer-events-auto absolute top-full right-0 z-50 mt-1 flex w-60 flex-col gap-0.5 rounded-[12px] bg-[#16181D] p-1 shadow-xl"
+              >
+                {alignMode === "entre" && (
+                  <>
+                    <label className="flex items-center gap-1 px-2 py-1 text-xs text-white/70">
+                      Referencia
+                      <select
+                        aria-label="Referencia"
+                        value={keyId ?? ""}
+                        onChange={(e) => onReferenceChange(e.target.value)}
+                        disabled={!keyId}
+                        className="h-8 min-w-0 flex-1 rounded bg-stone-800 px-1 text-xs text-white outline-none focus:ring-1 focus:ring-white/60"
+                      >
+                        {movables.map((o) => (
+                          <option key={o.id} value={o.id}>
+                            {objectDisplayName(o)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={movables.length < 3}
+                      onClick={accionMenu(() => onDistribute("x"))}
+                      className={`${itemMenu} disabled:opacity-40`}
+                    >
+                      <SiteIcon name="swapH" className="h-4 w-4" /> Distribuir horizontalmente
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={movables.length < 3}
+                      onClick={accionMenu(() => onDistribute("y"))}
+                      className={`${itemMenu} disabled:opacity-40`}
+                    >
+                      <SiteIcon name="swapV" className="h-4 w-4" /> Distribuir verticalmente
+                    </button>
+                  </>
+                )}
+                {(["right", "vcenter", "bottom"] as AlignKind[]).map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    role="menuitem"
+                    onClick={accionMenu(() =>
+                      alignMode === "lienzo" ? onAlignTo(k) : onAlignBetween(k),
+                    )}
+                    className={itemMenu}
+                  >
+                    <AlignIcon kind={k} light className="h-4 w-4" />
+                    {alignMode === "lienzo" ? titulosLienzo[k] : titulosEntre[k]}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={accionMenu(onBringFront)}
+                  className={itemMenu}
+                >
+                  <SiteIcon name="bringFront" className="h-4 w-4" /> Traer al frente
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={accionMenu(onSendBack)}
+                  className={itemMenu}
+                >
+                  <SiteIcon name="sendBack" className="h-4 w-4" /> Enviar atrás
+                </button>
+                {canGroup && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={accionMenu(onGroup)}
+                    className={itemMenu}
+                  >
+                    <SiteIcon name="group" className="h-4 w-4" /> Agrupar
+                  </button>
+                )}
+                {canUngroup && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={accionMenu(onUngroup)}
+                    className={itemMenu}
+                  >
+                    <SiteIcon name="ungroup" className="h-4 w-4" /> Desagrupar
+                  </button>
+                )}
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={accionMenu(onToggleLock)}
+                  className={itemMenu}
+                >
+                  <SiteIcon
+                    name={lockLabel === "Desbloquear selección" ? "unlock" : "lock"}
+                    className="h-4 w-4"
+                  />{" "}
+                  {lockLabel}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={accionMenu(onDuplicate)}
+                  className={itemMenu}
+                >
+                  <SiteIcon name="copy" className="h-4 w-4" /> Duplicar
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={accionMenu(onDelete)}
+                  className={`${itemMenu} hover:bg-red-500/30`}
+                >
+                  <SiteIcon name="trash" className="h-4 w-4" /> Eliminar
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -752,7 +1014,7 @@ export function WebsiteEditor({
   /** Referencia elegida a mano para alinear; si no sigue en la selección se usa el último seleccionado. */
   const [referenceId, setReferenceId] = useState<string | null>(null);
   /** Modo de la barra flotante de alineación con varios elegidos (Fase 2B). */
-  const [alignMode, setAlignMode] = useState<"lienzo" | "entre">("lienzo");
+  const [alignMode, setAlignMode] = useState<"lienzo" | "entre">("entre");
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
   const [savedTemplates, setSavedTemplates] = useState<SavedWebsiteTemplate[]>(initialSavedTemplates);
@@ -770,6 +1032,11 @@ export function WebsiteEditor({
   const isPhone = useSyncExternalStore(
     subscribePhone,
     () => window.matchMedia(PHONE_QUERY).matches,
+    () => false,
+  );
+  const narrowShell = useSyncExternalStore(
+    subscribeNarrowShell,
+    () => window.matchMedia(NARROW_SHELL_QUERY).matches,
     () => false,
   );
   const [phoneEditId, setPhoneEditId] = useState<string | null>(null);
@@ -802,6 +1069,8 @@ export function WebsiteEditor({
     }
   };
   const [railPanel, setRailPanel] = useState<RailPanel | null>("add");
+  /** Con el panel del riel superpuesto abierto, las barras flotantes se centran en lo visible del lienzo. */
+  const leftInset = railPanel && narrowShell ? 312 : 0;
   const [zoomMenuOpen, setZoomMenuOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [canvasScale, setCanvasScale] = useState(1);
@@ -1004,6 +1273,13 @@ export function WebsiteEditor({
 
   /** Portapapeles interno del editor (no usa el del sistema). */
   const clipboard = useRef<CanvasObject[]>([]);
+  /**
+   * Gesto en curso en el lienzo (mover/estirar/girar): todos sus cambios son
+   * un solo paso de deshacer desde que se aprieta hasta que se suelta, aunque
+   * haya pausas largas en el medio (sin depender de la ventana de 400 ms).
+   */
+  const gestureRef = useRef<string | null>(null);
+  const gestureSeq = useRef(0);
   const [historyState, setHistoryState] = useState({ canUndo: false, canRedo: false });
 
   function syncHistory() {
@@ -1018,7 +1294,10 @@ export function WebsiteEditor({
     // huésped): agrupa con la misma ventana que el resto del editor.
     const key =
       explicitKey !== undefined ? explicitKey : coalesce ? continuousKey(draftRef.current, next) : null;
-    const merge = key !== null && key === h.lastKey && now - h.lastAt < COALESCE_MS;
+    const merge =
+      key !== null &&
+      key === h.lastKey &&
+      (key.startsWith("gesture:") || now - h.lastAt < COALESCE_MS);
     if (!merge) {
       h.past.push(draftRef.current);
       if (h.past.length > HISTORY_LIMIT) h.past.shift();
@@ -1201,7 +1480,11 @@ export function WebsiteEditor({
   }
 
   function setObjects(objects: CanvasObject[]) {
-    setCanvas({ objects });
+    if (gestureRef.current) {
+      applyDraft(commitActive({ objects }), true, gestureRef.current);
+    } else {
+      setCanvas({ objects });
+    }
   }
 
   function updateObject(id: string, patch: Partial<CanvasObject>) {
@@ -1576,28 +1859,11 @@ export function WebsiteEditor({
     );
   }
 
-  /** Reparte los objetos dejando los extremos quietos y los centros equidistantes. */
+  /** Reparte los objetos dejando los extremos quietos y los espacios iguales entre sí. */
   function distribute(axis: "x" | "y") {
-    const objs = activeCanvas.objects.filter((o) => selectedIds.includes(o.id) && !o.locked);
-    if (objs.length < 3) return;
-    const centro = (o: CanvasObject) => (axis === "x" ? o.x + o.w / 2 : o.y + o.h / 2);
-    const orden = [...objs].sort((a, b) => centro(a) - centro(b));
-    const inicio = centro(orden[0]);
-    const fin = centro(orden[orden.length - 1]);
-    const paso = (fin - inicio) / (orden.length - 1);
-    const desplazamientos = new Map<string, number>();
-    orden.forEach((o, i) => {
-      if (i === 0 || i === orden.length - 1) return;
-      desplazamientos.set(o.id, Math.round(inicio + paso * i - centro(o)));
-    });
-    if (desplazamientos.size === 0) return;
-    setObjects(
-      activeCanvas.objects.map((o) => {
-        const d = desplazamientos.get(o.id);
-        if (!d) return o;
-        return axis === "x" ? { ...o, x: o.x + d } : { ...o, y: o.y + d };
-      }),
-    );
+    if (selectedMovables().length < 3) return;
+    const next = distributeSelection(activeCanvas.objects, selectedIds, axis);
+    if (next !== activeCanvas.objects) setObjects(next);
   }
 
   /** Botones de alineación (sirven para un objeto o para el grupo seleccionado). */
@@ -3231,6 +3497,14 @@ export function WebsiteEditor({
               onScaleChange={setCanvasScale}
               renderSelectionToolbar={selectionToolbarContent}
               primaryColor={draft.theme.primary}
+              leftInset={leftInset}
+              onGestureStart={() => {
+                gestureSeq.current += 1;
+                gestureRef.current = `gesture:${gestureSeq.current}`;
+              }}
+              onGestureEnd={() => {
+                gestureRef.current = null;
+              }}
             />
           )}
           {multiSelected && !guestScreen && (
@@ -3243,6 +3517,36 @@ export function WebsiteEditor({
               onAlignTo={alignTo}
               onAlignBetween={alignBetween}
               onDistribute={distribute}
+              onBringFront={() => {
+                const next = bringToFront(activeCanvas.objects, selectedIds);
+                if (next !== activeCanvas.objects) applyDraft(commitActive({ objects: next }), false);
+              }}
+              onSendBack={() => {
+                const next = sendToBack(activeCanvas.objects, selectedIds);
+                if (next !== activeCanvas.objects) applyDraft(commitActive({ objects: next }), false);
+              }}
+              onToggleLock={() =>
+                toggleLock(
+                  selectedIds,
+                  !activeCanvas.objects
+                    .filter((o) => selectedIds.includes(o.id))
+                    .every((o) => o.locked),
+                )
+              }
+              lockLabel={
+                activeCanvas.objects
+                  .filter((o) => selectedIds.includes(o.id))
+                  .every((o) => o.locked)
+                  ? "Desbloquear selección"
+                  : "Bloquear selección"
+              }
+              onDuplicate={duplicateSelected}
+              onDelete={removeSelected}
+              onGroup={groupSelected}
+              onUngroup={ungroupSelected}
+              canGroup={selectedIds.length >= 2}
+              canUngroup={activeCanvas.objects.some((o) => selectedIds.includes(o.id) && o.groupId)}
+              leftInset={leftInset}
             />
           )}
           {!guestScreen && canvasMounted && (
@@ -3358,60 +3662,11 @@ export function WebsiteEditor({
                 </button>
               </div>
 
-              <section>
-                <h3 className="mb-1.5 text-xs font-semibold uppercase text-stone-500">Selección</h3>
-                <button
-                  type="button"
-                  onClick={duplicateSelected}
-                  className="w-full rounded border border-stone-300 px-2 py-1 text-xs hover:bg-stone-100"
-                  title="Duplicar (Ctrl+D)"
-                >
-                  Duplicar seleccionados
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    toggleLock(
-                      selectedIds,
-                      !activeCanvas.objects.filter((o) => selectedIds.includes(o.id)).every((o) => o.locked),
-                    )
-                  }
-                  className="mt-2 w-full rounded border border-stone-300 px-2 py-1 text-xs hover:bg-stone-100"
-                >
-                  {activeCanvas.objects.filter((o) => selectedIds.includes(o.id)).every((o) => o.locked)
-                    ? "Desbloquear seleccionados"
-                    : "Bloquear seleccionados"}
-                </button>
-                <button
-                  type="button"
-                  onClick={groupSelected}
-                  className="mt-2 w-full rounded border border-stone-300 px-2 py-1 text-xs hover:bg-stone-100"
-                  title="Agrupar (Ctrl+G)"
-                >
-                  Agrupar
-                </button>
-                {activeCanvas.objects.some((o) => selectedIds.includes(o.id) && o.groupId) && (
-                  <button
-                    type="button"
-                    onClick={ungroupSelected}
-                    className="mt-2 w-full rounded border border-stone-300 px-2 py-1 text-xs hover:bg-stone-100"
-                    title="Desagrupar (Ctrl+Shift+G)"
-                  >
-                    Desagrupar
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={removeSelected}
-                  className="mt-2 w-full rounded border border-red-200 px-2 py-1 text-xs text-red-700 hover:bg-red-50"
-                >
-                  Eliminar seleccionados
-                </button>
-                <p className="mt-2 text-xs leading-relaxed text-stone-500">
-                  Shift+clic suma o quita objetos y Ctrl+A elige todo. Arrastrá cualquiera para moverlos
-                  juntos; estirá o girá desde el marco punteado; alineá desde la barra arriba del lienzo.
-                </p>
-              </section>
+              <p className="text-xs leading-relaxed text-stone-500">
+                Shift+clic suma o quita objetos y Ctrl+A elige todo menos bloqueados y ocultos. Arrastrá
+                cualquiera para moverlos juntos; estirá o girá desde el marco punteado; alineá, agrupá o
+                borrá desde la barra arriba del lienzo.
+              </p>
             </div>
           ) : selected ? (
             <div className="space-y-4 p-5">

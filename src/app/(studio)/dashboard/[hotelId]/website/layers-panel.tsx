@@ -94,9 +94,10 @@ function aplanar(blocks: LayerBlock[], cerrados: string[]): FlatItem[] {
 const baseBoton =
   "shrink-0 overflow-hidden rounded py-1 text-xs leading-none outline-none transition-all duration-150 focus-visible:ring-2 focus-visible:ring-brand-600/40 disabled:cursor-not-allowed disabled:pointer-events-none disabled:opacity-30";
 
-function claseAccion(activa: boolean, elegida: boolean): string {
+function claseAccion(activa: boolean): string {
   // Sin nada que mostrar, el botón no ocupa lugar; aparece al pasar el mouse o con el foco.
-  if (activa || elegida) return `${baseBoton} w-auto px-1 pointer-events-auto opacity-100`;
+  // (Estar elegido no alcanza: con varios elegidos los nombres se leen completos.)
+  if (activa) return `${baseBoton} w-auto px-1 pointer-events-auto opacity-100`;
   return `${baseBoton} w-0 px-0 pointer-events-none opacity-0 group-hover:w-6 group-hover:px-1 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:w-6 group-focus-within:px-1 group-focus-within:pointer-events-auto group-focus-within:opacity-100`;
 }
 
@@ -143,7 +144,7 @@ function BotonesFila({
         onClick={onToggleHidden}
         title={oculto ? "Mostrar" : "Ocultar"}
         aria-label={`${oculto ? "Mostrar" : "Ocultar"} ${nombre}`}
-        className={claseAccion(oculto, elegida)}
+        className={claseAccion(oculto)}
       >
         <SiteIcon name={oculto ? "eyeOff" : "eye"} className="h-4 w-4" />
       </button>
@@ -152,7 +153,7 @@ function BotonesFila({
         onClick={onToggleLock}
         title={bloqueado ? "Desbloquear" : "Bloquear"}
         aria-label={bloqueado ? `Desbloquear ${nombre}` : `Bloquear ${nombre}`}
-        className={claseAccion(bloqueado, elegida)}
+        className={claseAccion(bloqueado)}
       >
         <SiteIcon name={bloqueado ? "lock" : "unlock"} className="h-4 w-4" />
       </button>
@@ -162,12 +163,12 @@ function BotonesFila({
           onClick={onRenombrar}
           title="Renombrar"
           aria-label={`Renombrar ${nombre}`}
-          className={claseAccion(false, elegida)}
+          className={claseAccion(false)}
         >
           <SiteIcon name="pencil" className="h-4 w-4" />
         </button>
       )}
-      {orden && elegida && (
+      {orden && (
         <>
           <button
             type="button"
@@ -175,7 +176,7 @@ function BotonesFila({
             disabled={orden.subirDeshabilitado}
             title="Subir (Alt+Flecha arriba)"
             aria-label={`Subir ${orden.nombreOrden}`}
-            className={claseAccion(false, true)}
+            className={claseAccion(false)}
           >
             <SiteIcon name="arrowUp" className="h-4 w-4" />
           </button>
@@ -185,7 +186,7 @@ function BotonesFila({
             disabled={orden.bajarDeshabilitado}
             title="Bajar (Alt+Flecha abajo)"
             aria-label={`Bajar ${orden.nombreOrden}`}
-            className={claseAccion(false, true)}
+            className={claseAccion(false)}
           >
             <SiteIcon name="arrowDown" className="h-4 w-4" />
           </button>
@@ -269,7 +270,6 @@ function BotonPrincipal({
   comunes,
   onAltFlecha,
   onDobleClic,
-  margenElegida = "mr-[128px]",
 }: {
   obj: CanvasObject;
   contenido: ReactNode;
@@ -277,7 +277,6 @@ function BotonPrincipal({
   comunes: Comunes;
   onAltFlecha?: (direction: 1 | -1) => void;
   onDobleClic?: () => void;
-  margenElegida?: string;
 }) {
   return (
     <button
@@ -300,7 +299,7 @@ function BotonPrincipal({
       onDoubleClick={onDobleClic}
       title="Clic para seleccionar · Shift+clic para sumar a la selección · Alt+Flecha arriba/abajo para reordenar · Doble clic para renombrar"
       className={`flex min-w-0 flex-1 items-center gap-1.5 rounded px-2 py-1 text-left text-xs outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 ${
-        elegida ? `bg-[var(--sit-accent,#134E48)] text-white ${margenElegida}` : "text-stone-600 hover:bg-stone-200/70"
+        elegida ? "bg-[var(--sit-accent,#134E48)] text-white" : "text-stone-600 hover:bg-stone-200/70"
       }`}
     >
       {contenido}
@@ -513,7 +512,6 @@ function FilaGrupo({
           obj={block.objects[0]}
           elegida={grupoElegido}
           comunes={comunes}
-          margenElegida="mr-[104px]"
           onAltFlecha={(dir) => comunes.onMoverBloque(clave, dir)}
           contenido={
             <>
