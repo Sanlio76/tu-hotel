@@ -10905,6 +10905,21 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente:** revisión del PR #305; sin mergear ni publicar. La Fase 3 no empieza sin OK aparte. Worker en vivo: `8e83ff6c…` (Fase 2A).
 
+## 2026-12-26 08:11 (-03:00) - Correcciones finales y publicación de la Fase 2B (PR #305 mergeado, Worker ec16cbe7) (8.442)
+
+**Contexto:** autorización expresa del responsable (26/12): corregir en la misma rama, mergear el PR #305 y publicar, sin migraciones, sin tocar La Giraldilla y sin iniciar sesión en producción con la cuenta de pruebas.
+
+**Hecho comprobado:**
+- **Freno al estirar, en un solo lugar** (`scaleSelection`): esquinas con una sola escala para los dos ejes que frena en el límite más exigente (ejemplo exacto del pedido con prueba: foto 400×300 y texto 400×40 con letra 30, pedir 0,4 da 0,6 → 240×180, 240×24 y letra 18); lados frenando solo el eje estirado y sin tocar la letra; una medida ya menor a 24 px no frena ni sube a 24 (escala con el resto, mínimo 1 px: 1,01 → línea 404 × 4,04); el borde opuesto queda fijo también cuando frena. Se sacaron los frenos duplicados del gesto.
+- **Herramientas a 1000 px:** la barra entra entera en lo visible del lienzo con el panel abierto (botones achicados en ese ancho y «Más» para rejilla/unidad/guías) y el zoom sube sobre ella; verificado en captura `p17-*` mirando antes de seguir (ningún botón tapado ni fuera del lienzo).
+- **Menú «Más» de la barra de alinear:** muestra solo lo que no se ve en la barra en ese ancho (las opciones visibles en la barra no se duplican).
+- **Capas con uno solo elegido:** sus botones quedan a la vista (también en pantallas táctiles, sin depender del hover); con varios elegidos siguen solo al pasar el mouse o con el foco.
+- **Distribuir** no cuenta los objetos ocultos (prueba incluida).
+- **Puertas:** typecheck 0, lint 0, `npm test` **736 + 497**; E2E `editor.spec.ts` una corrida con 15 passed y 4 timeouts (el ojo visible interceptaba el clic en el centro de la fila ya elegida), corregido restaurando el margen solo cuando los botones están a la vista por estar elegida una sola fila y re-corridas las 4 afectadas en verde (**19 passed** entre corridas). Comparación solo lectura: borrador del demo igual a lo publicado, sin tocar nada.
+- **Publicación:** CI en verde; merge `12c813d`; justo antes, Worker `8e83ff6c…` reconfirmado y sin migraciones nuevas. Deploy al primer intento; Worker nuevo **`ec16cbe7-e3a7-469b-b857-07f271b692cb`**. Verificado sin sesión: `/login`, `lagiraldilla.tuhotel.app` y su `/reservar` igual que antes, y `/h/demo-giraldilla` igual. Sin rollback.
+
+**Pendiente:** Fase 3 (Precisión) en rama nueva desde `master`, sin empezar la Fase 4. Punto de vuelta inmediato: `8e83ff6c…`.
+
 ## 2026-12-24 20:50 (-03:00) - Correcciones de la Fase 1 del editor (PR #303): grilla de posición, panel superpuesto, símbolos y contraste (8.435)
 
 **Contexto:** correcciones pedidas por el responsable sobre la misma rama de la Fase 1, sin aprobarla todavía. Sin escribir en la base remota, sin migraciones y sin publicar; capturas solo en local.

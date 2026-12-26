@@ -794,6 +794,11 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** desde que se aprieta el puntero hasta que se suelta (o se cancela), mover, estirar, girar o editar nodos de uno o varios objetos forma un solo paso de deshacer, sin importar pausas; Ctrl+A excluye bloqueados y ocultos; el doble clic dentro de un grupo aísla sin sacar al objeto del grupo y Esc puede volver al grupo; esquinas proporcionales siempre, lados sin tocar la letra y solo esquinas si hay algún girado; al tocar un mínimo (24 px o letra en su límite) se frena toda la escala; la barra de alinear muestra lo que entra y el resto en «Más», siempre dentro del lienzo visible.
 - **Impacto si cambia:** si un gesto debiera partirse por pausas, vuelve la ventana de 400 ms; si el freno fuera por objeto, el conjunto se deformaría al llegar al mínimo; si el marco ignorara el giro, quedaría chico frente a los objetos girados.
 
+## A-221 - El freno de escala es uno solo y por eje en los lados (D-406)
+
+- **Supuesto:** en las esquinas todos los objetos comparten una sola escala (horizontal = vertical) recortada por el límite más exigente entre los mínimos de 24 px de las medidas que ya los cumplían, el piso de 1 px del resto y, si la letra acompaña, su mínimo/máximo; en los lados solo se recorta el eje estirado y la letra no cambia. El ancla (borde opuesto o centro con Alt) se mantiene también al frenar. Las barras flotantes se achican y desbordan a «Más» según el ancho visible del lienzo (con el panel superpuesto abierto, solo cuenta lo visible).
+- **Impacto si cambia:** si cada eje frenara por separado en esquinas, el conjunto se deformaría al tocar un límite; si una medida chica forzara 24 px, una línea de 4 px saltaría de golpe al estirar apenas.
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.
