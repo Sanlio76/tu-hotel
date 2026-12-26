@@ -560,6 +560,147 @@ const formatSavedDate = (iso: string) => {
   return `${d}/${m}/${y}`;
 };
 
+/**
+ * Barra flotante de alineación con varios elegidos (Fase 2B): al lienzo o
+ * entre objetos, arriba del lienzo sin tapar la barrita de selección ni el zoom.
+ */
+function AlignBar({
+  alignMode,
+  onAlignMode,
+  movables,
+  keyId,
+  onReferenceChange,
+  onAlignTo,
+  onAlignBetween,
+  onDistribute,
+}: {
+  alignMode: "lienzo" | "entre";
+  onAlignMode: (modo: "lienzo" | "entre") => void;
+  movables: CanvasObject[];
+  keyId: string | null;
+  onReferenceChange: (id: string) => void;
+  onAlignTo: (kind: AlignKind) => void;
+  onAlignBetween: (kind: AlignKind) => void;
+  onDistribute: (axis: "x" | "y") => void;
+}) {
+  const btn =
+    "grid h-7 w-7 shrink-0 place-items-center rounded outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70 disabled:cursor-not-allowed disabled:opacity-40";
+  const titulosLienzo: Record<AlignKind, string> = {
+    left: "Alinear a la izquierda",
+    hcenter: "Centrar horizontal",
+    right: "Alinear a la derecha",
+    top: "Alinear arriba",
+    vcenter: "Centrar vertical",
+    bottom: "Alinear abajo",
+  };
+  const titulosEntre: Record<AlignKind, string> = {
+    left: "Alinear a la izquierda de la referencia",
+    hcenter: "Centrar horizontalmente con la referencia",
+    right: "Alinear a la derecha de la referencia",
+    top: "Alinear arriba de la referencia",
+    vcenter: "Centrar verticalmente con la referencia",
+    bottom: "Alinear abajo de la referencia",
+  };
+  const kinds: AlignKind[] = ["left", "hcenter", "right", "top", "vcenter", "bottom"];
+  return (
+    <div
+      role="toolbar"
+      aria-label="Alinear selección"
+      data-testid="align-bar"
+      className="absolute top-3 left-1/2 z-30 flex max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-[12px] bg-[#16181D] px-2 py-1.5 text-white shadow-lg"
+    >
+      <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Modo de alineación">
+        {(
+          [
+            ["lienzo", "Al lienzo"],
+            ["entre", "Entre ellos"],
+          ] as const
+        ).map(([modo, etiqueta]) => (
+          <button
+            key={modo}
+            type="button"
+            aria-pressed={alignMode === modo}
+            onClick={() => onAlignMode(modo)}
+            className={`h-7 shrink-0 rounded px-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
+              alignMode === modo ? "bg-white/20 font-bold" : "hover:bg-white/10"
+            }`}
+          >
+            {etiqueta}
+          </button>
+        ))}
+      </div>
+      <span className="mx-0.5 h-5 w-px shrink-0 bg-white/20" />
+      {alignMode === "lienzo" ? (
+        kinds.map((k) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => onAlignTo(k)}
+            title={titulosLienzo[k]}
+            aria-label={titulosLienzo[k]}
+            className={btn}
+          >
+            <AlignIcon kind={k} />
+          </button>
+        ))
+      ) : (
+        <>
+          <label className="flex shrink-0 items-center gap-1 text-xs text-white/70">
+            Referencia
+            <select
+              aria-label="Referencia"
+              value={keyId ?? ""}
+              onChange={(e) => onReferenceChange(e.target.value)}
+              disabled={!keyId}
+              title="Objeto contra el que se alinea; por defecto el último seleccionado"
+              className="h-7 w-28 rounded bg-stone-800 px-1 text-xs text-white outline-none focus:ring-1 focus:ring-white/60"
+            >
+              {movables.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {objectDisplayName(o)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {kinds.map((k) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => onAlignBetween(k)}
+              title={titulosEntre[k]}
+              aria-label={titulosEntre[k]}
+              className={btn}
+            >
+              <AlignIcon kind={k} />
+            </button>
+          ))}
+          <span className="mx-0.5 h-5 w-px shrink-0 bg-white/20" />
+          <button
+            type="button"
+            onClick={() => onDistribute("x")}
+            disabled={movables.length < 3}
+            title="Distribuir horizontalmente (centros equidistantes)"
+            aria-label="Distribuir horizontalmente"
+            className={btn}
+          >
+            <SiteIcon name="swapH" className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onDistribute("y")}
+            disabled={movables.length < 3}
+            title="Distribuir verticalmente (centros equidistantes)"
+            aria-label="Distribuir verticalmente"
+            className={btn}
+          >
+            <SiteIcon name="swapV" className="h-4 w-4" />
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function WebsiteEditor({
   hotelId,
   hotelName,
@@ -610,6 +751,8 @@ export function WebsiteEditor({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   /** Referencia elegida a mano para alinear; si no sigue en la selección se usa el último seleccionado. */
   const [referenceId, setReferenceId] = useState<string | null>(null);
+  /** Modo de la barra flotante de alineación con varios elegidos (Fase 2B). */
+  const [alignMode, setAlignMode] = useState<"lienzo" | "entre">("lienzo");
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
   const [savedTemplates, setSavedTemplates] = useState<SavedWebsiteTemplate[]>(initialSavedTemplates);
@@ -715,6 +858,12 @@ export function WebsiteEditor({
     : ["contenido", "posicion"];
   const effectiveTab: PropsTab = propsAvailableTabs.includes(propsTab) ? propsTab : "contenido";
   const multiSelected = selectedIds.length > 1;
+  const alignMovables = activeCanvas.objects.filter((o) => selectedIds.includes(o.id) && !o.locked);
+  const alignKey =
+    alignMovables.find((o) => o.id === referenceId) ??
+    alignMovables.find((o) => o.id === selectedIds[selectedIds.length - 1]) ??
+    alignMovables[alignMovables.length - 1] ??
+    null;
 
   /**
    * Historial de deshacer/rehacer sobre el borrador completo.
@@ -1448,93 +1597,6 @@ export function WebsiteEditor({
         if (!d) return o;
         return axis === "x" ? { ...o, x: o.x + d } : { ...o, y: o.y + d };
       }),
-    );
-  }
-
-  /** Alineación entre objetos (referencia: el último seleccionado) y distribución. */
-  function alignBetweenSection() {
-    const key = keyObject();
-    if (!key || selectedIds.length < 2) return null;
-    const titulos: Record<AlignKind, string> = {
-      left: "Alinear a la izquierda de la referencia",
-      hcenter: "Centrar horizontalmente con la referencia",
-      right: "Alinear a la derecha de la referencia",
-      top: "Alinear arriba de la referencia",
-      vcenter: "Centrar verticalmente con la referencia",
-      bottom: "Alinear abajo de la referencia",
-    };
-    return (
-      <section>
-        <h3 className="mb-1.5 text-xs font-semibold uppercase text-stone-500">
-          Alinear entre objetos
-        </h3>
-        <label className="mb-1.5 flex items-center gap-1 text-xs text-stone-500">
-          Referencia:
-          <select
-            value={key.id}
-            onChange={(e) => setReferenceId(e.target.value)}
-            className={`${inputClass} w-auto flex-1 py-0.5 text-xs`}
-            title="Objeto contra el que se alinea; por defecto el último seleccionado"
-          >
-            {selectedMovables().map((o) => (
-              <option key={o.id} value={o.id}>
-                {layerLabel(o)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <p className="mb-1.5 text-xs text-stone-400">
-          Atajos: Ctrl+Shift+1…6 alinea · 7/8 distribuyen
-        </p>
-        <div className="flex items-center gap-1">
-          {(["left", "hcenter", "right"] as AlignKind[]).map((k) => (
-            <button
-              key={k}
-              type="button"
-              onClick={() => alignBetween(k)}
-              title={titulos[k]}
-              className="rounded border border-stone-300 p-1 hover:bg-stone-100"
-            >
-              <AlignIcon kind={k} />
-            </button>
-          ))}
-        </div>
-        <div className="mt-1 flex items-center gap-1">
-          {(["top", "vcenter", "bottom"] as AlignKind[]).map((k) => (
-            <button
-              key={k}
-              type="button"
-              onClick={() => alignBetween(k)}
-              title={titulos[k]}
-              className="rounded border border-stone-300 p-1 hover:bg-stone-100"
-            >
-              <AlignIcon kind={k} />
-            </button>
-          ))}
-        </div>
-        <div className="mt-2 flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => distribute("x")}
-            disabled={selectedIds.length < 3}
-            title="Distribuir horizontalmente (centros equidistantes)"
-            className="flex-1 rounded border border-stone-300 px-1 py-0.5 text-xs hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <SiteIcon name="swapH" className="mr-1 inline h-4 w-4 align-[-3px]" />
-            Distribuir
-          </button>
-          <button
-            type="button"
-            onClick={() => distribute("y")}
-            disabled={selectedIds.length < 3}
-            title="Distribuir verticalmente (centros equidistantes)"
-            className="flex-1 rounded border border-stone-300 px-1 py-0.5 text-xs hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <SiteIcon name="swapV" className="mr-1 inline h-4 w-4 align-[-3px]" />
-            Distribuir
-          </button>
-        </div>
-      </section>
     );
   }
 
@@ -3171,6 +3233,18 @@ export function WebsiteEditor({
               primaryColor={draft.theme.primary}
             />
           )}
+          {multiSelected && !guestScreen && (
+            <AlignBar
+              alignMode={alignMode}
+              onAlignMode={setAlignMode}
+              movables={alignMovables}
+              keyId={alignKey?.id ?? null}
+              onReferenceChange={setReferenceId}
+              onAlignTo={alignTo}
+              onAlignBetween={alignBetween}
+              onDistribute={distribute}
+            />
+          )}
           {!guestScreen && canvasMounted && (
             <div className="absolute right-3 bottom-3 z-20 max-[900px]:bottom-20" data-menu-root>
               <button
@@ -3284,9 +3358,6 @@ export function WebsiteEditor({
                 </button>
               </div>
 
-              {alignSection()}
-              {alignBetweenSection()}
-
               <section>
                 <h3 className="mb-1.5 text-xs font-semibold uppercase text-stone-500">Selección</h3>
                 <button
@@ -3337,8 +3408,8 @@ export function WebsiteEditor({
                   Eliminar seleccionados
                 </button>
                 <p className="mt-2 text-xs leading-relaxed text-stone-500">
-                  Shift+clic en el lienzo o en Capas suma o quita objetos. Arrastrá cualquiera del grupo
-                  para moverlos todos juntos; Supr los borra.
+                  Shift+clic suma o quita objetos y Ctrl+A elige todo. Arrastrá cualquiera para moverlos
+                  juntos; estirá o girá desde el marco punteado; alineá desde la barra arriba del lienzo.
                 </p>
               </section>
             </div>

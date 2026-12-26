@@ -14,6 +14,7 @@ import {
   splitSegment,
 } from "@/lib/canvas-geometry";
 import { formatCm, PX_PER_CM } from "@/lib/canvas-units";
+import { rotateSelection, scaleSelection, selectionFrame } from "@/lib/canvas-selection";
 import { carouselStyleLabel } from "@/lib/carousel-styles";
 import { rotationOf } from "@/lib/website-model";
 import { videoRefOf, videoThumbnailUrl } from "@/lib/video-embed";
@@ -286,6 +287,20 @@ export function CanvasEditor({
     center: { x: number; y: number };
     startAngle: number;
     orig: number;
+  } | null>(null);
+  /** Estirar varios a la vez (Fase 2B): desde el marco y el estado originales del gesto. */
+  const [groupResize, setGroupResize] = useState<{
+    handle: ResizeHandle;
+    startX: number;
+    startY: number;
+    origFrame: { x: number; y: number; w: number; h: number };
+    originals: Array<{ id: string; x: number; y: number; w: number; h: number; fontSize?: number }>;
+  } | null>(null);
+  /** Girar varios a la vez (Fase 2B): alrededor del centro del marco. */
+  const [groupRotate, setGroupRotate] = useState<{
+    center: { x: number; y: number };
+    startAngle: number;
+    originals: Array<{ id: string; x: number; y: number; rotation: number }>;
   } | null>(null);
   const [guidesV, setGuidesV] = useState<number[]>([]);
   const [guidesH, setGuidesH] = useState<number[]>([]);
@@ -689,6 +704,14 @@ export function CanvasEditor({
         target?.tagName === "SELECT" ||
         target?.isContentEditable === true;
 
+      // Ctrl+A fuera de un campo de texto elige todo el lienzo (dentro, elige el texto).
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") {
+        if (typing) return;
+        e.preventDefault();
+        onSelect(objects.map((o) => o.id));
+        return;
+      }
+
       // Atajos de herramienta y "Ajustar a pantalla" (fuera de campos de texto).
       if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
         if (e.shiftKey && e.code === "Digit1") {
@@ -1024,6 +1047,149 @@ export function CanvasEditor({
     e.stopPropagation();
     if (obj.locked) return;
     update(obj.id, { rotation: 0 });
+  }
+
+  // --- Selección múltiple (Fase 2B): estirar y girar varios desde el marco común ---
+
+  function elegiblesSeleccion() {
+    return objects.filter((o) => selectedIds.includes(o.id) && !o.locked && !o.hidden);
+  }
+
+  function startResizeGroup(e: React.PointerEvent, handle: ResizeHandle) {
+    const frame = selectionFrame(objects, selectedIds);
+    if (!frame) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setGroupResize({
+      handle,
+      startX: e.clientX,
+      startY: e.clientY,
+      origFrame: frame,
+      originals: elegiblesSeleccion().map((o) => ({
+        id: o.id,
+        x: o.x,
+        y: o.y,
+        w: o.w,
+        h: o.h,
+        fontSize: o.fontSize,
+      })),
+    });
+    capturePointer(e.currentTarget as Element, e.pointerId);
+  }
+
+  function moveResizeGroup(e: React.PointerEvent) {
+    if (!groupResize) return;
+    const dx = (e.clientX - groupResize.startX) / scale;
+    const dy = (e.clientY - groupResize.startY) / scale;
+    const { origFrame: orig, handle } = groupResize;
+    let left = orig.x;
+    let right = orig.x + orig.w;
+    let top = orig.y;
+    let bottom = orig.y + orig.h;
+    if (handle.includes("w")) left = orig.x + dx;
+    if (handle.includes("e")) right = orig.x + orig.w + dx;
+    if (handle.startsWith("n")) top = orig.y + dy;
+    if (handle.startsWith("s")) bottom = orig.y + orig.h + dy;
+    const MIN = 24;
+    if (right - left < MIN) {
+      if (handle.includes("w")) left = right - MIN;
+      else right = left + MIN;
+    }
+    if (bottom - top < MIN) {
+      if (handle.startsWith("n")) top = bottom - MIN;
+      else bottom = top + MIN;
+    }
+    if (e.shiftKey && handle.length === 2) {
+      const ratio = orig.w / orig.h;
+      const w = right - left;
+      const h = bottom - top;
+      if (w / orig.w >= h / orig.h) {
+        const nh = w / ratio;
+        if (handle.startsWith("n")) top = bottom - nh;
+        else bottom = top + nh;
+      } else {
+        const nw = h * ratio;
+        if (handle.includes("w")) left = right - nw;
+        else right = left + nw;
+      }
+    }
+    if (e.altKey) {
+      const cx = orig.x + orig.w / 2;
+      const cy = orig.y + orig.h / 2;
+      const w = right - left;
+      const h = bottom - top;
+      left = cx - w / 2;
+      right = cx + w / 2;
+      top = cy - h / 2;
+      bottom = cy + h / 2;
+    }
+    const byId = new Map(groupResize.originals.map((o) => [o.id, o]));
+    const base = objects.map((o) => {
+      const origObj = byId.get(o.id);
+      return origObj ? { ...o, x: origObj.x, y: origObj.y, w: origObj.w, h: origObj.h, fontSize: origObj.fontSize } : o;
+    });
+    onChange(
+      scaleSelection(base, groupResize.originals.map((o) => o.id), orig, {
+        x: left,
+        y: top,
+        w: Math.max(MIN, right - left),
+        h: Math.max(MIN, bottom - top),
+      }),
+    );
+  }
+
+  function endResizeGroup() {
+    setGroupResize(null);
+  }
+
+  function startRotateGroup(e: React.PointerEvent) {
+    const frame = selectionFrame(objects, selectedIds);
+    if (!frame) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const el = e.currentTarget.closest<HTMLElement>("[data-selection-frame]");
+    const rect = el?.getBoundingClientRect();
+    const center = rect
+      ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+      : { x: e.clientX, y: e.clientY };
+    setGroupRotate({
+      center,
+      startAngle: (Math.atan2(e.clientY - center.y, e.clientX - center.x) * 180) / Math.PI,
+      originals: elegiblesSeleccion().map((o) => ({ id: o.id, x: o.x, y: o.y, rotation: rotationOf(o) })),
+    });
+    capturePointer(e.currentTarget as Element, e.pointerId);
+  }
+
+  function moveRotateGroup(e: React.PointerEvent) {
+    if (!groupRotate) return;
+    const angle = (Math.atan2(e.clientY - groupRotate.center.y, e.clientX - groupRotate.center.x) * 180) / Math.PI;
+    let delta = ((angle - groupRotate.startAngle + 540) % 360) - 180;
+    if (e.shiftKey) delta = Math.round(delta / 15) * 15;
+    // Todo se calcula desde el estado original del gesto (sin acumular).
+    const byId = new Map(groupRotate.originals.map((o) => [o.id, o]));
+    const base = objects.map((o) => {
+      const origObj = byId.get(o.id);
+      return origObj ? { ...o, x: origObj.x, y: origObj.y, rotation: origObj.rotation } : o;
+    });
+    const origFrame = selectionFrame(base, groupRotate.originals.map((o) => o.id));
+    if (!origFrame) return;
+    onChange(
+      rotateSelection(base, groupRotate.originals.map((o) => o.id), {
+        x: origFrame.x + origFrame.w / 2,
+        y: origFrame.y + origFrame.h / 2,
+      }, delta),
+    );
+  }
+
+  function endRotateGroup(e: React.PointerEvent) {
+    e.stopPropagation();
+    setGroupRotate(null);
+  }
+
+  function resetGroupRotation(e: React.MouseEvent) {
+    e.stopPropagation();
+    const ids = new Set(elegiblesSeleccion().map((o) => o.id));
+    onChange(objects.map((o) => (ids.has(o.id) ? { ...o, rotation: 0 } : o)));
   }
 
   function exitNodeEdit() {
@@ -1579,6 +1745,9 @@ export function CanvasEditor({
       ? pathFromPoints(penPoints, false) +
         (penCursor && !penDrag ? ` L ${round(penCursor.x)} ${round(penCursor.y)}` : "")
       : "";
+
+  /** Marco común de la selección múltiple (Fase 2B): solo objetos elegibles. */
+  const groupFrame = selectedIds.length > 1 ? selectionFrame(objects, selectedIds) : null;
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
@@ -2346,6 +2515,88 @@ export function CanvasEditor({
                 </div>
                 );
               })}
+
+              {/* marco común de la selección múltiple (Fase 2B) */}
+              {groupFrame && (
+                <div
+                  data-selection-frame
+                  data-testid="selection-frame"
+                  style={{
+                    position: "absolute",
+                    left: groupFrame.x,
+                    top: groupFrame.y,
+                    width: groupFrame.w,
+                    height: groupFrame.h,
+                    border: "1.5px dashed #b98a2e",
+                    pointerEvents: "none",
+                    zIndex: 7,
+                  }}
+                >
+                  <div
+                    style={{
+                      position: "absolute",
+                      left: "50%",
+                      top: -12,
+                      width: 1,
+                      height: 12,
+                      background: "#b98a2e",
+                      transform: "translateX(-50%)",
+                    }}
+                  />
+                  <div
+                    data-testid="group-rotation-handle"
+                    title="Girar (Mayús = pasos de 15° · doble clic vuelve a 0°)"
+                    onPointerDown={(e) => startRotateGroup(e)}
+                    onPointerMove={(e) => moveRotateGroup(e)}
+                    onPointerUp={endRotateGroup}
+                    onDoubleClick={(e) => resetGroupRotation(e)}
+                    style={{
+                      position: "absolute",
+                      left: "50%",
+                      top: -28,
+                      width: 16,
+                      height: 16,
+                      borderRadius: 9999,
+                      background: "#fff",
+                      border: "1.5px solid #b98a2e",
+                      cursor: "grab",
+                      zIndex: 6,
+                      transform: "translateX(-50%)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      touchAction: "none",
+                      pointerEvents: "auto",
+                    }}
+                  >
+                    <SiteIcon name="rotate" className="h-4 w-4" />
+                  </div>
+                  {RESIZE_HANDLES.map((h) => (
+                    <div
+                      key={h.handle}
+                      data-resize-handle={h.handle}
+                      data-testid="group-resize-handle"
+                      onPointerDown={(e) => startResizeGroup(e, h.handle)}
+                      onPointerMove={(e) => moveResizeGroup(e)}
+                      onPointerUp={endResizeGroup}
+                      style={{
+                        position: "absolute",
+                        left: h.left,
+                        top: h.top,
+                        width: 10,
+                        height: 10,
+                        background: "#fff",
+                        border: "1px solid #b98a2e",
+                        borderRadius: 2,
+                        cursor: h.cursor,
+                        zIndex: 5,
+                        touchAction: "none",
+                        pointerEvents: "auto",
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
 
               {/* vista previa de selección por área */}
               {marquee && (

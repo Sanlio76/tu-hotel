@@ -10871,6 +10871,21 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente:** Fase 2B (Selección) en rama nueva desde `master`, sin empezar la Fase 3. Punto de vuelta inmediato: `d10dda2e…`.
 
+## 2026-12-26 00:42 (-03:00) - Fase 2B del editor: selección múltiple con marco, estirar/girar varios y barra de alineación (rama feat-editor-fase2b, sin mergear) (8.440)
+
+**Contexto:** Parte 3 de la autorización del 26/12, solo tras publicar la 2A en verde. Rama nueva `feat-editor-fase2b` desde `master` (`698d3e5`). Sin migraciones ni publicación; la Fase 3 no empezó. Las capturas locales restauraron la demo (verificado igual a la copia).
+
+**Hecho comprobado:**
+- **Marco de la selección múltiple** (`canvas-selection.ts`, puro y con pruebas): con varios elegidos hay un marco punteado común con manijas de estirado y de giro. Solo cuentan los elegibles: los **bloqueados u ocultos** de un grupo no se estiran ni giran y **no agrandan el marco**.
+- **Estirar varios** es un solo paso de deshacer (mismo camino de guardado que el arrastre) y se calcula siempre desde el estado original del gesto: volver al tamaño inicial en el mismo movimiento devuelve los valores originales exactos (marco sin cambios = mismo arreglo, sin errores de redondeo). La letra acompaña la escala (media geométrica) respetando el mínimo y el máximo actuales (8 a 2000). Shift conserva la proporción del marco y Alt estira desde el centro, igual que con un solo objeto.
+- **Girar varios** alrededor del centro del marco es también un solo paso; cada objeto conserva su giro propio más el del gesto, Shift snappea a 15° y el valor exacto vuelve si el gesto termina sin rotar.
+- **Barra flotante de alineación** arriba del lienzo (no tapa la barrita de la selección, que es de un solo objeto, ni el zoom, abajo a la derecha): modos **«Al lienzo»** y **«Entre ellos»** (con selector de referencia y distribuir horizontal/vertical). Entra completa a 1000 px (315 px en modo lienzo; el modo entre objetos se acota al ancho del lienzo). Lo que pasó a la barra se sacó del panel derecho (ya no están «Alinear al lienzo» ni «Alinear entre objetos» ahí; queda la sección Selección).
+- **Ctrl+A** en el lienzo elige todo el lienzo; dentro de un campo de texto sigue eligiendo el texto (el atajo vive en el lienzo con guarda de campo; meterlo en el handler del editor disparaba el lint `react-hooks/immutability`, por eso quedó en `canvas-editor.tsx`).
+- **Verificación:** typecheck 0, lint 0 (tras mover Ctrl+A al lienzo y la barra a componente con props), `npm test` **729 + 497** (7 pruebas nuevas de marco/escala/giro, incluidos bloqueados y ocultos fuera del marco), E2E `editor.spec.ts` una corrida **16 passed**.
+- **Capturas locales `p15-*` miradas:** varios elegidos con el marco punteado (1440 y 1000), estirados desde la esquina, girados ~45°, la barra en «Entre ellos» (con Referencia y Distribuir) y en «Al lienzo», y distribuir horizontal con tamaños distintos. A 1000 px la barra entra completa dentro del lienzo.
+
+**Pendiente:** revisión del PR de la 2B y **freno**: sin mergear ni publicar; la Fase 3 no empieza sin OK aparte. Worker en vivo: `8e83ff6c…` (Fase 2A).
+
 ## 2026-12-24 20:50 (-03:00) - Correcciones de la Fase 1 del editor (PR #303): grilla de posición, panel superpuesto, símbolos y contraste (8.435)
 
 **Contexto:** correcciones pedidas por el responsable sobre la misma rama de la Fase 1, sin aprobarla todavía. Sin escribir en la base remota, sin migraciones y sin publicar; capturas solo en local.
