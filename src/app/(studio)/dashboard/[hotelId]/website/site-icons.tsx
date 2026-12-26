@@ -44,7 +44,12 @@ export type SiteIconName =
   | "close"
   | "rotate"
   | "pencil"
-  | "grip";
+  | "grip"
+  | "bringFront"
+  | "sendBack"
+  | "trash"
+  | "group"
+  | "ungroup";
 
 const PATHS: Record<SiteIconName, React.ReactNode> = {
   select: <path d="M5 3l14 6.5-6 1.8L11.5 17z" />,
@@ -216,6 +221,35 @@ const PATHS: Record<SiteIconName, React.ReactNode> = {
       <circle cx="15" cy="12" r="1.4" fill="currentColor" stroke="none" />
       <circle cx="9" cy="18" r="1.4" fill="currentColor" stroke="none" />
       <circle cx="15" cy="18" r="1.4" fill="currentColor" stroke="none" />
+    </>
+  ),
+  bringFront: (
+    <>
+      <rect x="3" y="3" width="13" height="13" rx="1" />
+      <path d="M8 21h13V8" />
+    </>
+  ),
+  sendBack: (
+    <>
+      <rect x="8" y="8" width="13" height="13" rx="1" />
+      <path d="M16 3H3v13" />
+    </>
+  ),
+  trash: (
+    <>
+      <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />
+    </>
+  ),
+  group: (
+    <>
+      <rect x="3" y="3" width="11" height="11" rx="1" />
+      <rect x="10" y="10" width="11" height="11" rx="1" />
+    </>
+  ),
+  ungroup: (
+    <>
+      <rect x="2.5" y="2.5" width="8" height="8" rx="1" />
+      <rect x="13.5" y="13.5" width="8" height="8" rx="1" />
     </>
   ),
 };

@@ -14,6 +14,7 @@ import {
   splitSegment,
 } from "@/lib/canvas-geometry";
 import { formatCm, PX_PER_CM } from "@/lib/canvas-units";
+import { rotateSelection, scaleSelection, selectionFrame } from "@/lib/canvas-selection";
 import { carouselStyleLabel } from "@/lib/carousel-styles";
 import { rotationOf } from "@/lib/website-model";
 import { videoRefOf, videoThumbnailUrl } from "@/lib/video-embed";
@@ -219,6 +220,9 @@ export function CanvasEditor({
   onScaleChange,
   renderSelectionToolbar,
   primaryColor = DEFAULT_PRIMARY,
+  onGestureStart,
+  onGestureEnd,
+  leftInset = 0,
 }: {
   width: number;
   height: number;
@@ -236,6 +240,11 @@ export function CanvasEditor({
   renderSelectionToolbar?: (obj: CanvasObject) => ReactNode;
   /** Color principal del tema: los botones sin color propio lo usan, igual que el sitio público. */
   primaryColor?: string;
+  /** Agrupa todo un gesto (arrastre/estirar/girar) en un solo paso de deshacer, sin importar pausas. */
+  onGestureStart?: () => void;
+  onGestureEnd?: () => void;
+  /** Desplazamiento izquierdo (panel superpuesto abierto): la barra de herramientas se centra en lo visible. */
+  leftInset?: number;
 }) {
   const [guides, setGuides] = useState<Guide[]>([]);
   const [drag, setDrag] = useState<{
@@ -249,6 +258,10 @@ export function CanvasEditor({
   /** ¿El arrastre actual movió algo? Un clic sin movimiento reduce la selección. */
   const movedRef = useRef(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  /** Objeto aislado por doble clic dentro de su grupo: se mueve solo, sin salir del grupo. */
+  const [isolatedId, setIsolatedId] = useState<string | null>(null);
+  const aisladoVigente =
+    isolatedId && selectedIds.length === 1 && selectedIds[0] === isolatedId ? isolatedId : null;
   const [resize, setResize] = useState<{
     id: string;
     handle: ResizeHandle;
@@ -287,6 +300,20 @@ export function CanvasEditor({
     startAngle: number;
     orig: number;
   } | null>(null);
+  /** Estirar varios a la vez (Fase 2B): desde el marco y el estado originales del gesto. */
+  const [groupResize, setGroupResize] = useState<{
+    handle: ResizeHandle;
+    startX: number;
+    startY: number;
+    origFrame: { x: number; y: number; w: number; h: number };
+    originals: Array<{ id: string; x: number; y: number; w: number; h: number; fontSize?: number }>;
+  } | null>(null);
+  /** Girar varios a la vez (Fase 2B): alrededor del centro del marco. */
+  const [groupRotate, setGroupRotate] = useState<{
+    center: { x: number; y: number };
+    startAngle: number;
+    originals: Array<{ id: string; x: number; y: number; rotation: number }>;
+  } | null>(null);
   const [guidesV, setGuidesV] = useState<number[]>([]);
   const [guidesH, setGuidesH] = useState<number[]>([]);
   /** Manija de curva que se está arrastrando (c1 = entrada, c2 = salida). */
@@ -297,6 +324,7 @@ export function CanvasEditor({
     orig: PathPoint;
   } | null>(null);
   const [unit, setUnit] = useState<Unit>("px");
+  const [toolsMasAbierto, setToolsMasAbierto] = useState(false);
   /** Posición del puntero sobre el lienzo (para las marcas de las reglas). */
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
   const [draftGuide, setDraftGuide] = useState<{ axis: "x" | "y"; pos: number } | null>(null);
@@ -689,6 +717,14 @@ export function CanvasEditor({
         target?.tagName === "SELECT" ||
         target?.isContentEditable === true;
 
+      // Ctrl+A fuera de un campo de texto elige todo menos bloqueados y ocultos (dentro, elige el texto).
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") {
+        if (typing) return;
+        e.preventDefault();
+        onSelect(objects.filter((o) => !o.locked && !o.hidden).map((o) => o.id));
+        return;
+      }
+
       // Atajos de herramienta y "Ajustar a pantalla" (fuera de campos de texto).
       if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
         if (e.shiftKey && e.code === "Digit1") {
@@ -720,6 +756,14 @@ export function CanvasEditor({
       }
 
       if (e.key === "Escape") {
+        if (aisladoVigente && !editingId && !nodeEditId) {
+          const iso = objects.find((o) => o.id === aisladoVigente);
+          setIsolatedId(null);
+          if (iso?.groupId) {
+            onSelect(objects.filter((o) => o.groupId === iso.groupId).map((o) => o.id));
+          }
+          return;
+        }
         if (nodeEditId) {
           exitNodeEdit();
         } else {
@@ -797,9 +841,12 @@ export function CanvasEditor({
     // Shift+clic agrega o quita de la selección; sin Shift, si ya era parte del
     // grupo se conserva el grupo (para poder arrastrarlo entero).
     // Un objeto agrupado arrastra y selecciona a todo su grupo.
-    const grupo = obj.groupId
-      ? objects.filter((o) => o.groupId === obj.groupId).map((o) => o.id)
-      : [obj.id];
+    const grupo =
+      aisladoVigente === obj.id
+        ? [obj.id]
+        : obj.groupId
+          ? objects.filter((o) => o.groupId === obj.groupId).map((o) => o.id)
+          : [obj.id];
     let ids: string[];
     if (e.shiftKey) {
       const yaEstaba = grupo.every((id) => selectedIds.includes(id));
@@ -812,6 +859,7 @@ export function CanvasEditor({
     onSelect(ids);
     // Al seleccionar de nuevo, ningún nodo queda elegido (sin manijas hasta tocar un punto).
     setSelectedNode(null);
+    onGestureStart?.();
     if (!ids.includes(obj.id)) return;
 
     // Alt+arrastrar: se arrastran copias y el original queda donde estaba.
@@ -892,6 +940,7 @@ export function CanvasEditor({
     movedRef.current = false;
     setDrag(null);
     setGuides([]);
+    onGestureEnd?.();
     // Clic sin arrastre sobre un objeto que ya estaba en una selección múltiple:
     // la selección se reduce a ese objeto (o a su grupo), como en Figma/Illustrator.
     if (d && !movio && d.collapseTo && d.collapseTo.length < selectedIds.length) {
@@ -902,6 +951,7 @@ export function CanvasEditor({
   function startResize(e: React.PointerEvent, obj: CanvasObject, handle: ResizeHandle) {
     e.preventDefault();
     e.stopPropagation();
+    onGestureStart?.();
     onSelect([obj.id]);
     setResize({
       id: obj.id,
@@ -985,12 +1035,14 @@ export function CanvasEditor({
 
   function endResize() {
     setResize(null);
+    onGestureEnd?.();
   }
 
   function startRotate(e: React.PointerEvent, obj: CanvasObject) {
     if (obj.locked) return;
     e.preventDefault();
     e.stopPropagation();
+    onGestureStart?.();
     onSelect([obj.id]);
     const el = e.currentTarget.closest<HTMLElement>("[data-canvas-object]");
     const rect = el?.getBoundingClientRect();
@@ -1018,12 +1070,152 @@ export function CanvasEditor({
   function endRotate(e: React.PointerEvent) {
     e.stopPropagation();
     setDragRotate(null);
+    onGestureEnd?.();
   }
 
   function resetRotation(e: React.MouseEvent, obj: CanvasObject) {
     e.stopPropagation();
     if (obj.locked) return;
     update(obj.id, { rotation: 0 });
+  }
+
+  // --- Selección múltiple (Fase 2B): estirar y girar varios desde el marco común ---
+
+  function elegiblesSeleccion() {
+    return objects.filter((o) => selectedIds.includes(o.id) && !o.locked && !o.hidden);
+  }
+
+  function startResizeGroup(e: React.PointerEvent, handle: ResizeHandle) {
+    const frame = selectionFrame(objects, selectedIds);
+    if (!frame) return;
+    onGestureStart?.();
+    e.preventDefault();
+    e.stopPropagation();
+    setGroupResize({
+      handle,
+      startX: e.clientX,
+      startY: e.clientY,
+      origFrame: frame,
+      originals: elegiblesSeleccion().map((o) => ({
+        id: o.id,
+        x: o.x,
+        y: o.y,
+        w: o.w,
+        h: o.h,
+        fontSize: o.fontSize,
+      })),
+    });
+    capturePointer(e.currentTarget as Element, e.pointerId);
+  }
+
+  function moveResizeGroup(e: React.PointerEvent) {
+    if (!groupResize) return;
+    const dx = (e.clientX - groupResize.startX) / scale;
+    const dy = (e.clientY - groupResize.startY) / scale;
+    const { origFrame: orig, handle } = groupResize;
+    let left = orig.x;
+    let right = orig.x + orig.w;
+    let top = orig.y;
+    let bottom = orig.y + orig.h;
+    if (handle.includes("w")) left = orig.x + dx;
+    if (handle.includes("e")) right = orig.x + orig.w + dx;
+    if (handle.startsWith("n")) top = orig.y + dy;
+    if (handle.startsWith("s")) bottom = orig.y + orig.h + dy;
+    // Esquinas: siempre en proporción (sin Shift). Lados: un solo sentido.
+    // El freno por mínimos vive en scaleSelection (un solo lugar).
+    if (handle.length === 2) {
+      const ratio = orig.w / orig.h;
+      const w = right - left;
+      const h = bottom - top;
+      if (w / orig.w >= h / orig.h) {
+        const nh = w / ratio;
+        if (handle.startsWith("n")) top = bottom - nh;
+        else bottom = top + nh;
+      } else {
+        const nw = h * ratio;
+        if (handle.includes("w")) left = right - nw;
+        else right = left + nw;
+      }
+    }
+    if (e.altKey) {
+      const cx = orig.x + orig.w / 2;
+      const cy = orig.y + orig.h / 2;
+      const w = right - left;
+      const h = bottom - top;
+      left = cx - w / 2;
+      right = cx + w / 2;
+      top = cy - h / 2;
+      bottom = cy + h / 2;
+    }
+    const byId = new Map(groupResize.originals.map((o) => [o.id, o]));
+    const base = objects.map((o) => {
+      const origObj = byId.get(o.id);
+      return origObj ? { ...o, x: origObj.x, y: origObj.y, w: origObj.w, h: origObj.h, fontSize: origObj.fontSize } : o;
+    });
+    onChange(
+      scaleSelection(base, groupResize.originals.map((o) => o.id), orig, {
+        x: left,
+        y: top,
+        w: right - left,
+        h: bottom - top,
+      }, {
+        scaleFont: handle.length === 2,
+        mode: handle.length === 2 ? "corners" : handle.includes("w") || handle.includes("e") ? "x" : "y",
+        handle,
+        alt: e.altKey,
+      }),
+    );
+  }
+
+  function endResizeGroup() {
+    setGroupResize(null);
+    onGestureEnd?.();
+  }
+
+  function startRotateGroup(e: React.PointerEvent) {
+    const frame = selectionFrame(objects, selectedIds);
+    if (!frame) return;
+    onGestureStart?.();
+    e.preventDefault();
+    e.stopPropagation();
+    const el = e.currentTarget.closest<HTMLElement>("[data-selection-frame]");
+    const rect = el?.getBoundingClientRect();
+    const center = rect
+      ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+      : { x: e.clientX, y: e.clientY };
+    setGroupRotate({
+      center,
+      startAngle: (Math.atan2(e.clientY - center.y, e.clientX - center.x) * 180) / Math.PI,
+      originals: elegiblesSeleccion().map((o) => ({ id: o.id, x: o.x, y: o.y, rotation: rotationOf(o) })),
+    });
+    capturePointer(e.currentTarget as Element, e.pointerId);
+  }
+
+  function moveRotateGroup(e: React.PointerEvent) {
+    if (!groupRotate) return;
+    const angle = (Math.atan2(e.clientY - groupRotate.center.y, e.clientX - groupRotate.center.x) * 180) / Math.PI;
+    let delta = ((angle - groupRotate.startAngle + 540) % 360) - 180;
+    if (e.shiftKey) delta = Math.round(delta / 15) * 15;
+    // Todo se calcula desde el estado original del gesto (sin acumular).
+    const byId = new Map(groupRotate.originals.map((o) => [o.id, o]));
+    const base = objects.map((o) => {
+      const origObj = byId.get(o.id);
+      return origObj ? { ...o, x: origObj.x, y: origObj.y, rotation: origObj.rotation } : o;
+    });
+    const origFrame = selectionFrame(base, groupRotate.originals.map((o) => o.id));
+    if (!origFrame) return;
+    onChange(
+      rotateSelection(base, groupRotate.originals.map((o) => o.id), {
+        x: origFrame.x + origFrame.w / 2,
+        y: origFrame.y + origFrame.h / 2,
+      }, delta),
+    );
+  }
+
+  function endRotateGroup(e: React.PointerEvent) {
+    e.stopPropagation();
+    setGroupRotate(null);
+    onGestureEnd?.();
   }
 
   function exitNodeEdit() {
@@ -1104,6 +1296,7 @@ export function CanvasEditor({
     e.preventDefault();
     e.stopPropagation();
     ensurePathPts(obj, pts);
+    onGestureStart?.();
     onSelect([obj.id]);
     setSelectedNode(index);
     setDragNode({
@@ -1139,6 +1332,7 @@ export function CanvasEditor({
   function endNodeDrag(e: React.PointerEvent) {
     e.stopPropagation();
     setDragNode(null);
+    onGestureEnd?.();
   }
 
   /** Clic sobre el trazo: agrega un nodo en el punto más cercano del segmento más cercano. */
@@ -1272,6 +1466,7 @@ export function CanvasEditor({
     e.preventDefault();
     e.stopPropagation();
     ensurePathPts(obj, pts);
+    onGestureStart?.();
     setSelectedNode(index);
     setDragHandle({ id: obj.id, index, side, orig: pts[index] });
     capturePointer(e.currentTarget as Element, e.pointerId);
@@ -1325,6 +1520,7 @@ export function CanvasEditor({
   function endHandleDrag(e: React.PointerEvent) {
     e.stopPropagation();
     setDragHandle(null);
+    onGestureEnd?.();
   }
 
   /** Barra del modo nodos: tipo del nodo elegido y conversión esquina ↔ curva. */
@@ -1580,6 +1776,13 @@ export function CanvasEditor({
         (penCursor && !penDrag ? ` L ${round(penCursor.x)} ${round(penCursor.y)}` : "")
       : "";
 
+  const itemMenuHerr =
+    "flex items-center gap-2 rounded px-2 py-1.5 text-left text-xs text-white outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70";
+
+  /** Marco común de la selección múltiple (Fase 2B): solo objetos elegibles. */
+  const groupFrame = selectedIds.length > 1 ? selectionFrame(objects, selectedIds) : null;
+  const hayGirados = elegiblesSeleccion().some((o) => rotationOf(o) !== 0);
+
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
       {/* Archivos para Imagen y Vector (los abre la barra flotante o el riel «Agregar»). */}
@@ -1807,10 +2010,16 @@ export function CanvasEditor({
                   onPointerDown={(e) => startDrag(e, obj)}
                   onPointerMove={moveDrag}
                   onPointerUp={endDrag}
+                  onPointerCancel={endDrag}
                   onClick={(e) => {
                     if (nodeEditId === obj.id) addNodeAt(e, obj);
                   }}
                   onDoubleClick={() => {
+                    if (obj.groupId && aisladoVigente !== obj.id) {
+                      setIsolatedId(obj.id);
+                      onSelect([obj.id]);
+                      return;
+                    }
                     if (obj.type === "text") {
                       setEditingId(obj.id);
                     } else if (obj.type === "button") {
@@ -2206,6 +2415,7 @@ export function CanvasEditor({
                               onPointerDown={(e) => startHandleDrag(e, obj, idx, side)}
                               onPointerMove={(e) => moveHandle(e, obj)}
                               onPointerUp={endHandleDrag}
+                              onPointerCancel={endHandleDrag}
                               onClick={(e) => e.stopPropagation()}
                             >
                               <title>Arrastrá la manija (Alt para moverla sola)</title>
@@ -2236,6 +2446,7 @@ export function CanvasEditor({
                             onPointerDown={(e) => startNodeDrag(e, obj, i)}
                             onPointerMove={(e) => moveNode(e, obj)}
                             onPointerUp={endNodeDrag}
+                            onPointerCancel={endNodeDrag}
                             onClick={(e) => e.stopPropagation()}
                             onDoubleClick={(e) => {
                               e.stopPropagation();
@@ -2266,6 +2477,7 @@ export function CanvasEditor({
                         onPointerDown={(e) => startRotate(e, obj)}
                         onPointerMove={(e) => moveRotate(e, obj)}
                         onPointerUp={endRotate}
+                        onPointerCancel={endRotate}
                         onDoubleClick={(e) => resetRotation(e, obj)}
                         style={{
                           position: "absolute",
@@ -2302,6 +2514,7 @@ export function CanvasEditor({
                           onPointerDown={(e) => startResize(e, obj, h.handle)}
                           onPointerMove={moveResize}
                           onPointerUp={endResize}
+                          onPointerCancel={endResize}
                           style={{
                             position: "absolute",
                             left: h.left,
@@ -2346,6 +2559,89 @@ export function CanvasEditor({
                 </div>
                 );
               })}
+
+              {/* marco común de la selección múltiple (Fase 2B) */}
+              {groupFrame && (
+                <div
+                  data-selection-frame
+                  data-testid="selection-frame"
+                  style={{
+                    position: "absolute",
+                    left: groupFrame.x,
+                    top: groupFrame.y,
+                    width: groupFrame.w,
+                    height: groupFrame.h,
+                    border: "1.5px dashed #b98a2e",
+                    pointerEvents: "none",
+                    zIndex: 7,
+                  }}
+                >
+                  <div
+                    style={{
+                      position: "absolute",
+                      left: "50%",
+                      top: -12,
+                      width: 1,
+                      height: 12,
+                      background: "#b98a2e",
+                      transform: "translateX(-50%)",
+                    }}
+                  />
+                  <div
+                    data-testid="group-rotation-handle"
+                    title="Girar (Mayús = pasos de 15°)"
+                    onPointerDown={(e) => startRotateGroup(e)}
+                    onPointerMove={(e) => moveRotateGroup(e)}
+                    onPointerUp={endRotateGroup}
+                    onPointerCancel={endRotateGroup}
+                    style={{
+                      position: "absolute",
+                      left: "50%",
+                      top: -28,
+                      width: 16,
+                      height: 16,
+                      borderRadius: 9999,
+                      background: "#fff",
+                      border: "1.5px solid #b98a2e",
+                      cursor: "grab",
+                      zIndex: 6,
+                      transform: "translateX(-50%)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      touchAction: "none",
+                      pointerEvents: "auto",
+                    }}
+                  >
+                    <SiteIcon name="rotate" className="h-4 w-4" />
+                  </div>
+                  {RESIZE_HANDLES.filter((h) => !hayGirados || h.handle.length === 2).map((h) => (
+                    <div
+                      key={h.handle}
+                      data-resize-handle={h.handle}
+                      data-testid="group-resize-handle"
+                      onPointerDown={(e) => startResizeGroup(e, h.handle)}
+                      onPointerMove={(e) => moveResizeGroup(e)}
+                      onPointerUp={endResizeGroup}
+                      onPointerCancel={endResizeGroup}
+                      style={{
+                        position: "absolute",
+                        left: h.left,
+                        top: h.top,
+                        width: 10,
+                        height: 10,
+                        background: "#fff",
+                        border: "1px solid #b98a2e",
+                        borderRadius: 2,
+                        cursor: h.cursor,
+                        zIndex: 5,
+                        touchAction: "none",
+                        pointerEvents: "auto",
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
 
               {/* vista previa de selección por área */}
               {marquee && (
@@ -2513,7 +2809,10 @@ export function CanvasEditor({
       </div>
 
       {/* Barra flotante de herramientas (abajo al centro) */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-3 flex flex-col items-center gap-2">
+      <div
+        className="@container pointer-events-none absolute inset-x-0 bottom-3 flex flex-col items-center gap-2"
+        style={leftInset ? { paddingLeft: leftInset + 12 } : undefined}
+      >
       {tool !== "select" && tool !== "hand" && (
           <div className="pointer-events-auto flex max-w-[560px] flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900 shadow">
             {tool === "text" && <span>Hacé clic o arrastrá en el lienzo para ubicar la caja de texto.</span>}
@@ -2555,7 +2854,7 @@ export function CanvasEditor({
               aria-label={label}
               aria-pressed={tool === value}
               title={`${label} (${key})`}
-              className={`grid h-9 min-w-9 place-items-center rounded-lg px-2 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
+              className={`grid h-9 min-w-9 place-items-center @max-[480px]:h-8 @max-[480px]:min-w-8 rounded-lg px-2 @max-[480px]:px-1 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
                 tool === value
                   ? "bg-[var(--sit-accent,#134E48)] text-white"
                   : "text-white hover:bg-white/10"
@@ -2569,7 +2868,7 @@ export function CanvasEditor({
             onClick={() => fileRef.current?.click()}
             aria-label="Imagen"
             title="Imagen: elegí un archivo (I para ubicarla con un clic)"
-            className={`grid h-9 min-w-9 place-items-center rounded-lg px-2 outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
+            className={`grid h-9 min-w-9 place-items-center @max-[480px]:h-8 @max-[480px]:min-w-8 rounded-lg px-2 @max-[480px]:px-1 outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
               tool === "image"
                 ? "bg-[var(--sit-accent,#134E48)] text-white"
                 : "text-white hover:bg-white/10"
@@ -2584,7 +2883,7 @@ export function CanvasEditor({
               aria-label="Forma"
               aria-pressed={tool === "shape"}
               title="Forma (R)"
-              className={`grid h-9 min-w-9 place-items-center rounded-l-lg px-2 outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
+              className={`grid h-9 min-w-9 place-items-center @max-[480px]:h-8 @max-[480px]:min-w-8 rounded-l-lg px-2 outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
                 tool === "shape"
                   ? "bg-[var(--sit-accent,#134E48)] text-white"
                   : "text-white hover:bg-white/10"
@@ -2599,7 +2898,7 @@ export function CanvasEditor({
               <summary
                 aria-label="Tipo de forma"
                 title="Elegir forma"
-                className="grid h-9 w-6 cursor-pointer list-none place-items-center rounded-r-lg text-white/70 outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70 [&::-webkit-details-marker]:hidden"
+                className="grid h-9 w-6 cursor-pointer @max-[480px]:h-8 @max-[480px]:w-5 list-none place-items-center rounded-r-lg text-white/70 outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70 [&::-webkit-details-marker]:hidden"
               >
                 <SiteIcon name="chevronDown" className="h-4 w-4" />
               </summary>
@@ -2639,7 +2938,7 @@ export function CanvasEditor({
             aria-label="Pluma"
             aria-pressed={tool === "pen"}
             title="Pluma: dibujá un trazo (P)"
-            className={`grid h-9 min-w-9 place-items-center rounded-lg px-2 outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
+            className={`grid h-9 min-w-9 place-items-center @max-[480px]:h-8 @max-[480px]:min-w-8 rounded-lg px-2 @max-[480px]:px-1 outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
               tool === "pen"
                 ? "bg-[var(--sit-accent,#134E48)] text-white"
                 : "text-white hover:bg-white/10"
@@ -2647,14 +2946,14 @@ export function CanvasEditor({
           >
             <SiteIcon name="pen" className="h-5 w-5" />
           </button>
-          <span className="mx-1 h-5 w-px bg-white/20" />
+          <span className="mx-1 h-5 w-px bg-white/20 @max-[480px]:hidden" />
           <button
             type="button"
             onClick={() => setSnapGrid((v) => !v)}
             aria-label="Rejilla"
             aria-pressed={snapGrid}
             title="Ajustar a la rejilla de 20 px"
-            className={`grid h-9 min-w-9 place-items-center rounded-lg px-2 outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
+            className={`grid h-9 min-w-9 place-items-center @max-[480px]:h-8 @max-[480px]:min-w-8 rounded-lg px-2 @max-[480px]:px-1 outline-none focus-visible:ring-2 focus-visible:ring-white/70 @max-[480px]:hidden ${
               snapGrid
                 ? "bg-[var(--sit-accent,#134E48)] text-white"
                 : "text-white hover:bg-white/10"
@@ -2667,7 +2966,7 @@ export function CanvasEditor({
             onClick={() => setUnit((u) => (u === "px" ? "cm" : "px"))}
             aria-label={`Unidad de las reglas: ${unit}`}
             title="Unidad de las reglas y de las guías (el lienzo se guarda en px)"
-            className="h-9 rounded-lg px-2 text-xs text-white/80 outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70"
+            className="h-9 rounded-lg px-2 text-xs text-white/80 outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70 @max-[480px]:hidden"
           >
             {unit}
           </button>
@@ -2678,7 +2977,7 @@ export function CanvasEditor({
                 setGuidesV([]);
                 setGuidesH([]);
               }}
-              className="h-9 rounded-lg px-2 text-xs text-amber-200 outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70"
+              className="h-9 rounded-lg px-2 text-xs text-amber-200 outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70 @max-[480px]:hidden"
               title="Quitar todas las guías manuales"
             >
               <span className="inline-flex items-center gap-1">
@@ -2687,6 +2986,73 @@ export function CanvasEditor({
               </span>
             </button>
           )}
+          <div className="relative hidden @max-[480px]:block">
+            <button
+              type="button"
+              aria-expanded={toolsMasAbierto}
+              aria-haspopup="menu"
+              onClick={() => setToolsMasAbierto((v) => !v)}
+              className="flex h-9 items-center gap-0.5 rounded-lg px-2 text-xs font-semibold text-white outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70"
+            >
+              Más
+              <SiteIcon name="chevronDown" className="h-4 w-4" />
+            </button>
+            {toolsMasAbierto && (
+              <>
+                <button
+                  type="button"
+                  aria-hidden="true"
+                  tabIndex={-1}
+                  className="fixed inset-0 z-40 cursor-default"
+                  onClick={() => setToolsMasAbierto(false)}
+                />
+                <div
+                  role="menu"
+                  aria-label="Más herramientas"
+                  className="absolute right-0 bottom-full z-50 mb-1 flex w-52 flex-col gap-0.5 rounded-[12px] bg-[#16181D] p-1 shadow-xl"
+                >
+                  <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={snapGrid}
+                    onClick={() => {
+                      setSnapGrid((v) => !v);
+                      setToolsMasAbierto(false);
+                    }}
+                    className={itemMenuHerr}
+                  >
+                    <SiteIcon name="grid" className="h-4 w-4" /> Rejilla{snapGrid ? " (activada)" : ""}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setUnit((u) => (u === "px" ? "cm" : "px"));
+                      setToolsMasAbierto(false);
+                    }}
+                    className={itemMenuHerr}
+                  >
+                    Unidad: {unit}
+                  </button>
+                  {(guidesV.length > 0 || guidesH.length > 0) && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setGuidesV([]);
+                        setGuidesH([]);
+                        setToolsMasAbierto(false);
+                      }}
+                      className={itemMenuHerr}
+                    >
+                      <SiteIcon name="close" className="h-4 w-4" /> Quitar guías (
+                      {guidesV.length + guidesH.length})
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </div>
       </div>

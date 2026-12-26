@@ -10871,6 +10871,40 @@ Se propone la B si cuesta $0; si no, la A. En la PC no hay Docker, WSL ni la her
 
 **Pendiente:** Fase 2B (Selección) en rama nueva desde `master`, sin empezar la Fase 3. Punto de vuelta inmediato: `d10dda2e…`.
 
+## 2026-12-26 00:42 (-03:00) - Fase 2B del editor: selección múltiple con marco, estirar/girar varios y barra de alineación (rama feat-editor-fase2b, sin mergear) (8.440)
+
+**Contexto:** Parte 3 de la autorización del 26/12, solo tras publicar la 2A en verde. Rama nueva `feat-editor-fase2b` desde `master` (`698d3e5`). Sin migraciones ni publicación; la Fase 3 no empezó. Las capturas locales restauraron la demo (verificado igual a la copia).
+
+**Hecho comprobado:**
+- **Marco de la selección múltiple** (`canvas-selection.ts`, puro y con pruebas): con varios elegidos hay un marco punteado común con manijas de estirado y de giro. Solo cuentan los elegibles: los **bloqueados u ocultos** de un grupo no se estiran ni giran y **no agrandan el marco**.
+- **Estirar varios** es un solo paso de deshacer (mismo camino de guardado que el arrastre) y se calcula siempre desde el estado original del gesto: volver al tamaño inicial en el mismo movimiento devuelve los valores originales exactos (marco sin cambios = mismo arreglo, sin errores de redondeo). La letra acompaña la escala (media geométrica) respetando el mínimo y el máximo actuales (8 a 2000). Shift conserva la proporción del marco y Alt estira desde el centro, igual que con un solo objeto.
+- **Girar varios** alrededor del centro del marco es también un solo paso; cada objeto conserva su giro propio más el del gesto, Shift snappea a 15° y el valor exacto vuelve si el gesto termina sin rotar.
+- **Barra flotante de alineación** arriba del lienzo (no tapa la barrita de la selección, que es de un solo objeto, ni el zoom, abajo a la derecha): modos **«Al lienzo»** y **«Entre ellos»** (con selector de referencia y distribuir horizontal/vertical). Entra completa a 1000 px (315 px en modo lienzo; el modo entre objetos se acota al ancho del lienzo). Lo que pasó a la barra se sacó del panel derecho (ya no están «Alinear al lienzo» ni «Alinear entre objetos» ahí; queda la sección Selección).
+- **Ctrl+A** en el lienzo elige todo el lienzo; dentro de un campo de texto sigue eligiendo el texto (el atajo vive en el lienzo con guarda de campo; meterlo en el handler del editor disparaba el lint `react-hooks/immutability`, por eso quedó en `canvas-editor.tsx`).
+- **Verificación:** typecheck 0, lint 0 (tras mover Ctrl+A al lienzo y la barra a componente con props), `npm test` **729 + 497** (7 pruebas nuevas de marco/escala/giro, incluidos bloqueados y ocultos fuera del marco), E2E `editor.spec.ts` una corrida **16 passed**.
+- **Capturas locales `p15-*` miradas:** varios elegidos con el marco punteado (1440 y 1000), estirados desde la esquina, girados ~45°, la barra en «Entre ellos» (con Referencia y Distribuir) y en «Al lienzo», y distribuir horizontal con tamaños distintos. A 1000 px la barra entra completa dentro del lienzo.
+
+**Pendiente:** revisión del PR de la 2B y **freno**: sin mergear ni publicar; la Fase 3 no empieza sin OK aparte. Worker en vivo: `8e83ff6c…` (Fase 2A).
+
+## 2026-12-26 07:35 (-03:00) - Correcciones de la Fase 2B: Ctrl+A con filtro, doble clic en grupo, marco rotado, freno de escala, gesto único y barra completa (PR #305, sin mergear) (8.441)
+
+**Contexto:** correcciones pedidas por el responsable sobre la misma rama, sin aprobarla todavía. Sin migraciones ni publicación; la demo se restaura al terminar cada prueba o captura (verificado igual). La Fase 3 no empezó.
+
+**Hecho comprobado:**
+- **Ctrl+A** elige todo menos bloqueados y ocultos (en el lienzo; dentro de un campo sigue eligiendo el texto, con guarda de campo).
+- **Doble clic en un grupo:** el primero aísla solo ese objeto (sigue en su grupo), el segundo entra a editar texto o puntos; moverlo o estirarlo así no toca a los demás ni lo saca del grupo; **Esc** vuelve a elegir el grupo entero (prueba E2E nueva).
+- **Esquinas del marco siempre en proporción** (sin Shift), lados en un solo sentido y sin cambiar la letra, Alt desde el centro; si alguno está girado, el marco muestra solo las esquinas (verificado en captura: 4 manijas).
+- **Marco con esquinas rotadas:** abarca de verdad a los girados (200×100 a 90° → 100×200, mismo centro, con prueba) y al girar el centro queda fijo durante todo el movimiento (todo se calcula desde el estado original).
+- **Mínimos con freno completo:** al llegar un objeto a 24 px o la letra a su límite (8/2000), se frena la escala de todo el conjunto en el gesto y en la lógica pura, sin deformar ni separar.
+- **Manija de giro del conjunto:** sacado el doble clic que ponía todos los giros en 0 y corregido su texto de ayuda.
+- **Un paso de deshacer por movimiento** aunque haya pausas: el gesto (apretar a soltar) agrupa con clave propia sin ventana de 400 ms, también al mover, estirar y girar un solo objeto y los nodos/manijas; `pointercancel` termina el gesto bien (prueba E2E: estirado con pausa de 1,1 s se revierte con un solo Ctrl+Z).
+- **Distribuir por espacios iguales** (no centros): las puntas no se mueven; ejemplo exacto del pedido con prueba (anchos 100/200/50 en x 0/120/550 → el segundo en x 225, 125 px de cada lado); textos de ayuda actualizados a «espacios iguales» (los atajos Ctrl+Shift+7/8 quedan).
+- **Barra de alinear:** orden «Entre ellos / Al lienzo» y arranca en «Entre ellos»; suma agrupar/desagrupar, traer al frente, enviar atrás, candado, duplicar y borrar, **sacados del panel derecho** (queda el texto de ayuda); se ve entera a 1440 y a 1000 px sin desplazamiento horizontal, con botón «Más» para lo que no entra (consultas de contenedor); con el panel izquierdo abierto a 1000 px se ubica en lo visible del lienzo (nunca sobre el panel) y lo mismo la barra de herramientas de abajo (desplazamiento por `leftInset`); iconos de alinear en blanco y a 20 px como los demás.
+- **Capas con varios elegidos:** los botones de cada fila aparecen solo al pasar el mouse o con el foco (Subir/Bajar solo se renderizan en la elegida pero colapsados hasta pasar/foco), para que los nombres se lean completos.
+- **Verificación:** typecheck 0, lint 0, `npm test` **731 + 497**; E2E `editor.spec.ts` una corrida completa con 18 passed y 1 timeout (la barra interceptaba el punto de suelta de la sección al lienzo), corregido dejando pasar el puntero salvo en los controles y re-corrida esa sola en verde (**19 passed** entre corridas, incluidas las 3 nuevas pedidas). Capturas locales `p16-*` miradas: marco con girados (solo esquinas), barra entera en ambos modos, distribuir antes/después y 1000 px con panel abierto (barra en lo visible, sin cortarse) y cerrado.
+
+**Pendiente:** revisión del PR #305; sin mergear ni publicar. La Fase 3 no empieza sin OK aparte. Worker en vivo: `8e83ff6c…` (Fase 2A).
+
 ## 2026-12-24 20:50 (-03:00) - Correcciones de la Fase 1 del editor (PR #303): grilla de posición, panel superpuesto, símbolos y contraste (8.435)
 
 **Contexto:** correcciones pedidas por el responsable sobre la misma rama de la Fase 1, sin aprobarla todavía. Sin escribir en la base remota, sin migraciones y sin publicar; capturas solo en local.

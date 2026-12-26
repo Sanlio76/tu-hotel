@@ -784,6 +784,16 @@ Ninguna de estas preguntas bloquea la Etapa 1.
 - **Supuesto:** «debajo del grupo» significa antes del primer objeto del tramo contiguo que contiene al miembro de encima; los objetos sueltos intercalados en un grupo no contiguo conservan su lugar entre miembros. Soltar un miembro sobre la cabecera de su propio grupo lo saca siempre por encima, y la caja de acciones de fila solo ocupa y pinta fondo cuando muestra algún botón.
 - **Impacto si cambia:** si debajo debiera ser antes del miembro de más arriba siempre, el bloque caería adentro del tramo; si la caja debiera reservar siempre su ancho, los nombres largos volverían a cortarse en reposo.
 
+## A-219 - Estirar varios escala la letra con la media geométrica y el marco ignora a bloqueados/ocultos (D-404)
+
+- **Supuesto:** al estirar varios, cada objeto conserva su proporción respecto del marco y su letra se escala con la media geométrica entre la escala horizontal y la vertical (recortada a 8–2000), redondeada al entero; cada objeto mantiene un mínimo de 24 px. El marco de la selección se calcula solo con elegibles (no bloqueados ni ocultos), así que un grupo elegido desde Capas con miembros así se estira/gira por los demás sin que aquellos agranden el marco. Ctrl+A elige también bloqueados y ocultos (quedan fuera del marco y de la transformación, pero visibles como elegidos en Capas).
+- **Impacto si cambia:** si la letra no debiera escalar al estirar, habría que dejarla fija como hoy con un objeto; si Ctrl+A debiera saltar ocultos/bloqueados, cambia quién aparece elegido aunque el resultado de transformar sería el mismo.
+
+## A-220 - El gesto entero es un paso de deshacer y el freno de escala es del conjunto (D-405)
+
+- **Supuesto:** desde que se aprieta el puntero hasta que se suelta (o se cancela), mover, estirar, girar o editar nodos de uno o varios objetos forma un solo paso de deshacer, sin importar pausas; Ctrl+A excluye bloqueados y ocultos; el doble clic dentro de un grupo aísla sin sacar al objeto del grupo y Esc puede volver al grupo; esquinas proporcionales siempre, lados sin tocar la letra y solo esquinas si hay algún girado; al tocar un mínimo (24 px o letra en su límite) se frena toda la escala; la barra de alinear muestra lo que entra y el resto en «Más», siempre dentro del lienzo visible.
+- **Impacto si cambia:** si un gesto debiera partirse por pausas, vuelve la ventana de 400 ms; si el freno fuera por objeto, el conjunto se deformaría al llegar al mínimo; si el marco ignorara el giro, quedaría chico frente a los objetos girados.
+
 ## A-173 - En Configuración el índice móvil es solo navegación visual sobre los `?tab=` existentes (D-356)
 
 - **Supuesto:** el índice de temas en celular enlaza a las seis pestañas de siempre con anclas de sección nuevas (`?tab=…#apartado`); sin `?tab=` explícito el índice reemplaza el contenido solo en celular (`lg:block` restaura General en escritorio, como hoy). Los resúmenes del índice se derivan de los mismos datos ya cargados (plan, email, dominio, legal, wifi, PDF, estado MP) sin consultas nuevas.

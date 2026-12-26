@@ -315,6 +315,24 @@ export function dissolveSingletonGroups(objects: CanvasObject[]): CanvasObject[]
   );
 }
 
+/** Trae los objetos dados al frente conservando el orden de todos (un solo paso en el editor). */
+export function bringToFront(objects: CanvasObject[], ids: Iterable<string>): CanvasObject[] {
+  const buscados = new Set(ids);
+  const resto = objects.filter((o) => !buscados.has(o.id));
+  const elegidos = objects.filter((o) => buscados.has(o.id));
+  if (elegidos.length === 0 || resto.length === 0) return objects;
+  return [...resto, ...elegidos];
+}
+
+/** Envía los objetos dados atrás conservando el orden de todos (un solo paso en el editor). */
+export function sendToBack(objects: CanvasObject[], ids: Iterable<string>): CanvasObject[] {
+  const buscados = new Set(ids);
+  const resto = objects.filter((o) => !buscados.has(o.id));
+  const elegidos = objects.filter((o) => buscados.has(o.id));
+  if (elegidos.length === 0 || resto.length === 0) return objects;
+  return [...elegidos, ...resto];
+}
+
 /** Muestra u oculta objetos en un solo arreglo nuevo (un solo paso de deshacer en el editor). */
 export function withObjectsHidden(
   objects: CanvasObject[],

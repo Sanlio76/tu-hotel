@@ -65,6 +65,51 @@ function fixtureSite() {
   };
 }
 
+/** Sitio para selección múltiple: visibles, uno oculto y uno bloqueado. */
+function sitioSeleccion() {
+  const texto = (id: string, y: number, label: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    type: "text",
+    x: 80,
+    y,
+    w: 400,
+    h: 60,
+    text: label,
+    fontSize: 28,
+    color: "#22302c",
+    ...extra,
+  });
+  return {
+    theme: { primary: "#134e48", accent: "#b98a2e", background: "#f8f4eb", text: "#22302c", font: "sans" },
+    canvas: {
+      width: 1000,
+      height: 1600,
+      background: "#f8f4eb",
+      objects: [
+        texto("qa-visible", 80, "QA Visible"),
+        texto("qa-oculto", 220, "QA Oculto", { hidden: true }),
+        texto("qa-bloqueado", 360, "QA Bloqueado", { locked: true }),
+        texto("qa-visible-2", 500, "QA Visible Dos"),
+      ],
+    },
+  };
+}
+
+/** Sitio con dos textos agrupados. */
+function sitioGrupo() {
+  const tema = sitioSeleccion();
+  return {
+    ...tema,
+    canvas: {
+      ...tema.canvas,
+      objects: [
+        { id: "qa-g1", type: "text", x: 80, y: 80, w: 400, h: 60, text: "QA Grupo Uno", fontSize: 28, color: "#22302c", groupId: "qa-grupo" },
+        { id: "qa-g2", type: "text", x: 80, y: 220, w: 400, h: 60, text: "QA Grupo Dos", fontSize: 28, color: "#22302c", groupId: "qa-grupo" },
+      ],
+    },
+  };
+}
+
 async function setDraft(draft: unknown) {
   const { error } = await serviceClient().from("website_content").update({ draft }).eq("hotel_id", DEMO_HOTEL_ID);
   if (error) throw new Error(`No se pudo preparar el sitio de prueba: ${error.message}`);
@@ -718,7 +763,7 @@ test.describe("editor del sitio", () => {
       // Sección arrastrada arriba de todo: queda antes que la galería.
       await canvasBox(page);
       await agregar.getByRole("listitem", { name: "Agregar sección Opiniones de huéspedes" }).dragTo(lienzo, {
-        targetPosition: { x: 60, y: 20 },
+        targetPosition: { x: 60, y: 140 },
       });
       await expect(page.getByText(/Sección «Opiniones de huéspedes» agregada/)).toBeVisible();
       const opiniones = await lienzo.getByText("Lo que dicen nuestros huéspedes").boundingBox();
@@ -1173,6 +1218,122 @@ test.describe("editor del sitio", () => {
       await page.getByRole("button", { name: "Publicar", exact: true }).click();
       await aviso.getByRole("button", { name: "Publicar igual" }).click();
       await expect(page.getByText(/Publicado: lo que ves en el editor|Guardado y publicado/)).toBeVisible();
+    } finally {
+      await restoreWebsite(snapshot);
+    }
+  });
+
+  test("Ctrl+A elige todo menos bloqueados y ocultos; Supr los deja", async ({ page }) => {
+    const snapshot = await snapshotWebsite();
+    try {
+      await setDraft(sitioSeleccion());
+      await login(page, DEMO.owner.email, DEMO.owner.password);
+      await openEditor(page);
+
+      await page.keyboard.press("Control+a");
+      await expect(page.getByText("2 objetos seleccionados")).toBeVisible();
+
+      await page.keyboard.press("Delete");
+      const textos = page.locator('[data-canvas-object="text"]');
+      await expect(textos.filter({ hasText: "QA Visible" })).toHaveCount(0);
+      await expect(textos.filter({ hasText: "QA Bloqueado" })).toHaveCount(1);
+
+      const panel = await openRail(page, "Capas");
+      await expect(panel.getByRole("button", { name: "QA Oculto", exact: true })).toBeVisible();
+      await expect(panel.getByRole("button", { name: "QA Bloqueado", exact: true })).toBeVisible();
+      await expect(panel.getByRole("button", { name: "QA Visible", exact: true })).toHaveCount(0);
+    } finally {
+      await restoreWebsite(snapshot);
+    }
+  });
+
+  test("estirar varios con una pausa en el medio es un solo paso de deshacer", async ({ page }) => {
+    const snapshot = await snapshotWebsite();
+    try {
+      await setDraft(sitioSeleccion());
+      await login(page, DEMO.owner.email, DEMO.owner.password);
+      await openEditor(page);
+
+      const panel = await openRail(page, "Capas");
+      const filas = panel.locator("button:not([aria-label])");
+      await expect(filas.nth(1)).toContainText("QA Visible");
+      await filas.nth(1).click();
+      await page.keyboard.down("Shift");
+      await filas.nth(4).click();
+      await page.keyboard.up("Shift");
+      await expect(page.getByTestId("selection-frame")).toBeVisible();
+
+      const objeto = page.locator('[data-canvas-object="text"]').filter({ hasText: "QA Visible Dos" });
+      const antes = await objeto.boundingBox();
+      if (!antes) throw new Error("No se pudo medir el objeto estirado.");
+
+      const manija = page.getByTestId("group-resize-handle").nth(4);
+      await manija.scrollIntoViewIfNeeded();
+      const caja = await manija.boundingBox();
+      if (!caja) throw new Error("No se pudo medir la manija de estirar.");
+      const cx = caja.x + caja.width / 2;
+      const cy = caja.y + caja.height / 2;
+      await page.mouse.move(cx, cy);
+      await page.mouse.down();
+      await page.mouse.move(cx + 60, cy + 30, { steps: 5 });
+      await page.waitForTimeout(1100);
+      await page.mouse.move(cx + 130, cy + 70, { steps: 5 });
+      await page.mouse.up();
+      await expect
+        .poll(async () => Math.round((await objeto.boundingBox())?.width ?? 0))
+        .toBeGreaterThan(Math.round(antes.width) + 20);
+
+      await page.keyboard.press("Control+z");
+      await expect
+        .poll(async () => Math.round((await objeto.boundingBox())?.width ?? 0))
+        .toBe(Math.round(antes.width));
+    } finally {
+      await restoreWebsite(snapshot);
+    }
+  });
+
+  test("doble clic en un grupo aísla el objeto; otro entra a editarlo; Esc vuelve al grupo", async ({ page }) => {
+    const snapshot = await snapshotWebsite();
+    try {
+      await setDraft(sitioGrupo());
+      await login(page, DEMO.owner.email, DEMO.owner.password);
+      await openEditor(page);
+
+      const g1 = page.locator('[data-canvas-object="text"]').filter({ hasText: "QA Grupo Uno" });
+      const g2 = page.locator('[data-canvas-object="text"]').filter({ hasText: "QA Grupo Dos" });
+      await expect(g1).toBeVisible();
+
+      // Primer doble clic: solo ese objeto (panel de uno, no el de varios).
+      await g1.dblclick();
+      await expect(page.getByText("2 objetos seleccionados")).toHaveCount(0);
+      await expect(page.getByLabel("X", { exact: true })).toBeVisible();
+
+      // Segundo doble clic: entra la edición de texto.
+      await g1.dblclick();
+      const inline = page.getByTestId("canvas-area").locator("textarea");
+      await expect(inline).toBeVisible();
+      await inline.fill("QA Grupo Uno Solo");
+      await page.keyboard.press("Tab");
+
+      // Moverlo solo arrastra a ese objeto.
+      const caja = await page
+        .locator('[data-canvas-object="text"]')
+        .filter({ hasText: "QA Grupo Uno Solo" })
+        .boundingBox();
+      if (!caja) throw new Error("No se pudo medir el objeto aislado.");
+      await page.mouse.move(caja.x + caja.width / 2, caja.y + caja.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(caja.x + caja.width / 2 + 40, caja.y + caja.height / 2, { steps: 6 });
+      await page.mouse.up();
+      await page.waitForTimeout(600);
+
+      // Esc vuelve a elegir el grupo entero.
+      await page.keyboard.press("Escape");
+      await expect(page.getByText("2 objetos seleccionados")).toBeVisible();
+
+      // El compañero no se movió: al aislarlo, su X sigue siendo la original.
+      await g2.dblclick();
+      await expect(page.getByLabel("X", { exact: true })).toHaveValue("80");
     } finally {
       await restoreWebsite(snapshot);
     }
