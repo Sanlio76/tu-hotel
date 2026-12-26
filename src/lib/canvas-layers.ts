@@ -146,6 +146,25 @@ function indexOfId(objects: CanvasObject[], id: string): number {
 }
 
 /**
+ * Primer objeto del tramo contiguo de su grupo que contiene al miembro de
+ * encima: al dejar una capa *debajo* del grupo va justo antes de ese
+ * objeto, para que el grupo quede entero encima y los objetos sueltos
+ * intercalados en un grupo no contiguo no cambien de orden.
+ */
+function segmentBottomId(objects: CanvasObject[], ref: BlockRef): string {
+  if (!ref.groupId) return ref.topmostId;
+  let i = indexOfId(objects, ref.topmostId);
+  if (i < 0) return ref.topmostId;
+  while (i > 0 && objects[i - 1].groupId === ref.groupId) i--;
+  return objects[i].id;
+}
+
+/** Posición de inserción para quedar justo debajo del bloque (detrás de su tramo). */
+function belowIndex(objects: CanvasObject[], rest: CanvasObject[], ref: BlockRef): number {
+  return indexOfId(rest, segmentBottomId(objects, ref));
+}
+
+/**
  * Sube o baja un bloque un paso en la pila (signo + = hacia adelante,
  * encima). Solo cambia ese bloque: el resto conserva su orden relativo,
  * incluidos los grupos no contiguos. Sin paso posible devuelve lo mismo.
@@ -164,7 +183,7 @@ export function moveLayerBlock(
   if (direction > 0) {
     return relocateBlock(objects, ref.ids, (rest) => indexOfId(rest, neighbor.topmostId) + 1);
   }
-  return relocateBlock(objects, ref.ids, (rest) => indexOfId(rest, neighbor.topmostId));
+  return relocateBlock(objects, ref.ids, (rest) => belowIndex(objects, rest, neighbor));
 }
 
 /** Ordena un objeto dentro de su grupo (intercambia posiciones con el miembro vecino). */
@@ -224,6 +243,20 @@ export function moveLayerBlockTo(
     );
   }
 
+  // Miembro soltado sobre el título de su propio grupo: sale del grupo y queda encima.
+  if (draggedObj?.groupId && targetKey === `grupo:${draggedObj.groupId}`) {
+    const restantes = objects.filter((o) => o.groupId === draggedObj.groupId && o.id !== draggedObj.id);
+    const disolverId = restantes.length === 1 ? restantes[0].id : null;
+    const sinGrupo = objects.map((o) => {
+      if (o.id === draggedObj.id) return { ...o, groupId: undefined };
+      if (disolverId && o.id === disolverId) return { ...o, groupId: undefined };
+      return o;
+    });
+    const ancla = restantes[restantes.length - 1];
+    if (!ancla) return sinGrupo;
+    return relocateBlock(sinGrupo, [draggedObj.id], (rest) => indexOfId(rest, ancla.id) + 1);
+  }
+
   if (draggedRef.key === targetRef.key) return objects;
 
   // Miembro arrastrado hacia afuera: sale del grupo en el mismo movimiento.
@@ -239,14 +272,14 @@ export function moveLayerBlockTo(
     return relocateBlock(sinGrupo, [draggedObj.id], (rest) =>
       placement === "above"
         ? indexOfId(rest, targetRef.topmostId) + 1
-        : indexOfId(rest, targetRef.topmostId),
+        : belowIndex(sinGrupo, rest, targetRef),
     );
   }
 
   return relocateBlock(objects, draggedRef.ids, (rest) =>
     placement === "above"
       ? indexOfId(rest, targetRef.topmostId) + 1
-      : indexOfId(rest, targetRef.topmostId),
+      : belowIndex(objects, rest, targetRef),
   );
 }
 
@@ -268,6 +301,18 @@ export function groupObjects(
   const rest = objects.filter((o) => !buscados.has(o.id));
   const grouped = selected.map((o) => ({ ...o, groupId }));
   return [...rest.slice(0, antes), ...grouped, ...rest.slice(antes)];
+}
+
+/** Suelta los grupos que quedaron con un solo objeto (tras borrar o sacar miembros), en el mismo arreglo. */
+export function dissolveSingletonGroups(objects: CanvasObject[]): CanvasObject[] {
+  const conteo = new Map<string, number>();
+  for (const obj of objects) {
+    if (obj.groupId) conteo.set(obj.groupId, (conteo.get(obj.groupId) ?? 0) + 1);
+  }
+  if (![...conteo.values()].some((n) => n === 1)) return objects;
+  return objects.map((obj) =>
+    obj.groupId && conteo.get(obj.groupId) === 1 ? { ...obj, groupId: undefined } : obj,
+  );
 }
 
 /** Muestra u oculta objetos en un solo arreglo nuevo (un solo paso de deshacer en el editor). */

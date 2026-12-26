@@ -92,11 +92,12 @@ function aplanar(blocks: LayerBlock[], cerrados: string[]): FlatItem[] {
 }
 
 const baseBoton =
-  "shrink-0 rounded px-1 py-1 text-xs leading-none outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-brand-600/40 disabled:cursor-not-allowed disabled:pointer-events-none disabled:opacity-30";
+  "shrink-0 overflow-hidden rounded py-1 text-xs leading-none outline-none transition-all duration-150 focus-visible:ring-2 focus-visible:ring-brand-600/40 disabled:cursor-not-allowed disabled:pointer-events-none disabled:opacity-30";
 
 function claseAccion(activa: boolean, elegida: boolean): string {
-  if (activa || elegida) return `${baseBoton} pointer-events-auto opacity-100`;
-  return `${baseBoton} pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100`;
+  // Sin nada que mostrar, el botón no ocupa lugar; aparece al pasar el mouse o con el foco.
+  if (activa || elegida) return `${baseBoton} w-auto px-1 pointer-events-auto opacity-100`;
+  return `${baseBoton} w-0 px-0 pointer-events-none opacity-0 group-hover:w-6 group-hover:px-1 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:w-6 group-focus-within:px-1 group-focus-within:pointer-events-auto group-focus-within:opacity-100`;
 }
 
 type OrdenProps = {
@@ -126,10 +127,15 @@ function BotonesFila({
   onRenombrar?: () => void;
   orden?: OrdenProps;
 }) {
+  const hayActivos = oculto || bloqueado;
   return (
     <div
-      className={`pointer-events-none absolute inset-y-0 right-1 z-10 flex items-center gap-0.5 rounded ${
-        elegida ? "bg-[var(--sit-accent,#134E48)] text-white" : "bg-white/95 text-stone-600"
+      className={`pointer-events-none absolute inset-y-0 right-1 z-10 flex items-center gap-0.5 rounded text-stone-600 ${
+        elegida
+          ? "bg-[var(--sit-accent,#134E48)] text-white"
+          : hayActivos
+            ? "bg-white/95"
+            : "group-hover:bg-white/95 group-focus-within:bg-white/95"
       }`}
     >
       <button
@@ -547,10 +553,36 @@ export function LayersPanel({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const canceladoRef = useRef(false);
-  const [overInfo, setOverInfo] = useState<{ key: string; placement: LayerPlacement } | null>(null);
+  const [overInfo, setOverInfo] = useState<{
+    key: string;
+    placement: LayerPlacement;
+    activeKey: string;
+  } | null>(null);
 
   const blocks = layerBlocks(objects);
   const flat = aplanar(blocks, cerrados);
+
+  // La línea va al borde del grupo destino (donde cae de verdad), salvo al
+  // ordenar dentro del mismo grupo, donde va al borde de la fila destino.
+  const lineaEfectiva = ((): { key: string; placement: LayerPlacement } | null => {
+    if (!overInfo) return null;
+    const overItem = flat.find((f) => f.key === overInfo.key);
+    let gid: string | undefined;
+    if (overItem?.kind === "group") gid = overItem.key.slice("grupo:".length);
+    else if (overItem?.kind === "member")
+      gid = objects.find((o) => o.id === overItem.key)?.groupId;
+    if (!gid) return overInfo;
+    const activeItem = flat.find((f) => f.key === overInfo.activeKey);
+    const activeObj =
+      activeItem?.kind === "member" ? objects.find((o) => o.id === activeItem.key) : undefined;
+    if (activeObj?.groupId === gid) return overInfo;
+    if (overInfo.placement === "above") return { key: `grupo:${gid}`, placement: "above" };
+    const block = blocks.find((b) => b.kind === "group" && b.groupId === gid);
+    if (!block || block.kind !== "group" || cerrados.includes(gid)) {
+      return { key: `grupo:${gid}`, placement: "below" };
+    }
+    return { key: block.objects[block.objects.length - 1].id, placement: "below" };
+  })();
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -570,7 +602,7 @@ export function LayersPanel({
     }
     const ak = String(event.active.id);
     const ok = String(event.over.id);
-    setOverInfo(ak === ok ? null : { key: ok, placement: placementDe(ak, ok) });
+    setOverInfo(ak === ok ? null : { key: ok, placement: placementDe(ak, ok), activeKey: ak });
   }
 
   function alSoltar(event: DragEndEvent) {
@@ -639,8 +671,8 @@ export function LayersPanel({
     },
     empezarRenombre,
     campoRenombre,
-    overKey: overInfo?.key ?? null,
-    overPlacement: overInfo?.placement,
+    overKey: lineaEfectiva?.key ?? null,
+    overPlacement: lineaEfectiva?.placement,
   };
 
   return (
@@ -678,7 +710,7 @@ export function LayersPanel({
                       : [...prev, block.groupId],
                   )
                 }
-                linea={overInfo?.key === layerBlockKey(block) ? overInfo.placement : undefined}
+                linea={lineaEfectiva?.key === layerBlockKey(block) ? lineaEfectiva.placement : undefined}
                 comunes={comunes}
               />
             ) : (
@@ -687,7 +719,7 @@ export function LayersPanel({
                 block={block}
                 indice={indice}
                 total={blocks.length}
-                linea={overInfo?.key === layerBlockKey(block) ? overInfo.placement : undefined}
+                linea={lineaEfectiva?.key === layerBlockKey(block) ? lineaEfectiva.placement : undefined}
                 comunes={comunes}
               />
             ),

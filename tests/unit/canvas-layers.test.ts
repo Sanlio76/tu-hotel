@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  dissolveSingletonGroups,
   groupObjects,
   layerBlockKey,
   layerBlocks,
@@ -257,6 +258,63 @@ describe("compartir y asistente ignoran lo oculto", () => {
     const resultado = proposeAssist(content, { kind: "text", action: "polish", objectId: "texto-oculto" });
     expect(resultado.ok).toBe(false);
     if (!resultado.ok) expect(resultado.error).toMatch(/oculto/i);
+  });
+});
+
+describe("correcciones de la 2A: debajo del tramo, título propio, borde del grupo y disolver al borrar", () => {
+  it("bajar una capa queda debajo del tramo contiguo del grupo (resultados exactos pedidos)", () => {
+    const conFondo = [
+      objeto("fondo"),
+      objeto("g1", { groupId: "g" }),
+      objeto("g2", { groupId: "g" }),
+      objeto("g3", { groupId: "g" }),
+      objeto("X"),
+    ];
+    expect(moveLayerBlock(conFondo, "X", -1).map((o) => o.id)).toEqual(["fondo", "X", "g1", "g2", "g3"]);
+    const soloGrupo = [objeto("g1", { groupId: "g" }), objeto("g2", { groupId: "g" }), objeto("X")];
+    expect(moveLayerBlockTo(soloGrupo, "X", "grupo:g", "below").map((o) => o.id)).toEqual(["X", "g1", "g2"]);
+  });
+
+  it("debajo de un grupo no contiguo no cambia el orden de los intercalados", () => {
+    const objects = [
+      objeto("g1", { groupId: "g" }),
+      objeto("s"),
+      objeto("g2", { groupId: "g" }),
+      objeto("X"),
+    ];
+    expect(moveLayerBlockTo(objects, "X", "grupo:g", "below").map((o) => o.id)).toEqual(["g1", "s", "X", "g2"]);
+  });
+
+  it("soltar un miembro sobre el título de su grupo lo saca y queda encima, aunque sea lo único", () => {
+    const objects = [objeto("a"), objeto("m1", { groupId: "g" }), objeto("m2", { groupId: "g" }), objeto("b")];
+    const fuera = moveLayerBlockTo(objects, "m1", "grupo:g", "above");
+    expect(fuera.map((o) => o.id)).toEqual(["a", "m2", "m1", "b"]);
+    expect(fuera.find((o) => o.id === "m1")?.groupId).toBeUndefined();
+    expect(fuera.find((o) => o.id === "m2")?.groupId).toBeUndefined();
+
+    const soloGrupo = [objeto("m1", { groupId: "g" }), objeto("m2", { groupId: "g" })];
+    const salida = moveLayerBlockTo(soloGrupo, "m2", "grupo:g", "above");
+    expect(salida.map((o) => o.id)).toEqual(["m1", "m2"]);
+    expect(salida.every((o) => o.groupId === undefined)).toBe(true);
+  });
+
+  it("soltar sobre un miembro de otro grupo cae en el borde de ese grupo", () => {
+    const objects = [objeto("X"), objeto("g1", { groupId: "g" }), objeto("g2", { groupId: "g" })];
+    expect(moveLayerBlockTo(objects, "X", "g2", "above").map((o) => o.id)).toEqual(["g1", "g2", "X"]);
+    expect(moveLayerBlockTo(objects, "X", "g2", "below").map((o) => o.id)).toEqual(["X", "g1", "g2"]);
+  });
+
+  it("al quedar un grupo de un solo objeto tras borrar, se deshace en el mismo arreglo", () => {
+    const quedan = dissolveSingletonGroups([
+      objeto("solo", { groupId: "g" }),
+      objeto("par1", { groupId: "h" }),
+      objeto("par2", { groupId: "h" }),
+      objeto("suelto"),
+    ]);
+    expect(quedan.find((o) => o.id === "solo")?.groupId).toBeUndefined();
+    expect(quedan.find((o) => o.id === "par1")?.groupId).toBe("h");
+    const sinCambios = [objeto("par1", { groupId: "h" }), objeto("par2", { groupId: "h" })];
+    expect(dissolveSingletonGroups(sinCambios)).toBe(sinCambios);
   });
 });
 

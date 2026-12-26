@@ -64,7 +64,7 @@ import {
 import { GuestScreensRail } from "./guest-screens-rail";
 import { SiteIcon, type SiteIconName } from "./site-icons";
 import { PosiGrid } from "./properties-posi-grid";
-import { groupObjects, objectDisplayName, withObjectName, withObjectsHidden } from "@/lib/canvas-layers";
+import { dissolveSingletonGroups, groupObjects, objectDisplayName, withObjectName, withObjectsHidden } from "@/lib/canvas-layers";
 
 import { LayersPanel } from "./layers-panel";
 import { GuestScreensOptions } from "./guest-screens-options";
@@ -1266,7 +1266,12 @@ export function WebsiteEditor({
     if (selectedIds.length === 0) return;
     const borrables = activeCanvas.objects.filter((o) => selectedIds.includes(o.id) && !o.locked);
     if (borrables.length === 0) return;
-    setObjects(activeCanvas.objects.filter((o) => !borrables.some((b) => b.id === o.id)));
+    // Si al borrar un grupo queda con un solo objeto, se deshace en el mismo paso.
+    setObjects(
+      dissolveSingletonGroups(
+        activeCanvas.objects.filter((o) => !borrables.some((b) => b.id === o.id)),
+      ),
+    );
     setSelectedIds((ids) => ids.filter((id) => !borrables.some((b) => b.id === id)));
   }
 
